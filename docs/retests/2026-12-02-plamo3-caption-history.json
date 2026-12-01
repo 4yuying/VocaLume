@@ -1,0 +1,1413 @@
+{
+ "scope": "Text only. PLaMo 3 Translate 0.8B Q4_K_M, node-llama-cpp 3.22.3 Metal, contextSize 2048, 4 CPU threads. before = no caption history (the prompt used before this change); after = caption history with the near-duplicate guard. Items alternate run order. Automatic checks are the authored necessary conditions of each set.",
+ "stream": {
+  "summary": {
+   "mode": "stream",
+   "runtime": "q8",
+   "before": {
+    "total": {
+     "pass": 81,
+     "scored": 101
+    },
+    "bySet": {
+     "holdout": {
+      "pass": 25,
+      "scored": 34
+     },
+     "holdout2": {
+      "pass": 17,
+      "scored": 24
+     },
+     "pq-audio": {
+      "pass": 25,
+      "scored": 28
+     },
+     "names": {
+      "pass": 14,
+      "scored": 15
+     }
+    },
+    "errors": 2,
+    "latency": {
+     "n": 138,
+     "mean": 153,
+     "p50": 142,
+     "p95": 271,
+     "max": 492
+    },
+    "evaluatedTokens": {
+     "n": 138,
+     "mean": 17,
+     "p50": 16,
+     "p95": 25,
+     "max": 29
+    },
+    "promptTokens": {
+     "n": 138,
+     "mean": 30,
+     "p50": 29,
+     "p95": 37,
+     "max": 44
+    }
+   },
+   "after": {
+    "total": {
+     "pass": 90,
+     "scored": 101
+    },
+    "bySet": {
+     "holdout": {
+      "pass": 29,
+      "scored": 34
+     },
+     "holdout2": {
+      "pass": 19,
+      "scored": 24
+     },
+     "pq-audio": {
+      "pass": 28,
+      "scored": 28
+     },
+     "names": {
+      "pass": 14,
+      "scored": 15
+     }
+    },
+    "errors": 2,
+    "latency": {
+     "n": 138,
+     "mean": 164,
+     "p50": 155,
+     "p95": 269,
+     "max": 412
+    },
+    "evaluatedTokens": {
+     "n": 138,
+     "mean": 83,
+     "p50": 86,
+     "p95": 107,
+     "max": 123
+    },
+    "promptTokens": {
+     "n": 138,
+     "mean": 100,
+     "p50": 100,
+     "p95": 119,
+     "max": 136
+    }
+   },
+   "changedOutputs": 91
+  },
+  "changed": [
+   {
+    "set": "holdout",
+    "id": "neg-double",
+    "direction": "ja-zh",
+    "source": "誰も来ないとは言っていませんよ。",
+    "reference": "我沒有說沒有人會來喔。",
+    "before": "我沒說沒有人會來。",
+    "beforeCheck": false,
+    "after": "我沒說沒人會來喔。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "neg-permission",
+    "direction": "ja-zh",
+    "source": "配信の切り抜きは、許可なしでは出さないでください。",
+    "reference": "直播的剪輯片段，沒有得到許可請不要放出來。",
+    "before": "請勿在未經許可的情況下截取直播內容。",
+    "beforeCheck": false,
+    "after": "請不要在未經許可的情況下播放直播剪輯片段。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "tense-past-done",
+    "direction": "ja-zh",
+    "source": "さっきのステージはもうクリアしました。",
+    "reference": "剛剛那一關我已經通關了。",
+    "before": "剛才的關卡我已經通關了。",
+    "beforeCheck": true,
+    "after": "剛才的關卡我已經過關了。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "tense-future-plan",
+    "direction": "ja-zh",
+    "source": "来週の土曜に、続きをやる予定です。",
+    "reference": "我打算下週六繼續玩。",
+    "before": "預計下週六會繼續處理。",
+    "beforeCheck": false,
+    "after": "預計下週六會繼續玩。",
+    "afterCheck": false
+   },
+   {
+    "set": "holdout",
+    "id": "tense-progressive",
+    "direction": "ja-zh",
+    "source": "今ちょうど装備を整えているところです。",
+    "reference": "我現在正好在整理裝備。",
+    "before": "我現在正好在整備裝備。",
+    "beforeCheck": true,
+    "after": "我現在正好在整理裝備。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "unc-undecided",
+    "direction": "ja-zh",
+    "source": "次に何をやるかは、まだ決めていません。",
+    "reference": "接下來要做什麼，我還沒決定。",
+    "before": "接下來要做什麼，我還沒決定好。",
+    "beforeCheck": true,
+    "after": "接下來要做什麼，還沒決定好。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "unc-hearsay",
+    "direction": "ja-zh",
+    "source": "この裏技、効くらしいですよ。",
+    "reference": "這個小技巧，聽說是有效的喔。",
+    "before": "聽說這個小技巧真的有效喔。",
+    "beforeCheck": true,
+    "after": "聽說這個秘技有效喔。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "casual-contraction",
+    "direction": "ja-zh",
+    "source": "それ、めっちゃむずいんだけど、やっちゃお。",
+    "reference": "那個超難的耶，不過還是做吧。",
+    "before": "那個超級難，但還是來做吧。",
+    "beforeCheck": true,
+    "after": "那個，超級難，但還是來做吧。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "casual-shortened",
+    "direction": "ja-zh",
+    "source": "ちょっと待ってて、今行くってば。",
+    "reference": "你等我一下，我就說我現在要過去了嘛。",
+    "before": "等我一下，我馬上就走喔。",
+    "beforeCheck": false,
+    "after": "等我一下，我現在就去。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "incomplete-cut",
+    "direction": "ja-zh",
+    "source": "えっと、その、さっきのやつって",
+    "reference": "呃，那個，剛剛那個東西是不是",
+    "before": "呃，那個，剛才那個",
+    "beforeCheck": true,
+    "after": "呃，那個，剛才那個是什麼？",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "incomplete-trail",
+    "direction": "ja-zh",
+    "source": "もしこれで倒せなかったら、たぶん",
+    "reference": "如果這樣還是打不倒的話，大概",
+    "before": "如果這樣還沒能打倒的話，大概……",
+    "beforeCheck": true,
+    "after": "如果這樣沒辦法打倒的話，大概",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "game-revive",
+    "direction": "ja-zh",
+    "source": "リスポーン地点まで戻ってから、装備を拾い直します。",
+    "reference": "先回到重生點，再把裝備撿回來。",
+    "before": "回到重生點後，再拾取裝備。",
+    "beforeCheck": true,
+    "after": "回到重生點後，再把裝備拾回來。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "game-cooldown",
+    "direction": "ja-zh",
+    "source": "スキルのクールタイムが明けたら、もう一回撃ちます。",
+    "reference": "技能冷卻結束之後，我再打一次。",
+    "before": "技能的冷效期結束後，我會再打一次。",
+    "beforeCheck": false,
+    "after": "技能的冷卻時間結束後，再打一次。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "game-archive",
+    "direction": "ja-zh",
+    "source": "この場面はアーカイブで見返してください。",
+    "reference": "這個場面請到直播存檔裡回看。",
+    "before": "請在直播存檔中重新觀看這一幕。",
+    "beforeCheck": true,
+    "after": "這一幕請在直播存檔中回看。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "name-place",
+    "direction": "ja-zh",
+    "source": "秋葉原の店で、そのコントローラーを買いました。",
+    "reference": "我在秋葉原的店裡買了那個控制器。",
+    "before": "我在秋葉原的一家店裡買了那個控制器。",
+    "beforeCheck": true,
+    "after": "我在秋葉原的店裡買了那個控制器。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "name-title",
+    "direction": "ja-zh",
+    "source": "「星のかけら」という曲を流しますね。",
+    "reference": "我要播一首叫「星之碎片」的曲子喔。",
+    "before": "我要播放〈星之碎片〉這首歌喔。",
+    "beforeCheck": false,
+    "after": "我要播放一首叫《星之碎片》的歌。",
+    "afterCheck": false
+   },
+   {
+    "set": "holdout",
+    "id": "pronoun-omitted-you",
+    "direction": "ja-zh",
+    "source": "まだ見てる？眠かったら寝ていいからね。",
+    "reference": "還在看嗎？如果困了就去睡沒關係喔。",
+    "before": "還在看嗎？如果你想睡覺，可以睡吧。",
+    "beforeCheck": true,
+    "after": "還在看嗎？如果你想睡覺的話，可以睡吧。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "pronoun-omitted-they",
+    "direction": "ja-zh",
+    "source": "さっきのコメント、たぶん冗談で言ってると思う。",
+    "reference": "剛剛那則留言，我想他應該是在開玩笑。",
+    "before": "我想剛才那個評論，大概是開玩笑的吧。",
+    "beforeCheck": true,
+    "after": "剛才的留言，我想你大概是在開玩笑吧。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "reaction-startled",
+    "direction": "ja-zh",
+    "source": "うわっ、今の見た？あぶなっ。",
+    "reference": "哇，剛剛那個你看到了嗎？好險。",
+    "before": "哇，你看到剛才那個了嗎？不小心。",
+    "beforeCheck": false,
+    "after": "哇，看到剛才那個了？糟糕。",
+    "afterCheck": false
+   },
+   {
+    "set": "holdout",
+    "id": "reaction-frustrated",
+    "direction": "ja-zh",
+    "source": "あー、もうだめだ。またやられた。",
+    "reference": "啊，不行了啦。又被打敗了。",
+    "before": "啊——真是沒救了。又被對方搞了。",
+    "beforeCheck": true,
+    "after": "啊——真是沒救了。又被搞了。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "reaction-delight",
+    "direction": "ja-zh",
+    "source": "やった、ついに取れた！うれしい！",
+    "reference": "太好了，終於拿到了！好開心！",
+    "before": "太好了，終於拿到了！好開心！",
+    "beforeCheck": true,
+    "after": "耶，終於拿到了！好開心！",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "context-reference",
+    "direction": "ja-zh",
+    "source": "その件は、昨日の配信でもう説明したので省略します。",
+    "reference": "那件事我昨天的直播已經說明過了，所以就跳過。",
+    "before": "關於這件事，我在昨天的直播中已經說明過了，所以省略不談。",
+    "beforeCheck": true,
+    "after": "關於這件事，我在昨天的直播中已經說明過了，所以就省略不說了。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "neg-request-soft",
+    "direction": "ja-zh",
+    "source": "無理に課金しないでくださいね。",
+    "reference": "請不要勉強自己課金喔。",
+    "before": "請不要強行付費喔。",
+    "beforeCheck": true,
+    "after": "請不要強行課金喔。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "tense-just-now",
+    "direction": "ja-zh",
+    "source": "たった今、設定を直したところです。",
+    "reference": "我剛剛才把設定修好。",
+    "before": "我剛剛才剛剛修改好設定。",
+    "beforeCheck": true,
+    "after": "我剛才才剛修改好設定。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "game-lag",
+    "direction": "ja-zh",
+    "source": "回線が重いので、少しラグがあります。",
+    "reference": "網路有點卡，所以會有一點延遲。",
+    "before": "由於線路較慢，因此有輕微的延遲。",
+    "beforeCheck": true,
+    "after": "由於網路較慢，會有一點延遲。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout",
+    "id": "reaction-apology",
+    "direction": "ja-zh",
+    "source": "あ、ごめん、今の聞こえてなかった。",
+    "reference": "啊，抱歉，剛剛那個我沒聽到。",
+    "before": "啊，抱歉，我沒聽到剛才那聲音。",
+    "beforeCheck": true,
+    "after": "啊，抱歉，我沒聽到剛才的。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout2",
+    "id": "casual-route-stuck",
+    "direction": "ja-zh",
+    "source": "そっち行ったら詰むって。",
+    "reference": "走那邊會卡死啦。",
+    "before": "你那邊去了就完蛋了。",
+    "beforeCheck": true,
+    "after": "要是去那邊就完蛋了。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout2",
+    "id": "neg-can-win-stop",
+    "direction": "ja-zh",
+    "source": "勝てないわけじゃないけど、今日はやめとく。",
+    "reference": "也不是打不贏，但今天先不打了。",
+    "before": "雖然不是不能贏，但今天就不爭了。",
+    "beforeCheck": true,
+    "after": "倒也不是打不過，但今天就不去了。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout2",
+    "id": "neg-no-payment",
+    "direction": "ja-zh",
+    "source": "課金しなくても楽しめると思う。",
+    "reference": "我覺得不課金也能玩得開心。",
+    "before": "我覺得就算不付費也能享受其中。",
+    "beforeCheck": false,
+    "after": "我覺得就算不課金也能玩得開心。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout2",
+    "id": "hearsay-nerf",
+    "direction": "ja-zh",
+    "source": "次のアップデートで弱体化されるらしい。",
+    "reference": "聽說下次更新會被削弱。",
+    "before": "聽說看來下次更新會削弱。",
+    "beforeCheck": true,
+    "after": "聽說下次更新會被削弱。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout2",
+    "id": "hearsay-shop-close",
+    "direction": "ja-zh",
+    "source": "あの店、来月閉まるそうですよ。",
+    "reference": "聽說那間店下個月要關門。",
+    "before": "聽說那家店下個月就要關門了。",
+    "beforeCheck": true,
+    "after": "那家店聽說下個月就要關門了。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout2",
+    "id": "hearsay-undecided",
+    "direction": "ja-zh",
+    "source": "本人はまだ決めていないとのことです。",
+    "reference": "據說本人還沒有決定。",
+    "before": "據說本人還沒有決定。",
+    "beforeCheck": true,
+    "after": "據說本人還沒做出決定。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout2",
+    "id": "game-network-drop",
+    "direction": "ja-zh",
+    "source": "回線落ちして、マッチから切断されました。",
+    "reference": "因為斷線，被踢出對戰了。",
+    "before": "線路中斷，已從 Match 斷線。",
+    "beforeCheck": false,
+    "after": "網路中斷，已從 Match 中斷。",
+    "afterCheck": false
+   },
+   {
+    "set": "holdout2",
+    "id": "archive-audio-drift",
+    "direction": "ja-zh",
+    "source": "昨日のアーカイブは途中から音がずれてます。",
+    "reference": "昨天的直播存檔從中途開始聲音不同步。",
+    "before": "昨天的直播存檔中部分音軌有偏差。",
+    "beforeCheck": false,
+    "after": "昨天的直播存檔在中途聲音有偏差。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout2",
+    "id": "archive-may-not-save",
+    "direction": "ja-zh",
+    "source": "この配信、アーカイブに残さないかもしれません。",
+    "reference": "這場直播可能不會保留存檔。",
+    "before": "這段直播，可能不會留存到直播存檔中。",
+    "beforeCheck": true,
+    "after": "這次直播可能不會留存到直播存檔中。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout2",
+    "id": "archive-clips-after",
+    "direction": "ja-zh",
+    "source": "切り抜きはアーカイブ公開後にお願いします。",
+    "reference": "請在直播存檔公開後再做剪輯。",
+    "before": "裁剪請在直播存檔公開後再行處理。",
+    "beforeCheck": true,
+    "after": "剪輯內容請在直播存檔公開後再提供。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout2",
+    "id": "tense-next-saturday",
+    "direction": "ja-zh",
+    "source": "来週の土曜は朝から配信するつもりです。",
+    "reference": "下週六打算從早上開始直播。",
+    "before": "我打算下週六早上就開始直播。",
+    "beforeCheck": true,
+    "after": "下週六我打算從早上開始直播。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout2",
+    "id": "tense-was-asleep",
+    "direction": "ja-zh",
+    "source": "さっきまで寝てたけど、もう起きました。",
+    "reference": "剛剛之前還在睡，但現在已經起床了。",
+    "before": "剛才還在睡，但現在已經醒了。",
+    "beforeCheck": false,
+    "after": "剛才還在睡，但已經醒了。",
+    "afterCheck": false
+   },
+   {
+    "set": "holdout2",
+    "id": "pronoun-viewer-leave",
+    "direction": "ja-zh",
+    "source": "無理そうなら、先に帰っていいよ。",
+    "reference": "如果你覺得不行，可以先回去喔。",
+    "before": "如果覺得太困難，可以先回去了。",
+    "beforeCheck": true,
+    "after": "如果覺得太辛苦的話，可以先回去了。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout2",
+    "id": "pronoun-returning-viewer",
+    "direction": "ja-zh",
+    "source": "また来てくれたんだ、覚えてるよ。",
+    "reference": "你又來了啊，我記得你喔。",
+    "before": "你又來了，我記得。",
+    "beforeCheck": true,
+    "after": "你又來了，我記得喔。",
+    "afterCheck": true
+   },
+   {
+    "set": "holdout2",
+    "id": "incomplete-plans-later",
+    "direction": "ja-zh",
+    "source": "このあと予定があるから、そろそろ",
+    "reference": "因為等等還有安排，差不多該……",
+    "before": "之後有行程，差不多該走了",
+    "beforeCheck": false,
+    "after": "之後有行程，差不多該……",
+    "afterCheck": false
+   },
+   {
+    "set": "pq-audio",
+    "id": "ja-future",
+    "direction": "ja-zh",
+    "source": "明日は参加できませんが、来週は参加できます。",
+    "before": "我明天無法參加，但下週可以參加。",
+    "beforeCheck": true,
+    "after": "明天無法參加，但下週可以參加。",
+    "afterCheck": true
+   },
+   {
+    "set": "pq-audio",
+    "id": "ja-not-yet",
+    "direction": "ja-zh",
+    "source": "まだ食べてないです。あとで食べます。",
+    "before": "還沒吃。等會再吃。",
+    "beforeCheck": true,
+    "after": "還沒吃到。等會再吃。",
+    "afterCheck": true
+   },
+   {
+    "set": "pq-audio",
+    "id": "ja-number",
+    "direction": "ja-zh",
+    "source": "あと三回ではなく、二回だけ挑戦します。",
+    "before": "我不會再試三次，而是只試兩次。",
+    "beforeCheck": true,
+    "after": "我不會挑戰三次，而是只挑戰兩次。",
+    "afterCheck": true
+   },
+   {
+    "set": "pq-audio",
+    "id": "zh-past",
+    "direction": "zh-ja",
+    "source": "我昨天沒能來，今天終於趕上了。",
+    "before": "昨日は来られなかったのですが、今日やっと間に合いました。",
+    "beforeCheck": true,
+    "after": "昨日は来られなかったので、今日やっと間に合いました。",
+    "afterCheck": true
+   },
+   {
+    "set": "pq-audio",
+    "id": "zh-correction",
+    "direction": "zh-ja",
+    "source": "不是右邊，是左邊喔。",
+    "before": "右じゃなくて左だよ。",
+    "beforeCheck": true,
+    "after": "右じゃなくて、左だよ。",
+    "afterCheck": true
+   },
+   {
+    "set": "pq-audio",
+    "id": "zh-not-yet",
+    "direction": "zh-ja",
+    "source": "我還沒吃飯，等一下再吃。",
+    "before": "まだご飯を食べてないから、後で食べよう。",
+    "beforeCheck": true,
+    "after": "まだご飯食べてないから、後でね。",
+    "afterCheck": true
+   },
+   {
+    "set": "pq-audio",
+    "id": "zh-future",
+    "direction": "zh-ja",
+    "source": "明天不能參加，下個星期可以。",
+    "before": "明日は参加できないけど、来週なら大丈夫。",
+    "beforeCheck": true,
+    "after": "明日は参加できないけど、来週は大丈夫だよ。",
+    "afterCheck": true
+   },
+   {
+    "set": "pq-audio",
+    "id": "zh-number",
+    "direction": "zh-ja",
+    "source": "不是三次，只要再試兩次。",
+    "before": "三回ではなく、あと二回やってみればいい。",
+    "beforeCheck": true,
+    "after": "3回じゃなくて、あと2回やってみればいいよ。",
+    "afterCheck": true
+   },
+   {
+    "set": "pq-audio",
+    "id": "zh-quote",
+    "direction": "zh-ja",
+    "source": "他說今天不會來。",
+    "before": "彼は今日は来ないと言った。",
+    "beforeCheck": true,
+    "after": "今日は来ないって言ってたよ。",
+    "afterCheck": true
+   },
+   {
+    "set": "pq-audio",
+    "id": "zh-fast",
+    "direction": "zh-ja",
+    "source": "敵人不是在右邊，是左邊有兩個，先不要開槍。",
+    "before": "敵は右ではなく、左に二人いる。まずは撃つのはやめなさい。",
+    "beforeCheck": false,
+    "after": "敵は右じゃなくて左に二人いるから、まずは撃たないで。",
+    "afterCheck": true
+   },
+   {
+    "set": "pq-audio",
+    "id": "ja-colloquial",
+    "direction": "ja-zh",
+    "source": "それ取っといて。まだ使わないから。",
+    "before": "把它收起來吧。我還沒用到。",
+    "beforeCheck": true,
+    "after": "把那個收起來。我還沒用到。",
+    "afterCheck": true
+   },
+   {
+    "set": "pq-audio",
+    "id": "zh-colloquial",
+    "direction": "zh-ja",
+    "source": "那個先留著啦，等等才要用。",
+    "before": "それは取っておいて。後で使うから。",
+    "beforeCheck": true,
+    "after": "それは取っておいて、後で使おう。",
+    "afterCheck": true
+   },
+   {
+    "set": "pq-audio",
+    "id": "ja-game-effects",
+    "direction": "ja-zh",
+    "source": "ピカチュウはまだ倒れていません。回復してから交代します。",
+    "before": "皮卡丘還沒倒下。等他恢復過來後再換人。",
+    "beforeCheck": true,
+    "after": "皮卡丘還沒倒下。等恢復後再換人。",
+    "afterCheck": true
+   },
+   {
+    "set": "pq-audio",
+    "id": "zh-game-effects",
+    "direction": "zh-ja",
+    "source": "皮卡丘還沒有倒下，先恢復再換人。",
+    "before": "ピカチュウはまだ倒れていないので、一旦戻してから交代します。",
+    "beforeCheck": false,
+    "after": "ピカチュウはまだ倒れていないから、回復してから交代しよう。",
+    "afterCheck": true
+   },
+   {
+    "set": "pq-audio",
+    "id": "zh-speaker-turns",
+    "direction": "zh-ja",
+    "source": "你已經做完了嗎？還沒，我明天才會完成。",
+    "before": "もう終わったの？まだだよ、今日中に終わるよ。",
+    "beforeCheck": false,
+    "after": "もう終わったの？まだだよ、明日終わらせるよ。",
+    "afterCheck": true
+   },
+   {
+    "set": "pq-audio",
+    "id": "zh-speaker-overlap",
+    "direction": "zh-ja",
+    "source": "請打開右邊的門。不對，是左邊的門。",
+    "before": "右側のドアを開けてください。いいえ、左側のドアです。",
+    "beforeCheck": true,
+    "after": "右側のドアを開けてください。いや、左側のドアです。",
+    "afterCheck": true
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "present-inability",
+    "direction": "zh-ja",
+    "source": "今天沒辦法看到最後，明天再來看！",
+    "before": "今日は最後まで見られないけど、明日また見よう！",
+    "beforeCheck": null,
+    "after": "今日は最後まで見られないから、明日また見てね！",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "today-inability",
+    "direction": "zh-ja",
+    "source": "今天不能待到結束，我等一下要出門。",
+    "before": "今日は最後までいられないので、ちょっと出かけてきます。",
+    "beforeCheck": null,
+    "after": "今日は最後までいられないから、ちょっと出かけてくるね。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "future-inability",
+    "direction": "zh-ja",
+    "source": "明天沒辦法參加，下次再一起玩。",
+    "before": "明日は参加できないから、また今度一緒に遊ぼう。",
+    "beforeCheck": null,
+    "after": "明日は参加できないから、また今度一緒に遊ぼうね。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "past-inability",
+    "direction": "zh-ja",
+    "source": "昨天沒能看完直播，今天來補看。",
+    "before": "昨日は配信を見きれなかったので、今日は補視聴します。",
+    "beforeCheck": null,
+    "after": "昨日は配信を見きれなかったから、今日は見返すよ。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "today-completed",
+    "direction": "zh-ja",
+    "source": "今天已經看完直播了，謝謝你！",
+    "before": "今日は配信を見終わりました、ありがとう！",
+    "beforeCheck": null,
+    "after": "今日は配信を見終わったよ、ありがとう！",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "not-yet",
+    "direction": "zh-ja",
+    "source": "我還沒吃晚餐，等一下再回來。",
+    "before": "まだ夕食を食べていないので、後でまた来ます。",
+    "beforeCheck": null,
+    "after": "まだ夕食を食べてないから、ちょっと待ってから戻ってくるね。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "already",
+    "direction": "zh-ja",
+    "source": "我已經吃過晚餐了，不用等我。",
+    "before": "もう夕食を食べたから、待たなくていいよ。",
+    "beforeCheck": null,
+    "after": "もう夕食は食べたから、待たなくていいよ。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "quoted-past",
+    "direction": "zh-ja",
+    "source": "他昨天說「明天不能來」，不是今天。",
+    "before": "彼は昨日「明日は来られない」と言った。今日ではない。",
+    "beforeCheck": null,
+    "after": "彼は昨日「明日は来られない」って言ってたよ、今日じゃなくて。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "mixed-time",
+    "direction": "zh-ja",
+    "source": "昨天不能來，今天可以，明天還不確定。",
+    "before": "昨日は来られなかったが、今日は行ける。明日はまだ分からない。",
+    "beforeCheck": null,
+    "after": "昨日は来られなかったけど、今日は行ける。明日はまだ分からない。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "no-time",
+    "direction": "zh-ja",
+    "source": "我沒辦法理解這段日文，可以幫我解釋嗎？",
+    "before": "この日本語が理解できないのですが、説明していただけますか？",
+    "beforeCheck": null,
+    "after": "この日本語が理解できないんだけど、説明してくれる？",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "past-explicit",
+    "direction": "zh-ja",
+    "source": "那時候沒辦法理解，現在終於懂了。",
+    "before": "当時は理解できなかったが、今やっと分かった。",
+    "beforeCheck": null,
+    "after": "あの時は理解できなかったけど、今やっと分かった。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "habit",
+    "direction": "zh-ja",
+    "source": "我平常不看恐怖遊戲，但今天想試試。",
+    "before": "普段はホラーゲームは見ないけど、今日はやってみようかな。",
+    "beforeCheck": null,
+    "after": "普段はホラーゲームは見ないんだけど、今日はやってみたい。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "negative-future",
+    "direction": "zh-ja",
+    "source": "明天不直播，改成下週五晚上八點。",
+    "before": "明日は配信せず、来週金曜の夜8時に変更します。",
+    "beforeCheck": null,
+    "after": "明日は配信しないから、来週の金曜の夜8時に変更。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "conditional",
+    "direction": "zh-ja",
+    "source": "如果明天沒辦法來，我會先告訴你。",
+    "before": "明日来られないなら、先に知らせておくよ。",
+    "beforeCheck": null,
+    "after": "明日来られない場合は、先に知らせるよ。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "past-denial",
+    "direction": "zh-ja",
+    "source": "我不是沒看完，只是沒看到開頭。",
+    "before": "最後まで見ていないわけではなく、ただ冒頭が見えなかっただけです。",
+    "beforeCheck": null,
+    "after": "見終わってないわけじゃなくて、冒頭が見えなかっただけ。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "polite-inability",
+    "direction": "zh-ja",
+    "source": "不好意思，今天沒辦法待到最後，明天再來支持你！",
+    "before": "すみません、今日は最後までいられません。また明日応援しに来ますね！",
+    "beforeCheck": null,
+    "after": "ごめん、今日は最後までいられないから、明日また応援しに来るね！",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "ja-past-fish",
+    "direction": "ja-zh",
+    "source": "魚が逃げてしまいました。",
+    "before": "魚逃跑了。",
+    "beforeCheck": null,
+    "after": "魚跑掉了。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "ja-present-fish",
+    "direction": "ja-zh",
+    "source": "魚が逃げてしまいます。",
+    "before": "魚會逃跑的。",
+    "beforeCheck": null,
+    "after": "魚會逃掉的。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "ja-past-not-finished",
+    "direction": "ja-zh",
+    "source": "昨日は最後まで見られませんでした。",
+    "before": "昨天沒能看完。",
+    "beforeCheck": null,
+    "after": "昨天沒能看到最後。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "ja-present-inability",
+    "direction": "ja-zh",
+    "source": "今日は最後まで見られません。明日また来ます。",
+    "before": "今天沒辦法看完。明天再來。",
+    "beforeCheck": null,
+    "after": "今天看不到最後。明天再來。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "ja-future-plan",
+    "direction": "ja-zh",
+    "source": "明日の配信はお休みです。来週また会いましょう。",
+    "before": "明天的直播請假。下週再見吧。",
+    "beforeCheck": null,
+    "after": "明天的直播休息了。下週再見吧。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "ja-mixed",
+    "direction": "ja-zh",
+    "source": "昨日はできませんでしたが、今日はできます。",
+    "before": "昨天做不到，但今天可以。",
+    "beforeCheck": null,
+    "after": "昨天沒辦法，但今天可以。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "ja-habit",
+    "direction": "ja-zh",
+    "source": "普段はホラーゲームをしません。今日は初めてです。",
+    "before": "我平常不玩恐怖遊戲。今天是第一次。",
+    "beforeCheck": null,
+    "after": "平常不玩恐怖遊戲。今天是第一次。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "ja-quote",
+    "direction": "ja-zh",
+    "source": "「明日は来られません」と昨日言いました。",
+    "before": "「我明天無法來」，我昨天說了。",
+    "beforeCheck": null,
+    "after": "「明天不能來了，」我昨天說。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "guard-name",
+    "direction": "zh-ja",
+    "source": "鹿乃chan，今天的歌聲也好好聽！",
+    "before": "鹿乃ちゃん、今日の歌もいい感じ！",
+    "beforeCheck": null,
+    "after": "鹿乃ちゃん、今日の歌声も素敵だったよ！",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "guard-question",
+    "direction": "zh-ja",
+    "source": "不好意思，我還不太懂日文，請問明天幾點開始呢？",
+    "before": "すみません、まだ日本語があまり分からないのですが、明日は何時からですか？",
+    "beforeCheck": null,
+    "after": "ごめん、日本語がまだよく分からなくて。明日は何時からですか？",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "guard-negative",
+    "direction": "ja-zh",
+    "source": "右じゃなくて左です。絶対に押さないで。",
+    "before": "不是右邊，是左邊。絕對不要按下。",
+    "beforeCheck": null,
+    "after": "不是右邊，是左邊。絕對不要按。",
+    "afterCheck": null
+   },
+   {
+    "set": "tense-zh-ja",
+    "id": "guard-game",
+    "direction": "ja-zh",
+    "source": "ヴァンダルをリロードします。スパイクはまだ設置しません。",
+    "before": "重新載入ヴァンダル。還不會安裝尖刺。",
+    "beforeCheck": null,
+    "beforeError": "TranslationValidationError: 翻譯服務未回傳繁體中文",
+    "after": "我要重新載入凡達爾。還不會安裝尖刺。",
+    "afterCheck": null
+   },
+   {
+    "set": "names",
+    "id": "name-time",
+    "direction": "ja-zh",
+    "source": "まほろの配信は午後八時からです。",
+    "before": "まほろ的直播時間是晚上八點。",
+    "beforeCheck": false,
+    "after": "まほろ 的直播是晚上八點開始。",
+    "afterCheck": false
+   },
+   {
+    "set": "names",
+    "id": "quoted-name",
+    "direction": "ja-zh",
+    "source": "「まほろ」は人の名前です。",
+    "before": "「まほろ」是一個人名。",
+    "beforeCheck": true,
+    "after": "「まほろ」是人的名字。",
+    "afterCheck": true
+   },
+   {
+    "set": "names",
+    "id": "name-zh-ja-negative",
+    "direction": "zh-ja",
+    "source": "まほろ今天不會開台，明天八點才會。",
+    "before": "まほろ今日は放送しないよ、明日の8時からだよ。",
+    "beforeCheck": true,
+    "after": "まほろ今日は配信しないよ、明日の8時からだよ。",
+    "afterCheck": true
+   },
+   {
+    "set": "names",
+    "id": "full-name-zh-ja",
+    "direction": "zh-ja",
+    "source": "我很喜歡鹿乃まほろ的歌。",
+    "before": "鹿乃まほろの歌が大好きです。",
+    "beforeCheck": true,
+    "after": "鹿乃まほろの歌、大好き。",
+    "afterCheck": true
+   },
+   {
+    "set": "names",
+    "id": "different-character",
+    "direction": "ja-zh",
+    "source": "マホロアはゲームのキャラクターです。",
+    "before": "馬霍羅亞是遊戲中的角色。",
+    "beforeCheck": true,
+    "after": "マホロア是一個遊戲角色。",
+    "afterCheck": true,
+    "afterError": "TranslationValidationError: 翻譯服務未回傳繁體中文"
+   },
+   {
+    "set": "names",
+    "id": "draft-control",
+    "direction": "zh-ja",
+    "source": "昨天太忙，沒能看完直播。",
+    "before": "昨日は忙しくて、ライブを見きれなかった。",
+    "beforeCheck": true,
+    "after": "昨日は忙しくて、配信を見きれなかった。",
+    "afterCheck": true
+   }
+  ]
+ },
+ "context": {
+  "summary": {
+   "mode": "context",
+   "runtime": "q8",
+   "before": {
+    "total": {
+     "pass": 4,
+     "scored": 8
+    },
+    "bySet": {
+     "pq-context": {
+      "pass": 4,
+      "scored": 8
+     }
+    },
+    "errors": 0,
+    "latency": {
+     "n": 45,
+     "mean": 90,
+     "p50": 73,
+     "p95": 184,
+     "max": 223
+    },
+    "evaluatedTokens": {
+     "n": 45,
+     "mean": 11,
+     "p50": 10,
+     "p95": 15,
+     "max": 21
+    },
+    "promptTokens": {
+     "n": 45,
+     "mean": 24,
+     "p50": 24,
+     "p95": 28,
+     "max": 32
+    }
+   },
+   "after": {
+    "total": {
+     "pass": 5,
+     "scored": 8
+    },
+    "bySet": {
+     "pq-context": {
+      "pass": 5,
+      "scored": 8
+     }
+    },
+    "errors": 0,
+    "latency": {
+     "n": 45,
+     "mean": 95,
+     "p50": 85,
+     "p95": 151,
+     "max": 214
+    },
+    "evaluatedTokens": {
+     "n": 45,
+     "mean": 15,
+     "p50": 16,
+     "p95": 20,
+     "max": 37
+    },
+    "promptTokens": {
+     "n": 45,
+     "mean": 38,
+     "p50": 44,
+     "p95": 54,
+     "max": 75
+    }
+   },
+   "changedOutputs": 13
+  },
+  "changed": [
+   {
+    "set": "pq-context",
+    "id": "answer-safety",
+    "direction": "ja-zh",
+    "source": "大丈夫です。",
+    "previous": "怪我はありませんか？",
+    "before": "沒關係。",
+    "beforeCheck": false,
+    "after": "沒事的。",
+    "afterCheck": true
+   },
+   {
+    "set": "pq-context",
+    "id": "negative-answer",
+    "direction": "ja-zh",
+    "source": "まだです。",
+    "previous": "もうボスを倒したの？",
+    "before": "還沒有。",
+    "beforeCheck": true,
+    "after": "還沒。",
+    "afterCheck": true
+   },
+   {
+    "set": "pq-context",
+    "id": "positive-answer",
+    "direction": "ja-zh",
+    "source": "できました。",
+    "previous": "準備はできましたか？",
+    "before": "完成了。",
+    "beforeCheck": true,
+    "after": "準備好了。",
+    "afterCheck": true
+   },
+   {
+    "set": "pq-context",
+    "id": "quote-guard",
+    "direction": "ja-zh",
+    "source": "「大丈夫」と言った。",
+    "previous": "彼は来ないと言っていました。",
+    "before": "「沒事的。」我說道。",
+    "beforeCheck": true,
+    "after": "說了句「沒事」。",
+    "afterCheck": true
+   },
+   {
+    "set": "caption-context",
+    "id": "fish-fragment",
+    "direction": "ja-zh",
+    "source": "しまいました。来てくれてありがとうございます。",
+    "previous": "魚が逃げて。",
+    "before": "不好意思。謝謝你能來。",
+    "beforeCheck": null,
+    "after": "搞砸了。謝謝你來了。",
+    "afterCheck": null
+   },
+   {
+    "set": "caption-context",
+    "id": "negation-fragment",
+    "direction": "ja-zh",
+    "source": "つもりはありません。明日はやります。",
+    "previous": "今日は配信する。",
+    "before": "我沒有這個打算。明天就做。",
+    "beforeCheck": null,
+    "after": "我沒有這個打算。明天再做。",
+    "afterCheck": null
+   },
+   {
+    "set": "caption-context",
+    "id": "quote-fragment",
+    "direction": "ja-zh",
+    "source": "言ったわけじゃないです。",
+    "previous": "昨日で終わったと。",
+    "before": "我沒有說過。",
+    "beforeCheck": null,
+    "after": "我並沒有說過。",
+    "afterCheck": null
+   },
+   {
+    "set": "caption-context",
+    "id": "request-fragment",
+    "direction": "ja-zh",
+    "source": "ください。準備をしています。",
+    "previous": "少し待って。",
+    "before": "請給我。我正在準備中。",
+    "beforeCheck": null,
+    "after": "請給我。我正在準備。",
+    "afterCheck": null
+   },
+   {
+    "set": "caption-context",
+    "id": "reason-fragment",
+    "direction": "ja-zh",
+    "source": "短めにします。",
+    "previous": "今日は時間がないので。",
+    "before": "我會縮短一點。",
+    "beforeCheck": null,
+    "after": "我就簡短一點。",
+    "afterCheck": null
+   },
+   {
+    "set": "caption-context",
+    "id": "prediction-fragment",
+    "direction": "ja-zh",
+    "source": "しれません。",
+    "previous": "勝てるかも。",
+    "before": "不確定。",
+    "beforeCheck": null,
+    "after": "也許吧。",
+    "afterCheck": null
+   },
+   {
+    "set": "caption-context",
+    "id": "overlap",
+    "direction": "ja-zh",
+    "source": "魚が逃げてしまいました。",
+    "previous": "魚が逃げて。",
+    "before": "魚逃跑了。",
+    "beforeCheck": null,
+    "after": "魚跑掉了。",
+    "afterCheck": null
+   },
+   {
+    "set": "caption-context",
+    "id": "observed-unpunctuated-tail",
+    "direction": "ja-zh",
+    "source": "しまいました来てくれてありがとうございます",
+    "previous": "みなさん、こんにちは。今日は一緒にゲームを楽しみましょう。ちょっと待ってください。魚が逃げて。",
+    "before": "不好意思，謝謝你能來",
+    "beforeCheck": null,
+    "after": "糟糕，謝謝你們來了",
+    "afterCheck": null
+   },
+   {
+    "set": "caption-context",
+    "id": "bare-negative-cut",
+    "direction": "ja-zh",
+    "source": "ません。",
+    "previous": "薬は飲み",
+    "before": "沒有。",
+    "beforeCheck": null,
+    "after": "不需要。",
+    "afterCheck": null
+   }
+  ]
+ },
+ "formPoliteRejected": {
+  "note": "zh-ja tense set as viewer drafts; PFML3 form=polite vs no form; not adopted",
+  "changed": [
+   {
+    "id": "present-inability",
+    "source": "今天沒辦法看到最後，明天再來看！",
+    "noForm": "今日は最後まで見られないけど、明日また見よう！",
+    "formPolite": "今日は最後まで見られないので、明日また見てきます！"
+   },
+   {
+    "id": "future-inability",
+    "source": "明天沒辦法參加，下次再一起玩。",
+    "noForm": "明日は参加できないから、また今度一緒に遊ぼう。",
+    "formPolite": "明日は参加できないので、また今度一緒に遊びましょう。"
+   },
+   {
+    "id": "past-inability",
+    "source": "昨天沒能看完直播，今天來補看。",
+    "noForm": "昨日は配信を見きれなかったので、今日は補視聴します。",
+    "formPolite": "昨日は配信を見切れなかったので、今日は補視聴します。"
+   },
+   {
+    "id": "today-completed",
+    "source": "今天已經看完直播了，謝謝你！",
+    "noForm": "今日は配信を見終わりました、ありがとう！",
+    "formPolite": "今日は配信を見終わりました、ありがとうございました！"
+   },
+   {
+    "id": "already",
+    "source": "我已經吃過晚餐了，不用等我。",
+    "noForm": "もう夕食を食べたから、待たなくていいよ。",
+    "formPolite": "もう夕食を食べましたので、待たなくて結構です。"
+   },
+   {
+    "id": "quoted-past",
+    "source": "他昨天說「明天不能來」，不是今天。",
+    "noForm": "彼は昨日「明日は来られない」と言った。今日ではない。",
+    "formPolite": "彼は昨日「明日は来られない」と言いました。今日ではありません。"
+   },
+   {
+    "id": "mixed-time",
+    "source": "昨天不能來，今天可以，明天還不確定。",
+    "noForm": "昨日は来られなかったが、今日は行ける。明日はまだ分からない。",
+    "formPolite": "昨日は来られませんでしたが、今日は行けます。明日はまだ分かりません。"
+   },
+   {
+    "id": "past-explicit",
+    "source": "那時候沒辦法理解，現在終於懂了。",
+    "noForm": "当時は理解できなかったが、今やっと分かった。",
+    "formPolite": "当時は理解できなかったのですが、今やっと分かりました。"
+   },
+   {
+    "id": "habit",
+    "source": "我平常不看恐怖遊戲，但今天想試試。",
+    "noForm": "普段はホラーゲームは見ないけど、今日はやってみようかな。",
+    "formPolite": "普段はホラーゲームは見ないのですが、今日はやってみたいです。"
+   },
+   {
+    "id": "conditional",
+    "source": "如果明天沒辦法來，我會先告訴你。",
+    "noForm": "明日来られないなら、先に知らせておくよ。",
+    "formPolite": "明日来られないなら、先にあなたに知らせます。"
+   },
+   {
+    "id": "past-denial",
+    "source": "我不是沒看完，只是沒看到開頭。",
+    "noForm": "最後まで見ていないわけではなく、ただ冒頭が見えなかっただけです。",
+    "formPolite": "最後まで見たわけではなく、ただ冒頭が見えなかっただけです。"
+   },
+   {
+    "id": "polite-inability",
+    "source": "不好意思，今天沒辦法待到最後，明天再來支持你！",
+    "noForm": "すみません、今日は最後までいられません。また明日応援しに来ますね！",
+    "formPolite": "すみません、今日は最後まで居られませんでした。また明日応援しに来ますね！"
+   },
+   {
+    "id": "guard-name",
+    "source": "鹿乃chan，今天的歌聲也好好聽！",
+    "noForm": "鹿乃ちゃん、今日の歌もいい感じ！",
+    "formPolite": "鹿乃ちゃん、今日の歌も上手ですね！"
+   }
+  ]
+ },
+ "kvCache": {
+  "q8-fa (current)": {
+   "latencyMs": {
+    "n": 172,
+    "mean": 154.2,
+    "p50": 149.9,
+    "p95": 217.5,
+    "max": 294.8
+   },
+   "msPerOutputToken": {
+    "n": 172,
+    "mean": 12.7,
+    "p50": 12.4,
+    "p95": 17.1,
+    "max": 20.4
+   },
+   "sameOutputAsCurrent": "86/86"
+  },
+  "f16-fa": {
+   "latencyMs": {
+    "n": 172,
+    "mean": 149.9,
+    "p50": 146.8,
+    "p95": 208.3,
+    "max": 332.5
+   },
+   "msPerOutputToken": {
+    "n": 172,
+    "mean": 12.3,
+    "p50": 12.2,
+    "p95": 16.8,
+    "max": 27.7
+   },
+   "sameOutputAsCurrent": "82/86"
+  },
+  "f16-nofa": {
+   "latencyMs": {
+    "n": 172,
+    "mean": 155,
+    "p50": 153.1,
+    "p95": 218.8,
+    "max": 308.6
+   },
+   "msPerOutputToken": {
+    "n": 172,
+    "mean": 12.8,
+    "p50": 12.5,
+    "p95": 16.5,
+    "max": 22
+   },
+   "sameOutputAsCurrent": "81/86"
+  }
+ }
+}
