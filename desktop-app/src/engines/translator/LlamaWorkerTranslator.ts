@@ -1,3 +1,4 @@
+import { plamoTraditionalCaptionTerms } from '../../main/plamo-3-prompt'
 import { join } from 'path'
 import { TranslationRequestCache } from './translation-request-cache'
 import { translationContextForModel } from '../../main/translation-session'
@@ -143,7 +144,12 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     this.interruption.signal.throwIfAborted()
     const hasGlossary = context?.glossary?.some(entry => entry.source?.trim() && text.includes(entry.source))
     if (isNonLinguisticText(text) && !hasGlossary) return text
-    const protectedSource = protectNames(text, context?.glossary)
+    const personalGlossary = context?.glossary ?? []
+    const plamoTerms = this.id === 'plamo-3'
+      ? plamoTraditionalCaptionTerms(text, from, to).filter(term => !personalGlossary.some(entry => entry.source === term.source))
+      : []
+    const namingGlossary = plamoTerms.length ? [...personalGlossary, ...plamoTerms] : context?.glossary
+    const protectedSource = protectNames(text, namingGlossary)
     if (alreadyTargetLanguage(text, from, to) && !hasGlossary) return text
     if (protectedSource.entries.length && !/[\p{L}\p{N}]/u.test(protectedSource.body)) return protectedSource.restore(protectedSource.text)
     if (!hasGlossary) {
@@ -175,16 +181,31 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     // were already excluded by selectGameTerminology. Keep display source intact.
     const lockedTerms = [...selectGameTerminology(text, from, to, context?.glossary), ...(context?.glossary || [])]
       .filter(entry => from === 'ja' && to === 'zh' && ['ポケカ', 'ポケモンカード', 'ポケモン'].includes(entry.source))
-    const protectedText = protectNames(text, context?.glossary, lockedTerms)
+    const protectedText = protectNames(text, namingGlossary, lockedTerms)
     // Exact text, direction, model options, register and terminology all belong
     // to the key. Nothing is normalized away from what the model sees.
     const key = JSON.stringify([this.workerOptions, text, from, to, serialContext])
     // Validate inside the cache task: rejecting only at the browser leaves the
     // bad native result cached, so retrying the same caption can never recover.
-    const result = await this.translationRequests.run(key, async (signal, onPartial) => validateTranslation(protectedText.restore(await this.pool.sendRequest(
-      { type: 'translate', text: protectedText.text, from, to, context: serialContext },
-      'translate', this.workerOptions, signal, context?.onPartial ? onPartial : undefined
-    )), `${from}-${to}`, text, serialContext?.glossary), this.requestSignal(context?.signal), context?.onPartial ? value => {
+    const result = await this.translationRequests.run(key, async (signal, onPartial) => {
+      const request = (requestContext: typeof serialContext): Promise<string> => this.pool.sendRequest(
+        { type: 'translate', text: protectedText.text, from, to, context: requestContext },
+        'translate', this.workerOptions, signal, context?.onPartial ? onPartial : undefined
+      )
+      const accept = (output: string): string =>
+        validateTranslation(protectedText.restore(output), `${from}-${to}`, text, serialContext?.glossary)
+      const output = await request(serialContext)
+      try {
+        return accept(output)
+      } catch (invalid) {
+        // Greedy decoding repeats the same output for the same prompt. When
+        // caption history shaped a rejected result (a name left in kana, a lost
+        // marker), the history-free prompt is the one retry that can differ.
+        if (!serialContext?.previousSegments?.length || signal.aborted) throw invalid
+        this.log.warn(`Retrying ${from}→${to} without caption history after rejected output`)
+        return accept(await request({ ...serialContext, previousSegments: [] }))
+      }
+    }, this.requestSignal(context?.signal), context?.onPartial ? value => {
       const restored = protectedText.restorePartial(value)
       if (restored.trim()) context.onPartial!(restored)
     } : undefined)
