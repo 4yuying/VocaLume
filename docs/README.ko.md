@@ -26,7 +26,7 @@
   <a href="../README.md">English</a> · <a href="./README.zh-TW.md">繁體中文</a> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.ja.md">日本語</a>
 </p>
 
-[![일본어 YouTube 라이브 방송에서 실행 중인 VocaLume: 영상 위에 일본어와 번체 중국어 이중 자막이 표시되고, 오른쪽 채팅창의 각 메시지 아래에 번역이 표시됩니다. 클릭하면 VocaLume 웹사이트에서 데모 영상을 볼 수 있습니다.](../website/dist/assets/demo-poster.png)](https://vocalume.vercel.app/#demo)
+[![일본어 YouTube 라이브 방송에서 실행 중인 VocaLume: 영상 위에 일본어와 번체 중국어 이중 자막이 표시되고, 오른쪽 채팅창의 각 메시지 아래에 번역이 표시됩니다. 클릭하면 VocaLume 웹사이트에서 데모 영상을 볼 수 있습니다.](https://vocalume.vercel.app/assets/demo-poster.png)](https://vocalume.vercel.app/#demo)
 
 <p align="center"><sub>▶ VocaLume 웹사이트에서 <a href="https://vocalume.vercel.app/#demo">데모 영상 보기</a>. 데모 속 방송과 채팅은 재현 화면입니다.</sub></p>
 
@@ -71,8 +71,8 @@ VocaLume은 데스크톱 앱과 브라우저 확장 프로그램으로 구성됩
 
 <table>
   <tr>
-    <td width="50%"><a href="https://vocalume.vercel.app/#chat-demo"><img src="../website/dist/assets/chat-poster.jpg" alt="Discord 채팅 재현 화면: 일본어 메시지 아래에 중국어 번역이 표시되고, 「中 → 日」 버튼으로 사용자의 초안을 일본어로 변환"></a></td>
-    <td width="50%"><a href="https://vocalume.vercel.app/#obs-demo"><img src="../website/dist/assets/obs-poster.jpg" alt="OBS 방송 재현 화면: 방송인의 일본어 음성이 일본어와 번체 중국어 자막으로 표시되고, 시청자의 영어·중국어·한국어 채팅이 일본어로 번역되어 방송인에게 보임"></a></td>
+    <td width="50%"><a href="https://vocalume.vercel.app/#chat-demo"><img src="https://vocalume.vercel.app/assets/chat-poster.jpg" alt="Discord 채팅 재현 화면: 일본어 메시지 아래에 중국어 번역이 표시되고, 「中 → 日」 버튼으로 사용자의 초안을 일본어로 변환"></a></td>
+    <td width="50%"><a href="https://vocalume.vercel.app/#obs-demo"><img src="https://vocalume.vercel.app/assets/obs-poster.jpg" alt="OBS 방송 재현 화면: 방송인의 일본어 음성이 일본어와 번체 중국어 자막으로 표시되고, 시청자의 영어·중국어·한국어 채팅이 일본어로 번역되어 방송인에게 보임"></a></td>
   </tr>
   <tr>
     <td align="center"><sub><strong>다른 언어로 답장</strong> · 채팅 데모</sub></td>
