@@ -1,0 +1,132 @@
+<p align="center">
+  <img src="./brand/VocaLume-icon-original.png" width="96" height="96" alt="VocaLume のロゴ：青い「中」の吹き出しとミントグリーンの「あ」の吹き出し、横に音声波形">
+</p>
+
+<h1 align="center">VocaLume</h1>
+
+<p align="center">
+  <strong>どんな配信も理解して、どんな言語でも返信。</strong><br>
+  自分のパソコン上で動く、無料のバイリンガル字幕・チャット翻訳・返信下書き翻訳。配信、動画、チャットに対応。
+</p>
+
+<p align="center">
+  <a href="https://github.com/clark970417-eng/VocaLume/releases/latest"><img src="https://img.shields.io/github/v/release/clark970417-eng/VocaLume?label=release" alt="最新リリース"></a>
+  <a href="https://github.com/clark970417-eng/VocaLume/actions/workflows/compatibility.yml"><img src="https://github.com/clark970417-eng/VocaLume/actions/workflows/compatibility.yml/badge.svg" alt="互換性・安定性チェック"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-informational" alt="対応プラットフォーム：Windows と macOS">
+  <img src="https://img.shields.io/badge/status-public%20beta-orange" alt="ステータス：パブリックベータ">
+</p>
+
+<p align="center">
+  <a href="#ダウンロード">ダウンロード</a> ·
+  <a href="#クイックスタート">クイックスタート</a> ·
+  <a href="#機能">機能</a> ·
+  <a href="https://vocalume.vercel.app/#demo">デモ動画</a> ·
+  <a href="./installation.md">インストールガイド（英語）</a> ·
+  <a href="./README.md">ドキュメント</a><br>
+  <a href="../README.md">English</a> · <a href="./README.zh-TW.md">繁體中文</a> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.ko.md">한국어</a>
+</p>
+
+[![日本語の YouTube ライブ配信で動く VocaLume：動画に日本語と繁体字中国語の二言語字幕、右側のチャット欄では各メッセージの下に翻訳が表示されている。クリックすると VocaLume のサイトでデモ動画を見られます。](../website/dist/assets/demo-poster.png)](https://vocalume.vercel.app/#demo)
+
+<p align="center"><sub>▶ VocaLume のサイトで<a href="https://vocalume.vercel.app/#demo">デモ動画を見る</a>。デモ内の配信とチャットは再現画面です。</sub></p>
+
+VocaLume はデスクトップアプリとブラウザ拡張機能で構成されています。アプリはパソコンで再生中の音声を聞き取り、二言語の字幕をリアルタイムに表示します。拡張機能は対応サイトの投稿・タイトル・チャットを翻訳し、あなたが書いた下書きを別の言語に変換します。送信するかどうかは**あなた自身**が決めます。ローカルモードでは音声認識も翻訳もすべて自分のパソコン上で動き、アカウントも有料 API も不要です。メッセージを勝手に送信することはありません。
+
+音声・閲覧・入力の翻訳言語はそれぞれ個別に選べます。
+
+## ダウンロード
+
+**最新版：[VocaLume 4.6.7](https://github.com/clark970417-eng/VocaLume/releases/latest)**（パブリックベータ）。お使いのパソコンに合うファイルを選んでください。*Source code* のアーカイブは不要です。
+
+| お使いのパソコン | インストーラー |
+| --- | --- |
+| Windows x64 | [VocaLume.Setup.4.6.7.exe](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume.Setup.4.6.7.exe) |
+| Mac · Apple シリコン（M1–M5） | [VocaLume-4.6.7-arm64.dmg](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume-4.6.7-arm64.dmg) |
+| Mac · Intel | [VocaLume-4.6.7.dmg](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume-4.6.7.dmg) |
+| ブラウザ拡張機能 · Windows | [vocalume-extension-windows.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/vocalume-extension-windows.zip) |
+| ブラウザ拡張機能 · Mac | [vocalume-extension.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/vocalume-extension.zip) |
+| Linux x64 · 実験的 | [VocaLume-4.6.6.AppImage](https://github.com/clark970417-eng/VocaLume/releases/download/beta-v4.6.6/VocaLume-4.6.6.AppImage)（最後の Linux 版） |
+
+どの Mac か分からない場合は、** → この Mac について** で「チップ」または「プロセッサ」を確認してください。インストーラーはまだコード署名されていないため、Windows や macOS でセキュリティ警告が出ることがあります。リリースページの `SHA256SUMS.txt` でダウンロードしたファイルを確認できます（[手順・英語](./installation.md#verify-downloads)）。
+
+## クイックスタート
+
+1. **デスクトップアプリをインストール**し、初回起動時にモデルをダウンロードします。音声の入力元、話されている言語、字幕の言語を選びます。
+2. **Web サイトで使うには拡張機能も追加します。** ZIP を残しておくフォルダに展開し、`chrome://extensions`（Chrome／Edge）または `opera://extensions`（Opera GX）を開いて**デベロッパーモード**をオンにし、**パッケージ化されていない拡張機能を読み込む**を選びます。
+3. **拡張機能とアプリを一度だけ接続**すると、ブラウザ字幕でローカルエンジンが使えます：[Mac](./installation.md#connect-the-mac-app) · [Windows](./installation.md#connect-the-windows-app)（英語）。
+4. **動画を再生して字幕を開始**するか、対応サイトでテキスト翻訳をオンにします。翻訳された返信を確認してから、自分で送信します。
+
+[インストール手順（英語）](./installation.md) · [トラブルシューティング（英語）](./installation.md#troubleshooting) · [拡張機能と API の設定（英語）](./extension-guide.md)
+
+## 機能
+
+| | できること |
+| --- | --- |
+| **聞く** | パソコンで流れるあらゆる音声をリアルタイムで二言語字幕に。字幕グループは 1 つまたは 4 つから選べます。YouTube の **CC モード**では動画自体の字幕を翻訳します。 |
+| **読む** | YouTube、X、Discord、Twitch などの対応サイトで、投稿・タイトル・チャットの下に翻訳を表示します。 |
+| **返信する** | 慣れた言語で入力し、翻訳ボタン（または Tab）を押すと、サイトの入力欄の中で相手の言語に変換されます。自動送信はしません。 |
+| **配信する** | OBS のブラウザソースまたはテキストファイルで字幕を表示。Windows では OBS のテキストソースへ直接送ることもできます。訳文のみ、または原文と訳文の両方を表示できます。 |
+| **調整する** | チャンネルごとに配信者名・ゲーム用語・配信用語を設定。字幕のフォント、色、縁取り、背景もカスタマイズできます。 |
+| **エンジンを選ぶ** | ローカルモデル（PLaMo 3 Translate、SenseVoice、Haas-ja）、または任意で自分の Gemini、OpenAI、Claude、互換 API キーを使えます。 |
+
+<table>
+  <tr>
+    <td width="50%"><a href="https://vocalume.vercel.app/#chat-demo"><img src="../website/dist/assets/chat-poster.jpg" alt="Discord チャットの再現画面：日本語メッセージの下に中国語訳が表示され、「中 → 日」ボタンで下書きを日本語に変換"></a></td>
+    <td width="50%"><a href="https://vocalume.vercel.app/#obs-demo"><img src="../website/dist/assets/obs-poster.jpg" alt="OBS 配信の再現画面：配信者の日本語音声が日本語と繁体字中国語の字幕になり、視聴者の英語・中国語・韓国語のコメントが日本語に翻訳されて配信者に表示される"></a></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><strong>別の言語で返信</strong> · チャットデモ</sub></td>
+    <td align="center"><sub><strong>配信者向けの双方向翻訳</strong> · OBS デモ</sub></td>
+  </tr>
+</table>
+
+## 対応環境と要件
+
+| | 状況 |
+| --- | --- |
+| **Windows x64** | デスクトップアプリと拡張機能。ローカル接続は Chrome と Edge で確認済み（[検収レポート](./reports/windows-acceptance-2026-11-06.md)）。 |
+| **macOS** | Apple シリコン版と Intel 版。ブラウザ接続は Chrome と Opera GX で確認済み。Apple シリコン版には日本語音声認識用の Haas-ja Q8_0 が同梱されています。 |
+| **Linux x64** | 実験的。単体アプリまたはブラウザのみのモードで利用できます。 |
+| **ブラウザのみの字幕** | WebGPU とネットワーク翻訳が必要です。 |
+| **表示言語** | English、繁體中文、简体中文。翻訳する言語とは別の設定です。 |
+
+速度はパソコンの性能とその時の負荷によって変わります。モデルは初回使用時にダウンロードされ、それぞれ独自のライセンスがあります。
+
+## プライバシー
+
+ローカルモードでは、音声・字幕・下書きはすべて自分のパソコン上で処理されます。ブラウザのみの翻訳や、有効にしたクラウドエンジンを使う場合は、翻訳する音声やテキストがその提供元に送信され、提供元のプライバシー規約と料金が適用されます。VocaLume があなたの代わりに投稿・送信することはありません。問題を報告する際は、パスワードや API キーを含めないでください。詳細は[プライバシー（英語）](./legal/privacy.md)をご覧ください。
+
+## ベータ版で保証できること・できないこと
+
+- **認識や翻訳は間違えることがあります。** 大事な内容は原文と照らし合わせてください。人名、代名詞、スラングは特に注意が必要です。
+- **自動チェックは人によるレビューではありません。** 品質結果は特定の言語ペアと端末を対象としたもので、すべての環境を保証するものではありません。[品質結果と制限事項](./quality/README.md)をご覧ください。
+- **インストーラーは未署名です。** コード署名が完了するまでは、初回インストール時にシステム警告が表示されます。
+
+## 最新情報を受け取る
+
+- **リリース通知：** [GitHub プロジェクト](https://github.com/clark970417-eng/VocaLume)で **Watch → Custom → Releases → Apply** を選ぶと、新しいバージョンの通知が届きます。⭐ Star はブックマークで、通知は届きません。
+- **変更履歴：** [CHANGELOG.md](../CHANGELOG.md) と[リリースノート](./releases/README.md)（旧バージョンへの戻し方を含む）。
+- **アップデート：** 音声キャプチャを停止してから、新しいバージョンを上書きインストールします（[詳細・英語](./installation.md#updating)）。
+
+## フィードバックと参加
+
+[不具合の報告や機能の提案はこちら](https://github.com/clark970417-eng/VocaLume/issues/new/choose)。OS、VocaLume のバージョン、選んだ言語、何が起きたかを添えてください。
+
+<details>
+<summary><strong>開発者向け：</strong>リポジトリ構成、ビルド、テスト</summary>
+
+| フォルダ | 内容 |
+| --- | --- |
+| [`extension/`](../extension/) | ブラウザ拡張機能と native messaging 接続 |
+| [`desktop-app/`](../desktop-app/) | Electron デスクトップアプリとローカルの音声／翻訳エンジン |
+| [`website/`](../website/) | 多言語の製品サイトとインストールページ |
+| [`docs/`](./) | ガイド、リリースノート、品質レポート、法的表記 |
+| [`scripts/`](../scripts/) | パッケージングとメンテナンス |
+
+まずは[開発ガイド（英語）](./development.md)から。リリースビルドは [`release`](../.github/workflows/release.yml) と [`beta`](../.github/workflows/beta.yml) ワークフローで作成され、[`compatibility`](../.github/workflows/compatibility.yml) が安定性チェックを実行します。
+
+</details>
+
+## ライセンスとクレジット
+
+VocaLume のオリジナル部分は [VocaLume Noncommercial License 1.0](../LICENSE) のもとで**非商用**に限り無料で利用できます。商用利用や再販には事前の書面による許可が必要で、派生版は README と「情報」画面に VocaLume のクレジットを記載する必要があります。デスクトップ部分の一部は [LiveTranslate](https://github.com/rioX432/live-translate) に由来し、その MIT ライセンスを保持しています。モデルやその他のサードパーティのコードはそれぞれのライセンスに従います（[サードパーティ表記](./legal/third-party-notices.md)）。ライセンスの正式な条文は英語版です。
