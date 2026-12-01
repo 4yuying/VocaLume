@@ -28,7 +28,7 @@
 
 [![VocaLume 在日文 YouTube 直播上的畫面：影片上顯示日文與繁體中文雙語字幕，右側聊天室每則留言下方都有中文翻譯。點擊前往 VocaLume 網站觀看示範影片。](https://vocalume.vercel.app/assets/demo-poster.png)](https://vocalume.vercel.app/#demo)
 
-<p align="center"><sub>▶ 到 VocaLume 網站<a href="https://vocalume.vercel.app/#demo">觀看示範影片</a>。示範中的直播與聊天室皆為模擬畫面。</sub></p>
+<p align="center"><sub>▶ 到 VocaLume 網站<a href="https://vocalume.vercel.app/#demo">觀看示範影片</a>。<br>直播片段：<a href="https://www.youtube.com/watch?v=KISmMEKMBjk&t=1465s">鹿乃まほろ・原直播 ↗</a> · #まほろくりっぷ<br>實錄字幕，介面、聊天室與觀看人數為模擬。非官方，無合作或推薦關係。</sub></p>
 
 VocaLume 由桌面 App 與瀏覽器擴充功能組成。App 會聽電腦播放的聲音，即時顯示雙語字幕；擴充功能可以翻譯支援網站上的貼文、標題和聊天室，也能把你打好的草稿翻成另一種語言，再由**你自己**決定是否送出。本機模式的語音辨識與翻譯都在你的電腦上執行，不需要帳號，也不需要付費 API，而且絕不會替你自動送出訊息。
 

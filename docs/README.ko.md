@@ -28,7 +28,7 @@
 
 [![일본어 YouTube 라이브 방송에서 실행 중인 VocaLume: 영상 위에 일본어와 번체 중국어 이중 자막이 표시되고, 오른쪽 채팅창의 각 메시지 아래에 번역이 표시됩니다. 클릭하면 VocaLume 웹사이트에서 데모 영상을 볼 수 있습니다.](https://vocalume.vercel.app/assets/demo-poster.png)](https://vocalume.vercel.app/#demo)
 
-<p align="center"><sub>▶ VocaLume 웹사이트에서 <a href="https://vocalume.vercel.app/#demo">데모 영상 보기</a>. 데모 속 방송과 채팅은 재현 화면입니다.</sub></p>
+<p align="center"><sub>▶ VocaLume 웹사이트에서 <a href="https://vocalume.vercel.app/#demo">데모 영상 보기</a>.<br>방송 클립: <a href="https://www.youtube.com/watch?v=KISmMEKMBjk&t=1465s">鹿乃まほろ / Kano Mahoro · 원본 방송 ↗</a> · #まほろくりっぷ<br>방송 영상과 자막은 실제 녹화이며, 브라우저·채팅·시청자 수는 재현 화면입니다. 비공식이며 방송인과의 제휴나 추천 관계가 없습니다.</sub></p>
 
 VocaLume은 데스크톱 앱과 브라우저 확장 프로그램으로 구성됩니다. 앱은 컴퓨터에서 재생되는 소리를 듣고 두 언어로 된 자막을 실시간으로 보여 줍니다. 확장 프로그램은 지원 사이트의 게시물, 제목, 채팅을 번역하고, 직접 쓴 초안을 다른 언어로 바꿔 줍니다. 보낼지는 **사용자가 직접** 결정합니다. 로컬 모드에서는 음성 인식과 번역이 모두 내 컴퓨터에서 실행되므로 계정도 유료 API도 필요 없으며, 메시지를 대신 보내는 일은 절대 없습니다.
 

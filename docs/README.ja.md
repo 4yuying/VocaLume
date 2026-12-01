@@ -28,7 +28,7 @@
 
 [![日本語の YouTube ライブ配信で動く VocaLume：動画に日本語と繁体字中国語の二言語字幕、右側のチャット欄では各メッセージの下に翻訳が表示されている。クリックすると VocaLume のサイトでデモ動画を見られます。](https://vocalume.vercel.app/assets/demo-poster.png)](https://vocalume.vercel.app/#demo)
 
-<p align="center"><sub>▶ VocaLume のサイトで<a href="https://vocalume.vercel.app/#demo">デモ動画を見る</a>。デモ内の配信とチャットは再現画面です。</sub></p>
+<p align="center"><sub>▶ VocaLume のサイトで<a href="https://vocalume.vercel.app/#demo">デモ動画を見る</a>。<br>配信クリップ：<a href="https://www.youtube.com/watch?v=KISmMEKMBjk&t=1465s">鹿乃まほろ・元の配信 ↗</a> · #まほろくりっぷ<br>配信映像と字幕は実際の録画で、ブラウザ・チャット・視聴者数は再現です。非公式であり、配信者との提携や推薦はありません。</sub></p>
 
 VocaLume はデスクトップアプリとブラウザ拡張機能で構成されています。アプリはパソコンで再生中の音声を聞き取り、二言語の字幕をリアルタイムに表示します。拡張機能は対応サイトの投稿・タイトル・チャットを翻訳し、あなたが書いた下書きを別の言語に変換します。送信するかどうかは**あなた自身**が決めます。ローカルモードでは音声認識も翻訳もすべて自分のパソコン上で動き、アカウントも有料 API も不要です。メッセージを勝手に送信することはありません。
 

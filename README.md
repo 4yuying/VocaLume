@@ -28,7 +28,7 @@
 
 [![VocaLume on a Japanese YouTube live stream: bilingual Japanese and Traditional Chinese captions over the video, and every chat message translated underneath. Click to watch the demo on the VocaLume website.](https://vocalume.vercel.app/assets/demo-poster.png)](https://vocalume.vercel.app/#demo)
 
-<p align="center"><sub>▶ <a href="https://vocalume.vercel.app/#demo">Watch the demos</a> on the VocaLume website. Streams and chat in the demos are simulated.</sub></p>
+<p align="center"><sub>▶ <a href="https://vocalume.vercel.app/#demo">Watch the demos</a> on the VocaLume website.<br>Stream clip: <a href="https://www.youtube.com/watch?v=KISmMEKMBjk&t=1465s">鹿乃まほろ / Kano Mahoro · original stream ↗</a> · #まほろくりっぷ<br>The clip and its subtitles are real recordings; the browser, chat and viewer count are simulated. Unofficial; no partnership with or endorsement by the streamer.</sub></p>
 
 > **免費在自己的電腦翻譯直播與聊天。** 看雙語字幕、讀懂聊天室，打中文也能翻成日文再回覆。→ [繁體中文說明](./docs/README.zh-TW.md) · [中文使用手冊](./docs/user-guide.md)
 
