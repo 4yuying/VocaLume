@@ -26,7 +26,7 @@
   <a href="../README.md">English</a> · <a href="./README.zh-TW.md">繁體中文</a> · <a href="./README.ja.md">日本語</a> · <a href="./README.ko.md">한국어</a>
 </p>
 
-[![VocaLume 在日文 YouTube 直播上的画面：视频上显示日文与中文双语字幕，右侧聊天室每条留言下方都有中文翻译。点击前往 VocaLume 网站观看示范视频。](../website/dist/assets/demo-poster.png)](https://vocalume.vercel.app/#demo)
+[![VocaLume 在日文 YouTube 直播上的画面：视频上显示日文与中文双语字幕，右侧聊天室每条留言下方都有中文翻译。点击前往 VocaLume 网站观看示范视频。](https://vocalume.vercel.app/assets/demo-poster.png)](https://vocalume.vercel.app/#demo)
 
 <p align="center"><sub>▶ 到 VocaLume 网站<a href="https://vocalume.vercel.app/#demo">观看示范视频</a>。示范中的直播与聊天室均为模拟画面。</sub></p>
 
@@ -71,8 +71,8 @@ VocaLume 由桌面 App 与浏览器扩展组成。App 会听电脑播放的声�
 
 <table>
   <tr>
-    <td width="50%"><a href="https://vocalume.vercel.app/#chat-demo"><img src="../website/dist/assets/chat-poster.jpg" alt="模拟的 Discord 聊天：日文消息下方显示中文翻译，「中 → 日」按钮把用户的草稿翻成日文"></a></td>
-    <td width="50%"><a href="https://vocalume.vercel.app/#obs-demo"><img src="../website/dist/assets/obs-poster.jpg" alt="模拟的 OBS 直播：主播的日语语音显示为日文与中文字幕，观众的英文、中文、韩文留言翻成日文给主播看"></a></td>
+    <td width="50%"><a href="https://vocalume.vercel.app/#chat-demo"><img src="https://vocalume.vercel.app/assets/chat-poster.jpg" alt="模拟的 Discord 聊天：日文消息下方显示中文翻译，「中 → 日」按钮把用户的草稿翻成日文"></a></td>
+    <td width="50%"><a href="https://vocalume.vercel.app/#obs-demo"><img src="https://vocalume.vercel.app/assets/obs-poster.jpg" alt="模拟的 OBS 直播：主播的日语语音显示为日文与中文字幕，观众的英文、中文、韩文留言翻成日文给主播看"></a></td>
   </tr>
   <tr>
     <td align="center"><sub><strong>用另一种语言回复</strong> · 聊天示范</sub></td>
