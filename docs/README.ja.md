@@ -26,7 +26,7 @@
   <a href="../README.md">English</a> · <a href="./README.zh-TW.md">繁體中文</a> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.ko.md">한국어</a>
 </p>
 
-[![日本語の YouTube ライブ配信で動く VocaLume：動画に日本語と繁体字中国語の二言語字幕、右側のチャット欄では各メッセージの下に翻訳が表示されている。クリックすると VocaLume のサイトでデモ動画を見られます。](../website/dist/assets/demo-poster.png)](https://vocalume.vercel.app/#demo)
+[![日本語の YouTube ライブ配信で動く VocaLume：動画に日本語と繁体字中国語の二言語字幕、右側のチャット欄では各メッセージの下に翻訳が表示されている。クリックすると VocaLume のサイトでデモ動画を見られます。](https://vocalume.vercel.app/assets/demo-poster.png)](https://vocalume.vercel.app/#demo)
 
 <p align="center"><sub>▶ VocaLume のサイトで<a href="https://vocalume.vercel.app/#demo">デモ動画を見る</a>。デモ内の配信とチャットは再現画面です。</sub></p>
 
@@ -71,8 +71,8 @@ VocaLume はデスクトップアプリとブラウザ拡張機能で構成さ�
 
 <table>
   <tr>
-    <td width="50%"><a href="https://vocalume.vercel.app/#chat-demo"><img src="../website/dist/assets/chat-poster.jpg" alt="Discord チャットの再現画面：日本語メッセージの下に中国語訳が表示され、「中 → 日」ボタンで下書きを日本語に変換"></a></td>
-    <td width="50%"><a href="https://vocalume.vercel.app/#obs-demo"><img src="../website/dist/assets/obs-poster.jpg" alt="OBS 配信の再現画面：配信者の日本語音声が日本語と繁体字中国語の字幕になり、視聴者の英語・中国語・韓国語のコメントが日本語に翻訳されて配信者に表示される"></a></td>
+    <td width="50%"><a href="https://vocalume.vercel.app/#chat-demo"><img src="https://vocalume.vercel.app/assets/chat-poster.jpg" alt="Discord チャットの再現画面：日本語メッセージの下に中国語訳が表示され、「中 → 日」ボタンで下書きを日本語に変換"></a></td>
+    <td width="50%"><a href="https://vocalume.vercel.app/#obs-demo"><img src="https://vocalume.vercel.app/assets/obs-poster.jpg" alt="OBS 配信の再現画面：配信者の日本語音声が日本語と繁体字中国語の字幕になり、視聴者の英語・中国語・韓国語のコメントが日本語に翻訳されて配信者に表示される"></a></td>
   </tr>
   <tr>
     <td align="center"><sub><strong>別の言語で返信</strong> · チャットデモ</sub></td>
