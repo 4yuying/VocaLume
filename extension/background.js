@@ -4,6 +4,7 @@ import {NativeClient} from './native-client.mjs';
 import {UI_LANGUAGE_KEY,UI_REGION_LOCALE_KEY,lookupRegionalUiLanguage,uiLanguagePreference} from './ui-language.mjs';
 import {createUiLanguageSync} from './ui-language-sync.mjs';
 import {WEBSITE_ORIGIN} from './website-language.mjs';
+import {installReaderTools} from './reader-background.mjs';
 let uiLanguageSync;
 let desktopClient;
 const desktop={request:(...args)=>{if(!desktopClient){desktopClient=new NativeClient(chrome.runtime);desktopClient.onEvent=desktopEvent;}return desktopClient.request(...args);}};
@@ -504,3 +505,7 @@ chrome.runtime.onMessage.addListener((m,s,send)=>{
  } else return;
  Promise.resolve(task).then(text=>send({ok:true,text}),e=>send({ok:false,error:e.message}));return true;
 });
+
+// Reading tools (page and novel, selection, subtitles, manga OCR, PDF) use the same translator.
+// typeof keeps the source runnable by tests that strip imports.
+if(typeof installReaderTools==='function')installReaderTools({chrome,translate:(text,direction,glossary,priority)=>translate(text,direction,priority,false,glossary)});

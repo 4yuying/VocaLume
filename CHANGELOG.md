@@ -2,6 +2,11 @@
 
 This file records user-facing changes. Public preview builds use `beta-vX.Y.Z` tags; stable builds use `vX.Y.Z` tags.
 
+## Unreleased - 2026-12-02
+
+- Add reading tools for foreign web pages, novels, anime subtitles, manga and PDFs, using the existing translation engine. Translate a whole page in bilingual or replace mode (viewport first, ruby skipped, `<br>`-separated novel lines kept apart) and optionally remember a site. Translate a selection from a floating button, the context menu or Alt+S. Overlay translated streaming-site subtitles (Netflix, Disney+, Prime Video, Crunchyroll, Bilibili, ABEMA and common HTML5 players) above the originals; YouTube stays on VocaLume's own caption mode. Recognize manga speech bubbles on the device (PP-OCRv6 via onnxruntime-web; about 23 MB of models downloaded once and verified by SHA-256) and overlay vertical translations. Open PDFs in a reader that overlays or sets side by side the translated paragraphs, keeping two-column layouts, with OCR for scanned pages. Add per-site and global glossaries. Shortcuts: Alt+A page, Alt+S selection, Alt+M manga.
+- Credit the bundled components in `extension/reader/vendor/NOTICE.md`: the OCR pipeline from Sakutto (MIT), PaddleOCR models and dictionary (Apache-2.0), onnxruntime-web (MIT) and pdf.js (Apache-2.0).
+
 ## Unreleased - 2026-10-28
 
 - Add a remembered English / Traditional Chinese interface selector to the desktop App and extension popup, independent of translation language pairs. Localize desktop settings, onboarding, accessible labels and common status messages; keep spoken captions, drafts, personal terms and API values unchanged. Add visible Chinese quick-start instructions to the English README and retain the full Chinese guide.
