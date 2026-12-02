@@ -1,0 +1,100 @@
+// Popup controls for the reading tools. Settings live in chrome.storage.local and every open
+// page reacts to them; actions go to the active tab's content script.
+const T = globalThis.VocaLumeReaderText, {t, ready} = globalThis.VocaLumeReaderI18n;
+const $ = id => document.getElementById(id);
+
+const status = text => { $('readerStatus').textContent = text; };
+async function activeTab() {
+  const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
+  return tab;
+}
+const hostOf = url => { try { const parsed = new URL(url); return /^https?:$/u.test(parsed.protocol) ? parsed.hostname.toLowerCase() : ''; } catch { return ''; } };
+const looksLikePdf = url => /\.pdf(?:$|[?#])/iu.test(url || '');
+
+async function sendToTab(message, frameId) {
+  const tab = await activeTab();
+  if (!Number.isInteger(tab?.id) || !/^(?:https?|file):/u.test(tab.url || '')) { status(t('這個頁面不能使用閱讀工具。')); return null; }
+  try {
+    return await chrome.tabs.sendMessage(tab.id, message, Number.isInteger(frameId) ? {frameId} : undefined);
+  } catch (_error) {
+    status(t('請重新整理這個分頁後再試一次。'));
+    return null;
+  }
+}
+
+function localize() {
+  for (const element of document.querySelectorAll('#readerTools [data-vlr-key]')) element.textContent = t(element.dataset.vlrKey);
+  for (const element of document.querySelectorAll('#readerTools [data-vlr-placeholder]')) element.placeholder = t(element.dataset.vlrPlaceholder);
+}
+
+async function loadGlossary() {
+  const tab = await activeTab();
+  const host = hostOf(tab?.url);
+  const scope = $('readerGlossaryScope');
+  scope.querySelector('[value="site"]').disabled = !host;
+  if (!host) scope.value = 'global';
+  const {readerGlossary = {}} = await chrome.storage.local.get('readerGlossary');
+  $('readerGlossary').value = T.formatGlossary(readerGlossary[scope.value === 'site' ? host : 'global']);
+}
+async function saveGlossary() {
+  const host = hostOf((await activeTab())?.url);
+  const key = $('readerGlossaryScope').value === 'site' && host ? host : 'global';
+  const {terms, invalid} = T.parseGlossary($('readerGlossary').value);
+  if (invalid.length) { $('readerGlossaryStatus').textContent = t('第 {lines} 行格式不對，請用「原文 → 譯文」。', {lines: invalid.join(', ')}); return; }
+  const {readerGlossary = {}} = await chrome.storage.local.get('readerGlossary');
+  const next = {...readerGlossary};
+  if (terms.length) next[key] = terms; else delete next[key];
+  await chrome.storage.local.set({readerGlossary: next});
+  $('readerGlossaryStatus').textContent = t('已儲存 {count} 個詞。', {count: terms.length});
+}
+
+async function init() {
+  await ready;
+  localize();
+  const tab = await activeTab();
+  const host = hostOf(tab?.url);
+  const saved = await chrome.storage.local.get(['readerPageMode', 'readerAutoSites', 'readerSubtitles', 'readerSelectionButton']);
+  $('readerReplace').checked = saved.readerPageMode === 'replace';
+  $('readerAuto').checked = Boolean(host && saved.readerAutoSites?.[host]);
+  $('readerAuto').disabled = !host;
+  $('readerSubtitles').checked = saved.readerSubtitles?.enabled === true;
+  $('readerSubtitleReplace').checked = saved.readerSubtitles?.mode === 'replace';
+  $('readerSubtitleReplace').disabled = !$('readerSubtitles').checked;
+  $('readerSelection').checked = saved.readerSelectionButton !== false;
+  if (looksLikePdf(tab?.url)) $('readerPdf').textContent = t('翻譯此 PDF');
+  const state = await chrome.tabs.sendMessage(tab?.id, {type: 'reader-state'}, {frameId: 0}).catch(() => null);
+  if (state?.active) $('readerPage').textContent = t('還原原文');
+
+  $('readerPage').addEventListener('click', async () => {
+    const reply = await sendToTab({type: 'reader-page', action: 'toggle'});
+    if (reply) $('readerPage').textContent = reply.active ? t('還原原文') : t('翻譯此頁');
+  });
+  $('readerManga').addEventListener('click', async () => {
+    if (await sendToTab({type: 'reader-manga'}, 0)) close();
+  });
+  $('readerPdf').addEventListener('click', async () => {
+    const current = await activeTab();
+    await chrome.runtime.sendMessage({type: 'reader-open-pdf', src: looksLikePdf(current?.url) ? current.url : ''});
+    close();
+  });
+  $('readerReplace').addEventListener('change', async event => {
+    const mode = event.target.checked ? 'replace' : 'bilingual';
+    await chrome.storage.local.set({readerPageMode: mode});
+    sendToTab({type: 'reader-page', action: 'mode', mode});
+  });
+  $('readerAuto').addEventListener('change', async event => {
+    const {readerAutoSites = {}} = await chrome.storage.local.get('readerAutoSites');
+    const next = {...readerAutoSites};
+    if (event.target.checked) next[host] = true; else delete next[host];
+    await chrome.storage.local.set({readerAutoSites: next});
+    if (event.target.checked) { const reply = await sendToTab({type: 'reader-page', action: 'start'}); if (reply) $('readerPage').textContent = t('還原原文'); }
+  });
+  const saveSubtitles = () => chrome.storage.local.set({readerSubtitles: {enabled: $('readerSubtitles').checked, mode: $('readerSubtitleReplace').checked ? 'replace' : 'bilingual'}});
+  $('readerSubtitles').addEventListener('change', () => { $('readerSubtitleReplace').disabled = !$('readerSubtitles').checked; saveSubtitles(); });
+  $('readerSubtitleReplace').addEventListener('change', saveSubtitles);
+  $('readerSelection').addEventListener('change', event => chrome.storage.local.set({readerSelectionButton: event.target.checked}));
+  $('readerGlossaryScope').addEventListener('change', loadGlossary);
+  $('readerGlossarySave').addEventListener('click', saveGlossary);
+  await loadGlossary();
+}
+init().catch(error => status(String(error?.message || error)));

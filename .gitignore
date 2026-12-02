@@ -54,6 +54,8 @@ __pycache__/
 /icons
 /ort
 /vendor
+/reader
+/reader-background.mjs
 /desktop
 /tests
 
