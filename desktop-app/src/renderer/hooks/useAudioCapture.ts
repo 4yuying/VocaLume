@@ -35,6 +35,7 @@ export { AudioCaptureStartError } from './captureAcquisition'
  *   demoted to a turn-boundary hint and does not gate the stream.
  */
 export type CaptureMode = 'cascade' | 'realtime'
+type CaptureOptions = { captureMode?: CaptureMode; prepareTranslation?: boolean; preferPauseBoundaries?: boolean }
 
 /** Speech turn boundary hint emitted by VAD in realtime mode (#721) */
 export type SpeechBoundary = 'start' | 'end'
@@ -52,7 +53,7 @@ export interface UseAudioCaptureReturn {
   inputLevel: InputLevel
   permissionError: string | null // #48: mic permission error
   hasVirtualAudioDevice: boolean // #125: BlackHole/Soundflower detected
-  start: (options?: { captureMode?: CaptureMode; preferPauseBoundaries?: boolean }) => Promise<void>
+  start: (options?: CaptureOptions) => Promise<void>
   stop: () => void
   /** Callback for periodic rolling buffer during speech (streaming mode). Returns unsubscribe function. */
   onStreamingChunk: (callback: PreviewDelivery, canSend: () => boolean) => () => void
@@ -282,7 +283,7 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
   const processNoiseSuppression = noiseSuppression?.processStream
   const destroyNoiseSuppression = noiseSuppression?.destroy
 
-  const start = useCallback(async (options?: { captureMode?: CaptureMode; preferPauseBoundaries?: boolean }) => {
+  const start = useCallback(async (options?: CaptureOptions) => {
     if (isCapturing) return
 
     try {
@@ -385,6 +386,12 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
             if (send) {
               send(segment.audio, segment.evidence)
               releaseAcceptedVadAudio(vadRef.current)
+            }
+          } else if (cascadeBuffer && isSpeakingRef.current && options?.prepareTranslation) {
+            const callback = streamingCallbackRef.current
+            if (callback?.canSend()) {
+              const chunk = cascadeBuffer.previewForTranslation()
+              if (chunk) callback.send(chunk.audio, chunk.evidence)
             }
           }
 

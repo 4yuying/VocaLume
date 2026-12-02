@@ -90,7 +90,7 @@ export function useEngineSettings(init: EngineSettingsInit): EngineSettingsState
       // The main process also migrates the persisted value on startup.
       if (s.translationEngine) {
         const raw = str(s.translationEngine, 'auto')
-        const valid: EngineMode[] = ['auto', 'rotation', 'online', 'online-public', 'online-deepl', 'online-gemini', 'online-microsoft', 'offline-hymt15', 'offline-hymt2', 'offline-hunyuan-mt', 'offline-apple']
+        const valid: EngineMode[] = ['auto', 'rotation', 'online', 'online-public', 'online-deepl', 'online-gemini', 'online-microsoft', 'offline-hymt2', 'offline-hunyuan-mt', 'offline-apple', 'offline-plamo3']
         setEngineMode((valid.includes(raw as EngineMode) ? raw : 'auto') as EngineMode)
       }
       if (s.googleApiKey) setApiKey(str(s.googleApiKey, ''))
@@ -123,7 +123,7 @@ export function useEngineSettings(init: EngineSettingsInit): EngineSettingsState
     }).catch(() => setSettingsLoaded(true))
   }, [])
 
-  // Detect GPU — fall back to HY-MT1.5 if no GPU
+  // Detect GPU — show CPU-only status if no GPU
   useEffect(() => {
     // Wait for the saved mode before starting a native GPU probe. Public/cloud
     // translation does not need it; changing to a local mode probes on demand.
@@ -133,7 +133,7 @@ export function useEngineSettings(init: EngineSettingsInit): EngineSettingsState
       if (!info.hasGpu) {
         window.api.getSettings().then((s) => {
           if (!s.translationEngine) {
-            setEngineMode('offline-hymt15')
+            setEngineMode('offline-plamo3')
           }
         })
       }

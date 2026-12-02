@@ -78,7 +78,7 @@ function captureEvidence(value: unknown, chunk: Float32Array, checkpointOnly = f
     return undefined
   }
   return checkpointOnly && evidence?.captureStartSample !== undefined && evidence.captureEndSample !== undefined
-    ? { ...evidence, checkpointOnly: true } : evidence
+    ? { ...evidence, checkpointOnly: true, ...(window.preparationOnly === true && { preparationOnly: true as const }) } : evidence
 }
 
 /**

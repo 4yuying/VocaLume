@@ -279,6 +279,7 @@ export function useSettingsState(): SettingsState {
       if (options?.captureAudio !== false) {
         await session.audio.start({
           captureMode: config.mode === 'e2e' ? 'realtime' : 'cascade',
+          prepareTranslation: result.prepareTranslation,
           ...(config.mode === 'cascade' && isNetworkCascadeTranslator(config.translatorEngineId) ? { preferPauseBoundaries: true } : {})
         })
       }
@@ -333,6 +334,7 @@ export function useSettingsState(): SettingsState {
       const resumeMode = (session.crashedSession.config as { mode?: string }).mode === 'e2e' ? 'realtime' : 'cascade'
       await session.audio.start({
         captureMode: resumeMode,
+        prepareTranslation: result.prepareTranslation,
         ...(resumeMode === 'cascade' && isNetworkCascadeTranslator(session.crashedSession.config.translatorEngineId) ? { preferPauseBoundaries: true } : {})
       })
       session.setIsRunning(true)

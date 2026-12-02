@@ -14,7 +14,7 @@ import { buildEngineConfig, resolveEngineMode } from '../engine-selection'
 import type { EngineMode, SttEngineType } from '../engine-selection'
 import type { AppContext } from './app-context'
 import { HunyuanMT2Translator } from '../engines/translator/HunyuanMT2Translator'
-import { HunyuanMT15Translator } from '../engines/translator/HunyuanMT15Translator'
+import { PLaMo3Translator } from '../engines/translator/PLaMo3Translator'
 import { translateWrittenDraft } from './draft-fidelity'
 import { selectDraftTerminology } from './draft-glossary'
 import { CompanionScheduler } from './companion-scheduler'
@@ -159,7 +159,7 @@ export async function startExtensionCompanion(
     socket.setEncoding('utf8')
     let buffer = '', pending = 0, closed = false
     const queue = new CompanionScheduler()
-    let translator: HunyuanMT2Translator | HunyuanMT15Translator | undefined
+    let translator: HunyuanMT2Translator | PLaMo3Translator | undefined
     let translatorMode: string | undefined
     let textRequests = 0
     let textRequestEpoch = 0
@@ -169,12 +169,12 @@ export async function startExtensionCompanion(
       if (ownsSession) send({ event: 'performance', result: state })
       if (state.speculativeTranslationPaused && translator) scheduleTranslatorRelease(0)
     })
-    type LocalMode = 'offline-hymt2' | 'offline-hymt15'
-    const modeOf = (value: unknown): LocalMode => value === 'offline-hymt2' ? 'offline-hymt2' : 'offline-hymt15'
-    const translatorFor = async (mode: LocalMode): Promise<HunyuanMT2Translator | HunyuanMT15Translator> => {
+    type LocalMode = 'offline-hymt2' | 'offline-plamo3'
+    const modeOf = (value: unknown): LocalMode => value === 'offline-hymt2' ? 'offline-hymt2' : 'offline-plamo3'
+    const translatorFor = async (mode: LocalMode): Promise<HunyuanMT2Translator | PLaMo3Translator> => {
       if (!translator || translatorMode !== mode) {
         await translator?.dispose()
-        translator = mode === 'offline-hymt2' ? new HunyuanMT2Translator({ variant: '7B-Q4_K_M' }) : new HunyuanMT15Translator()
+        translator = mode === 'offline-hymt2' ? new HunyuanMT2Translator({ variant: '7B-Q4_K_M' }) : new PLaMo3Translator()
         translatorMode = mode
       }
       return translator
@@ -214,9 +214,9 @@ export async function startExtensionCompanion(
     }
     const translatorForText = async (mode: LocalMode): Promise<TranslatorEngine> => {
       const pipeline = ctx.pipeline
-      const shared = mode === 'offline-hymt15' ? pipeline?.getTranslatorForBackgroundText?.() : null
+      const shared = mode !== 'offline-hymt2' ? pipeline?.getTranslatorForBackgroundText?.() : null
       if (shared) return shared
-      if (pipeline?.active && pipeline.currentConfig?.translatorEngineId === 'hunyuan-mt-15') {
+      if (pipeline?.active && pipeline.currentConfig?.translatorEngineId === 'plamo-3' && mode === 'offline-plamo3') {
         throw new Error('Pause live captions to translate text while simultaneous translation is enabled.')
       }
       const engine = await translatorFor(mode)

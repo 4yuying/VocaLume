@@ -3,7 +3,7 @@ import type { MediaFileCue } from '../media-transcript'
 import type { UiLanguageChoice, UiLanguageState } from './ui-language'
 
 export interface ElectronAPI {
-  pipelineStart: (config: unknown, captureAudio?: boolean) => Promise<{ success?: boolean; error?: string }>
+  pipelineStart: (config: unknown, captureAudio?: boolean) => Promise<{ success?: boolean; error?: string; prepareTranslation?: boolean }>
   pipelineStop: () => Promise<{ logPath?: string }>
   processAudio: (audioData: number[]) => Promise<unknown>
   processAudioStreaming: (audioData: number[] | Float32Array, evidence?: SpeechEvidence) => Promise<unknown>

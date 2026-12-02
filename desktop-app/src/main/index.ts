@@ -29,9 +29,9 @@ import { GooglePublicTranslator } from '../engines/translator/GooglePublicTransl
 import { SLMTranslator } from '../engines/translator/SLMTranslator'
 import { HunyuanMTTranslator } from '../engines/translator/HunyuanMTTranslator'
 import { HunyuanMT2Translator } from '../engines/translator/HunyuanMT2Translator'
-import { HunyuanMT15Translator } from '../engines/translator/HunyuanMT15Translator'
 import { LFM2Translator } from '../engines/translator/LFM2Translator'
 import { PLaMoTranslator } from '../engines/translator/PLaMoTranslator'
+import { PLaMo3Translator } from '../engines/translator/PLaMo3Translator'
 import { ANETranslator } from '../engines/translator/ANETranslator'
 import { AppleTranslator } from '../engines/translator/AppleTranslator'
 import { OnnxWebTranslator } from '../engines/translator/OnnxWebTranslator'
@@ -192,11 +192,9 @@ async function initPipeline(): Promise<void> {
     onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg),
     kvCacheQuant: store.get('slmKvCacheQuant')
   }))
-  // HY-MT1.5-1.8B — fast default offline translator (#544), replaces OPUS-MT
-  ctx.pipeline.registerTranslator('hunyuan-mt-15', () => new HunyuanMT15Translator({
+  ctx.pipeline.registerTranslator('plamo-3', () => new PLaMo3Translator({
     onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg),
-    kvCacheQuant: store.get('slmKvCacheQuant'),
-    speculativeDecoding: store.get('slmSpeculativeDecoding')
+    kvCacheQuant: store.get('slmKvCacheQuant')
   }))
   ctx.pipeline.registerTranslator('hunyuan-mt-2', () => new HunyuanMT2Translator({
     variant: '7B-Q4_K_M',
@@ -235,13 +233,6 @@ async function initPipeline(): Promise<void> {
       return from === 'auto' ? undefined : [from, store.get('targetLanguage')]
     }
   ))
-  // Speculative decoding: LFM2-350M draft + HY-MT1.5-1.8B verifier (#518)
-  // Token-level speculative decoding for 1.5-2x throughput improvement
-  ctx.pipeline.registerTranslator('speculative-hybrid', () => new HunyuanMT15Translator({
-    onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg),
-    kvCacheQuant: store.get('slmKvCacheQuant'),
-    speculativeDecoding: true
-  }))
   // Speaker identification requires the bundled Apple Silicon FluidAudio helper.
   if (process.platform === 'darwin' && process.arch === 'arm64') {
     ctx.pipeline.registerDiarizer('fluid-audio', () => new FluidAudioDiarizer({
@@ -393,7 +384,7 @@ app.whenReady().then(async () => {
     store.set('isFirstRun', false)
     store.set('sourceLanguage', 'ja')
     store.set('targetLanguage', 'zh')
-    store.set('translationEngine', 'offline-hymt15')
+    store.set('translationEngine', 'offline-plamo3')
     store.set('hasCompletedSetup', true)
   }
   // Serve VAD assets (ONNX, WASM, worklet) from filesystem.
@@ -431,6 +422,7 @@ app.whenReady().then(async () => {
     get: (key: MigratableKey) => store.get(key),
     set: (key: MigratableKey, value: string) => store.set(key, value)
   }
+  if (store.get('translationEngine') === 'offline-hymt15') store.set('translationEngine', 'offline-plamo3')
   migrateLegacyTranslationEngine(migratableStore, log)
   migrateUnsupportedStt(migratableStore, process.platform, process.arch)
   migrateUnsupportedTranslator(migratableStore, process.platform)
