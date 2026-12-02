@@ -99,7 +99,10 @@ describe('mobile companion', () => {
       stopMobileCompanion()
       expect(getMobileCompanionStatus()).toBeNull()
       const restarted = await startMobileCompanion(async () => 'unused')
-      expect((await fetch(new URL('events', restarted.url), { headers: auth(token) })).status).toBe(401)
+      // Same port after restart: Node 22's fetch may first reuse a pooled socket that stop() closed.
+      await vi.waitFor(async () => {
+        expect((await fetch(new URL('events', restarted.url), { headers: auth(token) })).status).toBe(401)
+      })
     } finally {
       controller.abort()
     }
