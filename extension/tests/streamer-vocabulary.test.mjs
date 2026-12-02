@@ -44,6 +44,9 @@ test('packaged content scripts load the same catalogue before scanning and both 
   if(group.js.includes('website-language-content.js')){
    assert.deepEqual(group.matches,['https://vocalume.vercel.app/*']);
    assert.deepEqual(group.js,['website-language-content.js']);
+  }else if(group.world==='MAIN'){
+   assert.deepEqual(group.matches,['https://www.youtube.com/*']);
+   assert.deepEqual(group.js,['youtube-source.js']);
   }else if(group.js.includes('reader/content.js')){
    // Reading tools (page, novel, manga, subtitles) carry their own helpers and no chat scanning.
    assert.deepEqual(group.js,['reader/text-tools.js','reader/messages.js','reader/content.js']);
@@ -55,4 +58,5 @@ test('packaged content scripts load the same catalogue before scanning and both 
  }
  const workflow=fs.readFileSync(new URL('../../.github/workflows/beta.yml',import.meta.url),'utf8');
  assert.match(workflow,/streamer-vocabulary\.js streamer-vocabulary\.mjs/);
+ assert.match(workflow,/youtube-source\.js youtube-cue\.mjs/);
 });
