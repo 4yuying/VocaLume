@@ -24,7 +24,7 @@ let desktopPerformance;
 import {ResultGate} from './stream-core.mjs';
 import {CueCursor} from './cue-cursor.mjs';
 import {NativeCueTimeline} from './youtube-cue.mjs';
-import {protectDraftText,phraseTranslation,viewerPrompt,chinesePrompt,validateTranslation,translateFormatted,TranslationMemo,firstTranslation,polishChinese,normalizeGreetingSource,gameTerminologyPrompt,protectNames,normalizeLivestreamChat} from './translation-policy.mjs';
+import {protectDraftText,phraseTranslation,viewerPrompt,chinesePrompt,validateTranslation,translateFormatted,TranslationMemo,firstTranslation,polishChinese,normalizeGreetingSource,gameTerminologyPrompt,protectNames,normalizeLivestreamChat,chatSlang,chatTerminology} from './translation-policy.mjs';
 import {applyTaiwanLivestreamTerminology,normalizeTaiwanChinese} from './taiwan-chinese.mjs';
 const OPENROUTER="https://openrouter.ai/api/v1",NVIDIA="https://integrate.api.nvidia.com/v1";
 let captionMode='record',captionHold=3,speechFrom='ja',speechTo='zh';
@@ -225,21 +225,34 @@ async function translateSingle(text,direction,priority=false,configured){
   // Static page text (especially the title) must not wait behind the live
   // desktop audio queue. Use the independent text endpoint, then fall back
   // to the selected local engine when the network is unavailable.
-  try{return await freeTranslate(text,direction);}catch(networkError){
+  try{return await freeTranslate(text,direction,undefined,protectChatTerms(text,direction));}catch(networkError){
    try{return await localTranslation(text,direction,15000);}catch(_localError){throw networkError;}
   }
  }
  // Automatic browser text uses the independent network endpoint across
  // language pairs. Keep the local route when desktop speech is selected.
  if(direction==='ja-zh'||(engineMode==='browser'&&configured.speechMode!=='desktop')){
-  return translateCaption(text,undefined,direction,configured);
+  return translateCaption(text,undefined,direction,configured,undefined,false,true);
  }
- try{return await localTranslation(text,direction,15000);}catch(_error){return freeTranslate(text,direction);}
+ try{return await localTranslation(text,direction,15000);}catch(_error){return freeTranslate(text,direction,undefined,protectChatTerms(text,direction));}
 }
+// Built-in streaming terms are locked like names so free machine translation cannot
+// read 配信 as 交付 or スパチャ as 水療.
+// typeof keeps the source runnable by tests that inject only older policy helpers.
+const protectChatTerms=(text,direction)=>protectNames(text,[],typeof chatTerminology==='function'?chatTerminology(text,direction):[]);
 async function translate(text,direction,priority=false,livestreamChat=false){
- const {to}=parseDirection(direction);if(typeof text!=='string'||!text.trim()||text.length>3000)throw new Error('請輸入 1–3000 字');
+ parseDirection(direction);if(typeof text!=='string'||!text.trim()||text.length>3000)throw new Error('請輸入 1–3000 字');
  text=text.trim();
  if(livestreamChat)text=normalizeLivestreamChat(text,direction);
+ // Chat slang and trailing laughter (やばすぎて草, ｗｗｗ) are settled before any engine sees them.
+ const slang=typeof chatSlang!=='function'?{text,finish:value=>value}:chatSlang(text,direction);
+ if(slang.phrase)return slang.phrase;
+ if(!slang.text)return text;
+ text=slang.text;
+ return slang.finish(await translateText(text,direction,priority,livestreamChat));
+}
+async function translateText(text,direction,priority,livestreamChat){
+ const {to}=parseDirection(direction);
  const configured=await settings();
  const key=JSON.stringify(['read',apiCacheScope(configured),direction,priority,livestreamChat,configured.speechMode||'browser',configured.writingStyle||'general',configured.writingQuality||'fast',text]);
  return textMemo.run(key,()=>translateFormatted(text,to,chunk=>translateSingle(chunk,direction,priority,configured)));
@@ -325,14 +338,15 @@ function presentDesktopCaption(segment){
  },Math.max(0,hold-(Date.now()-desktopSettledAt)));
 }
 function cancelTranslations(){translationPending=null;publishedId=-1;for(const controller of captionRequests.values())controller.abort();captionRequests.clear();}
-async function translateCaption(text,signal,direction=pair(speechFrom,speechTo),configured,reference,final=false){
+async function translateCaption(text,signal,direction=pair(speechFrom,speechTo),configured,reference,final=false,chatText=false){
  const phrase=phraseTranslation(text,direction);if(phrase)return phrase;
  if(direction==='ja-zh')text=normalizeGreetingSource(text);
  parseDirection(direction);
  configured ||= await settings();
  if(engineMode==='desktop'||configured.speechMode==='desktop')return localTranslation(text,direction,12000,reference,'fast');
  if(selectedApi(configured)!=='auto')return styledTranslation(text,direction,signal,configured,reference);
- const publicRoute=activeSignal=>freeTranslate(text,direction,activeSignal,undefined,reference);
+ // Chat text locks streaming terms; spoken captions keep plain name protection.
+ const publicRoute=activeSignal=>freeTranslate(text,direction,activeSignal,chatText?protectChatTerms(text,direction):undefined,reference);
  try{
   if(!apiProfile(configured,'nvidia').apiKey&&!apiProfile(configured,'openrouter').apiKey){
    try{return await publicRoute(deadline(signal,3000));}
