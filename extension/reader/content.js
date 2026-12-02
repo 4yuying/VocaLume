@@ -533,6 +533,13 @@
       .item.vertical{writing-mode:vertical-rl;text-orientation:upright;line-height:1.15}
       .item.pending{background:rgba(255,255,255,.55);color:transparent;box-shadow:0 0 0 2px rgba(37,99,235,.55)}
       .item.original{background:transparent;color:transparent;box-shadow:0 0 0 2px rgba(37,99,235,.7)}
+      .item.bubble{display:block;padding:0;border-radius:0;box-shadow:none;background-color:transparent;background-repeat:no-repeat;background-size:100% 100%}
+      .item.bubble .text{position:absolute;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;color:inherit}
+      .item.bubble.vertical{writing-mode:horizontal-tb}
+      .item.bubble .text.vertical{writing-mode:vertical-rl;text-orientation:upright;line-height:1.15}
+      .item.bubble.pending{background-image:none!important;background-color:transparent;box-shadow:0 0 0 2px rgba(37,99,235,.55)}
+      .item.bubble.original{background-image:none!important;box-shadow:none}
+      .item.bubble.original .text{color:transparent}
     </style>`;
     document.documentElement.append(layer);
     manga.layer = layer;
@@ -582,12 +589,25 @@
   function addMangaItem(block) {
     const shadow = mangaLayer();
     const pad = Math.max(3, block.glyph * 0.25);
-    const box = {x: block.box.x - pad, y: block.box.y - pad, w: block.box.w + pad * 2, h: block.box.h + pad * 2};
+    // Inside a detected speech bubble, paint the bubble's own colour over the lettering and
+    // set the translation in the space the bubble leaves; otherwise cover the text box.
+    const bubble = block.bubble?.maskUrl?.startsWith('data:image/png') ? block.bubble : null;
+    const box = bubble ? bubble.box : {x: block.box.x - pad, y: block.box.y - pad, w: block.box.w + pad * 2, h: block.box.h + pad * 2};
     const element = document.createElement('div');
-    element.className = 'item pending';
+    element.className = bubble ? 'item bubble pending' : 'item pending';
     element.title = block.text;
+    let textEl = element, textBox = box;
+    if (bubble) {
+      element.style.backgroundImage = `url("${bubble.maskUrl}")`;
+      element.style.color = bubble.ink;
+      textEl = document.createElement('span');
+      textEl.className = 'text';
+      textBox = bubble.text;
+      Object.assign(textEl.style, {left: `${(textBox.x - box.x) / box.w * 100}%`, top: `${(textBox.y - box.y) / box.h * 100}%`, width: `${textBox.w / box.w * 100}%`, height: `${textBox.h / box.h * 100}%`});
+      element.append(textEl);
+    }
     const anchor = anchorAt(box.x + box.w / 2, box.y + box.h / 2) || document.documentElement;
-    const item = {element, block, anchor, w: box.w, h: box.h, docX: box.x + scrollX, docY: box.y + scrollY};
+    const item = {element, textEl, block, anchor, w: box.w, h: box.h, tw: textBox.w, th: textBox.h, docX: box.x + scrollX, docY: box.y + scrollY};
     if (anchor !== document.documentElement) {
       const rect = anchor.getBoundingClientRect();
       Object.assign(item, {fx: (box.x - rect.left) / rect.width, fy: (box.y - rect.top) / rect.height, fw: box.w / rect.width, fh: box.h / rect.height});
@@ -668,10 +688,10 @@
           const item = placed.get(data.index);
           if (!item) return;
           item.element.classList.remove('pending');
-          item.element.textContent = data.text || item.block.text;
-          const vertical = item.block.vertical && /^(zh|ja)$/u.test(settings.target) && item.h > item.w * 1.3;
-          item.element.classList.toggle('vertical', vertical);
-          fitText(item.element, item.block.glyph * 0.95);
+          item.textEl.textContent = data.text || item.block.text;
+          const vertical = item.block.vertical && /^(zh|ja)$/u.test(settings.target) && (item.block.bubble ? item.th >= item.tw * 0.8 : item.th > item.tw * 1.3);
+          item.textEl.classList.toggle('vertical', vertical);
+          fitText(item.textEl, item.block.glyph * 0.95);
         } else if (data.type === 'done' || data.type === 'error') {
           manga.requests.delete(id);
           resolve(data);
