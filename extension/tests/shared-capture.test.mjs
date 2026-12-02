@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import * as cloud from '../cloud-api.mjs';
 import * as policy from '../translation-policy.mjs';
 import * as taiwan from '../taiwan-chinese.mjs';
+import * as youtubeGlossary from '../youtube-glossary.mjs';
 import {RecordingQueue} from '../recording-queue.mjs';
 import {ResultGate} from '../stream-core.mjs';
 import {CueCursor} from '../cue-cursor.mjs';
@@ -32,7 +33,7 @@ function setup(speechMode, respond, lifecycle={}) {
   close(){this.port=null;nativeClosed++;}
  }
  const source=readFileSync(new URL('../background.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
- vm.runInNewContext(source,{...cloud,...policy,...taiwan,NativeClient,RecordingQueue,ResultGate,CueCursor,NativeCueTimeline,
+ vm.runInNewContext(source,{...cloud,...policy,...taiwan,...youtubeGlossary,NativeClient,RecordingQueue,ResultGate,CueCursor,NativeCueTimeline,
   chrome,AbortSignal,AbortController,URLSearchParams,Date,console,setTimeout:captureTimer,clearTimeout:timer=>timers.delete(timer),
   fetch:async()=>{requests++;return {ok:true,json:async()=>[[['明天的廣播將於晚上9點開始。']]]};}});
  return {

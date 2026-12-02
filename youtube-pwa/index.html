@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#142a2e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="stylesheet" href="./styles.css?v=25">
+  <title>VocaLume 直播字幕</title>
+</head>
+<body>
+  <header>
+    <img src="./icon-192.png" alt="" width="40" height="40">
+    <h1>VocaLume <span>直播字幕</span></h1>
+  </header>
+  <main>
+    <section aria-label="播放設定">
+      <h2>觀看直播</h2>
+      <form id="player-form">
+        <label for="video-url">YouTube 影片或直播網址</label>
+        <div class="field">
+          <input id="video-url" type="url" inputmode="url" autocomplete="off" placeholder="https://youtu.be/…" required>
+          <button type="submit">開啟播放</button>
+        </div>
+        <output id="player-status" class="detail" role="status"></output>
+      </form>
+    </section>
+    <section id="playback" aria-label="播放與字幕">
+      <div id="player-frame" hidden></div>
+      <div class="caption-panel">
+        <button id="landscape-toggle" type="button" class="outline" hidden>橫屏觀看</button>
+        <div class="captions" id="movable-captions">
+          <button id="caption-grip" type="button" class="outline caption-grip">長按移動字幕</button>
+          <div id="caption-history" hidden></div>
+          <div class="caption-row"><span>日文</span><p id="source" data-caption-status="等待字幕">等待字幕</p></div>
+          <div class="caption-row translation"><span>繁中</span><p id="target" data-caption-status="等待翻譯" aria-live="polite">等待翻譯</p></div>
+        </div>
+        <output id="caption-status" class="detail" role="status"></output>
+      </div>
+    </section>
+    <section class="controls" aria-label="字幕來源與翻譯">
+      <h2>即時字幕</h2>
+      <p class="detail">先啟用翻譯，再開始收音。請用手機喇叭播放直播。</p>
+      <div class="caption-setup">
+      <div class="model">
+        <button id="translation-toggle" type="button" aria-pressed="false">啟用手機翻譯</button>
+        <output id="model-status" class="detail" role="status">首次使用需下載翻譯模型。</output>
+      </div>
+        <div class="model">
+          <button id="microphone-toggle" type="button" class="outline" aria-pressed="false">開始麥克風辨識</button>
+          <output id="microphone-status" class="detail" role="status"></output>
+          <p id="microphone-diagnostic" class="detail" hidden></p>
+        </div>
+      </div>
+      <details>
+        <summary>語言與字幕外觀</summary>
+        <div class="caption-settings">
+          <label><span>介面語言</span> <select id="ui-language"><option value="zh-Hant">繁體中文</option><option value="en">English</option></select></label>
+          <label><span>翻譯語言</span> <select id="caption-language"><option value="zh-hant">繁體中文</option><option value="zh-hans">简体中文</option><option value="en">English</option><option value="ko">한국어</option></select></label>
+          <label><span>網站配色</span> <select id="site-theme"><option value="extension">VocaLume</option><option value="mint">深綠</option><option value="ocean">深藍</option><option value="plum">深紫</option><option value="light">淺色</option></select></label>
+          <label><span>字幕組數</span> <select id="caption-count"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
+          <label><span>橫屏字幕大小</span> <input id="landscape-size" type="range" min="14" max="34" value="20"></label>
+          <label><span>橫屏字幕區高度</span> <input id="landscape-height" type="range" min="55" max="100" value="100"></label>
+          <label><span>橫屏字幕區寬度</span> <input id="landscape-width" type="range" min="28" max="52" value="31"></label>
+          <label><span>字幕大小</span> <input id="caption-size" type="range" min="14" max="34" value="20"></label>
+          <label><span>原文字色</span> <input id="source-color" type="color" value="#eef5f3"></label>
+          <label><span>譯文字色</span> <input id="target-color" type="color" value="#eef5f3"></label>
+          <label><span>譯文底色</span> <input id="caption-background" type="color" value="#233a4d"></label>
+          <button id="reset-caption-placement" class="outline" type="button">重設字幕位置</button>
+        </div>
+      </details>
+      <details>
+        <summary>其他字幕來源</summary>
+        <p class="detail">播放直播時可接入創作者提供的字幕串流。回放可載入日文 WebVTT 字幕檔。</p>
+        <form id="feed-form">
+          <label for="feed-url">字幕串流網址</label>
+          <div class="field">
+            <input id="feed-url" type="url" inputmode="url" autocomplete="off" placeholder="https://…">
+            <button type="submit" class="outline">連接</button>
+          </div>
+        </form>
+        <div class="actions">
+          <label class="file-control">載入 .vtt<input id="caption-file" type="file" accept=".vtt,text/vtt"></label>
+          <button id="demo" type="button" class="outline">播放測試字幕</button>
+          <button id="stop-captions" type="button" class="outline" hidden>停止字幕</button>
+        </div>
+      </details>
+    </section>
+    <details class="metrics">
+      <summary>延遲測試</summary>
+      <p id="latency-description" class="detail">從網頁取得可顯示字幕到譯文出現。模型下載與直播來源的延遲另計。</p>
+      <dl>
+        <div><dt>譯文數</dt><dd id="sample-count">0</dd></div>
+        <div><dt>中位數</dt><dd id="median">—</dd></div>
+        <div><dt>P95</dt><dd id="p95">—</dd></div>
+        <div><dt>跳過譯文</dt><dd id="skipped">0</dd></div>
+        <div id="audio-metrics" hidden><dt>跳過音訊段數</dt><dd id="audio-skipped">0</dd></div>
+      </dl>
+      <button id="reset-metrics" type="button" class="outline">清除量測</button>
+    </details>
+  </main>
+  <script type="module" src="./app.mjs?v=24"></script>
+</body>
+</html>

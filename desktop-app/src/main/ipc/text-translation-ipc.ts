@@ -20,11 +20,27 @@ function isLanguage(value: unknown): value is Language {
 
 type TextModel = Pick<PLaMo3Translator, 'downloadModel' | 'initialize' | 'translate' | 'dispose'>
 
+export interface TextTranslatorOptions {
+  /** Keep the owned model loaded this long after a request, so back-to-back requests skip the reload. 0 releases it at once. */
+  keepLoadedMs?: number
+}
+
 export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () => TextModel = () =>
   new PLaMo3Translator({
     kvCacheQuant: store.get('slmKvCacheQuant')
-  })) {
+  }), { keepLoadedMs = 0 }: TextTranslatorOptions = {}) {
   let translating = false
+  let ownedTranslator: TextModel | undefined
+  let ownedTranslatorReady = false
+  let idleTimer: ReturnType<typeof setTimeout> | undefined
+
+  const releaseOwned = async (): Promise<void> => {
+    clearTimeout(idleTimer)
+    const translator = ownedTranslator
+    ownedTranslator = undefined
+    ownedTranslatorReady = false
+    await translator?.dispose()
+  }
 
   return async (input: unknown, from: unknown, to: unknown): Promise<string> => {
     if (typeof input !== 'string' || !input.trim() || input.length > MAX_INPUT_LENGTH) throw new Error('Invalid text length')
@@ -40,8 +56,8 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
     }
 
     translating = true
-    let ownedTranslator: TextModel | undefined
-    let ownedTranslatorReady = false
+    clearTimeout(idleTimer)
+    let succeeded = false
     let remainingRetries = MAX_LIVE_PREEMPTION_RETRIES
     try {
       const work = liveWork(ctx)
@@ -85,7 +101,11 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
           await ownedTranslator.downloadModel()
         }
       }
-      if (source.length <= MAX_CHUNK_LENGTH) return await translateChunk(source)
+      if (source.length <= MAX_CHUNK_LENGTH) {
+        const result = await translateChunk(source)
+        succeeded = true
+        return result
+      }
 
       const lines = []
       for (const line of source.split(/\r\n|\r|\n/)) {
@@ -93,10 +113,16 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
         for (const chunk of splitTranslationText(line, MAX_CHUNK_LENGTH)) chunks.push(await translateChunk(chunk))
         lines.push(chunks.join(to === 'ja' || to === 'zh' ? '' : ' '))
       }
+      succeeded = true
       return lines.join('\n')
     } finally {
       try {
-        await ownedTranslator?.dispose()
+        if (succeeded && keepLoadedMs > 0 && ownedTranslator) {
+          idleTimer = setTimeout(() => { if (!translating) void releaseOwned().catch(() => undefined) }, keepLoadedMs)
+          idleTimer.unref?.()
+        } else {
+          await releaseOwned()
+        }
       } finally {
         translating = false
       }

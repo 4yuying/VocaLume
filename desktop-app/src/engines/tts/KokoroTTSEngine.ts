@@ -120,7 +120,9 @@ export class KokoroTTSEngine implements TTSEngine {
       return { audio: new Float32Array(0), sampleRate: 24000 }
     }
 
-    const voice = this.voiceOverride || DEFAULT_VOICES[language] || 'af_heart'
+    // kokoro-js 1.2 ships only American and British English voices.
+    const override = this.voiceOverride && /^[ab][fm]_/.test(this.voiceOverride) ? this.voiceOverride : undefined
+    const voice = override || DEFAULT_VOICES[language] || 'af_heart'
     const t0 = performance.now()
 
     try {

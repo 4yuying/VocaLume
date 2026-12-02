@@ -1,3 +1,4 @@
+import { pushObsBrowserCaption, startObsBrowserCaption } from './obs-browser-caption'
 import { app } from 'electron'
 import { rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -27,6 +28,12 @@ let latestPush: PendingCaption | undefined
 let pushedCaption = false
 let changingTransport = false
 const changes = new SerialTaskQueue()
+// Local page for an OBS Browser Source; it starts with the first enabled mode.
+let browserUrl = ''
+async function startBrowserSource(): Promise<void> {
+  if (mode !== 'off' && !browserUrl) browserUrl = await startObsBrowserCaption()
+}
+if (mode !== 'off') void startBrowserSource()
 const outputPath = () => join(app.getPath('userData'), 'vocalume-obs-caption.txt')
 const newClient = (name: string) => new ObsCaptionPush(join(app.getPath('appData'), 'obs-studio', 'plugin_config', 'obs-websocket', 'config.json'), name)
 
@@ -98,12 +105,13 @@ function write(text: string, queuedAt?: number): Promise<void> {
 }
 
 export function obsCaptionStatus() {
-  return { mode, transport, source, pushAvailable, path: outputPath(), error,
+  return { mode, transport, source, pushAvailable, path: outputPath(), error, browserUrl,
     hideDesktopOverlay: Boolean(store.get('obsHideDesktopOverlay')) }
 }
 
 export function clearObsCaption(): Promise<void> {
   captions = []
+  pushObsBrowserCaption('')
   if (mode === 'off') return fileDrain ?? Promise.resolve()
   if (transport === 'push' && !pushedCaption && !pushDrain) return Promise.resolve()
   return write('')
@@ -124,6 +132,8 @@ export function configureObsCaptions(value: unknown) {
     try {
       mode = value
       captions = []
+      pushObsBrowserCaption('')
+      await startBrowserSource()
       if (transport === 'file' && (wasEnabled || mode !== 'off')) await writeFileCaption('', undefined, true)
       if (transport === 'push' && wasEnabled && (pushedCaption || pushDrain)) await write('')
       if (error && transport === 'file') mode = 'off'
@@ -203,6 +213,7 @@ function writeCompletedCaptions(): void {
   const text = selected.map(({ sourceText, translatedText }) =>
     mode === 'bilingual' ? [sourceText.trim(), translatedText.trim()].filter(Boolean).join('\n') : translatedText.trim()
   ).join('\n')
+  pushObsBrowserCaption(text)
   void write(text, process.env.VOCALUME_CAPTION_TIMING === '1' ? performance.now() : undefined)
 }
 

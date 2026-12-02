@@ -1,0 +1,209 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { t } from '../../ui-language'
+import { ALL_LANGUAGES, LANGUAGE_LABELS, type Language } from './shared'
+import { playTtsAudio } from './tts-playback'
+
+/** Matches VOICE_REPLY_SAMPLE_RATE / VOICE_REPLY_MAX_SECONDS in main/voice-reply.ts */
+const SAMPLE_RATE = 16_000
+const MAX_SECONDS = 30
+const PLAYBACK_VOLUME = 1
+const STORAGE_KEY = 'vocalume.voiceReply'
+
+type Phase = 'idle' | 'recording' | 'working'
+interface Saved { from: Language; to: Language; output: string }
+
+function loadSaved(): Saved {
+  const fallback: Saved = { from: 'zh', to: 'ja', output: '' }
+  try {
+    const value = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<Saved>
+    return {
+      from: ALL_LANGUAGES.includes(value.from as Language) ? value.from as Language : fallback.from,
+      to: ALL_LANGUAGES.includes(value.to as Language) ? value.to as Language : fallback.to,
+      output: typeof value.output === 'string' ? value.output : fallback.output
+    }
+  } catch {
+    return fallback
+  }
+}
+
+/** Decode a recording to 16 kHz mono samples; the AudioContext resamples. */
+async function toSamples(blob: Blob): Promise<number[]> {
+  const context = new AudioContext({ sampleRate: SAMPLE_RATE })
+  try {
+    const decoded = await context.decodeAudioData(await blob.arrayBuffer())
+    return Array.from(decoded.getChannelData(0).subarray(0, SAMPLE_RATE * MAX_SECONDS))
+  } finally {
+    await context.close().catch(() => undefined)
+  }
+}
+
+/** Speak in your language; VocaLume says the translation on the chosen speaker or virtual microphone. */
+export function VoiceReply({ shortcutPresses }: { shortcutPresses: number }): React.JSX.Element {
+  const [saved, setSaved] = useState<Saved>(loadSaved)
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
+  const [phase, setPhase] = useState<Phase>('idle')
+  const [original, setOriginal] = useState('')
+  const [translation, setTranslation] = useState('')
+  const [voice, setVoice] = useState<{ audio: number[]; sampleRate: number } | null>(null)
+  const [status, setStatus] = useState('')
+  const recorder = useRef<MediaRecorder | null>(null)
+  const limitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const phaseRef = useRef<Phase>('idle')
+  phaseRef.current = phase
+
+  const update = (next: Partial<Saved>): void => {
+    setSaved(previous => {
+      const value = { ...previous, ...next }
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(value)) } catch { /* Keep the choice for this session. */ }
+      return value
+    })
+  }
+
+  useEffect(() => {
+    const refresh = (): void => {
+      navigator.mediaDevices.enumerateDevices()
+        .then(list => setDevices(list.filter(device => device.kind === 'audiooutput' && device.deviceId !== 'default')))
+        .catch(() => setDevices([]))
+    }
+    refresh()
+    navigator.mediaDevices.addEventListener('devicechange', refresh)
+    return () => navigator.mediaDevices.removeEventListener('devicechange', refresh)
+  }, [])
+
+  const play = useCallback(async (audio: number[], sampleRate: number) => {
+    try {
+      await playTtsAudio(audio, sampleRate, PLAYBACK_VOLUME, saved.output)
+    } catch {
+      setStatus('Could not play the voice.')
+    }
+  }, [saved.output])
+
+  const finish = useCallback(async (blob: Blob) => {
+    setPhase('working')
+    setStatus('Translating your speech…')
+    try {
+      const result = await window.api.voiceReply(await toSamples(blob), saved.from, saved.to)
+      setOriginal(result.original)
+      setTranslation(result.translation)
+      if (result.voiceError || !result.audio.length) {
+        setVoice(null)
+        setStatus(result.voiceError ?? 'No voice is available for this language.')
+        return
+      }
+      setVoice({ audio: result.audio, sampleRate: result.sampleRate })
+      setStatus('')
+      await play(result.audio, result.sampleRate)
+    } catch (err) {
+      const message = err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : ''
+      setStatus(message || 'Could not translate. Please try again.')
+    } finally {
+      setPhase('idle')
+    }
+  }, [saved.from, saved.to, play])
+
+  const start = useCallback(async () => {
+    if (phaseRef.current !== 'idle' || saved.from === saved.to) return
+    setStatus('')
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
+      const chunks: Blob[] = []
+      const media = new MediaRecorder(stream)
+      media.ondataavailable = event => { if (event.data.size) chunks.push(event.data) }
+      media.onstop = () => {
+        clearTimeout(limitTimer.current)
+        stream.getTracks().forEach(track => track.stop())
+        recorder.current = null
+        void finish(new Blob(chunks, { type: media.mimeType }))
+      }
+      recorder.current = media
+      media.start()
+      setPhase('recording')
+      limitTimer.current = setTimeout(() => { if (media.state === 'recording') media.stop() }, MAX_SECONDS * 1000)
+    } catch {
+      setStatus('Allow microphone access to speak a reply.')
+    }
+  }, [saved.from, saved.to, finish])
+
+  const stop = useCallback(() => {
+    if (recorder.current?.state === 'recording') recorder.current.stop()
+  }, [])
+
+  const toggle = useCallback(() => {
+    if (phaseRef.current === 'recording') stop()
+    else void start()
+  }, [start, stop])
+
+  // Global shortcut presses arrive as a counter from the settings panel
+  const handledPresses = useRef(shortcutPresses)
+  useEffect(() => {
+    if (shortcutPresses === handledPresses.current) return
+    handledPresses.current = shortcutPresses
+    toggle()
+  }, [shortcutPresses, toggle])
+
+  useEffect(() => () => {
+    clearTimeout(limitTimer.current)
+    if (recorder.current?.state === 'recording') {
+      recorder.current.onstop = null
+      recorder.current.stop()
+      recorder.current.stream.getTracks().forEach(track => track.stop())
+    }
+  }, [])
+
+  const copy = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(translation)
+      setStatus('Translation copied.')
+    } catch {
+      setStatus('Copy the selected translation manually.')
+    }
+  }
+
+  const options = ALL_LANGUAGES.map(language => <option key={language} value={language}>{t(LANGUAGE_LABELS[language])}</option>)
+  const shortcut = navigator.platform.startsWith('Mac') ? '⌘⇧Y' : 'Ctrl+Shift+Y'
+  return <>
+    <h2>{t('Voice reply')}</h2>
+    <div className="text-translation voice-reply">
+      <p className="settings-intro">{t('Speak in your language. VocaLume translates it and says it out loud. Press {0} anywhere to start and again to finish.', [shortcut])}</p>
+      <div className="text-translation-languages">
+        <label className="settings-field">
+          {t('I speak')}
+          <select aria-label={t('I speak')} value={saved.from} disabled={phase !== 'idle'} onChange={event => update({ from: event.target.value as Language })}>{options}</select>
+        </label>
+        <button type="button" aria-label={t('Swap languages')} title={t('Swap languages')} disabled={phase !== 'idle'}
+          onClick={() => update({ from: saved.to, to: saved.from })}>⇄</button>
+        <label className="settings-field">
+          {t('Say it in')}
+          <select aria-label={t('Say it in')} value={saved.to} disabled={phase !== 'idle'} onChange={event => update({ to: event.target.value as Language })}>{options}</select>
+        </label>
+      </div>
+      <label className="settings-field">
+        {t('Play the voice on')}
+        <select aria-label={t('Play the voice on')} value={saved.output} onChange={event => update({ output: event.target.value })}>
+          <option value="">{t('System default')}</option>
+          {devices.map(device => <option key={device.deviceId} value={device.deviceId}>{device.label || device.deviceId}</option>)}
+        </select>
+      </label>
+      <p className="settings-intro">{t('To be heard in Zoom, Meet or Discord, play the voice on a virtual microphone such as BlackHole 2ch (Mac) or VB-CABLE (Windows), and choose it as the microphone in that app.')}</p>
+      <button type="button" className="text-translation-primary" aria-pressed={phase === 'recording'}
+        disabled={phase === 'working' || saved.from === saved.to} onClick={toggle}>
+        {t(phase === 'recording' ? 'Stop and translate' : phase === 'working' ? 'Translating your speech…' : 'Start speaking')}
+      </button>
+      {original && <div className="text-translation-message">
+        <label htmlFor="voice-reply-original">{t('You said')}</label>
+        <span />
+        <textarea id="voice-reply-original" className="settings-input" value={original} readOnly />
+      </div>}
+      {translation && <div className="text-translation-message">
+        <label htmlFor="voice-reply-translation">{t('Translated message')}</label>
+        <span>
+          <button type="button" disabled={!voice || phase !== 'idle'} onClick={() => voice && void play(voice.audio, voice.sampleRate)}>{t('Play again')}</button>
+          {' '}
+          <button type="button" onClick={copy}>{t('Copy translation')}</button>
+        </span>
+        <textarea id="voice-reply-translation" className="settings-input" value={translation} readOnly />
+      </div>}
+      <div role="status">{saved.from === saved.to ? t('Choose two different languages.') : phase === 'recording' ? t('Listening… press again to finish.') : status && t(status)}</div>
+    </div>
+  </>
+}

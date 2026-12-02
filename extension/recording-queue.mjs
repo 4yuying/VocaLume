@@ -199,7 +199,7 @@ export class RecordingQueue {
     this.changeState(entry,'working');this.onChange();
     let timer;
     try{
-     entry.translated=await Promise.race([this.translate(entry.original),
+     entry.translated=await Promise.race([this.translate(entry.original,entry),
       new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('翻譯逾時，可重試')),this.timeoutMs);})]);
      delete entry.error;this.changeState(entry,'done');
     }catch(error){entry.error=String(error.message||error);this.changeState(entry,'failed');}

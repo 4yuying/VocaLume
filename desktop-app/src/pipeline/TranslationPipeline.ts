@@ -331,6 +331,11 @@ export class TranslationPipeline extends EventEmitter {
     this.engineManager.registerSTT(id, factory)
   }
 
+  /** Standalone STT engine for one-off recognition outside the live session. */
+  createSTT(id: string): Promise<STTEngine> {
+    return this.engineManager.createSTT(id)
+  }
+
   registerTranslator(id: string, factory: () => TranslatorEngine): void {
     this.engineManager.registerTranslator(id, factory)
   }

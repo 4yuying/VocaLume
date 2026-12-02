@@ -1,6 +1,7 @@
 import { HaasJaEngine } from '../engines/stt/HaasJaEngine'
 import { clearObsCaption, publishObsCaption, shutdownObsCaptions } from './obs-captions'
 import { LiveCaptionRevisions } from './live-caption-revisions'
+import { publishMobileCaption, stopMobileCompanion } from './mobile-companion'
 import { updatePerformanceState } from './performance-state'
 import { startMacLowPowerMonitor } from './mac-low-power'
 import { bindMemoryPressure } from './memory-pressure'
@@ -272,6 +273,7 @@ async function initPipeline(): Promise<void> {
     }
     if (state === PipelineState.IDLE) {
       void clearObsCaption()
+      publishMobileCaption(null)
       // Recovery briefly enters idle without ending the current session.
       if (process.platform === 'darwin' && ctx.pipeline?.sessionStartTime === null) clearOverlayCaptions(ctx)
     }
@@ -281,6 +283,9 @@ async function initPipeline(): Promise<void> {
   ctx.pipeline.on('result', (result: TranslationResult) => {
     liveRevisions.record(result)
     publishObsCaption(result)
+    if (!result.isInterim && result.translatedText.trim()) {
+      publishMobileCaption({ sourceText: result.sourceText, translatedText: result.translatedText })
+    }
     sendOverlayCaption(ctx, 'translation-result', result)
     ctx.mainWindow?.webContents.send('translation-result', result)
     ctx.logger?.log(result)
@@ -538,6 +543,7 @@ app.on('before-quit', (event) => {
       cleanupShortcuts?.()
       cleanupShortcuts = null
       disposeAutoUpdater()
+      stopMobileCompanion()
       ctx.logger?.endSession()
       ctx.logger = null
       store.set('activeSession', null)

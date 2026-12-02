@@ -88,6 +88,13 @@ export class EngineManager {
     this.sttFactories.set(id, factory)
   }
 
+  /** Build a standalone STT engine that the live pipeline does not own. */
+  async createSTT(id: string): Promise<STTEngine> {
+    const factory = this.sttFactories.get(id)
+    if (!factory) throw new Error(`STT engine not found: ${id}`)
+    return factory()
+  }
+
   registerTranslator(id: string, factory: () => TranslatorEngine): void {
     this.translatorFactories.set(id, factory)
   }

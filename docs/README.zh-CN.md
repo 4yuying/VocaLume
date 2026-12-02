@@ -65,6 +65,9 @@ VocaLume 由桌面 App 与浏览器扩展组成。App 会听电脑播放的声�
 | **听懂** | 把电脑上任何声音实时转成双语字幕，可选单组或四组字幕。YouTube 的 **CC 模式**可直接翻译视频自带的字幕。 |
 | **读懂** | 在 YouTube、X、Discord、Twitch 等支持的网站，于帖子、标题和聊天消息下方显示译文。 |
 | **回复** | 用熟悉的语言打字，按翻译按钮（或 Tab）就在原本的输入框里换成对方的语言。不会自动发送。 |
+| **说出来** | 按 ⌘⇧Y（Windows 为 Ctrl+Shift+Y），用自己的语言说话再按一次。VocaLume 翻译后用扬声器读出来，或送到虚拟麦克风让 Zoom、Meet、Discord 的对方听到。 |
+| **读更多** | 整页翻译（Alt+A）、选中翻译（Alt+S）、Netflix、Prime Video、Crunchyroll 等播放器的字幕、漫画对话框（Alt+M）与 PDF，可按网站设置词汇表。 |
+| **用手机看** | 通过 Tailscale Serve 私人链接与配对码，在手机上看实时字幕、翻译文字。 |
 | **直播** | 通过 OBS 浏览器源或文本文件显示字幕；Windows 也能直接推送到 OBS 文本源。可只显示译文，或同时显示原文。 |
 | **调整** | 按频道设置主播名称、游戏用语与直播词汇；自定义字幕字体、颜色、描边与背景。 |
 | **选择引擎** | 本机模型（PLaMo 3 Translate、SenseVoice、Haas-ja），或选填自己的 Gemini、OpenAI、Claude 及兼容 API 密钥。 |
@@ -87,6 +90,7 @@ VocaLume 由桌面 App 与浏览器扩展组成。App 会听电脑播放的声�
 | **Windows x64** | 桌面 App 与扩展。本机连接已在 Chrome 与 Edge 测试（[验收报告](./reports/windows-acceptance-2026-11-06.md)）。 |
 | **macOS** | 提供 Apple Silicon 与 Intel 版本。浏览器连接已在 Chrome 与 Opera GX 测试。Apple Silicon 版附带日语语音识别用的 Haas-ja Q8_0。 |
 | **Linux x64** | 实验性；可使用独立 App 或纯浏览器模式。 |
+| **iPhone** | 测试中，需从源代码构建。原生 App（[`iphone-app/`](../iphone-app/)）与 YouTube 字幕网页版（[`youtube-pwa/`](../youtube-pwa/)）。 |
 | **纯浏览器字幕** | 需要 WebGPU 与网络文字翻译。 |
 | **界面语言** | English、繁體中文、简体中文、日本語、한국어。App 与扩展连接后会同步界面语言；扩展在官网启用时，官网也会跟着同步。翻译语言另外设置。 |
 
@@ -99,6 +103,7 @@ VocaLume 由桌面 App 与浏览器扩展组成。App 会听电脑播放的声�
 ## 测试版能保证与不能保证的事
 
 - **识别与翻译可能出错。** 重要内容请对照原文；人名、代词与俚语最需要留意。
+- **语音回复**在 macOS 26 可识别各种支持的语言；Windows 与较旧的 Mac 使用字幕识别引擎，可能只听得懂字幕语言。Windows 语音尚未在真机测试。
 - **自动检查不等于人工审阅。** 质量结果只涵盖特定语言组合与设备，不代表所有环境。详见[测试结果与待验证项目](./quality/README.md)。
 - **安装包未签名。** 在完成开发者签名前，第一次安装会出现系统警告。
 

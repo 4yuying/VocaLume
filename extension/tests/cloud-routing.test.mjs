@@ -1,3 +1,4 @@
+import * as youtubeGlossary from '../youtube-glossary.mjs';
 import {NativeCueTimeline} from '../youtube-cue.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,7 +33,7 @@ function setup(speechMode='desktop') {
   return {ok:status===200,status,json:async()=>({choices:[{finish_reason:'stop',message:{content}}]})};
  };
  const source=fs.readFileSync(new URL('../background.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
- const internals=vm.runInNewContext(source+'\n({translateCaption});',{...cloudApi,...taiwanChinese,...policy,NativeClient,RecordingQueue,ResultGate,CueCursor,NativeCueTimeline,chrome,URLSearchParams,AbortSignal,AbortController,Date,console,setTimeout,clearTimeout,fetch});
+ const internals=vm.runInNewContext(source+'\n({translateCaption});',{...cloudApi,...youtubeGlossary,...taiwanChinese,...policy,NativeClient,RecordingQueue,ResultGate,CueCursor,NativeCueTimeline,chrome,URLSearchParams,AbortSignal,AbortController,Date,console,setTimeout,clearTimeout,fetch});
  return {saved,calls,native,state,...internals,call:(message,sender={})=>new Promise(resolve=>listener(message,sender,resolve))};
 }
 
@@ -161,9 +162,9 @@ test('public captions isolate reference-dependent results from an identical sour
  t.state.outputs=['稍後廣播。','稍後廣播。'];
  const source='あとで配信します。';
  const reference='YouTubeのライブ配信を見てください。';
- assert.equal(await t.translateCaption(source,undefined,'ja-zh',t.saved,reference),'稍後直播。');
+ assert.equal(await t.translateCaption(source,undefined,'ja-zh',t.saved,[],true,reference),'稍後直播。');
  assert.equal(await t.translateCaption(source,undefined,'ja-zh',t.saved),'稍後廣播。');
- assert.equal(await t.translateCaption(source,undefined,'ja-zh',t.saved,reference),'稍後直播。');
+ assert.equal(await t.translateCaption(source,undefined,'ja-zh',t.saved,[],true,reference),'稍後直播。');
  assert.equal(t.calls.length,2);
  assert(t.calls.every(call=>new URL(call.url).searchParams.get('q')===source));
 });
@@ -172,7 +173,7 @@ test('configured cloud receives a separate caption reference and only translates
  const t=setup('browser');
  t.state.outputs=['稍後直播。'];
  const current='あとで配信します。',previousSource='YouTubeで生配信を始めます。';
- assert.equal(await t.translateCaption(current,undefined,'ja-zh',t.saved,previousSource),'稍後直播。');
+ assert.equal(await t.translateCaption(current,undefined,'ja-zh',t.saved,[],true,previousSource),'稍後直播。');
  const messages=t.calls[0].body.messages;
  assert.match(messages[0].content,/Return only the translation of current/);
  assert.deepEqual(JSON.parse(messages[1].content),{previousSource,current});

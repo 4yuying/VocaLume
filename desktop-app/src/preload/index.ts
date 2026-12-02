@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld('api', {
   exportFileTranscript: (contents: string) => ipcRenderer.invoke('export-file-transcript', contents),
   translateText: (text: string, sourceLanguage: string, targetLanguage: string) =>
     ipcRenderer.invoke('translate-text', text, sourceLanguage, targetLanguage) as Promise<string>,
+  voiceReply: (audio: number[], sourceLanguage: string, targetLanguage: string) =>
+    ipcRenderer.invoke('voice-reply', audio, sourceLanguage, targetLanguage),
   chooseMediaFolder: () => ipcRenderer.invoke('choose-media-folder'),
   scanMediaFolder: () => ipcRenderer.invoke('scan-media-folder'),
   stopMediaFolderWatch: () => ipcRenderer.invoke('stop-media-folder-watch'),
@@ -313,6 +315,9 @@ contextBridge.exposeInMainWorld('api', {
   updateSetChannel: (channel: 'stable' | 'beta') => ipcRenderer.invoke('update-set-channel', channel),
   updateGetStatus: () => ipcRenderer.invoke('update-get-status'),
   obsCaptionStatus: () => ipcRenderer.invoke('obs-caption-status'),
+  mobileCompanionStatus: () => ipcRenderer.invoke('mobile-companion-status'),
+  setMobileCompanion: (enabled: boolean) => ipcRenderer.invoke('set-mobile-companion', enabled),
+  openMobileCompanion: () => ipcRenderer.invoke('open-mobile-companion'),
   configureObsCaptions: (mode: 'off' | 'translation' | 'bilingual') => ipcRenderer.invoke('configure-obs-captions', mode),
   configureObsCaptionTransport: (transport: 'file' | 'push', source: string) =>
     ipcRenderer.invoke('configure-obs-caption-transport', transport, source),

@@ -65,6 +65,9 @@ Not sure which Mac you have? Open ** → About This Mac** and check *Chip* or *P
 | **Listen** | Live bilingual captions from any audio on your computer, with one or four caption groups. YouTube **CC mode** translates a video's own captions instead. |
 | **Read** | Translations under posts, titles and chat messages on YouTube, X, Discord, Twitch and other supported sites. |
 | **Reply** | Type in your language and press the translate button (or Tab) to turn the draft into the other language inside the site's own composer. Nothing is sent automatically. |
+| **Speak** | Press ⌘⇧Y (Ctrl+Shift+Y on Windows), speak in your language and press again. VocaLume translates it and says it out loud on your speakers, or on a virtual microphone so Zoom, Meet or Discord hear it. |
+| **Read more** | Translate a whole page (Alt+A) or a selection (Alt+S), subtitles on Netflix, Prime Video, Crunchyroll and other players, manga speech bubbles (Alt+M) and PDFs, with per-site glossaries. |
+| **On your phone** | Read live captions and translate text on your phone through a private Tailscale Serve link and a pairing code. |
 | **Stream** | Show captions in OBS through a Browser Source or a text file; Windows can also push straight to an OBS text source. Show the translation alone or with the original. |
 | **Tune** | Per-channel names, game terms and streamer vocabulary; caption fonts, colours, outlines and backgrounds. |
 | **Choose an engine** | On-device models (PLaMo 3 Translate, SenseVoice, Haas-ja) or your own optional Gemini, OpenAI, Claude or compatible API key. |
@@ -87,6 +90,7 @@ Not sure which Mac you have? Open ** → About This Mac** and check *Chip* or *P
 | **Windows x64** | Desktop app and extension. Local connection tested with Chrome and Edge ([acceptance report](./docs/reports/windows-acceptance-2026-11-06.md)). |
 | **macOS** | Apple Silicon and Intel builds. Browser connection tested with Chrome and Opera GX. The Apple Silicon build includes Haas-ja Q8_0 for Japanese speech. |
 | **Linux x64** | Experimental; standalone app or browser-only mode. |
+| **iPhone** | In testing; build from source. A native app ([`iphone-app/`](./iphone-app/)) and a YouTube captions web app ([`youtube-pwa/`](./youtube-pwa/)). |
 | **Browser-only captions** | Need WebGPU and network translation. |
 | **Interface languages** | English, 繁體中文, 简体中文, 日本語 and 한국어. Once the app and extension are connected they share the setting, and the official website follows it while the extension is active there. Translation languages are set separately. |
 
@@ -99,6 +103,7 @@ In local mode, audio, captions and drafts are processed on your computer. Browse
 ## What the beta does and does not promise
 
 - **Recognition and translation can be wrong.** Check anything important against the original; names, pronouns and slang need the most care.
+- **Voice reply** recognizes any supported language on macOS 26. On Windows and older Macs it uses the caption recognizer, which may understand only the caption language. The Windows voice has not been tested on a real machine yet.
 - **Automated checks are not human review.** Quality results cover specific language pairs and devices, not every setup. See [Quality results & limitations](./docs/quality/README.md).
 - **Unsigned installers.** Expect a one-time system warning until builds are code-signed.
 
@@ -120,6 +125,8 @@ In local mode, audio, captions and drafts are processed on your computer. Browse
 | [`extension/`](./extension/) | Browser extension and native-messaging connection |
 | [`desktop-app/`](./desktop-app/) | Electron desktop app and local speech / translation engines |
 | [`website/`](./website/) | Multilingual product website and install pages |
+| [`iphone-app/`](./iphone-app/) | Native iPhone test app (Haas-ja and PLaMo 3 on the device) |
+| [`youtube-pwa/`](./youtube-pwa/) | YouTube captions web app, in testing |
 | [`docs/`](./docs/) | Guides, release notes, quality reports and legal notices |
 | [`scripts/`](./scripts/) | Packaging and maintenance |
 

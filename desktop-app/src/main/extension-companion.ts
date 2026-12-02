@@ -17,6 +17,9 @@ import { HunyuanMT2Translator } from '../engines/translator/HunyuanMT2Translator
 import { PLaMo3Translator } from '../engines/translator/PLaMo3Translator'
 import { translateWrittenDraft } from './draft-fidelity'
 import { selectDraftTerminology } from './draft-glossary'
+import { mergeGlossaries } from '../engines/translator/glossary-manager'
+import { cleanYoutubeGlossary } from '../../../extension/youtube-glossary.mjs'
+import type { GlossaryEntry } from '../engines/types'
 import { CompanionScheduler } from './companion-scheduler'
 import { claimLiveCapture } from './live-capture-claim'
 import { resolveBridgeScript } from '../engines/SubprocessBridge'
@@ -159,6 +162,9 @@ export async function startExtensionCompanion(
     socket.setEncoding('utf8')
     let buffer = '', pending = 0, closed = false
     const queue = new CompanionScheduler()
+    // Equivalent reads can share both a queue slot and a model result. Keep
+    // written drafts separate because their fallback and repair are per request.
+    const pendingReads = new Map<string, { ids: Array<number | undefined>; promote: AbortController }>()
     let translator: HunyuanMT2Translator | PLaMo3Translator | undefined
     let translatorMode: string | undefined
     let textRequests = 0
@@ -225,20 +231,20 @@ export async function startExtensionCompanion(
     }
     /** Terminology is chosen from the whole comment, so a clause retranslated
      * during repair keeps the meaning the full sentence established. */
-    const draftWith = (engine: TranslatorEngine, comment: string, writingStyle?: 'general' | 'viewer' | 'polite') => {
-      const glossary = selectDraftTerminology(comment)
+    const draftWith = (engine: TranslatorEngine, comment: string, writingStyle?: 'general' | 'viewer' | 'polite', youtubeGlossary: GlossaryEntry[] = []) => {
+      const glossary = mergeGlossaries(selectDraftTerminology(comment) ?? [], youtubeGlossary)
       return (text: string, signal?: AbortSignal): Promise<string> =>
         engine.translate(text, 'zh', 'ja', { signal, previousSegments: [], glossary, writingStyle })
     }
     const writtenDraft = async (engine: TranslatorEngine, text: string,
-      style: 'general' | 'viewer' | 'polite' | undefined, signal: AbortSignal, japaneseSource: boolean) =>
+      style: 'general' | 'viewer' | 'polite' | undefined, signal: AbortSignal, japaneseSource: boolean, youtubeGlossary: GlossaryEntry[] = []) =>
       japaneseSource
-        ? { text: await engine.translate(text, 'ja', 'zh', { signal, previousSegments: [], writingStyle: style }) }
-        : await translateWrittenDraft(text, draftWith(engine, text, style), signal)
+        ? { text: await engine.translate(text, 'ja', 'zh', { signal, previousSegments: [], writingStyle: style, ...(youtubeGlossary.length && { glossary: youtubeGlossary }) }) }
+        : await translateWrittenDraft(text, draftWith(engine, text, style, youtubeGlossary), signal)
     /** Answer a draft request later, on the caption model, behind any audio work
      * already queued. Scheduled as its own task: awaiting it from inside the
      * current task would deadlock the serial scheduler. */
-    const deferDraft = (id: number | undefined, text: string, mode: LocalMode, writingStyle?: 'general' | 'viewer' | 'polite', japaneseSource = false): void => {
+    const deferDraft = (id: number | undefined, text: string, mode: LocalMode, writingStyle?: 'general' | 'viewer' | 'polite', japaneseSource = false, youtubeGlossary: GlossaryEntry[] = []): void => {
       pending++
       beginTextRequest()
       void queue.run(false, async localPreempt => {
@@ -247,7 +253,7 @@ export async function startExtensionCompanion(
             if (closed) return
             const fallbackPreempt = AbortSignal.any([localPreempt, globalPreempt])
             const small = await translatorForText(mode)
-            const draft = await writtenDraft(small, text, writingStyle, fallbackPreempt, japaneseSource)
+            const draft = await writtenDraft(small, text, writingStyle, fallbackPreempt, japaneseSource, youtubeGlossary)
             send({ id, ok: true, result: { ...draft, fallbackModel: true, ...(japaneseSource && { quality: 'fast' }) } })
           }, work.hasDetachedFinals ? localPreempt : undefined)
         } catch (error) {
@@ -340,13 +346,33 @@ export async function startExtensionCompanion(
       for (;;) {
         const newline = buffer.indexOf('\n'); if (newline < 0) break
         const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1)
-        let m: { id?: number; op?: string; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown }
+        let m: { id?: number; op?: string; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; youtubeGlossary?: unknown }
         try { m = JSON.parse(line) } catch { send({ ok: false, error: 'Invalid request' }); continue }
         if (!m || typeof m !== 'object') { send({ ok: false, error: 'Invalid request' }); continue }
-        const audioPriority = ['decode', 'init', 'stop', 'browser-claim', 'release-capture'].includes(m.op || '')
+        // Caption translations from the extension wait like audio, not like page text.
+        const liveCaption = m.op === 'translate' && m.liveCaption === true
+        const audioPriority = liveCaption || ['decode', 'init', 'stop', 'browser-claim', 'release-capture'].includes(m.op || '')
+        const direction = m.direction || 'ja-zh'
+        const [from, to] = typeof direction === 'string' ? direction.split('-') as [Language, Language] : []
+        const writtenRequest = !liveCaption && ((from === 'zh' && to === 'ja') || (from === 'ja' && to === 'zh' && m.quality === 'quality'))
+        const youtubeTerms = m.op === 'translate' ? cleanYoutubeGlossary(m.youtubeGlossary) : []
+        const key = m.op === 'translate' && !writtenRequest && typeof m.text === 'string' && m.text.length <= 3000
+          ? JSON.stringify([m.text, from, to, store.get('translationEngine'), youtubeTerms])
+          : undefined
+        const existing = key === undefined ? undefined : pendingReads.get(key)
+        if (existing && existing.ids.length < 16) {
+          existing.ids.push(m.id)
+          if (liveCaption) existing.promote.abort()
+          continue
+        }
         // Reserve capacity for audio/control; excess page text must not disconnect capture.
-        if (pending >= (audioPriority ? 16 : 12)) {
+        if (existing || pending >= (audioPriority ? 16 : 12)) {
           send({ id: m.id, ok: false, error: 'Desktop queue is full; please retry' }); continue
+        }
+        const read = key === undefined ? undefined : { ids: [m.id], promote: new AbortController() }
+        if (key !== undefined && read) pendingReads.set(key, read)
+        const reply = (value: { ok: boolean; result?: unknown; error?: string }): void => {
+          for (const id of read?.ids ?? [m.id]) send({ id, ...value })
         }
         if (ownsSession && m.op === 'decode' && m.final === true) {
           const ending = typeof m.speechEndSample === 'number' && typeof m.speechSeconds === 'number'
@@ -356,12 +382,15 @@ export async function startExtensionCompanion(
         }
         pending++
         if (m.op === 'translate') beginTextRequest()
-        const priority = m.op === 'translate' ? 'background'
+        const priority = m.op === 'translate' && !liveCaption ? 'background'
           : m.op === 'decode' && !m.final && !!m.segment ? 'preview' : 'final'
-        void queue.run(audioPriority, async localPreempt => {
+        let retried = false
+        const run = async (localPreempt: AbortSignal): Promise<boolean> => {
           // Wait before reserving the shared slot: prior teardown may still
           // need that slot to finish draining its accepted messages.
           await previousTeardown
+          let retryRead = false
+          const canRetry = (signal: AbortSignal): boolean => !!read && !retried && !closed && signal.aborted
           const operate = async (preempt: AbortSignal): Promise<void> => {
             let deferred = false
             const alreadyOwned = ownsSession
@@ -482,13 +511,16 @@ export async function startExtensionCompanion(
                 } finally { pipeline.off('source-result', source) }
               } else if (m.op === 'translate') {
                 if (typeof m.text !== 'string' || !m.text.trim() || m.text.length > 3000) throw new Error('Invalid text')
-                const [from, to] = (m.direction || 'ja-zh').split('-') as [Language, Language]
-                if (!ALL_LANGUAGES.includes(from) || !ALL_LANGUAGES.includes(to) || from === to) throw new Error('Invalid language')
+                if (!from || !to || !ALL_LANGUAGES.includes(from) || !ALL_LANGUAGES.includes(to) || from === to) throw new Error('Invalid language')
                 // Drafts may use a more accurate model than the captions, but only
                 // while no caption session is running. The shared worker unloads
                 // one model to load another, and measuring that swap against live
                 // audio put caption round trips above 20 s.
                 const writingStyle = m.writingStyle === 'viewer' || m.writingStyle === 'polite' ? m.writingStyle : 'general'
+                const youtubeGlossary = youtubeTerms.length > 0 ? mergeGlossaries(
+                  mergeGlossaries(store.get('glossaryTerms') || [], store.get('orgGlossaryTerms') || []),
+                  youtubeTerms
+                ) : []
                 const japaneseQualityDraft = from === 'ja' && to === 'zh' && m.quality === 'quality'
                 const isDraft = (from === 'zh' && to === 'ja') || japaneseQualityDraft
                 const captionMode = modeOf(store.get('translationEngine'))
@@ -510,13 +542,13 @@ export async function startExtensionCompanion(
                     if (signal.aborted) interrupt()
                     await large.initialize()
                     signal.throwIfAborted()
-                    const draft = await writtenDraft(large, m.text, writingStyle, signal, japaneseQualityDraft)
+                    const draft = await writtenDraft(large, m.text, writingStyle, signal, japaneseQualityDraft, youtubeGlossary)
                     result = { ...draft, ...(japaneseQualityDraft && { quality: 'quality' }) }
                   } catch (error) {
                     if (!preempt.aborted) throw error
                     // The large model produced nothing before captions needed the
                     // hardware. Finish this draft on the caption model after them.
-                    deferDraft(m.id, m.text, captionMode, writingStyle, japaneseQualityDraft)
+                    deferDraft(m.id, m.text, captionMode, writingStyle, japaneseQualityDraft, youtubeGlossary)
                     deferred = true
                   } finally {
                     signal.removeEventListener('abort', interrupt)
@@ -526,19 +558,23 @@ export async function startExtensionCompanion(
                 } else {
                   const active = await translatorForText(displacesCaptions ? captionMode : requestedMode)
                   if (isDraft) {
-                    const draft = await writtenDraft(active, m.text, writingStyle, preempt, japaneseQualityDraft)
+                    const draft = await writtenDraft(active, m.text, writingStyle, preempt, japaneseQualityDraft, youtubeGlossary)
                     result = { ...draft, ...(japaneseQualityDraft && { quality: captureBusy || preempt.aborted ? 'fast' : 'quality' }) }
-                  } else result = { text: await active.translate(m.text, from, to, { signal: preempt, previousSegments: [] }) }
+                  } else result = { text: await active.translate(m.text, from, to, { signal: preempt, previousSegments: [], ...(youtubeGlossary.length && { glossary: youtubeGlossary }) }) }
                 }
               } else throw new Error('Unsupported operation')
-              if (!deferred) send({ id: m.id, ok: true, result: m.op === 'decode' ? { ...(result as object), performance: performanceState() } : result })
+              if (!deferred) reply({ ok: true, result: m.op === 'decode' ? { ...(result as object), performance: performanceState() } : result })
             } catch (error) {
               if (m.op === 'init' && !alreadyOwned && ownsSession) { ownsSession = false; ownerSubscription = undefined; ctx.extensionConnected = false }
-              send({ id: m.id, ok: false, error: error instanceof Error ? error.message : String(error) })
+              retryRead = canRetry(preempt)
+              if (!retryRead) reply({ ok: false, error: error instanceof Error ? error.message : String(error) })
             }
             finally {
-              pending--
-              if (m.op === 'translate') finishTextRequest()
+              // A read that will retry keeps its slot and its text-request count.
+              if (!retryRead) {
+                pending--
+                if (m.op === 'translate') finishTextRequest()
+              }
             }
           }
           if (m.op === 'status' || m.op === 'settings' || !['translate', 'decode', 'init', 'stop', 'release-capture'].includes(m.op || '')) {
@@ -546,14 +582,31 @@ export async function startExtensionCompanion(
           } else {
             try {
               await work.run(priority, globalPreempt => operate(AbortSignal.any([localPreempt, globalPreempt])),
-                priority === 'background' && work.hasDetachedFinals ? localPreempt : undefined)
+                priority === 'background' && work.hasDetachedFinals ? localPreempt : undefined, read?.promote.signal)
             } catch (error) {
-              pending--
-              if (m.op === 'translate') finishTextRequest()
-              send({ id: m.id, ok: false, error: error instanceof Error ? error.message : String(error) })
+              retryRead = canRetry(localPreempt)
+              if (!retryRead) {
+                pending--
+                if (m.op === 'translate') finishTextRequest()
+                reply({ ok: false, error: error instanceof Error ? error.message : String(error) })
+              }
             }
           }
-        }).catch(() => { socket.destroy() })
+          return retryRead
+        }
+        const schedule = (): void => {
+          void queue.run(audioPriority, run, read?.promote.signal).then(retryRead => {
+            // A caption may interrupt an unrelated read. Give its waiters one
+            // chance to finish after the caption, without reserving a second slot.
+            if (retryRead) {
+              retried = true
+              schedule()
+            } else if (key !== undefined) {
+              pendingReads.delete(key)
+            }
+          }, () => { socket.destroy() })
+        }
+        schedule()
       }
     })
     socket.on('error', () => socket.destroy())

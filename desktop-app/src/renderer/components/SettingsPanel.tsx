@@ -1,8 +1,10 @@
 import { GlossarySettings } from './settings/GlossarySettings'
 import { FileTranslationSettings } from './settings/FileTranslationSettings'
 import { TextTranslation } from './settings/TextTranslation'
+import { VoiceReply } from './settings/VoiceReply'
 import { useFileTranslation } from '../hooks/useFileTranslation'
 import { ObsCaptionSettings } from './settings/ObsCaptionSettings'
+import { MobileCompanionSettings } from './settings/MobileCompanionSettings'
 import { t } from '../ui-language'
 import React, { useEffect, useRef, useState } from 'react'
 import { useSettingsState } from '../hooks/useSettingsState'
@@ -38,6 +40,7 @@ function SettingsPanel(): React.JSX.Element {
   const s = useSettingsState()
   const [selectedTab, setSelectedTab] = useState<SettingsTab>('translate')
   const [visited, setVisited] = useState<Partial<Record<SettingsTab, boolean>>>({ translate: true })
+  const [voiceReplyPresses, setVoiceReplyPresses] = useState(0)
   const contentRef = useRef<HTMLElement>(null)
   const selectTab = (tab: SettingsTab): void => {
     setSelectedTab(tab)
@@ -66,7 +69,10 @@ function SettingsPanel(): React.JSX.Element {
   // Listen for global shortcut actions from main process (#551)
   useEffect(() => {
     const unsub = window.api.onShortcutAction?.((action: string) => {
-      if (action === 'toggle-capture-start' && !s.isRunning && !s.isStarting) {
+      if (action === 'voice-reply-toggle') {
+        selectTab('text')
+        setVoiceReplyPresses(count => count + 1)
+      } else if (action === 'toggle-capture-start' && !s.isRunning && !s.isStarting) {
         s.handleStart()
       } else if (action === 'toggle-capture-stop' && s.isRunning) {
         s.handleStop()
@@ -216,6 +222,7 @@ function SettingsPanel(): React.JSX.Element {
           />
 
             <ObsCaptionSettings />
+            <MobileCompanionSettings />
             <details className="settings-disclosure"><summary>{t("Reading & accessibility")}</summary>
           <AccessibilitySettings
             highContrast={s.accessibility.highContrast}
@@ -358,7 +365,7 @@ function SettingsPanel(): React.JSX.Element {
           </>}
         </section>
         <section id="settings-panel-text" role="tabpanel" aria-labelledby="settings-tab-text" tabIndex={0} hidden={selectedTab !== 'text'}>
-          {visited.text && <TextTranslation />}
+          {visited.text && <><VoiceReply shortcutPresses={voiceReplyPresses} /><TextTranslation /></>}
         </section>
       </main>
       <footer className="settings-footer" hidden={selectedTab === 'text' && !disabled}>

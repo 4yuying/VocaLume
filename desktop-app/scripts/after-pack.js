@@ -19,6 +19,14 @@ exports.default = async function afterPack(context) {
       execFileSync('/usr/bin/xcrun', ['swiftc', '-O', '-target', target,
         path.join(__dirname, source), '-o', path.join(helperDir, name)], { stdio: 'inherit' })
     }
+    // On-device recognizer for voice replies. SpeechTranscriber needs the macOS 26 SDK;
+    // without it the package still builds and replies fall back to the caption recognizer.
+    try {
+      execFileSync('/usr/bin/xcrun', ['swiftc', '-O', '-target', `${arm64 ? 'arm64' : 'x86_64'}-apple-macos26.0`,
+        path.join(__dirname, 'apple-stt/Sources/main.swift'), '-o', path.join(helperDir, 'apple-stt')], { stdio: 'inherit' })
+    } catch (error) {
+      console.warn(`[after-pack] apple-stt skipped (needs the macOS 26 SDK): ${error.message}`)
+    }
     await fixMacOS(context)
   } else if (platform === 'windows') {
     await fixWindows(context)

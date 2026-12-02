@@ -1,0 +1,4 @@
+_vocalume_plamo_open
+_vocalume_plamo_close
+_vocalume_plamo_translate
+_vocalume_plamo_free_text
