@@ -20,3 +20,30 @@ if (heroExample && heroCopy && heroActions) {
   arrangeHero();
   phoneLayout.addEventListener('change', arrangeHero);
 }
+
+// Follow the visible section while scrolling, without rewriting history or focus.
+const sectionLinks = [...document.querySelectorAll('.nav nav a')];
+const destinations = sectionLinks.map(link => ({link, section:document.querySelector(link.getAttribute('href'))})).filter(item=>item.section);
+let navigationFrame = 0;
+function updateNavigation() {
+ navigationFrame = 0;
+ const headerBottom = document.querySelector('.nav')?.getBoundingClientRect().bottom || 0;
+ const readingLine = Math.min(innerHeight * .5, headerBottom + 70);
+ let active = destinations[0];
+ for (const item of destinations) {
+  if (item.section.getBoundingClientRect().top <= readingLine) active = item;
+ }
+ if (scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 8) active = destinations.at(-1);
+ for (const item of destinations) {
+  if (item === active) item.link.setAttribute('aria-current','location');
+  else item.link.removeAttribute('aria-current');
+ }
+}
+function scheduleNavigation() {
+ if (!navigationFrame) navigationFrame = requestAnimationFrame(updateNavigation);
+}
+updateNavigation();
+window.addEventListener('scroll',scheduleNavigation,{passive:true});
+window.addEventListener('resize',scheduleNavigation,{passive:true});
+window.addEventListener('hashchange',scheduleNavigation);
+window.addEventListener('load',scheduleNavigation);

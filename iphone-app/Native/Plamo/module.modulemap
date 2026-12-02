@@ -1,0 +1,4 @@
+framework module PlamoNative {
+    umbrella header "PlamoNative.h"
+    export *
+}

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { registerTextTranslationIpc } from './text-translation-ipc'
+import { createTextTranslator, registerTextTranslationIpc } from './text-translation-ipc'
 import type { AppContext } from '../app-context'
 import { LiveWorkScheduler } from '../live-work'
 
@@ -20,8 +20,8 @@ vi.mock('../live-work', async (importOriginal) => ({
   ...await importOriginal<typeof import('../live-work')>(),
   liveWork: () => ({ run: mocks.run })
 }))
-vi.mock('../../engines/translator/HunyuanMT15Translator', () => ({
-  HunyuanMT15Translator: class {
+vi.mock('../../engines/translator/PLaMo3Translator', () => ({
+  PLaMo3Translator: class {
     constructor(options: unknown) { mocks.create(options) }
     downloadModel = mocks.downloadModel
     initialize = mocks.initialize
@@ -46,6 +46,22 @@ beforeEach(() => {
 })
 
 describe('desktop text translation', () => {
+  it('keeps an opted-in model loaded between requests, then releases it when idle', async () => {
+    vi.useFakeTimers()
+    try {
+      const keep = createTextTranslator(ctx, undefined, { keepLoadedMs: 1000 })
+      await expect(keep('明天下午開會吧', 'zh', 'ja')).resolves.toBe('translation')
+      await expect(keep('好的沒問題', 'zh', 'ja')).resolves.toBe('translation')
+      expect(mocks.create).toHaveBeenCalledOnce()
+      expect(mocks.initialize).toHaveBeenCalledOnce()
+      expect(mocks.dispose).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(mocks.dispose).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('translates common phrases and preserves emoji without loading a model', async () => {
     await expect(translate(null, '謝謝今天的直播', 'zh', 'ja')).resolves.toBe('今日の配信ありがとうございました！')
     await expect(translate(null, 'こんばんは', 'ja', 'zh')).resolves.toBe('晚上好！')
@@ -73,7 +89,7 @@ describe('desktop text translation', () => {
     mocks.settings.mockImplementation(key => settings[key])
     mocks.translate.mockResolvedValue('今日のライブ配信ありがとうございました！')
     await expect(translate(null, '謝謝今天的直播', 'zh', 'ja')).resolves.toBe('今日のライブ配信ありがとうございました！')
-    expect(mocks.create).toHaveBeenCalledWith({ kvCacheQuant: true, speculativeDecoding: false })
+    expect(mocks.create).toHaveBeenCalledWith({ kvCacheQuant: true })
     expect(mocks.translate).toHaveBeenCalledWith('謝謝今天的直播', 'zh', 'ja', expect.objectContaining({
       previousSegments: [],
       glossary: expect.arrayContaining([managed]),

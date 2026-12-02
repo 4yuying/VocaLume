@@ -58,3 +58,14 @@ __pycache__/
 /reader-background.mjs
 /desktop
 /tests
+/dom-changes.js
+/page-language.js
+/streaming.d.mts
+/ui-language-sync.mjs
+/ui-messages-*.mjs
+/website-language-content.js
+/website-language.d.mts
+/website-language.mjs
+/youtube-channel.js
+/youtube-glossary.d.mts
+/youtube-glossary.mjs

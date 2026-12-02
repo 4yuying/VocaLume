@@ -2,6 +2,8 @@ import type { BrowserWindow } from 'electron'
 import type { Language, TranslationResult } from '../engines/types'
 import type { VirtualMicManager } from './virtual-mic-manager'
 import { KokoroTTSEngine } from '../engines/tts/KokoroTTSEngine'
+import { SystemVoiceTTSEngine } from '../engines/tts/SystemVoiceTTSEngine'
+import type { TTSResult } from '../engines/types'
 import { createLogger } from './logger'
 import { store } from './store'
 import { performanceState } from './performance-state'
@@ -18,6 +20,7 @@ type SynthesisRequest = { id: number; text: string; language: Language; window: 
  */
 export class TTSManager {
   private engine: KokoroTTSEngine | null = null
+  private systemVoice: SystemVoiceTTSEngine | null = null
   private enabled = false
   private currentVoice: string | null = null
   private volume = 1.0
@@ -115,9 +118,28 @@ export class TTSManager {
     }
   }
 
+  /**
+   * Synthesize speech without the caption queue, for voice replies.
+   * Works whether or not caption read-aloud is enabled.
+   */
+  async synthesize(text: string, language: Language): Promise<TTSResult> {
+    if (language !== 'en' && SystemVoiceTTSEngine.supported()) return this.systemVoiceEngine().synthesize(text, language)
+    if (!this.engine) await this.initialize()
+    if (!this.engine) throw new Error('TTS engine unavailable')
+    return this.engine.synthesize(text, language)
+  }
+
+  /** Kokoro only ships English voices; other languages use the OS voices. */
+  private systemVoiceEngine(): SystemVoiceTTSEngine {
+    this.systemVoice ??= new SystemVoiceTTSEngine()
+    return this.systemVoice
+  }
+
   private async speak(request: SynthesisRequest, engine: KokoroTTSEngine): Promise<void> {
     try {
-      const ttsResult = await engine.synthesize(request.text, request.language)
+      const ttsResult = request.language !== 'en' && SystemVoiceTTSEngine.supported()
+        ? await this.systemVoiceEngine().synthesize(request.text, request.language)
+        : await engine.synthesize(request.text, request.language)
       if (request.id !== this.requestId) {
         log.info('TTS result discarded (superseded)')
         return
@@ -154,6 +176,8 @@ export class TTSManager {
     const engine = this.engine
     this.engine = null
     await engine?.dispose()
+    await this.systemVoice?.dispose()
+    this.systemVoice = null
     log.info('TTSManager disposed')
   }
 }

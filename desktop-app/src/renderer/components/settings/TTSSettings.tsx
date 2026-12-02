@@ -2,6 +2,7 @@ import { t } from '../../ui-language'
 import React, { useCallback, useEffect, useState } from 'react'
 import { Section } from './Section'
 import { selectStyle, sliderLabelStyle } from './shared'
+import { playTtsAudio } from './tts-playback'
 
 /** Voice options by language group */
 const TTS_VOICES: Record<string, Array<{ id: string; label: string }>> = {
@@ -38,15 +39,9 @@ const TTS_VOICES: Record<string, Array<{ id: string; label: string }>> = {
   pt: [{ id: 'pf_dora', label: 'Dora (F)' }]
 }
 
-/** All voices flattened for the selector */
+/** kokoro-js 1.2 only ships English voices; other languages use system voices. */
 const ALL_VOICES = [
-  { group: 'English', voices: TTS_VOICES.en! },
-  { group: 'Japanese', voices: TTS_VOICES.ja! },
-  { group: 'Chinese', voices: TTS_VOICES.zh! },
-  { group: 'French', voices: TTS_VOICES.fr! },
-  { group: 'Spanish', voices: TTS_VOICES.es! },
-  { group: 'Italian', voices: TTS_VOICES.it! },
-  { group: 'Portuguese', voices: TTS_VOICES.pt! }
+  { group: 'English', voices: TTS_VOICES.en! }
 ]
 
 interface TTSSettingsProps {
@@ -85,7 +80,7 @@ export function TTSSettings({ disabled }: TTSSettingsProps): React.JSX.Element {
   // Set up TTS audio playback listener
   useEffect(() => {
     const cleanup = window.api.onTtsAudio((data) => {
-      playTtsAudio(data.audio, data.sampleRate, data.volume, data.outputDevice)
+      void playTtsAudio(data.audio, data.sampleRate, data.volume, data.outputDevice)
     })
     return cleanup
   }, [])
@@ -206,56 +201,7 @@ export function TTSSettings({ disabled }: TTSSettingsProps): React.JSX.Element {
         </>
       )}
 
-      <div style={{ fontSize: '11px', color: '#64748b', marginTop: '6px' }}>{t("Offline TTS via Kokoro-82M (ONNX). Model downloads on first use (~80MB).")} </div>
+      <div style={{ fontSize: '11px', color: '#64748b', marginTop: '6px' }}>{t("Offline voices: Kokoro-82M for English (about 80MB on first use) and your system voices for other languages.")} </div>
     </Section>
   )
-}
-
-/**
- * Play TTS audio in the renderer via Web Audio API.
- * Supports routing to a specific output device via setSinkId.
- */
-function playTtsAudio(
-  audioData: number[],
-  sampleRate: number,
-  volume: number,
-  outputDeviceId: string
-): void {
-  const samples = new Float32Array(audioData)
-  if (samples.length === 0) return
-
-  const audioCtx = new AudioContext({ sampleRate })
-  const buffer = audioCtx.createBuffer(1, samples.length, sampleRate)
-  buffer.copyToChannel(samples, 0)
-
-  const source = audioCtx.createBufferSource()
-  source.buffer = buffer
-
-  const gainNode = audioCtx.createGain()
-  gainNode.gain.value = volume
-
-  source.connect(gainNode)
-  gainNode.connect(audioCtx.destination)
-
-  // Route to specific output device if supported and specified
-  if (outputDeviceId && 'setSinkId' in audioCtx) {
-    (audioCtx as AudioContextWithSink).setSinkId(outputDeviceId).catch((err: unknown) => {
-      const e = err instanceof Error ? err : new Error(String(err))
-      console.warn('[tts-settings] setSinkId failed, falling back to default device:', e.message)
-    })
-  }
-
-  source.onended = (): void => {
-    audioCtx.close().catch((err: unknown) => {
-      const e = err instanceof Error ? err : new Error(String(err))
-      console.warn('[tts-settings] AudioContext close failed:', e.message)
-    })
-  }
-
-  source.start()
-}
-
-/** AudioContext with setSinkId support (Chrome/Electron) */
-interface AudioContextWithSink extends AudioContext {
-  setSinkId(sinkId: string): Promise<void>
 }

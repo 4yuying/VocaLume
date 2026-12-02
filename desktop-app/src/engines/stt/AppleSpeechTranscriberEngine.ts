@@ -4,6 +4,7 @@ import { writeFileSync, unlinkSync, existsSync } from 'fs'
 import { tmpdir } from 'os'
 import type { STTEngine, STTResult, Language } from '../types'
 import { createLogger } from '../../main/logger'
+import { resolveBridgeScript } from '../SubprocessBridge'
 import {
   APPLE_STT_TRANSCRIBE_TIMEOUT_MS,
   APPLE_STT_INIT_TIMEOUT_MS
@@ -199,7 +200,10 @@ export class AppleSpeechTranscriberEngine implements STTEngine {
 
 /** Find the apple-stt binary in well-known paths */
 export function findAppleSttBinary(): string | null {
-  for (const p of APPLE_STT_PATHS) {
+  // The app ships its own build; Homebrew installs remain a developer fallback.
+  let bundled: string | null = null
+  try { bundled = resolveBridgeScript('bin/apple-stt') } catch { /* Outside Electron (tests). */ }
+  for (const p of bundled ? [bundled, ...APPLE_STT_PATHS] : APPLE_STT_PATHS) {
     if (existsSync(p)) return p
   }
   return null

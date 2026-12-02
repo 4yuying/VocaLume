@@ -26,9 +26,9 @@
   <a href="../README.md">English</a> · <a href="./README.zh-TW.md">繁體中文</a> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.ja.md">日本語</a>
 </p>
 
-[![일본어 YouTube 라이브 방송에서 실행 중인 VocaLume: 영상 위에 일본어와 번체 중국어 이중 자막이 표시되고, 오른쪽 채팅창의 각 메시지 아래에 번역이 표시됩니다. 클릭하면 VocaLume 웹사이트에서 데모 영상을 볼 수 있습니다.](../website/dist/assets/demo-poster.png)](https://vocalume.vercel.app/#demo)
+[![일본어 YouTube 라이브 방송에서 실행 중인 VocaLume: 영상 위에 일본어와 번체 중국어 이중 자막이 표시되고, 오른쪽 채팅창의 각 메시지 아래에 번역이 표시됩니다. 클릭하면 VocaLume 웹사이트에서 데모 영상을 볼 수 있습니다.](https://vocalume.vercel.app/assets/demo-poster.png)](https://vocalume.vercel.app/#demo)
 
-<p align="center"><sub>▶ VocaLume 웹사이트에서 <a href="https://vocalume.vercel.app/#demo">데모 영상 보기</a>. 데모 속 방송과 채팅은 재현 화면입니다.</sub></p>
+<p align="center"><sub>▶ VocaLume 웹사이트에서 <a href="https://vocalume.vercel.app/#demo">데모 영상 보기</a>.<br>방송 클립: <a href="https://www.youtube.com/watch?v=KISmMEKMBjk&t=1465s">鹿乃まほろ / Kano Mahoro · 원본 방송 ↗</a> · #まほろくりっぷ<br>방송 영상과 자막은 실제 녹화이며, 브라우저·채팅·시청자 수는 재현 화면입니다. 비공식이며 방송인과의 제휴나 추천 관계가 없습니다.</sub></p>
 
 VocaLume은 데스크톱 앱과 브라우저 확장 프로그램으로 구성됩니다. 앱은 컴퓨터에서 재생되는 소리를 듣고 두 언어로 된 자막을 실시간으로 보여 줍니다. 확장 프로그램은 지원 사이트의 게시물, 제목, 채팅을 번역하고, 직접 쓴 초안을 다른 언어로 바꿔 줍니다. 보낼지는 **사용자가 직접** 결정합니다. 로컬 모드에서는 음성 인식과 번역이 모두 내 컴퓨터에서 실행되므로 계정도 유료 API도 필요 없으며, 메시지를 대신 보내는 일은 절대 없습니다.
 
@@ -43,8 +43,8 @@ VocaLume은 데스크톱 앱과 브라우저 확장 프로그램으로 구성됩
 | Windows x64 | [VocaLume.Setup.4.6.7.exe](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume.Setup.4.6.7.exe) |
 | Mac · Apple Silicon (M1–M5) | [VocaLume-4.6.7-arm64.dmg](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume-4.6.7-arm64.dmg) |
 | Mac · Intel | [VocaLume-4.6.7.dmg](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume-4.6.7.dmg) |
-| 브라우저 확장 프로그램 · Windows | [vocalume-extension-windows.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/vocalume-extension-windows.zip) |
-| 브라우저 확장 프로그램 · Mac | [vocalume-extension.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/vocalume-extension.zip) |
+| 브라우저 확장 프로그램 · Windows (Chrome／Edge) | [vocalume-extension-windows.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/vocalume-extension-windows.zip) |
+| 브라우저 확장 프로그램 · 공용 (Chrome／Edge／Opera GX, Windows 연결 도구 포함) | [vocalume-extension.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/vocalume-extension.zip) |
 | Linux x64 · 실험적 | [VocaLume-4.6.6.AppImage](https://github.com/clark970417-eng/VocaLume/releases/download/beta-v4.6.6/VocaLume-4.6.6.AppImage) (마지막 Linux 빌드) |
 
 어떤 Mac인지 모르겠다면 ** → 이 Mac에 관하여**에서 「칩」 또는 「프로세서」를 확인하세요. 설치 파일은 아직 코드 서명이 되어 있지 않아 Windows나 macOS에서 보안 경고가 나타날 수 있습니다. 릴리스 페이지의 `SHA256SUMS.txt`로 다운로드한 파일을 확인할 수 있습니다([방법, 영어](./installation.md#verify-downloads)).
@@ -52,7 +52,7 @@ VocaLume은 데스크톱 앱과 브라우저 확장 프로그램으로 구성됩
 ## 빠른 시작
 
 1. **데스크톱 앱을 설치**하고 처음 실행할 때 모델을 내려받습니다. 오디오 소스, 들리는 언어, 자막 언어를 고릅니다.
-2. **웹사이트에서 쓰려면 확장 프로그램도 추가합니다.** ZIP을 계속 보관할 폴더에 압축 해제하고, `chrome://extensions`(Chrome／Edge) 또는 `opera://extensions`(Opera GX)를 연 뒤 **개발자 모드**를 켜고 **압축해제된 확장 프로그램을 로드합니다**를 선택합니다.
+2. **웹사이트에서 쓰려면 확장 프로그램도 추가합니다.** ZIP을 계속 보관할 폴더에 압축 해제하고, `chrome://extensions`(Chrome), `edge://extensions`(Edge) 또는 `opera://extensions`(Opera GX)를 연 뒤 **개발자 모드**를 켜고 **압축해제된 확장 프로그램을 로드합니다**를 선택합니다.
 3. **확장 프로그램과 앱을 한 번 연결**하면 브라우저 자막에서 로컬 엔진을 쓸 수 있습니다: [Mac](./installation.md#connect-the-mac-app) · [Windows](./installation.md#connect-the-windows-app) (영어).
 4. **영상을 재생하고 자막을 시작**하거나, 지원 사이트에서 텍스트 번역을 켭니다. 번역된 답장을 확인한 뒤 직접 보내세요.
 
@@ -65,14 +65,17 @@ VocaLume은 데스크톱 앱과 브라우저 확장 프로그램으로 구성됩
 | **듣기** | 컴퓨터에서 나오는 모든 소리를 실시간 이중 언어 자막으로. 자막 그룹은 1개 또는 4개 중에서 고를 수 있습니다. YouTube **CC 모드**는 영상 자체의 자막을 번역합니다. |
 | **읽기** | YouTube, X, Discord, Twitch 등 지원 사이트에서 게시물, 제목, 채팅 메시지 아래에 번역을 표시합니다. |
 | **답장하기** | 익숙한 언어로 입력하고 번역 버튼(또는 Tab)을 누르면 사이트의 입력창 안에서 상대방의 언어로 바뀝니다. 자동으로 보내지 않습니다. |
+| **말하기** | ⌘⇧Y(Windows는 Ctrl+Shift+Y)를 누르고 내 언어로 말한 뒤 다시 누르면 번역을 소리 내어 읽습니다. 가상 마이크로 보내면 Zoom, Meet, Discord 상대도 들을 수 있습니다. |
+| **더 읽기** | 페이지 전체(Alt+A), 선택 영역(Alt+S), Netflix·Prime Video·Crunchyroll 등의 자막, 만화 말풍선(Alt+M), PDF를 번역합니다. 사이트별 용어집도 쓸 수 있습니다. |
+| **휴대폰으로 보기** | Tailscale Serve 비공개 링크와 페어링 코드로 휴대폰에서 실시간 자막과 텍스트 번역을 사용합니다. |
 | **방송하기** | OBS 브라우저 소스나 텍스트 파일로 자막을 표시합니다. Windows에서는 OBS 텍스트 소스로 바로 보낼 수도 있습니다. 번역만 또는 원문과 번역을 함께 표시할 수 있습니다. |
 | **맞춤 설정** | 채널별로 방송인 이름, 게임 용어, 방송 용어를 설정하고 자막 글꼴, 색상, 외곽선, 배경을 바꿀 수 있습니다. |
 | **엔진 선택** | 로컬 모델(PLaMo 3 Translate, SenseVoice, Haas-ja) 또는 선택적으로 내 Gemini, OpenAI, Claude, 호환 API 키를 사용할 수 있습니다. |
 
 <table>
   <tr>
-    <td width="50%"><a href="https://vocalume.vercel.app/#chat-demo"><img src="../website/dist/assets/chat-poster.jpg" alt="Discord 채팅 재현 화면: 일본어 메시지 아래에 중국어 번역이 표시되고, 「中 → 日」 버튼으로 사용자의 초안을 일본어로 변환"></a></td>
-    <td width="50%"><a href="https://vocalume.vercel.app/#obs-demo"><img src="../website/dist/assets/obs-poster.jpg" alt="OBS 방송 재현 화면: 방송인의 일본어 음성이 일본어와 번체 중국어 자막으로 표시되고, 시청자의 영어·중국어·한국어 채팅이 일본어로 번역되어 방송인에게 보임"></a></td>
+    <td width="50%"><a href="https://vocalume.vercel.app/#chat-demo"><img src="https://vocalume.vercel.app/assets/chat-poster.jpg" alt="Discord 채팅 재현 화면: 일본어 메시지 아래에 중국어 번역이 표시되고, 「中 → 日」 버튼으로 사용자의 초안을 일본어로 변환"></a></td>
+    <td width="50%"><a href="https://vocalume.vercel.app/#obs-demo"><img src="https://vocalume.vercel.app/assets/obs-poster.jpg" alt="OBS 방송 재현 화면: 방송인의 일본어 음성이 일본어와 번체 중국어 자막으로 표시되고, 시청자의 영어·중국어·한국어 채팅이 일본어로 번역되어 방송인에게 보임"></a></td>
   </tr>
   <tr>
     <td align="center"><sub><strong>다른 언어로 답장</strong> · 채팅 데모</sub></td>
@@ -87,8 +90,9 @@ VocaLume은 데스크톱 앱과 브라우저 확장 프로그램으로 구성됩
 | **Windows x64** | 데스크톱 앱과 확장 프로그램. 로컬 연결은 Chrome과 Edge에서 확인했습니다([검수 보고서](./reports/windows-acceptance-2026-11-06.md)). |
 | **macOS** | Apple Silicon 및 Intel 빌드. 브라우저 연결은 Chrome과 Opera GX에서 확인했습니다. Apple Silicon 빌드에는 일본어 음성 인식용 Haas-ja Q8_0이 포함되어 있습니다. |
 | **Linux x64** | 실험적. 단독 앱 또는 브라우저 전용 모드로 사용할 수 있습니다. |
+| **iPhone** | 테스트 중이며 소스에서 빌드해야 합니다. 네이티브 앱([`iphone-app/`](../iphone-app/))과 YouTube 자막 웹 앱([`youtube-pwa/`](../youtube-pwa/)). |
 | **브라우저 전용 자막** | WebGPU와 네트워크 번역이 필요합니다. |
-| **인터페이스 언어** | English, 繁體中文, 简体中文. 번역할 언어와는 별도의 설정입니다. |
+| **인터페이스 언어** | English, 繁體中文, 简体中文, 日本語, 한국어. 앱과 확장 프로그램을 연결하면 인터페이스 언어가 동기화되며, 공식 웹사이트에서도 확장 프로그램이 켜져 있으면 함께 동기화됩니다. 번역 언어는 따로 설정합니다. |
 
 속도는 컴퓨터 성능과 그때의 부하에 따라 다릅니다. 모델은 처음 사용할 때 내려받으며 각각 별도의 라이선스가 있습니다.
 
@@ -99,6 +103,7 @@ VocaLume은 데스크톱 앱과 브라우저 확장 프로그램으로 구성됩
 ## 베타 버전이 보장하는 것과 보장하지 않는 것
 
 - **인식과 번역이 틀릴 수 있습니다.** 중요한 내용은 원문과 비교해 확인하세요. 사람 이름, 대명사, 속어는 특히 주의가 필요합니다.
+- **음성 답장**은 macOS 26에서 지원되는 모든 언어를 인식합니다. Windows와 이전 Mac에서는 자막 인식 엔진을 사용하므로 자막 언어만 인식할 수 있습니다. Windows 음성 출력은 실기기에서 아직 확인하지 않았습니다.
 - **자동 검사는 사람의 검토가 아닙니다.** 품질 결과는 특정 언어 조합과 기기를 대상으로 하며 모든 환경을 보장하지 않습니다. [품질 결과와 한계](./quality/README.md)를 참고하세요.
 - **설치 파일은 서명되지 않았습니다.** 코드 서명이 완료될 때까지 처음 설치할 때 시스템 경고가 나타납니다.
 
@@ -123,7 +128,7 @@ VocaLume은 데스크톱 앱과 브라우저 확장 프로그램으로 구성됩
 | [`docs/`](./) | 가이드, 릴리스 노트, 품질 보고서, 법적 고지 |
 | [`scripts/`](../scripts/) | 패키징과 유지 보수 |
 
-[개발 가이드(영어)](./development.md)부터 시작하세요. 릴리스 빌드는 [`release`](../.github/workflows/release.yml)와 [`beta`](../.github/workflows/beta.yml) 워크플로에서 만들어지며, [`compatibility`](../.github/workflows/compatibility.yml)가 안정성 검사를 실행합니다.
+[개발 가이드(영어)](./development.md)부터 시작하세요. Windows: [설정 및 문제 해결](./windows-repair.md) · [성능 보고서](./reports/windows-validation-2026-11-06.md). 릴리스 빌드는 [`release`](../.github/workflows/release.yml)와 [`beta`](../.github/workflows/beta.yml) 워크플로에서 만들어지며, [`compatibility`](../.github/workflows/compatibility.yml)가 안정성 검사를 실행합니다.
 
 </details>
 

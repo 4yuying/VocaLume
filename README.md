@@ -26,9 +26,9 @@
   <a href="./docs/README.zh-TW.md">繁體中文</a> · <a href="./docs/README.zh-CN.md">简体中文</a> · <a href="./docs/README.ja.md">日本語</a> · <a href="./docs/README.ko.md">한국어</a>
 </p>
 
-[![VocaLume on a Japanese YouTube live stream: bilingual Japanese and Traditional Chinese captions over the video, and every chat message translated underneath. Click to watch the demo on the VocaLume website.](./website/dist/assets/demo-poster.png)](https://vocalume.vercel.app/#demo)
+[![VocaLume on a Japanese YouTube live stream: bilingual Japanese and Traditional Chinese captions over the video, and every chat message translated underneath. Click to watch the demo on the VocaLume website.](https://vocalume.vercel.app/assets/demo-poster.png)](https://vocalume.vercel.app/#demo)
 
-<p align="center"><sub>▶ <a href="https://vocalume.vercel.app/#demo">Watch the demos</a> on the VocaLume website. Streams and chat in the demos are simulated.</sub></p>
+<p align="center"><sub>▶ <a href="https://vocalume.vercel.app/#demo">Watch the demos</a> on the VocaLume website.<br>Stream clip: <a href="https://www.youtube.com/watch?v=KISmMEKMBjk&t=1465s">鹿乃まほろ / Kano Mahoro · original stream ↗</a> · #まほろくりっぷ<br>The clip and its subtitles are real recordings; the browser, chat and viewer count are simulated. Unofficial; no partnership with or endorsement by the streamer.</sub></p>
 
 > **免費在自己的電腦翻譯直播與聊天。** 看雙語字幕、讀懂聊天室，打中文也能翻成日文再回覆。→ [繁體中文說明](./docs/README.zh-TW.md) · [中文使用手冊](./docs/user-guide.md)
 
@@ -43,8 +43,8 @@ VocaLume is a desktop app and browser extension. The app listens to your compute
 | Windows x64 | [VocaLume.Setup.4.6.7.exe](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume.Setup.4.6.7.exe) |
 | Mac · Apple Silicon (M1–M5) | [VocaLume-4.6.7-arm64.dmg](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume-4.6.7-arm64.dmg) |
 | Mac · Intel | [VocaLume-4.6.7.dmg](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume-4.6.7.dmg) |
-| Browser extension · Windows | [vocalume-extension-windows.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/vocalume-extension-windows.zip) |
-| Browser extension · Mac | [vocalume-extension.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/vocalume-extension.zip) |
+| Browser extension · Windows (Chrome / Edge) | [vocalume-extension-windows.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/vocalume-extension-windows.zip) |
+| Browser extension · universal (Chrome / Edge / Opera GX; includes Windows setup) | [vocalume-extension.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/vocalume-extension.zip) |
 | Linux x64 · experimental | [VocaLume-4.6.6.AppImage](https://github.com/clark970417-eng/VocaLume/releases/download/beta-v4.6.6/VocaLume-4.6.6.AppImage) (last Linux build) |
 
 Not sure which Mac you have? Open ** → About This Mac** and check *Chip* or *Processor*. Installers are not code-signed yet, so Windows or macOS may show a security prompt; check your download against `SHA256SUMS.txt` on the release page ([how](./docs/installation.md#verify-downloads)).
@@ -52,7 +52,7 @@ Not sure which Mac you have? Open ** → About This Mac** and check *Chip* or *P
 ## Quick start
 
 1. **Install the desktop app** and let it download its models on first launch. Choose the audio source, the spoken language and the caption language.
-2. **Add the browser extension** for website features. Unzip it to a folder you will keep, open `chrome://extensions` (Chrome / Edge) or `opera://extensions` (Opera GX), turn on **Developer mode** and choose **Load unpacked**.
+2. **Add the browser extension** for website features. Unzip it to a folder you will keep, open `chrome://extensions` (Chrome), `edge://extensions` (Edge) or `opera://extensions` (Opera GX), turn on **Developer mode** and choose **Load unpacked**.
 3. **Connect the extension to the app once** so browser captions can use the local engines: [Mac](./docs/installation.md#connect-the-mac-app) · [Windows](./docs/installation.md#connect-the-windows-app).
 4. **Play a video and start captions**, or turn on text translation on a supported site. Review a translated reply, then send it yourself.
 
@@ -65,14 +65,17 @@ Not sure which Mac you have? Open ** → About This Mac** and check *Chip* or *P
 | **Listen** | Live bilingual captions from any audio on your computer, with one or four caption groups. YouTube **CC mode** translates a video's own captions instead. |
 | **Read** | Translations under posts, titles and chat messages on YouTube, X, Discord, Twitch and other supported sites. |
 | **Reply** | Type in your language and press the translate button (or Tab) to turn the draft into the other language inside the site's own composer. Nothing is sent automatically. |
+| **Speak** | Press ⌘⇧Y (Ctrl+Shift+Y on Windows), speak in your language and press again. VocaLume translates it and says it out loud on your speakers, or on a virtual microphone so Zoom, Meet or Discord hear it. |
+| **Read more** | Translate a whole page (Alt+A) or a selection (Alt+S), subtitles on Netflix, Prime Video, Crunchyroll and other players, manga speech bubbles (Alt+M) and PDFs, with per-site glossaries. |
+| **On your phone** | Read live captions and translate text on your phone through a private Tailscale Serve link and a pairing code. |
 | **Stream** | Show captions in OBS through a Browser Source or a text file; Windows can also push straight to an OBS text source. Show the translation alone or with the original. |
 | **Tune** | Per-channel names, game terms and streamer vocabulary; caption fonts, colours, outlines and backgrounds. |
 | **Choose an engine** | On-device models (PLaMo 3 Translate, SenseVoice, Haas-ja) or your own optional Gemini, OpenAI, Claude or compatible API key. |
 
 <table>
   <tr>
-    <td width="50%"><a href="https://vocalume.vercel.app/#chat-demo"><img src="./website/dist/assets/chat-poster.jpg" alt="Simulated Discord chat: a Japanese message with its Chinese translation below, and a 中 → 日 button that turns the user's draft into Japanese"></a></td>
-    <td width="50%"><a href="https://vocalume.vercel.app/#obs-demo"><img src="./website/dist/assets/obs-poster.jpg" alt="Simulated OBS stream: the streamer's Japanese speech captioned in Japanese and Traditional Chinese, and viewers' English, Chinese and Korean chat translated into Japanese for the streamer"></a></td>
+    <td width="50%"><a href="https://vocalume.vercel.app/#chat-demo"><img src="https://vocalume.vercel.app/assets/chat-poster.jpg" alt="Simulated Discord chat: a Japanese message with its Chinese translation below, and a 中 → 日 button that turns the user's draft into Japanese"></a></td>
+    <td width="50%"><a href="https://vocalume.vercel.app/#obs-demo"><img src="https://vocalume.vercel.app/assets/obs-poster.jpg" alt="Simulated OBS stream: the streamer's Japanese speech captioned in Japanese and Traditional Chinese, and viewers' English, Chinese and Korean chat translated into Japanese for the streamer"></a></td>
   </tr>
   <tr>
     <td align="center"><sub><strong>Reply in another language</strong> · chat demo</sub></td>
@@ -87,8 +90,9 @@ Not sure which Mac you have? Open ** → About This Mac** and check *Chip* or *P
 | **Windows x64** | Desktop app and extension. Local connection tested with Chrome and Edge ([acceptance report](./docs/reports/windows-acceptance-2026-11-06.md)). |
 | **macOS** | Apple Silicon and Intel builds. Browser connection tested with Chrome and Opera GX. The Apple Silicon build includes Haas-ja Q8_0 for Japanese speech. |
 | **Linux x64** | Experimental; standalone app or browser-only mode. |
+| **iPhone** | In testing; build from source. A native app ([`iphone-app/`](./iphone-app/)) and a YouTube captions web app ([`youtube-pwa/`](./youtube-pwa/)). |
 | **Browser-only captions** | Need WebGPU and network translation. |
-| **Interface languages** | English, 繁體中文 and 简体中文, independent of the languages you translate between. |
+| **Interface languages** | English, 繁體中文, 简体中文, 日本語 and 한국어. Once the app and extension are connected they share the setting, and the official website follows it while the extension is active there. Translation languages are set separately. |
 
 Speed depends on your hardware and what else is running. Models download on first use and carry their own licenses.
 
@@ -99,6 +103,7 @@ In local mode, audio, captions and drafts are processed on your computer. Browse
 ## What the beta does and does not promise
 
 - **Recognition and translation can be wrong.** Check anything important against the original; names, pronouns and slang need the most care.
+- **Voice reply** recognizes any supported language on macOS 26. On Windows and older Macs it uses the caption recognizer, which may understand only the caption language. The Windows voice has not been tested on a real machine yet.
 - **Automated checks are not human review.** Quality results cover specific language pairs and devices, not every setup. See [Quality results & limitations](./docs/quality/README.md).
 - **Unsigned installers.** Expect a one-time system warning until builds are code-signed.
 
@@ -120,10 +125,12 @@ In local mode, audio, captions and drafts are processed on your computer. Browse
 | [`extension/`](./extension/) | Browser extension and native-messaging connection |
 | [`desktop-app/`](./desktop-app/) | Electron desktop app and local speech / translation engines |
 | [`website/`](./website/) | Multilingual product website and install pages |
+| [`iphone-app/`](./iphone-app/) | Native iPhone test app (Haas-ja and PLaMo 3 on the device) |
+| [`youtube-pwa/`](./youtube-pwa/) | YouTube captions web app, in testing |
 | [`docs/`](./docs/) | Guides, release notes, quality reports and legal notices |
 | [`scripts/`](./scripts/) | Packaging and maintenance |
 
-Start with [Development](./docs/development.md). Release builds come from the [`release`](./.github/workflows/release.yml) and [`beta`](./.github/workflows/beta.yml) workflows; [`compatibility`](./.github/workflows/compatibility.yml) runs the stability gates.
+Start with [Development](./docs/development.md). Windows: [setup & troubleshooting](./docs/windows-repair.md) · [performance report](./docs/reports/windows-validation-2026-11-06.md). Release builds come from the [`release`](./.github/workflows/release.yml) and [`beta`](./.github/workflows/beta.yml) workflows; [`compatibility`](./.github/workflows/compatibility.yml) runs the stability gates.
 
 </details>
 

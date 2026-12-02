@@ -89,11 +89,11 @@ describe('shortcut-manager', () => {
 
       const dispose = registerGlobalShortcuts(ctx as never)
 
-      expect(globalShortcut.register).toHaveBeenCalledTimes(7)
+      expect(globalShortcut.register).toHaveBeenCalledTimes(8)
       expect(typeof dispose).toBe('function')
 
       dispose()
-      expect(globalShortcut.unregister).toHaveBeenCalledTimes(7)
+      expect(globalShortcut.unregister).toHaveBeenCalledTimes(8)
     })
   })
 
@@ -102,7 +102,7 @@ describe('shortcut-manager', () => {
       const { getShortcutLabels } = await import('./shortcut-manager')
       const labels = getShortcutLabels()
 
-      expect(Object.keys(labels)).toHaveLength(7)
+      expect(Object.keys(labels)).toHaveLength(8)
       expect(labels['toggle-capture'].action).toBe('Toggle capture')
       expect(labels['copy-last-subtitle'].action).toBe('Copy last subtitle')
     })

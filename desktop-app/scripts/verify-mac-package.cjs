@@ -63,7 +63,7 @@ const ffmpeg = path.join(nodeModules, 'ffmpeg-static/ffmpeg')
 const bridgeBin = path.join(resources, 'bridge-scripts/bin')
 const diarizer = path.join(bridgeBin, 'fluid-audio-bridge')
 assert.equal(fs.existsSync(diarizer), arch === 'arm64', 'FluidAudio must only ship with the Apple Silicon package')
-for (const binary of [ortBinding, addon, ffmpeg, path.join(bridgeBin, 'voice-tone-helper'),
+for (const binary of [ortBinding, addon, ffmpeg, path.join(bridgeBin, 'voice-tone-helper'), path.join(bridgeBin, 'apple-stt'),
   ...(arch === 'arm64' ? [diarizer] : [])]) {
   const architectures = execFileSync('lipo', ['-archs', binary], { encoding: 'utf8' }).trim().split(/\s+/)
   assert(architectures.includes(appArchitectures), `Native architecture mismatch: ${binary} (${architectures.join(', ')})`)

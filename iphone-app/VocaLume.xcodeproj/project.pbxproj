@@ -1,0 +1,251 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A7439F111E9E4B1C8A0D001A /* HaasNative.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A7439F111E9E4B1C8A0D0016; };
+		A7439F111E9E4B1C8A0D001B /* PlamoNative.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A7439F111E9E4B1C8A0D0017; };
+		A7439F111E9E4B1C8A0D001C /* HaasNative.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A7439F111E9E4B1C8A0D0016; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		A7439F111E9E4B1C8A0D001D /* PlamoNative.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A7439F111E9E4B1C8A0D0017; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A7439F111E9E4B1C8A0D0018 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				A7439F111E9E4B1C8A0D001C /* HaasNative.xcframework in Embed Frameworks */,
+				A7439F111E9E4B1C8A0D001D /* PlamoNative.xcframework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		A7439F111E9E4B1C8A0D0016 /* HaasNative.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = HaasNative.xcframework; sourceTree = "<group>"; };
+		A7439F111E9E4B1C8A0D0017 /* PlamoNative.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = PlamoNative.xcframework; sourceTree = "<group>"; };
+		A7439F111E9E4B1C8A0D0001 /* VocaLume.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VocaLume.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A7439F111E9E4B1C8A0D0002 /* VocaLume */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = VocaLume;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A7439F111E9E4B1C8A0D0003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A7439F111E9E4B1C8A0D001A /* HaasNative.xcframework in Frameworks */,
+				A7439F111E9E4B1C8A0D001B /* PlamoNative.xcframework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A7439F111E9E4B1C8A0D0004 = {
+			isa = PBXGroup;
+			children = (
+				A7439F111E9E4B1C8A0D0002 /* VocaLume */,
+				A7439F111E9E4B1C8A0D0019 /* Frameworks */,
+				A7439F111E9E4B1C8A0D0005 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A7439F111E9E4B1C8A0D0005 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A7439F111E9E4B1C8A0D0001 /* VocaLume.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A7439F111E9E4B1C8A0D0019 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				A7439F111E9E4B1C8A0D0016 /* HaasNative.xcframework */,
+				A7439F111E9E4B1C8A0D0017 /* PlamoNative.xcframework */,
+			);
+			path = Frameworks;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A7439F111E9E4B1C8A0D0006 /* VocaLume */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A7439F111E9E4B1C8A0D0010 /* Build configuration list for PBXNativeTarget "VocaLume" */;
+			buildPhases = (
+				A7439F111E9E4B1C8A0D0007 /* Sources */,
+				A7439F111E9E4B1C8A0D0003 /* Frameworks */,
+				A7439F111E9E4B1C8A0D0008 /* Resources */,
+				A7439F111E9E4B1C8A0D0018 /* Embed Frameworks */,
+			);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (
+				A7439F111E9E4B1C8A0D0002 /* VocaLume */,
+			);
+			name = VocaLume;
+			productName = VocaLume;
+			productReference = A7439F111E9E4B1C8A0D0001 /* VocaLume.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A7439F111E9E4B1C8A0D0009 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					A7439F111E9E4B1C8A0D0006 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+				};
+			};
+			buildConfigurationList = A7439F111E9E4B1C8A0D0011 /* Build configuration list for PBXProject "VocaLume" */;
+			compatibilityVersion = "Xcode 16.0";
+			developmentRegion = "zh-Hant";
+			hasScannedForEncodings = 0;
+			knownRegions = ("zh-Hant", Base, en);
+			mainGroup = A7439F111E9E4B1C8A0D0004;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A7439F111E9E4B1C8A0D0005 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A7439F111E9E4B1C8A0D0006 /* VocaLume */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A7439F111E9E4B1C8A0D0008 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A7439F111E9E4B1C8A0D0007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		A7439F111E9E4B1C8A0D0012 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		A7439F111E9E4B1C8A0D0013 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		A7439F111E9E4B1C8A0D0014 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = VocaLume;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "VocaLume 使用麥克風將你聽到的語音轉成即時雙語字幕。";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.jtl.vocalume.iphone;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A7439F111E9E4B1C8A0D0015 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = VocaLume;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "VocaLume 使用麥克風將你聽到的語音轉成即時雙語字幕。";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.jtl.vocalume.iphone;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A7439F111E9E4B1C8A0D0010 /* Build configuration list for PBXNativeTarget "VocaLume" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A7439F111E9E4B1C8A0D0014 /* Debug */,
+				A7439F111E9E4B1C8A0D0015 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A7439F111E9E4B1C8A0D0011 /* Build configuration list for PBXProject "VocaLume" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A7439F111E9E4B1C8A0D0012 /* Debug */,
+				A7439F111E9E4B1C8A0D0013 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+	};
+	rootObject = A7439F111E9E4B1C8A0D0009 /* Project object */;
+}
