@@ -1,4 +1,4 @@
-import type { TranslateContext, GlossaryEntry } from '../engines/types'
+import type { TranslateContext, GlossaryEntry, Language } from '../engines/types'
 
 const DEFAULT_MAX_SEGMENTS = 3
 
@@ -28,6 +28,15 @@ export class ContextBuffer {
       previousSegments: [...this.segments],
       glossary
     }
+  }
+
+  /** Japanese live captions use only the independently verified source
+   * reference. Generated history can propagate a wrong subject to new cues.
+   * PLaMo 3 is trained on source/translation history and keeps it; its
+   * prompt bounds the pairs and drops near-duplicates (plamoHistory). */
+  forCaption(from: Language, to: Language, glossary?: GlossaryEntry[], sourceContext?: string, translatorId?: string): TranslateContext {
+    const context = from === 'ja' && to === 'zh' && translatorId !== 'plamo-3' ? { previousSegments: [], glossary } : this.getContext(glossary)
+    return sourceContext ? { ...context, sourceContext } : context
   }
 
   /** Clear all stored segments */
