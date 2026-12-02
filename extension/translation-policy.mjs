@@ -46,13 +46,84 @@ const zhPhrases = new Map([
  ['恭喜通關','クリアおめでとうございます！']
 ]);
 const phraseKey = text => text.trim().replace(/[。.!！]+$/u,'');
+// Japanese live-chat slang. Generic machine translation reads these literally
+// (ｗｗｗ as 萬維網, 乙 as 大津, 神回 as 神聖時代), so whole messages get a fixed reply.
+const jaChatPhrases = new Map(Object.entries({
+ '草':'笑死','草草':'笑死','草草草':'笑死','それは草':'笑死','草生える':'笑死','うま':'好強','うまっ':'好強','それはない':'不可能吧','声かわいい':'聲音好可愛','切り抜き待ってる':'等精華剪輯','耐久配信がんばって':'耐久直播加油','同接すごい':'同時觀看人數好多','草生えた':'笑死','大草原':'笑死','ワロタ':'笑死','笑':'哈哈',
+ 'それな':'真的','それはそう':'確實','わかる':'懂','わかりみ':'懂','まじか':'真的假的','マジか':'真的假的','まじで':'真的假的',
+ 'やばい':'太扯了','ヤバい':'太扯了','やば':'太扯了','やばすぎ':'太扯了','やばすぎて':'太扯了','えぐい':'太猛了','えぐ':'太猛了','えぐすぎ':'太猛了',
+ 'てぇてぇ':'好尊','てえてえ':'好尊','尊い':'好尊','とうとい':'好尊',
+ '乙':'辛苦了','おつ':'辛苦了','おつ～':'辛苦了','おつかれ':'辛苦了','おつかれ～':'辛苦了','おつかれ〜':'辛苦了','おつかれー':'辛苦了','お疲れ':'辛苦了','おつです':'辛苦了',
+ '神回':'神回','神':'神','天才':'天才','有能':'太能幹了','つよい':'好強','強い':'好強','よわよわ':'好弱','かわよ':'好可愛','かわいすぎ':'太可愛了','かわいい～':'好可愛','かわいい〜':'好可愛',
+ 'ふつくしい':'好美','エモい':'好有感覺','しんどい':'好累','ないす':'漂亮','うまい':'好強','上手い':'好強','うますぎ':'太強了','上手すぎ':'太強了',
+ '配信お疲れさまでした':'直播辛苦了','配信お疲れ様でした':'直播辛苦了','配信おつかれさまでした':'直播辛苦了','配信おつかれ':'直播辛苦了','配信お疲れ':'直播辛苦了','配信乙':'直播辛苦了','おつかれさま':'辛苦了','お疲れさま':'辛苦了',
+ '推しが尊い':'我推好尊','推しが今日も尊い':'我推今天也好尊','初見さん':'第一次來的觀眾','初見さんいらっしゃい':'歡迎第一次來的觀眾','いらっしゃい':'歡迎','おかえり':'歡迎回來','おかえりー':'歡迎回來','ただいま':'我回來了','きた':'來了','きたー':'來了','キター':'來了','初見':'第一次來'
+}).map(([source,target])=>[source,target+'！']));
+// Locked terms come back from free machine translation with stray spaces and with
+// ありがとう left at the end (紅色SC謝謝). Tidy both for Chinese output.
+function tidyChinese(source,value){
+ let result=String(value).trim().replace(/(?<=[\p{Script=Han}A-Za-z0-9])[ \u3000]+(?=[\p{Script=Han}])|(?<=[\p{Script=Han}])[ \u3000]+(?=[\p{Script=Han}A-Za-z0-9])/gu,'');
+ if(/ありがとう(?:ございます)?[！!]?$/u.test(source)&&!/^(?:謝謝|感謝)/u.test(result))result=result.replace(/^(.+?)(?:謝謝|感謝)(你|您)?([！!。]?)$/u,(_,thing,you,end)=>`謝謝${thing}${end}`);
+ return result;
+}
+// 初見さん looks like a personal name (X + さん) to name protection, so say it plainly.
+const rewriteChat = (text,to) => to==='zh'?text.replace(/初見さん/gu,'初めての視聴者'):text;
+// 草 counts as laughter only after a verb or adjective ending (やばすぎて草), never after
+// a particle or a noun (庭の草, 雑草).
+const laughSuffix = /(?:(?<=[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー！!？?。…～〜])[wｗＷ]+|(?<=[\p{Script=Hiragana}\p{Script=Katakana}ー！!？?。…～〜])(?<![のをがはにともへや])草+)$/u;
+/** Splits trailing chat laughter (やばすぎて草, おもろいｗｗ) from a Japanese message. */
+export function chatSlang(text,direction){
+ const [from,to]=String(direction||'').split('-');
+ const source=String(text||'').trim();
+ if(from!=='ja')return {text:source,finish:value=>value};
+ const tidy=value=>to==='zh'?tidyChinese(source,value):String(value).trim();
+ if(/^[wｗＷ]{2,}$/u.test(source))return {text:source,phrase:to==='zh'?'哈哈哈':to==='en'?'lol':source};
+ if(to==='zh'){const whole=phraseTranslation(source,direction);if(whole&&whole!==source)return {text:source,phrase:whole};}
+ const match=laughSuffix.exec(source);
+ if(!match)return {text:rewriteChat(source,to),finish:tidy};
+ const body=rewriteChat(source.slice(0,match.index).trim(),to);
+ const laugh=to==='zh'?'哈哈':to==='en'?'lol':match[0];
+ const phrase=phraseTranslation(body,direction);
+ const finish=value=>`${tidy(value).replace(/[。.]$/u,'')} ${laugh}`;
+ return phrase&&phrase!==body?{text:body,phrase:finish(phrase.replace(/！$/u,''))}:{text:body,finish};
+}
+// Streaming terms that generic translation gets wrong even inside ordinary sentences
+// (配信 as 交付, スパチャ as 水療). They are locked like names and restored in Chinese.
+const jaChatTerms = Object.entries({
+ 'メンバー限定配信':'會員限定直播','コラボ配信':'聯動直播','耐久配信':'耐久直播','雑談配信':'雜談直播','歌配信':'歌回','生配信':'直播','初配信':'首次直播',
+ 'ライブ配信':'直播','配信者':'直播主','配信':'直播','歌枠':'歌回','雑談枠':'雜談直播','メン限':'會員限定','メンシ':'會員',
+ '赤スパ':'紅色SC','スーパーチャット':'SC','スパチャ':'SC','同接':'同時觀看人數','切り抜き':'精華剪輯','リアタイ':'看直播',
+ 'アーカイブ':'直播存檔','リスナーさん':'觀眾','リスナー':'觀眾','初見さん':'第一次來的觀眾','神回':'神回','ガチ恋':'真愛粉','民度':'素質','ガチャ爆死':'抽卡大失敗','てぇてぇ':'好尊','ワロタ':'笑死'
+}).sort(([a],[b])=>b.length-a.length);
+/** Built-in streaming terms for JA→ZH, as protectNames terminology. Personal glossary wins. */
+export function chatTerminology(text,direction,glossary=[]){
+ if(direction!=='ja-zh')return [];
+ const source=String(text||''),taken=[];
+ const terms=[];
+ for(const [term,target] of jaChatTerms){
+  if(glossary.some(entry=>entry.source?.includes(term)||term.includes(entry.source||'\0')))continue;
+  // メール配信 and 動画配信 are delivery and video streaming, not a livestream.
+  if(term==='配信'&&/(?:メール|メルマガ|ニュース|データ|情報|電力|ガス|動画|音楽|映像|番組|楽曲|コンテンツ)配信/u.test(source))continue;
+  for(let at=source.indexOf(term);at>=0;at=source.indexOf(term,at+1)){
+   if(taken.some(([a,b])=>at<b&&at+term.length>a))continue;
+   taken.push([at,at+term.length]);
+   if(!terms.some(entry=>entry.source===term))terms.push({source:term,target});
+  }
+ }
+ // Game titles, characters and moves use the same curated list as the AI providers.
+ for(const entry of selectGameTerminology(source,'ja','zh',[...glossary,...terms]))if(!terms.some(term=>term.source===entry.source))terms.push(entry);
+ // 推し is a fan's favourite, but 推して/推した are ordinary verbs.
+ if(/推し(?![てたまなつ])/u.test(source)&&!/推し[てたまなつ]/u.test(source)&&!glossary.some(entry=>entry.source?.includes('推し')))
+  terms.push({source:/最推し/u.test(source)?'最推し':'推し',target:/最推し/u.test(source)?'最推':'我推'});
+ return terms;
+}
 export function phraseTranslation(text,direction){
  const [from,to]=direction.split('-');
  if(isNonLinguisticText(text))return text;
  if(alreadyTargetLanguage(text,from,to))return text;
  const names=protectNames(text);
  if(names.entries.length&&!/[\p{L}\p{N}]/u.test(names.body))return names.restore(names.text);
- return gameTermTranslation(text,from,to)??(direction==='ja-zh'?greetingTranslation(text):undefined)??(direction==='ja-zh'?jaPhrases:direction==='zh-ja'?zhPhrases:new Map()).get(phraseKey(text));
+ return gameTermTranslation(text,from,to)??(direction==='ja-zh'?greetingTranslation(text):undefined)??(direction==='ja-zh'?jaPhrases:direction==='zh-ja'?zhPhrases:new Map()).get(phraseKey(text))??(direction==='ja-zh'?jaChatPhrases.get(phraseKey(text)):undefined);
 }
 export const viewerPrompt = `You are a professional Traditional Chinese to Japanese translator. Translate the ENTIRE input faithfully. This is translation, NOT summarization: retain EVERY clause, reason, plan, contrast, uncertainty and negation. Do not omit information to make a shorter or cuter message.
 The writer is a viewer replying to a Japanese VTuber, game streamer or cosplayer. Use natural, gently cute but polite Japanese. Prefer soft です/ます, ですね and ますね, while allowing short warm exclamations and gentle ね/〜. Do not mechanically force every sentence into formal honorifics. Thanks may use ありがとう or ありがとうございます; avoid business language such as 承知いたしました. Cute means natural warmth, not intimacy. Preserve who does each action: if the viewer goes to sleep, do not tell the streamer to sleep. Keep names, numbers and emoji unchanged. Never add affection, promises, praise, hearts, gender, nicknames, requests or greetings that are absent in the input. Avoid business honorifics, baby talk and forced slang.
