@@ -1,5 +1,6 @@
 // Browser extension interface strings.
 export const UI_KO = {
+  "Captions reappear when the pointer leaves the box. Turn this setting off to drag or resize the box.": "포인터가 자막 상자를 벗어나면 자막이 다시 표시됩니다. 자막 상자를 이동하거나 크기를 조정하려면 이 설정을 끄세요.",
   "Interface language": "인터페이스 언어",
   "Automatic (IP region)": "자동 (IP 주소 지역)",
   "Follow system": "시스템 설정 따르기",
@@ -223,7 +224,7 @@ export const UI_KO = {
   "First segment completion P50/P95": "첫 구간 처리 완료 P50/P95",
   "Segment processing P50/P95": "구간 처리 P50/P95",
   "Segment end to processing start P50/P95": "구간 종료부터 처리 시작까지 P50/P95",
-  "Desktop mode, last 120 captions, P50/P95/P99": "데스크톱 모드 최근 자막 120개, P50/P95/P99",
+  "Last 120 final captions, P50/P95/P99": "최근 확정 자막 120개, P50/P95/P99",
   "Segment end to final transcript": "구간 종료부터 최종 원문까지",
   "Final transcript to translation (including queue)": "최종 원문부터 번역까지 (대기 포함)",
   "Segment end to final translation": "구간 종료부터 최종 번역까지",
