@@ -233,3 +233,39 @@ test('splits a scanned column into paragraphs at wider gaps', () => {
   const blocks = T.groupOcrRegions([line('One a', 100), line('one b', 118), line('one c', 136), line('Two a', 170), line('two b', 188)]);
   assert.deepEqual(Array.from(blocks, block => block.text), ['One a one b one c', 'Two a two b']);
 });
+
+function bubbleImage({width = 220, height = 240, page = [150, 150, 150], fill = [255, 255, 255], outline = true} = {}) {
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const e = ((x - 110) / 70) ** 2 + ((y - 120) / 90) ** 2;
+    const glyph = x >= 90 && x <= 130 && y >= 70 && y <= 170 && (x % 14 < 4 || y % 16 < 3);
+    const color = e < 0.92 ? (glyph ? [0, 0, 0] : fill) : (outline && e < 1.05) ? [0, 0, 0] : page;
+    data.set([...color, 255], (y * width + x) * 4);
+  }
+  return {width, height, data};
+}
+
+test('finds the speech bubble around manga text and covers the glyphs', () => {
+  const bubble = T.findBubble(bubbleImage(), {x: 90, y: 70, w: 40, h: 100}, 14);
+  assert.ok(bubble?.closed);
+  assert.deepEqual(Array.from(bubble.color), [255, 255, 255]);
+  // The bubble interior spans the ellipse, not just the text box.
+  assert.ok(bubble.box.w > 120 && bubble.box.w < 145 && bubble.box.h > 160 && bubble.box.h < 185, JSON.stringify(bubble.box));
+  // Glyph pixels inside are part of the mask, so painting it erases the original text.
+  const at = (x, y) => bubble.mask[(y - bubble.box.y) * bubble.box.w + (x - bubble.box.x)];
+  assert.equal(at(90, 70), 1);
+  assert.equal(at(110, 120), 1);
+  // The text area sits inside the ellipse and is larger than the original text box.
+  const {text} = bubble;
+  assert.ok(text.x > bubble.box.x && text.x + text.w < bubble.box.x + bubble.box.w && text.w > 40 && text.h > 100, JSON.stringify(text));
+});
+
+test('a bubble keeps its own colour and textured backgrounds are left alone', () => {
+  const tinted = T.findBubble(bubbleImage({fill: [250, 236, 200]}), {x: 90, y: 70, w: 40, h: 100}, 14);
+  assert.deepEqual(Array.from(tinted.color), [250, 236, 200]);
+  // Without an outline the colour runs into the page; the bubble is reported as open.
+  assert.equal(T.findBubble(bubbleImage({page: [255, 255, 255], outline: false}), {x: 90, y: 70, w: 40, h: 100}, 14).closed, false);
+  const noisy = bubbleImage();
+  for (let i = 0; i < noisy.data.length; i += 4) noisy.data[i] = noisy.data[i + 1] = noisy.data[i + 2] = (i * 2654435761 >>> 24);
+  assert.equal(T.findBubble(noisy, {x: 90, y: 70, w: 40, h: 100}, 14), null);
+});

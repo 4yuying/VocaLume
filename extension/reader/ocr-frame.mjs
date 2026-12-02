@@ -28,6 +28,27 @@ async function imageFrom(dataUrl, crop, viewport) {
   return {image: {width: sw, height: sh, data: pixels.data}, scale};
 }
 
+// The bubble's own colour painted over its interior, as a PNG the page lays over the image.
+async function bubbleFor(image, block, toPage) {
+  let found;
+  try { found = T.findBubble(image, block.box, block.glyph); } catch (_error) { return null; }
+  if (!found) return null;
+  const {box, mask, color} = found;
+  if (box.w * box.h > image.width * image.height * 0.5) return null;
+  const canvas = new OffscreenCanvas(box.w, box.h);
+  const context = canvas.getContext('2d');
+  const pixels = context.createImageData(box.w, box.h);
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i]) continue;
+    pixels.data.set([color[0], color[1], color[2], 255], i * 4);
+  }
+  context.putImageData(pixels, 0, 0);
+  const blob = await canvas.convertToBlob({type: 'image/png'});
+  const maskUrl = await new Promise(resolve => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.readAsDataURL(blob); });
+  const dark = color[0] * 0.299 + color[1] * 0.587 + color[2] * 0.114 < 128;
+  return {closed: found.closed, color: `rgb(${color.join(',')})`, ink: dark ? '#fff' : '#111', maskUrl, box: toPage(box), text: toPage(found.text)};
+}
+
 async function translate(text, target, lang, glossary) {
   const direction = T.directionFor(text, target, lang);
   if (!direction) return text;
@@ -41,11 +62,11 @@ async function run({id, dataUrl, crop, viewport, target, lang, glossary}) {
   try {
     const {image, scale} = await imageFrom(dataUrl, crop, viewport);
     const result = await recognize(image, (loaded, total) => send({type: 'progress', loaded, total}));
-    const blocks = T.groupOcrRegions(result.regions).map(block => ({
-      ...block,
-      glyph: block.glyph / scale,
-      box: {x: crop.x + block.box.x / scale, y: crop.y + block.box.y / scale, w: block.box.w / scale, h: block.box.h / scale}
-    }));
+    const toPage = box => ({x: crop.x + box.x / scale, y: crop.y + box.y / scale, w: box.w / scale, h: box.h / scale});
+    const blocks = [];
+    for (const block of T.groupOcrRegions(result.regions)) {
+      blocks.push({...block, glyph: block.glyph / scale, box: toPage(block.box), bubble: await bubbleFor(image, block, toPage)});
+    }
     send({type: 'blocks', blocks});
     let next = 0;
     const worker = async () => {

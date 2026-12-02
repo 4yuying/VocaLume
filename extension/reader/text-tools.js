@@ -211,6 +211,110 @@
     });
   }
 
+  // ---------- manga: the speech bubble around a block of text ----------
+
+  /**
+   * Finds the speech bubble that contains a text box in an RGBA image (pixel coordinates).
+   * Flood-fills the bubble's background colour outward from a ring just outside the text,
+   * then fills the holes the glyphs leave, so the result covers the original lettering.
+   * Returns {closed, color:[r,g,b], box, mask (Uint8Array, box.w*box.h, 1 = inside), text}
+   * where text is the largest centred rectangle inside the bubble, or null when the
+   * background around the text is not a flat colour (screentone, photos, gradients).
+   */
+  function findBubble(image, box, glyph) {
+    const {width, height, data} = image;
+    const g = Math.max(4, glyph || Math.min(box.w, box.h));
+    const reach = Math.max(g * 3, Math.max(box.w, box.h) * 0.6);
+    const rx = Math.max(0, Math.floor(box.x - reach)), ry = Math.max(0, Math.floor(box.y - reach));
+    const rw = Math.min(width, Math.ceil(box.x + box.w + reach)) - rx, rh = Math.min(height, Math.ceil(box.y + box.h + reach)) - ry;
+    if (rw < 4 || rh < 4) return null;
+    const at = (x, y) => ((ry + y) * width + rx + x) * 4;
+    // Colour of the ring just outside the text: the most common quantised colour.
+    const ring = [], gap = Math.max(2, Math.round(g * 0.35));
+    const bx0 = Math.round(box.x - rx - gap), by0 = Math.round(box.y - ry - gap), bx1 = Math.round(box.x - rx + box.w + gap), by1 = Math.round(box.y - ry + box.h + gap);
+    const step = Math.max(1, Math.round(g / 6));
+    for (let x = bx0; x <= bx1; x += step) ring.push([x, by0], [x, by1]);
+    for (let y = by0; y <= by1; y += step) ring.push([bx0, y], [bx1, y]);
+    const counts = new Map();
+    const inRing = ring.filter(([x, y]) => x >= 0 && y >= 0 && x < rw && y < rh);
+    for (const [x, y] of inRing) {
+      const i = at(x, y), key = (data[i] >> 4) << 8 | (data[i + 1] >> 4) << 4 | (data[i + 2] >> 4);
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    let best = -1, bestCount = 0;
+    for (const [key, count] of counts) if (count > bestCount) { best = key; bestCount = count; }
+    if (!inRing.length || bestCount < inRing.length * 0.55) return null;
+    const close = i => {
+      const r = data[i], gr = data[i + 1], b = data[i + 2];
+      return Math.abs((r >> 4) - (best >> 8)) <= 1 && Math.abs((gr >> 4) - ((best >> 4) & 15)) <= 1 && Math.abs((b >> 4) - (best & 15)) <= 1;
+    };
+    const sum = [0, 0, 0]; let n = 0;
+    for (const [x, y] of inRing) { const i = at(x, y); if (close(i)) { sum[0] += data[i]; sum[1] += data[i + 1]; sum[2] += data[i + 2]; n++; } }
+    const color = sum.map(value => Math.round(value / Math.max(1, n)));
+    // Flood the background colour from the ring and the text box.
+    const fill = new Uint8Array(rw * rh), stack = [];
+    const seed = (x, y) => { if (x >= 0 && y >= 0 && x < rw && y < rh && !fill[y * rw + x] && close(at(x, y))) { fill[y * rw + x] = 1; stack.push(y * rw + x); } };
+    // Seed only between the glyphs, well inside the text box: lettering can run close to the
+    // outline, so a ring around it may already lie outside the bubble.
+    const ix0 = Math.round(box.x - rx + box.w * 0.15), ix1 = Math.round(box.x - rx + box.w * 0.85);
+    const iy0 = Math.round(box.y - ry + box.h * 0.15), iy1 = Math.round(box.y - ry + box.h * 0.85);
+    for (let y = Math.max(0, iy0); y <= Math.min(rh - 1, iy1); y += step) for (let x = Math.max(0, ix0); x <= Math.min(rw - 1, ix1); x += step) seed(x, y);
+    if (!stack.length) for (const [x, y] of inRing) seed(x, y);
+    let touches = 0;
+    while (stack.length) {
+      const p = stack.pop(), x = p % rw, y = (p - x) / rw;
+      if (x === 0 || y === 0 || x === rw - 1 || y === rh - 1) touches++;
+      seed(x + 1, y); seed(x - 1, y); seed(x, y + 1); seed(x, y - 1);
+    }
+    // A bubble is enclosed by its outline; a flood that runs out to the search edge is not.
+    const closed = touches < (rw + rh) * 0.02;
+    // Inside = everything the outside (reached through non-background pixels) cannot reach.
+    const outside = new Uint8Array(rw * rh);
+    const reachOut = (x, y) => { if (x >= 0 && y >= 0 && x < rw && y < rh && !outside[y * rw + x] && !fill[y * rw + x]) { outside[y * rw + x] = 1; stack.push(y * rw + x); } };
+    if (closed) {
+      for (let x = 0; x < rw; x++) { reachOut(x, 0); reachOut(x, rh - 1); }
+      for (let y = 0; y < rh; y++) { reachOut(0, y); reachOut(rw - 1, y); }
+      while (stack.length) { const p = stack.pop(), x = p % rw, y = (p - x) / rw; reachOut(x + 1, y); reachOut(x - 1, y); reachOut(x, y + 1); reachOut(x, y - 1); }
+    }
+    let minX = rw, minY = rh, maxX = -1, maxY = -1;
+    // Glyphs that touch the outline join the outside through it, so the recognised text box
+    // always counts as inside.
+    const tx0 = Math.floor(box.x - rx), ty0 = Math.floor(box.y - ry), tx1 = Math.ceil(box.x - rx + box.w), ty1 = Math.ceil(box.y - ry + box.h);
+    // Limited to the span the bubble's background covers on that row and column, so text
+    // that runs past the bubble never cuts through its outline.
+    const rowMin = new Int32Array(rh).fill(rw), rowMax = new Int32Array(rh).fill(-1), colMin = new Int32Array(rw).fill(rh), colMax = new Int32Array(rw).fill(-1);
+    for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) if (fill[y * rw + x]) {
+      if (x < rowMin[y]) rowMin[y] = x; if (x > rowMax[y]) rowMax[y] = x; if (y < colMin[x]) colMin[x] = y; if (y > colMax[x]) colMax[x] = y;
+    }
+    const inText = (x, y) => x >= tx0 && x <= tx1 && y >= ty0 && y <= ty1 && x >= rowMin[y] && x <= rowMax[y] && y >= colMin[x] && y <= colMax[x];
+    const inside = (x, y) => closed ? !outside[y * rw + x] || inText(x, y) : x >= bx0 && x <= bx1 && y >= by0 && y <= by1;
+    for (let y = 0; y < rh; y++) for (let x = 0; x < rw; x++) if (inside(x, y)) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+    if (maxX < 0) return null;
+    const w = maxX - minX + 1, h = maxY - minY + 1;
+    const mask = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) mask[y * w + x] = inside(x + minX, y + minY) ? 1 : 0;
+    // Largest rectangle centred on the bubble's centre of mass that stays inside it.
+    let cx = 0, cy = 0, area = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (mask[y * w + x]) { cx += x; cy += y; area++; }
+    cx /= area; cy /= area;
+    const fits = (hw, hh) => {
+      for (let k = 0; k <= 8; k++) {
+        const fx = cx - hw + (2 * hw * k) / 8, fy = cy - hh + (2 * hh * k) / 8;
+        for (const [x, y] of [[fx, cy - hh], [fx, cy + hh], [cx - hw, fy], [cx + hw, fy]]) {
+          const ix = Math.round(x), iy = Math.round(y);
+          if (ix < 0 || iy < 0 || ix >= w || iy >= h || !mask[iy * w + ix]) return false;
+        }
+      }
+      return true;
+    };
+    let scale = 0.98;
+    while (scale > 0.3 && !fits(w * scale / 2, h * scale / 2)) scale -= 0.04;
+    const margin = Math.max(1, g * 0.15);
+    const tw = Math.max(1, w * scale - margin * 2), th = Math.max(1, h * scale - margin * 2);
+    return {closed, color, mask, box: {x: rx + minX, y: ry + minY, w, h},
+      text: {x: rx + minX + cx - tw / 2, y: ry + minY + cy - th / 2, w: tw, h: th}};
+  }
+
   // ---------- PDF: text items → paragraphs ----------
 
   /**
@@ -258,6 +362,6 @@
 
   root.VocaLumeReaderText = Object.freeze({
     SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText,
-    matchingTerms, parseGlossary, formatGlossary, quadBox, groupOcrRegions, groupPdfItems
+    matchingTerms, parseGlossary, formatGlossary, quadBox, groupOcrRegions, groupPdfItems, findBubble
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);
