@@ -4,6 +4,7 @@ import {NativeClient} from './native-client.mjs';
 import {UI_LANGUAGE_KEY,UI_REGION_LOCALE_KEY,lookupRegionalUiLanguage,uiLanguagePreference} from './ui-language.mjs';
 import {createUiLanguageSync} from './ui-language-sync.mjs';
 import {WEBSITE_ORIGIN} from './website-language.mjs';
+import {installReaderTools} from './reader-background.mjs';
 let uiLanguageSync;
 let desktopClient;
 let nativeRequests=0,nativeIdleTimer=null,offscreenIdleTimer=null,offscreenClosing=null;
@@ -864,3 +865,7 @@ chrome.runtime.onMessage.addListener((m,s,send)=>{
 
 // A restarted service worker no longer owns any previous capture.
 if(chrome.offscreen?.closeDocument)chrome.offscreen.hasDocument().then(exists=>{if(exists)scheduleOffscreenIdle();}).catch(()=>{});
+
+// Reading tools (page and novel, selection, subtitles, manga OCR, PDF) use the same translator.
+// typeof keeps the source runnable by tests that strip imports.
+if(typeof installReaderTools==='function')installReaderTools({chrome,translate:(text,direction,glossary,priority)=>translate(text,direction,priority,false,glossary)});

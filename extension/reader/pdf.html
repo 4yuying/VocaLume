@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VocaLume PDF</title>
+<link rel="icon" href="../icons/icon-32.png">
+<link rel="stylesheet" href="pdf.css">
+<script src="text-tools.js"></script>
+<script src="messages.js"></script>
+<script type="module" src="pdf-reader.mjs"></script>
+</head>
+<body>
+<header class="toolbar">
+  <strong class="brand">VocaLume PDF</strong>
+  <span id="name" class="name"></span>
+  <span id="status" class="status" role="status" aria-live="polite"></span>
+  <span class="spacer"></span>
+  <div class="modes" role="group" aria-label="顯示方式">
+    <button type="button" data-mode="overlay" aria-pressed="true">譯文</button>
+    <button type="button" data-mode="side" aria-pressed="false">並排</button>
+    <button type="button" data-mode="original" aria-pressed="false">原文</button>
+  </div>
+  <label class="target">→ <select id="target" aria-label="翻譯成"></select></label>
+  <button type="button" id="print" title="列印或另存成 PDF">列印</button>
+  <label class="open">開啟檔案<input id="file" type="file" accept="application/pdf,.pdf" hidden></label>
+</header>
+<main id="pages" class="pages">
+  <section id="empty" class="empty">
+    <h1>翻譯 PDF</h1>
+    <p>把 PDF 拖進來，或按「開啟檔案」。網頁上的 PDF 可以在 VocaLume 圖示裡按「翻譯此 PDF」，或在連結上按右鍵。</p>
+    <p class="hint">排版會保留在原位；沒有文字層的掃描頁會先在這台電腦上做文字辨識。</p>
+    <p id="permission" hidden><button type="button" id="grant"></button></p>
+  </section>
+</main>
+</body>
+</html>
