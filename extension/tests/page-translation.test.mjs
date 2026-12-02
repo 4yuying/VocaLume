@@ -6,8 +6,8 @@ import fs from 'node:fs';
 /** Live chat and comment translation with a recyclable node, as a virtualized
  * list gives us: the same element object is reused for a different message. */
 function setup(semanticOnly=false,titleConfig=null){
- const chat=[], requests=[], rendered=[], intervals=new Map(), selectors=[], events={}; let change, navigate, receive;
- let now=Date.now(), nativeText='', paused=false;
+ const chat=[], requests=[], statusRequests=[], rendered=[], intervals=new Map(), selectors=[], events={}; let change, navigate, receive;
+ let now=Date.now(), nativeText='', nativeStart=now, paused=false;
  const makeLine=()=>({className:'',textContent:'',dataset:{},children:[],isConnected:false,
   classList:{add(){},remove(){},toggle(){}},style:{setProperty(){}},
   setAttribute(){},append(...kids){this.children.push(...kids);},replaceChildren(...kids){this.children=kids;},
@@ -38,20 +38,25 @@ function setup(semanticOnly=false,titleConfig=null){
    return [];
   },
   createElement:()=>makeLine(),
-  addEventListener:(name,fn)=>{events[name]=fn;if(name==='yt-navigate-start')navigate=fn;}};
+  addEventListener:(name,fn)=>{events[name]=fn;if(name==='yt-navigate-start')navigate=fn;},
+  dispatchEvent(event){
+   if(event.type!=='vocalume-read-source-cue')return;
+   const cue=!paused&&nativeText?{key:nativeText,language:'ja',text:nativeText,startAt:nativeStart,observedAt:now}:null;
+   events['vocalume-source-cue']({detail:JSON.stringify(cue)});
+  }};
  const window={};window.top=window;
  const chrome={storage:{local:{get:()=>Promise.resolve({websiteTextOptInEnabled:true})},
    onChanged:{addListener:f=>change=f}},
-  runtime:{onMessage:{addListener:f=>receive=f},sendMessage:(message,reply)=>requests.push({message,reply})}};
+  runtime:{onMessage:{addListener:f=>receive=f},sendMessage:(message,reply)=>(message.type==='subtitles'?statusRequests:requests).push({message,reply})}};
  let scan;
  const root={nodeType:1,isConnected:true,closest:()=>null,matches:()=>false,querySelectorAll:document.querySelectorAll};
  vm.runInNewContext(['translation-guards.js','dom-changes.js','content.js'].map(file=>fs.readFileSync(new URL(`../${file}`,import.meta.url),'utf8')).join('\n'),
-  {chrome,window,document,Date:{now:()=>now},MutationObserver:class{constructor(fn){scan=fn;}observe(){}},
+  {chrome,window,document,Event:class{constructor(type){this.type=type;}},Date:{now:()=>now},MutationObserver:class{constructor(fn){scan=fn;}observe(){}disconnect(){}},
    setInterval(fn,delay){intervals.set(delay,fn);return delay;},clearInterval(id){intervals.delete(id);},setTimeout(fn,delay){if(delay===250)fn();return 0;},clearTimeout(){},console});
  return {chat,title,requests,makeNode,selectors,intervals,mutate:records=>scan(records),
   scan:()=>scan([{type:'childList',target:root,addedNodes:[root],removedNodes:[]}]),navigate:()=>navigate?.(),runtime:chrome.runtime,
-  rendered,poll:()=>events.visibilitychange(),push:(item,running)=>receive({type:'subtitle-update',item,running}),
-  native(text,time,isPaused=false){nativeText=text;now+=time;paused=isPaused;intervals.get(350)?.();},
+  rendered,statusRequests,poll:()=>events.visibilitychange(),push:(item,running,nativeCaptions)=>receive({type:'subtitle-update',item,running,nativeCaptions}),
+  native(text,time,isPaused=false){now+=time;if(text!==nativeText)nativeStart=now;nativeText=text;paused=isPaused;intervals.get(350)?.();},
   toggle:v=>change({websiteTextOptInEnabled:{newValue:v}},'local')};
 }
 
@@ -195,36 +200,36 @@ test('an older subtitle poll cannot clear a newly pushed caption',async()=>{
  t.poll();
  const caption={id:2,original:'今',translated:'新字幕',expiresAt:Date.now()/1000+30};
  t.push(caption);
- t.requests[0].reply({ok:true,text:{running:false,items:[]}});
+ t.statusRequests[0].reply({ok:true,text:{running:false,items:[]}});
  await settle();
  assert.equal(t.rendered.length,1);
  assert.equal(t.rendered[0][0],caption);
 });
 
-test('YouTube native cue notifications renew only as needed and clear once on pause',async()=>{
+test('YouTube native cue timing reaches the caption worker and clears once on pause',async()=>{
  const t=setup();await settle();
  assert.equal(t.intervals.size,0);
  t.push(null,true);
- assert.deepEqual([...t.intervals.keys()],[700,350]);
+ assert.deepEqual([...t.intervals.keys()],[350]);
  t.native('配信ありがとう',0);
- t.native('配信ありがとう',350);
- t.native('配信ありがとう',350);
  t.native('配信ありがとう',350);
  t.native('またね',350);
  t.native('またね',350,true);
  t.native('またね',350,true);
- assert.deepEqual(t.requests.map(entry=>entry.message.text),['配信ありがとう','配信ありがとう','またね','']);
+ assert.deepEqual(t.requests.map(entry=>entry.message.cue?.text),['配信ありがとう','配信ありがとう','またね',undefined]);
+ const [first,second]=t.requests.map(entry=>entry.message.cue);
+ assert.equal(first.startAt,second.startAt);
+ assert.equal(second.observedAt-first.observedAt,350);
  t.push(null,false);
  assert.equal(t.intervals.size,0);
 });
 
-test('YouTube native caption heartbeats are halved for an unchanged cue',async()=>{
+test('YouTube shared capture disables local native cue work',async()=>{
  const t=setup();await settle();
- t.push(null,true);
- const ticks=120;
- for(let tick=0;tick<ticks;tick++) t.native('配信ありがとう',350);
- assert.equal(t.requests.length,60);
- t.push(null,false);
+ t.push(null,true,false);
+ assert.equal(t.intervals.size,0);
+ t.native('配信ありがとう',350);
+ assert.equal(t.requests.length,0);
 });
 
 test('a blank live-chat reply is not cached or rendered as a successful translation',async()=>{

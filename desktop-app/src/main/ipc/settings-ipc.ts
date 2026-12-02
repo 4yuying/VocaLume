@@ -1,13 +1,14 @@
-import { configureObsCaptions, obsCaptionStatus } from '../obs-captions'
+import { configureObsCaptions, configureObsCaptionTransport, obsCaptionStatus, setObsCaptionRecordMode } from '../obs-captions'
 import { app, ipcMain, dialog, shell } from 'electron'
 import { arch, platform, release, totalmem } from 'os'
 import { readFile, writeFile } from 'fs/promises'
 import { store } from '../store'
-import type { AppSettings, SubtitleSettings, CorrectionEntry } from '../store'
+import type { SubtitleSettings, CorrectionEntry } from '../store'
 import { validateSubtitleSettings } from '../ipc-validators'
 import type { AppContext } from '../app-context'
-import { syncDesktopSubtitleWindow } from '../window-manager'
+import { resizeSubtitleWindow, syncDesktopSubtitleWindow } from '../window-manager'
 import { createLogger } from '../logger'
+import { resetSubtitlePosition } from './display-ipc'
 import { isSpeechToneMode } from '../../pipeline/SpeechTone'
 import { normalizeMacSttEngine, type SttEngineType } from '../../engine-selection'
 import { getMacEngineAvailability } from '../mac-engine-availability'
@@ -42,18 +43,19 @@ export function registerSettingsIpc(ctx: AppContext): void {
       if (window && !window.isDestroyed()) window.webContents.send('ui-language-changed', state)
     }
   })
-  const obsStatus = () => ({ ...obsCaptionStatus(), hideDesktopOverlay: store.get('obsHideDesktopOverlay') })
-  ipcMain.handle('obs-caption-status', obsStatus)
+  ipcMain.handle('configure-obs-caption-transport', (_event, transport: unknown, source: unknown) =>
+    configureObsCaptionTransport(transport, source))
+  ipcMain.handle('obs-caption-status', obsCaptionStatus)
   ipcMain.handle('configure-obs-captions', async (_event, mode: unknown) => {
     await configureObsCaptions(mode)
     syncDesktopSubtitleWindow(ctx)
-    return obsStatus()
+    return obsCaptionStatus()
   })
   ipcMain.handle('set-obs-only', (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') throw new Error('Invalid OBS overlay preference')
     store.set('obsHideDesktopOverlay', enabled)
     syncDesktopSubtitleWindow(ctx)
-    return obsStatus()
+    return obsCaptionStatus()
   })
   const supportUrls = new Set([
     'https://github.com/clark970417-eng/VocaLume/issues/new?template=bug-report.yml',
@@ -100,60 +102,61 @@ export function registerSettingsIpc(ctx: AppContext): void {
 
   ipcMain.handle('get-settings', async () => {
     const macEngines = await getMacEngineAvailability()
-    const savedTranslator = store.get('translationEngine')
-    const savedStt = store.get('sttEngine')
+    const snapshot = store.store
     return {
       macEngines,
-      speechToneMode: store.get('speechToneMode'),
-      translationEngine: macEngines && !macEngines.appleTranslate && savedTranslator === 'offline-apple' ? 'offline-plamo3' : savedTranslator,
-      googleApiKey: store.get('googleApiKey'),
-      deeplApiKey: store.get('deeplApiKey'),
-      geminiApiKey: store.get('geminiApiKey'),
-      microsoftApiKey: store.get('microsoftApiKey'),
-      microsoftRegion: store.get('microsoftRegion'),
-      openaiApiKey: store.get('openaiApiKey'),
-      cloudRealtimeEnabled: store.get('cloudRealtimeEnabled'),
-      geminiLiveApiKey: store.get('geminiLiveApiKey'),
-      geminiLiveEnabled: store.get('geminiLiveEnabled'),
-      sttEngine: macEngines ? normalizeMacSttEngine(savedStt as SttEngineType, macEngines) : savedStt,
-      selectedMicrophone: store.get('selectedMicrophone'),
-      selectedDisplay: store.get('selectedDisplay'),
-      subtitleSettings: store.get('subtitleSettings'),
-      slmKvCacheQuant: store.get('slmKvCacheQuant'),
-      slmModelSize: store.get('slmModelSize'),
-      slmSpeculativeDecoding: store.get('slmSpeculativeDecoding'),
-      glossaryTerms: store.get('glossaryTerms') || [],
-      orgGlossaryTerms: store.get('orgGlossaryTerms') || [],
-      gerEnabled: store.get('gerEnabled'),
-      adaptiveRoutingEnabled: store.get('adaptiveRoutingEnabled'),
-      adaptiveRoutingShortThreshold: store.get('adaptiveRoutingShortThreshold'),
-      adaptiveRoutingLongThreshold: store.get('adaptiveRoutingLongThreshold'),
-      adaptiveRoutingQualityEngine: store.get('adaptiveRoutingQualityEngine'),
-      noiseSuppressionEnabled: store.get('noiseSuppressionEnabled'),
-      streamingIntervalMs: store.get('streamingIntervalMs'),
-      simulMtEnabled: store.get('simulMtEnabled'),
-      simulMtWaitK: store.get('simulMtWaitK'),
-      whisperVariant: store.get('whisperVariant'),
-      moonshineVariant: store.get('moonshineVariant'),
-      sherpaOnnxModel: store.get('sherpaOnnxModel'),
-      sourceLanguage: store.get('sourceLanguage'),
-      targetLanguage: store.get('targetLanguage'),
-      wsAudioPort: store.get('wsAudioPort'),
-      ttsEnabled: store.get('ttsEnabled'),
-      ttsVoice: store.get('ttsVoice'),
-      ttsOutputDevice: store.get('ttsOutputDevice'),
-      ttsVolume: store.get('ttsVolume'),
-      hasCompletedSetup: store.get('hasCompletedSetup'),
-      draftSttEnabled: store.get('draftSttEnabled'),
-      speakerDiarizationEnabled: (macEngines?.speakerIdentification ?? true) && store.get('speakerDiarizationEnabled'),
-      telemetryConsent: store.get('telemetryConsent'),
-      telemetryConsentShown: store.get('telemetryConsentShown'),
-      showConfidenceIndicator: store.get('showConfidenceIndicator'),
-      isFirstRun: store.get('isFirstRun'),
-      onboardingModelStatus: store.get('onboardingModelStatus'),
-      onboardingDownloadProgress: store.get('onboardingDownloadProgress'),
-      preferredLocalEngine: store.get('preferredLocalEngine'),
-      updateChannel: store.get('updateChannel')
+      speechToneMode: snapshot.speechToneMode,
+      translationEngine: macEngines && !macEngines.appleTranslate && snapshot.translationEngine === 'offline-apple' ? 'offline-plamo3' : snapshot.translationEngine,
+      googleApiKey: snapshot.googleApiKey,
+      deeplApiKey: snapshot.deeplApiKey,
+      geminiApiKey: snapshot.geminiApiKey,
+      microsoftApiKey: snapshot.microsoftApiKey,
+      microsoftRegion: snapshot.microsoftRegion,
+      openaiApiKey: snapshot.openaiApiKey,
+      cloudRealtimeEnabled: snapshot.cloudRealtimeEnabled,
+      geminiLiveApiKey: snapshot.geminiLiveApiKey,
+      geminiLiveEnabled: snapshot.geminiLiveEnabled,
+      sttEngine: macEngines ? normalizeMacSttEngine(snapshot.sttEngine as SttEngineType, macEngines) : snapshot.sttEngine,
+      audioSource: snapshot.audioSource,
+      systemLoopbackDeviceId: snapshot.systemLoopbackDeviceId,
+      selectedMicrophone: snapshot.selectedMicrophone,
+      selectedDisplay: snapshot.selectedDisplay,
+      subtitleSettings: snapshot.subtitleSettings,
+      slmKvCacheQuant: snapshot.slmKvCacheQuant,
+      slmModelSize: snapshot.slmModelSize,
+      slmSpeculativeDecoding: snapshot.slmSpeculativeDecoding,
+      glossaryTerms: snapshot.glossaryTerms || [],
+      orgGlossaryTerms: snapshot.orgGlossaryTerms || [],
+      gerEnabled: snapshot.gerEnabled,
+      adaptiveRoutingEnabled: snapshot.adaptiveRoutingEnabled,
+      adaptiveRoutingShortThreshold: snapshot.adaptiveRoutingShortThreshold,
+      adaptiveRoutingLongThreshold: snapshot.adaptiveRoutingLongThreshold,
+      adaptiveRoutingQualityEngine: snapshot.adaptiveRoutingQualityEngine,
+      noiseSuppressionEnabled: snapshot.noiseSuppressionEnabled,
+      streamingIntervalMs: snapshot.streamingIntervalMs,
+      simulMtEnabled: snapshot.simulMtEnabled,
+      simulMtWaitK: snapshot.simulMtWaitK,
+      whisperVariant: snapshot.whisperVariant,
+      moonshineVariant: snapshot.moonshineVariant,
+      sherpaOnnxModel: snapshot.sherpaOnnxModel,
+      sourceLanguage: snapshot.sourceLanguage,
+      targetLanguage: snapshot.targetLanguage,
+      wsAudioPort: snapshot.wsAudioPort,
+      ttsEnabled: snapshot.ttsEnabled,
+      ttsVoice: snapshot.ttsVoice,
+      ttsOutputDevice: snapshot.ttsOutputDevice,
+      ttsVolume: snapshot.ttsVolume,
+      hasCompletedSetup: snapshot.hasCompletedSetup,
+      draftSttEnabled: snapshot.draftSttEnabled,
+      speakerDiarizationEnabled: (macEngines?.speakerIdentification ?? true) && snapshot.speakerDiarizationEnabled,
+      telemetryConsent: snapshot.telemetryConsent,
+      telemetryConsentShown: snapshot.telemetryConsentShown,
+      showConfidenceIndicator: snapshot.showConfidenceIndicator,
+      isFirstRun: snapshot.isFirstRun,
+      onboardingModelStatus: snapshot.onboardingModelStatus,
+      onboardingDownloadProgress: snapshot.onboardingDownloadProgress,
+      preferredLocalEngine: snapshot.preferredLocalEngine,
+      updateChannel: snapshot.updateChannel
     }
   })
 
@@ -164,15 +167,27 @@ export function registerSettingsIpc(ctx: AppContext): void {
     }
     const validated = { ...settings } as unknown as SubtitleSettings
     validated.hideOnHover ??= store.get('subtitleSettings').hideOnHover ?? false
+    validated.captionMode ??= store.get('subtitleSettings').captionMode ?? 'realtime'
+    const previous = store.get('subtitleSettings')
     store.set('subtitleSettings', validated)
     ctx.subtitleWindow?.webContents.send('subtitle-settings-changed', validated)
+    if (validated.position !== previous?.position) resetSubtitlePosition(ctx)
+    if ((process.platform === 'win32' || process.platform === 'darwin') &&
+      (validated.captionMode === 'record') !== (previous?.captionMode === 'record')) {
+      if (validated.position === previous?.position) resizeSubtitleWindow(ctx)
+      setObsCaptionRecordMode(validated.captionMode === 'record')
+    }
   })
 
   ipcMain.handle('save-settings', (_event, settings: Record<string, unknown>) => {
     if ('speechToneMode' in settings && !isSpeechToneMode(settings.speechToneMode)) throw new Error('Invalid speech tone setting')
-    for (const [key, value] of Object.entries(settings)) {
-      store.set(key as keyof AppSettings, value as never)
+    if ('systemLoopbackDeviceId' in settings &&
+      (typeof settings.systemLoopbackDeviceId !== 'string' || settings.systemLoopbackDeviceId.length > 512)) {
+      throw new Error('Invalid system audio input')
     }
+    // Conf decrypts and writes the complete store on every set. Commit the
+    // renderer's settings together before starting the translation pipeline.
+    store.set(settings as Parameters<typeof store.set>[0])
     if ('speechToneMode' in settings) ctx.pipeline?.setSpeechToneMode(settings.speechToneMode)
   })
 
