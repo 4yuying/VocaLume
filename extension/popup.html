@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>VocaLume</title>
   <link rel="stylesheet" href="popup.css">
+  <link rel="stylesheet" href="reader/popup.css">
 </head>
 <body>
 <main aria-busy="true">
@@ -48,6 +49,49 @@
           <input id="streamerChatMode" type="checkbox" role="switch">
           <span class="switch-track" aria-hidden="true"></span>
         </label>
+        <div class="section-divider"></div>
+        <section id="readerTools" class="reader-tools" aria-labelledby="readerToolsTitle">
+          <h2 id="readerToolsTitle" data-vlr-key="網頁・小說・漫畫・PDF・動畫字幕">網頁・小說・漫畫・PDF・動畫字幕</h2>
+          <div class="reader-actions">
+            <button type="button" id="readerPage" data-vlr-key="翻譯此頁">翻譯此頁</button>
+            <button type="button" id="readerManga" data-vlr-key="翻譯畫面上的漫畫">翻譯畫面上的漫畫</button>
+            <button type="button" id="readerPdf" data-vlr-key="翻譯 PDF">翻譯 PDF</button>
+          </div>
+          <label class="switch" for="readerReplace">
+            <span><strong data-vlr-key="只看譯文（隱藏原文）">只看譯文（隱藏原文）</strong></span>
+            <input id="readerReplace" type="checkbox" role="switch">
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+          <label class="switch" for="readerAuto">
+            <span><strong data-vlr-key="這個網站自動翻譯整頁">這個網站自動翻譯整頁</strong> <span class="platforms" data-vlr-key="適合連載小說">適合連載小說</span></span>
+            <input id="readerAuto" type="checkbox" role="switch">
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+          <label class="switch" for="readerSubtitles">
+            <span><strong data-vlr-key="影片字幕翻譯">影片字幕翻譯</strong> <span class="platforms">Netflix / Crunchyroll / Prime / Disney+ / Bilibili…</span></span>
+            <input id="readerSubtitles" type="checkbox" role="switch">
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+          <label class="switch" for="readerSubtitleReplace">
+            <span><strong data-vlr-key="字幕只顯示譯文">字幕只顯示譯文</strong></span>
+            <input id="readerSubtitleReplace" type="checkbox" role="switch">
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+          <label class="switch" for="readerSelection">
+            <span><strong data-vlr-key="反白文字時顯示「譯」按鈕">反白文字時顯示「譯」按鈕</strong></span>
+            <input id="readerSelection" type="checkbox" role="switch" checked>
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+          <details id="readerGlossaryBox">
+            <summary data-vlr-key="小說・漫畫詞彙表（人名、專有名詞）">小說・漫畫詞彙表（人名、專有名詞）</summary>
+            <label for="readerGlossaryScope"><span data-vlr-key="套用範圍">套用範圍</span><select id="readerGlossaryScope"><option value="global" data-vlr-key="所有網站">所有網站</option><option value="site" data-vlr-key="只有這個網站">只有這個網站</option></select></label>
+            <textarea id="readerGlossary" rows="5" spellcheck="false" data-vlr-placeholder="每行一組：原文 → 譯文" placeholder="每行一組：原文 → 譯文"></textarea>
+            <button type="button" id="readerGlossarySave" data-vlr-key="儲存詞彙">儲存詞彙</button>
+            <p id="readerGlossaryStatus" class="site-status" role="status"></p>
+          </details>
+          <p class="reader-hint" data-vlr-key="快捷鍵：Alt+A 整頁、Alt+S 選取文字、Alt+M 漫畫。也可以按右鍵。">快捷鍵：Alt+A 整頁、Alt+S 選取文字、Alt+M 漫畫。也可以按右鍵。</p>
+          <p id="readerStatus" class="site-status" role="status"></p>
+        </section>
         <div class="section-divider"></div>
         <h2>翻譯我的留言</h2>
         <label class="switch sync" for="syncTextLanguages">
@@ -126,5 +170,8 @@
 </main>
 <script type="module" src="popup-locale.mjs"></script>
 <script type="module" src="popup.js"></script>
+<script src="reader/text-tools.js"></script>
+<script src="reader/messages.js"></script>
+<script type="module" src="reader/popup.mjs"></script>
 </body>
 </html>

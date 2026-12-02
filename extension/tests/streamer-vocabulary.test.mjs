@@ -44,6 +44,9 @@ test('packaged content scripts load the same catalogue before scanning and both 
   if(group.js.includes('website-language-content.js')){
    assert.deepEqual(group.matches,['https://vocalume.vercel.app/*']);
    assert.deepEqual(group.js,['website-language-content.js']);
+  }else if(group.js.includes('reader/content.js')){
+   // Reading tools (page, novel, manga, subtitles) carry their own helpers and no chat scanning.
+   assert.deepEqual(group.js,['reader/text-tools.js','reader/messages.js','reader/content.js']);
   }else{
    assert.equal(group.js[0],'streamer-vocabulary.js');
    assert.ok(group.js.indexOf('page-language.js') < group.js.indexOf('caption-window.js'));

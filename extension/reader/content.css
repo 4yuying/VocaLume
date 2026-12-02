@@ -1,0 +1,44 @@
+/* VocaLume reading tools: styles injected into web pages. Every selector is prefixed. */
+.vlr-tr {
+  display: block !important;
+  margin: .25em 0 .1em !important;
+  padding: 0 !important;
+  color: inherit !important;
+  opacity: .82;
+  font-size: var(--vlr-size, inherit) !important;
+  font-style: normal !important;
+  writing-mode: inherit;
+  white-space: pre-wrap;
+  text-indent: 0;
+}
+li > .vlr-tr, td > .vlr-tr, th > .vlr-tr, [data-vlr-seg] > .vlr-tr { margin-top: .15em !important; }
+/* Translation only: hide the original text (font-size 0 hides bare text nodes) without moving
+   the site's own nodes, so frameworks that own the DOM keep working.
+   A block keeps its original until its translation has arrived. */
+html.vlr-replace [data-vlr-block]:has(> .vlr-tr) { font-size: 0 !important; }
+html.vlr-replace [data-vlr-block]:has(> .vlr-tr) > :not(.vlr-tr):not(img):not(picture) { display: none !important; }
+html.vlr-replace li[data-vlr-block]:has(> .vlr-tr)::marker { font-size: 1rem; }
+html.vlr-replace .vlr-tr { opacity: 1; margin: 0 !important; }
+
+.vlr-subtitle {
+  position: fixed !important;
+  z-index: 2147483646 !important;
+  transform: translateX(-50%);
+  pointer-events: none;
+  text-align: center;
+  line-height: 1.3;
+  font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Hiragino Sans", system-ui, sans-serif;
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+.vlr-subtitle[hidden] { display: none !important; }
+.vlr-subtitle-line {
+  display: inline;
+  color: #fff7b0;
+  background: rgba(0, 0, 0, .62);
+  padding: .08em .4em;
+  border-radius: .2em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  text-shadow: 0 0 2px #000, 0 0 4px #000;
+}
