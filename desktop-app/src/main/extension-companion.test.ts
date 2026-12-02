@@ -22,7 +22,7 @@ it('uses a Windows named pipe instead of an unsupported Unix socket path', () =>
   expect(companionEndpoint('/tmp/caption', 'linux')).toBe('/tmp/caption/desktop.sock')
 })
 
-vi.mock('../engines/translator/HunyuanMT15Translator', () => ({ HunyuanMT15Translator: class {
+vi.mock('../engines/translator/PLaMo3Translator', () => ({ PLaMo3Translator: class {
   async initialize() {}
   async dispose() { await disposeTextModel() }
   async translate(...args: unknown[]) { return textInference(...(args as [])) }

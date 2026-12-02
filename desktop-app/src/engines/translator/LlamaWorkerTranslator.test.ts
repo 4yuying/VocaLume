@@ -2,9 +2,13 @@
 import { expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({ utilityProcess: { fork: vi.fn() } }))
-vi.mock('../model-downloader', () => ({ getGGUFDir: () => '/models', downloadGGUF: vi.fn(async () => '') }))
+vi.mock('../model-downloader', () => ({
+  getGGUFDir: () => '/models', downloadGGUF: vi.fn(async () => ''),
+  PLAMO_3_VARIANTS: { Q4_K_M: { filename: 'plamo-3.gguf', url: 'https://example.invalid/plamo-3.gguf' } }
+}))
 
 import { HunyuanMT2Translator } from './HunyuanMT2Translator'
+import { PLaMo3Translator } from './PLaMo3Translator'
 import { WorkerTerminatedError, type WorkerPool } from '../../main/worker-pool'
 import type { TranslateContext } from '../types'
 
@@ -36,6 +40,26 @@ it('does not reuse invalid incremental, speculative or simultaneous translations
   pool.sendRequest.mockResolvedValue('내일 방송이 없습니다.')
   expect(await engine.translate(text,'ja','ko')).toBe('내일 방송이 없습니다.')
   expect(pool.sendRequest).toHaveBeenCalledTimes(4)
+  await engine.dispose()
+})
+
+it('retries a rejected PLaMo caption once without caption history', async () => {
+  const {pool}=fakePool(), engine=new PLaMo3Translator({pool:pool as unknown as WorkerPool})
+  await engine.initialize()
+  pool.sendRequest.mockResolvedValueOnce('🎉').mockResolvedValueOnce('明天沒有直播。')
+  const history = [{ source: '今日も来てくれてありがとう。', translated: '謝謝大家今天也來。' }]
+  expect(await engine.translate('明日は配信を休みます。', 'ja', 'zh', { previousSegments: history })).toBe('明天沒有直播。')
+  const sent = pool.sendRequest.mock.calls.map(call => (call[0] as { context?: TranslateContext }).context?.previousSegments)
+  expect(sent).toEqual([history, []])
+  await engine.dispose()
+})
+
+it('does not repeat a rejected PLaMo request that had no caption history', async () => {
+  const {pool}=fakePool(), engine=new PLaMo3Translator({pool:pool as unknown as WorkerPool})
+  await engine.initialize()
+  pool.sendRequest.mockResolvedValueOnce('🎉')
+  await expect(engine.translate('明日は配信を休みます。', 'ja', 'zh', { previousSegments: [] })).rejects.toThrow()
+  expect(pool.sendRequest).toHaveBeenCalledOnce()
   await engine.dispose()
 })
 

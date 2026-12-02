@@ -29,7 +29,7 @@ it('preserves offline translation when a Windows profile has the Apple translato
   const keys = { apiKey: 'configured', deeplApiKey: '', geminiApiKey: '', microsoftApiKey: '', microsoftRegion: '' }
   const selected = resolveEngineMode('offline-apple', keys, null, 'win32')
   expect(buildEngineConfig(selected, 'whisper-local', keys)).toEqual({
-    mode: 'cascade', sttEngineId: 'whisper-local', translatorEngineId: 'hunyuan-mt-15'
+    mode: 'cascade', sttEngineId: 'whisper-local', translatorEngineId: 'plamo-3'
   })
   expect(resolveEngineMode('offline-apple', keys, null, 'darwin')).toBe('offline-apple')
   expect(resolveEngineMode('auto', keys, null, 'win32')).toBe('rotation')

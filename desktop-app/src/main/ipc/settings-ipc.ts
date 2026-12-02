@@ -106,7 +106,7 @@ export function registerSettingsIpc(ctx: AppContext): void {
     return {
       macEngines,
       speechToneMode: snapshot.speechToneMode,
-      translationEngine: macEngines && !macEngines.appleTranslate && snapshot.translationEngine === 'offline-apple' ? 'offline-hymt15' : snapshot.translationEngine,
+      translationEngine: macEngines && !macEngines.appleTranslate && snapshot.translationEngine === 'offline-apple' ? 'offline-plamo3' : snapshot.translationEngine,
       googleApiKey: snapshot.googleApiKey,
       deeplApiKey: snapshot.deeplApiKey,
       geminiApiKey: snapshot.geminiApiKey,

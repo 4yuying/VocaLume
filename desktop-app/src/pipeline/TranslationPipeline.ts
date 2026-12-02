@@ -25,6 +25,7 @@ import { isSpeechToneMode, type SpeechToneMode } from './SpeechTone'
 import { GERProcessor } from './GERProcessor'
 import { MemoryMonitor } from './MemoryMonitor'
 import { AdaptiveRouter } from './AdaptiveRouter'
+import { plamoHistory } from '../main/plamo-3-prompt'
 import type { AdaptiveRoutingConfig } from './AdaptiveRouter'
 import { createLogger } from '../main/logger'
 import { isNetworkCascadeTranslator } from '../engine-selection'
@@ -231,7 +232,7 @@ export class TranslationPipeline extends EventEmitter {
   getTranslatorForBackgroundText(): TranslatorEngine | null {
     const translator = this.getTranslator()
     const completeSentencePair = ['ja', 'zh'].includes(this.sourceLanguage) && ['ja', 'zh'].includes(this.targetLanguage)
-    return this.running && translator?.id === 'hunyuan-mt-15' && (!this.simulMtEnabled || completeSentencePair) ? translator : null
+    return this.running && translator && ['plamo-3'].includes(translator.id) && (!this.simulMtEnabled || completeSentencePair) ? translator : null
   }
 
   get sessionStartTime(): number | null {
@@ -517,14 +518,15 @@ export class TranslationPipeline extends EventEmitter {
     if (contextual !== undefined && !this.glossary.some(entry => entry.source && text.includes(entry.source))) return contextual
     const translator = this.engineManager.translator
     if (!translator) throw new Error('Translator engine not initialized')
-    const context = { ...this.contextBuffer.forCaption(from, to, this.glossary.length ? this.glossary : undefined, sourceContext),
+    const context = { ...this.contextBuffer.forCaption(from, to, this.glossary.length ? this.glossary : undefined, sourceContext, translator.id),
       ...(signal && { signal }) }
     // For other directions some engines still consume generated history. Avoid
     // carrying an answer from a different previous segment over to this cue.
     const allowCache = !this.adaptiveRouter.getConfig().enabled && ((from === 'ja' && to === 'zh') ||
       !['gemini-translate', 'deepl-translate', 'rotation-controller'].includes(translator.id))
+    const cacheContext = translationCacheContext(translator.id, context.previousSegments, sourceContext)
     if (allowCache) {
-      const cached = this.translationCache.get(text, from, to, sourceContext)
+      const cached = this.translationCache.get(text, from, to, cacheContext)
       if (cached !== undefined) return cached
     }
     const generation = this.generation
@@ -534,7 +536,7 @@ export class TranslationPipeline extends EventEmitter {
     const translated = await recoverFinalTranslation(async () => this.adaptiveRouter.getConfig().enabled && this.adaptiveRouter.isReady
       ? (await this.adaptiveRouter.translate(text, from, to, context, recognitionConfidence)).translated
       : await translator.translate(text, from, to, context), current)
-    if (current() && allowCache) this.translationCache.set(text, from, to, translated, sourceContext)
+    if (current() && allowCache) this.translationCache.set(text, from, to, translated, cacheContext)
     return translated
   }
 
@@ -814,4 +816,17 @@ export class TranslationPipeline extends EventEmitter {
     await this.adaptiveRouter.dispose()
     this.removeAllListeners()
   }
+}
+
+/** A caption translated with earlier caption pairs is reused only with those
+ * same pairs. Models that ignore history keep the text-only key. The key uses
+ * every pair the model could receive; the worker may only leave some out. */
+export function translationCacheContext(
+  translatorId: string | undefined,
+  previousSegments: Array<{ source: string; translated: string }> | undefined,
+  sourceContext?: string
+): string | undefined {
+  if (translatorId !== 'plamo-3') return sourceContext
+  const history = plamoHistory(previousSegments)
+  return history.length ? JSON.stringify([sourceContext ?? '', history]) : sourceContext
 }
