@@ -23,6 +23,7 @@ import { isSpeechToneMode, type SpeechToneMode } from './SpeechTone'
 import { GERProcessor } from './GERProcessor'
 import { MemoryMonitor } from './MemoryMonitor'
 import { AdaptiveRouter } from './AdaptiveRouter'
+import { plamoHistory } from '../main/plamo-3-prompt'
 import type { AdaptiveRoutingConfig } from './AdaptiveRouter'
 import { createLogger } from '../main/logger'
 import { subscribePerformanceState } from '../main/performance-state'
@@ -212,7 +213,7 @@ export class TranslationPipeline extends EventEmitter {
   getTranslatorForBackgroundText(): TranslatorEngine | null {
     const translator = this.getTranslator()
     const completeSentencePair = ['ja', 'zh'].includes(this.sourceLanguage) && ['ja', 'zh'].includes(this.targetLanguage)
-    return this.running && translator?.id === 'hunyuan-mt-15' && (!this.simulMtEnabled || completeSentencePair) ? translator : null
+    return this.running && translator && ['plamo-3'].includes(translator.id) && (!this.simulMtEnabled || completeSentencePair) ? translator : null
   }
 
   get sessionStartTime(): number | null {
@@ -309,6 +310,11 @@ export class TranslationPipeline extends EventEmitter {
 
   registerSTT(id: string, factory: () => STTEngine): void {
     this.engineManager.registerSTT(id, factory)
+  }
+
+  /** Standalone STT engine for one-off recognition outside the live session. */
+  createSTT(id: string): Promise<STTEngine> {
+    return this.engineManager.createSTT(id)
   }
 
   registerTranslator(id: string, factory: () => TranslatorEngine): void {
@@ -489,14 +495,15 @@ export class TranslationPipeline extends EventEmitter {
     text: string, from: Language, to: Language, recognitionConfidence?: number, sourceContext?: string
   ): Promise<string> {
     if (from === to) return text
-    const cached = this.translationCache.get(text, from, to, sourceContext)
-    if (cached !== undefined) return cached
     const translator = this.engineManager.translator
-    if (!translator) throw new Error('Translator engine not initialized')
     const context = {
       ...this.contextBuffer.getContext(this.glossary.length ? this.glossary : undefined),
       ...(sourceContext && { sourceContext })
     }
+    const cacheContext = translationCacheContext(translator?.id, context.previousSegments, sourceContext)
+    const cached = this.translationCache.get(text, from, to, cacheContext)
+    if (cached !== undefined) return cached
+    if (!translator) throw new Error('Translator engine not initialized')
     const generation = this.generation
     const revision = this.configurationRevision
     const current = (): boolean => this.running && generation === this.generation &&
@@ -504,7 +511,7 @@ export class TranslationPipeline extends EventEmitter {
     const translated = await recoverFinalTranslation(async () => this.adaptiveRouter.getConfig().enabled && this.adaptiveRouter.isReady
       ? (await this.adaptiveRouter.translate(text, from, to, context, recognitionConfidence)).translated
       : await translator.translate(text, from, to, context), current)
-    if (current()) this.translationCache.set(text, from, to, translated, sourceContext)
+    if (current()) this.translationCache.set(text, from, to, translated, cacheContext)
     return translated
   }
 
@@ -754,4 +761,17 @@ export class TranslationPipeline extends EventEmitter {
     await this.adaptiveRouter.dispose()
     this.removeAllListeners()
   }
+}
+
+/** A caption translated with earlier caption pairs is reused only with those
+ * same pairs. Models that ignore history keep the text-only key. The key uses
+ * every pair the model could receive; the worker may only leave some out. */
+export function translationCacheContext(
+  translatorId: string | undefined,
+  previousSegments: Array<{ source: string; translated: string }> | undefined,
+  sourceContext?: string
+): string | undefined {
+  if (translatorId !== 'plamo-3') return sourceContext
+  const history = plamoHistory(previousSegments)
+  return history.length ? JSON.stringify([sourceContext ?? '', history]) : sourceContext
 }

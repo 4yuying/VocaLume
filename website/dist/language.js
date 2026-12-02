@@ -1,3 +1,21 @@
+// Preserve the visible section rather than the URL's last clicked anchor.
+(()=>{
+ try {
+  const raw=sessionStorage.getItem('vocalume-language-position');
+  if(!raw)return;
+  const state=JSON.parse(raw);
+  if(Date.now()-state.savedAt>15000)return;
+  sessionStorage.removeItem('vocalume-language-position');
+  history.scrollRestoration='manual';
+  const restore=()=>{
+   const section=state.id?document.getElementById(state.id):null;
+   const y=section?section.getBoundingClientRect().top+scrollY-state.offset:state.y;
+   window.scrollTo({top:y,left:0,behavior:'instant'});
+  };
+  restore();
+  window.addEventListener('load',()=>requestAnimationFrame(()=>requestAnimationFrame(restore)),{once:true});
+ }catch{}
+})();
 (() => {
   const pages = {
     'zh-Hant': 'index.html',
@@ -166,7 +184,7 @@
   function close(focus = false) {
     menu.hidden = true;
     trigger.setAttribute('aria-expanded', 'false');
-    if (focus) trigger.focus();
+    if (focus) trigger.focus({preventScroll:true});
   }
 
   function open() {

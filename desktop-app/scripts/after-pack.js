@@ -16,6 +16,9 @@ exports.default = async function afterPack(context) {
     // Build for the package architecture, including Intel packages on Apple Silicon.
     execFileSync('/usr/bin/xcrun', ['swiftc', '-O', '-target', `${arm64 ? 'arm64' : 'x86_64'}-apple-macos12.0`,
       path.join(__dirname, 'voice-tone.swift'), '-o', path.join(bridgeBin, 'voice-tone-helper')], { stdio: 'inherit' })
+    // On-device recognizer for voice replies; SpeechTranscriber needs the macOS 26 SDK and runtime.
+    execFileSync('/usr/bin/xcrun', ['swiftc', '-O', '-target', `${arm64 ? 'arm64' : 'x86_64'}-apple-macos26.0`,
+      path.join(__dirname, 'apple-stt/Sources/main.swift'), '-o', path.join(bridgeBin, 'apple-stt')], { stdio: 'inherit' })
     await fixMacOS(context)
   } else if (platform === 'windows') {
     await fixWindows(context)

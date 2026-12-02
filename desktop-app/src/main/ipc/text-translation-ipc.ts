@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron'
 import { ALL_LANGUAGES, type Language } from '../../engines/types'
-import { HunyuanMT15Translator } from '../../engines/translator/HunyuanMT15Translator'
+import { PLaMo3Translator } from '../../engines/translator/PLaMo3Translator'
 import { mergeGlossaries } from '../../engines/translator/glossary-manager'
 import { phraseTranslation, splitTranslationText } from '../../../../extension/translation-policy.mjs'
 import { selectDraftTerminology } from '../draft-glossary'
@@ -18,9 +18,31 @@ function isLanguage(value: unknown): value is Language {
   return typeof value === 'string' && ALL_LANGUAGES.includes(value as Language)
 }
 
-export function registerTextTranslationIpc(ctx: AppContext): void {
+type TextModel = Pick<PLaMo3Translator, 'downloadModel' | 'initialize' | 'translate' | 'dispose'>
+
+export interface TextTranslatorOptions {
+  /** Keep the owned model loaded this long after a request, so back-to-back requests skip the reload. 0 releases it at once. */
+  keepLoadedMs?: number
+}
+
+export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () => TextModel = () =>
+  new PLaMo3Translator({
+    kvCacheQuant: store.get('slmKvCacheQuant')
+  }), { keepLoadedMs = 0 }: TextTranslatorOptions = {}) {
   let translating = false
-  ipcMain.handle('translate-text', async (_event, input: unknown, from: unknown, to: unknown) => {
+  let ownedTranslator: TextModel | undefined
+  let ownedTranslatorReady = false
+  let idleTimer: ReturnType<typeof setTimeout> | undefined
+
+  const releaseOwned = async (): Promise<void> => {
+    clearTimeout(idleTimer)
+    const translator = ownedTranslator
+    ownedTranslator = undefined
+    ownedTranslatorReady = false
+    await translator?.dispose()
+  }
+
+  return async (input: unknown, from: unknown, to: unknown): Promise<string> => {
     if (typeof input !== 'string' || !input.trim() || input.length > MAX_INPUT_LENGTH) throw new Error('Invalid text length')
     if (!isLanguage(from) || !isLanguage(to) || from === to) throw new Error('Invalid translation languages')
     if (translating) throw new Error('A text translation is already running')
@@ -34,8 +56,8 @@ export function registerTextTranslationIpc(ctx: AppContext): void {
     }
 
     translating = true
-    let ownedTranslator: HunyuanMT15Translator | undefined
-    let ownedTranslatorReady = false
+    clearTimeout(idleTimer)
+    let succeeded = false
     let remainingRetries = MAX_LIVE_PREEMPTION_RETRIES
     try {
       const work = liveWork(ctx)
@@ -74,15 +96,16 @@ export function registerTextTranslationIpc(ctx: AppContext): void {
             remainingRetries--
             continue // Rejoin at background priority so the waiting caption runs first.
           }
-          ownedTranslator = new HunyuanMT15Translator({
-            kvCacheQuant: store.get('slmKvCacheQuant'),
-            speculativeDecoding: store.get('slmSpeculativeDecoding')
-          })
+          ownedTranslator = createOwnedTranslator()
           // A first-time download must not keep live capture waiting in this queue.
           await ownedTranslator.downloadModel()
         }
       }
-      if (source.length <= MAX_CHUNK_LENGTH) return await translateChunk(source)
+      if (source.length <= MAX_CHUNK_LENGTH) {
+        const result = await translateChunk(source)
+        succeeded = true
+        return result
+      }
 
       const lines = []
       for (const line of source.split(/\r\n|\r|\n/)) {
@@ -90,13 +113,24 @@ export function registerTextTranslationIpc(ctx: AppContext): void {
         for (const chunk of splitTranslationText(line, MAX_CHUNK_LENGTH)) chunks.push(await translateChunk(chunk))
         lines.push(chunks.join(to === 'ja' || to === 'zh' ? '' : ' '))
       }
+      succeeded = true
       return lines.join('\n')
     } finally {
       try {
-        await ownedTranslator?.dispose()
+        if (succeeded && keepLoadedMs > 0 && ownedTranslator) {
+          idleTimer = setTimeout(() => { if (!translating) void releaseOwned().catch(() => undefined) }, keepLoadedMs)
+          idleTimer.unref?.()
+        } else {
+          await releaseOwned()
+        }
       } finally {
         translating = false
       }
     }
-  })
+  }
+}
+
+export function registerTextTranslationIpc(ctx: AppContext): void {
+  const translate = createTextTranslator(ctx)
+  ipcMain.handle('translate-text', (_event, input: unknown, from: unknown, to: unknown) => translate(input, from, to))
 }

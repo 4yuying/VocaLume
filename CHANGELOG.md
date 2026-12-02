@@ -2,10 +2,24 @@
 
 This file records user-facing changes. Public preview builds use `beta-vX.Y.Z` tags; stable builds use `vX.Y.Z` tags.
 
-## Unreleased - 2026-12-02
+## 4.6.8 - Unreleased
 
+- **Voice reply.** Press ⌘⇧Y (Ctrl+Shift+Y on Windows) anywhere, speak in your language and press again. VocaLume recognizes the speech, translates it on the device and says the translation through the speaker or a virtual microphone (BlackHole, VB-CABLE) chosen in the 文字翻譯 tab. On macOS 26 replies use Apple's on-device SpeechTranscriber in any supported language; elsewhere they use the caption recognizer. Japanese, Chinese and Korean are spoken with the system's own voices (macOS `say`, Windows System.Speech), since the bundled Kokoro voices are English-only. The translator stays loaded for three minutes between replies, so a follow-up sentence takes about 2.5 s on Apple Silicon.
+- **Phone companion.** Read live captions and translate text from a phone. The desktop app serves a page on 127.0.0.1 only; reach it from your own devices with Tailscale Serve and an eight-digit pairing code. Funnel and other public routes are rejected.
 - Add reading tools for foreign web pages, novels, anime subtitles, manga and PDFs, using the existing translation engine. Translate a whole page in bilingual or replace mode (viewport first, ruby skipped, `<br>`-separated novel lines kept apart) and optionally remember a site. Translate a selection from a floating button, the context menu or Alt+S. Overlay translated streaming-site subtitles (Netflix, Disney+, Prime Video, Crunchyroll, Bilibili, ABEMA and common HTML5 players) above the originals; YouTube stays on VocaLume's own caption mode. Recognize manga speech bubbles on the device (PP-OCRv6 via onnxruntime-web; about 23 MB of models downloaded once and verified by SHA-256) and overlay vertical translations. Open PDFs in a reader that overlays or sets side by side the translated paragraphs, keeping two-column layouts, with OCR for scanned pages. Add per-site and global glossaries. Shortcuts: Alt+A page, Alt+S selection, Alt+M manga.
 - Credit the bundled components in `extension/reader/vendor/NOTICE.md`: the OCR pipeline from Sakutto (MIT), PaddleOCR models and dictionary (Apache-2.0), onnxruntime-web (MIT) and pdf.js (Apache-2.0).
+- Fit manga translations inside their speech bubbles: paint the bubble's own colour over the original lettering and set the translation in the largest area inside it. Bubbles on screentone or open backgrounds keep the box overlay.
+- Translate Japanese chat slang and streaming terms reliably: ｗｗｗ, 草, 乙 and 赤スパ get fixed Chinese instead of literal readings, and streaming words such as 配信 keep their meaning inside ordinary sentences. Spoken captions are unchanged.
+- In testing, built from source: a native iPhone app (Haas-ja speech recognition and PLaMo 3 Translate on the phone, [`iphone-app/`](iphone-app/README.md)) and a YouTube captions web app ([`youtube-pwa/`](youtube-pwa/README.md)).
+- Fixes: voice replies in Russian, Dutch, Polish, Arabic, Thai, Vietnamese and Indonesian no longer reuse the previous reply's recognition language; Windows voice output no longer breaks on translations that contain double quotes.
+
+## 4.6.7 - 2026-11-08
+
+- Combine the Windows local browser connection and OBS push support with Mac package and caption performance updates.
+- Add Japanese and Korean interface languages, language synchronization, cursor-aware captions, and desktop text translation.
+- Improve file translation and folder watching, YouTube caption handling, live chat and reply drafts, and release verification for each platform.
+
+See the [4.6.7 release notes](docs/releases/4.6.7.md) for downloads, setup and the full list of changes.
 
 ## Unreleased - 2026-10-28
 

@@ -120,20 +120,36 @@ test('React textarea insertion bypasses the value tracker so the submission stat
   assert.equal(box.model,draft);
 });
 
-for (const site of ['discord','twitch']) {
-  test(`${site}: controls reserve a separate row before the composer and never mount over Send`, () => {
-    const t = editor(site), nativeSend = {};
-    const anchor = {parentElement:{},send:nativeSend,insertAdjacentElement(position,controls){this.position = position;this.controls = controls;controls.isConnected = true;}};
-    t.box.closest = selector => selector === (site === 'discord' ? 'form' : '.chat-input') ? anchor : null;
-    let portal = false; t.document.body.append = ()=>{portal = true;};
-    const controls = {dataset:{},style:{}};
-    t.mountComposerControls(t.box,controls);
-    assert.equal(controls.dataset.placement,'inline');
-    assert.equal(anchor.position,'beforebegin');
-    assert.equal(anchor.send,nativeSend);
-    assert.equal(portal,false);
-  });
-}
+test('twitch: controls reserve a separate row before the composer and never mount over Send', () => {
+  const t = editor('twitch'), nativeSend = {};
+  const anchor = {parentElement:{},send:nativeSend,insertAdjacentElement(position,controls){this.position = position;this.controls = controls;controls.isConnected = true;}};
+  t.box.closest = selector => selector === '.chat-input' ? anchor : null;
+  let portal = false; t.document.body.append = ()=>{portal = true;};
+  const controls = {dataset:{},style:{}};
+  t.mountComposerControls(t.box,controls);
+  assert.equal(controls.dataset.placement,'inline');
+  assert.equal(anchor.position,'beforebegin');
+  assert.equal(anchor.send,nativeSend);
+  assert.equal(portal,false);
+});
+
+test('discord: controls float outside the composer wrapper and sit above its visible bounds', () => {
+  const t = editor('discord');
+  const wrapper = {
+    insertAdjacentElement(){throw new Error('must not insert into the Discord composer');},
+    parentElement:{},
+    getBoundingClientRect:()=>({top:500,bottom:560,left:250,width:400,height:60}),
+    querySelectorAll:()=>[]
+  };
+  t.box.closest = selector => /channelTextArea|form/.test(selector) ? wrapper : null;
+  t.box.getBoundingClientRect = ()=>({top:510,bottom:550,left:250,width:400,height:40});
+  let portal = false; t.document.body.append = controls => {portal = true; controls.isConnected = true;};
+  const controls = {dataset:{},style:{},getBoundingClientRect:()=>({height:36,width:220})};
+  t.mountComposerControls(t.box,controls);
+  assert.equal(controls.dataset.placement,'floating');
+  assert.equal(portal,true);
+  assert.ok(parseFloat(controls.style.top) < 500, 'controls sit above the composer, not over Send');
+});
 
 test('floating fallback stays outside the whole composer, including its Send row', () => {
   const t = editor('generic');

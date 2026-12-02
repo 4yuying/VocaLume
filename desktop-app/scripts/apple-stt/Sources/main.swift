@@ -79,7 +79,7 @@ func transcribe(audioPath: String, locale: Locale, jsonOutput: Bool) async throw
     }
 
     // Configure transcriber for offline file processing
-    let transcriber = SpeechTranscriber(locale: locale, preset: .offlineTranscription)
+    let transcriber = SpeechTranscriber(locale: locale, preset: .transcription)
 
     // Download language model if not already installed
     if !(await SpeechTranscriber.installedLocales).contains(locale) {
