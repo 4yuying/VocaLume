@@ -197,3 +197,19 @@ it('does not carry evidence from a closed connection to its replacement', async 
     expect(second.captions('e:1')).toEqual([])
   } finally { await t.close() }
 })
+
+it('passes a guided capture to recognition and returns where its caption ends', async () => {
+  const t = await harness()
+  try {
+    const c = t.client()
+    await c.request({ op: 'init' })
+    const guide = { endSample: 24000, pauseSamples: 8000 }
+    t.pipeline.processStreaming.mockResolvedValueOnce({ sourceText: '', translatedText: '', timestamp: 1, isInterim: true, guide } as never)
+    const fields = { speechSeconds: 1.5, speechEndSample: 30000, captureStartSample: 0, captureEndSample: 32000, guided: true }
+
+    const reply = await c.decode('g:1', 1, false, fields)
+
+    expect((reply.result as { guide?: unknown }).guide).toEqual(guide)
+    expect(t.pipeline.processStreaming.mock.calls[0][2]).toMatchObject({ guided: true, captureEndSample: 32000 })
+  } finally { await t.close() }
+})

@@ -7,6 +7,7 @@ import {
 import { firstCloudFollowUpRetry, getAdaptiveStreamingDelay } from './adaptiveStreamingCadence'
 import { CapturePreviewAdmission } from './CapturePreviewAdmission'
 import { CascadeCaptureBuffer, CAPTURE_CUT_SAMPLES, PRE_SPEECH_PAD_MS } from './cascadeCaptureBuffer'
+import { GuidedCapture } from './guidedCapture'
 import { releaseAcceptedVadAudio } from './vadAcceptedAudio'
 import { createInputLevel, type InputLevel } from './input-level'
 import {
@@ -36,7 +37,7 @@ export { AudioCaptureStartError } from './captureAcquisition'
  *   demoted to a turn-boundary hint and does not gate the stream.
  */
 export type CaptureMode = 'cascade' | 'realtime'
-type CaptureOptions = { captureMode?: CaptureMode; prepareTranslation?: boolean; preferPauseBoundaries?: boolean }
+type CaptureOptions = { captureMode?: CaptureMode; prepareTranslation?: boolean; preferPauseBoundaries?: boolean; guidedCaptions?: boolean }
 
 /** Speech turn boundary hint emitted by VAD in realtime mode (#721) */
 export type SpeechBoundary = 'start' | 'end'
@@ -304,19 +305,29 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
       const preferPauses = options?.preferPauseBoundaries ?? false
       cloudCaptureRef.current = preferPauses
       const boundedCapture = /Macintosh/i.test(navigator.userAgent)
-      const cascadeBuffer = captureMode === 'cascade' && boundedCapture && !preferPauses ? new CascadeCaptureBuffer() : null
+      const vadContext = new AudioContext()
+      vadAudioContextRef.current = vadContext
+      const guided = captureMode === 'cascade' && options?.guidedCaptions && !preferPauses ? new GuidedCapture({
+        preview: (audio, evidence) => window.api.processAudioStreaming(audio, evidence),
+        canPreview: () => streamingCallbackRef.current?.canSend() ?? false,
+        previewDelay: () => window.api.getAudioPreviewDelay(),
+        final: (audio, evidence) => {
+          if (vadAudioContextRef.current === vadContext) speechEndCallbackRef.current?.(audio, evidence)
+        }
+      }, effectiveInterval / 1000) : null
+      const cascadeBuffer = captureMode === 'cascade' && boundedCapture && !preferPauses && !guided ? new CascadeCaptureBuffer() : null
       cascadeBufferRef.current = cascadeBuffer
       // #721: build the 100ms chunker only for realtime mode
       realtimeChunkerRef.current = captureMode === 'realtime'
         ? new RealtimeChunker(REALTIME_CHUNK_SAMPLES, (chunk) => realtimeChunkCallbackRef.current?.(chunk))
         : null
-      const vadContext = new AudioContext()
-      vadAudioContextRef.current = vadContext
       let markFirstFrame: (() => void) | undefined
       const firstFrame = new Promise<void>(resolve => { markFirstFrame = resolve })
-      const cascade = captureMode === 'cascade' && !cascadeBuffer ? new CascadeCapture(crypto.randomUUID(), preferPauses, SAMPLE_RATE) : null
+      const cascade = captureMode === 'cascade' && !cascadeBuffer && !guided ? new CascadeCapture(crypto.randomUUID(), preferPauses, SAMPLE_RATE) : null
       cascadeCaptureRef.current = cascade
-      let realtimeAcceptedSamples = 0
+      // These captures keep the sound themselves and need only the VAD's frames.
+      const ownsAudio = captureMode === 'realtime' || !!guided
+      let acceptedSamples = 0
       let nextMeterUpdate = 0
       const vad = await MicVAD.new({
         model: 'legacy',
@@ -382,15 +393,16 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
             inputLevel.measure(frame)
           }
 
-          // The chunker copies each sample into its own storage. VAD only
-          // supplies turn-boundary hints in this mode.
-          if (captureMode === 'realtime') {
+          // The chunker and the guided capture copy each sample into their own
+          // storage. VAD only supplies turn-boundary hints or probabilities.
+          if (ownsAudio) {
             realtimeChunkerRef.current?.push(frame)
+            guided?.push(frame, probabilities.isSpeech)
             if (boundedCapture && isSpeakingRef.current) {
-              realtimeAcceptedSamples += frame.length
-              if (realtimeAcceptedSamples >= CAPTURE_CUT_SAMPLES) {
+              acceptedSamples += frame.length
+              if (acceptedSamples >= CAPTURE_CUT_SAMPLES) {
                 releaseAcceptedVadAudio(vadRef.current)
-                realtimeAcceptedSamples = 0
+                acceptedSamples = 0
               }
             }
             return
@@ -426,6 +438,7 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
             speechBoundaryCallbackRef.current?.('end')
             return
           }
+          if (guided) return
 
           const final = cascadeBuffer?.finish(audio) ?? cascade?.end(audio)
           if (final) speechEndCallbackRef.current?.(final.audio, final.evidence)
@@ -433,13 +446,14 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
         onSpeechStart: () => {
           if (vadAudioContextRef.current !== vadContext) return
           isSpeakingRef.current = true
+          acceptedSamples = 0
 
           // #721: realtime mode — forward speech start as a turn-boundary hint only.
           if (captureMode === 'realtime') {
-            realtimeAcceptedSamples = 0
             speechBoundaryCallbackRef.current?.('start')
             return
           }
+          if (guided) return
 
           cascade?.start()
           cascadeBuffer?.startSpeech()
@@ -488,7 +502,7 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
       setIsCapturing(false)
       throw err
     }
-  }, [selectedDevice, audioSource, liveStreamUrl, isCapturing, startStreamingTimer, stopStreamingTimer, getLoopbackStream, mixStreams, cleanupResources, processNoiseSuppression, destroyNoiseSuppression, inputLevel])
+  }, [selectedDevice, audioSource, liveStreamUrl, isCapturing, effectiveInterval, startStreamingTimer, stopStreamingTimer, getLoopbackStream, mixStreams, cleanupResources, processNoiseSuppression, destroyNoiseSuppression, inputLevel])
 
   const stop = useCallback(() => {
     stopStreamingTimer()

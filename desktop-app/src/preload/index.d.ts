@@ -1,4 +1,4 @@
-import type { SpeechEvidence, TTSPlaybackData, TtsVoiceOption } from '../engines/types'
+import type { SpeechEvidence, TranslationResult, TTSPlaybackData, TtsVoiceOption } from '../engines/types'
 import type { MediaFileCue } from '../media-transcript'
 import type { UiLanguageChoice, UiLanguageState } from './ui-language'
 
@@ -11,10 +11,10 @@ export interface VoiceReplyResult {
 }
 
 export interface ElectronAPI {
-  pipelineStart: (config: unknown, captureAudio?: boolean) => Promise<{ success?: boolean; error?: string; prepareTranslation?: boolean }>
+  pipelineStart: (config: unknown, captureAudio?: boolean) => Promise<{ success?: boolean; error?: string; prepareTranslation?: boolean; guidedCaptions?: boolean }>
   pipelineStop: () => Promise<{ logPath?: string }>
   processAudio: (audioData: number[]) => Promise<unknown>
-  processAudioStreaming: (audioData: number[] | Float32Array, evidence?: SpeechEvidence) => Promise<unknown>
+  processAudioStreaming: (audioData: number[] | Float32Array, evidence?: SpeechEvidence) => Promise<TranslationResult | null>
   getAudioPreviewDelay: () => Promise<number>
   processAudioPreview: (audioData: Float32Array, evidence?: SpeechEvidence) => Promise<number>
   finalizeStreaming: (audioData: number[] | Float32Array, evidence?: SpeechEvidence) => Promise<unknown>

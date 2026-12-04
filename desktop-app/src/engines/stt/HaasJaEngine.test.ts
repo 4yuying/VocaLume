@@ -82,6 +82,38 @@ it('cancels only the selected preview request and keeps the engine available', a
  expect(fetch).toHaveBeenCalledTimes(2)
  expect(mocks.spawn).toHaveBeenCalledOnce()
 })
+it('times words on a Mac without sending the phrases the server rejects with them', async () => {
+ Object.defineProperty(process, 'platform', { value: 'darwin' })
+ engine = new HaasJaEngine(true)
+ await ready()
+ const words = [{ word: '今日は', start: 0, end: .3 }, { word: '良い天気', start: .3, end: .9 }]
+ const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ text: '今日は良い天気', words }) })
+ vi.stubGlobal('fetch', fetch)
+ expect(await engine.recognizeWords!(new Float32Array(16000), 16000))
+  .toEqual([{ text: '今日は', start: 0, end: .3 }, { text: '良い天気', start: .3, end: .9 }])
+ const form = fetch.mock.calls[0][1].body as FormData
+ expect(form.getAll('keywords[]')).toEqual([])
+ expect(form.get('timestamp_granularities[]')).toBe('word')
+ expect(engine.correctsNames).toBe(true)
+})
+it('tells silence and impossible speech from a failed recognition', async () => {
+ Object.defineProperty(process, 'platform', { value: 'darwin' })
+ engine = new HaasJaEngine(false)
+ await ready()
+ const fetch = vi.fn()
+  .mockResolvedValueOnce({ ok: true, json: async () => ({ text: '' }) })
+  .mockResolvedValueOnce({ ok: true, json: async () => ({ words: [{ word: 'ああ'.repeat(60), start: 0, end: 1 }] }) })
+  .mockResolvedValueOnce({ ok: false, status: 503 })
+ vi.stubGlobal('fetch', fetch)
+ const recognize = () => engine.recognizeWords!(new Float32Array(16000), 16000)
+ expect(await recognize()).toEqual([])
+ expect(await recognize()).toEqual([])
+ expect(await recognize()).toBeNull()
+ expect(engine.correctsNames).toBe(false)
+})
+it('leaves word times off where the longer audio has not been measured', () => {
+ expect(engine.recognizeWords).toBeUndefined()
+})
 it('reports missing assets without spawning and recovers after installation',async()=>{
  mocks.access.mockRejectedValue(new Error('missing'))
  expect(await isHaasAvailable()).toBe(false);await expect(engine.initialize()).rejects.toThrow('requires')

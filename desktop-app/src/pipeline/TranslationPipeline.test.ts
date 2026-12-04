@@ -142,6 +142,26 @@ it('cancels only the file-owned recognizer while it is decoding a segment', asyn
   expect(stt.dispose).toHaveBeenCalledOnce()
 })
 
+it('guides captions only for Japanese speech on an engine with word times', async () => {
+  const pipeline = new TranslationPipeline()
+  const timed = Object.assign(new MockSTT('timed', null), { recognizeWords: async () => null })
+  pipeline.registerSTT('timed', () => timed)
+  pipeline.registerSTT('plain', () => new MockSTT('plain', null))
+  pipeline.registerTranslator('translator', () => new MockTranslator('translator'))
+  const start = async (sttEngineId: string, source: 'ja' | 'en' | 'auto'): Promise<boolean> => {
+    await pipeline.switchEngine({ mode: 'cascade', sttEngineId, translatorEngineId: 'translator' })
+    pipeline.setLanguageConfig(source, 'zh')
+    return pipeline.guidesCaptions
+  }
+  try {
+    expect(pipeline.guidesCaptions).toBe(false)
+    expect(await start('timed', 'ja')).toBe(true)
+    expect(await start('timed', 'en')).toBe(false)
+    expect(await start('timed', 'auto')).toBe(false)
+    expect(await start('plain', 'ja')).toBe(false)
+  } finally { await pipeline.dispose() }
+})
+
 it('passes a file cancellation to the active translator without publishing or retrying', async () => {
   const p = new TranslationPipeline()
   const stt = new MockSTT('file-stt', { text: '明日から始まります。', language: 'ja', timestamp: 1, isFinal: true })
