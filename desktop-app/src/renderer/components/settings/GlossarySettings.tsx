@@ -40,6 +40,32 @@ export function GlossarySettings({
   const [showOrgGlossary, setShowOrgGlossary] = useState(orgGlossaryTerms.length > 0)
   const [conflicts, setConflicts] = useState<Array<{ source: string; personalTarget: string; orgTarget: string }>>([])
 
+  const [suggestions, setSuggestions] = useState<Awaited<ReturnType<typeof window.api.suggestMisheard>> | null>(null)
+  const [searching, setSearching] = useState(false)
+
+  const handleSuggest = async (): Promise<void> => {
+    setSearching(true)
+    try {
+      setSuggestions(await window.api.suggestMisheard())
+    } catch (err: unknown) {
+      console.warn('[glossary] Suggestion search failed:', err instanceof Error ? err.message : String(err))
+      setSuggestions([])
+    } finally {
+      setSearching(false)
+    }
+  }
+
+  const answerSuggestion = (source: string, spelling: string, accept: boolean): void => {
+    if (accept) {
+      const updated = glossaryTerms.map((term) => term.source.trim() === source
+        ? { ...term, misheard: [...new Set([...(term.misheard ?? []), spelling])] }
+        : term)
+      onGlossaryTermsChange(updated)
+      window.api.saveGlossary(updated)
+    }
+    setSuggestions((list) => list?.filter((item) => item.source !== source || item.spelling !== spelling) ?? null)
+  }
+
   useEffect(() => {
     if (orgGlossaryTerms.length > 0 && glossaryTerms.length > 0) {
       window.api.getMergedGlossary().then((result) => {
@@ -188,6 +214,24 @@ export function GlossarySettings({
                     cursor: disabled ? 'not-allowed' : 'pointer'
                   }}
                 >{t("Remove")} </button>
+              </div>
+            ))}
+          </div>
+        )}
+        {glossaryTerms.length > 0 && (
+          <div style={{ marginBottom: '8px' }}>
+            <button onClick={handleSuggest} disabled={disabled || searching} style={glossaryButtonStyle}>{t("Find misheard words in past captions")}</button>
+            {suggestions?.length === 0 && (
+              <div role="status" style={{ fontSize: '11px', color: '#94a3b8', marginTop: '6px' }}>{t("No similar spellings found")}</div>
+            )}
+            {suggestions?.map((item) => (
+              <div key={`${item.source}\n${item.spelling}`} style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', padding: '4px 0', borderBottom: '1px solid #1e293b', fontSize: '12px' }}>
+                <span style={{ flex: 1, minWidth: '160px', color: '#e2e8f0' }} title={item.example}>
+                  {item.spelling} → {item.source} <span style={{ color: '#94a3b8' }}>×{item.count}</span>
+                  <span style={{ display: 'block', fontSize: '11px', color: '#94a3b8' }}>{item.example}</span>
+                </span>
+                <button onClick={() => answerSuggestion(item.source, item.spelling, true)} disabled={disabled} style={glossaryButtonStyle}>{t("Add")}</button>
+                <button onClick={() => answerSuggestion(item.source, item.spelling, false)} style={glossaryButtonStyle}>{t("Ignore")}</button>
               </div>
             ))}
           </div>

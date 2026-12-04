@@ -35,6 +35,10 @@ The Apple Silicon installer bundles [speech.cpp v0.10.1](https://github.com/nyos
 
 Speaker labels use the [3D-Speaker CAM++ checkpoint](https://www.modelscope.cn/models/iic/speech_campplus_sv_zh-cn_16k-common) (Apache-2.0) in [Sherpa ONNX's model format](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models). Laughter detection uses the [Xiaomi CED-Mini checkpoint](https://huggingface.co/mispeech/ced-mini) (Apache-2.0) from the [Sherpa ONNX int8 conversion](https://huggingface.co/k2-fsa/sherpa-onnx-ced-mini-audio-tagging-2024-04-19/tree/4da6df50dc47b25f91074b5ef7df4c1cc0dd7d4d), with class names from [Google AudioSet](https://research.google.com/audioset/). These assets are downloaded only when the corresponding setting is enabled. The app verifies the SHA-256 digest of each download.
 
+## yt-dlp for livestream links
+
+When the user presses the download button, the desktop app fetches [yt-dlp](https://github.com/yt-dlp/yt-dlp) from the project's official GitHub release, checks it against the release's published SHA-256 list and keeps it in the app's user data. It is not included in this repository or in the installers. yt-dlp's own code is released under the Unlicense. The release builds also contain third-party components, including GPL-3.0-or-later ones; their license texts are in the `THIRD_PARTY_LICENSES.txt` that comes with the download.
+
 ## VocaLume original material
 
 Clark-owned VocaLume contributions are covered by the root [VocaLume Noncommercial License](../../LICENSE). The MIT file in `desktop-app/LICENSE` is a retained upstream notice, not a license replacement for all VocaLume contributions. All third-party permissions below remain unchanged. Prior grants are not revoked.

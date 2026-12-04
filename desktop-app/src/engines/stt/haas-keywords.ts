@@ -8,7 +8,7 @@ const MAX_LENGTH = 24
 const MIN_LENGTH = 4
 const MIN_KANJI_LENGTH = 2
 
-function usableSpelling(value: unknown): value is string {
+export function usableSpelling(value: unknown): value is string {
   if (typeof value !== 'string') return false
   const text = value.trim()
   const minimum = /\p{Script=Han}/u.test(text) ? MIN_KANJI_LENGTH : MIN_LENGTH
