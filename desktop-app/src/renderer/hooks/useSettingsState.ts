@@ -225,6 +225,7 @@ export function useSettingsState(): SettingsState {
         targetLanguage: language.targetLanguage,
         noiseSuppressionEnabled: session.noiseSuppression.enabled,
         audioSource: session.audio.audioSource,
+        liveStreamUrl: session.audio.liveStreamUrl,
         systemLoopbackDeviceId: session.audio.systemLoopbackDeviceId,
         draftSttEnabled: language.draftSttEnabled,
         speakerDiarizationEnabled: language.speakerDiarizationEnabled,
@@ -257,6 +258,13 @@ export function useSettingsState(): SettingsState {
       session.setStatus('Starting pipeline...')
 
       await saveCurrentSettings()
+
+      if (options?.captureAudio !== false && session.audio.audioSource === 'stream') {
+        // Report a wrong link before spending time on loading the models.
+        session.setStatus('Opening the livestream...')
+        const { error } = await window.api.checkLiveStream(session.audio.liveStreamUrl)
+        if (error) throw new AudioCaptureStartError(error)
+      }
 
       const resolvedMode = resolveEngineMode(engine.engineMode, apiKeys, engine.gpuInfo, language.platform)
       const config = buildEngineConfig(resolvedMode, language.sttEngine, apiKeys, {

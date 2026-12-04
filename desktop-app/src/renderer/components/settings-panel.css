@@ -43,6 +43,11 @@
   width: 100%; min-height: 40px; border: 1px solid #475569; border-radius: 7px;
   background: #1b283b; color: #e2e8f0; padding: 8px 10px; font: inherit;
 }
+.settings-live-stream { display: grid; gap: 10px; margin-bottom: 12px; }
+.settings-live-stream > p { margin: 0; }
+.settings-live-stream-tool { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: #b5c4d8; }
+.settings-live-stream-tool button { min-height: 36px; margin-left: auto; padding: 6px 14px; font: inherit; font-weight: 600; color: #d9e7f5; background: #1b283b; border: 1px solid #475569; border-radius: 7px; cursor: pointer; }
+.settings-live-stream-tool button:disabled { opacity: .5; cursor: default; }
 .file-transcript { overflow-wrap: anywhere; }
 .file-transcript textarea { resize: vertical; min-height: 64px; }
 .text-translation { display: grid; gap: 14px; }

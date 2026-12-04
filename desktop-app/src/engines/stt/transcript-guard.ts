@@ -28,14 +28,36 @@ const OUTRO_ARTIFACTS = [
   'ご覧いただきありがとうございました',
   'チャンネル登録お願いします',
   'チャンネル登録をお願いします',
+  // Further video sign-offs, some from the Japanese filter of
+  // ionic-bond/stream-translator-gpt (MIT, Copyright (c) 2022 fortypercnt).
+  // Everyday farewells such as またね or お疲れ様でした stay out: streamers say them.
+  'ご視聴ありがとうございます',
+  'ご視聴いただきありがとうございます',
+  'ご視聴いただきありがとうございました',
+  'ご視聴頂きありがとうございました',
+  'ご覧いただきありがとうございます',
+  '字幕視聴ありがとうございました',
+  '動画をご覧頂きましてありがとうございました',
+  '最後までご視聴いただきありがとうございます',
+  '最後までご視聴いただきありがとうございました',
+  '最後までご視聴頂きありがとうございました',
+  '最後まで見ていただきありがとうございます',
+  '次の動画でお会いしましょう',
+  'また次の動画でお会いしましょう',
+  'また次回の動画でお会いしましょう',
+  '次の動画もお楽しみに',
+  '次回もお楽しみに',
   'thanks for watching',
   'thank you for watching',
   'please subscribe'
 ]
 
+/** Credit lines burned into training subtitles, matched as the whole transcript. */
+const CREDIT_ARTIFACT = /^(?:字幕(?:作成|制作|提供)(?:者)?\s*[:：]?\s*\S{0,20}|この動画の字幕\S{0,20}|字幕\s*by\s*\S{1,30}|作詞\s*[・･/／、,，]?\s*作曲\s*[・･/／、,，]?\s*編曲.{0,30})$/iu
+
 export function isOutroArtifact(text: string): boolean {
   const compact = text.trim().replace(/[\s。、．，.,!！?？…]+$/u, '').toLowerCase()
-  return OUTRO_ARTIFACTS.includes(compact)
+  return OUTRO_ARTIFACTS.includes(compact) || CREDIT_ARTIFACT.test(compact)
 }
 
 /** Voiced seconds a chunk needs before its outro transcript counts as spoken.

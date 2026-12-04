@@ -74,6 +74,7 @@ export interface ElectronAPI {
   getMacOSVersion: () => Promise<string | null>
   saveGlossary: (terms: Array<{ source: string; target: string }>) => Promise<void>
   saveOrgGlossary: (terms: Array<{ source: string; target: string }>) => Promise<void>
+  suggestMisheard: () => Promise<Array<{ source: string; spelling: string; count: number; example: string }>>
   importGlossary: (target: 'personal' | 'org') => Promise<{
     entries?: Array<{ source: string; target: string }>
     count?: number
@@ -98,6 +99,14 @@ export interface ElectronAPI {
   wsAudioStop: () => Promise<void>
   wsAudioGetStatus: () => Promise<{ running: boolean; connected: boolean; port: number | null }>
   onWsAudioStatus: (callback: (status: { running: boolean; connected: boolean; port: number | null }) => void) => (() => void)
+  // Captions from a livestream link
+  getLiveStreamTool: () => Promise<string | null>
+  installLiveStreamTool: () => Promise<{ version?: string; error?: string }>
+  checkLiveStream: (page: string) => Promise<{ error?: string }>
+  openLiveStream: (page: string, sampleRate: number) => Promise<{ error?: string }>
+  closeLiveStream: () => void
+  onLiveStreamAudio: (callback: (samples: Uint8Array) => void) => (() => void)
+  onLiveStreamEnded: (callback: (reason: string) => void) => (() => void)
   // System audio loopback (#501)
   enableLoopbackAudio: () => Promise<void>
   disableLoopbackAudio: () => Promise<void>

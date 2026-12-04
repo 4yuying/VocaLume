@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { bool } from './settingsCastUtils'
-import type { UseAudioCaptureReturn } from './useAudioCapture'
+import type { AudioSource, UseAudioCaptureReturn } from './useAudioCapture'
 import type { UseNoiseSuppressionReturn } from './useNoiseSuppression'
 import { useNoiseSuppression } from './useNoiseSuppression'
 import { useAudioCapture } from './useAudioCapture'
@@ -109,9 +109,10 @@ export function useSessionSettings(): SessionSettingsState {
       if (s.selectedMicrophone) audio.setSelectedDevice(typeof s.selectedMicrophone === 'string' ? s.selectedMicrophone : '')
       if (typeof s.streamingIntervalMs === 'number') setStreamingIntervalMs(s.streamingIntervalMs)
       // #501: Restore audio source preference
-      if (s.audioSource && ['microphone', 'system', 'both'].includes(s.audioSource as string)) {
-        audio.setAudioSource(s.audioSource as 'microphone' | 'system' | 'both')
+      if (s.audioSource && ['microphone', 'system', 'both', 'stream'].includes(s.audioSource as string)) {
+        audio.setAudioSource(s.audioSource as AudioSource)
       }
+      if (typeof s.liveStreamUrl === 'string') audio.setLiveStreamUrl(s.liveStreamUrl)
       if (typeof s.systemLoopbackDeviceId === 'string') audio.setSystemLoopbackDeviceId(s.systemLoopbackDeviceId)
     })
 

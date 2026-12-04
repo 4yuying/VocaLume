@@ -88,6 +88,11 @@ function SettingsPanel(): React.JSX.Element {
     }
   }, [s.isRunning, s.isStarting, s.handleStart, s.handleStop])
 
+  // A finished livestream ends the session with its last sentence already captioned.
+  useEffect(() => s.audio.onSourceEnded(reason => {
+    void s.handleStop().then(() => s.setStatus(reason))
+  }))
+
   // Show nothing until we know whether to show Onboarding
   if (!onboardingChecked) {
     return <div style={containerStyle} />

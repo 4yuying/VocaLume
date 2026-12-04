@@ -1,7 +1,8 @@
 import { configureObsCaptions, configureObsCaptionTransport, obsCaptionStatus, setObsCaptionRecordMode } from '../obs-captions'
 import { app, ipcMain, dialog, shell } from 'electron'
 import { arch, platform, release, totalmem } from 'os'
-import { readFile, writeFile } from 'fs/promises'
+import { readdir, readFile, writeFile } from 'fs/promises'
+import { join } from 'path'
 import { store } from '../store'
 import type { SubtitleSettings, CorrectionEntry } from '../store'
 import { validateSubtitleSettings } from '../ipc-validators'
@@ -27,8 +28,23 @@ import {
   exportCsvGlossary,
   mergeGlossaries
 } from '../../engines/translator/glossary-manager'
+import { suggestMisheard } from '../../engines/translator/misheard-suggestions'
 
 const _log = createLogger('ipc:settings')
+
+/** Newest transcript files searched for wrong spellings. */
+const SUGGESTION_LOG_FILES = 40
+
+async function recentJapaneseCaptions(): Promise<string[]> {
+  const dir = join(app.getPath('userData'), 'logs')
+  const files = await readdir(dir).catch(() => [] as string[])
+  const lines: string[] = []
+  for (const file of files.filter((name) => name.endsWith('.txt')).sort().slice(-SUGGESTION_LOG_FILES)) {
+    const content = await readFile(join(dir, file), 'utf-8').catch(() => '')
+    for (const match of content.matchAll(/^\[[^\]]+\] \[JA\] (.+)$/gm)) lines.push(match[1])
+  }
+  return lines
+}
 
 /** Register settings persistence IPC handlers */
 export function registerSettingsIpc(ctx: AppContext): void {
@@ -118,6 +134,7 @@ export function registerSettingsIpc(ctx: AppContext): void {
       geminiLiveEnabled: snapshot.geminiLiveEnabled,
       sttEngine: macEngines ? normalizeMacSttEngine(snapshot.sttEngine as SttEngineType, macEngines) : snapshot.sttEngine,
       audioSource: snapshot.audioSource,
+      liveStreamUrl: snapshot.liveStreamUrl,
       systemLoopbackDeviceId: snapshot.systemLoopbackDeviceId,
       selectedMicrophone: snapshot.selectedMicrophone,
       selectedDisplay: snapshot.selectedDisplay,
@@ -210,6 +227,9 @@ export function registerSettingsIpc(ctx: AppContext): void {
     store.set('orgGlossaryTerms', terms)
     syncMergedGlossary()
   })
+
+  ipcMain.handle('suggest-misheard', async () =>
+    suggestMisheard(store.get('glossaryTerms') || [], await recentJapaneseCaptions()))
 
   // Import glossary from file via native dialog (#517)
   ipcMain.handle('import-glossary', async (_event, target: 'personal' | 'org') => {

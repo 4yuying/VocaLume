@@ -1,5 +1,6 @@
 import { t } from '../../ui-language'
 import React, { useEffect, useRef, useSyncExternalStore } from 'react'
+import { LiveStreamSource } from './LiveStreamSource'
 import { Section } from './Section'
 import { selectStyle, sliderLabelStyle } from './shared'
 import type { UseAudioCaptureReturn, AudioSource } from '../../hooks/useAudioCapture'
@@ -9,7 +10,8 @@ import type { InputLevel } from '../../hooks/input-level'
 const AUDIO_SOURCE_OPTIONS: Array<{ value: AudioSource; label: string }> = [
   { value: 'microphone', label: 'Microphone' },
   { value: 'system', label: 'System Audio' },
-  { value: 'both', label: 'Microphone + System' }
+  { value: 'both', label: 'Microphone + System' },
+  { value: 'stream', label: 'Livestream link' }
 ]
 
 interface AudioSettingsProps {
@@ -70,8 +72,9 @@ function InputLevelMeter({ level }: { level: InputLevel }): React.JSX.Element {
 }
 
 export function AudioSettings({ audio, showLevel, disabled, noiseSuppressionEnabled, onNoiseSuppressionChange, platform, streamingIntervalMs, onStreamingIntervalChange }: AudioSettingsProps): React.JSX.Element {
-  const showMicSelector = audio.audioSource !== 'system'
-  const showWindowsLoopback = platform === 'win32' && audio.audioSource !== 'microphone'
+  const showMicSelector = audio.audioSource === 'microphone' || audio.audioSource === 'both'
+  const usesSystemAudio = audio.audioSource === 'system' || audio.audioSource === 'both'
+  const showWindowsLoopback = platform === 'win32' && usesSystemAudio
   const loopbackInputs = audio.systemLoopbackInputs.filter(input => audio.audioSource !== 'both' || input.deviceId !== audio.selectedDevice)
 
   return (
@@ -90,7 +93,10 @@ export function AudioSettings({ audio, showLevel, disabled, noiseSuppressionEnab
           </option>
         ))}
       </select>
-      {audio.audioSource !== 'microphone' && platform === 'darwin' && (
+      {audio.audioSource === 'stream' && (
+        <LiveStreamSource url={audio.liveStreamUrl} onUrlChange={audio.setLiveStreamUrl} disabled={disabled} platform={platform} />
+      )}
+      {usesSystemAudio && platform === 'darwin' && (
         <p className="settings-notice">{t("Screen Recording permission is required.")}</p>
       )}
       {showWindowsLoopback && (
