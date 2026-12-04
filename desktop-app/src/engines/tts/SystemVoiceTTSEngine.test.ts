@@ -54,6 +54,25 @@ describe('SystemVoiceTTSEngine on macOS', () => {
     const result = await new SystemVoiceTTSEngine(exec, 'darwin').synthesize('  ', 'ja')
     expect(result.audio).toHaveLength(0)
   })
+
+  it('reads the modern voice listing, prefers Taiwan Mandarin, and shares the listing across replies', async () => {
+    const selected: string[] = []
+    let listings = 0
+    const exec = async (_file: string, args: string[]): Promise<string> => {
+      if (args[1] === '?') {
+        listings++
+        return 'Tingting            zh_CN    # 你好\nEddy (Chinese (Taiwan)) zh_TW    # 你好\n'
+      }
+      selected.push(args[1])
+      await writeFile(args[args.indexOf('-o') + 1], wav(3, 1, 24000, [0.25]))
+      return ''
+    }
+    const engine = new SystemVoiceTTSEngine(exec, 'darwin')
+    await Promise.all([engine.synthesize('明天見', 'zh'), engine.synthesize('大家好', 'zh')])
+    await expect(engine.synthesize('こんにちは', 'ja')).rejects.toThrow('No installed system voice for ja-JP')
+    expect(selected).toEqual(['Eddy (Chinese (Taiwan))', 'Eddy (Chinese (Taiwan))'])
+    expect(listings).toBe(1)
+  })
 })
 
 describe('SystemVoiceTTSEngine on Windows', () => {
@@ -72,5 +91,6 @@ describe('SystemVoiceTTSEngine on Windows', () => {
     expect(args).not.toContain('-Command')
     const script = Buffer.from(args[args.indexOf('-EncodedCommand') + 1], 'base64').toString('utf16le')
     expect(script).toContain(`$s.Speak('He said "it''s 明日"')`)
+    expect(script).toContain("throw 'No installed system voice for en-US'")
   })
 })

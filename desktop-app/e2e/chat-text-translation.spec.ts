@@ -29,7 +29,7 @@ async function textPanel() {
   const page = find()!
   await page.locator('.interface-language select').selectOption('en')
   await page.getByRole('tab', { name: 'Text translation', exact: true }).click()
-  return { page, panel: page.getByRole('tabpanel', { name: 'Text translation', exact: true }) }
+  return { page, panel: page.getByRole('tabpanel', { name: 'Text translation', exact: true }).locator('form.text-translation') }
 }
 
 test('paste a chat draft, reverse the text languages, translate and copy an edited reply', async () => {

@@ -58,11 +58,12 @@ function writeFileCaption(text: string, queuedAt?: number, force = false): Promi
     while (latestFile) {
       const next = latestFile
       latestFile = undefined
-      if (!next.force && writtenFile?.path === next.path && writtenFile.text === next.text) continue
+      const text = wrapObsText(next.text)
+      if (!next.force && writtenFile?.path === next.path && writtenFile.text === text) continue
       try {
-        await writeFile(next.path + '.tmp', next.text, { encoding: 'utf8', mode: 0o600 })
+        await writeFile(next.path + '.tmp', text, { encoding: 'utf8', mode: 0o600 })
         await replaceCaption(next.path)
-        writtenFile = { path: next.path, text: next.text }
+        writtenFile = { path: next.path, text }
         error = ''
         if (next.queuedAt !== undefined) {
           console.info(`[OBS] Caption file ready in ${Math.round(performance.now() - next.queuedAt)}ms`)
@@ -86,8 +87,9 @@ function pushCaption(text: string, queuedAt?: number): Promise<void> {
       const next = latestPush
       latestPush = undefined
       try {
-        const changed = await target.write(next.text)
-        pushedCaption = Boolean(next.text)
+        const text = wrapObsText(next.text)
+        const changed = await target.write(text)
+        pushedCaption = Boolean(text)
         error = ''
         if (changed && next.queuedAt !== undefined) console.info(`[OBS] Caption pushed in ${Math.round(performance.now() - next.queuedAt)}ms`)
       } catch (cause) {
@@ -100,8 +102,7 @@ function pushCaption(text: string, queuedAt?: number): Promise<void> {
 }
 
 function write(text: string, queuedAt?: number): Promise<void> {
-  const caption = wrapObsText(text)
-  return transport === 'push' ? pushCaption(caption, queuedAt) : writeFileCaption(caption, queuedAt)
+  return transport === 'push' ? pushCaption(text, queuedAt) : writeFileCaption(text, queuedAt)
 }
 
 export function obsCaptionStatus() {

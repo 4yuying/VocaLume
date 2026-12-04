@@ -2,8 +2,9 @@ export const mobileCompanionPage = `<!doctype html>
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#e9f1f4">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e9f1f4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d161b" media="(prefers-color-scheme: dark)">
   <title>VocaLume 手機翻譯</title>
   <link rel="stylesheet" href="/mobile.css">
   <script src="/mobile.js" defer></script>
@@ -67,15 +68,13 @@ export const mobileCompanionPage = `<!doctype html>
       </section>
       <section id="caption-panel" class="surface" role="tabpanel" aria-labelledby="caption-tab" hidden>
         <p id="subtitle-status" class="hint" role="status">等待電腦字幕。</p>
-        <div class="caption" id="caption" hidden>
-          <div class="caption-line">
-            <h2>原文</h2>
-            <p id="caption-source" dir="auto"></p>
-          </div>
-          <div class="caption-line translated">
-            <h2>譯文</h2>
-            <p id="caption-target" dir="auto"></p>
-          </div>
+        <div class="caption-list" id="caption-list" role="log" aria-label="即時字幕" tabindex="0"></div>
+        <button id="latest-button" class="primary" type="button" hidden>↓ 最新字幕</button>
+        <div class="caption-tools">
+          <button id="smaller-button" class="secondary" type="button" aria-label="縮小字幕">A−</button>
+          <button id="larger-button" class="secondary" type="button" aria-label="放大字幕">A＋</button>
+          <button id="source-button" class="secondary" type="button" aria-pressed="true">原文</button>
+          <button id="focus-button" class="secondary" type="button" aria-pressed="false">專心看</button>
         </div>
       </section>
       <div class="workspace-footer">
@@ -88,7 +87,7 @@ export const mobileCompanionPage = `<!doctype html>
 
 export const mobileCompanionStyle = `
 :root {
-  color-scheme: light;
+  color-scheme: light dark;
   --ink: #152e3b;
   --muted: #435b66;
   --canvas: #e9f1f4;
@@ -97,7 +96,25 @@ export const mobileCompanionStyle = `
   --action: #175365;
   --ready: #205944;
   --caption: #d9ede7;
+  --field: #fff;
+  --on-action: #fff;
+  --error: #872b38;
   font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #e6f0f3;
+    --muted: #9db2bb;
+    --canvas: #0d161b;
+    --paper: #142127;
+    --line: #35505b;
+    --action: #8fd0df;
+    --ready: #86d3b0;
+    --caption: #17352f;
+    --field: #0d161b;
+    --on-action: #0d161b;
+    --error: #ff9dab;
+  }
 }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -106,7 +123,7 @@ main { width: min(100%, 40rem); margin: 0 auto; padding: 1rem clamp(.875rem, 4.4
 .shell-header, .brand, .result-header { display: flex; align-items: center; }
 .shell-header { justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; margin-bottom: 1rem; }
 .brand { gap: .625rem; font-size: 1.125rem; font-weight: 760; letter-spacing: -.025em; }
-.brand-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: .6rem .6rem .6rem .18rem; background: var(--action); color: var(--paper); font-size: .875rem; }
+.brand-mark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: .6rem .6rem .6rem .18rem; background: var(--action); color: var(--on-action); font-size: .875rem; }
 .connection { margin: 0; color: var(--muted); font-size: .875rem; line-height: 1.6; }
 .connection::before { display: inline-block; width: .45rem; height: .45rem; margin-right: .4rem; border-radius: 50%; background: currentColor; vertical-align: .12em; content: ""; }
 .connection[data-state="ready"] { color: var(--ready); }
@@ -116,35 +133,48 @@ p.hint { margin: 0 0 1rem; color: var(--muted); line-height: 1.58; }
 #subtitle-status:empty { display: none; }
 label { display: block; margin-bottom: .35rem; font-size: .91rem; line-height: 1.4; font-weight: 670; }
 input, textarea, select, button { font: inherit; }
-input, textarea, select { display: block; min-width: 0; width: 100%; border: 1px solid var(--line); border-radius: .65rem; background: #fff; color: var(--ink); }
+input, textarea, select { display: block; min-width: 0; width: 100%; border: 1px solid var(--line); border-radius: .65rem; background: var(--field); color: var(--ink); }
 input, select { min-height: 2.85rem; padding: .5rem .6rem; }
 textarea { padding: .7rem; line-height: 1.6; resize: vertical; }
 textarea[readonly] { background: var(--canvas); }
 button { min-width: 2.75rem; min-height: 2.75rem; border: 1px solid transparent; border-radius: .68rem; padding: .45rem .8rem; font-weight: 680; color: var(--ink); cursor: pointer; }
 button:disabled { color: var(--muted); opacity: .6; cursor: default; }
 :focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
-.primary { width: 100%; margin-top: .7rem; background: var(--action); color: #fff; }
-.primary:disabled { color: #fff; }
+.primary { width: 100%; margin-top: .7rem; background: var(--action); color: var(--on-action); }
+.primary:disabled { color: var(--on-action); }
 .secondary { background: var(--paper); color: var(--action); border-color: var(--line); }
 #pair-code { max-width: 100%; letter-spacing: .2em; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 .switcher { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; margin-bottom: .65rem; padding: .3rem; border: 1px solid var(--line); border-radius: .95rem; }
 .switcher button { background: transparent; }
-.switcher button[aria-selected="true"] { background: var(--action); color: #fff; }
+.switcher button[aria-selected="true"] { background: var(--action); color: var(--on-action); }
 .languages { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .4rem; align-items: end; margin-bottom: .95rem; }
 .swap { font-size: 1.3rem; padding: .2rem; }
 .feedback { margin: .6rem 0 0; color: var(--muted); line-height: 1.4; }
 .feedback:empty { display: none; }
-.feedback[data-error="true"] { color: #872b38; }
+.feedback[data-error="true"] { color: var(--error); }
 .result { margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--line); }
 .result-header { justify-content: space-between; gap: .4rem; margin-bottom: .35rem; }
 .result-header label { margin: 0; }
 .workspace-footer { display: flex; justify-content: flex-end; margin-top: .65rem; }
-.caption { display: grid; gap: .65rem; }
-.caption-line { padding: .85rem; border-radius: .75rem; background: var(--canvas); }
-.caption-line.translated { border-inline-start: .32rem solid var(--ready); background: var(--caption); }
-.caption-line h2 { margin: 0 0 .3rem; color: var(--muted); font-size: .8rem; font-weight: 680; }
-.caption-line p { margin: 0; font-size: clamp(1.08rem, 5.2vw, 1.45rem); line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
-.translated p { font-weight: 640; }
+/* Captions fill the screen and scroll inside their own list. */
+body[data-view="captions"] main { display: flex; flex-direction: column; height: 100dvh; padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
+body[data-view="captions"] #workspace { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+body[data-view="captions"] #caption-panel { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; padding: .75rem; }
+#caption-panel .hint { margin: 0 0 .5rem; }
+.caption-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.caption-line { padding: .6rem .75rem; border-inline-start: .25rem solid transparent; overflow-wrap: anywhere; white-space: pre-wrap; }
+.caption-line p { margin: 0; line-height: 1.5; }
+.caption-line .original { color: var(--muted); font-size: calc(var(--caption-size, 1.4rem) * .72); }
+.caption-line .translated { font-size: var(--caption-size, 1.4rem); font-weight: 640; }
+.caption-line:last-child { border-radius: .6rem; border-color: var(--ready); background: var(--caption); }
+.caption-list[data-source="false"] .original { display: none; }
+#latest-button { position: absolute; bottom: 4.6rem; left: 50%; width: auto; transform: translateX(-50%); }
+.caption-tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; padding-top: .6rem; }
+.caption-tools button { padding-inline: .2rem; }
+.caption-tools button[aria-pressed="true"] { border-color: var(--action); background: var(--caption); }
+body[data-view="captions"] .workspace-footer, body[data-view="captions"][data-focus="true"] :is(.shell-header, .switcher) { display: none; }
+body[data-view="captions"][data-focus="true"] main { width: 100%; padding: max(.5rem, env(safe-area-inset-top)) max(.5rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left)); }
+@media (max-height: 30rem) { body[data-view="captions"] .shell-header { display: none; } body[data-view="captions"] main { padding-top: .5rem; } }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 `
 
@@ -159,19 +189,64 @@ const target = get('result-text')
 const sourceLanguage = get('source-language')
 const targetLanguage = get('target-language')
 const modeTabs = [get('text-tab'), get('caption-tab')]
+const captionList = get('caption-list')
+const captionLines = new Map()
+const captionSizes = [1.1, 1.4, 1.75, 2.2, 2.8, 3.5]
 let token = ''
 let captionsController
 let translationController
+let live = false
+let following = true
+let wakeLock
+
+// Storage can be unavailable in private browsing. The page still works without it.
+function load(key) {
+  try { return localStorage.getItem('vocalume-' + key) } catch { return null }
+}
+function save(key, value) {
+  try {
+    if (value === null) localStorage.removeItem('vocalume-' + key)
+    else localStorage.setItem('vocalume-' + key, value)
+  } catch {}
+}
 
 function status(element, message, error = false) {
   element.textContent = message
   element.dataset.error = String(error)
 }
 
-function clearCaption() {
-  get('caption').hidden = true
-  get('caption-source').textContent = ''
-  get('caption-target').textContent = ''
+function clearCaptions() {
+  captionList.replaceChildren()
+  captionLines.clear()
+  live = false
+  following = true
+  get('latest-button').hidden = true
+}
+
+function showLatest() {
+  captionList.scrollTop = captionList.scrollHeight
+  following = true
+  get('latest-button').hidden = true
+}
+
+// Keep the screen on only while this computer is listening and captions are in view.
+async function updateWakeLock() {
+  const wanted = Boolean(token) && live && document.body.dataset.view === 'captions' && document.visibilityState === 'visible'
+  if (!wanted) {
+    const held = wakeLock
+    wakeLock = undefined
+    await held?.release().catch(() => {})
+  } else if (!wakeLock && navigator.wakeLock) {
+    try {
+      const lock = await navigator.wakeLock.request('screen')
+      if (wakeLock) { await lock.release(); return }
+      wakeLock = lock
+      lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = undefined })
+      if (!live || !token || document.body.dataset.view !== 'captions') await updateWakeLock()
+    } catch {
+      // Safari needs a tap first. The document click listener asks again.
+    }
+  }
 }
 
 function switchTab(tab, focus = false) {
@@ -181,6 +256,11 @@ function switchTab(tab, focus = false) {
     entry.tabIndex = active ? 0 : -1
     get(entry.getAttribute('aria-controls')).hidden = !active
   }
+  const captions = tab === get('caption-tab')
+  document.body.dataset.view = captions ? 'captions' : 'text'
+  save('view', document.body.dataset.view)
+  if (captions && following) showLatest()
+  void updateWakeLock()
   if (focus) tab.focus()
 }
 
@@ -189,14 +269,24 @@ function setConnection(message, ready = false) {
   connection.dataset.state = ready ? 'ready' : 'offline'
 }
 
+function openWorkspace(session, focus = false) {
+  token = session
+  save('token', session)
+  get('pairing').hidden = true
+  get('workspace').hidden = false
+  switchTab(get(load('view') === 'text' ? 'text-tab' : 'caption-tab'), focus)
+  connectCaptions()
+}
+
 function disconnect(message = '', error = false) {
   token = ''
+  save('token', null)
   captionsController?.abort()
-  translationController?.abort()
-  clearCaption()
+  clearTranslation()
+  clearCaptions()
+  delete document.body.dataset.view
+  void updateWakeLock()
   source.value = ''
-  target.value = ''
-  status(translationStatus, '')
   get('workspace').hidden = true
   get('pairing').hidden = false
   get('pair-code').value = ''
@@ -234,14 +324,10 @@ get('pair-form').addEventListener('submit', async event => {
     }
     const data = await reply.json()
     if (typeof data.token !== 'string' || !data.token) throw new Error('Incorrect reply')
-    token = data.token
     get('pair-code').value = ''
     status(pairStatus, '')
-    get('pairing').hidden = true
-    get('workspace').hidden = false
     setConnection('已配對', true)
-    switchTab(modeTabs[0], true)
-    connectCaptions()
+    openWorkspace(data.token, true)
   } catch {
     status(pairStatus, '連不到 VocaLume，請確認電腦與連線。', true)
   } finally {
@@ -282,7 +368,7 @@ get('swap-languages').addEventListener('click', () => {
 
 get('translation-form').addEventListener('submit', async event => {
   event.preventDefault()
-  if (!token) return
+  if (!token || translationController) return
   const text = source.value.trim()
   const from = sourceLanguage.value
   const to = targetLanguage.value
@@ -338,18 +424,80 @@ get('copy-button').addEventListener('click', async () => {
   }
 })
 
-function renderCaption(payload) {
-  if (payload === null) {
-    clearCaption()
-    subtitleStatus.textContent = '等待電腦字幕。請在電腦上開始語音翻譯。'
-    return
+function renderCaptions(payload) {
+  if (!Array.isArray(payload?.captions)) return
+  live = payload.live === true
+  for (const {id, source, target} of payload.captions) {
+    let line = captionLines.get(id)
+    if (!line) {
+      line = document.createElement('div')
+      line.className = 'caption-line'
+      for (const name of ['original', 'translated']) {
+        const text = document.createElement('p')
+        text.className = name
+        text.dir = 'auto'
+        line.append(text)
+      }
+      captionLines.set(id, line)
+      captionList.append(line)
+    }
+    line.firstChild.textContent = source
+    line.lastChild.textContent = target
   }
-  if (typeof payload?.sourceText !== 'string' || typeof payload?.translatedText !== 'string') return
-  get('caption').hidden = false
-  get('caption-source').textContent = payload.sourceText
-  get('caption-target').textContent = payload.translatedText
-  subtitleStatus.textContent = ''
+  // Removing lines above the reader would make the text jump, so trim only while following.
+  while (following && captionLines.size > 200) {
+    const [id, line] = captionLines.entries().next().value
+    line.remove()
+    captionLines.delete(id)
+  }
+  if (following) showLatest()
+  subtitleStatus.textContent = !live ? '電腦尚未收音。請在電腦上開始語音翻譯。' : captionLines.size ? '' : '電腦正在收音，等待第一句字幕。'
+  void updateWakeLock()
 }
+
+// Rotating the phone or leaving the app also moves the list. Only a scroll at a
+// settled size, on a visible page, means the reader chose another place.
+const listSize = () => captionList.clientWidth + 'x' + captionList.clientHeight
+let settledSize = ''
+captionList.addEventListener('scroll', () => {
+  if (!captionList.clientHeight || document.visibilityState !== 'visible' || listSize() !== settledSize) return
+  following = captionList.scrollHeight - captionList.scrollTop - captionList.clientHeight < 80
+  get('latest-button').hidden = following
+}, {passive: true})
+new ResizeObserver(() => {
+  settledSize = listSize()
+  if (following) showLatest()
+}).observe(captionList)
+get('latest-button').addEventListener('click', showLatest)
+
+let captionSize = Number(load('size') ?? 1)
+if (!(captionSize in captionSizes)) captionSize = 1
+function resizeCaptions(step) {
+  captionSize = Math.max(0, Math.min(captionSizes.length - 1, captionSize + step))
+  captionList.style.setProperty('--caption-size', captionSizes[captionSize] + 'rem')
+  get('smaller-button').disabled = captionSize === 0
+  get('larger-button').disabled = captionSize === captionSizes.length - 1
+  save('size', String(captionSize))
+  if (following) showLatest()
+}
+get('smaller-button').addEventListener('click', () => resizeCaptions(-1))
+get('larger-button').addEventListener('click', () => resizeCaptions(1))
+resizeCaptions(0)
+
+function showSource(visible) {
+  captionList.dataset.source = String(visible)
+  get('source-button').setAttribute('aria-pressed', String(visible))
+  save('source', String(visible))
+  if (following) showLatest()
+}
+get('source-button').addEventListener('click', () => showSource(captionList.dataset.source === 'false'))
+showSource(load('source') !== 'false')
+
+get('focus-button').addEventListener('click', () => {
+  const focused = document.body.dataset.focus !== 'true'
+  document.body.dataset.focus = String(focused)
+  get('focus-button').setAttribute('aria-pressed', String(focused))
+})
 
 async function readCaptions(body, signal) {
   const reader = body.getReader()
@@ -362,10 +510,10 @@ async function readCaptions(body, signal) {
       buffer += decoder.decode(value, {stream: true})
       const frames = buffer.split('\n\n')
       buffer = frames.pop() || ''
-      if (buffer.length > 65536) throw new Error('Caption frame too large')
+      if (buffer.length > 2_000_000) throw new Error('Caption frame too large')
       for (const frame of frames) {
         const data = frame.split('\n').filter(line => line.startsWith('data:')).map(line => line.slice(5).trim()).join('\n')
-        if (data) renderCaption(JSON.parse(data))
+        if (data) renderCaptions(JSON.parse(data))
       }
     }
   } finally {
@@ -389,7 +537,6 @@ function backoff(ms, signal) {
 function connectCaptions() {
   if (!token) return
   captionsController?.abort()
-  clearCaption()
   subtitleStatus.textContent = '正在連接字幕…'
   const controller = new AbortController()
   captionsController = controller
@@ -408,14 +555,12 @@ async function followCaptions(session, signal) {
       }
       if (!reply.ok || !reply.body) throw new Error('Could not open caption stream')
       setConnection('已配對', true)
-      subtitleStatus.textContent = '等待電腦字幕。'
       delay = 1000
       await readCaptions(reply.body, signal)
     } catch {
       // Both network failures and interrupted streams use the same retry.
     }
     if (signal.aborted) return
-    clearCaption()
     setConnection('字幕連線中斷')
     subtitleStatus.textContent = '正在重新連接字幕…'
     await backoff(delay, signal)
@@ -425,6 +570,14 @@ async function followCaptions(session, signal) {
 
 window.addEventListener('online', connectCaptions)
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && token) connectCaptions()
+  if (document.visibilityState === 'visible' && token) {
+    if (following) showLatest()
+    connectCaptions()
+  }
+  void updateWakeLock()
 })
+document.addEventListener('click', () => void updateWakeLock())
+
+const savedToken = load('token')
+if (savedToken) openWorkspace(savedToken)
 `

@@ -38,9 +38,15 @@ async function bubbleFor(image, block, toPage) {
   const canvas = new OffscreenCanvas(box.w, box.h);
   const context = canvas.getContext('2d');
   const pixels = context.createImageData(box.w, box.h);
+  const [red, green, blue] = color;
+  const rgba = pixels.data;
   for (let i = 0; i < mask.length; i++) {
     if (!mask[i]) continue;
-    pixels.data.set([color[0], color[1], color[2], 255], i * 4);
+    const offset = i * 4;
+    rgba[offset] = red;
+    rgba[offset + 1] = green;
+    rgba[offset + 2] = blue;
+    rgba[offset + 3] = 255;
   }
   context.putImageData(pixels, 0, 0);
   const blob = await canvas.convertToBlob({type: 'image/png'});

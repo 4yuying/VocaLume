@@ -328,7 +328,7 @@ export function registerSettingsIpc(ctx: AppContext): void {
     const glossary = store.get('glossaryTerms') || []
     const existingIdx = glossary.findIndex((e) => e.source === sourceText)
     if (existingIdx >= 0) {
-      glossary[existingIdx] = { source: sourceText, target: correctedTranslation }
+      glossary[existingIdx] = { ...glossary[existingIdx], target: correctedTranslation }
     } else {
       glossary.push({ source: sourceText, target: correctedTranslation })
     }
