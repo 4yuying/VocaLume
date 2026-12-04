@@ -3,7 +3,8 @@ import { existsSync } from 'node:fs'
 import { access } from 'node:fs/promises'
 import { endianness, homedir } from 'node:os'
 import { join } from 'node:path'
-import type { SpeechEvidence, STTEngine, STTResult } from '../types'
+import type { GlossaryEntry, SpeechEvidence, STTEngine, STTResult } from '../types'
+import { haasKeywords } from './haas-keywords'
 import { isImplausibleTranscript, isUnspokenOutro } from './transcript-guard'
 import { lowerInferencePriority, macInferenceThreads, windowsInferenceThreads } from '../inference-resources'
 import { createLogger } from '../../main/logger'
@@ -67,9 +68,14 @@ export class HaasJaEngine implements STTEngine {
   private cancelStartup?: () => void
   private generation = 0
   private requests = new Set<AbortController>()
+  private glossaryKeywords: string[] = []
 
   constructor(private readonly usePhrases: boolean, private readonly device?: 'auto' | 'cpu' | 'gpu') {
     this.id = usePhrases ? 'haas-ja-recommended' : 'haas-ja-fast'
+  }
+
+  setGlossary(entries: readonly GlossaryEntry[]): void {
+    this.glossaryKeywords = haasKeywords(entries)
   }
 
   async initialize(): Promise<void> {
@@ -127,8 +133,9 @@ export class HaasJaEngine implements STTEngine {
     try {
       const form=new FormData()
       form.append('file',new Blob([wav(samples,sampleRate)],{type:'audio/wav'}),'audio.wav')
-      if(this.usePhrases){
-        for(const phrase of phrases)form.append('keywords[]',phrase)
+      const keywords = this.usePhrases ? [...phrases, ...this.glossaryKeywords] : this.glossaryKeywords
+      if(keywords.length){
+        for(const phrase of keywords)form.append('keywords[]',phrase)
         form.append('keywords_alpha','2');form.append('keywords_guard','true')
       }
       const response=await fetch(this.endpoint+'/v1/audio/transcriptions',{method:'POST',body:form,signal:requestSignal})

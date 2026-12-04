@@ -79,7 +79,7 @@ export function installReaderTools({translate, chrome: api = globalThis.chrome})
     if (message?.type === 'reader-translate') {
       const text = typeof message.text === 'string' ? message.text : '';
       Promise.resolve()
-        .then(() => translate(text, String(message.direction || ''), cleanReaderGlossary(message.glossary), message.priority === true))
+        .then(() => translate(text, String(message.direction || ''), cleanReaderGlossary(message.glossary), message.priority === true, message.local === true))
         .then(result => reply({ok: true, text: result}), error => reply({ok: false, error: error?.message || String(error)}));
       return true;
     }

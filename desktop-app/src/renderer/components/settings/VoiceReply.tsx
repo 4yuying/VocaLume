@@ -9,7 +9,7 @@ const MAX_SECONDS = 30
 const PLAYBACK_VOLUME = 1
 const STORAGE_KEY = 'vocalume.voiceReply'
 
-type Phase = 'idle' | 'recording' | 'working'
+type Phase = 'idle' | 'requesting' | 'recording' | 'working'
 interface Saved { from: Language; to: Language; output: string }
 
 function loadSaved(): Saved {
@@ -27,11 +27,11 @@ function loadSaved(): Saved {
 }
 
 /** Decode a recording to 16 kHz mono samples; the AudioContext resamples. */
-async function toSamples(blob: Blob): Promise<number[]> {
+async function toSamples(blob: Blob): Promise<Float32Array> {
   const context = new AudioContext({ sampleRate: SAMPLE_RATE })
   try {
     const decoded = await context.decodeAudioData(await blob.arrayBuffer())
-    return Array.from(decoded.getChannelData(0).subarray(0, SAMPLE_RATE * MAX_SECONDS))
+    return decoded.getChannelData(0).subarray(0, SAMPLE_RATE * MAX_SECONDS)
   } finally {
     await context.close().catch(() => undefined)
   }
@@ -44,12 +44,33 @@ export function VoiceReply({ shortcutPresses }: { shortcutPresses: number }): Re
   const [phase, setPhase] = useState<Phase>('idle')
   const [original, setOriginal] = useState('')
   const [translation, setTranslation] = useState('')
-  const [voice, setVoice] = useState<{ audio: number[]; sampleRate: number } | null>(null)
+  const [voice, setVoice] = useState<{ audio: Float32Array; sampleRate: number } | null>(null)
   const [status, setStatus] = useState('')
   const recorder = useRef<MediaRecorder | null>(null)
   const limitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const phaseRef = useRef<Phase>('idle')
-  phaseRef.current = phase
+  const mounted = useRef(false)
+  const changePhase = useCallback((next: Phase): void => {
+    phaseRef.current = next
+    setPhase(next)
+  }, [])
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      clearTimeout(limitTimer.current)
+      const media = recorder.current
+      recorder.current = null
+      if (media) {
+        media.onstop = null
+        media.onerror = null
+        if (media.state !== 'inactive') media.stop()
+        media.stream.getTracks().forEach(track => track.stop())
+      }
+      phaseRef.current = 'idle'
+    }
+  }, [])
 
   const update = (next: Partial<Saved>): void => {
     setSaved(previous => {
@@ -70,19 +91,22 @@ export function VoiceReply({ shortcutPresses }: { shortcutPresses: number }): Re
     return () => navigator.mediaDevices.removeEventListener('devicechange', refresh)
   }, [])
 
-  const play = useCallback(async (audio: number[], sampleRate: number) => {
+  const play = useCallback(async (audio: Float32Array, sampleRate: number) => {
     try {
       await playTtsAudio(audio, sampleRate, PLAYBACK_VOLUME, saved.output)
     } catch {
-      setStatus('Could not play the voice.')
+      if (mounted.current) setStatus('Could not play the voice.')
     }
   }, [saved.output])
 
   const finish = useCallback(async (blob: Blob) => {
-    setPhase('working')
+    changePhase('working')
     setStatus('Translating your speech…')
     try {
-      const result = await window.api.voiceReply(await toSamples(blob), saved.from, saved.to)
+      const audio = await toSamples(blob)
+      if (!mounted.current) return
+      const result = await window.api.voiceReply(audio, saved.from, saved.to)
+      if (!mounted.current) return
       setOriginal(result.original)
       setTranslation(result.translation)
       if (result.voiceError || !result.audio.length) {
@@ -95,34 +119,54 @@ export function VoiceReply({ shortcutPresses }: { shortcutPresses: number }): Re
       await play(result.audio, result.sampleRate)
     } catch (err) {
       const message = err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : ''
-      setStatus(message || 'Could not translate. Please try again.')
+      if (mounted.current) setStatus(message || 'Could not translate. Please try again.')
     } finally {
-      setPhase('idle')
+      if (mounted.current) changePhase('idle')
     }
-  }, [saved.from, saved.to, play])
+  }, [saved.from, saved.to, play, changePhase])
 
   const start = useCallback(async () => {
     if (phaseRef.current !== 'idle' || saved.from === saved.to) return
+    changePhase('requesting')
     setStatus('')
+    let stream: MediaStream | undefined
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } })
+      if (!mounted.current) {
+        stream.getTracks().forEach(track => track.stop())
+        return
+      }
       const chunks: Blob[] = []
       const media = new MediaRecorder(stream)
+      const release = (): void => {
+        clearTimeout(limitTimer.current)
+        media.stream.getTracks().forEach(track => track.stop())
+        recorder.current = null
+      }
       media.ondataavailable = event => { if (event.data.size) chunks.push(event.data) }
       media.onstop = () => {
-        clearTimeout(limitTimer.current)
-        stream.getTracks().forEach(track => track.stop())
-        recorder.current = null
+        release()
         void finish(new Blob(chunks, { type: media.mimeType }))
+      }
+      media.onerror = () => {
+        media.onstop = null
+        release()
+        changePhase('idle')
+        setStatus('Could not translate. Please try again.')
       }
       recorder.current = media
       media.start()
-      setPhase('recording')
+      changePhase('recording')
       limitTimer.current = setTimeout(() => { if (media.state === 'recording') media.stop() }, MAX_SECONDS * 1000)
     } catch {
-      setStatus('Allow microphone access to speak a reply.')
+      stream?.getTracks().forEach(track => track.stop())
+      recorder.current = null
+      if (mounted.current) {
+        changePhase('idle')
+        setStatus(stream ? 'Could not translate. Please try again.' : 'Allow microphone access to speak a reply.')
+      }
     }
-  }, [saved.from, saved.to, finish])
+  }, [saved.from, saved.to, finish, changePhase])
 
   const stop = useCallback(() => {
     if (recorder.current?.state === 'recording') recorder.current.stop()
@@ -134,21 +178,12 @@ export function VoiceReply({ shortcutPresses }: { shortcutPresses: number }): Re
   }, [start, stop])
 
   // Global shortcut presses arrive as a counter from the settings panel
-  const handledPresses = useRef(shortcutPresses)
+  const handledPresses = useRef(0)
   useEffect(() => {
     if (shortcutPresses === handledPresses.current) return
     handledPresses.current = shortcutPresses
     toggle()
   }, [shortcutPresses, toggle])
-
-  useEffect(() => () => {
-    clearTimeout(limitTimer.current)
-    if (recorder.current?.state === 'recording') {
-      recorder.current.onstop = null
-      recorder.current.stop()
-      recorder.current.stream.getTracks().forEach(track => track.stop())
-    }
-  }, [])
 
   const copy = async (): Promise<void> => {
     try {
@@ -179,14 +214,14 @@ export function VoiceReply({ shortcutPresses }: { shortcutPresses: number }): Re
       </div>
       <label className="settings-field">
         {t('Play the voice on')}
-        <select aria-label={t('Play the voice on')} value={saved.output} onChange={event => update({ output: event.target.value })}>
+        <select aria-label={t('Play the voice on')} value={saved.output} disabled={phase !== 'idle'} onChange={event => update({ output: event.target.value })}>
           <option value="">{t('System default')}</option>
           {devices.map(device => <option key={device.deviceId} value={device.deviceId}>{device.label || device.deviceId}</option>)}
         </select>
       </label>
       <p className="settings-intro">{t('To be heard in Zoom, Meet or Discord, play the voice on a virtual microphone such as BlackHole 2ch (Mac) or VB-CABLE (Windows), and choose it as the microphone in that app.')}</p>
       <button type="button" className="text-translation-primary" aria-pressed={phase === 'recording'}
-        disabled={phase === 'working' || saved.from === saved.to} onClick={toggle}>
+        disabled={(phase !== 'idle' && phase !== 'recording') || saved.from === saved.to} onClick={toggle}>
         {t(phase === 'recording' ? 'Stop and translate' : phase === 'working' ? 'Translating your speech…' : 'Start speaking')}
       </button>
       {original && <div className="text-translation-message">

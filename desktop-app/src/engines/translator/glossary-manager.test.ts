@@ -112,6 +112,27 @@ describe('exportCsvGlossary', () => {
   })
 })
 
+describe('misheard spellings', () => {
+  const entries = [
+    { source: '星街すいせい', target: '星街彗星', misheard: ['星街水星', '星街水生'] },
+    { source: '推し活', target: '推活' }
+  ]
+
+  it('survive a CSV and a JSON round trip', () => {
+    expect(parseCsvGlossary(exportCsvGlossary(entries))).toEqual(entries)
+    expect(parseJsonGlossary(exportJsonGlossary(entries))).toEqual(entries)
+  })
+
+  it('ignore an unrelated third CSV column', () => {
+    expect(parseCsvGlossary('source,target,context\nAI,人工智慧,tech')).toEqual([{ source: 'AI', target: '人工智慧' }])
+  })
+
+  it('are kept when an organization term overrides the translation', () => {
+    expect(mergeGlossaries([entries[0]!], [{ source: '星街すいせい', target: 'Suisei' }]))
+      .toEqual([{ ...entries[0], target: 'Suisei' }])
+  })
+})
+
 describe('mergeGlossaries', () => {
   it('merges without conflicts', () => {
     const personal = [{ source: 'AI', target: 'Artificial Intelligence' }]

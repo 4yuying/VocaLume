@@ -15,7 +15,7 @@ function setup(speechMode='desktop') {
  const saved={speechMode,subtitleSettings:{captionMode:'record'},cloudTranslation:cloudApi.apiSettingsUpdate({}, {provider:'openai',model:'configured-model',apiKey:'test-key'})};
  let listener;const calls=[],native=[];const state={status:200};
  const chrome={permissions:{contains:async()=>true},storage:{local:{get:async()=>saved,set:async()=>{}}},tabs:{sendMessage:async()=>{},onRemoved:{addListener(){}}},offscreen:{hasDocument:async()=>true},tabCapture:{getMediaStreamId:async()=> 'stream'},runtime:{getURL:p=>'chrome-extension://test/'+p,onMessage:{addListener:f=>listener=f},sendMessage:async()=>({ok:true})}};
- class NativeClient {async request(op,fields){native.push({op,...fields});return op==='translate'?{text:'本機譯文。'}:{model:'test'};}close(){}}
+ class NativeClient {async request(op,fields){native.push({op,...fields});if(state.nativeDown)throw new Error('Desktop companion disconnected');return op==='translate'?{text:fields.direction==='zh-ja'?'明日は配信を休みます。':'本機譯文。'}:{model:'test'};}close(){}}
  const fetch=async(url,options)=>{
   if(new URL(url).hostname==='translate.googleapis.com'){
    calls.push({url,options});
@@ -46,6 +46,32 @@ test('explicit provider handles reading and writing even with desktop speech sel
  const draft=await t.call({type:'make-draft',text:'明天我不會直播。',direction:'zh-ja'});
  assert.equal(draft.ok,true,draft.error);assert.equal(draft.text.draft,'明日は配信を休みます。');assert.match(draft.text.mode,/OpenAI/);
  assert.equal(t.native.length,0);assert(t.calls.every(c=>c.url==='https://api.openai.com/v1/chat/completions'));
+});
+
+test('Japanese messages and Japanese drafts use the on-device model first',async()=>{
+ const t=setup('browser');
+ delete t.saved.cloudTranslation;
+ for(const priority of [false,true]){
+  const read=await t.call({type:'translate',text:'明日は配信を休みます。',direction:'ja-zh',priority});
+  assert.equal(read.text,'本機譯文。',read.error);
+ }
+ const draft=await t.call({type:'make-draft',text:'明天我不會直播。',direction:'zh-ja'});
+ assert.equal(draft.text.draft,'明日は配信を休みます。',draft.error);
+ assert.match(draft.text.mode,/本機/);
+ assert.equal(t.calls.length,0,'nothing leaves the device');
+});
+
+test('messages fall back at once, and stop asking, while the desktop app is unavailable',async()=>{
+ const t=setup('browser');
+ delete t.saved.cloudTranslation;
+ t.state.nativeDown=true;t.state.outputs=['明天有會議。','明天也有會議。'];
+ const first=await t.call({type:'translate',text:'明日は会議があります。',direction:'ja-zh'});
+ assert.equal(first.text,'明天有會議。',first.error);
+ const asked=t.native.length;
+ assert(asked>0);
+ const second=await t.call({type:'translate',text:'明日も会議があります。',direction:'ja-zh'});
+ assert.equal(second.text,'明天也有會議。',second.error);
+ assert.equal(t.native.length,asked);
 });
 
 test('automatic browser page translation does not queue other language pairs behind the desktop model',async()=>{

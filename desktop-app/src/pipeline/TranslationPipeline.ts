@@ -267,6 +267,7 @@ export class TranslationPipeline extends EventEmitter {
     this.streaming.resetSourceContext()
     this.glossary = glossary.map(entry => ({ ...entry }))
     this.engineManager.sttEngine?.setVocabularyHints?.(this.glossary.map(entry => entry.source))
+    this.engineManager.sttEngine?.setGlossary?.(this.glossary)
     this.adaptiveRouter.setGlossary(glossary)
   }
 
@@ -385,6 +386,7 @@ export class TranslationPipeline extends EventEmitter {
       await this.engineManager.initializeEngines(config, this, this.sourceLanguage)
       this.engineManager.sttEngine?.setLanguage?.(this.sourceLanguage)
       this.engineManager.sttEngine?.setVocabularyHints?.(this.glossary.map(entry => entry.source))
+      this.engineManager.sttEngine?.setGlossary?.(this.glossary)
 
       // Initialize adaptive routing quality engine if enabled (#547)
       if (this.adaptiveRouter.getConfig().enabled && config.mode === 'cascade') {

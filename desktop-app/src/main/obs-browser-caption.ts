@@ -5,7 +5,7 @@ const port = 17648
 const clients = new Set<ServerResponse>()
 let latest = ''
 let started: Promise<string> | undefined
-const page = '<!doctype html><meta charset="utf-8"><style>body{margin:0;background:transparent;display:flex;align-items:flex-end;justify-content:center;height:100vh}#caption{white-space:pre-wrap;text-align:center;color:white;font:600 36px sans-serif;text-shadow:0 2px 4px black;padding:0 1em 1em}</style><div id="caption"></div><script src="/caption.js"></script>'
+const page = '<!doctype html><meta charset="utf-8"><style>body{margin:0;background:transparent;display:flex;align-items:flex-end;justify-content:center;height:100vh}#caption{min-width:0;overflow-wrap:anywhere;white-space:pre-wrap;text-align:center;color:white;font:600 36px sans-serif;text-shadow:0 2px 4px black;padding:0 1em 1em}</style><div id="caption"></div><script src="/caption.js"></script>'
 const script = "const output=document.getElementById('caption');const stream=new EventSource('/events');stream.onmessage=e=>{output.textContent=JSON.parse(e.data)};stream.onerror=()=>{output.textContent=''}"
 
 export function startObsBrowserCaption(): Promise<string> {

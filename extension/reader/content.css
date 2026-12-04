@@ -12,14 +12,6 @@
   text-indent: 0;
 }
 li > .vlr-tr, td > .vlr-tr, th > .vlr-tr, [data-vlr-seg] > .vlr-tr { margin-top: .15em !important; }
-/* Translation only: hide the original text (font-size 0 hides bare text nodes) without moving
-   the site's own nodes, so frameworks that own the DOM keep working.
-   A block keeps its original until its translation has arrived. */
-html.vlr-replace [data-vlr-block]:has(> .vlr-tr) { font-size: 0 !important; }
-html.vlr-replace [data-vlr-block]:has(> .vlr-tr) > :not(.vlr-tr):not(img):not(picture) { display: none !important; }
-html.vlr-replace li[data-vlr-block]:has(> .vlr-tr)::marker { font-size: 1rem; }
-html.vlr-replace .vlr-tr { opacity: 1; margin: 0 !important; }
-
 .vlr-subtitle {
   position: fixed !important;
   z-index: 2147483646 !important;
@@ -32,6 +24,7 @@ html.vlr-replace .vlr-tr { opacity: 1; margin: 0 !important; }
   white-space: pre-wrap;
 }
 .vlr-subtitle[hidden] { display: none !important; }
+.vlr-original-caption-hidden { visibility: hidden !important; }
 .vlr-subtitle-line {
   display: inline;
   color: #fff7b0;

@@ -15,9 +15,9 @@ export function registerMobileCompanionIpc(ctx: AppContext): void {
   })
 
   ipcMain.handle('mobile-companion-status', () => getMobileCompanionStatus())
-  ipcMain.handle('set-mobile-companion', (_event, enabled: unknown) => {
-    if (typeof enabled !== 'boolean') throw new Error('Invalid mobile companion preference')
-    if (enabled) return startMobileCompanion(translate)
+  ipcMain.handle('set-mobile-companion', (_event, enabled: unknown, wifi: unknown) => {
+    if (typeof enabled !== 'boolean' || typeof wifi !== 'boolean') throw new Error('Invalid mobile companion preference')
+    if (enabled) return startMobileCompanion(translate, wifi)
     stopMobileCompanion()
     return null
   })

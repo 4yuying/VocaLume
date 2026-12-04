@@ -1,7 +1,7 @@
 import { HaasJaEngine } from '../engines/stt/HaasJaEngine'
 import { clearObsCaption, publishObsCaption, shutdownObsCaptions } from './obs-captions'
 import { LiveCaptionRevisions } from './live-caption-revisions'
-import { publishMobileCaption, stopMobileCompanion } from './mobile-companion'
+import { publishMobileCaption, setMobileCaptioning, stopMobileCompanion } from './mobile-companion'
 import { updatePerformanceState } from './performance-state'
 import { startMacLowPowerMonitor } from './mac-low-power'
 import { bindMemoryPressure } from './memory-pressure'
@@ -267,13 +267,14 @@ async function initPipeline(): Promise<void> {
 
   const liveRevisions = new LiveCaptionRevisions()
   ctx.pipeline.on('state-change', state => {
+    if (state === PipelineState.RUNNING) setMobileCaptioning(true)
     if (state !== PipelineState.RUNNING) {
       liveRevisions.clear()
       if (ctx.ttsManager?.isEnabled()) ctx.ttsManager.stopPlayback()
     }
     if (state === PipelineState.IDLE) {
       void clearObsCaption()
-      publishMobileCaption(null)
+      setMobileCaptioning(false)
       // Recovery briefly enters idle without ending the current session.
       if (process.platform === 'darwin' && ctx.pipeline?.sessionStartTime === null) clearOverlayCaptions(ctx)
     }
@@ -284,7 +285,7 @@ async function initPipeline(): Promise<void> {
     liveRevisions.record(result)
     publishObsCaption(result)
     if (!result.isInterim && result.translatedText.trim()) {
-      publishMobileCaption({ sourceText: result.sourceText, translatedText: result.translatedText })
+      publishMobileCaption(result)
     }
     sendOverlayCaption(ctx, 'translation-result', result)
     ctx.mainWindow?.webContents.send('translation-result', result)
@@ -336,6 +337,7 @@ async function initPipeline(): Promise<void> {
     if (!accepted) return
     // Keep the version in history without counting or speaking it again.
     ctx.logger?.log(accepted.result)
+    publishMobileCaption(accepted.result)
     if (!accepted.visible) return
     const result = accepted.result
     publishObsCaption(result)

@@ -105,7 +105,7 @@ describe('desktop text translation', () => {
     expect(mocks.initialize).toHaveBeenCalledOnce()
     expect(mocks.dispose).toHaveBeenCalledOnce()
     expect(mocks.run).toHaveBeenCalledTimes(4)
-    expect(mocks.run).toHaveBeenCalledWith('background', expect.any(Function))
+    expect(mocks.run).toHaveBeenCalledWith('background', expect.any(Function), undefined)
   })
 
   it('borrows the live translator without loading or disposing another model', async () => {
@@ -181,6 +181,35 @@ describe('desktop text translation', () => {
     mocks.translate.mockRejectedValueOnce(new Error('Model output was invalid'))
     await expect(translate(null, '답장을 보내 주세요.', 'ko', 'en')).rejects.toThrow('Model output was invalid')
     expect(mocks.translate).toHaveBeenCalledOnce()
+  })
+
+  it.each(['queued', 'running'])('releases %s background text work when the caller aborts', async state => {
+    const scheduler = new LiveWorkScheduler()
+    mocks.run.mockImplementation(scheduler.run.bind(scheduler))
+    ctx.pipeline = {
+      active: true,
+      getTranslatorForBackgroundText: () => ({ id: 'plamo-3', translate: mocks.translate })
+    } as unknown as AppContext['pipeline']
+    const controller = new AbortController()
+    let releaseFinal!: () => void
+    const final = state === 'queued'
+      ? scheduler.run('final', () => new Promise<void>(resolve => { releaseFinal = resolve }))
+      : undefined
+    let didStart!: () => void
+    const started = new Promise<void>(resolve => { didStart = resolve })
+    mocks.translate.mockImplementationOnce((_text, _from, _to, { signal }: { signal: AbortSignal }) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+        didStart()
+      }))
+    const pending = createTextTranslator(ctx)('답장을 보내 주세요.', 'ko', 'en', controller.signal)
+    if (state === 'running') await started
+    controller.abort()
+    await expect(pending).rejects.toHaveProperty('name', 'AbortError')
+    releaseFinal?.()
+    await final
+    expect(mocks.translate).toHaveBeenCalledTimes(state === 'queued' ? 0 : 1)
+    await expect(scheduler.run('final', async () => 'next caption')).resolves.toBe('next caption')
   })
 
   it('bounds concurrent model work and allows retry after a failed initialization', async () => {
