@@ -121,8 +121,11 @@ function repairAlignedClauses(source: string, output: string): string {
     (output.match(sentenceEnd)?.[0] || '')
 }
 
+/** The long-vowel mark of a drawn-out 嗯ー. Within a kana word it is spelling. */
+const DRAWN_OUT = /(?<![\u3040-\u30ff])ー+(?![\u3040-\u30ff])/gu
+
 export function finishJaZhTranslation(source: string, output: string): string {
-  let result = repairAlignedClauses(source, output.trim().replace(/\uFFFD+$/u, '').trimEnd())
+  let result = repairAlignedClauses(source, output.trim().replace(/\uFFFD+$/u, '').trimEnd()).replace(DRAWN_OUT, '～')
   // 統計 describes a specific release/report, not generic data. Only refine
   // a unique employment phrase when the source mentions no competing dataset.
   if (/雇用統計/u.test(source) && !/雇用(?:データ|資料)|就業(?:データ|資料)/u.test(source)) {

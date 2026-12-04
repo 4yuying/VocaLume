@@ -66,8 +66,17 @@ function hasSignal(chunk: Float32Array, floor: number): boolean {
  */
 function toValidAudioChunk(audioData: unknown): Float32Array | null {
   const chunk = toFloat32Array(audioData)
-  if (!chunk || chunk.length < MIN_AUDIO_CHUNK_SAMPLES || !hasSignal(chunk, SILENCE_THRESHOLD)) return null
-  return chunk
+  return chunk && isAudible(chunk) ? chunk : null
+}
+
+/**
+ * A VAD-confirmed short or quiet chunk can carry a negation or an entire reply.
+ * Keep the 0.5s floor for legacy or unverified capture.
+ */
+function isAudible(chunk: Float32Array, evidence?: SpeechEvidence): boolean {
+  const confirmed = evidence?.captureStartSample !== undefined && evidence.speechSeconds >= 0.096
+  return chunk.length >= (confirmed ? SAMPLE_RATE / 4 : MIN_AUDIO_CHUNK_SAMPLES) &&
+    hasSignal(chunk, confirmed ? VAD_CONFIRMED_PEAK_FLOOR : SILENCE_THRESHOLD)
 }
 
 function captureEvidence(value: unknown, chunk: Float32Array, checkpointOnly = false): SpeechEvidence | undefined {
@@ -162,15 +171,16 @@ export function registerAudioHandlers(ctx: AppContext): void {
     const finals = finalsFor(pipeline)
     if (processingStreaming || finals.queue.pending || finals.cloudCompletions.size >= 2 || performanceState().previewsPaused) return null
 
-    const chunk = toValidAudioChunk(audioData)
+    const chunk = toFloat32Array(audioData)
     if (!chunk) return null
+    const evidence = captureEvidence(evidenceData, chunk, checkpointOnly)
+    if (!isAudible(chunk, evidence?.guided && evidence)) return null
 
     processingStreaming = true
     const t0 = performance.now()
     try {
       const epoch = pipeline.sessionStartTime
       const cue = finalizedCue
-      const evidence = captureEvidence(evidenceData, chunk, checkpointOnly)
       const result = await work.run('preview', async () =>
         cue === finalizedCue && ctx.pipeline === pipeline && pipeline.running &&
         pipeline.sessionStartTime === epoch && !ctx.extensionConnected && !work.mediaSession
@@ -217,12 +227,7 @@ export function registerAudioHandlers(ctx: AppContext): void {
     const chunk = toFloat32Array(audioData)
     if (!chunk) return null
     const evidence = captureEvidence(evidenceData, chunk)
-    const confirmed = evidence?.captureStartSample !== undefined && evidence.speechSeconds >= 0.096
-    if (!hasSignal(chunk, confirmed ? VAD_CONFIRMED_PEAK_FLOOR : SILENCE_THRESHOLD)) return null
-    // A VAD-confirmed short final can carry a negation or an entire reply.
-    // Keep the 0.5s floor for legacy or unverified capture.
-    if (chunk.length < MIN_AUDIO_CHUNK_SAMPLES &&
-        (chunk.length < SAMPLE_RATE / 4 || !confirmed)) return null
+    if (!isAudible(chunk, evidence)) return null
     const finals = finalsFor(pipeline)
     if (finals.queue.pending >= MAX_PENDING_DESKTOP_FINALS || finals.pcmSamples + chunk.length > MAX_PENDING_DESKTOP_SAMPLES) {
       finals.missed++

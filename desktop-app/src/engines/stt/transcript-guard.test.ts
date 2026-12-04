@@ -59,6 +59,14 @@ it('accepts continuity positions only when their duration matches this PCM windo
   expect(speechEvidenceFor(1,2,{captureStartSample:0,captureEndSample:32000})?.captureStartSample).toBeUndefined()
 })
 
+it('accepts a guided capture only with valid positions', async () => {
+  const { speechEvidenceFor } = await import('./transcript-guard')
+  const window = { segment: 'session:1', speechEndSample: 12000, captureStartSample: 128000, captureEndSample: 160000 }
+  expect(speechEvidenceFor(1, 2, { ...window, guided: true })?.guided).toBe(true)
+  expect(speechEvidenceFor(1, 2, { ...window, guided: 'true' })).not.toHaveProperty('guided')
+  expect(speechEvidenceFor(1, 2, { ...window, captureEndSample: 1, guided: true })).not.toHaveProperty('guided')
+})
+
 it('rejects further video sign-offs and subtitle credits, not everyday farewells', () => {
   for (const text of ['また次回の動画でお会いしましょう。', 'ご視聴いただきありがとうございます', '字幕作成者 山田', '字幕 by someone', '作詞・作曲・編曲 初音ミク']) {
     expect(isOutroArtifact(text), text).toBe(true)

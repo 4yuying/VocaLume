@@ -1,5 +1,5 @@
 import {ort} from './whisper-runtime.js';
-import {Resampler,SpeechWindows,SpeechGain} from './streaming.mjs?v=4.5.1';
+import {Resampler,SpeechWindows,SpeechGain} from './streaming.mjs?v=4.6.8';
 ort.env.wasm.wasmPaths=new URL('./ort/',import.meta.url).href;
 ort.env.wasm.numThreads=1;
 const context=new Float32Array(64),frame=new Float32Array(512),contextual=new Float32Array(576);
@@ -44,7 +44,7 @@ self.onmessage=({data:m})=>{
    reset(m);postMessage({type:'ready',epoch});return;
   }
   if(m.type==='reset'){reset(m);return;}
-  if(m.type==='transcript'&&m.epoch===epoch){windows.hint(m.text,m.utteranceId,m.id,m.sampleCount);return;}
+  if(m.type==='transcript'&&m.epoch===epoch){publish(windows.hint(m.text,m.utteranceId,m.id,m.sampleCount,m.guide));return;}
   if(m.type==='flush'&&m.epoch===epoch){
    if(filled){frame.fill(0,filled);await processFrame(.65,false);filled=0;}
    publish(windows.finish());postMessage({type:'flushed',epoch});return;

@@ -48,6 +48,16 @@ describe('Japanese caption continuation', () => {
     } finally { vi.useRealTimers() }
   })
 
+  it('leaves a clause in its own caption when captions end at clauses on purpose', () => {
+    expect(joinJapaneseCaption('今日は時間がないので。', '短めにします。', false, true)).toBe('短めにします。')
+    expect(joinJapaneseCaption('魚が逃げて。', 'しまいました。', false, true)).toBe('魚が逃げてしまいました。')
+    const context = new JapaneseCaptionContext()
+    context.remember('今日は時間がないので', 'ja', 'zh', { speechSeconds: 2, segment: 'a', captureStartSample: 0, captureEndSample: 32000 })
+    const next = { speechSeconds: 1, segment: 'b', captureStartSample: 32000, captureEndSample: 48000 }
+    expect(context.resolve('短めにします', 'ja', 'zh', next)).toBe('今日は時間がないので短めにします')
+    expect(context.resolve('短めにします', 'ja', 'zh', { ...next, guided: true })).toBe('短めにします')
+  })
+
   it('never recycles generated output or grows an accumulating history', () => {
     const context = new JapaneseCaptionContext()
     context.remember('魚が逃げて。', 'ja', 'zh')

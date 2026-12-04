@@ -8,7 +8,7 @@ const dependentStart = /^(?:しま(?:いました|います|った|う|わない
  * No generated translation or unrelated history is put into the model prompt.
  * The recovered source is visible in the caption, so a correction is auditable.
  */
-export function joinJapaneseCaption(previous: string, current: string, atAudioCut = false): string {
+export function joinJapaneseCaption(previous: string, current: string, atAudioCut = false, endsAtClauses = false): string {
   // Never cut a long clause in the middle merely to fit the context budget.
   const prefix = previous.trim().replace(terminal, '').split(/[。．.!！?？\n]/u).at(-1)?.trim() || ''
   const next = current.trim()
@@ -43,7 +43,7 @@ export function joinJapaneseCaption(previous: string, current: string, atAudioCu
     /かも$/u.test(prefix) && /^しれ(?:ない|ません|なかった)/u.test(next) ||
     /という$/u.test(prefix) && /^(?:わけ|こと|意味)/u.test(next) ||
     /(?:[うくぐすつぬぶむるた]|ない)$/u.test(prefix) && /^(?:つもり|予定|わけ|はず)(?:は|が|じゃ|では|です|だ|で|も|な)/u.test(next) ||
-    /(?:ので|けれども|けれど|けど|なのに)$/u.test(prefix) &&
+    !endsAtClauses && /(?:ので|けれども|けれど|けど|なのに)$/u.test(prefix) &&
       !/^(?:はい|いいえ|うん|ううん|こんにちは|こんばんは|さて|ところで|話は変わ)/u.test(next)
   if (!connected) return current
   // Some ASR windows omit all punctuation after an orphan auxiliary. A finite
@@ -100,7 +100,7 @@ export class JapaneseCaptionContext {
       if (start < end - 8192 || start > end + 32000) return text
     } else if (Date.now() - prior.at > 12_000) return text
     return joinJapaneseCaption(prior.text, text,
-      prior.evidence?.continuationExpected === true && start !== undefined && start === end)
+      prior.evidence?.continuationExpected === true && start !== undefined && start === end, evidence?.guided)
   }
 
   remember(text: string, from: Language, to: Language, evidence?: SpeechEvidence, speaker?: number): void {

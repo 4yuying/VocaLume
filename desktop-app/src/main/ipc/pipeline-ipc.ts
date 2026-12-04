@@ -372,6 +372,7 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig) {
 
       return {
         success: true,
+        guidedCaptions: ctx.pipeline.guidesCaptions,
         prepareTranslation: config.mode !== 'e2e' && config.translatorEngineId === 'plamo-3' &&
           store.get('sourceLanguage') === 'ja' && store.get('targetLanguage') === 'zh'
       }
