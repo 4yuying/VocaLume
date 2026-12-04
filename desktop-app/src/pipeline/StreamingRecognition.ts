@@ -1,5 +1,6 @@
 import { PreviewBudget } from '../../../extension/preview-budget.mjs'
 import type { Language, SpeechEvidence, STTEngine } from '../engines/types'
+import { ContinuousRecognition } from './ContinuousRecognition'
 import { RecognitionBoundary } from './RecognitionBoundary'
 import { isDetachedJapaneseParticle } from '../engines/stt/transcript-guard'
 
@@ -28,15 +29,32 @@ export function corroboratedJapaneseMonth(text: string, early: string, recent: s
 export class StreamingRecognition {
   readonly budget = new PreviewBudget()
   readonly boundary = new RecognitionBoundary()
+  private readonly continuous = new ContinuousRecognition()
   private previews?: { segment: string; first: WindowObservation; latest: WindowObservation }
 
   constructor(private readonly sourceLanguage: () => Language | 'auto') {}
 
   clearPreviews(): void { this.previews = undefined }
 
+  clearContext(): void {
+    this.boundary.clear()
+    this.continuous.clear()
+    this.clearPreviews()
+  }
+
+  /** Whether results for this capture come with a guide that ends its captions. */
+  guides(engine: STTEngine, evidence?: SpeechEvidence): boolean {
+    return this.continuous.canRead(engine, this.sourceLanguage(), evidence)
+  }
+
   async process(engine: STTEngine, audio: Float32Array, sampleRate: number, evidence?: SpeechEvidence, final = false, signal?: AbortSignal) {
     const started = performance.now()
     try {
+      if (this.continuous.canRead(engine, this.sourceLanguage(), evidence)) {
+        if (!final) return await this.continuous.preview(engine, audio, sampleRate, evidence, signal)
+        const result = await this.continuous.final(engine, audio, sampleRate, evidence)
+        return result && !evidence.continuationExpected && isDetachedJapaneseParticle(result.text) ? null : result
+      }
       const boundary = final ? this.boundary.prepare(audio, sampleRate, evidence, this.sourceLanguage()) : undefined
       const result = await engine.processAudio(boundary ? boundary.audio : audio, sampleRate, boundary ? boundary.evidence : evidence, signal)
       if (final && !boundary && evidence?.segment && !evidence.continuationExpected &&

@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { corroboratedJapaneseMonth, StreamingRecognition } from './StreamingRecognition'
 import type { STTEngine } from '../engines/types'
 
@@ -29,4 +29,28 @@ it('uses only contained observations from the same audio segment', async () => {
   expect((await run('unrelated', 1000, 71400, true))?.text).toBe(finalText)
   expect((await run('one', 1000, 71400, true))?.text).toContain('十月')
   expect((await run('one', 4000, 71400, true))?.text).toBe(finalText)
+})
+
+it('reads a guided capture by its word times and any other capture as before', async () => {
+  const recognizeWords = vi.fn(async () => [{ text: '今日は買い物に', start: 0.2, end: 1 }, { text: '行きました', start: 1, end: 1.6 }])
+  const engine = { processAudio: async () => ({ text: '買い物', language: 'ja' }), recognizeWords } as unknown as STTEngine
+  const evidence = { segment: '1:1', speechSeconds: 1.4, speechEndSample: 25600, captureStartSample: 0, captureEndSample: 32000 }
+  const pipeline = new StreamingRecognition(() => 'ja')
+
+  const guided = await pipeline.process(engine, new Float32Array(32000), 16000, { ...evidence, guided: true })
+  const other = await pipeline.process(engine, new Float32Array(32000), 16000, evidence)
+
+  expect(guided).toMatchObject({ text: '今日は買い物に行きました', guide: { pauseSamples: expect.any(Number) } })
+  expect(other).toEqual({ text: '買い物', language: 'ja' })
+  expect(recognizeWords).toHaveBeenCalledOnce()
+})
+
+it('drops a lone particle that ends a guided utterance', async () => {
+  const engine = { recognizeWords: async () => [{ text: 'を', start: 0.2, end: 0.5 }] } as unknown as STTEngine
+  const evidence = { guided: true as const, segment: '1:1', speechSeconds: 0.3, speechEndSample: 8000, captureStartSample: 0, captureEndSample: 16000 }
+  const run = (continuationExpected: boolean) =>
+    new StreamingRecognition(() => 'ja').process(engine, new Float32Array(16000), 16000, { ...evidence, continuationExpected }, true)
+
+  expect(await run(false)).toBeNull()
+  expect((await run(true))?.text).toBe('を')
 })

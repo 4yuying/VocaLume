@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { access } from 'node:fs/promises'
 import { endianness, homedir } from 'node:os'
 import { join } from 'node:path'
-import type { SpeechEvidence, STTEngine, STTResult } from '../types'
+import type { SpeechEvidence, STTEngine, STTResult, TimedWord } from '../types'
 import { isImplausibleTranscript, isUnspokenOutro } from './transcript-guard'
 import { lowerInferencePriority, macInferenceThreads, windowsInferenceThreads } from '../inference-resources'
 import { createLogger } from '../../main/logger'
@@ -118,7 +118,37 @@ export class HaasJaEngine implements STTEngine {
     } finally {if(this.process===child)this.cancelStartup=undefined}
   }
 
+  private get keywords(): readonly string[] {
+    return this.usePhrases ? phrases : []
+  }
+
+  get correctsNames(): boolean { return this.keywords.length > 0 }
+
+
   async processAudio(samples: Float32Array, sampleRate: number, evidence?: SpeechEvidence, signal?: AbortSignal): Promise<STTResult | null> {
+    const keywords = this.keywords
+    const fields: Array<[string, string]> = keywords.length
+      ? [...keywords.map((phrase): [string, string] => ['keywords[]', phrase]), ['keywords_alpha', '2'], ['keywords_guard', 'true']]
+      : []
+    const text = (await this.transcribe(samples, sampleRate, fields, signal))?.text?.trim()
+    if (!text || isImplausibleTranscript(text, samples.length / sampleRate) || isUnspokenOutro(text, evidence)) return null
+    return { text, language: 'ja', isFinal: true, timestamp: Date.now() }
+  }
+
+  /** Word times come with the same decode. The server rejects them together with keywords.
+   * Only Macs have been measured to keep up with the longer audio these requests carry. */
+  readonly recognizeWords = process.platform === 'darwin'
+    ? async (samples: Float32Array, sampleRate: number, signal?: AbortSignal): Promise<TimedWord[] | null> => {
+      const result = await this.transcribe(samples, sampleRate,
+        [['response_format', 'verbose_json'], ['timestamp_granularities[]', 'word']], signal)
+      if (!result) return null
+      const words = (result.words ?? []).map(({ word, start, end }) => ({ text: word, start, end }))
+      return isImplausibleTranscript(words.map(word => word.text).join(''), samples.length / sampleRate) ? [] : words
+    }
+    : undefined
+
+  private async transcribe(samples: Float32Array, sampleRate: number, fields: Array<[string, string]>, signal?: AbortSignal):
+      Promise<{ text?: string; words?: Array<{ word: string; start: number; end: number }> } | null> {
     if(!this.endpoint || signal?.aborted)return null
     const generation=this.generation,controller=new AbortController()
     const requestSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal
@@ -127,16 +157,11 @@ export class HaasJaEngine implements STTEngine {
     try {
       const form=new FormData()
       form.append('file',new Blob([wav(samples,sampleRate)],{type:'audio/wav'}),'audio.wav')
-      if(this.usePhrases){
-        for(const phrase of phrases)form.append('keywords[]',phrase)
-        form.append('keywords_alpha','2');form.append('keywords_guard','true')
-      }
+      for(const [name,value] of fields)form.append(name,value)
       const response=await fetch(this.endpoint+'/v1/audio/transcriptions',{method:'POST',body:form,signal:requestSignal})
       if(!response.ok)throw new Error(`Haas-ja recognition failed (HTTP ${response.status}).`)
-      const result=await response.json() as {text?:string}
-      const text=result.text?.trim()
-      if(requestSignal.aborted||generation!==this.generation||!text||isImplausibleTranscript(text,samples.length/sampleRate)||isUnspokenOutro(text,evidence))return null
-      return {text,language:'ja',isFinal:true,timestamp:Date.now()}
+      const result=await response.json()
+      return requestSignal.aborted||generation!==this.generation?null:result
     }catch(error){if(!requestSignal.aborted)log.warn('Recognition failed:',String(error));return null}
     finally{clearTimeout(timeout);this.requests.delete(controller)}
   }

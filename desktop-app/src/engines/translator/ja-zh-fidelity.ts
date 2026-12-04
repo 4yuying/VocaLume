@@ -121,9 +121,12 @@ function repairAlignedClauses(source: string, output: string): string {
     (output.match(sentenceEnd)?.[0] || '')
 }
 
+/** The long-vowel mark of a drawn-out 嗯ー. Within a kana word it is spelling. */
+const DRAWN_OUT = /(?<![\u3040-\u30ff])ー+(?![\u3040-\u30ff])/gu
+
 export function finishJaZhTranslation(source: string, output: string): string {
   let result = repairAlignedClauses(source, output.trim())
-  result = result.replace(/\uFFFD+$/u, '')
+  result = result.replace(/\uFFFD+$/u, '').replace(DRAWN_OUT, '～')
   if (/スパチャ/u.test(source)) {
     result = result.replace(/(?:(?<=\p{Script=Han})[ \t]+)?\b(?:spa[ -]?cha|super[ -]?chat)\b(?:[ \t]+(?=\p{Script=Han}))?|スパチャ/giu, '超級留言')
   }

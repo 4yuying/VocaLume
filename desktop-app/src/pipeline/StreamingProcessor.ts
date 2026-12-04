@@ -303,8 +303,7 @@ export class StreamingProcessor {
     this.translationDirectionRevision++
     this.simulMtResetPending = false
     this.recognitionCheckpoint.clear()
-    this.recognition.boundary.clear()
-    this.recognition.clearPreviews()
+    this.recognition.clearContext()
   }
 
   private beginTone(audio: Float32Array, sampleRate: number) {
@@ -432,7 +431,8 @@ export class StreamingProcessor {
     if (this.streamingLock) return null
     const recognitionKey = this.recognitionKey(sttEngine)
     const recognitionContextRevision = this.recognitionContextRevision
-    const checkpoint = this.recognitionCheckpoint.reuse(audioBuffer, sampleRate, evidence, recognitionKey)
+    const guided = this.recognition.guides(sttEngine, evidence)
+    const checkpoint = guided ? null : this.recognitionCheckpoint.reuse(audioBuffer, sampleRate, evidence, recognitionKey)
     const captureEvidence = evidence
     const acousticPause = !!captureEvidence?.speechEndSample &&
       audioBuffer.length - captureEvidence.speechEndSample >= sampleRate * .192
@@ -482,17 +482,21 @@ export class StreamingProcessor {
         // Reset agreement on silence to prevent stale state accumulation (#75)
         this.deps.agreement.reset()
         this.resetUtterance()
-        return null
+        return sttResult?.guide ? {
+          sourceText: '', translatedText: '', sourceLanguage: sttResult.language,
+          targetLanguage: this.deps.resolveTargetLanguage(sttResult.language),
+          timestamp: Date.now(), isInterim: true, guide: sttResult.guide
+        } : null
       }
       // Keep the new pause decode speculative. The final must still confirm its text.
       if (recognitionContextRevision === this.recognitionContextRevision && !plamoDesktopPause) {
-        if (!checkpoint) {
+        if (!checkpoint && !guided) {
           this.recognitionCheckpoint.remember(audioBuffer, sampleRate, captureEvidence, sttResult, recognitionKey)
         }
         this.recognitionSource = sttResult.language === 'ja' ? sttResult.text.slice(-120) : ''
       }
       this.primaryRevision = revision
-      this.recognition.budget.observeSource(sttResult.text)
+      if (!guided) this.recognition.budget.observeSource(sttResult.text)
       logPreview(`STT: ${sttMs}ms → "${sttResult.text}" [${sttResult.language}]`)
 
       const agreement = this.deps.agreement.update(sttResult.text)
@@ -528,10 +532,12 @@ export class StreamingProcessor {
         if (!this.japaneseContext.referenceFor(fullSourceText, sttResult.language, targetLang, evidence, this.currentSpeaker()?.speakerIndex)) {
           // Rolling desktop text can look complete halfway through a longer
           // utterance. Use captured silence to avoid translating it twice.
-          const ready = captureEvidence?.checkpointOnly && isPlamoJaToZh(translator?.id, sttResult.language, targetLang)
-            ? plamoDesktopPause === true
-            : acousticPause || (!captureEvidence?.checkpointOnly && fullSourceText === agreement.confirmedText)
-          this.prepareSentence(fullSourceText, sttResult.language, targetLang, ready, plamoDesktopPause === true)
+          const ended = sttResult.guide?.endSample !== undefined
+          const ready = guided ? ended || acousticPause
+            : captureEvidence?.checkpointOnly && isPlamoJaToZh(translator?.id, sttResult.language, targetLang)
+              ? plamoDesktopPause === true
+              : acousticPause || (!captureEvidence?.checkpointOnly && fullSourceText === agreement.confirmedText)
+          this.prepareSentence(fullSourceText, sttResult.language, targetLang, ready, guided || plamoDesktopPause === true, ended)
         }
       } else if (this.supersededDrafts >= MAX_SUPERSEDED_DRAFTS) {
         // This cue keeps revising already translated words. Keep recognizing
@@ -670,7 +676,8 @@ export class StreamingProcessor {
         ...(speaker && {
           speakerLabel: speaker.speakerLabel,
           speakerIndex: speaker.speakerIndex
-        })
+        }),
+        ...(sttResult.guide && { guide: sttResult.guide })
       }
 
       this.deps.emitter.emit('interim-result', interimResult)
@@ -719,7 +726,8 @@ export class StreamingProcessor {
     const finalSpeaker = this.beginFinalSpeaker(audioChunk, sampleRate)
     try {
       const recognitionKey = this.recognitionKey(stt)
-      const checkpoint = this.recognitionCheckpoint.reuse(audioChunk, sampleRate, captureEvidence, recognitionKey)
+      const checkpoint = this.recognition.guides(stt, captureEvidence) ? null
+        : this.recognitionCheckpoint.reuse(audioChunk, sampleRate, captureEvidence, recognitionKey)
       if (checkpoint && this.measureWork) this.workStats.reusedFinals++
       let sttResult = checkpoint || await this.recognition.process(stt, audioChunk, sampleRate, evidence, true)
       const nonverbal = !sttResult?.text.trim()
@@ -856,24 +864,25 @@ export class StreamingProcessor {
     this.deps.emitter.emit('error', new Error(`Translation failed: ${message}`, { cause: error }))
   }
 
-  private prepareSentence(text: string, from: Language, to: Language, ready: boolean, preparingPlamoDesktop: boolean): void {
+  private prepareSentence(text: string, from: Language, to: Language, ready: boolean, duringPause: boolean, ended: boolean): void {
     if (this.preparation && (this.preparation.text !== text || this.preparation.from !== from || this.preparation.to !== to)) {
       this.preparation.controller.abort()
       this.preparation = undefined
     }
     const translator = this.deps.getTranslator()
-    if (this.preparedThisCue || this.finalQueue.pending || !translator || from === to ||
+    if ((ended ? this.preparation : this.preparedThisCue) || this.finalQueue.pending || !translator || from === to ||
         this.deps.canReuseInterimTranslation?.() === false || !ready || text.length < 6) return
     if (!['hunyuan-mt-15', 'hunyuan-mt-2', 'plamo-3'].includes(translator.id)) return
     // On PLaMo this single call replaces ordinary speculative translation,
     // so apply the same pause policy that governed those calls.
-    const preparationPaused = (): boolean => preparingPlamoDesktop
+    const preparationPaused = (): boolean => duringPause
       ? performanceState().speculativeTranslationPaused
       : performanceState().auxiliaryWorkPaused
     if (preparationPaused()) return
     // Haas may leave off punctuation. A pause permits provisional work on a
     // plausible clause, with the final transcript still required to match exactly.
-    if (!(preparingPlamoDesktop ? !unfinishedSentence(text) : completeSentence(text, from))) return
+    // A caption that has already ended is translated as it is.
+    if (!ended && !(duringPause ? !unfinishedSentence(text) : completeSentence(text, from))) return
     this.preparedThisCue = true
     if (this.measureWork) this.workStats.sentencePreparations++
     const controller = new AbortController()
@@ -921,7 +930,8 @@ export class StreamingProcessor {
     try {
       const finalStartedAt = performance.now()
       const recognitionKey = this.recognitionKey(sttEngine)
-      const checkpoint = this.recognitionCheckpoint.reuse(audioChunk, sampleRate, captureEvidence, recognitionKey)
+      const checkpoint = this.recognition.guides(sttEngine, captureEvidence) ? null
+        : this.recognitionCheckpoint.reuse(audioChunk, sampleRate, captureEvidence, recognitionKey)
       if (checkpoint && this.measureWork) this.workStats.reusedFinals++
       let sttResult = checkpoint || await this.recognition.process(sttEngine, audioChunk, sampleRate, evidence, true)
       const nonverbal = !sttResult?.text.trim()

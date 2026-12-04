@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { buildJaZhFidelityGuidance, finishJaZhTranslation } from './ja-zh-fidelity'
 
 describe('Japanese to Traditional Chinese fidelity', () => {
+  it('writes a drawn-out sound the Chinese way and leaves kana words alone', () => {
+    expect(finishJaZhTranslation('んーそれは明日にしようかな', '嗯ー那件事明天再說吧')).toBe('嗯～那件事明天再說吧')
+    expect(finishJaZhTranslation('おもれー', '好有趣啊ーー！')).toBe('好有趣啊～！')
+    expect(finishJaZhTranslation('スターが出た', 'スター出現了')).toBe('スター出現了')
+  })
+
   it('retains statistical terminology without relabeling a separate dataset', () => {
     expect(finishJaZhTranslation('10月の雇用統計が6日に発表され', '10月就業資料6日公佈。')).toBe('10月就業統計6日公佈。')
     const mixed = '看了就業統計和去年的就業資料。'

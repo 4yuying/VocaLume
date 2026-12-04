@@ -277,7 +277,7 @@ export function useSettingsState(): SettingsState {
       // #721: cloud e2e pipelines consume a continuous 100ms PCM stream; cascade
       // pipelines use the VAD-segmented rolling buffer.
       if (options?.captureAudio !== false) {
-        await session.audio.start({ captureMode: config.mode === 'e2e' ? 'realtime' : 'cascade', ...(result.prepareTranslation && { prepareTranslation: true }), ...(config.mode === 'cascade' && isNetworkCascadeTranslator(config.translatorEngineId) && { preferPauseBoundaries: true }) })
+        await session.audio.start({ captureMode: config.mode === 'e2e' ? 'realtime' : 'cascade', ...(result.prepareTranslation && { prepareTranslation: true }), ...(result.guidedCaptions && { guidedCaptions: true }), ...(config.mode === 'cascade' && isNetworkCascadeTranslator(config.translatorEngineId) && { preferPauseBoundaries: true }) })
       }
       session.setIsRunning(true)
       session.startSessionTimer()
@@ -328,7 +328,7 @@ export function useSettingsState(): SettingsState {
       pipelineStarted = true
       // #721: preserve the resumed session's capture mode
       const resumeMode = (session.crashedSession.config as { mode?: string }).mode === 'e2e' ? 'realtime' : 'cascade'
-      await session.audio.start({ captureMode: resumeMode, ...(result.prepareTranslation && { prepareTranslation: true }), ...(resumeMode === 'cascade' && isNetworkCascadeTranslator(session.crashedSession.config.translatorEngineId) && { preferPauseBoundaries: true }) })
+      await session.audio.start({ captureMode: resumeMode, ...(result.prepareTranslation && { prepareTranslation: true }), ...(result.guidedCaptions && { guidedCaptions: true }), ...(resumeMode === 'cascade' && isNetworkCascadeTranslator(session.crashedSession.config.translatorEngineId) && { preferPauseBoundaries: true }) })
       session.setIsRunning(true)
       session.setCrashedSession(null)
       session.startSessionTimer()

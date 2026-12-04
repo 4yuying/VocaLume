@@ -182,6 +182,20 @@ describe('registerAudioHandlers (#721)', () => {
     expect(pipeline.finalizeStreaming).toHaveBeenCalledExactlyOnceWith(short, 16000, evidence)
   })
 
+  it('recognizes a short guided preview and returns where its caption ends', async () => {
+    const short = new Float32Array(6400).fill(0.2)
+    const evidence = {
+      segment: 'guided-1:1', speechSeconds: 0.192, speechEndSample: 3072,
+      captureStartSample: 96000, captureEndSample: 102400, continuationExpected: false
+    }
+    const result = { sourceText: '', guide: { endSample: 100000, pauseSamples: 8000 } }
+    pipeline.processStreaming.mockResolvedValue(result)
+    const preview = handlers.get('process-audio-streaming')!
+    expect(await preview(null, short, evidence)).toBeNull()
+    expect(await preview(null, short, { ...evidence, guided: true })).toBe(result)
+    expect(pipeline.processStreaming).toHaveBeenCalledExactlyOnceWith(short, 16000, { ...evidence, guided: true })
+  })
+
   it('ignores realtime audio when the pipeline is not running', async () => {
     pipeline.running = false
     await handlers.get('push-realtime-audio')!(null, Array.from(new Float32Array(1600)))

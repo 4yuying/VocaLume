@@ -39,6 +39,23 @@ export interface STTResult {
   timestamp: number
   /** STT confidence score (0.0–1.0). Used by GER to decide if correction is needed. */
   confidence?: number
+  /** Where the capture should end this caption, from the word times. */
+  guide?: CaptionGuide
+}
+
+/** One recognized word, in seconds from the start of its audio. */
+export interface TimedWord {
+  text: string
+  start: number
+  end: number
+}
+
+/** Tells the capture where the open caption ends, so it need not wait for its own limits. */
+export interface CaptionGuide {
+  /** Capture position that ends the caption. Sound after it belongs to the next one. */
+  endSample?: number
+  /** Quiet, in samples, that ends the caption if nothing more is said. */
+  pauseSamples: number
 }
 
 /** Translation pipeline result */
@@ -77,6 +94,8 @@ export interface TranslationResult {
    * Absent or empty means uniform confidence (e.g. cloud APIs that don't provide scores).
    */
   tokenConfidences?: number[]
+  /** Where the capture should end the open caption. Only on interim results. */
+  guide?: CaptionGuide
 }
 
 /** What the capture side measured about one audio chunk. It travels with that
@@ -97,6 +116,8 @@ export interface SpeechEvidence {
   captureEndSample?: number
   /** The capture limit, rather than a completed utterance, ended this window. */
   continuationExpected?: boolean
+  /** The capture ends captions where a recognition result's guide says. */
+  guided?: true
 }
 
 /**
@@ -121,6 +142,14 @@ export interface STTEngine {
    * `evidence` describes this chunk only and must not be kept for another one.
    */
   processAudio(audioChunk: Float32Array, sampleRate: number, evidence?: SpeechEvidence, signal?: AbortSignal): Promise<STTResult | null>
+
+  /**
+   * Recognize with word times, for engines that measure them quickly enough to
+   * decide where captions end. Returns null after a failure or an abort.
+   */
+  recognizeWords?(audioChunk: Float32Array, sampleRate: number, signal?: AbortSignal): Promise<TimedWord[] | null>
+  /** True when `processAudio` corrects names that `recognizeWords` leaves as heard. */
+  readonly correctsNames?: boolean
 
   /** Release resources */
   dispose(): Promise<void>

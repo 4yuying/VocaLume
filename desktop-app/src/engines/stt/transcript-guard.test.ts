@@ -58,3 +58,11 @@ it('accepts continuity positions only when their duration matches this PCM windo
   }
   expect(speechEvidenceFor(1,2,{captureStartSample:0,captureEndSample:32000})?.captureStartSample).toBeUndefined()
 })
+
+it('accepts a guided capture only with valid positions', async () => {
+  const { speechEvidenceFor } = await import('./transcript-guard')
+  const window = { segment: 'session:1', speechEndSample: 12000, captureStartSample: 128000, captureEndSample: 160000 }
+  expect(speechEvidenceFor(1, 2, { ...window, guided: true })?.guided).toBe(true)
+  expect(speechEvidenceFor(1, 2, { ...window, guided: 'true' })).not.toHaveProperty('guided')
+  expect(speechEvidenceFor(1, 2, { ...window, captureEndSample: 1, guided: true })).not.toHaveProperty('guided')
+})

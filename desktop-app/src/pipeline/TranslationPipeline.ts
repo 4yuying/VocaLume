@@ -681,6 +681,11 @@ export class TranslationPipeline extends EventEmitter {
     return isNetworkCascadeTranslator(this.engineManager.config?.translatorEngineId) && !this.simulMtEnabled
   }
 
+  /** Whether results tell the capture where Japanese captions end. */
+  get guidesCaptions(): boolean {
+    return this.sourceLanguage === 'ja' && this.engineManager.config?.mode === 'cascade' && !!this.engineManager.sttEngine?.recognizeWords
+  }
+
   /** Identity for captured audio waiting to be accepted by this session. */
   get audioSessionGeneration(): number {
     return this.generation
