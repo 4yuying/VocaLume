@@ -76,6 +76,26 @@
     return out.replace(/[ \t ]+/gu, ' ').replace(/ *\n */gu, '\n').trim();
   }
 
+  /**
+   * Reads a translation whose links and emphasis were sent as <i1>…</i1>. Returns the text
+   * around the tags (`gaps`, one more than there are tags) and the tags in translated order,
+   * or null unless every tag came back exactly once and none is nested.
+   */
+  function parseTagged(text, count) {
+    const gaps = [''], tags = [];
+    let open = 0;
+    for (const token of String(text).split(/(<\s*\/?\s*i\d+\s*>)/iu)) {
+      const match = /^<\s*(\/?)\s*i(\d+)\s*>$/iu.exec(token);
+      if (!match) { if (open) tags[tags.length - 1].text += token; else gaps[gaps.length - 1] += token; continue; }
+      const id = Number(match[2]);
+      if (match[1]) { if (open !== id) return null; open = 0; gaps.push(''); continue; }
+      if (open || id < 1 || id > count || tags.some(tag => tag.id === id)) return null;
+      open = id; tags.push({id, text: ''});
+    }
+    return open || tags.length !== count ? null : {gaps, tags};
+  }
+  const stripTags = text => String(text).replace(/<\s*\/?\s*i\d+\s*>/giu, '');
+
   /** Splits long text at sentence ends so each request stays under the background limit. */
   function splitLongText(text, limit = 1200) {
     if (text.length <= limit) return [text];
@@ -362,6 +382,6 @@
 
   root.VocaLumeReaderText = Object.freeze({
     SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText,
-    matchingTerms, parseGlossary, formatGlossary, quadBox, groupOcrRegions, groupPdfItems, findBubble
+    matchingTerms, parseTagged, stripTags, parseGlossary, formatGlossary, quadBox, groupOcrRegions, groupPdfItems, findBubble
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

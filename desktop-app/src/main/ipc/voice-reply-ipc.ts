@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import { release } from 'os'
 import { findAppleSttBinary } from '../../engines/stt/AppleSpeechTranscriberEngine'
+import type { Language } from '../../engines/types'
 import type { AppContext } from '../app-context'
 import { store } from '../store'
 import { createVoiceReply } from '../voice-reply'
@@ -17,9 +18,16 @@ const APPLE_STT_MIN_DARWIN = 25
  * user's own language, whereas the caption engine may be tuned for one heard language
  * (Kotoba-Whisper only outputs Japanese).
  */
-function replySttEngine(): string {
+function replySttEngine(from: Language): string {
   const appleReady = process.platform === 'darwin' && Number(release().split('.')[0]) >= APPLE_STT_MIN_DARWIN && findAppleSttBinary() !== null
-  return appleReady ? 'apple-speech-transcriber' : store.get('sttEngine')
+  if (appleReady) return 'apple-speech-transcriber'
+  const selected = store.get('sttEngine')
+  const japaneseOnly = selected.startsWith('haas-ja-') || selected === 'kotoba-whisper' || selected === 'moonshine-tiny-ja'
+  if (selected === 'apple-speech-transcriber' || (japaneseOnly && from !== 'ja') ||
+    (selected === 'sensevoice-sherpa' && !['ja', 'zh', 'ko', 'en'].includes(from))) {
+    return process.platform === 'darwin' && process.arch === 'arm64' ? 'mlx-whisper' : 'whisper-local'
+  }
+  return selected
 }
 
 /** Speak your language, hear the translation: recognize, translate locally, voice it. */

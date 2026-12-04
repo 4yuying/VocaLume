@@ -14,6 +14,7 @@
     "src/renderer/**/*",
     "src/preload/index.d.ts",
     "src/engines/types.ts",
+    "src/engines/translator/glossary-manager.ts",
     "src/engine-selection.ts",
     "src/media-formats.ts",
     "src/media-transcript.ts",

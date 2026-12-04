@@ -108,6 +108,8 @@ export interface STTEngine {
   setLanguage?(language: SourceLanguage): void
   /** Short source-language terms, not generated translations or instructions. */
   setVocabularyHints?(terms: readonly string[]): void
+  /** The user's glossary, for engines that correct names while recognizing. */
+  setGlossary?(entries: readonly GlossaryEntry[]): void
   readonly id: string
   readonly name: string
   readonly isOffline: boolean
@@ -295,6 +297,8 @@ export interface E2EStreamingSession {
 export interface GlossaryEntry {
   source: string
   target: string
+  /** Wrong spellings speech recognition writes for `source`. */
+  misheard?: string[]
 }
 
 /** Context passed to translators that support context-aware translation */

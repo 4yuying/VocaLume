@@ -1,12 +1,14 @@
 import { t } from '../../ui-language'
 import React, { useEffect, useState } from 'react'
 import { Section } from './Section'
+import type { GlossaryEntry } from '../../../engines/types'
+import { parseMisheard } from '../../../engines/translator/glossary-manager'
 import { disclosureArrowStyle, disclosureToggleStyle, inputStyle } from './shared'
 
 interface GlossarySettingsProps {
   disabled: boolean
-  glossaryTerms: Array<{ source: string; target: string }>
-  onGlossaryTermsChange: (terms: Array<{ source: string; target: string }>) => void
+  glossaryTerms: GlossaryEntry[]
+  onGlossaryTermsChange: (terms: GlossaryEntry[]) => void
   orgGlossaryTerms: Array<{ source: string; target: string }>
   onOrgGlossaryTermsChange: (terms: Array<{ source: string; target: string }>) => void
 }
@@ -33,6 +35,7 @@ export function GlossarySettings({
 }: GlossarySettingsProps): React.JSX.Element {
   const [newGlossarySource, setNewGlossarySource] = useState('')
   const [newGlossaryTarget, setNewGlossaryTarget] = useState('')
+  const [newGlossaryMisheard, setNewGlossaryMisheard] = useState('')
   const [glossaryStatus, setGlossaryStatus] = useState('')
   const [showOrgGlossary, setShowOrgGlossary] = useState(orgGlossaryTerms.length > 0)
   const [conflicts, setConflicts] = useState<Array<{ source: string; personalTarget: string; orgTarget: string }>>([])
@@ -148,9 +151,10 @@ export function GlossarySettings({
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap'
                   }}
-                  title={term.source}
+                  title={term.misheard?.length ? `${term.source} (${term.misheard.join(', ')})` : term.source}
                 >
                   {term.source}
+                  {!!term.misheard?.length && <span style={{ color: '#94a3b8' }}> ({term.misheard.join(', ')})</span>}
                 </span>
                 <span style={{ color: '#94a3b8', flexShrink: 0 }}>→</span>
                 <span
@@ -207,14 +211,31 @@ export function GlossarySettings({
             style={{ ...inputStyle, flex: 1, fontFamily: 'inherit' }}
             disabled={disabled}
           />
+          <input
+            type="text"
+            className="settings-glossary-misheard"
+            value={newGlossaryMisheard}
+            onChange={(e) => setNewGlossaryMisheard(e.target.value)}
+            placeholder={t("Often misheard as (optional)")}
+            aria-label={t("Often misheard as (optional)")}
+            aria-describedby="glossary-misheard-help"
+            style={{ ...inputStyle, flex: 1, fontFamily: 'inherit' }}
+            disabled={disabled}
+          />
           <button
             onClick={() => {
               if (!newGlossarySource.trim() || !newGlossaryTarget.trim()) return
-              const updated = [...glossaryTerms, { source: newGlossarySource.trim(), target: newGlossaryTarget.trim() }]
+              const source = newGlossarySource.trim()
+              const misheard = parseMisheard(newGlossaryMisheard)
+              const updated = [
+                ...glossaryTerms.filter((term) => term.source !== source),
+                { source, target: newGlossaryTarget.trim(), ...(misheard.length > 0 && { misheard }) }
+              ]
               onGlossaryTermsChange(updated)
               window.api.saveGlossary(updated)
               setNewGlossarySource('')
               setNewGlossaryTarget('')
+              setNewGlossaryMisheard('')
             }}
             disabled={disabled || !newGlossarySource.trim() || !newGlossaryTarget.trim()}
             style={{
@@ -229,6 +250,9 @@ export function GlossarySettings({
               whiteSpace: 'nowrap'
             }}
           >{t("Add")} </button>
+        </div>
+        <div id="glossary-misheard-help" style={{ fontSize: '11px', color: '#94a3b8', marginTop: '6px' }}>
+          {t("For Japanese captions with Haas-ja: enter the wrong spellings you see, separated by commas. Spellings without kanji need at least 4 characters.")}
         </div>
       </Section>
 

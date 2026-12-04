@@ -45,10 +45,10 @@
     if (priority) queue.unshift(job); else queue.push(job);
     pump();
   });
-  async function request(text, direction, priority) {
+  async function request(text, direction, priority, local) {
     if (contextLost) throw new Error('reload');
     try {
-      const response = await chrome.runtime.sendMessage({type: 'reader-translate', text, direction, priority, glossary: T.matchingTerms(text, settings.glossary)});
+      const response = await chrome.runtime.sendMessage({type: 'reader-translate', text, direction, priority, local, glossary: T.matchingTerms(text, settings.glossary)});
       if (!response?.ok) throw new Error(response?.error || 'failed');
       return String(response.text || '').trim();
     } catch (error) {
@@ -57,16 +57,16 @@
     }
   }
   /** Translates one block of text into the reading language. Resolves '' when nothing to do. */
-  function translate(text, {priority = false, lang = pageLang()} = {}) {
+  function translate(text, {priority = false, local = false, lang = pageLang(), plain = text} = {}) {
     const source = String(text || '').trim();
-    const direction = T.directionFor(source, settings.target, lang);
-    if (!direction || !T.isTranslatable(source)) return Promise.resolve('');
-    const key = direction + '\u0000' + source;
+    const direction = T.directionFor(plain, settings.target, lang);
+    if (!direction || !T.isTranslatable(plain)) return Promise.resolve('');
+    const key = direction + (local ? '\u0001' : '\u0000') + source;
     if (!memo.has(key)) {
       const parts = T.splitLongText(source, 1500);
-      const task = Promise.all(parts.map(part => schedule(() => request(part, direction, priority), priority)))
-        .then(results => results.join(/^(?:zh|ja)-/u.test(direction) ? '' : ' ').trim());
-      task.catch(() => memo.delete(key));
+      const task = Promise.all(parts.map(part => schedule(() => request(part, direction, priority, local), priority)))
+        .then(results => results.join(/-(?:zh|ja)$/u.test(direction) ? '' : ' ').trim());
+      task.catch(() => { if (memo.get(key) === task) memo.delete(key); });
       memo.set(key, task);
       if (memo.size > 3000) memo.delete(memo.keys().next().value);
     }
@@ -129,6 +129,123 @@
     const span = document.createElement('span');
     span.className = 'msg'; span.textContent = text;
     return span;
+  }
+
+  // ---------- in-place replacement ----------
+  // The translation is written into the page's own text nodes. Links and emphasis travel with it
+  // as <i1>…</i1>, so they end up around the right words and keep working.
+  const UNTOUCHED = 'script,style,noscript,template,svg,math,textarea,select,button,iframe,[data-vlr]:not([data-vlr-seg]),.vlr-tr';
+  const KEPT = 'code,kbd,samp,[translate="no"],.notranslate';
+  const INLINE_DISPLAY = /^(?:inline$|contents|ruby)/u;
+  function blockOf(element) {
+    while (element?.parentElement && INLINE_DISPLAY.test(getComputedStyle(element).display)) element = element.parentElement;
+    return element;
+  }
+  /** Text nodes under `root` (inside `range` when given), one group per paragraph or <br> line. */
+  function textGroups(root, range) {
+    const groups = [];
+    let block = null, group = null;
+    const add = node => {
+      const parent = node.parentElement;
+      if (!parent || parent.closest(UNTOUCHED) || !parent.getClientRects().length) return;
+      const start = range && node === range.startContainer ? range.startOffset : 0;
+      const end = range && node === range.endContainer ? range.endOffset : node.nodeValue.length;
+      if (end <= start) return;
+      const owner = blockOf(parent.closest('ruby') || parent);
+      if (!group || owner !== block) { group = []; groups.push(group); block = owner; }
+      // Furigana belongs to the original words, so it goes away with them.
+      group.push({node, start, end, original: node.nodeValue, text: parent.closest('rt,rp') ? '' : node.nodeValue.slice(start, end)});
+    };
+    if (root.nodeType === 3) add(root);
+    else {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.nodeType === 1) { if (node.tagName === 'BR') group = null; } else if (!range || range.intersectsNode(node)) add(node);
+      }
+    }
+    return groups.filter(slots => slots.some(slot => slot.text.trim()));
+  }
+  /** Splits one group into plain runs and inline elements, and writes the text to translate. */
+  function layoutGroup(slots) {
+    const words = slots.filter(slot => slot.text.trim());
+    let base = words[0].node.parentElement;
+    while (!words.every(slot => base.contains(slot.node))) base = base.parentElement;
+    if (base.tagName === 'RUBY') base = base.parentElement;
+    const gaps = [[]], tags = [];
+    for (const slot of slots) {
+      if (!base.contains(slot.node)) continue;
+      let child = slot.node;
+      while (child.parentNode !== base) child = child.parentNode;
+      if (child.nodeType === 3 || child.tagName === 'RUBY' || !child.textContent.trim()) { gaps[gaps.length - 1].push(slot); continue; }
+      if (tags[tags.length - 1]?.element !== child) { tags.push({element: child, slots: [], keep: child.matches(KEPT)}); gaps.push([]); }
+      tags[tags.length - 1].slots.push(slot);
+    }
+    const textOf = list => list.map(slot => slot.text).join('');
+    const pre = /^(?:pre|break)/u.test(getComputedStyle(base).whiteSpace);
+    const tidy = text => (pre ? text : text.replace(/\s+/gu, ' ')).trim();
+    const source = tidy(gaps.map((gap, index) => textOf(gap) + (tags[index] ? `<i${index + 1}>${textOf(tags[index].slots)}</i${index + 1}>` : '')).join(''));
+    return {slots, base, gaps, tags, source, plain: T.stripTags(source)};
+  }
+  /** Puts `elements` (siblings) into a new order without disturbing anything between them. */
+  function arrange(elements, order) {
+    if (elements.every((element, index) => element === order[index])) return;
+    const marks = elements.map(element => { const mark = document.createComment(''); element.before(mark); return mark; });
+    order.forEach((element, index) => marks[index].replaceWith(element));
+  }
+  function writeSlots(slots, text) {
+    const target = slots.reduce((best, slot) => (slot.text.trim().length > (best?.text.trim().length ?? -1) && slot.text ? slot : best), null) || slots[0];
+    for (const slot of slots) slot.node.nodeValue = slot.written = slot.original.slice(0, slot.start) + (slot === target ? text : '') + slot.original.slice(slot.end);
+    if (target) target.length = text.length;
+  }
+  function applySwap(layout, translated) {
+    const {slots, base, gaps, tags} = layout;
+    // The site may have redrawn this text while it was being translated; leave it alone then.
+    if (slots.some(slot => !slot.node.isConnected || slot.node.nodeValue !== slot.original) || tags.some(tag => tag.element.parentNode !== base)) return null;
+    let parsed = T.parseTagged(translated, tags.length);
+    const elements = tags.map(tag => tag.element);
+    const order = parsed?.tags.map(tag => elements[tag.id - 1]);
+    // An element that is only partly selected cannot move: its other half would move too.
+    const moved = order?.some((element, index) => element !== elements[index]);
+    if (moved && slots.some(slot => slot.start > 0 || slot.end < slot.original.length)) parsed = null;
+    const swap = {slots: gaps.concat(tags.map(tag => tag.slots)).flat(), elements, order: parsed ? order : elements, created: [], translated: T.stripTags(translated)};
+    const first = slots.find(slot => slot.text.trim()), last = slots.findLast(slot => slot.text.trim());
+    const lead = /^\s*/u.exec(first.text)[0], trail = /\s*$/u.exec(last.text)[0];
+    if (parsed) {
+      parsed.gaps[0] = lead + parsed.gaps[0].trimStart();
+      parsed.gaps[tags.length] = parsed.gaps[tags.length].trimEnd() + trail;
+      arrange(elements, order);
+      gaps.forEach((gap, index) => {
+        const text = parsed.gaps[index];
+        if (gap.length) { writeSlots(gap, text); return; }
+        if (!text) return;
+        const node = document.createTextNode(text);
+        if (order[index]) order[index].before(node); else order[index - 1].after(node);
+        swap.created.push(node);
+      });
+      for (const {id, text} of parsed.tags) {
+        const tag = tags[id - 1];
+        if (tag.keep) for (const slot of tag.slots) slot.written = slot.original;
+        else writeSlots(tag.slots, text.trim());
+      }
+    } else writeSlots(swap.slots, lead + swap.translated.trim() + trail);
+    return swap;
+  }
+  const swapAlive = swap => swap.slots.every(slot => slot.node.isConnected && slot.node.nodeValue === slot.written);
+  function restoreSwap(swap) {
+    for (const node of swap.created) node.remove();
+    // Move elements back only while they still stand in the order this swap gave them.
+    const parent = swap.elements[0]?.parentNode;
+    const untouched = parent && swap.order.every((element, index, all) => element.parentNode === parent &&
+      (!index || all[index - 1].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING));
+    if (untouched) arrange(swap.order, swap.elements);
+    for (const slot of swap.slots) if (slot.node.nodeValue === slot.written) slot.node.nodeValue = slot.original;
+  }
+  /** Translates one group and replaces it. Resolves null when it needs no translation. */
+  async function swapGroup(slots, options) {
+    const layout = layoutGroup(slots);
+    const translated = await translate(layout.source, {...options, plain: layout.plain});
+    if (!translated || translated === layout.source || options.cancelled?.()) return null;
+    return applySwap(layout, translated);
   }
 
   // ---------- whole page and web novels ----------
@@ -237,20 +354,27 @@
   async function translateBlock(element) {
     const entry = page.blocks.get(element);
     if (!entry || !page.active || entry.state === 'busy') return;
+    if (entry.swaps?.length && entry.swaps.every(swapAlive)) return;
     const source = T.elementText(element);
     if (entry.state === 'done' && entry.source === source) return;
     entry.state = 'busy'; entry.source = source; page.pending++;
     throttledPill();
     try {
-      const translated = await translate(source);
-      if (!page.active || !page.blocks.has(element)) return;
-      if (translated && translated !== source) renderBlock(element, translated);
+      if (page.mode === 'replace') {
+        const cancelled = () => page.blocks.get(element) !== entry || page.mode !== 'replace';
+        const swaps = await Promise.all(textGroups(element).map(slots => swapGroup(slots, {cancelled})));
+        if (page.blocks.get(element) !== entry) return;
+        entry.swaps = swaps.filter(Boolean);
+      } else {
+        const translated = await translate(source);
+        if (page.blocks.get(element) !== entry || page.mode === 'replace') return;
+        if (translated && translated !== source) renderBlock(element, translated);
+      }
       entry.state = 'done'; page.done++;
     } catch (_error) {
-      entry.state = 'failed'; page.failed++;
+      if (page.blocks.get(element) === entry) { entry.state = 'failed'; page.failed++; }
     } finally {
-      page.pending--;
-      throttledPill();
+      if (page.blocks.get(element) === entry) { page.pending--; throttledPill(); }
     }
   }
   function updatePagePill() {
@@ -278,8 +402,13 @@
     for (const [element, entry] of page.blocks) if (entry.state === 'failed') { entry.state = 'waiting'; translateBlock(element); }
   }
   function setPageMode(mode) {
+    const previous = page.mode;
     page.mode = mode === 'replace' ? 'replace' : 'bilingual';
-    document.documentElement.classList.toggle('vlr-replace', page.mode === 'replace');
+    if (previous !== page.mode && page.blocks.size) {
+      // Start again from the original text; finished translations come from the cache.
+      clearPage();
+      scanPage();
+    }
     chrome.storage.local.set({readerPageMode: page.mode}).catch(() => {});
     updatePagePill();
   }
@@ -292,7 +421,7 @@
   async function startPage(mode) {
     await ready;
     if (page.active) { if (mode) setPageMode(mode); return; }
-    page.active = true; page.done = 0; page.failed = 0;
+    page.active = true; page.done = 0; page.failed = 0; page.pending = 0;
     setPageMode(mode || settings.pageMode);
     document.documentElement.classList.add('vlr-on');
     page.observer = new IntersectionObserver(entries => {
@@ -306,14 +435,22 @@
     page.mutations.observe(document.body, {childList: true, subtree: true});
     scanPage();
   }
+  function clearPage() {
+    for (const [element, entry] of page.blocks) {
+      page.observer?.unobserve(element);
+      element.removeAttribute('data-vlr-block');
+      entry.swaps?.forEach(restoreSwap);
+    }
+    page.blocks.clear();
+    page.done = 0; page.failed = 0; page.pending = 0;
+    document.querySelectorAll('.vlr-tr').forEach(node => node.remove());
+  }
   function stopPage(user = false) {
     if (!page.active) return;
     page.active = false;
     page.observer?.disconnect(); page.mutations?.disconnect(); clearTimeout(page.scanTimer);
-    for (const element of page.blocks.keys()) element.removeAttribute('data-vlr-block');
-    page.blocks.clear();
-    document.querySelectorAll('.vlr-tr').forEach(node => node.remove());
-    document.documentElement.classList.remove('vlr-on', 'vlr-replace');
+    clearPage();
+    document.documentElement.classList.remove('vlr-on');
     hidePill('page');
     if (user && settings.autoSites[host]) saveAutoSite(false);
   }
@@ -360,18 +497,67 @@
     if (below + 160 < innerHeight) bubble.style.top = below + 'px';
     else bubble.style.bottom = Math.max(12, innerHeight - (rect?.top ?? innerHeight) + 8) + 'px';
     try {
-      const translated = await translate(text, {priority: true});
+      const translated = await translate(text, {priority: true, local: true});
       if (!bubble?.isConnected) return;
       body.textContent = translated || t('已經是目標語言。');
     } catch (_error) {
       body.textContent = t('翻譯失敗，請再試一次。');
     }
   }
+  const swaps = new Set();
+  function swapAt(x, y) {
+    for (const swap of swaps) {
+      if (!swapAlive(swap)) { swaps.delete(swap); continue; }
+      for (const slot of swap.slots) {
+        if (!slot.length) continue;
+        const range = document.createRange();
+        range.setStart(slot.node, slot.start);
+        range.setEnd(slot.node, slot.start + slot.length);
+        if ([...range.getClientRects()].some(rect => x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom)) return swap;
+      }
+    }
+    return null;
+  }
+  function undoSwap(swap) { restoreSwap(swap); swaps.delete(swap); }
+  async function replaceSelection(groups) {
+    getSelection().removeAllRanges();
+    showPill('selection', () => [message(t('翻譯中…'))]);
+    const results = await Promise.allSettled(groups.map(slots => swapGroup(slots, {priority: true, local: true})));
+    const done = results.map(result => result.value).filter(Boolean);
+    done.forEach(swap => swaps.add(swap));
+    if (!done.length) {
+      const failed = results.some(result => result.status === 'rejected');
+      showPill('selection', () => [message(failed ? t('翻譯失敗，請再試一次。') : t('已經是目標語言。'))]);
+      return;
+    }
+    showPill('selection', () => {
+      const copy = button(t('複製譯文'), async () => {
+        await navigator.clipboard.writeText(done.map(swap => swap.translated).join('\n')).catch(() => {});
+        copy.textContent = t('已複製');
+      });
+      const restore = button(t('還原原文'), () => { done.forEach(undoSwap); hidePill('selection'); });
+      const failed = results.some(result => result.status === 'rejected') ? [message(t('翻譯失敗，請再試一次。'))] : [];
+      return [...failed, restore, copy];
+    });
+  }
+  document.addEventListener('click', event => {
+    if (!swaps.size || event.button !== 0 || event.composedPath().includes(ui?.host) || getSelection()?.toString()) return;
+    if (event.target.closest?.('a,button,[role="button"]')) return;
+    const swap = swapAt(event.clientX, event.clientY);
+    if (!swap) return;
+    event.preventDefault(); event.stopPropagation();
+    undoSwap(swap);
+    if (!swaps.size) hidePill('selection');
+  }, true);
   function translateSelection(text) {
+    const range = selectedText() && getSelection().getRangeAt(0);
+    const groups = range ? textGroups(range.commonAncestorContainer, range) : [];
     const value = text || selectedText();
     if (!value) return false;
     removeSelectionUi();
-    showTranslation(value, selectionRect());
+    // Without a live selection there is nothing to replace, so show the floating card.
+    if (groups.length) replaceSelection(groups);
+    else showTranslation(value, selectionRect());
     return true;
   }
   document.addEventListener('mouseup', event => {
@@ -388,7 +574,7 @@
       fab.style.left = Math.min(innerWidth - 36, rect.right + 4) + 'px';
       fab.style.top = Math.max(4, rect.bottom + 4 > innerHeight - 32 ? rect.top - 32 : rect.bottom + 4) + 'px';
       fab.addEventListener('mousedown', event2 => event2.preventDefault());
-      fab.addEventListener('click', () => { const value = text; removeSelectionUi(); showTranslation(value, rect); });
+      fab.addEventListener('click', () => translateSelection(text));
       uiRoot().shadow.append(fab);
     }, 10);
   }, true);
@@ -414,7 +600,10 @@
     '.CaptionBox', '.closed-caption-container', // Hulu
     '.vjs-text-track-cue', '.jw-text-track-cue', '.plyr__caption', '.shaka-text-container', '.dplayer-subtitle', '.art-subtitle', '.xgplayer-subtitle', '.prism-cc', '.mejs__captions-text', '.flowplayer .fp-captions'
   ];
-  const subs = {timer: 0, last: '', shown: '', overlay: null, hideStyle: null, hiddenTracks: new Set()};
+  const SUBTITLE_QUERY = SUBTITLE_SELECTORS.join(',');
+  const SUBTITLE_HIDDEN_CLASS = 'vlr-original-caption-hidden';
+  const supportsReaderSubtitles = !/(^|\.)youtube(?:-nocookie)?\.com$/u.test(host);
+  const subs = {timer: 0, last: '', shown: '', request: 0, overlay: null, hiddenNodes: new Set(), hiddenTracks: new Set()};
   const isVisible = element => {
     const rect = element.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight;
@@ -429,10 +618,14 @@
     return best;
   }
   function currentSubtitle() {
+    // Scan the document once, then preserve the player-selector precedence on the
+    // small set of matching caption elements.
+    const candidates = [...document.querySelectorAll(SUBTITLE_QUERY)].filter(node => !node.closest('[data-vlr]') && isVisible(node));
     for (const selector of SUBTITLE_SELECTORS) {
-      const nodes = [...document.querySelectorAll(selector)].filter(node => !node.closest('[data-vlr]') && isVisible(node));
+      if (!candidates.length) break;
+      const nodes = candidates.filter(node => node.matches(selector));
       const text = nodes.map(node => T.elementText(node)).filter(Boolean).join('\n').trim();
-      if (text) return {text, element: nodes[0], selector};
+      if (text) return {text, element: nodes[0], nodes};
     }
     for (const video of document.querySelectorAll('video')) {
       for (const track of video.textTracks || []) {
@@ -445,14 +638,14 @@
   }
   function subtitleOverlay() {
     const parent = document.fullscreenElement || document.webkitFullscreenElement || document.documentElement;
-    if (subs.overlay?.isConnected && subs.overlay.parentNode === parent) return subs.overlay;
-    subs.overlay?.remove();
-    const overlay = document.createElement('div');
-    overlay.setAttribute('data-vlr', '');
-    overlay.className = 'vlr-subtitle';
-    overlay.setAttribute('aria-live', 'polite');
-    parent.append(overlay);
-    subs.overlay = overlay;
+    const overlay = subs.overlay || document.createElement('div');
+    if (!subs.overlay) {
+      overlay.setAttribute('data-vlr', '');
+      overlay.className = 'vlr-subtitle';
+      overlay.setAttribute('aria-live', 'polite');
+      subs.overlay = overlay;
+    }
+    if (overlay.parentNode !== parent) parent.append(overlay);
     return overlay;
   }
   function placeSubtitle(found) {
@@ -471,51 +664,70 @@
     overlay.style.bottom = Math.max(8, bottom) + 'px';
   }
   function setOriginalHidden(found) {
-    const replace = settings.subtitles.enabled && settings.subtitles.mode === 'replace';
-    if (replace && !subs.hideStyle) {
-      subs.hideStyle = document.createElement('style');
-      subs.hideStyle.setAttribute('data-vlr', '');
-      subs.hideStyle.textContent = SUBTITLE_SELECTORS.map(selector => `${selector}`).join(',') + '{visibility:hidden!important}';
-      document.documentElement.append(subs.hideStyle);
-    } else if (!replace && subs.hideStyle) { subs.hideStyle.remove(); subs.hideStyle = null; }
-    if (replace && found?.track?.mode === 'showing') { found.track.mode = 'hidden'; subs.hiddenTracks.add(found.track); }
-    if (!replace) { for (const track of subs.hiddenTracks) if (track.mode === 'hidden') track.mode = 'showing'; subs.hiddenTracks.clear(); }
+    const replace = Boolean(found) && settings.subtitles.mode === 'replace';
+    const nodes = replace ? found.nodes || [] : [];
+    const track = replace ? found.track : null;
+    for (const node of subs.hiddenNodes) {
+      if (nodes.includes(node)) continue;
+      node.classList.remove(SUBTITLE_HIDDEN_CLASS);
+      subs.hiddenNodes.delete(node);
+    }
+    for (const node of nodes) {
+      if (subs.hiddenNodes.has(node)) continue;
+      node.classList.add(SUBTITLE_HIDDEN_CLASS);
+      subs.hiddenNodes.add(node);
+    }
+    for (const hidden of subs.hiddenTracks) {
+      if (hidden === track) continue;
+      if (hidden.mode === 'hidden') hidden.mode = 'showing';
+      subs.hiddenTracks.delete(hidden);
+    }
+    if (track?.mode === 'showing') { track.mode = 'hidden'; subs.hiddenTracks.add(track); }
+  }
+  function showSubtitle(found) {
+    placeSubtitle(found);
+    const fullscreen = document.fullscreenElement || document.webkitFullscreenElement;
+    const canOverlay = fullscreen?.tagName !== 'VIDEO';
+    subs.overlay.hidden = !canOverlay;
+    setOriginalHidden(canOverlay ? found : null);
   }
   async function tickSubtitles() {
-    if (!settings.subtitles.enabled || document.hidden) return;
+    if (!supportsReaderSubtitles || !settings.subtitles.enabled || document.hidden) return;
     const found = currentSubtitle();
-    setOriginalHidden(found);
     const text = found?.text || '';
-    if (text === subs.last) { if (text && subs.shown) placeSubtitle(found); return; }
+    if (text === subs.last) { if (text && subs.shown) showSubtitle(found); return; }
+    const requestId = ++subs.request;
     subs.last = text;
     // Never leave the previous line's translation under a new line while it loads.
     subs.shown = '';
     if (subs.overlay) subs.overlay.hidden = true;
+    setOriginalHidden(null);
     if (!text) return;
     try {
       const translated = await translate(text, {priority: true});
-      if (subs.last !== text) return;
+      if (!translated || requestId !== subs.request) return;
+      const latest = currentSubtitle();
+      if (latest?.text !== text) { subs.last = ''; return; }
       const overlay = subtitleOverlay();
-      overlay.replaceChildren();
-      if (settings.subtitles.mode === 'replace' && !translated) overlay.textContent = text;
-      else {
-        const line = document.createElement('span');
-        line.className = 'vlr-subtitle-line';
-        line.textContent = translated || text;
-        overlay.append(line);
-      }
-      overlay.hidden = !translated && settings.subtitles.mode !== 'replace';
+      const line = document.createElement('span');
+      line.className = 'vlr-subtitle-line';
+      line.textContent = translated;
+      overlay.replaceChildren(line);
       subs.shown = text;
-      placeSubtitle(found);
+      showSubtitle(latest);
     } catch (_error) { /* the next cue will try again */ }
   }
   function applySubtitleSettings() {
     // YouTube has VocaLume's own caption mode; leave it alone here.
-    const enabled = settings.subtitles.enabled && !/(^|\.)youtube\.com$/u.test(host);
     clearInterval(subs.timer);
-    if (enabled) subs.timer = setInterval(tickSubtitles, 250);
-    else { subs.overlay?.remove(); subs.overlay = null; subs.last = ''; }
+    subs.request++;
+    subs.last = ''; subs.shown = '';
+    subs.overlay?.remove(); subs.overlay = null;
     setOriginalHidden(null);
+    if (supportsReaderSubtitles && settings.subtitles.enabled) {
+      tickSubtitles();
+      subs.timer = setInterval(tickSubtitles, 250);
+    }
   }
 
   // ---------- manga and other text in images: on-screen OCR ----------
@@ -707,12 +919,13 @@
   // ---------- commands from the popup, context menu and shortcuts ----------
   chrome.runtime.onMessage.addListener((payload, _sender, reply) => {
     switch (payload?.type) {
-      case 'reader-page':
-        if (payload.action === 'restore' || (payload.action === 'toggle' && page.active)) stopPage(true);
-        else if (payload.action === 'mode') setPageMode(payload.mode);
-        else startPage(payload.mode);
-        reply?.({ok: true, active: page.active, mode: page.mode});
-        return;
+      case 'reader-page': {
+        const respond = () => { if (top) reply?.({ok: true, active: page.active, mode: page.mode}); };
+        if (payload.action === 'restore' || (payload.action === 'toggle' && page.active)) { stopPage(true); respond(); return; }
+        if (payload.action === 'mode') { setPageMode(payload.mode); respond(); return; }
+        startPage(payload.mode).then(respond, () => { if (top) reply?.({ok: false}); });
+        return top;
+      }
       case 'reader-selection':
         if (!translateSelection(payload.text) && payload.text === undefined && top && !getSelection()?.toString()) reply?.({ok: false});
         else reply?.({ok: true});
@@ -735,8 +948,9 @@
     for (const name of SETTING_KEYS) if (changes[name]) values[name] = changes[name].newValue;
     const targetChanged = changes.languageSettings && changes.languageSettings.newValue?.readTarget !== changes.languageSettings.oldValue?.readTarget;
     applySettings(values);
-    if (changes.readerSubtitles) applySubtitleSettings();
-    if ((targetChanged || changes.readerGlossary) && page.active) { memo.clear(); stopPage(); startPage(); }
+    if (changes.readerGlossary) memo.clear();
+    if (changes.readerSubtitles || targetChanged || changes.readerGlossary) applySubtitleSettings();
+    if ((targetChanged || changes.readerGlossary) && page.active) { stopPage(); startPage(); }
   });
   ready.then(() => {
     applySubtitleSettings();

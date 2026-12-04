@@ -21,14 +21,14 @@ const STT_LOCALES: Record<Language, string> = {
 export interface VoiceReplyResult {
   original: string
   translation: string
-  audio: number[]
+  audio: Float32Array
   sampleRate: number
   /** Set when the text translated but no voice could be made for it. */
   voiceError?: string
 }
 
 export interface VoiceReplyDeps {
-  sttEngineId: () => string
+  sttEngineId: (from: Language) => string
   createSTT: (id: string) => Promise<STTEngine>
   translate: (text: string, from: Language, to: Language) => Promise<string>
   synthesize: (text: string, language: Language) => Promise<TTSResult>
@@ -50,40 +50,53 @@ export function createVoiceReply(deps: VoiceReplyDeps) {
   }
 
   const recognizer = async (from: Language): Promise<STTEngine> => {
-    const id = deps.sttEngineId()
-    if (engine?.id !== id) {
-      await release()
-      const stt = await deps.createSTT(id)
-      await stt.initialize()
-      engine = { id, stt }
+    const id = deps.sttEngineId(from)
+    const configure = (stt: STTEngine & { setLocale?: (locale: string) => void }): void => {
+      stt.setLanguage?.(from)
+      stt.setLocale?.(STT_LOCALES[from])
     }
-    const stt = engine.stt as STTEngine & { setLocale?: (locale: string) => void }
-    stt.setLanguage?.(from)
-    stt.setLocale?.(STT_LOCALES[from])
+    if (engine?.id === id) {
+      configure(engine.stt)
+      return engine.stt
+    }
+    await release()
+    const stt = await deps.createSTT(id)
+    try {
+      configure(stt)
+      await stt.initialize()
+    } catch (err) {
+      await stt.dispose().catch(disposeError => log.warn('Reply recognizer dispose failed:', disposeError))
+      throw err
+    }
+    engine = { id, stt }
     return stt
   }
 
   const reply = async (audio: unknown, from: unknown, to: unknown): Promise<VoiceReplyResult> => {
     if (!isLanguage(from) || !isLanguage(to) || from === to) throw new Error('Choose two different languages.')
-    if (!Array.isArray(audio) || audio.length > VOICE_REPLY_SAMPLE_RATE * VOICE_REPLY_MAX_SECONDS ||
-        !audio.every(sample => typeof sample === 'number' && Number.isFinite(sample))) throw new Error('Invalid recording')
+    if (!(audio instanceof Float32Array) || audio.length > VOICE_REPLY_SAMPLE_RATE * VOICE_REPLY_MAX_SECONDS) {
+      throw new Error('Invalid recording')
+    }
     if (audio.length < VOICE_REPLY_SAMPLE_RATE * MIN_SECONDS) throw new Error('No speech was heard.')
     if (busy) throw new Error('A voice reply is already being prepared.')
     busy = true
     clearTimeout(idleTimer)
     try {
+      for (const sample of audio) {
+        if (!Number.isFinite(sample)) throw new Error('Invalid recording')
+      }
       const stt = await recognizer(from)
-      const heard = await stt.processAudio(new Float32Array(audio), VOICE_REPLY_SAMPLE_RATE)
+      const heard = await stt.processAudio(audio, VOICE_REPLY_SAMPLE_RATE)
       const original = heard?.text.trim()
       if (!original) throw new Error('No speech was heard.')
       const translation = (await deps.translate(original, from, to)).trim()
       if (!translation) throw new Error('Could not translate. Please try again.')
       try {
         const voice = await deps.synthesize(translation, to)
-        return { original, translation, audio: Array.from(voice.audio), sampleRate: voice.sampleRate }
+        return { original, translation, audio: voice.audio, sampleRate: voice.sampleRate }
       } catch (err) {
         log.warn('Voice reply synthesis failed:', err)
-        return { original, translation, audio: [], sampleRate: 0, voiceError: 'No voice is available for this language.' }
+        return { original, translation, audio: new Float32Array(), sampleRate: 0, voiceError: 'No voice is available for this language.' }
       }
     } finally {
       busy = false

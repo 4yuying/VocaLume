@@ -192,3 +192,21 @@ it('deduplicates consecutive successful captions while preserving clear and retr
     await rm(profile.path, { recursive: true, force: true })
   }
 })
+
+it('wraps only the latest queued caption before writing the file', async () => {
+  profile.path = await mkdtemp(join(tmpdir(), 'vocalume-obs-test-'))
+  const { path } = await configureObsCaptions('translation')
+  const segment = vi.spyOn(Intl.Segmenter.prototype, 'segment')
+  try {
+    const latest = '最新字幕'.repeat(13)
+    publishObsCaption({ sourceText: '', translatedText: '短暫譯文'.repeat(13) })
+    publishObsCaption({ sourceText: '', translatedText: latest })
+    await vi.waitFor(async () => expect((await readFile(path, 'utf8')).replaceAll('\n', '')).toBe(latest))
+    expect(segment).not.toHaveBeenCalledWith('短暫譯文'.repeat(13))
+    expect(segment.mock.calls.filter(([text]) => text === latest)).toHaveLength(1)
+  } finally {
+    segment.mockRestore()
+    await configureObsCaptions('off')
+    await rm(profile.path, { recursive: true, force: true })
+  }
+})

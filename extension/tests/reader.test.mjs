@@ -23,6 +23,17 @@ test('detects the language of a block from its script and the page language', ()
   assert.equal(T.detectLanguage('12:30 · 2026'), '');
 });
 
+test('reads links and emphasis back from a translation, in translated order', () => {
+  const plain = value => JSON.parse(JSON.stringify(value));
+  assert.deepEqual(plain(T.parseTagged('根據<i2>一項新研究</i2>，<i1>大堡礁</i1>很大。', 2)),
+    {gaps: ['根據', '，', '很大。'], tags: [{id: 2, text: '一項新研究'}, {id: 1, text: '大堡礁'}]});
+  assert.deepEqual(plain(T.parseTagged('沒有標記', 0)), {gaps: ['沒有標記'], tags: []});
+  for (const broken of ['<i1>少了一個</i1>', '<i1>a<i2>b</i2></i1>', '<i1>a</i1><i1>b</i1>', '<i1>a</i2><i2>b</i1>', '<i1>a</i1><i2>b', '<i1>a</i1><i3>b</i3>']) {
+    assert.equal(T.parseTagged(broken, 2), null, broken);
+  }
+  assert.equal(T.stripTags('去<i1>這裡</i1>看<i2>'), '去這裡看');
+});
+
 test('skips text already in the reading language and text with nothing to translate', () => {
   assert.equal(T.directionFor('今日はいい天気', 'zh'), 'ja-zh');
   assert.equal(T.directionFor('今天天氣很好', 'zh'), '');
@@ -153,7 +164,7 @@ test('background routes reader translations through VocaLume\'s translator with 
   installReaderTools({chrome: api, translate: async (...args) => { calls.push(args); return '譯文'; }});
   const reply = await call(api, {type: 'reader-translate', text: '原文', direction: 'ja-zh', priority: true, glossary: [{source: 'A', target: 'B'}, {bad: 1}]}, {id: 'self', tab: {id: 1}});
   assert.deepEqual(reply, {ok: true, text: '譯文'});
-  assert.deepEqual(calls, [['原文', 'ja-zh', [{source: 'A', target: 'B'}], true]]);
+  assert.deepEqual(calls, [['原文', 'ja-zh', [{source: 'A', target: 'B'}], true, false]]);
   assert.equal(await call(api, {type: 'reader-translate', text: 'x'}, {id: 'someone-else'}), undefined, 'other extensions are ignored');
   const failed = await (async () => {
     const other = fakeChrome();
@@ -268,4 +279,213 @@ test('a bubble keeps its own colour and textured backgrounds are left alone', ()
   const noisy = bubbleImage();
   for (let i = 0; i < noisy.data.length; i += 4) noisy.data[i] = noisy.data[i + 1] = noisy.data[i + 2] = (i * 2654435761 >>> 24);
   assert.equal(T.findBubble(noisy, {x: 90, y: 70, w: 40, h: 100}, 14), null);
+});
+
+async function readerContent({host = 'watch.example', mode = 'replace', fetchTranslation} = {}) {
+  const queries = [];
+  const captions = [];
+  const videos = [];
+  const makeNode = (tagName = 'DIV', selector = '') => {
+    const classes = new Set();
+    return {
+      tagName, nodeType: 1, childNodes: [], parentNode: null, hidden: false, style: {},
+      classList: {add: name => classes.add(name), remove: name => classes.delete(name), contains: name => classes.has(name)},
+      closest: () => null,
+      hasAttribute: () => false,
+      matches: query => selector === query,
+      getBoundingClientRect: () => ({left: 10, width: 300, top: 500, bottom: 540, height: 40}),
+      setAttribute() {},
+      replaceChildren(...children) { this.childNodes = children; },
+      append(child) { child.remove(); this.childNodes.push(child); child.parentNode = this; },
+      remove() { if (this.parentNode) this.parentNode.childNodes.splice(this.parentNode.childNodes.indexOf(this), 1); this.parentNode = null; }
+    };
+  };
+  const document = {
+    documentElement: makeNode('HTML'),
+    createElement: makeNode,
+    addEventListener() {},
+    querySelector: () => null,
+    querySelectorAll(query) {
+      queries.push(query);
+      return query === 'video' ? videos : captions.filter(caption => query.split(',').some(selector => caption.matches(selector)));
+    }
+  };
+  const window = {addEventListener() {}};
+  window.top = window;
+  let timer, change;
+  const calls = [];
+  const chrome = {
+    storage: {
+      local: {get: async () => ({readerSubtitles: {enabled: true, mode}})},
+      onChanged: {addListener: fn => { change = fn; }}
+    },
+    runtime: {
+      id: 'reader',
+      onMessage: {addListener() {}},
+      async sendMessage(request) {
+        calls.push(request);
+        return fetchTranslation?.(request) ?? {ok: true, text: '大家好'};
+      }
+    }
+  };
+  const context = vm.createContext({
+    VocaLumeReaderText: T, VocaLumeReaderI18n: {t: key => key},
+    document, window, location: {hostname: host}, chrome, innerWidth: 800, innerHeight: 600,
+    setInterval: fn => { timer = fn; return 1; }, clearInterval: () => { timer = undefined; },
+    addEventListener() {}
+  });
+  vm.runInContext(readFileSync(new URL('reader/content.js', root), 'utf8'), context);
+  await new Promise(resolve => setImmediate(resolve));
+  return {
+    api: context.__vocalumeReaderInternals, queries, calls, document, makeNode, videos,
+    caption(text, selector = '.player-timedtext-text-container') {
+      const node = makeNode('DIV', selector);
+      node.childNodes.push({nodeType: 3, nodeValue: text});
+      captions.push(node);
+      return node;
+    },
+    tick: () => timer?.(),
+    change: changes => change(changes, 'local'),
+    overlay: parent => (parent || document.documentElement).childNodes.find(node => node.className === 'vlr-subtitle')
+  };
+}
+
+test('reader subtitles scan once and preserve player-specific selector precedence', async () => {
+  const reader = await readerContent();
+  reader.caption('より低い枠', '.vjs-text-track-cue');
+  reader.caption('第一行');
+  reader.caption('第二行');
+  reader.queries.length = 0;
+  assert.equal(reader.api.currentSubtitle().text, '第一行\n第二行');
+  assert.equal(reader.queries.length, 1);
+});
+
+test('subtitle replacement keeps the original visible until translation succeeds, including on failure', async () => {
+  let finish;
+  const reader = await readerContent({fetchTranslation: () => new Promise(resolve => { finish = resolve; })});
+  const original = reader.caption('こんばんは');
+  const hidden = () => original.classList.contains('vlr-original-caption-hidden');
+  const pending = reader.tick();
+  assert.equal(hidden(), false);
+  finish({ok: true, text: '晚安'});
+  await pending;
+  assert.equal(hidden(), true);
+  assert.equal(reader.overlay().childNodes[0].textContent, '晚安');
+  original.childNodes[0].nodeValue = 'おやすみなさい';
+  const next = reader.tick();
+  assert.equal(hidden(), false);
+  assert.equal(reader.overlay().hidden, true);
+  finish({ok: false, error: 'unavailable'});
+  await next;
+  assert.equal(hidden(), false);
+});
+
+test('subtitle replacement restores text tracks and keeps the overlay across player fullscreen changes', async () => {
+  const reader = await readerContent();
+  const video = reader.makeNode('VIDEO');
+  const track = {mode: 'showing', activeCues: [{text: 'こんばんは'}]};
+  video.textTracks = [track];
+  reader.videos.push(video);
+  await reader.tick();
+  assert.equal(track.mode, 'hidden');
+  const overlay = reader.overlay();
+  const container = reader.makeNode();
+  reader.document.fullscreenElement = container;
+  await reader.tick();
+  assert.equal(reader.overlay(container), overlay);
+  assert.equal(overlay.childNodes[0].textContent, '大家好');
+  reader.document.fullscreenElement = video;
+  await reader.tick();
+  assert.equal(overlay.hidden, true);
+  assert.equal(track.mode, 'showing');
+  reader.change({readerSubtitles: {newValue: {enabled: false, mode: 'replace'}}});
+  assert.equal(reader.overlay(video), undefined);
+});
+
+test('changing the reading language refreshes the current subtitle and ignores a late reply', async () => {
+  const finish = new Map();
+  const reader = await readerContent({fetchTranslation: ({direction}) => new Promise(resolve => finish.set(direction, resolve))});
+  reader.caption('こんばんは');
+  const old = reader.tick();
+  reader.change({languageSettings: {oldValue: {readTarget: 'zh'}, newValue: {readTarget: 'en'}}});
+  finish.get('ja-en')({ok: true, text: 'Good evening'});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(reader.overlay().childNodes[0].textContent, 'Good evening');
+  finish.get('ja-zh')({ok: true, text: '晚安'});
+  await old;
+  assert.equal(reader.overlay().childNodes[0].textContent, 'Good evening');
+});
+
+test('streaming subtitle settings leave YouTube and privacy-enhanced YouTube alone', async () => {
+  for (const host of ['www.youtube.com', 'www.youtube-nocookie.com']) {
+    const reader = await readerContent({host});
+    const original = reader.caption('こんばんは');
+    assert.equal(await reader.tick(), undefined);
+    assert.equal(reader.queries.length, 0);
+    assert.equal(reader.calls.length, 0);
+    assert.equal(original.classList.contains('vlr-original-caption-hidden'), false);
+  }
+});
+
+test('a Japanese selection translated in chunks keeps word boundaries in English', async () => {
+  const reader = await readerContent({fetchTranslation: () => ({ok: true, text: 'test phrase'})});
+  reader.change({languageSettings: {newValue: {readTarget: 'en'}}});
+  assert.equal(await reader.api.translate('こんにちは。'.repeat(300)), 'test phrase test phrase');
+});
+
+async function pdfReader(fetchTranslation) {
+  const nodes = new Map(), frames = [];
+  const element = () => ({
+    firstChild: {}, style: {}, textContent: '', classList: {add() {}, remove() {}},
+    addEventListener(name, fn) { this[name] = fn; },
+    append() {}
+  });
+  const querySelector = selector => {
+    if (!nodes.has(selector)) nodes.set(selector, element());
+    return nodes.get(selector);
+  };
+  const context = vm.createContext({
+    VocaLumeReaderText: T, VocaLumeReaderI18n: {t: (key, vars) => key.replace(/\{(\w+)\}/g, (_, name) => vars[name]), ready: Promise.resolve(), locale: () => 'zh-TW'},
+    document: {querySelector, querySelectorAll: () => [], body: {dataset: {}}, documentElement: {}},
+    chrome: {runtime: {sendMessage: fetchTranslation}, storage: {local: {get: async () => ({}), set: async () => {}}}},
+    requestAnimationFrame: fn => frames.push(fn), addEventListener() {}, Option: function () {},
+    URL, URLSearchParams, location: {search: ''}
+  });
+  const file = new URL('reader/pdf-reader.mjs', root);
+  vm.runInContext(readFileSync(file, 'utf8').replaceAll('import.meta.url', JSON.stringify(file.href)), context);
+  await new Promise(resolve => setImmediate(resolve));
+  const state = vm.runInContext('state', context);
+  const translateBlock = vm.runInContext('translateBlock', context);
+  return {state, translateBlock, target: querySelector('#target'), status: querySelector('#status'), frames, element};
+}
+
+test('switching the PDF language discards stale work and late translations', async () => {
+  const requests = [];
+  const reader = await pdfReader(({direction, text}) => new Promise(resolve => requests.push({direction, text, resolve})));
+  const block = {text: 'こんにちは。'.repeat(300), elements: [reader.element()]};
+  Object.assign(reader.state, {pdf: {}, pages: [{blocks: [block]}], total: 1});
+  const old = reader.translateBlock(block);
+  reader.target.value = 'en';
+  reader.target.change();
+  assert.deepEqual(requests.map(request => request.direction), ['ja-zh', 'ja-en']);
+  requests[1].resolve({ok: true, text: 'Good evening'});
+  await new Promise(resolve => setImmediate(resolve));
+  requests[2].resolve({ok: true, text: 'Good night'});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(block.elements[0].textContent, 'Good evening Good night');
+  requests[0].resolve({ok: true, text: '晚安'});
+  await old;
+  assert.deepEqual(requests.map(request => request.direction), ['ja-zh', 'ja-en', 'ja-en']);
+  assert.equal(block.elements[0].textContent, 'Good evening Good night');
+  assert.equal(reader.state.done, 1);
+});
+
+test('PDF progress batches completed blocks into one status update', async () => {
+  const reader = await pdfReader(async () => ({ok: true, text: '晚安'}));
+  const blocks = Array.from({length: 20}, () => ({text: 'こんばんは', elements: [reader.element()]}));
+  reader.state.total = blocks.length;
+  await Promise.all(blocks.map(reader.translateBlock));
+  assert.equal(reader.frames.length, 1);
+  reader.frames.shift()();
+  assert.equal(reader.status.textContent, '已翻譯 20 段');
 });

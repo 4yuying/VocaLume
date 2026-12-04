@@ -24,6 +24,7 @@ const MAC_VOICES: Partial<Record<Language, string[]>> = {
 }
 
 type Run = (file: string, args: string[]) => Promise<string>
+type MacVoice = { name: string; locale: string }
 
 const run: Run = (file, args) => new Promise((resolve, reject) => {
   execFile(file, args, { timeout: SYNTHESIS_TIMEOUT_MS, windowsHide: true }, (error, stdout) => {
@@ -39,7 +40,7 @@ const run: Run = (file, args) => new Promise((resolve, reject) => {
 export class SystemVoiceTTSEngine implements TTSEngine {
   readonly id = 'system-voice'
   readonly name = 'System voice'
-  private macVoices: Map<string, string> | null = null
+  private macVoices: Promise<MacVoice[]> | null = null
 
   constructor(private readonly exec: Run = run, private readonly platform = process.platform) {}
 
@@ -60,7 +61,7 @@ export class SystemVoiceTTSEngine implements TTSEngine {
     try {
       if (this.platform === 'darwin') {
         const voice = await this.macVoice(language)
-        await this.exec('/usr/bin/say', [...(voice ? ['-v', voice] : []), '-o', file,
+        await this.exec('/usr/bin/say', ['-v', voice, '-o', file,
           '--file-format=WAVE', `--data-format=LEF32@${MAC_SAMPLE_RATE}`, '--', spoken])
       } else {
         // -EncodedCommand (UTF-16LE Base64) keeps quotes and CJK text intact; Windows PowerShell
@@ -76,25 +77,28 @@ export class SystemVoiceTTSEngine implements TTSEngine {
     }
   }
 
-  /** Pick an installed voice for the language, or none to use the system default. */
-  private async macVoice(language: Language): Promise<string | undefined> {
-    if (!this.macVoices) {
-      this.macVoices = new Map()
-      try {
-        for (const line of (await this.exec('/usr/bin/say', ['-v', '?'])).split('\n')) {
-          const match = /^(.+?)\s{2,}([a-z]{2,3})_[A-Za-z]+\s+#/.exec(line)
-          if (match && !this.macVoices.has(`${match[2]}:${match[1].trim()}`)) this.macVoices.set(`${match[2]}:${match[1].trim()}`, match[1].trim())
-        }
-      } catch (err) {
-        log.warn('Could not list macOS voices:', err)
-      }
+  /** Prefer the requested region before falling back to another region for the language. */
+  private async macVoice(language: Language): Promise<string> {
+    this.macVoices ??= this.exec('/usr/bin/say', ['-v', '?']).then(list => {
+      return list.split('\n').flatMap(line => {
+        const match = /^(.+?)\s+([a-z]{2,3}_[A-Za-z]+)\s+#/.exec(line)
+        return match ? [{ name: match[1].trim(), locale: match[2].replace('_', '-') }] : []
+      })
+    }).catch(err => {
+      this.macVoices = null
+      throw err
+    })
+    const voices = await this.macVoices
+    const locale = LANGUAGE_TAGS[language]
+    const preferredNames = MAC_VOICES[language] ?? []
+    const exact = voices.filter(voice => voice.locale === locale)
+    const sameLanguage = voices.filter(voice => voice.locale.startsWith(`${language}-`))
+    for (const match of [exact, sameLanguage]) {
+      const preferred = preferredNames.find(name => match.some(voice => voice.name === name))
+      const voice = preferred ?? match[0]?.name
+      if (voice) return voice
     }
-    const prefix = LANGUAGE_TAGS[language].slice(0, 2)
-    for (const name of MAC_VOICES[language] ?? []) {
-      if (this.macVoices.has(`${prefix}:${name}`)) return name
-    }
-    for (const [key, name] of this.macVoices) if (key.startsWith(`${prefix}:`)) return name
-    return undefined
+    throw new Error(`No installed system voice for ${locale}`)
   }
 
   async dispose(): Promise<void> {
@@ -108,9 +112,11 @@ export function windowsScript(file: string, text: string, tag: string): string {
   return [
     'Add-Type -AssemblyName System.Speech',
     '$s = New-Object System.Speech.Synthesis.SpeechSynthesizer',
-    `$v = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name -eq ${quote(tag)} } | Select-Object -First 1`,
-    `if (-not $v) { $v = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.TwoLetterISOLanguageName -eq ${quote(tag.slice(0, 2))} } | Select-Object -First 1 }`,
-    'if ($v) { $s.SelectVoice($v.VoiceInfo.Name) }',
+    '$voices = $s.GetInstalledVoices() | Where-Object { $_.Enabled }',
+    `$v = $voices | Where-Object { $_.VoiceInfo.Culture.Name -eq ${quote(tag)} } | Select-Object -First 1`,
+    `if (-not $v) { $v = $voices | Where-Object { $_.VoiceInfo.Culture.TwoLetterISOLanguageName -eq ${quote(tag.slice(0, 2))} } | Select-Object -First 1 }`,
+    `if (-not $v) { throw ${quote(`No installed system voice for ${tag}`)} }`,
+    '$s.SelectVoice($v.VoiceInfo.Name)',
     `$s.SetOutputToWaveFile(${quote(file)})`,
     `$s.Speak(${quote(text)})`,
     '$s.Dispose()'

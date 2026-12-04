@@ -42,7 +42,8 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
     await translator?.dispose()
   }
 
-  return async (input: unknown, from: unknown, to: unknown): Promise<string> => {
+  return async (input: unknown, from: unknown, to: unknown, requestSignal?: AbortSignal): Promise<string> => {
+    requestSignal?.throwIfAborted()
     if (typeof input !== 'string' || !input.trim() || input.length > MAX_INPUT_LENGTH) throw new Error('Invalid text length')
     if (!isLanguage(from) || !isLanguage(to) || from === to) throw new Error('Invalid translation languages')
     if (translating) throw new Error('A text translation is already running')
@@ -62,7 +63,8 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
     try {
       const work = liveWork(ctx)
       const inferChunk = (chunk: string): Promise<string | null> => {
-        return work.run('background', async signal => {
+        return work.run('background', async workSignal => {
+          const signal = requestSignal ? AbortSignal.any([workSignal, requestSignal]) : workSignal
           const pipeline = ctx.pipeline
           const liveTranslator = pipeline?.active ? pipeline.getTranslatorForBackgroundText() : null
           if (pipeline?.active && !liveTranslator) {
@@ -83,15 +85,17 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
           const result = await translateWrittenDraft(chunk, (text, draftSignal) =>
             translator.translate(text, from, to, { previousSegments: [], glossary, writingStyle: 'general', signal: draftSignal ?? signal }), signal)
           return result.text
-        })
+        }, requestSignal)
       }
 
       const translateChunk = async (chunk: string): Promise<string> => {
         while (true) {
           try {
             const result = await inferChunk(chunk)
+            requestSignal?.throwIfAborted()
             if (result !== null) return result
           } catch (error) {
+            requestSignal?.throwIfAborted()
             if (!(error instanceof LiveWorkPreempted) || remainingRetries === 0) throw error
             remainingRetries--
             continue // Rejoin at background priority so the waiting caption runs first.
