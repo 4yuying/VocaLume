@@ -1,8 +1,8 @@
 # Game vocabulary / 遊戲詞彙
 
-VocaLume 4.5.0 includes 244 curated Japanese / Taiwan Traditional Chinese pairs, used in both directions. This expanded catalogue covers selected games, livestreams and common greetings.
+The catalogue holds 246 curated Japanese / Taiwan Traditional Chinese pairs, used in both directions. It covers selected games, livestreams and common greetings.
 
-The spoken Japanese title ヴァロラント is an additional alias of VALORANT / 特戰英豪. Common full greetings use exact-message shortcuts only; they are not inserted as glossary hints in longer sentences, which can cause small models to omit adjacent clauses.
+Spoken Japanese aliases translate one way, to the canonical name: ヴァロラント (VALORANT / 特戰英豪), ポケカ (寶可夢卡), マイクラ (Minecraft), モンハン (魔物獵人), エペ (Apex 英雄), スプラ (斯普拉遁), エンドラ (終界龍) and 音ゲー (音樂遊戲). Chinese input still translates back to the canonical Japanese title. Katakana boundaries keep スプラ out of スプラッシュ and 音ゲー out of 音ゲーマー. エペ also counts as Apex context. Common full greetings use exact-message shortcuts only; they are not inserted as glossary hints in longer sentences, which can cause small models to omit adjacent clauses.
 
 Standalone unambiguous names have an exact whole-input fast path. Questions, negation, sentences and punctuation remain on the normal translation path. For sentences, only matching terms are offered, longest first, capped at eight. Explicit desktop context terminology wins over overlapping built-in hints. The browser's exact-name fast path uses this catalogue directly.
 
@@ -17,6 +17,10 @@ New naming references: [Pokémon Scarlet/Violet Japanese](https://www.pokemon.co
 
 Matching order and evolution compounds are built once at module load. Hints remain capped at eight, do not add a second model, and preserve personal glossary overrides. Everyday words such as 天井, 高評価 and 設置 require their domain context. Welcome phrases do not imply helping unless the source explicitly says so.
 
+Live captions are short and rarely name 配信 or a channel, so livestream terms with no everyday sense (歌枠, スーパーチャット, メンバー限定, ROM専) apply without a stream word. 高評価, 同時視聴, 初見です and 待機所 keep their context requirement: このプランは同時視聴できる台数 is about devices, and このボス初見です about a first attempt.
+
+Taiwan naming references for this addition: [斯普拉遁 3 Chinese edition](https://gnn.gamer.com.tw/detail.php?sn=236172), [YouTube 超級留言](https://support.google.com/youtube/answer/7288782?hl=zh-Hant).
+
 | Domain | Japanese / canonical title | Traditional Chinese | Exact-input fast path |
 | --- | --- | --- | --- |
 | title | VALORANT | 特戰英豪 | yes |
@@ -25,7 +29,9 @@ Matching order and evolution compounds are built once at module load. Hints rema
 | title | PUBG | 絕地求生 | yes |
 | title | マインクラフト | Minecraft | yes |
 | title | モンスターハンター | 魔物獵人 | yes |
+| title | スプラトゥーン | 斯普拉遁 | yes |
 | pokemon | ポケモン | 寶可夢 | yes |
+| pokemon | ポケモンカード | 寶可夢卡 | yes |
 | pokemon | ピカチュウ | 皮卡丘 | yes |
 | pokemon | イーブイ | 伊布 | yes |
 | pokemon | リザードン | 噴火龍 | yes |
@@ -230,12 +236,12 @@ Matching order and evolution compounds are built once at module load. Hints rema
 | game | 無課金 | 不課金 | context required |
 | game | 課金 | 課金 | context required |
 | stream | 初見です | 第一次來看直播 | context required |
-| stream | ROM専 | 潛水觀眾 | context required |
+| stream | ROM専 | 潛水觀眾 | yes |
 | stream | コメント欄 | 留言區 | context required |
 | stream | チャット欄 | 聊天室 | context required |
 | stream | 同時視聴 | 同步觀看 | context required |
 | stream | 参加型 | 觀眾參加型 | context required |
-| stream | 歌枠 | 歌回 | context required |
+| stream | 歌枠 | 歌回 | yes |
 | stream | 耐久配信 | 耐久直播 | context required |
 | stream | 雑談配信 | 雜談直播 | context required |
 | stream | 朝活 | 早晨直播 | context required |
@@ -243,8 +249,8 @@ Matching order and evolution compounds are built once at module load. Hints rema
 | stream | 待機所 | 直播等待室 | context required |
 | stream | 配信アーカイブ | 直播存檔 | context required |
 | stream | 切り抜き動画 | 精華剪輯影片 | context required |
-| stream | メンバー限定 | 會員限定 | context required |
-| stream | スーパーチャット | 超級留言 | context required |
+| stream | メンバー限定 | 會員限定 | yes |
+| stream | スーパーチャット | 超級留言 | yes |
 | stream | メンバーシップ | 頻道會員 | context required |
 | stream | チャンネル登録 | 訂閱頻道 | context required |
 | stream | 高評価 | 按讚 | context required |

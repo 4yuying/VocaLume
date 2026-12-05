@@ -78,12 +78,16 @@ const gameTerms=[
  ['バフ','增益效果'],['デバフ','減益效果'],['状態異常','異常狀態'],['ドロップ率','掉落率'],
  ['リセマラ','刷首抽'],['天井','保底'],['ガチャ','抽卡'],['無課金','不課金'],['課金','課金']
 ];
+// A third value marks a term with no everyday sense, so it needs no stream
+// word in the same input. Live captions are short: 明日は歌枠をやります names
+// neither 配信 nor a channel.
+const STANDALONE=true;
 const streamTerms=[
- ['初見です','第一次來看直播'],['ROM専','潛水觀眾'],['コメント欄','留言區'],['チャット欄','聊天室'],
- ['同時視聴','同步觀看'],['参加型','觀眾參加型'],['歌枠','歌回'],['耐久配信','耐久直播'],
+ ['初見です','第一次來看直播'],['ROM専','潛水觀眾',STANDALONE],['コメント欄','留言區'],['チャット欄','聊天室'],
+ ['同時視聴','同步觀看'],['参加型','觀眾參加型'],['歌枠','歌回',STANDALONE],['耐久配信','耐久直播'],
  ['雑談配信','雜談直播'],['朝活','早晨直播'],['配信枠','直播場次'],['待機所','直播等待室'],
- ['配信アーカイブ','直播存檔'],['切り抜き動画','精華剪輯影片'],['メンバー限定','會員限定'],
- ['スーパーチャット','超級留言'],['メンバーシップ','頻道會員'],['チャンネル登録','訂閱頻道'],
+ ['配信アーカイブ','直播存檔'],['切り抜き動画','精華剪輯影片'],['メンバー限定','會員限定',STANDALONE],
+ ['スーパーチャット','超級留言',STANDALONE],['メンバーシップ','頻道會員'],['チャンネル登録','訂閱頻道'],
  ['高評価','按讚'],['音量バランス','音量平衡'],['音ズレ','影音不同步'],['マイクミュート','麥克風靜音'],
  ['回線落ち','網路斷線'],['配信遅延','直播延遲'],['ネタバレ禁止','禁止劇透'],
  ['指示コメント','指揮型留言'],['推し活','應援活動'],['推し変','換推'],['箱推し','全團推'],['最推し','最喜歡的推']
@@ -91,7 +95,7 @@ const streamTerms=[
 const phrases=[['来てくれてありがとうございます','謝謝您的到來'],['来てくれてありがとう','謝謝你來'],
  ['無理しないでね','別勉強自己喔'],['お大事にしてください','請好好保重身體']];
 export const entries=Object.freeze([
- ...[['VALORANT','特戰英豪'],['Apex Legends','Apex 英雄'],['Counter-Strike 2','絕對武力 2'],['PUBG','絕地求生'],['マインクラフト','Minecraft'],['モンスターハンター','魔物獵人']].map(([ja,zh])=>({ja,zh,domain:'title',standalone:true})),
+ ...[['VALORANT','特戰英豪'],['Apex Legends','Apex 英雄'],['Counter-Strike 2','絕對武力 2'],['PUBG','絕地求生'],['マインクラフト','Minecraft'],['モンスターハンター','魔物獵人'],['スプラトゥーン','斯普拉遁']].map(([ja,zh])=>({ja,zh,domain:'title',standalone:true})),
  ...pokemonNames.map(([ja,zh])=>({ja,zh,domain:'pokemon',standalone:true})),
  ...pokemonTerms.map(([ja,zh])=>({ja,zh,domain:'pokemon',standalone:false})),
  ...shooterTerms.map(([ja,zh])=>({ja,zh,domain:'shooter',standalone:false})),
@@ -99,7 +103,7 @@ export const entries=Object.freeze([
  ...apexTerms.map(([ja,zh])=>({ja,zh,domain:'apex',standalone:false})),
  ...minecraftTerms.map(([ja,zh])=>({ja,zh,domain:'minecraft',standalone:false})),
  ...gameTerms.map(([ja,zh])=>({ja,zh,domain:'game',standalone:false})),
- ...streamTerms.map(([ja,zh])=>({ja,zh,domain:'stream',standalone:false})),
+ ...streamTerms.map(([ja,zh,standalone=false])=>({ja,zh,domain:'stream',standalone})),
  ...phrases.map(([ja,zh])=>({ja,zh,domain:'phrase',standalone:true}))
 ].map(Object.freeze));
 
@@ -122,10 +126,10 @@ function domains(text){
  const s=normalize(text),result=new Set();
  if(/ポケモン|ポケットモンスター|寶可夢|神奇寶貝|pokemon|pokémon/iu.test(s)||pokemonNames.some(([ja,zh])=>termSpans(s,ja).length||termSpans(s,zh).length))result.add('pokemon');
  if(/\bVALORANT\b|ヴァロラント|特戰英豪/iu.test(s))result.add('valorant');
- if(/\bAPEX\b|エーペックス|Apex英雄|Apex 英雄/iu.test(s))result.add('apex');
+ if(/\bAPEX\b|エーペックス|(?<![\p{Script=Katakana}ー])エペ(?![\p{Script=Katakana}ー])|Apex英雄|Apex 英雄/iu.test(s))result.add('apex');
  if(/\bMinecraft\b|マインクラフト|マイクラ|麥塊/iu.test(s))result.add('minecraft');
  if(result.has('valorant')||result.has('apex')||/\b(?:FPS|CS2|PUBG|ADS)\b|Counter-Strike\s*2|絕對武力\s*2|絕地求生|カウンターストライク|槍戰|枪战|銃撃|ヘッドショット|リロード|リコイル|腰撃ち|爆頭|換彈|壓槍/iu.test(s))result.add('shooter');
- if(result.size||/ゲーム|遊戲|游戏|モンスターハンター|モンハン|魔物獵人|原神|\bRPG\b/iu.test(s))result.add('game');
+ if(result.size||/ゲーム|遊戲|游戏|モンスターハンター|モンハン|魔物獵人|スプラトゥーン|(?<![\p{Script=Katakana}ー])スプラ(?![\p{Script=Katakana}ー])|斯普拉遁|原神|\bRPG\b/iu.test(s))result.add('game');
  if(/配信|直播|リスナー|切り抜き|推し|台主|主播|スパチャ|メンバーシップ|チャンネル|VTuber/iu.test(s))result.add('stream');
  return result;
 }
@@ -134,10 +138,16 @@ function domains(text){
 // every evolution phrase for every caption or chat message.
 const evolution=entries.filter(e=>e.domain==='pokemon'&&(e.standalone||e.zh.endsWith('伊布')))
  .map(e=>({ja:e.ja+'に進化',zh:'進化成'+e.zh,domain:'pokemon',standalone:false}));
-// Spoken Japanese uses this reading rather than the Latin brand spelling.
-// Keep the canonical reverse translation VALORANT and the catalogue count stable.
+// Spoken Japanese uses these readings and abbreviations rather than the
+// canonical spelling. Chinese input still translates back to the canonical name
+// (特戰英豪 → VALORANT), so the aliases stay out of the catalogue.
 const japaneseAliases=[{ja:'ヴァロラント',zh:'特戰英豪',domain:'title',standalone:true},
- {ja:'ポケカ',zh:'寶可夢卡',domain:'pokemon',standalone:true}];
+ {ja:'ポケカ',zh:'寶可夢卡',domain:'pokemon',standalone:true},
+ ...[['マイクラ','Minecraft'],['モンハン','魔物獵人'],['エペ','Apex 英雄'],['スプラ','斯普拉遁']]
+  .map(([ja,zh])=>({ja,zh,domain:'title',standalone:true})),
+ // エンドラ and 音ゲー have no everyday sense outside games.
+ {ja:'エンドラ',zh:'終界龍',domain:'minecraft',standalone:true},
+ {ja:'音ゲー',zh:'音樂遊戲',domain:'game',standalone:true}];
 const sourceEntries={ja:[...entries,...japaneseAliases],zh:entries};
 const ordered=Object.fromEntries(['ja','zh'].map(key=>[key,[...sourceEntries[key],...evolution].sort((a,b)=>b[key].length-a[key].length)]));
 

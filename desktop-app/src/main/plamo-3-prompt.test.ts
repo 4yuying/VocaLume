@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildPlamo3Prompt, nearDuplicateCaption, plamoHistory } from './plamo-3-prompt'
+import { buildPlamo3Prompt, nearDuplicateCaption, plamoHistory, plamoTraditionalCaptionTerms } from './plamo-3-prompt'
 
 describe('PLaMo 3 caption history', () => {
   it('orders history before the glossary and the current input, as the model card does', async () => {
@@ -66,6 +66,22 @@ describe('PLaMo 3 translation prompt', () => {
     expect(prompt).toContain('<|plamo:index|>スパチャ<|plamo:item|>슈퍼 채팅')
     expect(prompt).not.toContain('슈퍼챗')
     expect(prompt).not.toContain('配信')
+  })
+
+  it('gives Traditional Chinese captions the viewer slang PLaMo 3 misread', () => {
+    const captions: Array<[string, { source: string; target: string }]> = [
+      ['このあとメン限で続きを話します', { source: 'メン限', target: '會員限定' }],
+      ['赤スパありがとうございます', { source: '赤スパ', target: '紅色超級留言' }],
+      ['同接が1万人を超えました', { source: '同接', target: '同時線上人數' }],
+      ['誕生日に凸待ちをやる予定です', { source: '凸待ち', target: '凸待' }],
+      ['てぇてぇなあこの二人', { source: 'てぇてぇ', target: '好尊' }]
+    ]
+
+    const selected = captions.map(([caption]) => plamoTraditionalCaptionTerms(caption, 'ja', 'zh'))
+    const korean = plamoTraditionalCaptionTerms('赤スパありがとうございます', 'ja', 'ko')
+
+    captions.forEach(([, term], index) => expect(selected[index]).toContainEqual(term))
+    expect(korean).toEqual([])
   })
 
   it('distinguishes restarting a stream from reselecting an OCR region', async () => {
