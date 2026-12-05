@@ -4,8 +4,9 @@ This file records user-facing changes. Public preview builds use `beta-vX.Y.Z` t
 
 ## 4.6.8 - Unreleased
 
-Live translation only.
+Live translation, plus bundled speech engine.
 
+- The Windows x64 and Linux x64 installers now include Haas-ja, like the Apple Silicon one.
 - Faster Japanese live captions with better breaks (macOS, Haas-ja and on-device translation): word times end each caption at a sentence, topic or clause break, each pass hears the end of the previous caption again, and translation starts once the break is decided. [Measurements and limits](docs/retests/2026-12-04-guided-captions.md).
 - A drawn-out filler such as 「嗯ー」 no longer gets a Chinese translation rejected.
 - More livestream slang and spoken game titles in on-device captions ([measurements](docs/retests/2026-12-05-livestream-terms.md)).

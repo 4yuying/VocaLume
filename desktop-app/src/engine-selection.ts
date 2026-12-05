@@ -20,6 +20,11 @@ export function normalizeMacSttEngine(engine: SttEngineType, available: MacEngin
   return engine
 }
 
+/** Platforms with a speech.cpp runtime for Haas-ja. There is no Intel Mac build. */
+export function supportsHaas(platform: string, arch: string): boolean {
+  return arch === 'arm64' ? platform === 'darwin' : arch === 'x64' && (platform === 'win32' || platform === 'linux')
+}
+
 /** Route explicit speech languages to compatible local recognition engines. */
 export function resolveSpeechEngine(
   language: string,

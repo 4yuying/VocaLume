@@ -94,6 +94,12 @@ mac:
     NSMicrophoneUsageDescription: "VocaLume needs microphone access for real-time speech recognition and translation."
     NSAudioCaptureUsageDescription: "VocaLume needs system audio access when you choose to translate computer audio."
 win:
+  extraResources:
+    - &bundledHaas
+      from: 'resources/haas-ja-${arch}/'
+      to: 'haas-ja/'
+      filter:
+        - '**/*'
   target:
     - target: nsis
       arch:
@@ -137,6 +143,7 @@ linux:
   # Retain the existing Linux extra-resource set.
   extraResources:
     - *appleBridgeResources
+    - *bundledHaas
   files:
     - *compiledApp
     - *appManifest

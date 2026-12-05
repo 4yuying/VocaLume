@@ -1,5 +1,5 @@
 import { availableParallelism, totalmem } from 'node:os'
-import { resolveMacSpeechEngine, resolveSpeechEngine, resolveWindowsJapaneseFallback } from '../../engine-selection'
+import { resolveMacSpeechEngine, resolveSpeechEngine, supportsHaas, resolveWindowsJapaneseFallback } from '../../engine-selection'
 import { isHaasAvailable } from '../../engines/stt/HaasJaEngine'
 import { isSenseVoiceModelInstalled } from '../../engines/stt/SenseVoiceSherpaEngine'
 import type { SttEngineType } from '../../engine-selection'
@@ -130,13 +130,12 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig) {
       }
       if (config.sttEngineId && !mdm.lockedSttEngine) {
         const appleSilicon = process.platform === 'darwin' && process.arch === 'arm64'
-        const supportsHaas = appleSilicon || (process.platform === 'win32' && process.arch === 'x64')
         config.sttEngineId = macEngines ? resolveMacSpeechEngine(store.get('sourceLanguage'), config.sttEngineId as SttEngineType, macEngines) : resolveSpeechEngine(
-          store.get('sourceLanguage'), config.sttEngineId as SttEngineType, supportsHaas,
+          store.get('sourceLanguage'), config.sttEngineId as SttEngineType, supportsHaas(process.platform, process.arch),
           appleSilicon ? 'mlx-whisper' : 'whisper-local'
         )
         if (config.sttEngineId.startsWith('haas-ja-') && !(await isHaasAvailable())) {
-          config.sttEngineId = process.platform === 'win32' ? resolveWindowsJapaneseFallback({
+          config.sttEngineId = process.platform !== 'darwin' ? resolveWindowsJapaneseFallback({
             logicalCpus: availableParallelism(),
             totalMemoryBytes: totalmem(),
             senseVoiceInstalled: isSenseVoiceModelInstalled()

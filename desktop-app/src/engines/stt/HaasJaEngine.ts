@@ -7,6 +7,7 @@ import type { SpeechEvidence, STTEngine, STTResult, TimedWord } from '../types'
 import { isImplausibleTranscript, isUnspokenOutro } from './transcript-guard'
 import { lowerInferencePriority, macInferenceThreads, windowsInferenceThreads } from '../inference-resources'
 import { createLogger } from '../../main/logger'
+import { supportsHaas } from '../../engine-selection'
 const log = createLogger('haas-ja')
 const LITTLE_ENDIAN = endianness() === 'LE'
 
@@ -18,6 +19,12 @@ export function haasPaths() {
     if (existsSync(binary) && existsSync(model)) return { directory, binary, model }
   }
   const windows=process.platform==='win32'
+  if (supportsHaas(process.platform, process.arch) && process.platform !== 'darwin' && process.resourcesPath) {
+    const directory = join(process.resourcesPath, 'haas-ja')
+    const binary = join(directory, windows ? 'speech.exe' : 'speech')
+    const model = join(directory, 'haas-q8.gguf')
+    if (existsSync(binary) && existsSync(model)) return { directory, binary, model }
+  }
   const root=windows ? process.env.LOCALAPPDATA || join(homedir(),'AppData','Local') : join(homedir(),'Library','Application Support')
   const directory=join(root,'VocaLume','haas-ja')
   return {directory,binary:join(directory,windows?'speech.exe':'speech'),model:join(directory,'haas-q8.gguf')}
@@ -86,10 +93,12 @@ export class HaasJaEngine implements STTEngine {
     })
     if(generation!==this.generation)throw new Error('Haas-ja initialization cancelled')
     const windows=process.platform==='win32'
-    const args=['serve',model,'--host','127.0.0.1','--port','0','--device',this.device || (windows?'auto':'gpu')]
+    const args=['serve',model,'--host','127.0.0.1','--port','0','--device',this.device || (process.platform === 'darwin' ? 'gpu' : 'auto')]
     if(windows)args.push('--threads',String(windowsInferenceThreads().whisper))
     else if (process.platform === 'darwin') args.push('--threads', String(macInferenceThreads().speech))
-    const child=spawn(binary,args,{windowsHide:true})
+    // The Linux runtime keeps libspeech beside the executable.
+    const env = process.platform === 'linux' ? { ...process.env, LD_LIBRARY_PATH: directory } : process.env
+    const child=spawn(binary,args,{windowsHide:true,env})
     this.process=child
     child.once('spawn',()=>{if(windows&&child.pid)lowerInferencePriority(child.pid)})
     try {

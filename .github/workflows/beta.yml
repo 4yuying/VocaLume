@@ -123,6 +123,9 @@ jobs:
       - name: Stage bundled Haas-ja for Apple Silicon
         if: matrix.artifact == 'macOS-Apple-Silicon'
         run: bash scripts/stage-haas-mac.sh
+      - name: Stage bundled Haas-ja for Windows and Linux
+        if: matrix.artifact == 'Windows' || matrix.artifact == 'Linux'
+        run: node scripts/stage-haas.mjs
       - run: npm run build
       - name: Build unsigned beta package
         env:
@@ -142,6 +145,8 @@ jobs:
           if ($proc.ExitCode -ne 0) { throw "Installer failed ($($proc.ExitCode))" }
           $exe = Join-Path $install 'VocaLume.exe'
           if (!(Test-Path $exe)) { throw 'Installed VocaLume.exe not found' }
+          node scripts/verify-bundled-haas.mjs (Join-Path $install 'resources/haas-ja')
+          if ($LASTEXITCODE -ne 0) { throw 'Bundled Haas-ja did not transcribe' }
           $version = (Get-Item $exe).VersionInfo.ProductVersion
           if ($version -notmatch '^4\.6\.8(?:\.0)?$') { throw "Unexpected installed version: $version" }
           Start-Process -FilePath $exe -ArgumentList "--user-data-dir=$env:RUNNER_TEMP\VocaLume-test-profile"
@@ -157,6 +162,13 @@ jobs:
           $window.Refresh()
           if ($window.HasExited -or !$window.Responding) { throw 'App exited or stopped responding after launch' }
           Write-Host "Verified version $version, responding app window: $($window.MainWindowTitle)"
+      - name: Verify Haas-ja inside the AppImage
+        if: runner.os == 'Linux'
+        run: |
+          image=$(realpath dist/*.AppImage)
+          scratch=$(mktemp -d)
+          (cd "$scratch" && "$image" --appimage-extract 'resources/haas-ja/*' > /dev/null)
+          node scripts/verify-bundled-haas.mjs "$scratch/squashfs-root/resources/haas-ja"
       - name: Verify Mac package contents
         if: runner.os == 'macOS'
         env:
