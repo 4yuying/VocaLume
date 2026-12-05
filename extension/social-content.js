@@ -141,6 +141,9 @@
   // Editors with a draft request in flight. Twitch can re-render its chat-input area while a
   // draft is translating; the row installed in its place must show the same request.
   const draftsInFlight = new WeakSet();
+  // Edits per editor. A row installed after a remount must count edits the pending request checks.
+  const draftRevisions = new WeakMap();
+  const draftRevision = box => draftRevisions.get(box) || 0;
   let activeComposer;
   let activeControls;
   let composerLayoutObserver;
@@ -613,10 +616,10 @@
     preview.readOnly = true;
     preview.hidden = true;
     setUi(preview, '翻譯草稿', 'aria-label');
-    let draftRevision = 0, appliedDraft, appliedDirection;
+    let appliedDraft, appliedDirection;
     const alreadyTranslated = source => source === appliedDraft && direction('type') === appliedDirection;
     controls.noteDraftEdit = () => {
-      draftRevision++;
+      draftRevisions.set(box, draftRevision(box) + 1);
       if (button.disabled) return;
       appliedDraft = undefined;
       preview.hidden = true;
@@ -630,7 +633,7 @@
       if (composing.has(box)) { setUi(status, '請先完成輸入法選字。'); return; }
       const source = editableText(box);
       const currentEpoch = epoch;
-      const requestedRevision = draftRevision;
+      const requestedRevision = draftRevision(box);
       if (!source) { setUi(status, '請先輸入留言。'); return; }
       if (alreadyTranslated(source)) return;
       if (draftsInFlight.has(box)) return;
@@ -649,7 +652,7 @@
         clearTimeout(slowTimer); clearTimeout(deadline);
         if (!enabled || currentEpoch !== epoch || !box.isConnected) return;
         const view = current();
-        if (draftRevision !== requestedRevision || editableText(box) !== source) {
+        if (draftRevision(box) !== requestedRevision || editableText(box) !== source) {
           end(view, '原文已修改，請重新翻譯');
           return;
         }

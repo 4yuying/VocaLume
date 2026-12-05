@@ -490,3 +490,16 @@ test('Twitch: a draft request that never answers ends with a visible timeout and
  t.requests.find(r=>r.message.type==='make-draft').reply({ok:true,text:{draft:'다음에는 언제 방송하나요?'}});await settle();
  assert.equal(t.box.value,'下次什麼時候開台？');
 });
+
+test('Twitch: after a remount, retyping the same text still counts as a change to the pending draft',async()=>{
+ const t=setup('www.twitch.tv',null,null,false,false,{typeSource:'zh',typeTarget:'ko'});await settle();
+ await reply(t);
+ void t.controls[0].children[0].onclick(click);
+ const draft=t.requests.find(r=>r.message.type==='make-draft');
+ t.controls[0].remove();t.scan();
+ // The user clears the box and types the same sentence again while the old request runs.
+ t.edit('');t.edit('下次什麼時候開台？');
+ draft.reply({ok:true,text:{draft:'다음에는 언제 방송하나요?'}});await settle();
+ assert.equal(t.box.value,'下次什麼時候開台？');
+ assert.equal(replyStatus(t),'原文已修改，請重新翻譯');
+});
