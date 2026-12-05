@@ -2,11 +2,11 @@
 
 This file records user-facing changes. Public preview builds use `beta-vX.Y.Z` tags; stable builds use `vX.Y.Z` tags.
 
-## 4.6.8 - Unreleased
+## 4.7.0 - Unreleased
 
-- **Faster, more accurate live Japanese captions (macOS).** With Haas-ja speech recognition and on-device translation, the recognizer hears the end of the previous caption again and uses its word times to decide where each caption ends: at a sentence, topic or clause break instead of after a fixed silence or length. Translation starts as soon as the end is decided. Captions are shorter and appear more often. This covers the desktop app and the browser extension in desktop mode; Windows, cloud translators and the extension's browser mode behave as before. [Measurements and limits](docs/retests/2026-12-04-guided-captions.md). Drawn-out fillers such as 「嗯ー」 no longer get a Chinese translation rejected.
+- Fix livestream links on Linux, which downloaded the macOS build of yt-dlp and could not unpack it.
+- Fix streaming terms in voice replies recognized with 臺: 開臺 is now translated as 配信開始, like 開台.
 - **Livestream links.** Choose 直播網址 as the desktop app's sound source, paste a YouTube, Twitch, Kick or TwitCasting livestream link and press Start; captions come straight from the stream, so the page does not need to play. The first use asks you to download yt-dlp (about 54 MB on macOS, 24 MB on Windows) from its official GitHub release, checked against the published SHA-256, and the same button updates it later. A short disconnection rejoins at the live position, and speech during the gap is not captioned. Streams that need a sign-in are not supported, and captions are not synchronized with a player you watch separately.
-- Translate more livestream slang and spoken game titles in on-device captions, including the extension's desktop mode: メン限 (會員限定), 赤スパ (紅色超級留言), 同接, 凸待ち and てぇてぇ, and マイクラ, モンハン, エペ, スプラ, エンドラ and 音ゲー under their Taiwan names. 歌枠, スーパーチャット, メンバー限定 and ROM専 now apply in short captions that name no stream. On 60 test sentences 12 translations improved, none got worse, and speed is unchanged ([measurements](docs/retests/2026-12-05-livestream-terms.md)).
 - Drop more invented Japanese video sign-offs and subtitle credits from Haas-ja and MLX Whisper captions when little speech was detected.
 - Keep live caption previews for very quiet speakers: silence trimming now follows the loudness of the audio instead of a fixed level.
 - Suggest wrong Japanese spellings of glossary terms from recent caption transcripts; nothing is added until confirmed.
@@ -16,11 +16,20 @@ This file records user-facing changes. Public preview builds use `beta-vX.Y.Z` t
 - Credit the bundled components in `extension/reader/vendor/NOTICE.md`: the OCR pipeline from Sakutto (MIT), PaddleOCR models and dictionary (Apache-2.0), onnxruntime-web (MIT) and pdf.js (Apache-2.0).
 - Fit manga translations inside their speech bubbles: paint the bubble's own colour over the original lettering and set the translation in the largest area inside it. Bubbles on screentone or open backgrounds keep the box overlay.
 - Translate Japanese chat slang and streaming terms reliably: ｗｗｗ, 草, 乙 and 赤スパ get fixed Chinese instead of literal readings, and streaming words such as 配信 keep their meaning inside ordinary sentences.
-- In the extension's browser mode, spoken captions translated by Google keep livestream terms and spoken game titles too: 赤スパ, メン限, 歌枠, 推し, ROM専, エペ and エンドラ no longer come back as 紅溫泉, 男性專用, 歌曲框架, 猜測, ROM 專家, 重劍 or 恩多拉. A bare 配信 still follows the sentence. Chat translations no longer move 謝謝 in front of a whole sentence.
 - Web pages, chat, video titles, X posts, subtitles and selected text are translated by PLaMo 3 on the device first, in both translation methods. Google answers only while VocaLume cannot, for example while the model first loads. The desktop app keeps PLaMo 3 loaded for 10 minutes after the last text, so a message after a pause no longer waits up to a minute for the model to reload, and desktop mode no longer fails page and chat text while it loads. PLaMo 3's 我的推, 剪報 and 神集數 now read 我推, 精華剪輯 and 神回.
 - In testing, built from source: a native iPhone app (Haas-ja speech recognition and PLaMo 3 Translate on the phone, [`iphone-app/`](iphone-app/README.md)) and a YouTube captions web app ([`youtube-pwa/`](youtube-pwa/README.md)).
 - The glossary now corrects Haas-ja speech recognition. Each term can list the wrong spellings seen in Japanese captions (常聽錯成), and they are replaced with the right name before translation.
 - Fixes: voice replies in Russian, Dutch, Polish, Arabic, Thai, Vietnamese and Indonesian no longer reuse the previous reply's recognition language; Windows voice output no longer breaks on translations that contain double quotes.
+
+## 4.6.8 - 2026-12-05
+
+Live translation, plus bundled speech engine.
+
+- The Windows x64 and Linux x64 installers now include Haas-ja, like the Apple Silicon one.
+- Faster Japanese live captions with better breaks (macOS, Haas-ja and on-device translation): word times end each caption at a sentence, topic or clause break, each pass hears the end of the previous caption again, and translation starts once the break is decided. [Measurements and limits](docs/retests/2026-12-04-guided-captions.md).
+- A drawn-out filler such as 「嗯ー」 no longer gets a Chinese translation rejected.
+- More livestream slang and spoken game titles in on-device captions ([measurements](docs/retests/2026-12-05-livestream-terms.md)).
+- Extension browser mode locks livestream terms and game titles before Google translation ([measurements](docs/retests/2026-12-05-browser-caption-terms.md)).
 
 ## 4.6.7 - 2026-11-08
 
