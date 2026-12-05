@@ -16,7 +16,8 @@
     "tabs",
     "tabCapture",
     "offscreen",
-    "contextMenus"
+    "contextMenus",
+    "scripting"
   ],
   "host_permissions": [
     "https://cdn-lfs-us-1.hf.co/*",
