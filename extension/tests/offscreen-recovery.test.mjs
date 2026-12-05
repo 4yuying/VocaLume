@@ -52,6 +52,21 @@ test('skipping a browser preview immediately drains the final behind it without 
  await h.call({type:'offscreen-stop'});
 });
 
+test('Korean browser recognition falls back to Whisper once when Zipformer is unavailable',async()=>{
+ const h=harness();
+ await h.call({type:'offscreen-start',session:'ko',streamId:'test',mode:'browser',sourceLanguage:'ko'});
+ const zipformer=h.workers.find(w=>w.url==='korean-zipformer-worker.js');
+ assert.ok(zipformer);
+ zipformer.onmessage({data:{type:'error',error:'model unavailable'}});
+ assert.equal(zipformer.terminated,true);
+ h.fire(250);
+ const whisper=h.workers.find(w=>w.url.startsWith('speech-worker.js'));
+ assert.ok(whisper);
+ assert.equal(whisper.posts[0].sourceLanguage,'ko');
+ assert.equal(h.workers.filter(w=>w.url==='korean-zipformer-worker.js').length,1);
+ await h.call({type:'offscreen-stop'});
+});
+
 test('two separated desktop deaths recover with backoff, a third stops, and manual Start resets the budget',async()=>{
  const h=harness();
  await h.call({type:'offscreen-start',session:'long',streamId:'test',recording:true,mode:'desktop'});

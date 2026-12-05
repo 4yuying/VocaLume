@@ -2,6 +2,8 @@
 
 The existing bundled Transformers.js / ONNX Runtime code is preserved in whisper-runtime.js. ONNX Runtime Web is Copyright Microsoft Corporation, licensed under MIT. Transformers.js is licensed under Apache-2.0. Embedded notices remain in the bundle.
 
+Korean browser speech recognition uses [sherpa_onnx_web 2.0.3](https://pub.dev/packages/sherpa_onnx_web/versions/2.0.3) (Apache-2.0). Its license is included in `extension/vendor/sherpa-onnx/`. The app verifies and downloads the [Korean Streaming Zipformer 174M weights](https://huggingface.co/kangkyu/icefall-asr-ko-streaming-zipformer-174m/tree/f0e73b1653c3ea75898c6d949dd71c690c9121da) (Apache-2.0) when needed.
+
 Design references (no third-party source copied for the new orchestration):
 - https://github.com/ufal/whisper_streaming — LocalAgreement inspired the consecutive hypothesis prefix comparison. This implementation compares Japanese characters, not word timestamps, and is not the upstream algorithm verbatim.
 - https://github.com/Superactive-AI/inbrowser-ai — dedicated inference worker and speech segmentation.
@@ -32,6 +34,18 @@ production recognition path. See the 3.8 test report for the rejected results.
 The Apple Silicon installer bundles [speech.cpp v0.10.1](https://github.com/nyosegawa/speech.cpp/releases/tag/v0.10.1) under the MIT License and Third Intelligence's [Haas-ja v1.0](https://huggingface.co/third-intelligence/Haas-ja-v1.0), in the [Q8_0 GGUF conversion](https://huggingface.co/sakasegawa/Haas-ja-v1.0-GGUF), under Apache-2.0. Both license texts are included in the app's Haas-ja resources.
 
 ## Optional Windows acoustic models
+
+Explicit Korean speech on Windows and Linux can download the Apache-2.0
+[Korean streaming Zipformer 174M](https://huggingface.co/kangkyu/icefall-asr-ko-streaming-zipformer-174m)
+from pinned revision `f0e73b1653c3ea75898c6d949dd71c690c9121da`. Only the chunk-32 int8
+encoder, decoder, joiner, and token table are downloaded. Every file is checked
+against the publisher's SHA-256 list before use; the model is not bundled in the
+application archive.
+
+Maintainers can exercise the exact native recognizer configuration on Windows
+or Linux with `npm run smoke:korean-zipformer -- /path/to/chunk32-model`. The
+smoke verifies all four pinned files, constructs the sherpa-onnx recognizer,
+and completes a decode without downloading or publishing anything.
 
 Speaker labels use the [3D-Speaker CAM++ checkpoint](https://www.modelscope.cn/models/iic/speech_campplus_sv_zh-cn_16k-common) (Apache-2.0) in [Sherpa ONNX's model format](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models). Laughter detection uses the [Xiaomi CED-Mini checkpoint](https://huggingface.co/mispeech/ced-mini) (Apache-2.0) from the [Sherpa ONNX int8 conversion](https://huggingface.co/k2-fsa/sherpa-onnx-ced-mini-audio-tagging-2024-04-19/tree/4da6df50dc47b25f91074b5ef7df4c1cc0dd7d4d), with class names from [Google AudioSet](https://research.google.com/audioset/). These assets are downloaded only when the corresponding setting is enabled. The app verifies the SHA-256 digest of each download.
 

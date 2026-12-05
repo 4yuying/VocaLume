@@ -1,0 +1,23 @@
+{
+  "repository": "kangkyu/icefall-asr-ko-streaming-zipformer-174m",
+  "revision": "f0e73b1653c3ea75898c6d949dd71c690c9121da",
+  "directory": "korean-zipformer-174m-chunk32",
+  "files": {
+    "encoder": {
+      "name": "encoder-epoch-99-avg-1-chunk-32-left-128.int8.onnx",
+      "sha256": "d07cbf5198c8c6d41108cc9c9e057b0a3591846867b6a4d2e283add3bbb84413"
+    },
+    "decoder": {
+      "name": "decoder-epoch-99-avg-1-chunk-32-left-128.int8.onnx",
+      "sha256": "f5dfa6c8609b29da86c739d4904889475c33b62e28e70c619952a0ee6c31416f"
+    },
+    "joiner": {
+      "name": "joiner-epoch-99-avg-1-chunk-32-left-128.int8.onnx",
+      "sha256": "64efd9aeb71fb2278c713b3d5eb5ec45edf6b2ccd8716d3709044f17723c13fd"
+    },
+    "tokens": {
+      "name": "tokens.txt",
+      "sha256": "435dfb9e0a2b6a79124f1a4d8f0f33a951b25384726e2e0d854f081533e6ec9d"
+    }
+  }
+}
