@@ -42,6 +42,7 @@ import { discoverPlugins, loadPluginEngine } from '../engines/plugin-loader'
 import { store } from './store'
 import {
   migrateLegacyAdaptiveRoutingQualityEngine,
+  migrateDraftTranslationEngine,
   migrateLegacyTranslationEngine,
   migrateUnsupportedStt,
   migrateUnsupportedTranslator,
@@ -431,6 +432,7 @@ app.whenReady().then(async () => {
   }
   if (store.get('translationEngine') === 'offline-hymt15') store.set('translationEngine', 'offline-plamo3')
   migrateLegacyTranslationEngine(migratableStore, log)
+  migrateDraftTranslationEngine(migratableStore, log)
   migrateUnsupportedStt(migratableStore, process.platform, process.arch)
   migrateUnsupportedTranslator(migratableStore, process.platform)
   migrateLegacyAdaptiveRoutingQualityEngine(migratableStore, log)

@@ -7,10 +7,9 @@ const mocks = vi.hoisted(() => ({ execFile: vi.fn(), download: vi.fn() }))
 vi.mock('node:child_process', () => ({ execFile: mocks.execFile }))
 vi.mock('../engines/model-downloader', () => ({ downloadModelAsset: mocks.download }))
 
-import { installedStreamTool, installStreamTool, releaseChecksum } from './stream-tool'
+import { installedStreamTool, installStreamTool, releaseBuild, releaseChecksum } from './stream-tool'
 
-const program = process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp_macos'
-const archive = process.platform === 'win32' ? 'yt-dlp_win.zip' : 'yt-dlp_macos.zip'
+const { program, archive } = releaseBuild(process.platform, process.arch)
 const checksum = 'ab'.repeat(32)
 let root = ''
 
@@ -26,6 +25,20 @@ async function addCopy(folder: string, version?: string): Promise<void> {
   await writeFile(join(root, folder, program), '')
   if (version) await writeFile(join(root, folder, 'version.txt'), version)
 }
+
+describe('releaseBuild', () => {
+  it.each([
+    ['darwin', 'arm64', 'yt-dlp_macos'],
+    ['linux', 'x64', 'yt-dlp_linux'],
+    ['linux', 'arm64', 'yt-dlp_linux_aarch64']
+  ] as const)('picks the %s %s build', (platform, arch, name) => {
+    expect(releaseBuild(platform, arch)).toEqual({ archive: `${name}.zip`, program: name })
+  })
+
+  it('picks the Windows build', () => {
+    expect(releaseBuild('win32', 'x64')).toEqual({ archive: 'yt-dlp_win.zip', program: 'yt-dlp.exe' })
+  })
+})
 
 describe('releaseChecksum', () => {
   it('reads the line for the requested file', () => {
@@ -55,7 +68,7 @@ describe('installStreamTool', () => {
   const publish = (): void => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, text: async () => `${checksum}  ${archive}\n` })))
     mocks.download.mockImplementation(async (file: string) => { await writeFile(file, 'zip'); return file })
-    // The first command unpacks into its last argument (macOS) or the -C folder (Windows), the second asks for the version.
+    // The first command unpacks into its last argument (macOS, Linux) or the -C folder (Windows), the second asks for the version.
     mocks.execFile.mockImplementation((file: string, args: string[], _options: unknown, done: unknown) => {
       const finish = (typeof done === 'function' ? done : _options) as (error: Error | null, value: unknown) => void
       const target = args.includes('-C') ? args[args.indexOf('-C') + 1] : args[args.length - 1]

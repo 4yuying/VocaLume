@@ -170,33 +170,27 @@ async function localTranslation(text,direction,timeout=60000,glossary=[],liveCap
   }
  });
 }
-// Text read and written uses the on-device model (PLaMo 3 in VocaLume) first: on 50 test lines it
-// answered in 0.24 s against Google's 1.58 s and read livestream terms better. A request waits for it
-// only briefly. A slower request, usually one waiting for the app to load the model, keeps running
-// while other services answer, and the model takes over again once it returns. While the desktop app
-// cannot be reached, it is skipped for a while.
-const MESSAGE_LOCAL_MS=6000,PAGE_LOCAL_MS=15000,LOCAL_LOAD_MS=120000,LOCAL_RETRY_MS=30000;
-let localRetryAt=0,localLoading=null;
-// A full queue or a rejected translation says nothing about the next request.
-const transientLocalError=error=>/queue is full|^翻譯/iu.test(error?.message||'');
-async function localFirst(run,wait=MESSAGE_LOCAL_MS){
- if(localLoading||Date.now()<localRetryAt)return null;
- let attempt,timer,late=false;
- try{attempt=Promise.resolve(run(LOCAL_LOAD_MS));}catch(error){attempt=Promise.reject(error);}
- try{
-  // Without timers (some tests) the request simply runs to its end.
-  const value=await (typeof setTimeout==='function'?Promise.race([attempt,new Promise(resolve=>{timer=setTimeout(()=>{late=true;resolve(null);},wait);})]):attempt);
-  if(!late)return value;
- }catch(error){
-  if(!transientLocalError(error))localRetryAt=Date.now()+LOCAL_RETRY_MS;
-  return null;
- }finally{
-  if(timer!==undefined&&typeof clearTimeout==='function')clearTimeout(timer);
+// Text read and written uses the on-device model (PLaMo 3 in VocaLume). A slow answer is waited for,
+// usually while the app loads the model, and a full queue is asked again. Other services answer only
+// when the app cannot be reached, which then skips it for a while, or when its answer is unusable.
+const LOCAL_LOAD_MS=120000,LOCAL_BUSY_RETRY_MS=500,LOCAL_RETRY_MS=30000;
+let localRetryAt=0;
+async function localFirst(run){
+ if(Date.now()<localRetryAt)return null;
+ const deadlineAt=Date.now()+LOCAL_LOAD_MS;
+ for(;;){
+  try{return await run(Math.max(1,deadlineAt-Date.now()));}
+  catch(error){
+   const message=error?.message||'';
+   const busy=/queue is full/iu.test(message);
+   if(busy&&Date.now()+LOCAL_BUSY_RETRY_MS<deadlineAt&&typeof setTimeout==='function'){
+    await new Promise(resolve=>setTimeout(resolve,LOCAL_BUSY_RETRY_MS));continue;
+   }
+   // A rejected translation or a full queue says nothing about the next request.
+   if(!busy&&!/^翻譯/u.test(message))localRetryAt=Date.now()+LOCAL_RETRY_MS;
+   return null;
+  }
  }
- // Still loading or queued: other services answer until this request returns.
- const settled=attempt.then(()=>{},error=>{if(!transientLocalError(error))localRetryAt=Date.now()+LOCAL_RETRY_MS;});
- localLoading ??= settled.finally(()=>{localLoading=null;});
- return null;
 }
 async function makeDraft(text,direction,configured,glossary=[]){
  if(typeof text!=='string'||!text.trim()||text.length>3000)throw new Error('請輸入 1–3000 字');
@@ -228,7 +222,7 @@ async function makeSingleDraft(text,direction,configured,glossary){
   const protectedText=protectDraftText(text,from,to,terms);
   const local=async timeout=>({draft:checkedTranslation(protectedText.restore(await localTranslation(protectedText.text,direction,timeout,terms)),direction,text,terms),mode:'本機翻譯草稿 · 請確認語氣'});
   if(configured.speechMode==='desktop'){try{return await local(60000);}catch(_error){/* Continue through independent fallbacks. */}}
-  else if(direction==='zh-ja'){const draft=await localFirst(local);if(draft)return draft;}
+  else{const draft=await localFirst(local);if(draft)return draft;}
   const publicDraft=async signal=>({draft:await freeTranslate(text,direction,signal,protectedText,terms),mode:'一般機翻：請確認措辭'});
   const styledDraft=async signal=>({draft:await styledTranslation(text,direction,signal,configured,terms),mode:direction==='zh-ja'?(configured.writingStyle==='viewer'?'直播留言':configured.writingStyle==='polite'?'禮貌語氣':'自然語氣'):'自然語氣'});
   const hasLegacyProvider=Boolean(apiProfile(configured,'nvidia').apiKey||apiProfile(configured,'openrouter').apiKey);
@@ -274,7 +268,7 @@ async function styledTranslation(text,direction,signal,configured,glossary=[],re
  for(const run of providers){try{const d=await run();if(d.choices?.[0]?.finish_reason==='length')throw new Error('翻譯被截斷');const value=checkedTranslation(protectedText.restore(d.choices?.[0]?.message?.content),direction,text,glossary);if(value)return value;}catch(error){if(signal?.aborted)throw error;}}
  throw new Error('情境翻譯目前無法使用');
 }
-async function translateSingle(text,direction,priority=false,configured,glossary=[],message=false){
+async function translateSingle(text,direction,priority=false,configured,glossary=[]){
  const terms=matchingYoutubeGlossary(text,glossary);
  const phrase=fixedGlossaryTranslation(text,terms)??(!terms.length&&phraseTranslation(text,direction));if(phrase)return phrase;
  if(direction==='ja-zh'&&!terms.length)text=normalizeGreetingSource(text);
@@ -284,10 +278,10 @@ async function translateSingle(text,direction,priority=false,configured,glossary
  // Chat, titles, posts and pages all go to the on-device model, also beside live captions: the
  // desktop app answers captions first and fits text in between. Page text may wait longer.
  let asked=false;
- const local=await localFirst(timeout=>{asked=true;return localTranslation(text,direction,timeout,terms);},message||priority?MESSAGE_LOCAL_MS:PAGE_LOCAL_MS);
+ const local=await localFirst(timeout=>{asked=true;return localTranslation(text,direction,timeout,terms);});
  if(local)return local;
- // A model that just failed is not asked again; one that was skipped or is still loading may answer later.
- const localFallback=!asked||Boolean(localLoading);
+ // A model that just failed is not asked again; one that was skipped may answer later.
+ const localFallback=!asked;
  if(priority){
   try{return await styledTranslation(text,direction,undefined,configured,terms);}catch(_error){}
   // Then the independent text endpoint, and the on-device model again, with a longer wait,
@@ -303,7 +297,7 @@ async function translateSingle(text,direction,priority=false,configured,glossary
 // read 配信 as 交付 or スパチャ as 水療. Personal glossary entries come first.
 // typeof keeps the source runnable by tests that inject only older policy helpers.
 const protectChatTerms=(text,direction,terms)=>protectNames(text,terms,[...terms,...(typeof chatTerminology==='function'?chatTerminology(text,direction,terms):[])]);
-async function translate(text,direction,priority=false,livestreamChat=false,glossary=[],message=false){
+async function translate(text,direction,priority=false,livestreamChat=false,glossary=[]){
  parseDirection(direction);if(typeof text!=='string'||!text.trim()||text.length>3000)throw new Error('請輸入 1–3000 字');
  text=text.trim();
  if(livestreamChat && !matchingYoutubeGlossary(text,glossary).length)text=normalizeLivestreamChat(text,direction);
@@ -312,12 +306,12 @@ async function translate(text,direction,priority=false,livestreamChat=false,glos
  if(slang.phrase)return slang.phrase;
  if(!slang.text)return text;
  text=slang.text;
- return slang.finish(await translateText(text,direction,priority,glossary,message));
+ return slang.finish(await translateText(text,direction,priority,glossary));
 }
-async function translateText(text,direction,priority,glossary,message=false){
+async function translateText(text,direction,priority,glossary){
  const configured=await settings();
- return textMemo.run(JSON.stringify(matchingYoutubeGlossary(text,glossary))+':'+apiCacheScope(configured)+':'+direction+':'+priority+':'+message+':'+(configured.speechMode||'browser')+':'+(configured.writingStyle||'general')+':'+(configured.writingQuality||'fast')+':'+text,async()=>{
-  return translateFormatted(text,parseDirection(direction).to,part=>translateSingle(part,direction,priority,configured,glossary,message));
+ return textMemo.run(JSON.stringify(matchingYoutubeGlossary(text,glossary))+':'+apiCacheScope(configured)+':'+direction+':'+priority+':'+(configured.speechMode||'browser')+':'+(configured.writingStyle||'general')+':'+(configured.writingQuality||'fast')+':'+text,async()=>{
+  return translateFormatted(text,parseDirection(direction).to,part=>translateSingle(part,direction,priority,configured,glossary));
  });
 }
 // A browser caption can spend 3 s on the network before its 15 s local fallback.
@@ -973,7 +967,7 @@ chrome.runtime.onMessage.addListener((m,s,send)=>{
  else if(m.type==='recording-export')task=initRecording().then(()=>recording.export());
  else if(m.type==='recording-retry')task=initRecording().then(()=>recording.retry()).then(()=>({pending:recording.pending}));
  else if(m.type==='make-draft')task=youtubeGlossaryFromSender(s,m.direction).then(glossary=>makeDraft(m.text,m.direction,undefined,glossary));
- else if(m.type==='translate')task=youtubeGlossaryFromSender(s,m.direction).then(glossary=>translate(m.text,m.direction,Boolean(m.priority),m.livestreamChat===true,glossary,true));
+ else if(m.type==='translate')task=youtubeGlossaryFromSender(s,m.direction).then(glossary=>translate(m.text,m.direction,Boolean(m.priority),m.livestreamChat===true,glossary));
  else if(m.type==='subtitles')task=Promise.resolve({running:running&&s.tab?.id===captureTabId,captionInput,nativeRevision,nativeCaptions:running&&captureRole!=='shared',items:s.tab?.id===captureTabId?(captionMode==='record'?[recordingItem()]:items.filter(fresh)):[]});
  else if(m.type==='health')task=Promise.resolve({running,draining:!!drainingSession,lastError,modelStatus,controlBusy,controlAction,diagnostics,captureTabId,captionMode,captureRole,recordingPending:recording.pending,recordingFailed:recording.failed});
  else if(m.type==='subtitle-reset'){
