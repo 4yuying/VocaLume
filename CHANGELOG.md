@@ -5,6 +5,7 @@ This file records user-facing changes. Public preview builds use `beta-vX.Y.Z` t
 ## 4.7.0 - Unreleased
 
 - Reading and reply text stays on PLaMo 3: the extension waits for a slow or busy model instead of switching to Google after a few seconds, and replies in every language pair ask it first, not only Chinese to Japanese. Google answers only while the desktop app cannot be reached or when the model's answer is unusable. Written drafts use PLaMo 3 instead of HY-MT2 7B.
+- Chat words PLaMo 3 read literally now keep their livestream meaning: stream and 방송 as 直播, 開台 as go live, and a leading 初見です as 第一次來看.
 - The text tab and the phone page keep PLaMo 3 loaded for three minutes between messages.
 - **Livestream links.** Choose 直播網址 as the desktop app's sound source, paste a YouTube, Twitch, Kick or TwitCasting livestream link and press Start; captions come straight from the stream, so the page does not need to play. The first use asks you to download yt-dlp (about 54 MB on macOS, 24 MB on Windows) from its official GitHub release, checked against the published SHA-256, and the same button updates it later. A short disconnection rejoins at the live position, and speech during the gap is not captioned. Streams that need a sign-in are not supported, and captions are not synchronized with a player you watch separately. Linux downloads the Linux build of yt-dlp.
 - Drop more invented Japanese video sign-offs and subtitle credits from Haas-ja and MLX Whisper captions when little speech was detected.

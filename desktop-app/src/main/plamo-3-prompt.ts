@@ -39,7 +39,7 @@ const CHAT_TERMS: Record<string, ReadonlyArray<{ match: RegExp; unless?: RegExp;
     target: '直播'
   }],
   'ko>zh-hant': [{ match: /방송/u, unless: /방송국|뉴스|라디오|TV|텔레비전|드라마|예능/iu, target: '直播' }],
-  'ja>zh-hant': [{ match: /初見です/u, target: '第一次來看' }],
+  'ja>zh-hant': [{ match: /^初見です/u, target: '第一次來看' }],
   'zh-hant>en': [{ match: /開[台臺]/u, unless: /電視|電臺|電台|燈/u, target: 'go live' }]
 }
 

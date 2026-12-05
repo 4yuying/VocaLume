@@ -112,7 +112,8 @@ describe('livestream chat terms', () => {
 
   it.each([
     ['We crossed a stream in the forest', 'en', 'zh'],
-    ['뉴스 방송을 봤어요', 'ko', 'zh']
+    ['뉴스 방송을 봤어요', 'ko', 'zh'],
+    ['このゲームは初見です', 'ja', 'zh']
   ])('leaves other meanings alone: %s', async (text, from, to) => {
     expect(JSON.stringify(await buildPlamo3Prompt(text, from, to))).not.toContain('<|plamo:index|>')
   })
