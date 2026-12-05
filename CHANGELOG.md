@@ -2,7 +2,7 @@
 
 This file records user-facing changes. Public preview builds use `beta-vX.Y.Z` tags; stable builds use `vX.Y.Z` tags.
 
-## 4.6.8 - Unreleased
+## 4.6.8 - 2026-12-05
 
 Live translation, plus bundled speech engine.
 
