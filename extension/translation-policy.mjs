@@ -61,11 +61,23 @@ const jaChatPhrases = new Map(Object.entries({
  '配信お疲れさまでした':'直播辛苦了','配信お疲れ様でした':'直播辛苦了','配信おつかれさまでした':'直播辛苦了','配信おつかれ':'直播辛苦了','配信お疲れ':'直播辛苦了','配信乙':'直播辛苦了','おつかれさま':'辛苦了','お疲れさま':'辛苦了',
  '推しが尊い':'我推好尊','推しが今日も尊い':'我推今天也好尊','初見さん':'第一次來的觀眾','初見さんいらっしゃい':'歡迎第一次來的觀眾','いらっしゃい':'歡迎','おかえり':'歡迎回來','おかえりー':'歡迎回來','ただいま':'我回來了','きた':'來了','きたー':'來了','キター':'來了','初見':'第一次來'
 }).map(([source,target])=>[source,target+'！']));
-// Locked terms come back from free machine translation with stray spaces and with
-// ありがとう left at the end (紅色SC謝謝). Tidy both for Chinese output.
-function tidyChinese(source,value){
+// Locked terms come back from free machine translation with stray spaces, with
+// ありがとう left after them (紅色SC謝謝) and with their last word said twice
+// (同時觀看人數人數). Tidy all three for Chinese output. Only a locked term moves in
+// front of the thanks: a clause (人數已超過一萬，謝謝) or an adverb (真的很感謝) stays put.
+// A whole term said twice is the speaker's repetition and is kept.
+const MIN_REPEATED_TAIL=2;
+const CLAUSE_MARK=/[\s，,。．.！!？?、；;：:…]/u;
+/** Tidies a Chinese translation of `source`; `targets` are the locked terms' Chinese. */
+export function tidyChinese(source,value,targets=chatTerminology(source,'ja-zh').map(entry=>entry.target)){
  let result=String(value).trim().replace(/(?<=[\p{Script=Han}A-Za-z0-9])[ \u3000]+(?=[\p{Script=Han}])|(?<=[\p{Script=Han}])[ \u3000]+(?=[\p{Script=Han}A-Za-z0-9])/gu,'');
- if(/ありがとう(?:ございます)?[！!]?$/u.test(source)&&!/^(?:謝謝|感謝)/u.test(result))result=result.replace(/^(.+?)(?:謝謝|感謝)(你|您)?([！!。]?)$/u,(_,thing,you,end)=>`謝謝${thing}${end}`);
+ for(const target of targets.filter(Boolean)){
+  for(let size=target.length-1;size>=MIN_REPEATED_TAIL;size--){
+   const tail=target.slice(-size);
+   if(/^\p{Script=Han}+$/u.test(tail))result=result.split(target+tail).join(target);
+  }
+ }
+ if(/ありがとう(?:ございます)?[！!]?$/u.test(source)&&!/^(?:謝謝|感謝)/u.test(result))result=result.replace(/^(.+?)(?:謝謝|感謝)(你|您)?([！!。]?)$/u,(whole,thing,you,end)=>!CLAUSE_MARK.test(thing)&&targets.some(target=>target&&thing.endsWith(target))?`謝謝${thing}${end}`:whole);
  return result;
 }
 // 初見さん looks like a personal name (X + さん) to name protection, so say it plainly.
@@ -102,7 +114,13 @@ export function chatTerminology(text,direction,glossary=[]){
  if(direction!=='ja-zh')return [];
  const source=String(text||''),taken=[];
  const terms=[];
- for(const [term,target] of jaChatTerms){
+ // Game titles, characters and moves use the same curated list as the AI providers.
+ // The longest match wins across both lists: 配信アーカイブ is one term, not
+ // 配信 + アーカイブ (直播直播存檔), and 切り抜き動画 keeps its noun. Equal
+ // lengths keep the chat wording (スーパーチャット → SC).
+ const candidates=[...jaChatTerms,...selectGameTerminology(source,'ja','zh',glossary).map(entry=>[entry.source,entry.target])]
+  .sort(([a],[b])=>b.length-a.length);
+ for(const [term,target] of candidates){
   if(glossary.some(entry=>entry.source?.includes(term)||term.includes(entry.source||'\0')))continue;
   // メール配信 and 動画配信 are delivery and video streaming, not a livestream.
   if(term==='配信'&&/(?:メール|メルマガ|ニュース|データ|情報|電力|ガス|動画|音楽|映像|番組|楽曲|コンテンツ)配信/u.test(source))continue;
@@ -112,12 +130,20 @@ export function chatTerminology(text,direction,glossary=[]){
    if(!terms.some(entry=>entry.source===term))terms.push({source:term,target});
   }
  }
- // Game titles, characters and moves use the same curated list as the AI providers.
- for(const entry of selectGameTerminology(source,'ja','zh',[...glossary,...terms]))if(!terms.some(term=>term.source===entry.source))terms.push(entry);
  // 推し is a fan's favourite, but 推して/推した are ordinary verbs.
  if(/推し(?![てたまなつ])/u.test(source)&&!/推し[てたまなつ]/u.test(source)&&!glossary.some(entry=>entry.source?.includes('推し')))
-  terms.push({source:/最推し/u.test(source)?'最推し':'推し',target:/最推し/u.test(source)?'最推':'我推'});
+  terms.push(...ownOshi(source),{source:/最推し/u.test(source)?'最推し':'推し',target:/最推し/u.test(source)?'最推':'我推'});
  return terms;
+}
+// 私の推し is one term: locking 推し alone came back as 我的我推. Listed before 推し,
+// it takes the span and the bare term locks any other 推し in the line.
+const OWN_OSHI=/(?:私|僕|俺|わたし|あたし|ぼく|うち)の推し(?![てたまなつ])/u;
+const ownOshi=source=>{const own=OWN_OSHI.exec(source)?.[0];return own?[{source:own,target:'我推'}]:[];};
+/** Terms locked in spoken captions sent to free machine translation: the chat terms
+ * without the bare 配信. Whether 配信 is a livestream or a release (新曲を配信) is left
+ * to the reference-aware livestream wording applied to the translation. */
+export function captionTerminology(text,direction,glossary=[]){
+ return chatTerminology(text,direction,glossary).filter(entry=>entry.source!=='配信');
 }
 export function phraseTranslation(text,direction){
  const [from,to]=direction.split('-');

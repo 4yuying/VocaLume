@@ -25,7 +25,7 @@ let pendingSharedEvents=[];
 let desktopPerformance;
 import {ResultGate} from './stream-core.mjs';
 import {CueCursor, RollingCaptionBuffer} from './cue-cursor.mjs';
-import {protectDraftText,phraseTranslation,viewerPrompt,chinesePrompt,validateTranslation,translateFormatted,TranslationMemo,firstTranslation,polishChinese,normalizeGreetingSource,gameTerminologyPrompt,protectNames,normalizeLivestreamChat,chatSlang,chatTerminology} from './translation-policy.mjs';
+import {protectDraftText,phraseTranslation,viewerPrompt,chinesePrompt,validateTranslation,translateFormatted,TranslationMemo,firstTranslation,polishChinese,normalizeGreetingSource,gameTerminologyPrompt,protectNames,normalizeLivestreamChat,chatSlang,chatTerminology,captionTerminology,tidyChinese} from './translation-policy.mjs';
 const publicTranslations=new Map();
 const PUBLIC_TRANSLATION_CACHE_SIZE=200;
 const PUBLIC_TRANSLATION_CACHE_MS=5*60_000;
@@ -397,8 +397,13 @@ async function translateCaption(text,signal,direction=pair(speechFrom,speechTo),
  configured ||= await settings();
  if(engineMode==='desktop'||configured.speechMode==='desktop')return localTranslation(text,direction,12000,terms,liveCaption);
  if(selectedApi(configured)!=='auto')return styledTranslation(text,direction,signal,configured,terms,reference);
- // Chat text (liveCaption false) locks streaming terms; spoken captions keep plain names.
- const primary=activeSignal=>freeTranslate(text,direction,activeSignal,liveCaption?protectNames(text,terms,terms):protectChatTerms(text,direction,terms),terms,reference);
+ // Captions lock streaming terms and game titles too: on livestream lines Google read
+ // 赤スパ as 紅溫泉, 推し as 猜測 and エペ as 重劍. tidyChinese removes the spaces and
+ // repeated words it leaves around a locked term. typeof keeps tests that inject older
+ // helpers runnable.
+ const locked=liveCaption?[...terms,...(typeof captionTerminology==='function'?captionTerminology(text,direction,terms):[])]:null;
+ const finishChinese=value=>direction==='ja-zh'&&typeof tidyChinese==='function'?tidyChinese(text,value,locked?.map(entry=>entry.target)):value;
+ const primary=activeSignal=>freeTranslate(text,direction,activeSignal,locked?protectNames(text,terms,locked):protectChatTerms(text,direction,terms),terms,reference).then(finishChinese);
  try{
   if(!apiProfile(configured,'nvidia').apiKey&&!apiProfile(configured,'openrouter').apiKey){
    try{return await primary(deadline(signal,3000));}

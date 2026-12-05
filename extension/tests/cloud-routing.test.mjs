@@ -204,3 +204,25 @@ test('configured cloud receives a separate caption reference and only translates
  assert.match(messages[0].content,/Return only the translation of current/);
  assert.deepEqual(JSON.parse(messages[1].content),{previousSource,current});
 });
+
+test('browser captions lock streaming terms for public translation and tidy the Chinese',async()=>{
+ // Arrange: Google reads an unlocked 赤スパ as 紅溫泉 and leaves the thanks after a marker.
+ const t=setup('browser');
+ delete t.saved.cloudTranslation;
+ t.state.outputs=['[NAME0] 謝謝'];
+ // Act
+ const result=await t.translateCaption('赤スパありがとう',undefined,'ja-zh');
+ // Assert
+ assert.equal(new URL(t.calls[0].url).searchParams.get('q'),'[NAME0]ありがとう');
+ assert.equal(result?.text??result,'謝謝紅色SC');
+});
+
+test('browser captions leave a bare 配信 unlocked for the livestream wording',async()=>{
+ // Arrange
+ const t=setup('browser');
+ delete t.saved.cloudTranslation;
+ // Act
+ await t.translateCaption('明日は配信を休みます。',undefined,'ja-zh');
+ // Assert
+ assert.equal(new URL(t.calls[0].url).searchParams.get('q'),'明日は配信を休みます。');
+});
