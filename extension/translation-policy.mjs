@@ -172,6 +172,13 @@ export class TranslationValidationError extends Error {
 }
 export function validateTranslation(value,direction,source='',glossary=[],liveCaption=false){
  let text=String(value||'').trim();
+ // PLaMo 3 can end its answer with the first byte of a character it never finishes, which
+ // decodes as U+FFFD ("I LOVE THIS VIDEOOOO" → 我超愛這支影片的啦啦�). The text before it
+ // is the whole answer. A U+FFFD inside the text means a lost character, so the answer is unusable.
+ if(!String(source).includes('�')){
+  text=text.replace(/�+$/u,'').trimEnd();
+  if(text.includes('�'))throw new TranslationValidationError('翻譯含有無法顯示的字元');
+ }
  const [from,to]=String(direction||'').split('-');
  if(from==='ja'&&to==='zh'&&source&&text){
   text=repairComparativeStatistics(source,text);
