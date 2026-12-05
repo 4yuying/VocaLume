@@ -48,7 +48,7 @@
   async function request(text, direction, priority, local) {
     if (contextLost) throw new Error('reload');
     try {
-      const response = await chrome.runtime.sendMessage({type: 'reader-translate', text, direction, priority, local, glossary: T.matchingTerms(text, settings.glossary)});
+      const response = await T.requestTranslation(chrome.runtime, {text, direction, priority, local, glossary: T.matchingTerms(text, settings.glossary)});
       if (!response?.ok) throw new Error(response?.error || 'failed');
       return String(response.text || '').trim();
     } catch (error) {

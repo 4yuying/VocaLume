@@ -489,3 +489,18 @@ test('PDF progress batches completed blocks into one status update', async () =>
   reader.frames.shift()();
   assert.equal(reader.status.textContent, '已翻譯 20 段');
 });
+
+test('reader text falls back to the general translator when an old service worker cannot answer', async () => {
+  const sent = [];
+  const runtime = {sendMessage: async message => {
+    sent.push(message);
+    if (message.type === 'reader-translate') throw new Error('The message port closed before a response was received.');
+    return {ok: true, text: '譯文'};
+  }};
+  const reply = await T.requestTranslation(runtime, {text: '原文', direction: 'ja-zh', priority: true, glossary: []});
+  assert.deepEqual(reply, {ok: true, text: '譯文'});
+  assert.deepEqual(sent.map(message => message.type), ['reader-translate', 'translate']);
+  assert.deepEqual({...sent[1]}, {type: 'translate', text: '原文', direction: 'ja-zh', priority: true});
+  const other = {sendMessage: async () => { throw new Error('Extension context invalidated.'); }};
+  await assert.rejects(T.requestTranslation(other, {text: '原文', direction: 'ja-zh'}), /context invalidated/u);
+});

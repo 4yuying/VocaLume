@@ -49,7 +49,7 @@ function translate(text, version) {
           const parts = T.splitLongText(text, 1500), out = [];
           for (const part of parts) {
             if (version !== state.translationVersion) { resolve(''); return; }
-            const response = await chrome.runtime.sendMessage({type: 'reader-translate', text: part, direction, glossary: T.matchingTerms(part, state.glossary)});
+            const response = await T.requestTranslation(chrome.runtime, {text: part, direction, glossary: T.matchingTerms(part, state.glossary)});
             if (!response?.ok) throw new Error(response?.error || 'failed');
             out.push(String(response.text || '').trim());
           }

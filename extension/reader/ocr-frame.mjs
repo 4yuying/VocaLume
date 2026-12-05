@@ -58,7 +58,7 @@ async function bubbleFor(image, block, toPage) {
 async function translate(text, target, lang, glossary) {
   const direction = T.directionFor(text, target, lang);
   if (!direction) return text;
-  const response = await chrome.runtime.sendMessage({type: 'reader-translate', text, direction, glossary: T.matchingTerms(text, glossary)});
+  const response = await T.requestTranslation(chrome.runtime, {text, direction, glossary: T.matchingTerms(text, glossary)});
   if (!response?.ok) throw new Error(response?.error || 'translation failed');
   return String(response.text || '').trim();
 }
