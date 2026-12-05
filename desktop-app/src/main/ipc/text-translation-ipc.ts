@@ -48,7 +48,8 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
     if (!isLanguage(from) || !isLanguage(to) || from === to) throw new Error('Invalid translation languages')
     if (translating) throw new Error('A text translation is already running')
 
-    const source = input.trim()
+    // Speech recognition writes 臺 where terminology and phrases expect 台 (開臺 → 開台).
+    const source = from === 'zh' && to === 'ja' ? input.trim().replace(/臺/g, '台') : input.trim()
     const direction = `${from}-${to}`
     const customTerms = mergeGlossaries(store.get('glossaryTerms'), store.get('orgGlossaryTerms'))
     if (!customTerms.some(term => term.source && source.includes(term.source))) {
