@@ -13,6 +13,7 @@
     "src/main/**/*",
     "src/preload/**/*",
     "src/engines/**/*",
+    "src/engines/**/*.json",
     "src/pipeline/**/*",
     "src/logger/**/*",
     "electron.vite.config.ts",

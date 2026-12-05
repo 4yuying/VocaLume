@@ -20,6 +20,12 @@ test('release gate verifies both extension packages and checksums their provenan
     const version = JSON.parse(readFileSync(resolve('extension/manifest.json'), 'utf8')).version, assets = join(root,'assets'), source = join(root,'extension');
     mkdirSync(assets); mkdirSync(join(source,'desktop'),{recursive:true});
     writeFileSync(join(source,'manifest.json'),JSON.stringify({version,name:'VocaLume'}));
+    mkdirSync(join(source, 'vendor', 'sherpa-onnx'), {recursive:true});
+    for (const name of [
+      'korean-zipformer-worker.js', 'korean-zipformer.mjs', 'vendor/sherpa-onnx/LICENSE',
+      'vendor/sherpa-onnx/sherpa-onnx-asr.js', 'vendor/sherpa-onnx/sherpa-onnx-wasm-web.js',
+      'vendor/sherpa-onnx/sherpa-onnx-wasm-web.wasm',
+    ]) writeFileSync(join(source, name), 'fixture');
     for(const name of ['cloud-api.mjs','ui-language-sync.mjs','ui-language.mjs','ui-messages.mjs','ui-messages-zh-cn.mjs','ui-messages-ja.mjs','ui-messages-ko.mjs','ui-messages-desktop-ja.mjs','ui-messages-desktop-ko.mjs','website-language.mjs','website-language-content.js','page-language.js','popup-locale.mjs','desktop/install.py','desktop/relay.py','desktop/host.py','desktop/translation_support.py','desktop/install-windows.ps1','desktop/windows-host.cjs','desktop/install-mac.cjs','desktop/capture-lease.mjs','desktop/requirements.txt','desktop/LIVE_TRANSLATE_LICENSE','INSTALL.md','PRIVACY.md','THIRD_PARTY_NOTICES.md','LICENSE']) writeFileSync(join(source,name),'fixture');
     for(const name of [`VocaLume-${version}-arm64.dmg`,`VocaLume-${version}.dmg`,`VocaLume-${version}-arm64-mac.zip`,`VocaLume-${version}-mac.zip`,`VocaLume.Setup.${version}.exe`,`VocaLume-${version}.AppImage`]) writeFileSync(join(assets,name),Buffer.alloc(1024));
     const zip = join(assets,'vocalume-extension.zip');

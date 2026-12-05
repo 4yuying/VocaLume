@@ -35,10 +35,11 @@ export function STTSettings({
 
   const effectiveEngine = macEngines
     ? resolveMacSpeechEngine(sourceLanguage, sttEngine, macEngines)
-    : resolveSpeechEngine(sourceLanguage, sttEngine, platform === 'win32')
+    : resolveSpeechEngine(sourceLanguage, sttEngine, platform === 'win32', 'whisper-local',
+      platform === 'win32' || platform === 'linux' ? 'korean-zipformer' : 'sensevoice-sherpa')
   const usesHaas = effectiveEngine.startsWith('haas-ja-')
-  const usesSenseVoice = /^(zh|yue|en|ko)(?:-|$)/i.test(sourceLanguage)
-  const automaticEngine = (usesHaas && platform !== 'win32') || usesSenseVoice || (macEngines?.appleSilicon && sourceLanguage === 'ja')
+  const hasLanguageDefault = /^(zh|yue|en|ko)(?:-|$)/i.test(sourceLanguage)
+  const automaticEngine = (usesHaas && platform !== 'win32') || hasLanguageDefault || (macEngines?.appleSilicon && sourceLanguage === 'ja')
 
   return (
     <Section label={t("Speech Recognition")} helpText={t("Choose a speech recognition engine. Whisper Local is recommended for most users.")}>
@@ -60,6 +61,9 @@ export function STTSettings({
           <option value="kotoba-whisper">{t("Kotoba-Whisper v2.0 (JA-optimized, Apple Silicon)")}</option>
         )}
         <option value="sensevoice-sherpa">{t("SenseVoice Small (Offline)")}</option>
+        {(platform === 'win32' || platform === 'linux') && (
+          <option value="korean-zipformer">{t("Korean Zipformer 174M (Offline)")}</option>
+        )}
         {macEngines?.qwenAsr && (
           <option value="qwen3-asr">{t("Qwen3-ASR 0.6B (Best accuracy, Apple Silicon)")}</option>
         )}

@@ -65,6 +65,7 @@ for (const file of [
   'out/main/audio-analysis-worker.js',
   'out/main/whisper-worker.js',
   'out/main/sensevoice-worker.js',
+  'out/main/korean-zipformer-worker.js',
   'out/renderer/vad/ort-wasm-simd-threaded.mjs',
   'out/renderer/vad/ort-wasm-simd-threaded.wasm',
   'out/renderer/vad/silero_vad_legacy.onnx',
@@ -91,7 +92,8 @@ const run = (command, args, env = process.env) => execFileSync(command, args, { 
 // Native packages are probed separately because some share DLL names.
 for (const smoke of [
   "assert.equal(typeof load('@kutalia/whisper-node-addon').transcribe, 'function')",
-  "assert.equal(typeof load('sherpa-onnx-node').OfflineRecognizer, 'function')",
+  `assert.equal(typeof load('sherpa-onnx-node').OfflineRecognizer, 'function')
+   assert.equal(typeof load('sherpa-onnx-node').OnlineRecognizer, 'function')`,
   `assert.equal(typeof load('onnxruntime-node').InferenceSession.create, 'function')
    assert.equal(typeof load('kokoro-js').KokoroTTS.from_pretrained, 'function')
    const entry = path.join(archive, 'node_modules/@huggingface/transformers/dist/transformers.node.mjs')

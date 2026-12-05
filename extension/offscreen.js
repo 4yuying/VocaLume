@@ -87,6 +87,10 @@ function sample(s,data){
 }
 function restartWorker(s,reason){
  if(active!==s||s.restartTimer)return;
+ if(s.workerUsesZipformer){
+  s.zipformerUnavailable=true;s.workerUsesZipformer=false;
+  reason='韓文 Zipformer 無法使用，切換到 Whisper';
+ }
  if(s.restarts>=MAX_WORKER_RESTARTS){send(s,'speech-error',{error:reason+'；自動復原已達上限，請按停止後再開始'});stop();return;}
  const attempt=++s.restarts,delay=restartDelay(attempt);
  clearTimeout(s.timeout);
@@ -98,7 +102,8 @@ function restartWorker(s,reason){
  s.restartTimer=setTimeout(()=>{s.restartTimer=null;if(active===s)initializeWorker(s);},delay);
 }
 function initializeWorker(s){
- const worker=s.worker=s.desktop?new DesktopWorker():new Worker('speech-worker.js?v=3.4.8',{type:'module'});
+ s.workerUsesZipformer=!s.desktop&&s.sourceLanguage==='ko'&&!s.zipformerUnavailable;
+ const worker=s.worker=s.desktop?new DesktopWorker():s.workerUsesZipformer?new Worker('korean-zipformer-worker.js'):new Worker('speech-worker.js?v=3.4.8',{type:'module'});
  worker.onerror=()=>{if(active===s&&s.worker===worker)restartWorker(s,'語音模型發生錯誤');};
  s.timeout=setTimeout(()=>restartWorker(s,'模型載入逾時'),120000);
  worker.onmessage=async({data})=>{
