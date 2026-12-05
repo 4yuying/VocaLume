@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {captionTerminology,chatSlang,chatTerminology,phraseTranslation,tidyChinese} from '../translation-policy.mjs';
+import {captionTerminology,chatSlang,chatTerminology,phraseTranslation,polishChinese,tidyChinese} from '../translation-policy.mjs';
 import {protectNames} from '../translation-guards.mjs';
 
 test('Japanese chat slang gets fixed Chinese instead of literal machine translation', () => {
@@ -96,4 +96,37 @@ test('captions leave a bare 配信 to the livestream wording and lock the other 
  // Assert
  assert.deepEqual(release,[]);
  assert.deepEqual(stream.map(term=>term.source).sort(),['歌枠','赤スパ']);
+});
+
+test('PLaMo 3 wordings of 推し, 切り抜き and 神回 become the livestream terms', () => {
+ // Arrange
+ const cases = [
+  ['私の推しは歌がとても上手いんです', '我的推的歌很好聽', '我推的歌很好聽'],
+  ['推しが卒業しちゃってずっと泣いてた', '我的推已經畢業了，一直哭著', '我推已經畢業了，一直哭著'],
+  ['切り抜き作ってもいいですか？', '可以製作剪報嗎？', '可以製作精華剪輯嗎？'],
+  ['切り抜き見てから来ました', '看了裁剪片後才來的', '看了精華剪輯後才來的'],
+  ['昨日の配信は神回だったよね', '昨天的直播真是神集數呢', '昨天的直播真是神回呢'],
+ ];
+
+ // Act
+ const results = cases.map(([source, output]) => polishChinese(source, output));
+
+ // Assert
+ assert.deepEqual(results, cases.map(([, , expected]) => expected));
+});
+
+test('the term fixes leave other meanings alone', () => {
+ // Arrange
+ const cases = [
+  ['新聞の切り抜きを集めています', '我在收集剪報'],
+  ['推しの意見を推測する', '推測我的推測'],
+  ['推してください', '請推我的推薦'],
+  ['このアニメの最終回が好き', '我喜歡這部動畫的神集數'],
+ ];
+
+ // Act
+ const results = cases.map(([source, output]) => polishChinese(source, output));
+
+ // Assert
+ assert.deepEqual(results, cases.map(([, output]) => output));
 });
