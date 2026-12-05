@@ -13,11 +13,20 @@ const JA_KO_LIVE_TERMS = [
   { source: 'クールタイム', target: '쿨타임' }
 ]
 
+// Viewer slang PLaMo 3 misread without a glossary: メン限 as 面限定, てぇてぇ as
+// 嘟囔, and 赤スパ left in kana. 同接 also counts players on a game server, so
+// it names people online rather than viewers, in the Taiwan form 線上 that
+// normalizeTaiwanChinese would produce from 在線.
 const JA_ZH_LIVE_TERMS = [
   { source: 'スパチャ', target: '超級留言' },
+  { source: '赤スパ', target: '紅色超級留言' },
   { source: '初見さん', target: '第一次來的觀眾' },
   { source: '常連さん', target: '常來的觀眾' },
-  { source: '雑談枠', target: '聊天直播' }
+  { source: '雑談枠', target: '聊天直播' },
+  { source: 'メン限', target: '會員限定' },
+  { source: '同接', target: '同時線上人數' },
+  { source: '凸待ち', target: '凸待' },
+  { source: 'てぇてぇ', target: '好尊' }
 ]
 
 const LIVE_RESTART = /(?:枠を?取り直(?:す|して|そう))/u

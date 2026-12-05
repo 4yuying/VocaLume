@@ -91,3 +91,29 @@ test('card abbreviation translates without changing generic cards or clipped wor
   assert.equal(selectGameTerminology(word,'ja','zh').some(e=>e.source==='ポケカ'),false);
  }
 })
+
+test('spoken title abbreviations and stream terms without an everyday sense need no stream word',()=>{
+ const captions=[
+  ['今日はみんなでマイクラをやります','Minecraft'],['モンハンの新作が楽しみ','魔物獵人'],
+  ['エペのランクを上げたい','Apex 英雄'],['スプラで負けすぎて悔しい','斯普拉遁'],
+  ['今日はエンドラを倒しに行きます','終界龍'],['音ゲーは苦手なんだよね','音樂遊戲'],
+  ['明日の夜は歌枠をやります','歌回'],['スーパーチャットありがとう','超級留言'],
+  ['このあとメンバー限定で話します','會員限定'],['ROM専の人もありがとう','潛水觀眾']
+ ];
+
+ const selected=captions.map(([text])=>selectGameTerminology(text,'ja','zh').map(e=>e.target));
+
+ captions.forEach(([text,target],index)=>assert.ok(selected[index].includes(target),text));
+ assert.equal(gameTermTranslation('スプラ','ja','zh'),'斯普拉遁');
+ assert.equal(gameTermTranslation('斯普拉遁','zh','ja'),'スプラトゥーン');
+ assert.equal(gameTermTranslation('Minecraft','zh','ja'),'マインクラフト');
+ assert.ok(selectGameTerminology('エペでシールドバッテリーを使う','ja','zh').some(e=>e.target==='護盾電池'));
+});
+
+test('abbreviations skip longer katakana words and everyday stream words still need context',()=>{
+ const unrelated=['スプラッシュマウンテンに乗った','音ゲーマーの友達がいる','このプランは同時視聴できる台数が決まっている','このボス初見です'];
+
+ const selected=unrelated.map(text=>selectGameTerminology(text,'ja','zh'));
+
+ selected.forEach((terms,index)=>assert.deepEqual(terms,[],unrelated[index]));
+});
