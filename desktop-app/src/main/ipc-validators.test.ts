@@ -138,6 +138,16 @@ describe('validateSubtitleSettings', () => {
     expect(validateSubtitleSettings({ ...validSettings, position: 'top' })).toBeNull()
   })
 
+  it('checks the extension-style appearance fields', () => {
+    const appearance = { backgroundColor: '#123456', captionOpacity: 55, showOutline: true, outlineColor: '#000000', outlineWidth: 2.5 }
+    expect(validateSubtitleSettings({ ...validSettings, ...appearance })).toBeNull()
+    expect(validateSubtitleSettings({ ...validSettings, backgroundColor: 'red' })).toMatch(/backgroundColor/)
+    expect(validateSubtitleSettings({ ...validSettings, outlineColor: '#12345' })).toMatch(/outlineColor/)
+    expect(validateSubtitleSettings({ ...validSettings, captionOpacity: 101 })).toMatch(/captionOpacity/)
+    expect(validateSubtitleSettings({ ...validSettings, outlineWidth: 5 })).toMatch(/outlineWidth/)
+    expect(validateSubtitleSettings({ ...validSettings, showOutline: 'yes' })).toMatch(/showOutline/)
+  })
+
   it('rejects non-object input', () => {
     expect(validateSubtitleSettings(null)).toBe('Subtitle settings must be an object')
     expect(validateSubtitleSettings(undefined)).toBe('Subtitle settings must be an object')

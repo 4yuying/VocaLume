@@ -236,6 +236,8 @@ contextBridge.exposeInMainWorld('api', {
   },
   subtitlePointerDrag: (phase: 'start' | 'move' | 'end', x: number, y: number) =>
     ipcRenderer.send('subtitle-pointer-drag', phase, x, y),
+  subtitlePointerResize: (phase: 'start' | 'move' | 'end', side: string, x: number, y: number) =>
+    ipcRenderer.send('subtitle-pointer-resize', phase, side, x, y),
   onSubtitleDisplayChanged: (callback: (displayId: number) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, id: number): void => callback(id)
     ipcRenderer.on('subtitle-display-changed', handler)

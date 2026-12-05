@@ -24,6 +24,16 @@ export interface SubtitleSettingsState {
   setSubtitleTranslatedColor: (v: string) => void
   subtitleBgOpacity: number
   setSubtitleBgOpacity: (v: number) => void
+  subtitleBgColor: string
+  setSubtitleBgColor: (v: string) => void
+  captionOpacity: number
+  setCaptionOpacity: (v: number) => void
+  showOutline: boolean
+  setShowOutline: (v: boolean) => void
+  outlineColor: string
+  setOutlineColor: (v: string) => void
+  outlineWidth: number
+  setOutlineWidth: (v: number) => void
   subtitlePosition: SubtitlePositionType
   setSubtitlePosition: (v: SubtitlePositionType) => void
   lowPowerRendering: boolean
@@ -43,6 +53,11 @@ export function useSubtitleSettings(): SubtitleSettingsState {
   const [subtitleSourceColor, setSubtitleSourceColor] = useState('#ffffff')
   const [subtitleTranslatedColor, setSubtitleTranslatedColor] = useState('#7dd3fc')
   const [subtitleBgOpacity, setSubtitleBgOpacity] = useState(78)
+  const [subtitleBgColor, setSubtitleBgColor] = useState('#000000')
+  const [captionOpacity, setCaptionOpacity] = useState(100)
+  const [showOutline, setShowOutline] = useState(true)
+  const [outlineColor, setOutlineColor] = useState('#000000')
+  const [outlineWidth, setOutlineWidth] = useState(1)
   const [subtitlePosition, setSubtitlePosition] = useState<SubtitlePositionType>('bottom')
   const [lowPowerRendering, setLowPowerRendering] = useState(false)
   const [captionMode, setCaptionMode] = useState<'realtime' | 'record'>('realtime')
@@ -65,6 +80,11 @@ export function useSubtitleSettings(): SubtitleSettingsState {
         if (sub.sourceTextColor) setSubtitleSourceColor(str(sub.sourceTextColor, '#ffffff'))
         if (sub.translatedTextColor) setSubtitleTranslatedColor(str(sub.translatedTextColor, '#7dd3fc'))
         if (sub.backgroundOpacity !== undefined) setSubtitleBgOpacity(num(sub.backgroundOpacity, 78))
+        setSubtitleBgColor(str(sub.backgroundColor, '#000000'))
+        setCaptionOpacity(num(sub.captionOpacity, 100))
+        setShowOutline(bool(sub.showOutline, true))
+        setOutlineColor(str(sub.outlineColor, '#000000'))
+        setOutlineWidth(num(sub.outlineWidth, 1))
         if (sub.position) setSubtitlePosition(str(sub.position, 'bottom') as SubtitlePositionType)
         setLowPowerRendering(bool(sub.lowPowerRendering, /Windows/i.test(navigator.userAgent)))
         setCaptionMode(sub.captionMode === 'record' ? 'record' : 'realtime')
@@ -92,6 +112,11 @@ export function useSubtitleSettings(): SubtitleSettingsState {
       sourceTextColor: subtitleSourceColor,
       translatedTextColor: subtitleTranslatedColor,
       backgroundOpacity: subtitleBgOpacity,
+      backgroundColor: subtitleBgColor,
+      captionOpacity,
+      showOutline,
+      outlineColor,
+      outlineWidth,
       position: subtitlePosition,
       lowPowerRendering,
       captionMode,
@@ -113,6 +138,11 @@ export function useSubtitleSettings(): SubtitleSettingsState {
     subtitleSourceColor, setSubtitleSourceColor,
     subtitleTranslatedColor, setSubtitleTranslatedColor,
     subtitleBgOpacity, setSubtitleBgOpacity,
+    subtitleBgColor, setSubtitleBgColor,
+    captionOpacity, setCaptionOpacity,
+    showOutline, setShowOutline,
+    outlineColor, setOutlineColor,
+    outlineWidth, setOutlineWidth,
     subtitlePosition, setSubtitlePosition,
     lowPowerRendering, setLowPowerRendering,
     captionMode, setCaptionMode,

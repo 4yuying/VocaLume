@@ -195,6 +195,7 @@ export interface ElectronAPI {
   setSubtitleCaptionHover: (hovered: boolean) => void
   onSubtitleHoverHidden: (callback: (hidden: boolean) => void) => (() => void)
   subtitlePointerDrag: (phase: 'start' | 'move' | 'end', x: number, y: number) => void
+  subtitlePointerResize: (phase: 'start' | 'move' | 'end', side: string, x: number, y: number) => void
   onSubtitleDisplayChanged: (callback: (displayId: number) => void) => (() => void)
   resetSubtitlePosition: () => Promise<void>
   onDragModeChanged: (callback: (enabled: boolean) => void) => (() => void)

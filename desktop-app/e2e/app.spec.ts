@@ -284,7 +284,7 @@ test.describe('Window management', () => {
         win.webContents.send(channel, { sourceText: 'Source ' + number, translatedText: complete ? 'Translation ' + number : '', timestamp: number })
       }, { number, channel, complete })
     }
-    const card = overlay.locator('[aria-live="polite"]').locator('..')
+    const card = overlay.locator('[data-caption-box]')
     await send(1)
     await expect(card.getByText('Translation 1', { exact: true })).toBeAttached()
     await send(2, 'draft-result')
@@ -326,7 +326,7 @@ test.describe('Window management', () => {
     await toggle.check()
 
     const overlay = app.windows().find(window => window.url().endsWith('#/subtitle'))!
-    const card = overlay.locator('[aria-live="polite"]').locator('..')
+    const card = overlay.locator('[data-caption-box]')
     await expect(card).toBeAttached()
     const restorePointer = await app.evaluateHandle(({ BrowserWindow, screen }) => {
       const win = BrowserWindow.getAllWindows().find(window => window.webContents.getURL().endsWith('#/subtitle'))!

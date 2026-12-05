@@ -15,29 +15,61 @@ export function getSubtitleHeight(display: Electron.Display, record = false): nu
   return Math.round(baseHeight * Math.min(scaleFactor, 2))
 }
 
-/** Keep the entire overlay above taskbars and inside the selected monitor. */
+/** Smallest caption box a resize may leave, in screen pixels. */
+export const MIN_SUBTITLE_WIDTH = 240
+/** Fits one source and one translated line at the default size; taller text scrolls. */
+export const MIN_SUBTITLE_HEIGHT = 120
+
+/** A caption box placed by the user: position, and optionally its size. */
+export interface SavedSubtitlePlacement {
+  x: number
+  y: number
+  width?: number
+  height?: number
+  recordHeight?: number
+}
+
+/** Round to a whole screen pixel. Math.round returns -0 for values in (-0.5, 0),
+ * and Electron's setPosition/setBounds reject -0 with "conversion failure". */
+export const toScreenPixel = (value: number): number => Math.round(value) + 0
+
+const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+
+/** Keep the entire overlay above taskbars and inside the selected monitor.
+ * A saved width or height came from the user resizing the box; without one the
+ * box keeps its default size. Any position inside the work area is allowed. */
 export function getSubtitleBounds(
-  display: Electron.Display, saved?: { x: number; y: number }, anchor = 'bottom', record = false
+  display: Electron.Display, saved?: Partial<SavedSubtitlePlacement>, anchor = 'bottom', record = false
 ): Electron.Rectangle {
   const area = display.workArea ?? display.bounds
-  const height = Math.min(getSubtitleHeight(display, record), area.height)
-  const width = Math.min(area.width, Math.max(540, Math.round(area.width * 0.84)))
+  const savedHeight = record ? saved?.recordHeight : saved?.height
+  const height = Math.round(Math.min(area.height, finite(savedHeight)
+    ? Math.max(MIN_SUBTITLE_HEIGHT, savedHeight)
+    : getSubtitleHeight(display, record)))
+  const width = Math.round(Math.min(area.width, finite(saved?.width)
+    ? Math.max(MIN_SUBTITLE_WIDTH, saved.width)
+    : Math.max(540, area.width * 0.84)))
   const maxX = area.x + area.width - width
   const maxY = area.y + area.height - height
-  const x = saved && Number.isFinite(saved.x) ? saved.x : area.x + Math.round((area.width - width) / 2)
-  const y = saved && Number.isFinite(saved.y) ? saved.y : anchor === 'top' ? area.y : maxY
+  const x = finite(saved?.x) ? saved.x : area.x + Math.round((area.width - width) / 2)
+  const y = finite(saved?.y) ? saved.y : anchor === 'top' ? area.y : maxY
   return {
-    x: Math.round(Math.max(area.x, Math.min(x, maxX))),
-    y: Math.round(Math.max(area.y, Math.min(y, maxY))),
+    x: toScreenPixel(Math.max(area.x, Math.min(x, maxX))),
+    y: toScreenPixel(Math.max(area.y, Math.min(y, maxY))),
     width,
     height
   }
 }
 
+export function isRecordCaptionLayout(): boolean {
+  return (process.platform === 'win32' || process.platform === 'darwin') &&
+    store.get('subtitleSettings')?.captionMode === 'record'
+}
+
 export function getSavedSubtitleBounds(display: Electron.Display): Electron.Rectangle {
   const settings = store.get('subtitleSettings')
   return getSubtitleBounds(display, store.get('subtitlePositions')?.[String(display.id)], settings?.position,
-    (process.platform === 'win32' || process.platform === 'darwin') && settings?.captionMode === 'record')
+    isRecordCaptionLayout())
 }
 
 export function resizeSubtitleWindow(ctx: AppContext): void {
