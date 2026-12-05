@@ -56,7 +56,7 @@ interface SubtitleConfig {
   backgroundOpacity: number
   backgroundColor: string
   captionOpacity: number
-  /** Undefined for settings saved before the outline option; those keep the old shadow. */
+  /** Missing in settings saved before the option; treated as on, like the extension. */
   showOutline?: boolean
   outlineColor: string
   outlineWidth: number
@@ -604,10 +604,9 @@ function SubtitleOverlay(): React.JSX.Element {
   const effectiveTextShadow = '0 2px 4px rgba(0,0,0,0.8)'
   const outlineStyle = captionOutlineStyle(config.showOutline, config.outlineColor, config.outlineWidth)
   const captionOpacity = captionOpacityFraction(config.captionOpacity)
-  // Edges that move with the window: the box keeps its anchored side in the
-  // single-caption layout and fills the window in the four-caption layout.
-  const anchoredSides: readonly ResizeSide[] = config.position === 'top' ? ['e', 'w', 'n', 'ne', 'nw'] : ['e', 'w', 's', 'se', 'sw']
-  const boxResizeSides = recordMode ? ALL_RESIZE_SIDES : anchoredSides
+  // Edges of the box that move with the window: its sides and its anchored edge.
+  // Reposition mode offers all eight edges of the window itself.
+  const boxResizeSides: readonly ResizeSide[] = config.position === 'top' ? ['e', 'w', 'n', 'ne', 'nw'] : ['e', 'w', 's', 'se', 'sw']
   const directPointer = windows || mac
   const effectiveFontFamily = a11y.dyslexiaFont ? DYSLEXIA_FONT_FAMILY : BASE_FONT_FAMILY
 
@@ -720,7 +719,6 @@ function SubtitleOverlay(): React.JSX.Element {
           cursor: isEditMode ? 'auto' : 'move',
           touchAction: isEditMode ? 'auto' : 'none',
           textAlign: 'center',
-          height: recordMode ? '100%' : undefined,
           maxHeight: recordMode ? '100%' : undefined,
           overflow: recordMode ? 'auto' : undefined,
           boxSizing: 'border-box'
