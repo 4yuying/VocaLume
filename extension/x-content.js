@@ -317,6 +317,16 @@
   }
 
   const composerSelector = '[contenteditable="true"][data-testid^="tweetTextarea_"], [data-testid^="tweetTextarea_"] [contenteditable="true"]';
+  // Post text is usually [data-testid="tweetText"]. Some posts render their text as a bare
+  // div[lang] inside the article, without that test id. Take the outermost such block,
+  // never one that holds or sits in a tweetText, the composer or VocaLume's own controls.
+  const postSelector = '[data-testid="tweetText"], article div[lang]';
+  function isPostBody(element) {
+    if (element.matches?.('[data-testid="tweetText"]')) return true;
+    if (element.closest?.('[data-testid="tweetText"], .jtl-x-controls, [contenteditable="true"], [role="textbox"]')) return false;
+    if (element.querySelector?.('[data-testid="tweetText"]')) return false;
+    return !element.parentElement?.closest?.('div[lang]');
+  }
   function scan(scope) {
     if (!scope || scope.removed) for (const control of postControls) {
       if (!control.isConnected || !control.jtlSource.isConnected) {
@@ -325,7 +335,7 @@
     }
     if(websiteTextOptInEnabled){
       domChanges.select(scope, composerSelector).forEach(addComposer);
-      domChanges.select(scope, '[data-testid="tweetText"]').forEach(addPost);
+      domChanges.select(scope, postSelector).filter(isPostBody).forEach(addPost);
     }
     syncSpacePanel(scope);
   }

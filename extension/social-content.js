@@ -129,6 +129,9 @@
   const composerSelectors = [...config.composer, editableSelector];
   let translated = new WeakMap();
   const lineOwners = new WeakMap();
+  // Which message node each translation line was created for. Another node in the same
+  // parent gets its own line instead of taking this one over.
+  const lineSources = new WeakMap();
   const discordLines = new WeakMap();
   const composers = new WeakMap();
   const composing = new WeakSet();
@@ -174,20 +177,25 @@
   const hasChinese = text => /[\u3400-\u9fff]/.test(text) && !hasJapanese(text);
   const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
 
+  // The extension's own translation lines and buttons sit inside chat rows. They are
+  // never message text: "中：翻譯中…" sent as a message took over the row's translation line.
+  const OWN_UI = '.jtl-social-translation,.jtl-social-controls';
+  const isOwnUi = element => Boolean(element?.closest?.(OWN_UI));
+
   function messageTextNode(node) {
     if (!node?.querySelectorAll || site === 'discord') return node;
     const explicit = node.querySelector?.([
       '[data-e2e="message-text"]', '[class*="CommentContent"]', '[class*="CommentText"]',
       '.danmaku-content', '.reply-content', '.sub-reply-content'
     ].join(','));
-    if (explicit && matchesReadLanguage(clean(explicit.innerText || explicit.textContent))) return explicit;
+    if (explicit && !isOwnUi(explicit) && matchesReadLanguage(clean(explicit.innerText || explicit.textContent))) return explicit;
 
     // TikTok's fallback chat selector can cover the avatar, nickname, badge and
     // message in one React container. Prefer the smallest Japanese leaf that is
     // not part of account metadata so names and rankings are not translated.
     const metadata = '[data-e2e*="user" i],[data-e2e*="avatar" i],[class*="Author"],[class*="Avatar"],[class*="Nickname"],[class*="UserName"],a';
     const candidates = [...node.querySelectorAll('span,p,div')].filter(element => {
-      if (element.closest?.(metadata)) return false;
+      if (element.closest?.(metadata) || isOwnUi(element)) return false;
       const text = clean(element.innerText || element.textContent);
       if (!text || !matchesReadLanguage(text)) return false;
       return ![...element.children].some(child => matchesReadLanguage(clean(child.innerText || child.textContent)));
@@ -289,6 +297,7 @@
     if (contextInvalid || !enabled || !node?.isConnected || node.closest?.('.jtl-social-translation,.jtl-social-controls')) return;
     const auto = site === 'twitch' && streamerChatMode && !isTitle;
     if (!isTitle && !auto) node = messageTextNode(node);
+    if (isOwnUi(node)) return;
     const detectionEpoch = epoch;
     const readText = () => String(node.innerText || node.textContent || '').trim();
     const source = readText();
@@ -299,7 +308,13 @@
       ? await globalThis.VocaLumeTranslationGuards.streamerChatDirection(source, languageSettings.readTarget, value => chrome.i18n.detectLanguage(value))
       : matchesReadLanguage(source) ? direction('read') : null;
     if (detectionEpoch !== epoch || !node.isConnected || readText() !== source) return;
-    let line = site === 'discord' ? discordLines.get(node) : parent?.querySelector(':scope > .jtl-social-translation');
+    let line;
+    if (site === 'discord') line = discordLines.get(node);
+    else {
+      const siblings = parent?.querySelectorAll ? [...parent.querySelectorAll(':scope > .jtl-social-translation')]
+        : [parent?.querySelector?.(':scope > .jtl-social-translation')].filter(Boolean);
+      line = siblings.find(candidate => lineSources.get(candidate) === node) || siblings.find(candidate => !lineSources.has(candidate));
+    }
     if (line && !line.isConnected) line = undefined;
     if (!source || source.length > 3000 || !readDirection) {
       if (translated.has(node)) {
@@ -319,6 +334,7 @@
         discordLines.set(node, line);
       }
       node.insertAdjacentElement('afterend', line);
+      lineSources.set(line, node);
     }
     const owner = {};
     lineOwners.set(line, owner);
@@ -714,6 +730,7 @@
       ? domChanges.select(scope, `:is(${semanticRegions}) :is(span,p,div)`)
       : [...document.querySelectorAll(semanticRegions)].flatMap(region => [...region.querySelectorAll('span,p,div')]))
       .filter(element => {
+        if (isOwnUi(element)) return false;
         const text = clean(element.innerText || element.textContent);
         return text && matchesReadLanguage(text) && ![...element.children].some(child => matchesReadLanguage(clean(child.innerText || child.textContent)));
       });

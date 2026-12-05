@@ -406,3 +406,37 @@ test('Bilibili live finds the danmaku editor inside its chat panel without a pla
  await settle();
  assert.equal(t.box.value,'今日もとても可愛いですね！');
 });
+
+test('Twitch never sends its own pending status as a message, and the first reply still shows',async()=>{
+ const lines=[];
+ const leaf={textContent:'バーニングゴジラ期',innerText:'バーニングゴジラ期',children:[],isConnected:true,querySelector(){return null;},querySelectorAll(){return [];},closest:()=>null,
+  parentElement:{querySelector:()=>lines.find(line=>line.isConnected)},
+  insertAdjacentElement(_,line){line.isConnected=true;line.closest=selector=>selector.includes('jtl-social-translation')?line:null;line.querySelectorAll=()=>[];line.insertAdjacentElement=()=>{};line.parentElement={querySelector:()=>null};lines.push(line);}};
+ // The chat row holds the message leaf and, once added, the extension's own translation line.
+ const row={textContent:'',get innerText(){return leaf.textContent+lines.map(line=>line.textContent).join('');},children:[],isConnected:true,querySelector(){return null;},
+  querySelectorAll:()=>[leaf,...lines.filter(line=>line.isConnected)],closest:()=>null,parentElement:{querySelector:()=>null},insertAdjacentElement(){}};
+ const t=setup('www.twitch.tv',row);await settle();
+ const sent=()=>t.requests.filter(r=>r.message.type==='translate').map(r=>r.message.text);
+ assert.deepEqual(sent(),['バーニングゴジラ期']);
+ assert.match(lines[0].textContent,/翻譯中/);
+ t.scan();await settle();
+ assert.deepEqual(sent(),['バーニングゴジラ期'],'the pending status line is never a message');
+ t.requests[0].reply({ok:true,text:'燃燒哥吉拉期'});await settle();
+ assert.equal(lines.filter(line=>line.isConnected).length,1);
+ assert.equal(lines[0].textContent,'中：燃燒哥吉拉期');
+});
+
+test('two chat messages under one parent each keep their own translation line',async()=>{
+ const lines=[];
+ const parent={querySelectorAll:()=>lines.filter(line=>line.isConnected)};
+ const message=text=>({textContent:text,innerText:text,children:[],isConnected:true,querySelector(){return null;},querySelectorAll(){return [];},closest:()=>null,parentElement:parent,
+  insertAdjacentElement(_,line){line.isConnected=true;lines.push(line);}});
+ const first=message('配信ありがとう'),second=message('おつかれさま');
+ const t=setup('www.twitch.tv',[first,second]);await settle();
+ const requests=t.requests.filter(r=>r.message.type==='translate');
+ assert.equal(requests.length,2);
+ for(const request of requests)request.reply({ok:true,text:request.message.text==='配信ありがとう'?'謝謝直播':'辛苦了'});
+ await settle();t.scan();await settle();
+ assert.deepEqual(lines.filter(line=>line.isConnected).map(line=>line.textContent).sort(),['中：謝謝直播','中：辛苦了'].sort());
+ assert.equal(t.requests.filter(r=>r.message.type==='translate').length,2);
+});
