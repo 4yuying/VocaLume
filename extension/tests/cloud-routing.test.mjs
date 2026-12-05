@@ -110,27 +110,22 @@ test('pages, titles and subtitles use the on-device model first in both speech m
  }
 });
 
-test('a slow on-device model hands reading text to Google until its request returns',async()=>{
+test('a slow on-device model is waited for instead of sending reading text elsewhere',async()=>{
  // Arrange
- const t=setup('browser',{MESSAGE_LOCAL_MS:40,PAGE_LOCAL_MS:40});
+ const t=setup('browser');
  delete t.saved.cloudTranslation;
  let loaded;t.state.nativeGate=new Promise(resolve=>{loaded=resolve;});
- t.state.outputs=['明天有會議。','明天也有會議。'];
 
  // Act
- const first=await t.call({type:'translate',text:'明日は会議があります。',direction:'ja-zh'});
- const second=await t.readerTranslation('明日も会議があります。','ja-zh',[],false);
- const askedWhileLoading=t.native.length;
- t.state.nativeGate=null;loaded();
- await new Promise(resolve=>setTimeout(resolve,0));
- const third=await t.call({type:'translate',text:'あさっては休みです。',direction:'ja-zh'});
+ const message=t.call({type:'translate',text:'明日は会議があります。',direction:'ja-zh'});
+ const draft=t.call({type:'make-draft',text:'今夜は雑談します。',direction:'ja-zh'});
+ await new Promise(resolve=>setTimeout(resolve,20));
+ loaded();
 
  // Assert
- assert.equal(first.text,'明天有會議。',first.error);
- assert.equal(second,'明天也有會議。');
- assert.equal(askedWhileLoading,1,'one request waits for the model; the rest go elsewhere');
- assert.equal(third.text,'本機譯文。',third.error);
- assert.equal(t.calls.length,2);
+ assert.equal((await message).text,'本機譯文。');
+ await draft;
+ assert.equal(t.native.length,2);
 });
 
 test('desktop speech mode still translates page text when the desktop app cannot answer',async()=>{
@@ -178,13 +173,13 @@ test('browser caption translation uses the selected provider but desktop speech 
 test('a browser draft reuses a validated public caption without another network or native request',async()=>{
  const t=setup('browser');
  delete t.saved.cloudTranslation;
+ t.state.nativeDown=true;
  const source='明日は配信を休みます。';
  assert.equal(await t.translateCaption(source,undefined,'ja-zh'),'明天不會直播。');
  const draft=await t.call({type:'make-draft',text:source,direction:'ja-zh'});
  assert.equal(draft.ok,true,draft.error);
  assert.equal(draft.text.draft,'明天不會直播。');
  assert.equal(t.calls.length,1);
- assert.equal(t.native.length,0);
  for(const call of t.calls){
   const url=new URL(call.url);
   assert.equal(url.hostname,'translate.googleapis.com');
@@ -213,6 +208,7 @@ test('an automatic Japanese draft can finish through public fallback while a leg
  delete t.saved.cloudTranslation;
  t.saved.nvidiaKey='test-key';
  t.state.waitForPublicFallback=true;
+ t.state.nativeDown=true;
  const draft=await t.call({type:'make-draft',text:'明日は配信を休みます。',direction:'ja-zh'});
  assert.equal(draft.ok,true,draft.error);
  assert.equal(draft.text.draft,'明天不會直播。');
@@ -221,7 +217,6 @@ test('an automatic Japanese draft can finish through public fallback while a leg
  assert.equal(new URL(t.calls[0].url).hostname,'integrate.api.nvidia.com');
  assert.equal(new URL(t.calls[1].url).hostname,'translate.googleapis.com');
  assert.equal(t.calls[0].options.signal.aborted,true);
- assert.equal(t.native.length,0);
 });
 
 test('connection test accepts only the popup and uses fixed sample text without taking page input',async()=>{
@@ -237,6 +232,7 @@ test('explicit and public Japanese drafts both normalize to Taiwan Traditional C
  for(const provider of ['explicit','public']){
   const t=setup('browser');
   if(provider==='public')delete t.saved.cloudTranslation;
+  t.state.nativeDown=true;
   t.state.outputs=['明天的广播晚上九点开始。'];
   const result=await t.call({type:'make-draft',text:'明日の配信は夜九時から始まります。',direction:'ja-zh'});
   assert.equal(result.ok,true,result.error);

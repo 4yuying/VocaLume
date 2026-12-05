@@ -136,6 +136,7 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
 }
 
 export function registerTextTranslationIpc(ctx: AppContext): void {
-  const translate = createTextTranslator(ctx)
+  // Messages arrive in bursts; reloading PLaMo 3 for each one took seconds.
+  const translate = createTextTranslator(ctx, undefined, { keepLoadedMs: 3 * 60_000 })
   ipcMain.handle('translate-text', (_event, input: unknown, from: unknown, to: unknown) => translate(input, from, to))
 }

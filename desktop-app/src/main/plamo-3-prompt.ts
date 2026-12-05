@@ -29,6 +29,27 @@ const JA_ZH_LIVE_TERMS = [
   { source: 'てぇてぇ', target: '好尊' }
 ]
 
+// Livestream words PLaMo 3 read literally in short chat lines: stream as a creek,
+// 방송 as a TV programme, 開台 as a product launch. Each applies to one direction,
+// and not when the sentence is clearly about something else.
+const CHAT_TERMS: Record<string, ReadonlyArray<{ match: RegExp; unless?: RegExp; target: string }>> = {
+  'en>zh-hant': [{
+    match: /\b(?:live ?)?stream\b/iu,
+    unless: /\b(?:river|creek|water|bank|mountain|fish\w*|forest|data|bytes?|file)\b/iu,
+    target: '直播'
+  }],
+  'ko>zh-hant': [{ match: /방송/u, unless: /방송국|뉴스|라디오|TV|텔레비전|드라마|예능/iu, target: '直播' }],
+  'ja>zh-hant': [{ match: /初見です/u, target: '第一次來看' }],
+  'zh-hant>en': [{ match: /開[台臺]/u, unless: /電視|電臺|電台|燈/u, target: 'go live' }]
+}
+
+function chatTerms(text: string, from: string, to: string) {
+  return (CHAT_TERMS[`${from}>${to}`] ?? []).flatMap(({ match, unless, target }) => {
+    const source = text.match(match)?.[0]
+    return source && !unless?.test(text) ? [{ source, target }] : []
+  })
+}
+
 const LIVE_RESTART = /(?:枠を?取り直(?:す|して|そう))/u
 const NON_STREAM_FRAME = /予約|病院|OCR|認識範囲|選択範囲|画面の枠|額縁/iu
 
@@ -111,6 +132,7 @@ export async function buildPlamo3Prompt(
       terms.set(source, target)
     }
   }
+  for (const { source, target } of chatTerms(text, sourceLanguage, targetLanguage)) terms.set(source, target)
   for (const { source, target } of plamoTraditionalCaptionTerms(text, from, to)) terms.set(source, target)
   for (const { source, target } of selectApplicableGlossary(text, glossary) ?? []) {
     if (target?.trim()) terms.set(source, target)

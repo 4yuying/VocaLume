@@ -96,3 +96,24 @@ describe('PLaMo 3 translation prompt', () => {
     expect(prompt.toJSON()).toEqual(expect.arrayContaining([japanese, replacement]))
   })
 })
+
+describe('livestream chat terms', () => {
+  it.each([
+    ['The stream was fun', 'en', 'zh', 'stream', '直播'],
+    ['다음 방송은 언제예요?', 'ko', 'zh', '방송', '直播'],
+    ['下次什麼時候開台？', 'zh', 'en', '開台', 'go live'],
+    ['初見です、よろしく', 'ja', 'zh', '初見です', '第一次來看']
+  ])('offers the stream meaning for %s', async (text, from, to, source, target) => {
+    const prompt = JSON.stringify(await buildPlamo3Prompt(text, from, to))
+    expect(prompt).toContain('<|plamo:index|>')
+    expect(prompt).toContain(`"${source}"`)
+    expect(prompt).toContain(`"${target}"`)
+  })
+
+  it.each([
+    ['We crossed a stream in the forest', 'en', 'zh'],
+    ['뉴스 방송을 봤어요', 'ko', 'zh']
+  ])('leaves other meanings alone: %s', async (text, from, to) => {
+    expect(JSON.stringify(await buildPlamo3Prompt(text, from, to))).not.toContain('<|plamo:index|>')
+  })
+})
