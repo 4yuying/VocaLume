@@ -17,7 +17,8 @@ export function getSubtitleHeight(display: Electron.Display, record = false): nu
 
 /** Smallest caption box a resize may leave, in screen pixels. */
 export const MIN_SUBTITLE_WIDTH = 240
-export const MIN_SUBTITLE_HEIGHT = 80
+/** Fits one source and one translated line at the default size; taller text scrolls. */
+export const MIN_SUBTITLE_HEIGHT = 120
 
 /** A caption box placed by the user: position, and optionally its size. */
 export interface SavedSubtitlePlacement {

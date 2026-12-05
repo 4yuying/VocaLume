@@ -279,6 +279,7 @@ function SubtitleOverlay(): React.JSX.Element {
   const editInputRef = useRef<HTMLInputElement>(null)
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const captionRef = useRef<HTMLDivElement>(null)
+  const captionScrollRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<{ id: number; x: number; y: number; frame?: number } | null>(null)
   const resizeRef = useRef<{ id: number; side: ResizeSide; x: number; y: number; frame?: number } | null>(null)
 
@@ -287,7 +288,7 @@ function SubtitleOverlay(): React.JSX.Element {
   const resetSilenceTimer = useCallback((at = Date.now()) => {
     if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
     silenceTimerRef.current = setTimeout(() => {
-      if (!dragRef.current) setVisible(false)
+      if (!dragRef.current && !resizeRef.current) setVisible(false)
     }, Math.max(0, (windows ? 3000 : SILENCE_TIMEOUT_MS) - Math.max(0, Date.now() - at)))
   }, [windows])
 
@@ -422,6 +423,19 @@ function SubtitleOverlay(): React.JSX.Element {
     onPointerCancel: endDrag,
     onLostPointerCapture: endDrag
   }
+
+  // Keep the newest caption in view when the box is shorter than its text.
+  // Lines can still grow after this render (font loading, confidence spans), so
+  // follow their size until the next caption arrives.
+  useLayoutEffect(() => {
+    const scroller = captionScrollRef.current
+    if (!scroller) return
+    const toEnd = (): void => { scroller.scrollTop = scroller.scrollHeight }
+    toEnd()
+    const observer = new ResizeObserver(toEnd)
+    for (const child of Array.from(scroller.children)) observer.observe(child)
+    return () => observer.disconnect()
+  }, [confirmedText, interimText, translatedText, completedCaptions, isEditing, speakerLabel])
 
   // Load initial settings and listen for changes
   useEffect(() => {
@@ -698,6 +712,7 @@ function SubtitleOverlay(): React.JSX.Element {
       {/* Caption overlay */}
       <div
         ref={captionRef}
+        data-caption-box=""
         {...dragHandlers}
         onPointerEnter={() => {
           if (mac && !config.hideOnHover) window.api.setSubtitleCaptionHover?.(true)
@@ -719,12 +734,16 @@ function SubtitleOverlay(): React.JSX.Element {
           cursor: isEditMode ? 'auto' : 'move',
           touchAction: isEditMode ? 'auto' : 'none',
           textAlign: 'center',
-          maxHeight: recordMode ? '100%' : undefined,
-          overflow: recordMode ? 'auto' : undefined,
+          // A box taller than its window scrolls instead of being clipped.
+          maxHeight: '100%',
+          display: 'flex',
+          flexDirection: 'column',
           boxSizing: 'border-box'
         }}
       >
         {directPointer && captionVisible && !captionHoverHidden && !isEditMode && !isDragMode && resizeHandles(boxResizeSides)}
+        {/* The edge handles stay outside this scroller so they keep to the box edges. */}
+        <div ref={captionScrollRef} style={{ minHeight: 0, overflowY: 'auto', scrollbarWidth: 'thin' }}>
         {recordMode && completedCaptions.slice(0, -1).map(caption => (
           <div key={caption.timestamp} style={{ marginBottom: '0.5rem', wordBreak: 'break-word', ...outlineStyle, ...spacingStyle }}>
             <div style={{ color: effectiveSourceColor, fontSize: effectiveFontSize, fontWeight: 600 }}>
@@ -874,6 +893,7 @@ function SubtitleOverlay(): React.JSX.Element {
             </button>
           </div>
         )}
+        </div>
       </div>
     </div>
   )
