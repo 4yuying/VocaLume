@@ -17,9 +17,6 @@ export const EXTENSION_CAPTION_DEFAULTS = {
 export const CAPTION_FONT_MIN = 14
 export const CAPTION_FONT_MAX = 42
 
-/** The shadow the app used before it had an outline setting. */
-const LEGACY_TEXT_SHADOW = '0 2px 4px rgba(0,0,0,0.8)'
-
 const HEX = /^#[0-9a-f]{6}$/i
 const clamp = (value: unknown, min: number, max: number, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback
@@ -31,13 +28,12 @@ export function captionBackground(color: unknown, opacity: unknown): string {
 }
 
 /** Text outline as the extension draws it: a thin stroke plus four offset shadows.
- * Settings saved before the outline option existed keep the old soft shadow. */
+ * Like the extension, the outline is on unless it was turned off. */
 export function captionOutlineStyle(
   showOutline: boolean | undefined, outlineColor: unknown, outlineWidth: unknown
 ): React.CSSProperties {
-  if (showOutline === undefined) return { textShadow: LEGACY_TEXT_SHADOW }
   const width = clamp(outlineWidth, 0, 4, 1)
-  if (!showOutline || width <= 0) return { textShadow: 'none' }
+  if (showOutline === false || width <= 0) return { textShadow: 'none' }
   const color = typeof outlineColor === 'string' && HEX.test(outlineColor) ? outlineColor : '#000000'
   const w = `${width}px`
   return {

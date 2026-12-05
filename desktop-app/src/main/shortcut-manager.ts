@@ -114,7 +114,8 @@ export function registerGlobalShortcuts(ctx: AppContext): () => void {
   // Increase font size
   tryRegister('increase-font', shortcuts['increase-font'], () => {
     const settings = store.get('subtitleSettings')
-    const newSize = Math.min(settings.fontSize + 2, 42) // The settings slider and the extension stop at 42 px.
+    // The settings slider and the extension stop at 42 px; never shrink a larger stored size.
+    const newSize = Math.max(settings.fontSize, Math.min(settings.fontSize + 2, 42))
     if (newSize === settings.fontSize) return
     store.set('subtitleSettings', { ...settings, fontSize: newSize })
     ctx.subtitleWindow?.webContents.send('subtitle-settings-changed', { ...settings, fontSize: newSize })

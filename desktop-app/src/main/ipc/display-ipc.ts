@@ -109,9 +109,10 @@ export function setSubtitleInteractionMode(ctx: AppContext, mode: SubtitleIntera
   const next = enabled ? mode : interaction.mode === mode ? 'view' : interaction.mode
   if (next !== interaction.mode && interaction.drag) {
     const resized = !!interaction.resize
+    const from = interaction.drag.bounds
     interaction.drag = undefined
     interaction.resize = undefined
-    rememberSubtitlePosition(ctx, window, resized)
+    rememberSubtitlePosition(ctx, window, resized, from)
   }
   interaction.mode = next
   interaction.hovered = false
@@ -129,12 +130,21 @@ export function toggleSubtitleEditMode(ctx: AppContext): boolean {
   return !!window && setSubtitleInteractionMode(ctx, 'edit', interactionFor(window).mode !== 'edit')
 }
 
-function rememberSubtitlePosition(ctx: AppContext, window: BrowserWindow, resized = false): void {
+function rememberSubtitlePosition(ctx: AppContext, window: BrowserWindow, resized = false, from?: Electron.Rectangle): void {
   const current = window.getBounds()
   const display = screen.getDisplayMatching(current)
   const record = isRecordCaptionLayout()
   const positions = store.get('subtitlePositions') ?? {}
-  const previous = positions[String(display.id)]
+  // A box dropped on another display brings the size the user gave it there.
+  const source = from ? screen.getDisplayMatching(from) : display
+  const carried = source.id !== display.id ? positions[String(source.id)] : undefined
+  const { width, height, recordHeight } = carried ?? {}
+  const previous = {
+    ...positions[String(display.id)],
+    ...(width !== undefined ? { width } : {}),
+    ...(height !== undefined ? { height } : {}),
+    ...(recordHeight !== undefined ? { recordHeight } : {})
+  }
   const placement = {
     ...previous,
     x: current.x,
@@ -253,7 +263,7 @@ export function registerDisplayIpc(ctx: AppContext): void {
     if (nextX !== currentX || nextY !== currentY) window.setPosition(nextX, nextY)
     if (phase === 'end') {
       interaction.drag = undefined
-      if (nextX !== drag.bounds.x || nextY !== drag.bounds.y) rememberSubtitlePosition(ctx, window)
+      if (nextX !== drag.bounds.x || nextY !== drag.bounds.y) rememberSubtitlePosition(ctx, window, false, drag.bounds)
       updateSubtitleInput(ctx, window, interaction)
     }
   })
