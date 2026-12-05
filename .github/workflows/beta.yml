@@ -134,8 +134,8 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $setup = @(Get-ChildItem dist -Recurse -Filter '*.exe' | Where-Object Name -Match 'Setup.*4\.6\.7')
-          if ($setup.Count -ne 1) { throw 'Expected exactly one 4.6.7 installer' }
+          $setup = @(Get-ChildItem dist -Recurse -Filter '*.exe' | Where-Object Name -Match 'Setup.*4\.6\.8')
+          if ($setup.Count -ne 1) { throw 'Expected exactly one 4.6.8 installer' }
           Write-Host "Installer SHA256: $((Get-FileHash $setup[0].FullName).Hash.ToLowerInvariant())"
           $install = Join-Path $env:RUNNER_TEMP 'VocaLume-install-smoke'
           $proc = Start-Process -FilePath $setup[0].FullName -ArgumentList "/S /D=$install" -Wait -PassThru
@@ -143,7 +143,7 @@ jobs:
           $exe = Join-Path $install 'VocaLume.exe'
           if (!(Test-Path $exe)) { throw 'Installed VocaLume.exe not found' }
           $version = (Get-Item $exe).VersionInfo.ProductVersion
-          if ($version -notmatch '^4\.6\.7(?:\.0)?$') { throw "Unexpected installed version: $version" }
+          if ($version -notmatch '^4\.6\.8(?:\.0)?$') { throw "Unexpected installed version: $version" }
           Start-Process -FilePath $exe -ArgumentList "--user-data-dir=$env:RUNNER_TEMP\VocaLume-test-profile"
           $deadline = (Get-Date).AddSeconds(85)
           do {
