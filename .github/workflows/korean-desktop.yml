@@ -1,0 +1,72 @@
+name: AppImage FUSE Korean captions
+on: workflow_dispatch
+permissions:
+  contents: read
+  actions: read
+jobs:
+  korean:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: desktop-app
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0t64 libnss3 libasound2t64 libfuse2t64 fuse3 patchelf libasound2t64
+      - run: npm ci --ignore-scripts
+      - name: Build AppImage
+        run: |
+          node node_modules/electron/install.js
+          node node_modules/ffmpeg-static/install.js
+          npm run build
+          CXXFLAGS="-include string" npx electron-builder --linux AppImage --x64 --publish never
+          test -f dist/linux-unpacked/resources/app.asar.unpacked/node_modules/naudiodon/build/Release/libportaudio.so.2
+          patchelf --print-rpath dist/linux-unpacked/resources/app.asar.unpacked/node_modules/naudiodon/build/Release/naudiodon.node | grep -Fx '$ORIGIN'
+      - name: Check FUSE device
+        run: |
+          if ! test -c /dev/fuse; then sudo modprobe fuse; fi
+          test -c /dev/fuse
+          ls -l /dev/fuse
+          if ! command -v fusermount; then
+            sudo ln -s "$(command -v fusermount3)" /usr/local/bin/fusermount
+          fi
+      - name: Prepare Korean broadcast sample
+        run: |
+          curl -fsSL --retry 3 https://catalog.ldc.upenn.edu/desc/addenda/LDC2006S42.wav -o korean-voa.wav
+          python - <<'PY'
+          import hashlib, wave
+          from pathlib import Path
+          assert hashlib.sha256(Path("korean-voa.wav").read_bytes()).hexdigest() == "dcb7971c9d08c283451e920318a678dbc37e0e533751786f5b502e65a3fd4e47"
+          with wave.open("korean-voa.wav", "rb") as f:
+              assert f.getframerate() == 16000 and f.getsampwidth() == 2 and f.getnchannels() == 1
+              f.setpos(round(12.323 * 16000))
+              Path("korean.pcm").write_bytes(f.readframes(round(6.057 * 16000)))
+          PY
+      - name: Verify captions from FUSE-mounted AppImage
+        run: |
+          images=(dist/*.AppImage)
+          test "${#images[@]}" = 1 && test -f "${images[0]}"
+          chmod +x "${images[0]}"
+          cat > "$HOME/.asoundrc" <<'ALSA'
+          pcm.loopback_ci {
+            type file
+            slave.pcm "null"
+            file "/tmp/vocalume-loopback.raw"
+            format "raw"
+            hint { show on description "VocaLume CI Loopback" }
+          }
+          ALSA
+          unset APPIMAGE_EXTRACT_AND_RUN APPIMAGE_EXTRACT_AND_RUN_MODE
+          CHECK_VIRTUAL_MIC=1 KOREAN_REQUIRE_FUSE=1 KOREAN_PACKAGED_APP="$PWD/${images[0]}" KOREAN_PCM=korean.pcm DEBUG=pw:browser ELECTRON_ENABLE_LOGGING=1 xvfb-run -a npx playwright test korean-zipformer-ci

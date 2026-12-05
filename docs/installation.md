@@ -57,7 +57,7 @@ The script uses the App's bundled runtime. If the App is installed in a differen
 
 ## Linux
 
-On Linux, use the standalone App or browser-only mode. Browser mode requires WebGPU, an initial recognition-model download and network text translation.
+On Linux, use the standalone App or browser-only mode. Browser recognition requires an initial model download. With Korean selected, the browser can recognize speech on the CPU with Zipformer. Other browser recognition languages and the Whisper fallback use WebGPU. Text translation in browser-only mode uses the network.
 
 ## First captions and replies
 

@@ -35,7 +35,7 @@ jobs:
           cd extension
           zip -r ../beta/vocalume-extension.zip \
             manifest.json background.js offscreen.html offscreen.js audio-worklet.js \
-            speech-worker.js vad-worker.js whisper-runtime.js desktop-worker.js native-client.mjs ui-language-sync.mjs \
+            speech-worker.js korean-zipformer-worker.js korean-zipformer.mjs vad-worker.js whisper-runtime.js desktop-worker.js native-client.mjs ui-language-sync.mjs \
             cloud-api.mjs capture-status.mjs ui-language.mjs ui-messages.mjs ui-messages-zh-cn.mjs ui-messages-ja.mjs ui-messages-ko.mjs ui-messages-desktop-ja.mjs ui-messages-desktop-ko.mjs website-language.mjs website-language-content.js page-language.js popup-locale.mjs youtube-glossary.mjs youtube-channel.js youtube-source.js youtube-cue.mjs taiwan-chinese.mjs cue-cursor.mjs recording-queue.mjs streaming.mjs sentence-boundary.mjs stream-core.mjs token-stream.mjs preview-budget.mjs \
             translation-policy.mjs semantic-validation.mjs translation-guards.js translation-guards.mjs game-vocabulary.mjs streamer-vocabulary.js streamer-vocabulary.mjs popup.html popup.js popup.css content.js content.css \
             dom-changes.js x-content.js x-content.css social-content.js social-content.css \
@@ -117,6 +117,10 @@ jobs:
       - run: npm run lint
         if: runner.os == 'Linux'
       - run: npm test -- --run
+      - name: Exercise Korean Zipformer native decode
+        if: runner.os == 'Windows' || runner.os == 'Linux'
+        shell: bash
+        run: npm run smoke:korean-zipformer -- "$RUNNER_TEMP/korean-zipformer" --download
       - name: Build the Intel Mac speech engine
         if: matrix.os == 'macos-15-intel'
         run: node scripts/rebuild-whisper-mac-x64.cjs
@@ -127,6 +131,9 @@ jobs:
         if: matrix.artifact == 'Windows' || matrix.artifact == 'Linux'
         run: node scripts/stage-haas.mjs
       - run: npm run build
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y patchelf
       - name: Build unsigned beta package
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
@@ -169,7 +176,13 @@ jobs:
           scratch=$(mktemp -d)
           (cd "$scratch" && "$image" --appimage-extract 'resources/haas-ja/*' > /dev/null)
           node scripts/verify-bundled-haas.mjs "$scratch/squashfs-root/resources/haas-ja"
-      - name: Verify Mac package contents
+      - name: Verify packaged Windows runtime
+        if: runner.os == 'Windows'
+        run: node scripts/verify-windows-package.cjs dist/win-unpacked
+      - name: Verify packaged Linux native speech runtime
+        if: runner.os == 'Linux'
+        run: node scripts/verify-linux-package.cjs dist/linux-unpacked
+      - name: Verify Mac package contents and native browser transport
         if: runner.os == 'macOS'
         env:
           MAC_APP: ${{ matrix.mac_app }}

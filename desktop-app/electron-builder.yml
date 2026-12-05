@@ -157,6 +157,8 @@ linux:
   asarUnpack:
     - 'node_modules/@kutalia/whisper-node-addon/**'
     - 'node_modules/node-llama-cpp/**'
+    - 'node_modules/sherpa-onnx*/**'
+    - 'node_modules/naudiodon/build/Release/**'
 nsis:
   oneClick: false
   perMachine: false

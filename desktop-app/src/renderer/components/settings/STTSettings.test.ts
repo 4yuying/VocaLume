@@ -49,3 +49,11 @@ it('retains macOS speech settings and the Windows Japanese recognition options',
   expect(windows).toContain('Haas-ja Q8_0')
   expect(windows).toContain('SenseVoice Small (Offline)')
 })
+
+it('shows the automatic Korean engine for the current platform', () => {
+  const mac = renderSettings({ platform: 'darwin', sourceLanguage: 'ko', macEngines: availableMacEngines })
+  const windows = renderSettings({ platform: 'win32', sourceLanguage: 'ko' })
+  expect(mac).toContain('value="apple-speech-transcriber" selected=""')
+  expect(windows).toContain('value="korean-zipformer" selected=""')
+  expect(windows).toContain('Korean Zipformer 174M (Offline)')
+})

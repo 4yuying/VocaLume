@@ -26,7 +26,8 @@
     "shadow:ja-en:cloud": "LT_SHADOW_JA_EN=1 LT_SHADOW_CLOUD=1 electron-vite dev",
     "shadow:ja-en:cloud-all": "LT_SHADOW_JA_EN=1 LT_SHADOW_CLOUD=1 LT_SHADOW_GEMINI_LIVE=1 electron-vite dev",
     "test:stability": "node scripts/stability-gate.mjs",
-    "diagnose:compatibility": "node scripts/qualification-report.mjs"
+    "diagnose:compatibility": "node scripts/qualification-report.mjs",
+    "smoke:korean-zipformer": "node scripts/smoke-korean-zipformer.cjs"
   },
   "dependencies": {
     "@electron-toolkit/utils": "^3.0.0",
@@ -43,7 +44,7 @@
   },
   "optionalDependencies": {
     "naudiodon": "^2.3.0",
-    "sherpa-onnx-node": "^2.0.1"
+    "sherpa-onnx-node": "2.0.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

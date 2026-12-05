@@ -185,6 +185,7 @@ export function getSttDisplayName(sttEngine: SttEngineType, whisperVariant: Whis
   switch (sttEngine) {
     case 'apple-speech-transcriber': return 'Apple Speech (Zero Setup)'
     case 'sensevoice-sherpa': return 'SenseVoice Small (Ultra-fast, Offline)'
+    case 'korean-zipformer': return 'Korean Zipformer 174M (Streaming, Offline)'
     case 'qwen3-asr': return 'Qwen3-ASR 0.6B (Apple Silicon)'
     case 'kotoba-whisper': return 'Kotoba-Whisper v2.0 (JA-optimized)'
     case 'mlx-whisper': return 'mlx-whisper (Apple Silicon)'

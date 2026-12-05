@@ -16,6 +16,9 @@ const names = [`VocaLume-${version}-arm64.dmg`, `VocaLume-${version}.dmg`,
   `VocaLume.Setup.${version}.exe`, `VocaLume-${version}.AppImage`, universalExtension, windowsExtension];
 for (const name of names) if (statSync(join(root, name)).size < 1000) throw new Error(`Missing or empty package: ${name}`);
 const commonInstallerFiles = [
+  'korean-zipformer-worker.js', 'korean-zipformer.mjs',
+  'vendor/sherpa-onnx/sherpa-onnx-asr.js', 'vendor/sherpa-onnx/sherpa-onnx-wasm-web.js',
+  'vendor/sherpa-onnx/sherpa-onnx-wasm-web.wasm', 'vendor/sherpa-onnx/LICENSE',
   'cloud-api.mjs', 'ui-language-sync.mjs', 'ui-language.mjs', 'ui-messages.mjs',
   'ui-messages-zh-cn.mjs', 'ui-messages-ja.mjs', 'ui-messages-ko.mjs',
   'ui-messages-desktop-ja.mjs', 'ui-messages-desktop-ko.mjs', 'website-language.mjs',

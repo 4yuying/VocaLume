@@ -37,7 +37,8 @@ export function STTSettings({
   const manualHaas = platform === 'win32' || platform === 'linux'
   const effectiveEngine = macEngines
     ? resolveMacSpeechEngine(sourceLanguage, sttEngine, macEngines)
-    : resolveSpeechEngine(sourceLanguage, sttEngine, manualHaas)
+    : resolveSpeechEngine(sourceLanguage, sttEngine, manualHaas, 'whisper-local',
+      platform === 'win32' || platform === 'linux' ? 'korean-zipformer' : 'sensevoice-sherpa')
   const usesHaas = effectiveEngine.startsWith('haas-ja-')
   const usesSenseVoice = /^(zh|yue|en|ko)(?:-|$)/i.test(sourceLanguage)
   const automaticEngine = (usesHaas && !manualHaas) || usesSenseVoice || (macEngines?.appleSilicon && sourceLanguage === 'ja')
@@ -62,6 +63,9 @@ export function STTSettings({
           <option value="kotoba-whisper">{t("Kotoba-Whisper v2.0 (JA-optimized, Apple Silicon)")}</option>
         )}
         <option value="sensevoice-sherpa">{t("SenseVoice Small (Offline)")}</option>
+        {(platform === 'win32' || platform === 'linux') && (
+          <option value="korean-zipformer">{t("Korean Zipformer 174M (Offline)")}</option>
+        )}
         {macEngines?.qwenAsr && (
           <option value="qwen3-asr">{t("Qwen3-ASR 0.6B (Best accuracy, Apple Silicon)")}</option>
         )}

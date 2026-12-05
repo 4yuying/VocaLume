@@ -132,7 +132,8 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig) {
         const appleSilicon = process.platform === 'darwin' && process.arch === 'arm64'
         config.sttEngineId = macEngines ? resolveMacSpeechEngine(store.get('sourceLanguage'), config.sttEngineId as SttEngineType, macEngines) : resolveSpeechEngine(
           store.get('sourceLanguage'), config.sttEngineId as SttEngineType, supportsHaas(process.platform, process.arch),
-          appleSilicon ? 'mlx-whisper' : 'whisper-local'
+          appleSilicon ? 'mlx-whisper' : 'whisper-local',
+          process.platform === 'win32' || process.platform === 'linux' ? 'korean-zipformer' : 'sensevoice-sherpa'
         )
         if (config.sttEngineId.startsWith('haas-ja-') && !(await isHaasAvailable())) {
           config.sttEngineId = process.platform !== 'darwin' ? resolveWindowsJapaneseFallback({
