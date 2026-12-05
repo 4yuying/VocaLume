@@ -3,10 +3,12 @@
 // OCR translation for manga. Text goes through the same engine VocaLume uses everywhere
 // else (local PLaMo / desktop app / the API the user chose).
 (() => {
-  if (window.__vocalumeReader) return;
-  window.__vocalumeReader = true;
+  // A copy left behind by an extension reload has a dead connection; the one the background
+  // injects for Alt+A must still start next to it. Older versions marked the page with `true`.
+  if (window.__vocalumeReader?.alive?.()) return;
   const T = globalThis.VocaLumeReaderText, I18N = globalThis.VocaLumeReaderI18n;
   if (!T || !I18N || !chrome?.runtime?.id) return;
+  window.__vocalumeReader = {alive: () => { try { return Boolean(chrome.runtime?.id); } catch { return false; } }};
   const t = I18N.t;
   const top = window.top === window;
   const host = location.hostname.toLowerCase();
@@ -299,7 +301,7 @@
     return segments;
   }
 
-  const page = {active: false, mode: 'bilingual', blocks: new Map(), done: 0, failed: 0, pending: 0, observer: null, mutations: null, scanTimer: 0};
+  const page = {active: false, mode: 'bilingual', blocks: new Map(), done: 0, failed: 0, pending: 0, skipped: 0, scanned: false, startedAt: 0, error: '', slowTimer: 0, observer: null, mutations: null, scanTimer: 0};
   function collectBlocks(root = document.body) {
     if (!root) return [];
     const found = [];
@@ -335,6 +337,7 @@
     const novel = document.querySelectorAll(NOVEL_BODIES.join(','));
     for (const body of novel) registerBlocks(collectBlocks(body));
     registerBlocks(collectBlocks(document.body));
+    if (!page.scanned) { page.scanned = true; throttledPill(); }
   }
   function fontSizeOf(element) {
     try { return getComputedStyle(element).fontSize; } catch { return ''; }
@@ -369,19 +372,21 @@
         const translated = await translate(source);
         if (page.blocks.get(element) !== entry || page.mode === 'replace') return;
         if (translated && translated !== source) renderBlock(element, translated);
+        else page.skipped++;
       }
       entry.state = 'done'; page.done++;
-    } catch (_error) {
-      if (page.blocks.get(element) === entry) { entry.state = 'failed'; page.failed++; }
+    } catch (error) {
+      if (page.blocks.get(element) === entry) { entry.state = 'failed'; page.failed++; page.error = String(error?.message || error || ''); }
     } finally {
       if (page.blocks.get(element) === entry) { page.pending--; throttledPill(); }
     }
   }
   function updatePagePill() {
     if (!top || !page.active) return;
-    const total = page.blocks.size;
+    const status = T.pageStatus({total: page.blocks.size, done: page.done, pending: page.pending, failed: page.failed, skipped: page.skipped,
+      scanned: page.scanned, startedAt: page.startedAt, error: page.error}, Date.now());
     showPill('page', () => {
-      const parts = [message(page.pending ? t('翻譯中 {done}/{total}', {done: page.done, total}) : t('已翻譯 {done} 段', {done: page.done}))];
+      const parts = [message(t(status.key, status.values))];
       if (page.failed) parts.push(button(t('{failed} 段失敗，點此重試', {failed: page.failed}), retryFailed));
       parts.push(button(page.mode === 'replace' ? t('雙語對照') : t('只看譯文'), () => setPageMode(page.mode === 'replace' ? 'bilingual' : 'replace')));
       const auto = document.createElement('label');
@@ -398,7 +403,7 @@
   let pillFrame = 0;
   function throttledPill() { if (!pillFrame) pillFrame = requestAnimationFrame(() => { pillFrame = 0; renderPill(); }); }
   function retryFailed() {
-    page.failed = 0;
+    page.failed = 0; page.error = '';
     for (const [element, entry] of page.blocks) if (entry.state === 'failed') { entry.state = 'waiting'; translateBlock(element); }
   }
   function setPageMode(mode) {
@@ -421,7 +426,11 @@
   async function startPage(mode) {
     await ready;
     if (page.active) { if (mode) setPageMode(mode); return; }
-    page.active = true; page.done = 0; page.failed = 0; page.pending = 0;
+    page.active = true; page.done = 0; page.failed = 0; page.pending = 0; page.skipped = 0; page.error = '';
+    page.scanned = false; page.startedAt = Date.now();
+    // Redraw once the engine has had time to answer, so a slow start says so.
+    clearTimeout(page.slowTimer);
+    page.slowTimer = setTimeout(throttledPill, T.SLOW_ENGINE_MS + 100);
     setPageMode(mode || settings.pageMode);
     document.documentElement.classList.add('vlr-on');
     page.observer = new IntersectionObserver(entries => {
@@ -442,13 +451,13 @@
       entry.swaps?.forEach(restoreSwap);
     }
     page.blocks.clear();
-    page.done = 0; page.failed = 0; page.pending = 0;
+    page.done = 0; page.failed = 0; page.pending = 0; page.skipped = 0; page.error = '';
     document.querySelectorAll('.vlr-tr').forEach(node => node.remove());
   }
   function stopPage(user = false) {
     if (!page.active) return;
     page.active = false;
-    page.observer?.disconnect(); page.mutations?.disconnect(); clearTimeout(page.scanTimer);
+    page.observer?.disconnect(); page.mutations?.disconnect(); clearTimeout(page.scanTimer); clearTimeout(page.slowTimer);
     clearPage();
     document.documentElement.classList.remove('vlr-on');
     hidePill('page');
