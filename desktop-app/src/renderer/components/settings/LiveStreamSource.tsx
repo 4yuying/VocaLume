@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { t } from '../../ui-language'
 
 /** Approximate size of the official yt-dlp download. */
-const DOWNLOAD_MB: Record<string, number> = { darwin: 54, win32: 24 }
+const DOWNLOAD_MB: Record<string, number> = { darwin: 54, win32: 24, linux: 41 }
 
 interface LiveStreamSourceProps {
   url: string

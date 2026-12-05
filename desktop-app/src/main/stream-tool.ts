@@ -13,9 +13,13 @@ const FIRST_RUN_TIMEOUT_MS = 120_000
 const VERSION_FILE = 'version.txt'
 
 /** Unpacked builds start in 0.2 s. The single-file builds unpack themselves on every run (6 s). */
-const { archive, program } = process.platform === 'win32'
-  ? { archive: 'yt-dlp_win.zip', program: 'yt-dlp.exe' }
-  : { archive: 'yt-dlp_macos.zip', program: 'yt-dlp_macos' }
+export function releaseBuild(platform: NodeJS.Platform, arch: string): { archive: string; program: string } {
+  if (platform === 'win32') return { archive: 'yt-dlp_win.zip', program: 'yt-dlp.exe' }
+  const name = platform !== 'linux' ? 'yt-dlp_macos' : arch === 'arm64' ? 'yt-dlp_linux_aarch64' : 'yt-dlp_linux'
+  return { archive: `${name}.zip`, program: name }
+}
+
+const { archive, program } = releaseBuild(process.platform, process.arch)
 
 export interface StreamTool {
   path: string
@@ -46,6 +50,8 @@ async function unpack(file: string, folder: string): Promise<void> {
   // Both tools ship with the system. The full path avoids a GNU tar, which cannot read zip files.
   if (process.platform === 'win32') {
     await run(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', file, '-C', folder], { windowsHide: true })
+  } else if (process.platform === 'linux') {
+    await run('unzip', ['-o', '-q', file, '-d', folder])
   } else {
     await run('/usr/bin/ditto', ['-x', '-k', file, folder])
   }
