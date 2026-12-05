@@ -28,6 +28,10 @@ export interface SavedSubtitlePlacement {
   recordHeight?: number
 }
 
+/** Round to a whole screen pixel. Math.round returns -0 for values in (-0.5, 0),
+ * and Electron's setPosition/setBounds reject -0 with "conversion failure". */
+export const toScreenPixel = (value: number): number => Math.round(value) + 0
+
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 
 /** Keep the entire overlay above taskbars and inside the selected monitor.
@@ -49,8 +53,8 @@ export function getSubtitleBounds(
   const x = finite(saved?.x) ? saved.x : area.x + Math.round((area.width - width) / 2)
   const y = finite(saved?.y) ? saved.y : anchor === 'top' ? area.y : maxY
   return {
-    x: Math.round(Math.max(area.x, Math.min(x, maxX))),
-    y: Math.round(Math.max(area.y, Math.min(y, maxY))),
+    x: toScreenPixel(Math.max(area.x, Math.min(x, maxX))),
+    y: toScreenPixel(Math.max(area.y, Math.min(y, maxY))),
     width,
     height
   }

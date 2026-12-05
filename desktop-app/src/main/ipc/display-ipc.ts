@@ -2,7 +2,7 @@ import { screen, ipcMain, type BrowserWindow } from 'electron'
 import type { AppContext } from '../app-context'
 import { store } from '../store'
 import {
-  MIN_SUBTITLE_HEIGHT, MIN_SUBTITLE_WIDTH, getSavedSubtitleBounds, getSubtitleBounds, isRecordCaptionLayout, raiseSubtitleWindow
+  MIN_SUBTITLE_HEIGHT, MIN_SUBTITLE_WIDTH, getSavedSubtitleBounds, getSubtitleBounds, isRecordCaptionLayout, raiseSubtitleWindow, toScreenPixel
 } from '../window-manager'
 import { createLogger } from '../logger'
 import { isSubtitleHoverRegion, setSubtitleHoverRegion } from '../subtitle-hover'
@@ -37,8 +37,8 @@ export function resizeSubtitleBounds(
   if (side.includes('e')) right = Math.min(areaRight, Math.max(right + dx, left + MIN_SUBTITLE_WIDTH))
   if (side.includes('n')) top = Math.max(area.y, Math.min(top + dy, bottom - MIN_SUBTITLE_HEIGHT))
   if (side.includes('s')) bottom = Math.min(areaBottom, Math.max(bottom + dy, top + MIN_SUBTITLE_HEIGHT))
-  left = Math.round(left); top = Math.round(top)
-  return { x: left, y: top, width: Math.round(right) - left, height: Math.round(bottom) - top }
+  left = toScreenPixel(left); top = toScreenPixel(top)
+  return { x: left, y: top, width: toScreenPixel(right) - left, height: toScreenPixel(bottom) - top }
 }
 const interactions = new WeakMap<BrowserWindow, Interaction>()
 function interactionFor(window: BrowserWindow): Interaction {
@@ -257,8 +257,8 @@ export function registerDisplayIpc(ctx: AppContext): void {
     }
     const drag = interaction.drag
     if (!drag || (phase !== 'move' && phase !== 'end')) return
-    const nextX = Math.round(drag.bounds.x + x - drag.x)
-    const nextY = Math.round(drag.bounds.y + y - drag.y)
+    const nextX = toScreenPixel(drag.bounds.x + x - drag.x)
+    const nextY = toScreenPixel(drag.bounds.y + y - drag.y)
     const [currentX, currentY] = window.getPosition()
     if (nextX !== currentX || nextY !== currentY) window.setPosition(nextX, nextY)
     if (phase === 'end') {

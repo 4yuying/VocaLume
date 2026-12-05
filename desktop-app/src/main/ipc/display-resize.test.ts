@@ -3,7 +3,8 @@ vi.mock('electron', () => ({ screen: {}, ipcMain: { on: vi.fn(), handle: vi.fn()
 vi.mock('../store', () => ({ store: { get: vi.fn(), set: vi.fn() } }))
 vi.mock('../window-manager', () => ({
   MIN_SUBTITLE_WIDTH: 240, MIN_SUBTITLE_HEIGHT: 80,
-  getSavedSubtitleBounds: vi.fn(), getSubtitleBounds: vi.fn(), isRecordCaptionLayout: vi.fn(), raiseSubtitleWindow: vi.fn()
+  getSavedSubtitleBounds: vi.fn(), getSubtitleBounds: vi.fn(), isRecordCaptionLayout: vi.fn(), raiseSubtitleWindow: vi.fn(),
+  toScreenPixel: (value: number) => Math.round(value) + 0
 }))
 vi.mock('../logger', () => ({ createLogger: () => ({ warn: vi.fn(), info: vi.fn(), error: vi.fn() }) }))
 import { resizeSubtitleBounds } from './display-ipc'
@@ -29,4 +30,10 @@ describe('resizeSubtitleBounds', () => {
     expect(resizeSubtitleBounds(start, 'e', 5000, 0, area)).toEqual({ x: 400, y: 600, width: 1136, height: 200 })
     expect(resizeSubtitleBounds(start, 'nw', -5000, -5000, area)).toEqual({ x: 0, y: 25, width: 1000, height: 775 })
   })
+})
+
+it('never hands Electron a negative zero near the screen origin', () => {
+  const bounds = resizeSubtitleBounds({ x: 0, y: 0, width: 600, height: 200 }, 'nw', -0.3, -0.3, { x: -100, y: -100, width: 2000, height: 1000 })
+  expect(Object.is(bounds.x, -0)).toBe(false)
+  expect(Object.is(bounds.y, -0)).toBe(false)
 })
