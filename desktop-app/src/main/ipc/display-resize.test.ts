@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('electron', () => ({ screen: {}, ipcMain: { on: vi.fn(), handle: vi.fn() } }))
 vi.mock('../store', () => ({ store: { get: vi.fn(), set: vi.fn() } }))
 vi.mock('../window-manager', () => ({
-  MIN_SUBTITLE_WIDTH: 240, MIN_SUBTITLE_HEIGHT: 80,
+  MIN_SUBTITLE_WIDTH: 240, MIN_SUBTITLE_HEIGHT: 120,
   getSavedSubtitleBounds: vi.fn(), getSubtitleBounds: vi.fn(), isRecordCaptionLayout: vi.fn(), raiseSubtitleWindow: vi.fn(),
   toScreenPixel: (value: number) => Math.round(value) + 0
 }))
@@ -23,7 +23,7 @@ describe('resizeSubtitleBounds', () => {
 
   it('keeps a minimum size with the opposite edge fixed', () => {
     expect(resizeSubtitleBounds(start, 'w', 1000, 0, area)).toEqual({ x: 760, y: 600, width: 240, height: 200 })
-    expect(resizeSubtitleBounds(start, 's', 0, -1000, area)).toEqual({ x: 400, y: 600, width: 600, height: 80 })
+    expect(resizeSubtitleBounds(start, 's', 0, -1000, area)).toEqual({ x: 400, y: 600, width: 600, height: 120 })
   })
 
   it('stops at the edges of the work area', () => {
