@@ -110,7 +110,7 @@ jobs:
         shell: pwsh
         run: Remove-Item -Recurse -Force node_modules/naudiodon -ErrorAction SilentlyContinue
       - name: Reject vulnerable dependency lockfiles
-        run: npm audit --audit-level=moderate
+        run: node scripts/audit-dependencies.mjs
       - name: Verify patched packaging dependencies
         run: node scripts/verify-packaging-toolchain.cjs
       - run: npm run typecheck
