@@ -170,18 +170,33 @@ async function localTranslation(text,direction,timeout=60000,glossary=[],liveCap
   }
  });
 }
-// Messages read and written use the on-device model first. While the desktop app cannot answer,
-// skip it briefly so a busy chat does not wait for it on every line.
-const MESSAGE_LOCAL_MS=6000,MESSAGE_LOCAL_RETRY_MS=30000;
-let messageLocalRetryAt=0;
-async function messageLocalFirst(run){
- if(Date.now()<messageLocalRetryAt)return null;
- try{return await run(MESSAGE_LOCAL_MS);}
- catch(error){
-  // A full queue or a rejected translation says nothing about the next message.
-  if(!/queue is full|^翻譯/iu.test(error?.message||''))messageLocalRetryAt=Date.now()+MESSAGE_LOCAL_RETRY_MS;
+// Text read and written uses the on-device model (PLaMo 3 in VocaLume) first: on 50 test lines it
+// answered in 0.24 s against Google's 1.58 s and read livestream terms better. A request waits for it
+// only briefly. A slower request, usually one waiting for the app to load the model, keeps running
+// while other services answer, and the model takes over again once it returns. While the desktop app
+// cannot be reached, it is skipped for a while.
+const MESSAGE_LOCAL_MS=6000,PAGE_LOCAL_MS=15000,LOCAL_LOAD_MS=120000,LOCAL_RETRY_MS=30000;
+let localRetryAt=0,localLoading=null;
+// A full queue or a rejected translation says nothing about the next request.
+const transientLocalError=error=>/queue is full|^翻譯/iu.test(error?.message||'');
+async function localFirst(run,wait=MESSAGE_LOCAL_MS){
+ if(localLoading||Date.now()<localRetryAt)return null;
+ let attempt,timer,late=false;
+ try{attempt=Promise.resolve(run(LOCAL_LOAD_MS));}catch(error){attempt=Promise.reject(error);}
+ try{
+  // Without timers (some tests) the request simply runs to its end.
+  const value=await (typeof setTimeout==='function'?Promise.race([attempt,new Promise(resolve=>{timer=setTimeout(()=>{late=true;resolve(null);},wait);})]):attempt);
+  if(!late)return value;
+ }catch(error){
+  if(!transientLocalError(error))localRetryAt=Date.now()+LOCAL_RETRY_MS;
   return null;
+ }finally{
+  if(timer!==undefined&&typeof clearTimeout==='function')clearTimeout(timer);
  }
+ // Still loading or queued: other services answer until this request returns.
+ const settled=attempt.then(()=>{},error=>{if(!transientLocalError(error))localRetryAt=Date.now()+LOCAL_RETRY_MS;});
+ localLoading ??= settled.finally(()=>{localLoading=null;});
+ return null;
 }
 async function makeDraft(text,direction,configured,glossary=[]){
  if(typeof text!=='string'||!text.trim()||text.length>3000)throw new Error('請輸入 1–3000 字');
@@ -213,7 +228,7 @@ async function makeSingleDraft(text,direction,configured,glossary){
   const protectedText=protectDraftText(text,from,to,terms);
   const local=async timeout=>({draft:checkedTranslation(protectedText.restore(await localTranslation(protectedText.text,direction,timeout,terms)),direction,text,terms),mode:'本機翻譯草稿 · 請確認語氣'});
   if(configured.speechMode==='desktop'){try{return await local(60000);}catch(_error){/* Continue through independent fallbacks. */}}
-  else if(direction==='zh-ja'){const draft=await messageLocalFirst(local);if(draft)return draft;}
+  else if(direction==='zh-ja'){const draft=await localFirst(local);if(draft)return draft;}
   const publicDraft=async signal=>({draft:await freeTranslate(text,direction,signal,protectedText,terms),mode:'一般機翻：請確認措辭'});
   const styledDraft=async signal=>({draft:await styledTranslation(text,direction,signal,configured,terms),mode:direction==='zh-ja'?(configured.writingStyle==='viewer'?'直播留言':configured.writingStyle==='polite'?'禮貌語氣':'自然語氣'):'自然語氣'});
   const hasLegacyProvider=Boolean(apiProfile(configured,'nvidia').apiKey||apiProfile(configured,'openrouter').apiKey);
@@ -266,22 +281,23 @@ async function translateSingle(text,direction,priority=false,configured,glossary
  configured ||= await settings();
  if(selectedApi(configured)!=='auto')return styledTranslation(text,direction,undefined,configured,terms);
  if(direction==='zh-ja')return (await makeDraft(text,direction,configured,terms)).draft;
- // Titles still stay out of the way of live captions made by the desktop app.
- if(message&&direction==='ja-zh'&&!(priority&&running&&engineMode==='desktop')){
-  const translated=await messageLocalFirst(timeout=>localTranslation(text,direction,timeout,terms));
-  if(translated)return translated;
- }
+ // Chat, titles, posts and pages all go to the on-device model, also beside live captions: the
+ // desktop app answers captions first and fits text in between. Page text may wait longer.
+ let asked=false;
+ const local=await localFirst(timeout=>{asked=true;return localTranslation(text,direction,timeout,terms);},message||priority?MESSAGE_LOCAL_MS:PAGE_LOCAL_MS);
+ if(local)return local;
+ // A model that just failed is not asked again; one that was skipped or is still loading may answer later.
+ const localFallback=!asked||Boolean(localLoading);
  if(priority){
   try{return await styledTranslation(text,direction,undefined,configured,terms);}catch(_error){}
-  // Static page text (especially the title) must not wait behind the live
-  // desktop audio queue. Use the independent text endpoint, then fall back
-  // to the selected local engine when the network is unavailable.
+  // Then the independent text endpoint, and the on-device model again, with a longer wait,
+  // when the network is unavailable.
   try{return await freeTranslate(text,direction,undefined,protectChatTerms(text,direction,terms),terms);}catch(networkError){
+   if(!localFallback)throw networkError;
    try{return await localTranslation(text,direction,15000,terms);}catch(_localError){throw networkError;}
   }
  }
- if(direction==='ja-zh'||(engineMode==='browser'&&configured.speechMode!=='desktop'))return translateCaption(text,undefined,direction,configured,terms,false);
- try{return await localTranslation(text,direction,15000,terms);}catch(_error){return freeTranslate(text,direction,undefined,protectChatTerms(text,direction,terms),terms);}
+ return networkTranslation(text,direction,undefined,configured,terms,false,undefined,false,localFallback);
 }
 // Built-in streaming terms are locked like names so free machine translation cannot
 // read 配信 as 交付 or スパチャ as 水療. Personal glossary entries come first.
@@ -397,6 +413,11 @@ async function translateCaption(text,signal,direction=pair(speechFrom,speechTo),
  configured ||= await settings();
  if(engineMode==='desktop'||configured.speechMode==='desktop')return localTranslation(text,direction,12000,terms,liveCaption);
  if(selectedApi(configured)!=='auto')return styledTranslation(text,direction,signal,configured,terms,reference);
+ return networkTranslation(text,direction,signal,configured,terms,liveCaption,reference,final);
+}
+// Google, raced against a configured legacy provider, then the on-device model with a longer wait.
+// Reading text arrives here only after that model did not answer in time.
+async function networkTranslation(text,direction,signal,configured,terms,liveCaption,reference,final=false,localFallback=true){
  // Captions lock streaming terms and game titles too: on livestream lines Google read
  // 赤スパ as 紅溫泉, 推し as 猜測 and エペ as 重劍. tidyChinese removes the spaces and
  // repeated words it leaves around a locked term. typeof keeps tests that inject older
@@ -416,6 +437,7 @@ async function translateCaption(text,signal,direction=pair(speechFrom,speechTo),
   return await firstTranslation(primary,s=>styledTranslation(text,direction,s,configured,terms,reference),deadline(signal,3000),400);
  }catch(networkError){
   signal?.throwIfAborted();
+  if(!localFallback)throw networkError;
   try{return await localTranslation(text,direction,15000,terms,liveCaption);}catch(_localError){throw networkError;}
  }
 }
@@ -970,14 +992,8 @@ chrome.runtime.onMessage.addListener((m,s,send)=>{
 // A restarted service worker no longer owns any previous capture.
 if(chrome.offscreen?.closeDocument)chrome.offscreen.hasDocument().then(exists=>{if(exists)scheduleOffscreenIdle();}).catch(()=>{});
 
-// Reading tools (page and novel, selection, subtitles, manga OCR, PDF) use the same translator.
+// Reading tools (page and novel, selection, subtitles, manga OCR, PDF) use the same translator:
+// the on-device model (PLaMo 3) first unless the user chose an API. Page text may wait longer for it.
 // typeof keeps the source runnable by tests that strip imports.
-// Selected text is replaced in place by the on-device model (PLaMo 3) first. Live captions keep
-// that model to themselves, and an API the user chose still comes before it.
-async function readerTranslation(text,direction,glossary,priority,local){
- if(local&&!running&&direction!=='zh-ja'&&selectedApi(await settings())==='auto'){
-  try{return await translateFormatted(text,parseDirection(direction).to,part=>localTranslation(part,direction,20000,glossary));}catch(_error){/* Use the usual services. */}
- }
- return translate(text,direction,priority,false,glossary);
-}
+const readerTranslation=(text,direction,glossary,priority)=>translate(text,direction,priority,false,glossary);
 if(typeof installReaderTools==='function')installReaderTools({chrome,translate:readerTranslation});

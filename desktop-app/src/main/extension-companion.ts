@@ -34,7 +34,10 @@ const LITTLE_ENDIAN = endianness() === 'LE'
 /** How long a new browser connection waits for the current one to close before
  * it is treated as a second client and refused. */
 const OWNER_RELEASE_GRACE_MS = 2000
-const TRANSLATOR_IDLE_MS = 45_000
+/** How long a text model stays loaded after its last use. The browser closes an
+ * idle native port after 15 s, and on a busy Mac reloading PLaMo 3 for the next
+ * message took 5-66 s, while the loaded model answered in about 0.1 s. */
+const TRANSLATOR_IDLE_MS = 10 * 60_000
 
 /** Windows requires a named pipe; Unix systems use a protected domain socket. */
 export function companionEndpoint(directory: string, platform = process.platform, languageOnly = false): string {
@@ -152,6 +155,35 @@ export async function startExtensionCompanion(
     waiting.push(adopt)
   })
   const work = liveWork(ctx)
+  // A connection hands its loaded PLaMo 3 text model to the next one, so a message
+  // after the browser's idle disconnect does not reload it. HY-MT2 7B is too large
+  // to keep without a connection.
+  let keptText: { engine: PLaMo3Translator; timer: ReturnType<typeof setTimeout> } | undefined
+  let serverClosed = false
+  const releaseKeptText = async (): Promise<void> => {
+    const kept = keptText
+    keptText = undefined
+    if (!kept) return
+    clearTimeout(kept.timer)
+    try { await kept.engine.dispose() } catch { /* its worker is already gone */ }
+  }
+  const keepText = (engine: PLaMo3Translator): void => {
+    void releaseKeptText()
+    if (serverClosed) { void engine.dispose().catch(() => {}); return }
+    const timer = setTimeout(() => { if (keptText?.engine === engine) void releaseKeptText() }, translatorIdleMs)
+    timer.unref?.()
+    keptText = { engine, timer }
+  }
+  const adoptKeptText = (): PLaMo3Translator | undefined => {
+    const kept = keptText
+    keptText = undefined
+    if (kept) clearTimeout(kept.timer)
+    return kept?.engine
+  }
+  const unsubscribeKeptText = subscribePerformanceState(state => {
+    if (state.speculativeTranslationPaused) void releaseKeptText()
+  })
+  server.once('close', () => { serverClosed = true; unsubscribeKeptText(); void releaseKeptText() })
   function serve(socket: Socket): void {
     owned = true
     const previousTeardown = teardown
@@ -180,10 +212,24 @@ export async function startExtensionCompanion(
     const translatorFor = async (mode: LocalMode): Promise<HunyuanMT2Translator | PLaMo3Translator> => {
       if (!translator || translatorMode !== mode) {
         await translator?.dispose()
-        translator = mode === 'offline-hymt2' ? new HunyuanMT2Translator({ variant: '7B-Q4_K_M' }) : new PLaMo3Translator()
+        // Another model replaces PLaMo 3 in the shared worker, leaving a kept copy nothing to keep.
+        if (mode !== 'offline-plamo3') await releaseKeptText()
+        translator = (mode === 'offline-plamo3' ? adoptKeptText() : undefined)
+          ?? (mode === 'offline-hymt2' ? new HunyuanMT2Translator({ variant: '7B-Q4_K_M' }) : new PLaMo3Translator())
         translatorMode = mode
       }
       return translator
+    }
+    /** On disconnect a loaded PLaMo 3 waits for the next connection; any other model is unloaded,
+     * as is PLaMo 3 while captions keep another model in the shared worker. */
+    const handOverTranslator = async (): Promise<void> => {
+      const captionModel = ctx.pipeline?.active ? ctx.pipeline.currentConfig?.translatorEngineId : undefined
+      if (!(translator instanceof PLaMo3Translator) || performanceState().speculativeTranslationPaused ||
+          (captionModel !== undefined && captionModel !== 'plamo-3')) return discardTranslator()
+      clearTranslatorTimer()
+      const engine = translator
+      translator = undefined; translatorMode = undefined
+      keepText(engine)
     }
     const discardTranslator = async (): Promise<void> => {
       clearTranslatorTimer()
@@ -627,7 +673,7 @@ export async function startExtensionCompanion(
       ctx.pipeline?.off('state-change', sharedState)
       // The socket is gone, so another client may connect now; its work waits for this.
       owned = false
-      teardown = queue.idle().then(async () => { try { if (ownsSession) { await ctx.pipeline?.stop(); ctx.logger?.endSession(); ctx.logger = null }; await drainFinals(); await discardTranslator() } finally { ctx.extensionConnected = false } }).catch(() => {})
+      teardown = queue.idle().then(async () => { try { if (ownsSession) { await ctx.pipeline?.stop(); ctx.logger?.endSession(); ctx.logger = null }; await drainFinals(); await handOverTranslator() } finally { ctx.extensionConnected = false } }).catch(() => {})
       waiting.shift()?.()
     })
   }
