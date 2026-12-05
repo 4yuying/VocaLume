@@ -21,7 +21,7 @@ vi.mock('@electron-toolkit/utils', () => ({ is: { dev: false } }))
 vi.mock('./ui-test-mode', () => ({ isUiTest: false }))
 vi.mock('./store', () => ({ store: { get: (key: string) => key === 'obsHideDesktopOverlay' ? state.obsOnly : undefined } }))
 vi.mock('./obs-captions', () => ({ obsCaptionStatus: () => ({ mode: state.obs ? 'bilingual' : 'off' }) }))
-import { ensureDesktopWindows, getSubtitleBounds, raiseSubtitleWindow, syncDesktopSubtitleWindow } from './window-manager'
+import { ensureDesktopWindows, getSubtitleBounds, raiseSubtitleWindow, syncDesktopSubtitleWindow, toScreenPixel } from './window-manager'
 import { createAppContext } from './app-context'
 beforeEach(() => { state.options.length = 0; state.obs = false; state.obsOnly = false; vi.clearAllMocks() })
 
@@ -101,4 +101,11 @@ it('releases the desktop overlay during OBS-only output and restores it when OBS
   state.obsOnly = false
   syncDesktopSubtitleWindow(ctx)
   expect(ctx.subtitleWindow).not.toBeNull()
+})
+
+it('rounds to whole pixels without the negative zero Electron rejects', () => {
+  expect(Object.is(Math.round(-0.3), -0)).toBe(true)
+  expect(Object.is(toScreenPixel(-0.3), 0)).toBe(true)
+  expect(toScreenPixel(-0.6)).toBe(-1)
+  expect(toScreenPixel(12.5)).toBe(13)
 })
