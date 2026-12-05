@@ -110,6 +110,16 @@ export interface SettingsState {
   setSubtitleTranslatedColor: (v: string) => void
   subtitleBgOpacity: number
   setSubtitleBgOpacity: (v: number) => void
+  subtitleBgColor: string
+  setSubtitleBgColor: (v: string) => void
+  captionOpacity: number
+  setCaptionOpacity: (v: number) => void
+  showOutline: boolean
+  setShowOutline: (v: boolean) => void
+  outlineColor: string
+  setOutlineColor: (v: string) => void
+  outlineWidth: number
+  setOutlineWidth: (v: number) => void
   subtitlePosition: SubtitlePositionType
   setSubtitlePosition: (v: SubtitlePositionType) => void
   showConfidenceIndicator: boolean
@@ -399,6 +409,11 @@ export function useSettingsState(): SettingsState {
     hideOnHover: subtitle.hideOnHover, setHideOnHover: subtitle.setHideOnHover,
     subtitleTranslatedColor: subtitle.subtitleTranslatedColor, setSubtitleTranslatedColor: subtitle.setSubtitleTranslatedColor,
     subtitleBgOpacity: subtitle.subtitleBgOpacity, setSubtitleBgOpacity: subtitle.setSubtitleBgOpacity,
+    subtitleBgColor: subtitle.subtitleBgColor, setSubtitleBgColor: subtitle.setSubtitleBgColor,
+    captionOpacity: subtitle.captionOpacity, setCaptionOpacity: subtitle.setCaptionOpacity,
+    showOutline: subtitle.showOutline, setShowOutline: subtitle.setShowOutline,
+    outlineColor: subtitle.outlineColor, setOutlineColor: subtitle.setOutlineColor,
+    outlineWidth: subtitle.outlineWidth, setOutlineWidth: subtitle.setOutlineWidth,
     subtitlePosition: subtitle.subtitlePosition, setSubtitlePosition: subtitle.setSubtitlePosition,
     showConfidenceIndicator: subtitle.showConfidenceIndicator, setShowConfidenceIndicator: subtitle.setShowConfidenceIndicator,
     accessibility: subtitle.accessibility,

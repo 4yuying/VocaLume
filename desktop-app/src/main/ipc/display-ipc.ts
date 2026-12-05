@@ -1,7 +1,9 @@
 import { screen, ipcMain, type BrowserWindow } from 'electron'
 import type { AppContext } from '../app-context'
 import { store } from '../store'
-import { getSavedSubtitleBounds, getSubtitleBounds, raiseSubtitleWindow } from '../window-manager'
+import {
+  MIN_SUBTITLE_HEIGHT, MIN_SUBTITLE_WIDTH, getSavedSubtitleBounds, getSubtitleBounds, isRecordCaptionLayout, raiseSubtitleWindow
+} from '../window-manager'
 import { createLogger } from '../logger'
 import { isSubtitleHoverRegion, setSubtitleHoverRegion } from '../subtitle-hover'
 
@@ -19,6 +21,24 @@ interface Interaction {
   shape?: string
   prioritizeSubtitle?: boolean
   drag?: { x: number; y: number; bounds: Electron.Rectangle }
+  resize?: { side: ResizeSide; x: number; y: number; bounds: Electron.Rectangle }
+}
+
+export type ResizeSide = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
+const RESIZE_SIDES: readonly string[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']
+
+/** New bounds for a caption box dragged by one edge or corner, kept inside the work area. */
+export function resizeSubtitleBounds(
+  start: Electron.Rectangle, side: ResizeSide, dx: number, dy: number, area: Electron.Rectangle
+): Electron.Rectangle {
+  let left = start.x, top = start.y, right = start.x + start.width, bottom = start.y + start.height
+  const areaRight = area.x + area.width, areaBottom = area.y + area.height
+  if (side.includes('w')) left = Math.max(area.x, Math.min(left + dx, right - MIN_SUBTITLE_WIDTH))
+  if (side.includes('e')) right = Math.min(areaRight, Math.max(right + dx, left + MIN_SUBTITLE_WIDTH))
+  if (side.includes('n')) top = Math.max(area.y, Math.min(top + dy, bottom - MIN_SUBTITLE_HEIGHT))
+  if (side.includes('s')) bottom = Math.min(areaBottom, Math.max(bottom + dy, top + MIN_SUBTITLE_HEIGHT))
+  left = Math.round(left); top = Math.round(top)
+  return { x: left, y: top, width: Math.round(right) - left, height: Math.round(bottom) - top }
 }
 const interactions = new WeakMap<BrowserWindow, Interaction>()
 function interactionFor(window: BrowserWindow): Interaction {
@@ -88,8 +108,10 @@ export function setSubtitleInteractionMode(ctx: AppContext, mode: SubtitleIntera
   const interaction = interactionFor(window)
   const next = enabled ? mode : interaction.mode === mode ? 'view' : interaction.mode
   if (next !== interaction.mode && interaction.drag) {
+    const resized = !!interaction.resize
     interaction.drag = undefined
-    rememberSubtitlePosition(ctx, window)
+    interaction.resize = undefined
+    rememberSubtitlePosition(ctx, window, resized)
   }
   interaction.mode = next
   interaction.hovered = false
@@ -107,16 +129,23 @@ export function toggleSubtitleEditMode(ctx: AppContext): boolean {
   return !!window && setSubtitleInteractionMode(ctx, 'edit', interactionFor(window).mode !== 'edit')
 }
 
-function rememberSubtitlePosition(ctx: AppContext, window: BrowserWindow): void {
+function rememberSubtitlePosition(ctx: AppContext, window: BrowserWindow, resized = false): void {
   const current = window.getBounds()
   const display = screen.getDisplayMatching(current)
-  const record = (process.platform === 'win32' || process.platform === 'darwin') && store.get('subtitleSettings')?.captionMode === 'record'
-  const bounds = getSubtitleBounds(display, current, undefined, record)
+  const record = isRecordCaptionLayout()
+  const positions = store.get('subtitlePositions') ?? {}
+  const previous = positions[String(display.id)]
+  const placement = {
+    ...previous,
+    x: current.x,
+    y: current.y,
+    ...(resized ? { width: current.width, [record ? 'recordHeight' : 'height']: current.height } : {})
+  }
+  const bounds = getSubtitleBounds(display, placement, undefined, record)
   if (bounds.x !== current.x || bounds.y !== current.y || bounds.width !== current.width || bounds.height !== current.height) {
     window.setBounds(bounds)
   }
-  const positions = store.get('subtitlePositions') ?? {}
-  store.set('subtitlePositions', { ...positions, [String(display.id)]: { x: bounds.x, y: bounds.y } })
+  store.set('subtitlePositions', { ...positions, [String(display.id)]: { ...placement, x: bounds.x, y: bounds.y } })
   if (store.get('selectedDisplay') !== display.id) {
     store.set('selectedDisplay', display.id)
     ctx.mainWindow?.webContents.send('subtitle-display-changed', display.id)
@@ -128,6 +157,7 @@ export function resetSubtitlePosition(ctx: AppContext): void {
   if (!window) return
   const interaction = interactionFor(window)
   interaction.drag = undefined
+  interaction.resize = undefined
   const display = screen.getDisplayMatching(window.getBounds())
   const positions = { ...store.get('subtitlePositions') }
   if (String(display.id) in positions) {
@@ -209,7 +239,7 @@ export function registerDisplayIpc(ctx: AppContext): void {
         Math.abs(x) > 100_000 || Math.abs(y) > 100_000) return
     const interaction = interactionFor(window)
     if (phase === 'start') {
-      if (interaction.mode !== 'edit') {
+      if (interaction.mode !== 'edit' && !interaction.resize) {
         interaction.drag = { x, y, bounds: window.getBounds() }
         if (process.platform === 'win32') updateSubtitleInput(ctx, window, interaction)
       }
@@ -224,6 +254,36 @@ export function registerDisplayIpc(ctx: AppContext): void {
     if (phase === 'end') {
       interaction.drag = undefined
       if (nextX !== drag.bounds.x || nextY !== drag.bounds.y) rememberSubtitlePosition(ctx, window)
+      updateSubtitleInput(ctx, window, interaction)
+    }
+  })
+
+  ipcMain.on('subtitle-pointer-resize', (event, phase: 'start' | 'move' | 'end', side: unknown, x: number, y: number) => {
+    const window = ctx.subtitleWindow
+    if (!window || event.sender !== window.webContents || !Number.isFinite(x) || !Number.isFinite(y) ||
+        Math.abs(x) > 100_000 || Math.abs(y) > 100_000) return
+    const interaction = interactionFor(window)
+    if (phase === 'start') {
+      if (interaction.mode !== 'edit' && !interaction.drag && typeof side === 'string' && RESIZE_SIDES.includes(side)) {
+        interaction.resize = { side: side as ResizeSide, x, y, bounds: window.getBounds() }
+        // Keep input while the pointer leaves the old caption shape.
+        interaction.drag = { x, y, bounds: interaction.resize.bounds }
+        if (process.platform === 'win32') updateSubtitleInput(ctx, window, interaction)
+      }
+      return
+    }
+    const resize = interaction.resize
+    if (!resize || (phase !== 'move' && phase !== 'end')) return
+    const display = screen.getDisplayMatching(resize.bounds)
+    const next = resizeSubtitleBounds(resize.bounds, resize.side, x - resize.x, y - resize.y, display.workArea ?? display.bounds)
+    const current = window.getBounds()
+    if (next.x !== current.x || next.y !== current.y || next.width !== current.width || next.height !== current.height) {
+      window.setBounds(next)
+    }
+    if (phase === 'end') {
+      interaction.resize = undefined
+      interaction.drag = undefined
+      rememberSubtitlePosition(ctx, window, true)
       updateSubtitleInput(ctx, window, interaction)
     }
   })
