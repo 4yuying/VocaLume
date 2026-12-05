@@ -48,6 +48,69 @@ const zhPhrases = new Map([
  ['恭喜通關','クリアおめでとうございます！']
 ]);
 const phraseKey = text => text.trim().replace(/[。.!！]+$/u,'');
+// Locked terms come back from free machine translation with stray spaces, with
+// ありがとう left after them (紅色SC謝謝) and with their last word said twice
+// (同時觀看人數人數). Tidy all three for Chinese output. Only a locked term moves in
+// front of the thanks: a clause (人數已超過一萬，謝謝) or an adverb (真的很感謝) stays put.
+// A whole term said twice is the speaker's repetition and is kept.
+const MIN_REPEATED_TAIL=2;
+const CLAUSE_MARK=/[\s，,。．.！!？?、；;：:…]/u;
+/** Tidies a Chinese translation of `source`; `targets` are the locked terms' Chinese. */
+export function tidyChinese(source,value,targets=chatTerminology(source,'ja-zh').map(entry=>entry.target)){
+ let result=String(value).trim().replace(/(?<=[\p{Script=Han}A-Za-z0-9])[ \u3000]+(?=[\p{Script=Han}])|(?<=[\p{Script=Han}])[ \u3000]+(?=[\p{Script=Han}A-Za-z0-9])/gu,'');
+ for(const target of targets.filter(Boolean)){
+  for(let size=target.length-1;size>=MIN_REPEATED_TAIL;size--){
+   const tail=target.slice(-size);
+   if(/^\p{Script=Han}+$/u.test(tail))result=result.split(target+tail).join(target);
+  }
+ }
+ if(/ありがとう(?:ございます)?[！!]?$/u.test(source)&&!/^(?:謝謝|感謝)/u.test(result))result=result.replace(/^(.+?)(?:謝謝|感謝)(你|您)?([！!。]?)$/u,(whole,thing,you,end)=>!CLAUSE_MARK.test(thing)&&targets.some(target=>target&&thing.endsWith(target))?`謝謝${thing}${end}`:whole);
+ return result;
+}
+// Streaming terms that generic translation gets wrong even inside ordinary sentences
+// (配信 as 交付, スパチャ as 水療). They are locked like names and restored in Chinese.
+const jaChatTerms = Object.entries({
+ 'メンバー限定配信':'會員限定直播','コラボ配信':'聯動直播','耐久配信':'耐久直播','雑談配信':'雜談直播','歌配信':'歌回','生配信':'直播','初配信':'首次直播',
+ 'ライブ配信':'直播','配信者':'直播主','配信':'直播','歌枠':'歌回','雑談枠':'雜談直播','メン限':'會員限定','メンシ':'會員',
+ '赤スパ':'紅色SC','スーパーチャット':'SC','スパチャ':'SC','同接':'同時觀看人數','切り抜き':'精華剪輯','リアタイ':'看直播',
+ 'アーカイブ':'直播存檔','リスナーさん':'觀眾','リスナー':'觀眾','初見さん':'第一次來的觀眾','神回':'神回','ガチ恋':'真愛粉','民度':'素質','ガチャ爆死':'抽卡大失敗','てぇてぇ':'好尊','ワロタ':'笑死'
+}).sort(([a],[b])=>b.length-a.length);
+/** Built-in streaming terms for JA→ZH, as protectNames terminology. Personal glossary wins. */
+export function chatTerminology(text,direction,glossary=[]){
+ if(direction!=='ja-zh')return [];
+ const source=String(text||''),taken=[];
+ const terms=[];
+ // Game titles, characters and moves use the same curated list as the AI providers.
+ // The longest match wins across both lists: 配信アーカイブ is one term, not
+ // 配信 + アーカイブ (直播直播存檔), and 切り抜き動画 keeps its noun. Equal
+ // lengths keep the chat wording (スーパーチャット → SC).
+ const candidates=[...jaChatTerms,...selectGameTerminology(source,'ja','zh',glossary).map(entry=>[entry.source,entry.target])]
+  .sort(([a],[b])=>b.length-a.length);
+ for(const [term,target] of candidates){
+  if(glossary.some(entry=>entry.source?.includes(term)||term.includes(entry.source||'\0')))continue;
+  // メール配信 and 動画配信 are delivery and video streaming, not a livestream.
+  if(term==='配信'&&/(?:メール|メルマガ|ニュース|データ|情報|電力|ガス|動画|音楽|映像|番組|楽曲|コンテンツ)配信/u.test(source))continue;
+  for(let at=source.indexOf(term);at>=0;at=source.indexOf(term,at+1)){
+   if(taken.some(([a,b])=>at<b&&at+term.length>a))continue;
+   taken.push([at,at+term.length]);
+   if(!terms.some(entry=>entry.source===term))terms.push({source:term,target});
+  }
+ }
+ // 推し is a fan's favourite, but 推して/推した are ordinary verbs.
+ if(/推し(?![てたまなつ])/u.test(source)&&!/推し[てたまなつ]/u.test(source)&&!glossary.some(entry=>entry.source?.includes('推し')))
+  terms.push(...ownOshi(source),{source:/最推し/u.test(source)?'最推し':'推し',target:/最推し/u.test(source)?'最推':'我推'});
+ return terms;
+}
+// 私の推し is one term: locking 推し alone came back as 我的我推. Listed before 推し,
+// it takes the span and the bare term locks any other 推し in the line.
+const OWN_OSHI=/(?:私|僕|俺|わたし|あたし|ぼく|うち)の推し(?![てたまなつ])/u;
+const ownOshi=source=>{const own=OWN_OSHI.exec(source)?.[0];return own?[{source:own,target:'我推'}]:[];};
+/** Terms locked in spoken captions sent to free machine translation: the chat terms
+ * without the bare 配信. Whether 配信 is a livestream or a release (新曲を配信) is left
+ * to the reference-aware livestream wording applied to the translation. */
+export function captionTerminology(text,direction,glossary=[]){
+ return chatTerminology(text,direction,glossary).filter(entry=>entry.source!=='配信');
+}
 export function phraseTranslation(text,direction){
  const [from,to]=direction.split('-');
  if(isNonLinguisticText(text))return text;
