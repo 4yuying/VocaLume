@@ -380,8 +380,20 @@
       .filter(block => isTranslatable(block.text));
   }
 
+  /** Sends a reader translation. A replaced unpacked extension keeps running its old
+   * service worker until it is reloaded; that worker has no reader listener, so the
+   * port closes unanswered. Its general translate message still answers. */
+  async function requestTranslation(runtime, message) {
+    try { return await runtime.sendMessage({type: 'reader-translate', ...message}); }
+    catch (error) {
+      if (!/port closed before a response/iu.test(error?.message || '')) throw error;
+      const {text, direction, priority} = message;
+      return runtime.sendMessage({type: 'translate', text, direction, priority: priority === true});
+    }
+  }
+
   root.VocaLumeReaderText = Object.freeze({
     SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText,
-    matchingTerms, parseTagged, stripTags, parseGlossary, formatGlossary, quadBox, groupOcrRegions, groupPdfItems, findBubble
+    matchingTerms, requestTranslation, parseTagged, stripTags, parseGlossary, formatGlossary, quadBox, groupOcrRegions, groupPdfItems, findBubble
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);
