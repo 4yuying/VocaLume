@@ -1,5 +1,37 @@
 import { t, useUiLanguage } from '../ui-language'
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { captionBackground, captionOpacityFraction, captionOutlineStyle } from '../caption-style'
+
+type ResizeSide = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
+const ALL_RESIZE_SIDES: readonly ResizeSide[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']
+/** Thickness of the invisible edge strips that resize the caption box. */
+const RESIZE_EDGE_PX = 8
+const RESIZE_CORNER_PX = 16
+const RESIZE_CURSORS: Record<ResizeSide, string> = {
+  n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize',
+  ne: 'nesw-resize', sw: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize'
+}
+
+function resizeHandleStyle(side: ResizeSide): React.CSSProperties {
+  const corner = side.length === 2
+  const style: React.CSSProperties = {
+    position: 'absolute',
+    zIndex: 2,
+    cursor: RESIZE_CURSORS[side],
+    touchAction: 'none'
+  }
+  if (corner) {
+    style.width = RESIZE_CORNER_PX
+    style.height = RESIZE_CORNER_PX
+  }
+  if (side.includes('n')) style.top = 0
+  if (side.includes('s')) style.bottom = 0
+  if (side.includes('w')) style.left = 0
+  if (side.includes('e')) style.right = 0
+  if (side === 'n' || side === 's') { style.height = RESIZE_EDGE_PX; style.left = RESIZE_CORNER_PX; style.right = RESIZE_CORNER_PX }
+  if (side === 'e' || side === 'w') { style.width = RESIZE_EDGE_PX; style.top = RESIZE_CORNER_PX; style.bottom = RESIZE_CORNER_PX }
+  return style
+}
 
 interface AccessibilityConfig {
   highContrast: boolean
@@ -22,6 +54,12 @@ interface SubtitleConfig {
   sourceTextColor: string
   translatedTextColor: string
   backgroundOpacity: number
+  backgroundColor: string
+  captionOpacity: number
+  /** Missing in settings saved before the option; treated as on, like the extension. */
+  showOutline?: boolean
+  outlineColor: string
+  outlineWidth: number
   position: 'top' | 'bottom'
   lowPowerRendering: boolean
   captionMode: 'realtime' | 'record'
@@ -35,6 +73,10 @@ const DEFAULT_CONFIG: SubtitleConfig = {
   sourceTextColor: '#ffffff',
   translatedTextColor: '#7dd3fc',
   backgroundOpacity: 78,
+  backgroundColor: '#000000',
+  captionOpacity: 100,
+  outlineColor: '#000000',
+  outlineWidth: 1,
   position: 'bottom',
   lowPowerRendering: /Windows/i.test(navigator.userAgent),
   captionMode: 'realtime',
@@ -226,6 +268,7 @@ function SubtitleOverlay(): React.JSX.Element {
   const [hoverHidden, setHoverHidden] = useState(false)
   const windows = /Windows/i.test(navigator.userAgent)
   const mac = /Macintosh/i.test(navigator.userAgent)
+  const linux = !windows && !mac && /Linux/i.test(navigator.userAgent)
   const [completedCaptions, setCompletedCaptions] = useState<ResultData[]>([])
   const latestCaption = useRef<number | undefined>(undefined)
   const supportsCaptionModes = windows || mac
@@ -237,6 +280,7 @@ function SubtitleOverlay(): React.JSX.Element {
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const captionRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<{ id: number; x: number; y: number; frame?: number } | null>(null)
+  const resizeRef = useRef<{ id: number; side: ResizeSide; x: number; y: number; frame?: number } | null>(null)
 
   const a11y = config.accessibility
 
@@ -325,6 +369,52 @@ function SubtitleOverlay(): React.JSX.Element {
     window.api.subtitlePointerDrag('end', useEventPoint ? event.screenX : drag.x, useEventPoint ? event.screenY : drag.y)
     resetSilenceTimer()
   }
+  const startResize = (side: ResizeSide) => (event: React.PointerEvent<HTMLDivElement>): void => {
+    if (isEditMode || event.button !== 0 || !event.isPrimary || dragRef.current || resizeRef.current) return
+    event.preventDefault()
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    resizeRef.current = { id: event.pointerId, side, x: event.screenX, y: event.screenY }
+    window.api.subtitlePointerResize('start', side, event.screenX, event.screenY)
+  }
+
+  const moveResize = (event: React.PointerEvent<HTMLDivElement>): void => {
+    const resize = resizeRef.current
+    if (!resize || resize.id !== event.pointerId) return
+    event.stopPropagation()
+    resize.x = event.screenX
+    resize.y = event.screenY
+    resize.frame ??= requestAnimationFrame(() => {
+      resize.frame = undefined
+      if (resizeRef.current === resize) window.api.subtitlePointerResize('move', resize.side, resize.x, resize.y)
+    })
+  }
+
+  const endResize = (event: React.PointerEvent<HTMLDivElement>): void => {
+    const resize = resizeRef.current
+    if (!resize || resize.id !== event.pointerId) return
+    event.stopPropagation()
+    resizeRef.current = null
+    if (resize.frame !== undefined) cancelAnimationFrame(resize.frame)
+    const useEventPoint = event.type === 'pointerup'
+    window.api.subtitlePointerResize('end', resize.side, useEventPoint ? event.screenX : resize.x, useEventPoint ? event.screenY : resize.y)
+    resetSilenceTimer()
+  }
+
+  const resizeHandles = (sides: readonly ResizeSide[]): React.JSX.Element[] => sides.map(side => (
+    <div
+      key={side}
+      aria-hidden="true"
+      data-resize={side}
+      onPointerDown={startResize(side)}
+      onPointerMove={moveResize}
+      onPointerUp={endResize}
+      onPointerCancel={endResize}
+      onLostPointerCapture={endResize}
+      style={resizeHandleStyle(side)}
+    />
+  ))
+
   const dragHandlers = {
     onPointerDown: startDrag,
     onPointerMove: moveDrag,
@@ -481,12 +571,13 @@ function SubtitleOverlay(): React.JSX.Element {
   const hasContent = confirmedText || interimText
   const captionVisible = (visible || recordMode) && Boolean(hasContent)
   const captionHoverHidden = config.hideOnHover && hoverHidden && !isDragMode && !isEditMode
-  const macHoverActive = mac && config.hideOnHover && captionVisible && !isDragMode && !isEditMode
+  // macOS and Linux poll the pointer against this region; Windows clips the window to it.
+  const pointerHoverActive = (mac || linux) && config.hideOnHover && captionVisible && !isDragMode && !isEditMode
 
   useLayoutEffect(() => {
     const caption = captionRef.current
     if (mac && config.hideOnHover) window.api.setSubtitleCaptionHover?.(false)
-    if (!caption || !captionVisible || !(windows || macHoverActive)) {
+    if (!caption || !captionVisible || !(windows || pointerHoverActive)) {
       if (windows) window.api.setSubtitleCaptionArea?.(null, config.hideOnHover)
       return
     }
@@ -502,14 +593,21 @@ function SubtitleOverlay(): React.JSX.Element {
     return () => {
       observer.disconnect()
       window.removeEventListener('resize', updateArea)
-      if (macHoverActive) window.api.setSubtitleHoverRegion(null)
+      if (pointerHoverActive) window.api.setSubtitleHoverRegion(null)
     }
-  }, [captionVisible, config.position, config.hideOnHover, mac, macHoverActive, windows])
+  }, [captionVisible, config.position, config.hideOnHover, mac, pointerHoverActive, windows, recordMode])
 
   const effectiveSourceColor = a11y.highContrast ? '#ffffff' : config.sourceTextColor
   const effectiveTranslatedColor = a11y.highContrast ? '#ffff00' : config.translatedTextColor
   const effectiveBgOpacity = a11y.highContrast ? 100 : config.backgroundOpacity
+  const effectiveBackground = captionBackground(a11y.highContrast ? '#000000' : config.backgroundColor, effectiveBgOpacity)
   const effectiveTextShadow = '0 2px 4px rgba(0,0,0,0.8)'
+  const outlineStyle = captionOutlineStyle(config.showOutline, config.outlineColor, config.outlineWidth)
+  const captionOpacity = captionOpacityFraction(config.captionOpacity)
+  // Edges of the box that move with the window: its sides and its anchored edge.
+  // Reposition mode offers all eight edges of the window itself.
+  const boxResizeSides: readonly ResizeSide[] = config.position === 'top' ? ['e', 'w', 'n', 'ne', 'nw'] : ['e', 'w', 's', 'se', 'sw']
+  const directPointer = windows || mac
   const effectiveFontFamily = a11y.dyslexiaFont ? DYSLEXIA_FONT_FAMILY : BASE_FONT_FAMILY
 
   // Transition: instant for reduced motion, normal otherwise
@@ -536,7 +634,8 @@ function SubtitleOverlay(): React.JSX.Element {
         display: 'flex',
         flexDirection: 'column',
         justifyContent: config.position === 'top' ? 'flex-start' : 'flex-end',
-        padding: '1rem clamp(1rem, 5%, 3rem)',
+        // No side padding: the box's left and right edges are the window's.
+        padding: '1rem 0',
         fontFamily: effectiveFontFamily,
         userSelect: isEditMode ? 'auto' : 'none'
       }}
@@ -592,6 +691,7 @@ function SubtitleOverlay(): React.JSX.Element {
           }}>
             {t("Drag to reposition")}
           </span>
+          {resizeHandles(ALL_RESIZE_SIDES)}
         </div>
       )}
 
@@ -606,12 +706,13 @@ function SubtitleOverlay(): React.JSX.Element {
           if (mac) window.api.setSubtitleCaptionHover?.(false)
         }}
         style={{
-          background: `rgba(0, 0, 0, ${effectiveBgOpacity / 100})`,
+          position: 'relative',
+          background: effectiveBackground,
           borderRadius: a11y.highContrast ? '0' : '0.625rem',
           padding: '0.625rem 1.25rem',
           backdropFilter: backdrop,
           WebkitBackdropFilter: backdrop,
-          opacity: captionVisible ? 1 : 0,
+          opacity: captionVisible ? captionOpacity : 0,
           visibility: captionHoverHidden ? 'hidden' : 'visible',
           transition: captionHoverHidden ? 'none' : visible ? fadeInTransition : fadeOutTransition,
           pointerEvents: captionVisible && !captionHoverHidden ? 'auto' : 'none',
@@ -623,8 +724,9 @@ function SubtitleOverlay(): React.JSX.Element {
           boxSizing: 'border-box'
         }}
       >
+        {directPointer && captionVisible && !captionHoverHidden && !isEditMode && !isDragMode && resizeHandles(boxResizeSides)}
         {recordMode && completedCaptions.slice(0, -1).map(caption => (
-          <div key={caption.timestamp} style={{ marginBottom: '0.5rem', wordBreak: 'break-word', ...spacingStyle }}>
+          <div key={caption.timestamp} style={{ marginBottom: '0.5rem', wordBreak: 'break-word', ...outlineStyle, ...spacingStyle }}>
             <div style={{ color: effectiveSourceColor, fontSize: effectiveFontSize, fontWeight: 600 }}>
               {caption.speakerLabel && <strong>{caption.speakerLabel}{' '}</strong>}
               {caption.sourceText}
@@ -657,7 +759,7 @@ function SubtitleOverlay(): React.JSX.Element {
             fontSize: `${effectiveFontSize}px`,
             fontWeight: 600,
             lineHeight: 1.5,
-            textShadow: effectiveTextShadow,
+            ...outlineStyle,
             overflow: 'hidden',
             wordBreak: 'break-word',
             ...spacingStyle
@@ -688,7 +790,7 @@ function SubtitleOverlay(): React.JSX.Element {
               fontWeight: 600,
               lineHeight: 1.5,
               marginTop: '0.25rem',
-              textShadow: effectiveTextShadow,
+              ...outlineStyle,
               wordBreak: 'break-word',
               cursor: isEditMode ? 'text' : 'inherit',
               borderBottom: isEditMode ? '1px dashed rgba(255,255,255,0.3)' : 'none',

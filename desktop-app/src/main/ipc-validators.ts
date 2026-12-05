@@ -77,6 +77,14 @@ export function validateSubtitleSettings(data: unknown): string | null {
   if (!VALID_SUBTITLE_POSITIONS.includes(obj.position as (typeof VALID_SUBTITLE_POSITIONS)[number])) {
     return `position must be one of: ${VALID_SUBTITLE_POSITIONS.join(', ')}`
   }
+  const hex = (value: unknown): boolean => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
+  const inRange = (value: unknown, min: number, max: number): boolean =>
+    typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
+  if (obj.backgroundColor !== undefined && !hex(obj.backgroundColor)) return 'backgroundColor must be a #rrggbb color'
+  if (obj.outlineColor !== undefined && !hex(obj.outlineColor)) return 'outlineColor must be a #rrggbb color'
+  if (obj.captionOpacity !== undefined && !inRange(obj.captionOpacity, 0, 100)) return 'captionOpacity must be between 0 and 100'
+  if (obj.outlineWidth !== undefined && !inRange(obj.outlineWidth, 0, 4)) return 'outlineWidth must be between 0 and 4'
+  if (obj.showOutline !== undefined && typeof obj.showOutline !== 'boolean') return 'showOutline must be a boolean'
   if (obj.lowPowerRendering !== undefined && typeof obj.lowPowerRendering !== 'boolean') return 'lowPowerRendering must be a boolean'
   if (obj.hideOnHover !== undefined && typeof obj.hideOnHover !== 'boolean') return 'hideOnHover must be a boolean'
 
