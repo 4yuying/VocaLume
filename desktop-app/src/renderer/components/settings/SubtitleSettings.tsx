@@ -3,6 +3,9 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { Section } from './Section'
 import { buttonStyle, colorInputStyle, selectStyle, sliderLabelStyle } from './shared'
 import type { DisplayInfo, SubtitlePositionType } from './shared'
+import {
+  CAPTION_FONT_MAX, CAPTION_FONT_MIN, captionBackground, captionOpacityFraction, captionOutlineStyle
+} from '../../caption-style'
 
 interface SubtitleSettingsProps {
   fontSize: number
@@ -13,11 +16,24 @@ interface SubtitleSettingsProps {
   onTranslatedColorChange: (v: string) => void
   bgOpacity: number
   onBgOpacityChange: (v: number) => void
+  bgColor: string
+  onBgColorChange: (v: string) => void
+  captionOpacity: number
+  onCaptionOpacityChange: (v: number) => void
+  showOutline: boolean
+  onShowOutlineChange: (v: boolean) => void
+  outlineColor: string
+  onOutlineColorChange: (v: string) => void
+  outlineWidth: number
+  onOutlineWidthChange: (v: number) => void
+  onResetAppearance: () => void
   position: SubtitlePositionType
   onPositionChange: (v: SubtitlePositionType) => void
   lowPowerRendering: boolean
   onLowPowerRenderingChange: (v: boolean) => void
   supportsHideOnHover: boolean
+  /** Windows and macOS let the box take the pointer outside Reposition mode. */
+  supportsDirectDrag: boolean
   hideOnHover: boolean
   onHideOnHoverChange: (v: boolean) => void
   showConfidenceIndicator: boolean
@@ -36,11 +52,23 @@ export function SubtitleSettings({
   onTranslatedColorChange,
   bgOpacity,
   onBgOpacityChange,
+  bgColor,
+  onBgColorChange,
+  captionOpacity,
+  onCaptionOpacityChange,
+  showOutline,
+  onShowOutlineChange,
+  outlineColor,
+  onOutlineColorChange,
+  outlineWidth,
+  onOutlineWidthChange,
+  onResetAppearance,
   position,
   onPositionChange,
   lowPowerRendering,
   onLowPowerRenderingChange,
   supportsHideOnHover,
+  supportsDirectDrag,
   hideOnHover,
   onHideOnHoverChange,
   showConfidenceIndicator,
@@ -68,25 +96,36 @@ export function SubtitleSettings({
 
   return (
     <>
-      <Section label={t("Subtitle Appearance")}>
+      <Section label={t("字幕外觀")}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <label>
-            <input type="checkbox" checked={lowPowerRendering} onChange={event => onLowPowerRenderingChange(event.target.checked)} />
-            {' '}{t('Low-power subtitle display')}
-          </label>
-          {supportsHideOnHover && (
-            <label>
-              <input type="checkbox" checked={hideOnHover} onChange={event => onHideOnHoverChange(event.target.checked)} />
-              {' '}{t('Hide subtitles when the pointer is nearby')}
-            </label>
-          )}
+          {/* The same controls, ranges and order as the extension's 字幕外觀 panel. */}
+          <div style={previewStageStyle}>
+            <div
+              aria-label={t("字幕外觀預覽")}
+              style={{
+                background: captionBackground(bgColor, bgOpacity),
+                opacity: captionOpacityFraction(captionOpacity),
+                fontSize: `${Math.min(26, fontSize)}px`,
+                fontWeight: 600,
+                lineHeight: 1.35,
+                padding: '6px 12px',
+                borderRadius: '6px',
+                textAlign: 'left',
+                ...captionOutlineStyle(showOutline, outlineColor, outlineWidth)
+              }}
+            >
+              <div style={{ color: sourceColor }}>{t("原文字幕")}</div>
+              <div style={{ color: translatedColor }}>{t("翻譯字幕")}</div>
+            </div>
+          </div>
           <div>
-            <div style={sliderLabelStyle}>{t("Font Size:")} {fontSize}px</div>
+            <div style={sliderLabelStyle}>{t("文字大小")} {fontSize}px</div>
             <input
               type="range"
               aria-label={t("Subtitle font size")}
-              min={20}
-              max={48}
+              min={CAPTION_FONT_MIN}
+              max={CAPTION_FONT_MAX}
+              step={1}
               value={fontSize}
               onChange={(e) => onFontSizeChange(Number(e.target.value))}
               style={{ width: '100%' }}
@@ -94,7 +133,7 @@ export function SubtitleSettings({
           </div>
           <div style={{ display: 'flex', gap: '12px' }}>
             <div style={{ flex: 1 }}>
-              <div style={sliderLabelStyle}>{t("Source Text")}</div>
+              <div style={sliderLabelStyle}>{t("原文顏色")}</div>
               <input
                 type="color"
                 value={sourceColor}
@@ -104,7 +143,7 @@ export function SubtitleSettings({
               />
             </div>
             <div style={{ flex: 1 }}>
-              <div style={sliderLabelStyle}>{t("Translated Text")}</div>
+              <div style={sliderLabelStyle}>{t("譯文顏色")}</div>
               <input
                 type="color"
                 value={translatedColor}
@@ -114,18 +153,95 @@ export function SubtitleSettings({
               />
             </div>
           </div>
-          <div>
-            <div style={sliderLabelStyle}>{t("Background Opacity:")} {bgOpacity}%</div>
-            <input
-              type="range"
-              aria-label={t("Subtitle background opacity")}
-              min={0}
-              max={100}
-              value={bgOpacity}
-              onChange={(e) => onBgOpacityChange(Number(e.target.value))}
-              style={{ width: '100%' }}
-            />
+          <label>
+            <input type="checkbox" checked={showOutline} onChange={event => onShowOutlineChange(event.target.checked)} />
+            {' '}{t("文字描邊")}
+          </label>
+          <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-end' }}>
+            <div style={{ flex: 1 }}>
+              <div style={sliderLabelStyle}>{t("描邊顏色")}</div>
+              <input
+                type="color"
+                value={outlineColor}
+                disabled={!showOutline}
+                onChange={(e) => onOutlineColorChange(e.target.value)}
+                aria-label={t("描邊顏色")}
+                style={colorInputStyle}
+              />
+            </div>
+            <div style={{ flex: 1 }}>
+              <div style={sliderLabelStyle}>{t("粗細")} {outlineWidth}px</div>
+              <input
+                type="range"
+                aria-label={t("粗細")}
+                min={0}
+                max={4}
+                step={0.5}
+                value={outlineWidth}
+                disabled={!showOutline}
+                onChange={(e) => onOutlineWidthChange(Number(e.target.value))}
+                style={{ width: '100%' }}
+              />
+            </div>
           </div>
+          <details>
+            <summary style={{ cursor: 'pointer' }}>{t("背景與透明度")}</summary>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '8px' }}>
+              <div>
+                <div style={sliderLabelStyle}>{t("字幕背景顏色")}</div>
+                <input
+                  type="color"
+                  value={bgColor}
+                  onChange={(e) => onBgColorChange(e.target.value)}
+                  aria-label={t("字幕背景顏色")}
+                  style={colorInputStyle}
+                />
+              </div>
+              <div>
+                <div style={sliderLabelStyle}>{t("背景不透明度")} {bgOpacity}%</div>
+                <input
+                  type="range"
+                  aria-label={t("Subtitle background opacity")}
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={bgOpacity}
+                  onChange={(e) => onBgOpacityChange(Number(e.target.value))}
+                  style={{ width: '100%' }}
+                />
+              </div>
+              <div>
+                <div style={sliderLabelStyle}>{t("整體不透明度")} {captionOpacity}%</div>
+                <input
+                  type="range"
+                  aria-label={t("整體不透明度")}
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={captionOpacity}
+                  onChange={(e) => onCaptionOpacityChange(Number(e.target.value))}
+                  style={{ width: '100%' }}
+                />
+              </div>
+            </div>
+          </details>
+          {supportsHideOnHover && (
+            <label>
+              <input type="checkbox" checked={hideOnHover} onChange={event => onHideOnHoverChange(event.target.checked)} />
+              {' '}{t('滑鼠靠近時隱藏字幕')}
+            </label>
+          )}
+          <button
+            type="button"
+            onClick={onResetAppearance}
+            style={{ ...buttonStyle, marginTop: 0, fontSize: '13px', padding: '8px 12px', background: '#334155', fontWeight: 500 }}
+          >
+            {t("恢復預設字幕設定")}
+          </button>
+          <label>
+            <input type="checkbox" checked={lowPowerRendering} onChange={event => onLowPowerRenderingChange(event.target.checked)} />
+            {' '}{t('Low-power subtitle display')}
+          </label>
           <div>
             <div style={sliderLabelStyle}>{t("Position")}</div>
             <select
@@ -205,17 +321,26 @@ export function SubtitleSettings({
             >{t("Reset")} </button>
           </div>
           {isDragMode && (
-            <div style={{ fontSize: '11px', color: '#f59e0b' }}>{t("Drag the subtitle overlay to your preferred position, then click \"Done Repositioning\"")} </div>
+            <div style={{ fontSize: '11px', color: '#f59e0b' }}>{t("Drag the box anywhere on the screen, or drag its edges and corners to resize it, then click \"Done Repositioning\"")} </div>
           )}
           {!isDragMode && (
             <span className="settings-note">
-              {t(supportsHideOnHover && hideOnHover
+              {t(!supportsDirectDrag
+                ? 'Use Reposition Subtitles to move or resize the box.'
+                : supportsHideOnHover && hideOnHover
                 ? 'Use Reposition Subtitles to move the box while hover hiding is on.'
-                : 'Press and drag the subtitle box to move it. The position is saved for each display.')}
+                : 'Press and drag the subtitle box to move it anywhere on the screen, or drag its edges and corners to resize it. The position and size are saved for each display.')}
             </span>
           )}
         </div>
       </Section>
     </>
   )
+}
+
+const previewStageStyle: React.CSSProperties = {
+  // A mid-gray checker so both light and dark caption colors stay visible.
+  background: 'repeating-conic-gradient(#475569 0% 25%, #334155 0% 50%) 50% / 16px 16px',
+  borderRadius: '8px',
+  padding: '18px 14px'
 }

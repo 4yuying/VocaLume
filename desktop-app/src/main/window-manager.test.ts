@@ -33,6 +33,17 @@ it('clamps saved caption positions above the taskbar and within a moved monitor'
   expect(getSubtitleBounds(display, undefined, 'top')).toMatchObject({ x: 123, y: 0 })
 })
 
+it('lets a resized caption box sit anywhere on the screen, edge to edge', () => {
+  const display = { bounds: { x: 0, y: 0, width: 1536, height: 864 }, workArea: { x: 0, y: 25, width: 1536, height: 800 }, scaleFactor: 2 } as Electron.Display
+  expect(getSubtitleBounds(display, { x: 0, y: 25, width: 400, height: 120 })).toEqual({ x: 0, y: 25, width: 400, height: 120 })
+  expect(getSubtitleBounds(display, { x: 5000, y: 5000, width: 400, height: 120 })).toEqual({ x: 1136, y: 705, width: 400, height: 120 })
+  expect(getSubtitleBounds(display, { x: 10, y: 10, width: 20, height: 5 })).toEqual({ x: 10, y: 25, width: 240, height: 80 })
+  expect(getSubtitleBounds(display, { x: 0, y: 0, width: 9000, height: 9000 })).toEqual({ x: 0, y: 25, width: 1536, height: 800 })
+  // The four-caption layout keeps its own height.
+  expect(getSubtitleBounds(display, { x: 0, y: 300, width: 400, height: 120, recordHeight: 500 }, 'bottom', true).height).toBe(500)
+  expect(getSubtitleBounds(display, { x: 0, y: 300, width: 400, height: 120 }, 'bottom', true).height).toBe(800)
+})
+
 it('creates a hidden TTS renderer on demand and never duplicates windows', () => {
   const ctx = createAppContext()
   expect(ctx.mainWindow).toBeNull()

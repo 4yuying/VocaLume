@@ -28,6 +28,14 @@ export interface SubtitleSettings {
   sourceTextColor: string
   translatedTextColor: string
   backgroundOpacity: number
+  /** Caption box color as #rrggbb; backgroundOpacity sets its alpha. */
+  backgroundColor?: string
+  /** Opacity of the whole caption box, 0–100. */
+  captionOpacity?: number
+  showOutline?: boolean
+  outlineColor?: string
+  /** Outline thickness in px, 0–4. */
+  outlineWidth?: number
   position: 'top' | 'bottom'
   lowPowerRendering?: boolean
   hideOnHover?: boolean
@@ -85,7 +93,7 @@ export interface AppSettings {
   selectedMicrophone: string
   sttEngine: string
   selectedDisplay: number
-  subtitlePositions: Record<string, { x: number; y: number }>
+  subtitlePositions: Record<string, { x: number; y: number; width?: number; height?: number; recordHeight?: number }>
   quotaTracking: Record<string, QuotaRecord>
   activeSession: ActiveSession | null
   subtitleSettings: SubtitleSettings
@@ -207,10 +215,16 @@ export const store = new Store<AppSettings>({
     activeSession: null,
     obsHideDesktopOverlay: false,
     subtitleSettings: {
-      fontSize: 30,
-      sourceTextColor: '#f0f0f0',
-      translatedTextColor: '#93c5fd',
-      backgroundOpacity: 78,
+      // The same look as the browser extension's captions.
+      fontSize: 22,
+      sourceTextColor: '#ffffff',
+      translatedTextColor: '#ffffff',
+      backgroundOpacity: 60,
+      backgroundColor: '#000000',
+      captionOpacity: 100,
+      showOutline: true,
+      outlineColor: '#000000',
+      outlineWidth: 1,
       position: 'bottom',
       lowPowerRendering: process.platform === 'win32',
       hideOnHover: false,
