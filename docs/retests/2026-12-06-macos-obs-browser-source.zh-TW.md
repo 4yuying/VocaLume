@@ -12,3 +12,19 @@
 
 
 VocaLume 現在定期確認 SSE 是否仍有資料往來。連線靜默超時後會改以本機 JSON 查詢字幕。macOS 可在 OBS 建立「文字（FreeType 2）」來源，維持「從檔案讀取」關閉，啟用有密碼的 OBS WebSocket，再從 VocaLume 選「直接推送」並輸入來源名稱。Browser Source 在此 Mac 的出畫驗收仍未通過。
+
+## 第三輪驗收通過的啟動方式
+
+在同一台 Apple Silicon Mac，使用簽署的 OBS Studio 33.0.3 與隔離設定，把 Browser Source 放進場景集合，讓 OBS **在啟動時**載入。先用獨立本機 HTML 驗證，OBS 擷取的畫面出現預期的綠色背景及測試文字。再以 [VocaLume Browser Captions 場景集合](<fixtures/VocaLume Browser Captions.json>) 和 4.6.9 測試 App，讓同一個 Browser Source 依序顯示兩組粵語原文與繁中譯文。兩張 OBS 場景擷取有不同的可見文字，停止翻譯後擷取的畫面恢復完全透明。
+
+在 OBS 已啟動後才新增純靜態 Browser Source，複驗仍可重現空白或崩潰。崩潰時程序收到 `SIGTRAP`，Apple 崩潰紀錄的堆疊顯示 Chromium Embedded Framework 正在處理 AppKit 的鍵盤輸入來源變更通知。切換為 Metal 也曾重現。這些結果定位到 OBS／CEF 初始化路徑，尚未確定 CEF 的內部斷言。場景集合可讓原版 OBS 33.0.3 的 Browser Source 出畫，執行中新增來源的穩定性仍未通過。測試 App 的程式與前一輪相同。
+
+### 使用測試場景
+
+1. 開啟 VocaLume，啟用 OBS 字幕，讓預設網址 `http://127.0.0.1:17648/` 可用。
+2. 完全退出 OBS。把 JSON 複製到 `~/Library/Application Support/obs-studio/basic/scenes/`。使用獨立的 **VocaLume Browser Captions** 場景集合。
+3. OBS 位於 `/Applications/OBS.app` 時，用下列指令開啟該集合。字幕會在 Browser Source「VocaLume Captions」顯示。
+
+```sh
+open -a /Applications/OBS.app --args --collection 'VocaLume Browser Captions'
+```
