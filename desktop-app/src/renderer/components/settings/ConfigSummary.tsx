@@ -30,7 +30,7 @@ export function ConfigSummary({
   targetLanguage,
   gpuInfo
 }: ConfigSummaryProps): React.JSX.Element {
-  const src = sourceLanguage === 'auto' ? 'Auto-detect' : LANGUAGE_LABELS[sourceLanguage]
+  const src = sourceLanguage === 'auto' ? 'Auto-detect' : sourceLanguage === 'yue' ? 'Cantonese' : LANGUAGE_LABELS[sourceLanguage]
   const tgt = LANGUAGE_LABELS[targetLanguage]
 
   return (

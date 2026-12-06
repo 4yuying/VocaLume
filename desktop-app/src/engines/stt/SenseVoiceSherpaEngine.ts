@@ -11,6 +11,7 @@ import { ALL_LANGUAGES } from '../types'
 import { createLogger } from '../../main/logger'
 import type { WhisperWorkerClient } from './whisper-worker-client'
 import { SpeechLanguageStabilizer } from './SpeechLanguageStabilizer'
+import { joinSpelledInitials } from './cantonese-initials'
 import { isImplausibleTranscript } from './transcript-guard'
 
 const log = createLogger('sensevoice-sherpa')
@@ -34,7 +35,7 @@ const SENSEVOICE_MODEL = {
   sizeMB: 229
 } as const
 
-const SUPPORTED_SOURCE_LANGUAGES = new Set<SourceLanguage>(['ja', 'en', 'zh', 'ko'])
+const SUPPORTED_SOURCE_LANGUAGES = new Set<SourceLanguage>(['ja', 'en', 'zh', 'ko', 'yue'])
 
 function senseVoiceModelDirectory(modelsRoot: string): string {
   const legacy = join(modelsRoot, 'sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17')
@@ -309,7 +310,8 @@ export class SenseVoiceSherpaEngine implements STTEngine {
       }
       if (generation !== this.generation) return null
 
-      const text = (result.text ?? '').trim()
+      const rawText = (result.text ?? '').trim()
+      const text = requestedLanguage === 'yue' ? joinSpelledInitials(rawText) : rawText
       if (!text || isImplausibleTranscript(text, audioChunk.length / sampleRate)) return null
 
       // SenseVoice returns lang field (e.g., 'en', 'ja', 'zh', 'ko')
@@ -318,7 +320,7 @@ export class SenseVoiceSherpaEngine implements STTEngine {
         ? (detectedLang as Language)
         : this.detectLanguageFallback(text)
       const timestamp = Date.now()
-      const language = requestedLanguage !== 'auto' ? requestedLanguage :
+      const language = requestedLanguage === 'yue' ? 'zh' : requestedLanguage !== 'auto' ? requestedLanguage :
         this.sourceLanguage === 'auto' ? this.languageStabilizer.detect(candidate, text, timestamp, evidence) : candidate
 
       return {

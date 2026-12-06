@@ -36,7 +36,7 @@ export class MlxWhisperEngine extends SubprocessBridge implements STTEngine {
   }
 
   setLanguage(language: SourceLanguage): void {
-    const next = language === 'auto' ? undefined : language
+    const next = language === 'auto' ? undefined : language === 'yue' ? 'zh' : language
     if (next !== this.language) this.vocabulary = []
     this.language = next
   }

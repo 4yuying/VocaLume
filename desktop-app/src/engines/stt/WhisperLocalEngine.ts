@@ -70,7 +70,7 @@ export class WhisperLocalEngine implements STTEngine {
   async processAudio(audioChunk: Float32Array, _sampleRate: number, evidence?: SpeechEvidence): Promise<STTResult | null> {
     if (!this.modelPath || !this.transcribe) return null
     // Snapshot per request: a later settings change must not relabel queued audio.
-    const requestedLanguage = this.sourceLanguage
+    const requestedLanguage = this.sourceLanguage === 'yue' ? 'zh' : this.sourceLanguage
     const generation = this.generation
     const transcribe = this.transcribe
 

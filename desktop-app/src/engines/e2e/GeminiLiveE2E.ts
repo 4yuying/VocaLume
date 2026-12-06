@@ -432,7 +432,7 @@ export class GeminiLiveSession implements E2EStreamingSession {
     return {
       sourceText: this.inputBuffer,
       translatedText,
-      sourceLanguage,
+      sourceLanguage: sourceLanguage === 'yue' ? 'zh' : sourceLanguage,
       targetLanguage,
       timestamp: Date.now(),
       isInterim

@@ -38,6 +38,7 @@ export function LanguageSettings({
             aria-label={t("Source language")}
           >
             <option value="auto">{t("Auto-detect")}</option>
+            <option value="yue">{t("Cantonese")}</option>
             {ALL_LANGUAGES.map((lang) => (
               <option key={lang} value={lang}>{t(LANGUAGE_LABELS[lang])}</option>
             ))}
@@ -45,9 +46,9 @@ export function LanguageSettings({
         </div>
         <button type="button" aria-label={t("Swap translation languages")}
           title={sourceLanguage === 'auto' ? t("Choose a spoken language before swapping") : t("Swap languages")}
-          disabled={disabled || sourceLanguage === 'auto'}
+          disabled={disabled || sourceLanguage === 'auto' || sourceLanguage === 'yue'}
           onClick={() => {
-            if (sourceLanguage === 'auto') return
+            if (sourceLanguage === 'auto' || sourceLanguage === 'yue') return
             onSourceLanguageChange(targetLanguage)
             onTargetLanguageChange(sourceLanguage)
           }}

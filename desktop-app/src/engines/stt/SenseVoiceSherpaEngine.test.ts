@@ -83,3 +83,18 @@ it('warms the Windows worker in the selected language and disposes it before swi
     platform.mockRestore()
   }
 })
+
+it('decodes explicit Cantonese and joins spelled English initials in mixed captions', async () => {
+  const engine = new SenseVoiceSherpaEngine({ inWorker: true, sourceLanguage: 'yue' })
+  await engine.initialize()
+  expect(native.createAsync).toHaveBeenCalledWith(expect.objectContaining({
+    modelConfig: expect.objectContaining({ senseVoice: expect.objectContaining({ language: 'yue' }) })
+  }))
+  native.getResult.mockReturnValueOnce({ text: "佢話 o k，試吓 a p i，然後 say sorry", lang: '<|zh|>' })
+  expect(await engine.processAudio(new Float32Array(32000), 16000)).toMatchObject({
+    text: "佢話 OK，試吓 API，然後 say sorry", language: 'zh'
+  })
+  native.getResult.mockReturnValueOnce({ text: 'a b test', lang: '<|en|>' })
+  expect((await engine.processAudio(new Float32Array(32000), 16000))?.text).toBe('a b test')
+  await engine.dispose()
+})
