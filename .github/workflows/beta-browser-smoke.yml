@@ -1,0 +1,37 @@
+name: Test packaged 4.7.0 extension in Chromium
+on:
+  push:
+    branches: [test/4.7.0-pr50]
+    paths: [.github/workflows/beta-browser-smoke.yml, desktop-app/e2e/packaged-extension.spec.ts]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  chromium:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+        working-directory: desktop-app
+      - run: npx playwright install chromium
+        working-directory: desktop-app
+      - name: Download and install the tested beta artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh run download 47640850723 -n desktop-Windows -n browser-extension-Windows -D beta-artifacts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $installer = (Get-ChildItem beta-artifacts/desktop-Windows -Filter *.exe).FullName
+          $target = Join-Path $env:RUNNER_TEMP 'VocaLumeBrowserBeta'
+          $installed = Start-Process -FilePath $installer -ArgumentList '/S', "/D=$target" -Wait -PassThru
+          if ($installed.ExitCode -ne 0) { throw "Installer failed" }
+          $zip = (Get-ChildItem beta-artifacts/browser-extension-Windows -Filter *.zip).FullName
+          Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP\VocaLumeExtension"
+          "BETA_EXECUTABLE=$target\VocaLume.exe" >> $env:GITHUB_ENV
+          "BETA_EXTENSION_DIR=$env:RUNNER_TEMP\VocaLumeExtension" >> $env:GITHUB_ENV
+      - run: npx playwright test packaged-extension
+        working-directory: desktop-app
