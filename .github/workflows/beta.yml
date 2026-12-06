@@ -72,7 +72,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          - os: macos-26
             command: npx electron-builder --mac dmg zip --arm64 --publish never --config.mac.identity=-
             artifact: macOS-Apple-Silicon
             mac_app: dist/mac-arm64/VocaLume.app
@@ -146,6 +146,7 @@ jobs:
       - name: Build unsigned beta package
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          VOCALUME_REQUIRE_APPLE_STT: ${{ matrix.artifact == 'macOS-Apple-Silicon' && '1' || '0' }}
           CXXFLAGS: ${{ runner.os == 'Linux' && '-include string' || '' }}
         run: ${{ matrix.command }}
       - name: Verify packaged Windows runtime
@@ -162,6 +163,7 @@ jobs:
           node scripts/verify-mac-package.cjs "$MAC_APP"
           node scripts/verify-mac-companion.cjs "$MAC_APP"
           if [[ "${{ matrix.artifact }}" == macOS-Apple-Silicon ]]; then
+            test -x "$MAC_APP/Contents/Resources/bridge-scripts/bin/apple-stt"
             bash scripts/verify-bundled-haas-mac.sh "$MAC_APP"
           fi
       - uses: actions/upload-artifact@v4

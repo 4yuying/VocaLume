@@ -25,6 +25,7 @@ exports.default = async function afterPack(context) {
       execFileSync('/usr/bin/xcrun', ['swiftc', '-O', '-target', `${arm64 ? 'arm64' : 'x86_64'}-apple-macos26.0`,
         path.join(__dirname, 'apple-stt/Sources/main.swift'), '-o', path.join(helperDir, 'apple-stt')], { stdio: 'inherit' })
     } catch (error) {
+      if (arm64 && process.env.VOCALUME_REQUIRE_APPLE_STT === '1') throw error
       console.warn(`[after-pack] apple-stt skipped (needs the macOS 26 SDK): ${error.message}`)
     }
     await fixMacOS(context)
