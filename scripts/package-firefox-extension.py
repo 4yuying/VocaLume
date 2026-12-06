@@ -17,6 +17,16 @@ MIN_FIREFOX = "140.0"
 CHROMIUM_ONLY_PERMISSIONS = {"offscreen", "tabCapture"}
 # Native-host setup scripts are written for Chrome/Opera manifests.
 SKIP_PREFIXES = ("desktop/",)
+READER_FILES = ("reader-background.mjs", "reader/text-tools.js", "reader/messages.js", "reader/content.js", "reader/content.css")
+READER_COMMANDS = {"reader-page", "reader-selection"}
+
+
+def verify_reader(universal):
+    manifest = json.loads(universal.read("manifest.json"))
+    missing_files = sorted(set(READER_FILES) - set(universal.namelist()))
+    missing_commands = sorted(READER_COMMANDS - set(manifest.get("commands", {})))
+    if missing_files or missing_commands:
+        raise ValueError(f"Firefox reader is incomplete: files={missing_files}, commands={missing_commands}")
 
 
 def firefox_manifest(raw):
@@ -47,8 +57,10 @@ def main():
         raise ValueError("Firefox and universal ZIP paths must differ")
 
     guide = Path(__file__).resolve().parents[1] / "docs" / "firefox-extension-install.md"
+    with ZipFile(source) as universal:
+        verify_reader(universal)
+
     with ZipFile(source) as universal, ZipFile(target, "w") as firefox:
-        universal.getinfo("manifest.json")
         for entry in universal.infolist():
             name = entry.filename
             if name.startswith(SKIP_PREFIXES) or name in {"offscreen.html", "offscreen.js"}:
