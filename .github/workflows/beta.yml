@@ -68,6 +68,7 @@ jobs:
           if-no-files-found: error
 
   desktop:
+    needs: extension
     strategy:
       fail-fast: false
       matrix:
@@ -164,6 +165,46 @@ jobs:
           if [[ "${{ matrix.artifact }}" == macOS-Apple-Silicon ]]; then
             bash scripts/verify-bundled-haas-mac.sh "$MAC_APP"
           fi
+      - name: Install and open the Windows beta
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem dist -Filter *.exe)
+          if ($installers.Count -ne 1) { throw "Expected one NSIS installer" }
+          $target = Join-Path $env:RUNNER_TEMP "VocaLumeBeta"
+          $installed = Start-Process -FilePath $installers[0].FullName -ArgumentList "/S", "/D=$target" -PassThru -Wait
+          if ($installed.ExitCode -ne 0) { throw "NSIS exited with $($installed.ExitCode)" }
+          $env:BETA_EXECUTABLE = Join-Path $target "VocaLume.exe"
+          npx playwright test packaged-beta
+      - name: Mount the DMG and open the macOS beta
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          mount="$RUNNER_TEMP/vocalume-dmg"
+          mkdir -p "$mount"
+          images=(dist/*.dmg)
+          test "${#images[@]}" = 1
+          hdiutil attach "${images[0]}" -nobrowse -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"' EXIT
+          BETA_EXECUTABLE="$mount/VocaLume.app/Contents/MacOS/VocaLume" npx playwright test packaged-beta
+      - uses: actions/download-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: browser-extension
+          path: desktop-app/beta-extension
+      - name: Open the Linux AppImage and translate through the packaged extension client
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get install -y xvfb libfuse2t64 fuse3
+          test -c /dev/fuse || sudo modprobe fuse
+          test -c /dev/fuse
+          if ! command -v fusermount; then sudo ln -s "$(command -v fusermount3)" /usr/local/bin/fusermount; fi
+          images=(dist/*.AppImage)
+          test "${#images[@]}" = 1
+          chmod +x "${images[0]}"
+          unzip -o beta-extension/vocalume-extension.zip native-client.mjs -d beta-extension
+          BETA_EXECUTABLE="$PWD/${images[0]}" BETA_EXTENSION_NATIVE_CLIENT="$PWD/beta-extension/native-client.mjs" xvfb-run -a npx playwright test packaged-beta
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.artifact }}
