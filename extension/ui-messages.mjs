@@ -88,7 +88,7 @@ export const UI_ZH_TW = {
   'Target language': '翻譯語言', 'Translate into': '翻譯成', 'Auto-detect': '自動偵測',
   'Swap translation languages': '交換翻譯語言', 'Swap languages': '交換語言',
   'Choose a spoken language before swapping': '先選擇聽到的語言，再交換語言',
-  'Japanese': '日文', 'English': '英文', 'Chinese': '繁體中文', 'Korean': '韓文',
+  'Japanese': '日文', 'English': '英文', 'Chinese': '繁體中文', "Cantonese": "粵語", "Spoken Cantonese": "口語粵語", 'Korean': '韓文',
   'French': '法文', 'German': '德文', 'Spanish': '西班牙文', 'Portuguese': '葡萄牙文',
   'Russian': '俄文', 'Italian': '義大利文', 'Dutch': '荷蘭文', 'Polish': '波蘭文',
   'Arabic': '阿拉伯文', 'Thai': '泰文', 'Vietnamese': '越南文', 'Indonesian': '印尼文',

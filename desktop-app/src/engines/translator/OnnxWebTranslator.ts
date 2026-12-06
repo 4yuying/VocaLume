@@ -173,7 +173,7 @@ export class OnnxWebTranslator implements TranslatorEngine {
  * @see https://github.com/facebookresearch/flores/blob/main/flores200/README.md
  */
 function toNllbCode(lang: Language): string | null {
-  const map: Record<Language, string> = {
+  const map: Partial<Record<Language, string>> = {
     ja: 'jpn_Jpan',
     en: 'eng_Latn',
     zh: 'zho_Hans',
