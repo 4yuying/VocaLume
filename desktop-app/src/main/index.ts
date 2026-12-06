@@ -1,7 +1,7 @@
 import { HaasJaEngine } from '../engines/stt/HaasJaEngine'
-import { LiveCaptionRevisions } from './live-caption-revisions'
 import { clearObsCaption, publishObsCaption, shutdownObsCaptions } from './obs-captions'
-import { publishMobileCaption, stopMobileCompanion } from './mobile-companion'
+import { LiveCaptionRevisions } from './live-caption-revisions'
+import { publishMobileCaption, setMobileCaptioning, stopMobileCompanion } from './mobile-companion'
 import { updatePerformanceState } from './performance-state'
 import { startMacLowPowerMonitor } from './mac-low-power'
 import { bindMemoryPressure } from './memory-pressure'
@@ -30,6 +30,7 @@ import { OpusMTTranslator } from '../engines/translator/OpusMTTranslator'
 import { GooglePublicTranslator } from '../engines/translator/GooglePublicTranslator'
 import { SLMTranslator } from '../engines/translator/SLMTranslator'
 import { HunyuanMTTranslator } from '../engines/translator/HunyuanMTTranslator'
+import { CantoneseCaptionTranslator } from '../engines/translator/CantoneseCaptionTranslator'
 import { HunyuanMT2Translator } from '../engines/translator/HunyuanMT2Translator'
 import { LFM2Translator } from '../engines/translator/LFM2Translator'
 import { PLaMoTranslator } from '../engines/translator/PLaMoTranslator'
@@ -43,6 +44,7 @@ import { discoverPlugins, loadPluginEngine } from '../engines/plugin-loader'
 import { store } from './store'
 import {
   migrateLegacyAdaptiveRoutingQualityEngine,
+  migrateDraftTranslationEngine,
   migrateLegacyTranslationEngine,
   migrateUnsupportedStt,
   migrateUnsupportedTranslator,
@@ -212,6 +214,9 @@ async function initPipeline(): Promise<void> {
     onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg),
     kvCacheQuant: store.get('slmKvCacheQuant')
   }))
+  ctx.pipeline.registerTranslator('hunyuan-mt-3-cantonese', () => new CantoneseCaptionTranslator({
+    onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg)
+  }))
   ctx.pipeline.registerTranslator('hunyuan-mt-2', () => new HunyuanMT2Translator({
     variant: '7B-Q4_K_M',
     onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg),
@@ -282,9 +287,16 @@ async function initPipeline(): Promise<void> {
 
   const liveRevisions = new LiveCaptionRevisions()
   ctx.pipeline.on('state-change', state => {
+    if (state === PipelineState.RUNNING) setMobileCaptioning(true)
+    if (state !== PipelineState.RUNNING) {
+      liveRevisions.clear()
+      if (ctx.ttsManager?.isEnabled()) ctx.ttsManager.stopPlayback()
+    }
     if (state === PipelineState.IDLE) {
       void clearObsCaption()
-      publishMobileCaption(null)
+      setMobileCaptioning(false)
+      // Recovery briefly enters idle without ending the current session.
+      if (process.platform === 'darwin' && ctx.pipeline?.sessionStartTime === null) clearOverlayCaptions(ctx)
     }
   })
 
@@ -293,7 +305,7 @@ async function initPipeline(): Promise<void> {
     liveRevisions.record(result)
     publishObsCaption(result)
     if (!result.isInterim && result.translatedText.trim()) {
-      publishMobileCaption({ sourceText: result.sourceText, translatedText: result.translatedText })
+      publishMobileCaption(result)
     }
     sendOverlayCaption(ctx, 'translation-result', result)
     ctx.mainWindow?.webContents.send('translation-result', result)
@@ -345,6 +357,7 @@ async function initPipeline(): Promise<void> {
     if (!accepted) return
     // Keep the version in history without counting or speaking it again.
     ctx.logger?.log(accepted.result)
+    publishMobileCaption(accepted.result)
     if (!accepted.visible) return
     const result = accepted.result
     publishObsCaption(result)
@@ -438,6 +451,7 @@ app.whenReady().then(async () => {
   }
   if (store.get('translationEngine') === 'offline-hymt15') store.set('translationEngine', 'offline-plamo3')
   migrateLegacyTranslationEngine(migratableStore, log)
+  migrateDraftTranslationEngine(migratableStore, log)
   migrateUnsupportedStt(migratableStore, process.platform, process.arch)
   migrateUnsupportedTranslator(migratableStore, process.platform)
   migrateLegacyAdaptiveRoutingQualityEngine(migratableStore, log)

@@ -1,5 +1,7 @@
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { BlockList } from 'node:net'
+import { networkInterfaces } from 'node:os'
 import { ALL_LANGUAGES, type Language } from '../engines/types'
 import { mobileCompanionPage, mobileCompanionScript, mobileCompanionStyle } from './mobile-companion-page'
 
@@ -7,23 +9,37 @@ const host = '127.0.0.1'
 const port = 17649
 const url = `http://${host}:${port}/`
 const localHosts = new Set([`${host}:${port}`, `localhost:${port}`])
+/** Home and office networks. Public and Tailscale addresses are left out. */
+const privateNetworks = new BlockList()
+privateNetworks.addSubnet('10.0.0.0', 8)
+privateNetworks.addSubnet('172.16.0.0', 12)
+privateNetworks.addSubnet('192.168.0.0', 16)
 const supportedLanguages = new Set<string>(ALL_LANGUAGES)
 const minute = 60_000
 const sessionDuration = 8 * 60 * minute
 const maximumBodyBytes = 24_000
 const maximumTextLength = 3000
+/** Captions kept so a phone that reconnects can fill the gap. */
+const maximumCaptions = 100
 
 export interface MobileCompanionStatus {
   url: string
   pairingCode: string
+  /** Whether phones on the same Wi-Fi may connect without Tailscale. */
+  wifi: boolean
+  /** Addresses a phone on the same Wi-Fi can open. */
+  wifiUrls: string[]
 }
 
 interface MobileCaption {
   sourceText: string
   translatedText: string
+  /** Identifies the cue, so a later correction replaces it. */
+  timestamp: number
+  captionRevision?: number
 }
 
-type Translate = (text: string, from: Language, to: Language) => Promise<string>
+type Translate = (text: string, from: Language, to: Language, signal: AbortSignal) => Promise<string>
 
 interface RequestContext {
   origin: string
@@ -41,8 +57,21 @@ class RequestError extends Error {
   constructor(readonly status: number, message: string) { super(message) }
 }
 
-function requestContext(request: IncomingMessage): RequestContext | null {
-  if (request.socket.remoteAddress !== host) return null
+function wifiUrls(): string[] {
+  return Object.values(networkInterfaces()).flatMap(addresses => addresses ?? [])
+    .filter(({ address, family }) => family === 'IPv4' && privateNetworks.check(address))
+    .map(({ address }) => `http://${address}:${port}/`)
+}
+
+function requestContext(request: IncomingMessage, wifi: boolean): RequestContext | null {
+  const { localAddress, remoteAddress } = request.socket
+  if (remoteAddress !== host) {
+    // Matching the Host header to the address that answered blocks DNS rebinding.
+    const local = `${localAddress}:${port}`
+    if (!wifi || !localAddress || !remoteAddress || request.headers.host !== local ||
+        !privateNetworks.check(localAddress) || !privateNetworks.check(remoteAddress)) return null
+    return { origin: `http://${local}`, identity: 'wifi' }
+  }
   const directHost = request.headers.host
   const forwardedHost = request.headers['x-forwarded-host']
   const forwardedProto = request.headers['x-forwarded-proto']
@@ -104,11 +133,12 @@ function writeEvent(response: ServerResponse, data: string): void {
   else if (!response.writableEnded && !response.destroyed) response.write(data)
 }
 
-function createMobileCompanion(translate: Translate) {
+function createMobileCompanion(translate: Translate, wifi: boolean) {
   const pairingCode = randomInt(100_000_000).toString().padStart(8, '0')
   const sessionMap = new Map<string, Session>()
   const pairingAttempts: number[] = []
-  let latest: string = 'null'
+  let captions: Array<{ id: number; source: string; target: string }> = []
+  let live = captioning
   let translating = false
   let listening = false
   let stopped = false
@@ -136,7 +166,7 @@ function createMobileCompanion(translate: Translate) {
     response.setHeader('Referrer-Policy', 'no-referrer')
     response.setHeader('X-Content-Type-Options', 'nosniff')
     response.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
-    const context = requestContext(request)
+    const context = requestContext(request, wifi)
     const origin = request.headers.origin
     if (!context || (origin !== undefined && origin !== context.origin)) {
       throw new RequestError(403, 'Use the local or private VocaLume mobile link.')
@@ -190,11 +220,12 @@ function createMobileCompanion(translate: Translate) {
       response.once('close', () => { if (session.stream === response) session.stream = undefined })
       response.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'X-Accel-Buffering': 'no' })
       response.flushHeaders()
-      writeEvent(response, `data: ${latest}\n\n`)
+      writeEvent(response, `data: ${JSON.stringify({ live, captions })}\n\n`)
       return
     }
 
     const { text, from, to } = await readJson(request)
+    if (response.destroyed) return
     if (stopped || session.expiresAt <= Date.now()) throw new RequestError(401, 'Pair with VocaLume again.')
     if (typeof text !== 'string' || !text.trim() || text.length > maximumTextLength ||
         typeof from !== 'string' || typeof to !== 'string' || from === to ||
@@ -204,14 +235,18 @@ function createMobileCompanion(translate: Translate) {
     if (translating || !takeAttempt(session.attempts, 24, Date.now())) {
       throw new RequestError(429, 'VocaLume is busy. Try again in a moment.')
     }
+    const controller = new AbortController()
+    const cancel = () => controller.abort()
+    response.once('close', cancel)
     translating = true
     try {
-      const translated = await translate(text.trim(), from as Language, to as Language)
+      const translated = await translate(text.trim(), from as Language, to as Language, controller.signal)
       if (!translated.trim()) throw new Error('Empty translation')
       sendJson(response, 200, { text: translated })
     } catch {
       throw new RequestError(502, 'Translation failed. Check your model in the VocaLume Models tab and try again.')
     } finally {
+      response.removeListener('close', cancel)
       translating = false
     }
   }
@@ -230,7 +265,8 @@ function createMobileCompanion(translate: Translate) {
       })
     })
   server.maxConnections = 32
-  const status = () => listening && !stopped ? { url, pairingCode } : null
+  const currentStatus = (): MobileCompanionStatus => ({ url, pairingCode, wifi, wifiUrls: wifi ? wifiUrls() : [] })
+  const status = () => listening && !stopped ? currentStatus() : null
   const ready = new Promise<MobileCompanionStatus>((resolve, reject) => {
     rejectStart = reject
     server.on('error', (error: NodeJS.ErrnoException) => {
@@ -239,7 +275,7 @@ function createMobileCompanion(translate: Translate) {
         : 'Mobile access could not start.'))
       stop()
     })
-    server.listen(port, host, () => {
+    server.listen(port, wifi ? '0.0.0.0' : host, () => {
       if (stopped) { server.close(); return }
       listening = true
       server.unref()
@@ -250,7 +286,7 @@ function createMobileCompanion(translate: Translate) {
         }
       }, 15_000)
       heartbeat.unref()
-      resolve({ url, pairingCode })
+      resolve(currentStatus())
     })
   })
 
@@ -262,31 +298,45 @@ function createMobileCompanion(translate: Translate) {
     server.close()
     server.closeAllConnections()
     sessionMap.clear()
-    latest = 'null'
+    captions = []
   }
 
-  function publish(caption: MobileCaption | null): void {
-    if (stopped) return
-    const json = JSON.stringify(caption && {
-      sourceText: caption.sourceText.slice(0, 8000),
-      translatedText: caption.translatedText.slice(0, 8000)
-    })
-    if (json === latest) return
-    latest = json
+  function broadcast(event: object): void {
     cleanSessions(Date.now())
     for (const session of sessionMap.values()) {
-      if (session.stream) writeEvent(session.stream, `data: ${latest}\n\n`)
+      if (session.stream) writeEvent(session.stream, `data: ${JSON.stringify(event)}\n\n`)
     }
   }
 
-  return { ready, status, stop, publish, isStopped: () => stopped }
+  function publish(caption: MobileCaption): void {
+    if (stopped) return
+    const entry = {
+      id: caption.timestamp,
+      source: caption.sourceText.slice(0, 8000),
+      target: caption.translatedText.slice(0, 8000)
+    }
+    const index = captions.findIndex(({ id }) => id === entry.id)
+    if (index >= 0) captions[index] = entry
+    else if (caption.captionRevision) return
+    else captions = [...captions, entry].slice(-maximumCaptions)
+    broadcast({ live, captions: [entry] })
+  }
+
+  function setLive(value: boolean): void {
+    if (stopped || live === value) return
+    live = value
+    broadcast({ live, captions: [] })
+  }
+
+  return { ready, status, stop, publish, setLive, isStopped: () => stopped }
 }
 
 let active: ReturnType<typeof createMobileCompanion> | undefined
+let captioning = false
 
-export function startMobileCompanion(translate: Translate): Promise<MobileCompanionStatus> {
+export function startMobileCompanion(translate: Translate, wifi = false): Promise<MobileCompanionStatus> {
   if (active && !active.isStopped()) return active.ready
-  const instance = createMobileCompanion(translate)
+  const instance = createMobileCompanion(translate, wifi)
   active = instance
   void instance.ready.catch(() => { if (active === instance) active = undefined })
   return instance.ready
@@ -302,6 +352,12 @@ export function stopMobileCompanion(): void {
   current?.stop()
 }
 
-export function publishMobileCaption(caption: MobileCaption | null): void {
+export function publishMobileCaption(caption: MobileCaption): void {
   active?.publish(caption)
+}
+
+/** Tell phones whether this computer is listening. Past captions stay readable. */
+export function setMobileCaptioning(value: boolean): void {
+  captioning = value
+  active?.setLive(value)
 }

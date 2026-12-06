@@ -25,6 +25,7 @@ import { isSpeechToneMode, type SpeechToneMode } from './SpeechTone'
 import { GERProcessor } from './GERProcessor'
 import { MemoryMonitor } from './MemoryMonitor'
 import { AdaptiveRouter } from './AdaptiveRouter'
+import { plamoHistory } from '../main/plamo-3-prompt'
 import type { AdaptiveRoutingConfig } from './AdaptiveRouter'
 import { createLogger } from '../main/logger'
 import { isNetworkCascadeTranslator } from '../engine-selection'
@@ -168,6 +169,7 @@ export class TranslationPipeline extends EventEmitter {
       previewMinIntervalMs: process.platform === 'win32' && availableParallelism() <= 8 && totalmem() <= 9 * 1024 ** 3
         ? 1600 : 0,
       translateFinal: this.translateFinal.bind(this),
+      rewritesCantonese: () => this.rewritesCantonese(),
       getSimulMtConfig: () => ({ enabled: this.simulMtEnabled, waitK: this.simulMtWaitK }),
       getSpeechToneMode: () => this.speechToneMode,
       getSourceLanguage: () => this.sourceLanguage === 'yue' ? 'zh' : this.sourceLanguage,
@@ -266,6 +268,7 @@ export class TranslationPipeline extends EventEmitter {
     this.streaming.resetSourceContext()
     this.glossary = glossary.map(entry => ({ ...entry }))
     this.engineManager.sttEngine?.setVocabularyHints?.(this.glossary.map(entry => entry.source))
+    this.engineManager.sttEngine?.setGlossary?.(this.glossary)
     this.adaptiveRouter.setGlossary(glossary)
   }
 
@@ -330,6 +333,11 @@ export class TranslationPipeline extends EventEmitter {
     this.engineManager.registerSTT(id, factory)
   }
 
+  /** Standalone STT engine for one-off recognition outside the live session. */
+  createSTT(id: string): Promise<STTEngine> {
+    return this.engineManager.createSTT(id)
+  }
+
   registerTranslator(id: string, factory: () => TranslatorEngine): void {
     this.engineManager.registerTranslator(id, factory)
   }
@@ -379,6 +387,7 @@ export class TranslationPipeline extends EventEmitter {
       await this.engineManager.initializeEngines(config, this, this.sourceLanguage)
       this.engineManager.sttEngine?.setLanguage?.(this.sourceLanguage)
       this.engineManager.sttEngine?.setVocabularyHints?.(this.glossary.map(entry => entry.source))
+      this.engineManager.sttEngine?.setGlossary?.(this.glossary)
 
       // Initialize adaptive routing quality engine if enabled (#547)
       if (this.adaptiveRouter.getConfig().enabled && config.mode === 'cascade') {
@@ -508,23 +517,34 @@ export class TranslationPipeline extends EventEmitter {
     }
   }
 
+  private rewritesCantonese(): boolean {
+    return this.sourceLanguage === 'yue' && this.engineManager.translator?.id === 'plamo-3'
+  }
+
   private async translateFinal(
     text: string, from: Language, to: Language, recognitionConfidence?: number, sourceContext?: string, signal?: AbortSignal
   ): Promise<string> {
     signal?.throwIfAborted()
-    if (from === to) return text
+    if (from === to) {
+      return from === 'zh' && this.rewritesCantonese()
+        ? this.engineManager.translator!.translate(text, from, to, {
+          cantoneseToWrittenChinese: true, previousSegments: [], glossary: this.glossary, signal
+        })
+        : text
+    }
     const contextual = contextualShortReply(text, from, to, sourceContext)
     if (contextual !== undefined && !this.glossary.some(entry => entry.source && text.includes(entry.source))) return contextual
     const translator = this.engineManager.translator
     if (!translator) throw new Error('Translator engine not initialized')
-    const context = { ...this.contextBuffer.forCaption(from, to, this.glossary.length ? this.glossary : undefined, sourceContext),
+    const context = { ...this.contextBuffer.forCaption(from, to, this.glossary.length ? this.glossary : undefined, sourceContext, translator.id),
       ...(signal && { signal }) }
     // For other directions some engines still consume generated history. Avoid
     // carrying an answer from a different previous segment over to this cue.
     const allowCache = !this.adaptiveRouter.getConfig().enabled && ((from === 'ja' && to === 'zh') ||
       !['gemini-translate', 'deepl-translate', 'rotation-controller'].includes(translator.id))
+    const cacheContext = translationCacheContext(translator.id, context.previousSegments, sourceContext)
     if (allowCache) {
-      const cached = this.translationCache.get(text, from, to, sourceContext)
+      const cached = this.translationCache.get(text, from, to, cacheContext)
       if (cached !== undefined) return cached
     }
     const generation = this.generation
@@ -534,7 +554,7 @@ export class TranslationPipeline extends EventEmitter {
     const translated = await recoverFinalTranslation(async () => this.adaptiveRouter.getConfig().enabled && this.adaptiveRouter.isReady
       ? (await this.adaptiveRouter.translate(text, from, to, context, recognitionConfidence)).translated
       : await translator.translate(text, from, to, context), current)
-    if (current() && allowCache) this.translationCache.set(text, from, to, translated, sourceContext)
+    if (current() && allowCache) this.translationCache.set(text, from, to, translated, cacheContext)
     return translated
   }
 
@@ -819,4 +839,17 @@ export class TranslationPipeline extends EventEmitter {
     await this.adaptiveRouter.dispose()
     this.removeAllListeners()
   }
+}
+
+/** A caption translated with earlier caption pairs is reused only with those
+ * same pairs. Models that ignore history keep the text-only key. The key uses
+ * every pair the model could receive; the worker may only leave some out. */
+export function translationCacheContext(
+  translatorId: string | undefined,
+  previousSegments: Array<{ source: string; translated: string }> | undefined,
+  sourceContext?: string
+): string | undefined {
+  if (translatorId !== 'plamo-3') return sourceContext
+  const history = plamoHistory(previousSegments)
+  return history.length ? JSON.stringify([sourceContext ?? '', history]) : sourceContext
 }

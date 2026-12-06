@@ -59,6 +59,7 @@ export interface StreamingDeps {
   getGlossary(): GlossaryEntry[]
   getCachedTranslation?(text: string, from: Language, to: Language): string | undefined
   canReuseInterimTranslation?(): boolean
+  rewritesCantonese?(): boolean
   previewMinIntervalMs?: number
   translateFinal?(text: string, from: Language, to: Language, recognitionConfidence?: number, sourceContext?: string, signal?: AbortSignal): Promise<string>
   getSimulMtConfig(): { enabled: boolean; waitK: number }
@@ -93,6 +94,8 @@ export class StreamingProcessor {
   private readonly toneAnalyzer = new SpeechToneAnalyzer()
   private preparation?: {
     text: string; from: Language; to: Language; translator: TranslatorEngine; glossary: string
+    /** Caption pairs the candidate was translated with, as the final would send them. */
+    history: string
     controller: AbortController; completion: Promise<string | null>
   }
   private readonly preparations = new Set<AbortController>()
@@ -443,8 +446,10 @@ export class StreamingProcessor {
     if (evidence?.checkpointOnly) evidence = undefined
     // A complete sentence waiting for translation has priority over another
     // speculative decode of the rolling buffer. Accepted finals are retained.
-    if (this.finalQueue.pending ||
-        (!checkpoint && !plamoDesktopPause && this.recognition.budget.remainingMs(performance.now(), performanceState()) > 0)) return null
+    // A captured pause is the one PLaMo desktop preparation; it is not a
+    // rolling preview and neither waits for nor resets the preview interval.
+    if (this.finalQueue.pending || (!checkpoint && !plamoDesktopPause && this.previewDelayMs() > 0)) return null
+    if (!checkpoint && !plamoDesktopPause) this.lastPreviewStartedAt = performance.now()
 
     this.deps.incrementProcessing()
     const revision = ++this.recognitionRevision
@@ -503,6 +508,7 @@ export class StreamingProcessor {
       const targetLang = this.deps.resolveTargetLanguage(sttResult.language)
       const translationDirectionRevision = this.updateTranslationDirection(sttResult.language, targetLang)
       const sameLanguage = sttResult.language === targetLang
+      const rewriteCantonese = sameLanguage && targetLang === 'zh' && this.deps.rewritesCantonese?.()
 
       const fullSourceText = this.japaneseContext.resolve(agreement.confirmedText + agreement.interimText,
         sttResult.language, targetLang, evidence, this.currentSpeaker()?.speakerIndex)
@@ -523,9 +529,12 @@ export class StreamingProcessor {
         this.pendingTranslation = null
         this.lastSourceTextForTranslate = fullSourceText
         this.lastTranslatedSource = fullSourceText
-        this.lastTranslatedConfirmed = fullSourceText
+        this.lastTranslatedConfirmed = rewriteCantonese ? '' : fullSourceText
         this.clauseTranslatedPrefix = fullSourceText
-        this.clauseTranslation = fullSourceText
+        this.clauseTranslation = this.lastTranslatedConfirmed
+      } else if (targetLang === 'yue') {
+        // Publish the original preview and translate once the spoken cue is complete.
+        this.lastTranslatedConfirmed = ''
       } else if (completeSentenceOnly) {
         // Prepare at most one agreed, complete sentence. Never publish a
         // speculative Chinese/Japanese result before the final source agrees.
@@ -743,7 +752,8 @@ export class StreamingProcessor {
       const recognizedText = sttResult.language === 'ja' && targetLanguage === 'zh' ? addJapaneseCaptionBoundaries(agreedText) : agreedText
       this.recognition.boundary.remember(audioChunk, sampleRate, evidence, recognizedText, sttResult.language)
       this.updateTranslationDirection(sttResult.language, targetLanguage)
-      const sameLanguage = sttResult.language === targetLanguage
+      const rewriteCantonese = sttResult.language === 'zh' && targetLanguage === 'zh' && this.deps.rewritesCantonese?.()
+      const sameLanguage = sttResult.language === targetLanguage && !rewriteCantonese
       const translator = this.deps.getTranslator()
       const speaker = finalSpeaker ? finalSpeaker() : this.currentSpeaker()
       const sourceText = nonverbal ? recognizedText : this.japaneseContext.resolve(recognizedText,
@@ -754,14 +764,15 @@ export class StreamingProcessor {
       else this.japaneseContext.remember(recognizedText, sttResult.language, targetLanguage, evidence, speaker?.speakerIndex)
       const glossary = this.deps.getGlossary().map(entry => ({ ...entry }))
       const preparation = this.preparation
-      const prepared = !sameLanguage && !sourceContext && preparation && preparation.text === sourceText && preparation.from === sttResult.language &&
+      const prepared = !sameLanguage && !rewriteCantonese && !sourceContext && preparation && preparation.text === sourceText && preparation.from === sttResult.language &&
         preparation.to === targetLanguage && preparation.translator === translator &&
-        preparation.glossary === JSON.stringify(glossary) && this.deps.canReuseInterimTranslation?.() !== false
+        preparation.glossary === JSON.stringify(glossary) && preparation.history === this.captionHistoryKey(sttResult.language, targetLanguage, translator) &&
+        this.deps.canReuseInterimTranslation?.() !== false
         ? preparation.completion : null
       // A matching candidate becomes an accepted final. Resetting the next cue
       // must not cancel it; session reset still cancels every live preparation.
       if (prepared) this.preparation = undefined
-      const reused = !sameLanguage && !sourceContext && this.deps.canReuseInterimTranslation?.() !== false && this.lastTranslatedSource === sourceText
+      const reused = !sameLanguage && !rewriteCantonese && !sourceContext && this.deps.canReuseInterimTranslation?.() !== false && this.lastTranslatedSource === sourceText
         ? this.lastTranslatedConfirmed.trim() : ''
       const valid = (): boolean => contextRevision === this.recognitionContextRevision && finalGeneration === this.finalGeneration &&
         (gen === undefined || gen === this.deps.getGeneration?.())
@@ -783,7 +794,7 @@ export class StreamingProcessor {
         if (this.deps.translateFinal) return this.deps.translateFinal(
           sourceText, sttResult.language, targetLanguage, sttResult.confidence, sourceContext, signal)
         return recoverFinalTranslation(() => translator!.translate(sourceText, sttResult.language, targetLanguage, {
-          ...this.deps.contextBuffer.forCaption(sttResult.language, targetLanguage, glossary.length ? glossary : undefined, sourceContext),
+          ...this.deps.contextBuffer.forCaption(sttResult.language, targetLanguage, glossary.length ? glossary : undefined, sourceContext, translator!.id),
           signal
         }), () => valid() && !signal?.aborted)
       }
@@ -887,16 +898,27 @@ export class StreamingProcessor {
     if (this.measureWork) this.workStats.sentencePreparations++
     const controller = new AbortController()
     const glossary = this.deps.getGlossary().map(entry => ({ ...entry }))
+    // No final is queued or running here, so these are exactly the caption pairs
+    // the final would send. A history-aware model (PLaMo 3) then prepares the
+    // same translation the final would produce; others ignore the history.
+    const previousSegments = this.deps.contextBuffer.forCaption(from, to, undefined, undefined, translator.id).previousSegments ?? []
     this.preparations.add(controller)
     const completion = Promise.resolve().then(() => {
       controller.signal.throwIfAborted()
       if (preparationPaused()) return ''
       return this.deps.getCachedTranslation?.(text, from, to) ?? translator.translate(text, from, to,
-        { previousSegments: [], glossary, signal: controller.signal })
+        { previousSegments, glossary, signal: controller.signal })
     }).then(value => value.trim() || null).catch(() => null).finally(() => {
       this.preparations.delete(controller)
     })
-    this.preparation = { text, from, to, translator, glossary: JSON.stringify(glossary), controller, completion }
+    this.preparation = {
+      text, from, to, translator, glossary: JSON.stringify(glossary), history: JSON.stringify(previousSegments), controller, completion
+    }
+  }
+
+  /** Identity of the caption pairs a final translation would send right now. */
+  private captionHistoryKey(from: Language, to: Language, translator?: TranslatorEngine | null): string {
+    return JSON.stringify(this.deps.contextBuffer.forCaption(from, to, undefined, undefined, translator?.id).previousSegments ?? [])
   }
 
   private async finalizeStreamingSerial(
@@ -946,7 +968,8 @@ export class StreamingProcessor {
       const agreement = this.deps.agreement.finalize(sttResult.text)
       const targetLang = this.deps.resolveTargetLanguage(sttResult.language)
       this.updateTranslationDirection(sttResult.language, targetLang)
-      const sameLanguage = sttResult.language === targetLang
+      const rewriteCantonese = sttResult.language === 'zh' && targetLang === 'zh' && this.deps.rewritesCantonese?.()
+      const sameLanguage = sttResult.language === targetLang && !rewriteCantonese
       const recognizedText = sttResult.language === 'ja' && targetLang === 'zh'
         ? addJapaneseCaptionBoundaries(agreement.confirmedText) : agreement.confirmedText
       this.recognition.boundary.remember(audioChunk, sampleRate, evidence, recognizedText, sttResult.language)
@@ -978,10 +1001,13 @@ export class StreamingProcessor {
       if (!nonverbal && sameLanguage) {
         // Preserve target-language speech exactly instead of running a model.
         translatedText = agreement.confirmedText
+      } else if (!nonverbal && rewriteCantonese && this.deps.translateFinal) {
+        translatedText = await this.deps.translateFinal(agreement.confirmedText, sttResult.language, targetLang)
+        if (!this.isCurrentGeneration(gen, utterance, contextRevision)) return null
       } else if (!nonverbal && !sourceContext && useSimulMt && translator && agreement.confirmedText.trim()) {
         // SimulMT revision: retranslate the full clause for accuracy (#550)
         let usedRevision = true
-        const context = this.deps.contextBuffer.forCaption(sttResult.language, targetLang, glossary)
+        const context = this.deps.contextBuffer.forCaption(sttResult.language, targetLang, glossary, undefined, translator.id)
         translatedText = await recoverFinalTranslation(() => translator.translateSimulMt!(
           agreement.confirmedText,
           this.simulMtPreviousOutput,
@@ -1006,7 +1032,7 @@ export class StreamingProcessor {
         const matches = !sourceContext && preparation && preparation.text === agreement.confirmedText &&
           preparation.from === sttResult.language && preparation.to === targetLang &&
           preparation.translator === translator && preparation.glossary === JSON.stringify(glossaryEntries) &&
-          this.deps.canReuseInterimTranslation?.() !== false
+          preparation.history === this.captionHistoryKey(sttResult.language, targetLang, translator) && this.deps.canReuseInterimTranslation?.() !== false
         if (!matches) { preparation?.controller.abort(); this.preparation = undefined }
         const candidate = matches ? await preparation.completion : ''
         if (!this.isCurrentGeneration(gen, utterance, contextRevision)) return null
@@ -1017,7 +1043,7 @@ export class StreamingProcessor {
           agreement.confirmedText,
           sttResult.language,
           targetLang,
-          this.deps.contextBuffer.forCaption(sttResult.language, targetLang, glossary, sourceContext)
+          this.deps.contextBuffer.forCaption(sttResult.language, targetLang, glossary, sourceContext, translator.id)
         ))
         if (!this.isCurrentGeneration(gen, utterance, contextRevision)) return null
         this.deps.contextBuffer.add(agreement.confirmedText, translatedText)

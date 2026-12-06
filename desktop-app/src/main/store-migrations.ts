@@ -6,7 +6,7 @@
  */
 
 /** Persisted-store keys that migrations may read or write */
-export type MigratableKey = 'translationEngine' | 'adaptiveRoutingQualityEngine' | 'sttEngine' | 'whisperVariant'
+export type MigratableKey = 'translationEngine' | 'adaptiveRoutingQualityEngine' | 'sttEngine' | 'whisperVariant' | 'draftTranslationEngine'
 
 export function migrateUnsupportedStt(store: MigratableStore, platform: string, arch: string): boolean {
   const engine = store.get('sttEngine')
@@ -20,7 +20,7 @@ export function migrateUnsupportedStt(store: MigratableStore, platform: string, 
 
 export function migrateUnsupportedTranslator(store: MigratableStore, platform: string): boolean {
   if (platform !== 'win32' || store.get('translationEngine') !== 'offline-apple') return false
-  store.set('translationEngine', 'offline-plamo3')
+  store.set('translationEngine', 'offline-hymt15')
   return true
 }
 
@@ -88,5 +88,13 @@ export function migrateLegacyAdaptiveRoutingQualityEngine(
   if (!replacement) return false
   logger?.info(`Migrating adaptiveRoutingQualityEngine from "${current}" to "${replacement}"`)
   store.set('adaptiveRoutingQualityEngine', replacement)
+  return true
+}
+
+/** Written drafts use PLaMo 3. The former 7B default was persisted without any setting that chose it. */
+export function migrateDraftTranslationEngine(store: MigratableStore, logger?: MigrationLogger): boolean {
+  if (store.get('draftTranslationEngine') !== 'offline-hymt2') return false
+  logger?.info('Migrating draftTranslationEngine to "offline-plamo3"')
+  store.set('draftTranslationEngine', 'offline-plamo3')
   return true
 }

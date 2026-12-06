@@ -1,8 +1,7 @@
-import { realpath } from 'node:fs/promises'
 import { japaneseChineseInstruction, type WritingStyle } from './japanese-chinese-prompt'
 import { multilingualTranslationInstruction } from './multilingual-prompt'
 import { boundedTranslation, TranslationCancelledError } from './bounded-translation'
-import { buildPlamo3Prompt } from './plamo-3-prompt'
+import { buildPlamo3Prompt, normalizeWrittenCantonese } from './plamo-3-prompt'
 /**
  * UtilityProcess worker for SLM inference via node-llama-cpp.
  * Supports TranslateGemma, Hunyuan-MT, LFM2, and PLaMo models.
@@ -23,10 +22,11 @@ import { buildPlamo3Prompt } from './plamo-3-prompt'
  */
 
 import type { Llama, LlamaCompletion, LlamaModel, LlamaContext, LlamaContextSequence, Token } from 'node-llama-cpp'
+import { realpath } from 'node:fs/promises'
 import { LANG_NAMES_EN, LANG_NAMES_ZH } from '../engines/language-names'
 import { formatGlossaryPrompt, selectApplicableGlossary } from '../engines/translator/glossary-utils'
 import { buildJaZhFidelityGuidance, finishJaZhTranslation } from '../engines/translator/ja-zh-fidelity'
-import { applyTaiwanLivestreamTerminology, normalizeTaiwanChinese } from '../../../extension/taiwan-chinese.mjs'
+import { applyTaiwanLivestreamTerminology, normalizeHongKongChinese, normalizeTaiwanChinese } from '../../../extension/taiwan-chinese.mjs'
 import { finishZhJaTranslation } from '../engines/translator/zh-ja-fidelity'
 import { createLogger, getLogLevel } from './logger'
 import { resetTranslationHistory, translationContextForModel } from './translation-session'
@@ -56,7 +56,7 @@ function recordInferenceTiming(kind: string, total: number, inference: number): 
   if (stats.count >= 50) flushInferenceTiming()
 }
 
-type ModelType = 'translategemma' | 'hunyuan-mt' | 'hunyuan-mt-15' | 'hunyuan-mt-2' | 'lfm2' | 'plamo' | 'plamo-3'
+type ModelType = 'translategemma' | 'hunyuan-mt' | 'hunyuan-mt-15' | 'hunyuan-mt-2' | 'hunyuan-mt-3' | 'lfm2' | 'plamo' | 'plamo-3'
 
 /** Messages sent from main process to this worker */
 let activeRequest: {id:string,controller:AbortController,streamOutput?:boolean} | null = null
@@ -315,7 +315,11 @@ function buildTranslationPrompt(
     return `${contextSection}${text}`
   }
 
-  if (activeModelType === 'hunyuan-mt-15' || activeModelType === 'hunyuan-mt-2') {
+  if (activeModelType === 'hunyuan-mt-3' && to === 'yue') {
+    return `${contextSection}請將以下文字翻譯成香港口語粵語，使用繁體字。保留原意、否定、人名及數字，只輸出譯文。\n\n${text}`
+  }
+
+  if (activeModelType === 'hunyuan-mt-15' || activeModelType === 'hunyuan-mt-2' || activeModelType === 'hunyuan-mt-3') {
     const multilingual = multilingualTranslationInstruction(from, to, text)
     if (multilingual !== undefined) return contextSection + multilingual + text
     const isChinese = from === 'zh' || from === 'zh-Hant' || to === 'zh' || to === 'zh-Hant'
@@ -350,9 +354,12 @@ function buildTranslationPrompt(
 }
 
 function finishTranslationResult(source: string, from: string, to: string, response: string): string {
+  if (to === 'yue') return normalizeHongKongChinese(response).trim()
   if (to === 'zh') {
     const output = normalizeTaiwanChinese(response)
-    return from === 'ja' ? finishJaZhTranslation(source, applyTaiwanLivestreamTerminology(source, output)) : output.trim()
+    if (from === 'ja') return finishJaZhTranslation(source, applyTaiwanLivestreamTerminology(source, output))
+    if (from === 'yue') return normalizeWrittenCantonese(output).trim()
+    return output.trim()
   }
   return from === 'zh' && to === 'ja' ? finishZhJaTranslation(source, response) : response.trim()
 }
@@ -372,7 +379,7 @@ function getInferenceParams(): { temperature: number; maxTokens: number; topK?: 
   if (activeModelType === 'lfm2') {
     return { temperature: 0.5, maxTokens: 512, topP: 1.0, minP: 0.1, repeatPenalty: { penalty: 1.05 } }
   }
-  if (activeModelType === 'hunyuan-mt' || activeModelType === 'hunyuan-mt-15' || activeModelType === 'hunyuan-mt-2') {
+  if (activeModelType === 'hunyuan-mt' || activeModelType === 'hunyuan-mt-15' || activeModelType === 'hunyuan-mt-2' || activeModelType === 'hunyuan-mt-3') {
     return { temperature: 0, maxTokens: 512, repeatPenalty: { penalty: 1.05 } }
   }
   return { temperature: 0.1, maxTokens: 512 }
@@ -482,7 +489,8 @@ async function runPlamo3Inference(text: string, from: string, to: string, transl
   if (!context || !model) throw new Error('Model not initialized')
   const { LlamaCompletion } = await import('node-llama-cpp')
   const completion = plamo3Completion ??= new LlamaCompletion({ contextSequence: context.getSequence(), autoDisposeSequence: true })
-  const prompt = await buildPlamo3Prompt(text, from, to, translateContext?.glossary)
+  // Live captions carry the latest caption pairs; written text sends none.
+  const prompt = await buildPlamo3Prompt(text, from, to, translateContext?.glossary, { history: translateContext?.previousSegments })
   const stop = [model.tokenize('<|plamo:tag|>', true), model.tokenize('<|plamo:bos|>', true)]
 
   try {

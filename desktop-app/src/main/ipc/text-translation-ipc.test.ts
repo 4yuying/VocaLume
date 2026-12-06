@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { registerTextTranslationIpc } from './text-translation-ipc'
+import { createTextTranslator, registerTextTranslationIpc } from './text-translation-ipc'
 import type { AppContext } from '../app-context'
 import { LiveWorkScheduler } from '../live-work'
 
@@ -42,10 +42,42 @@ beforeEach(() => {
   ctx = { pipeline: null } as AppContext
   registerTextTranslationIpc(ctx)
   expect(mocks.handle).toHaveBeenCalledWith('translate-text', expect.any(Function))
-  translate = mocks.handle.mock.calls[0][1] as Translate
+  // Most cases check release behaviour, so they use a translator that keeps nothing loaded.
+  const unkept = createTextTranslator(ctx)
+  translate = (_event, text, from, to) => unkept(text, from, to)
 })
 
 describe('desktop text translation', () => {
+  it('keeps an opted-in model loaded between requests, then releases it when idle', async () => {
+    vi.useFakeTimers()
+    try {
+      const keep = createTextTranslator(ctx, undefined, { keepLoadedMs: 1000 })
+      await expect(keep('明天下午開會吧', 'zh', 'ja')).resolves.toBe('translation')
+      await expect(keep('好的沒問題', 'zh', 'ja')).resolves.toBe('translation')
+      expect(mocks.create).toHaveBeenCalledOnce()
+      expect(mocks.initialize).toHaveBeenCalledOnce()
+      expect(mocks.dispose).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(mocks.dispose).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the model loaded between messages from the text tab', async () => {
+    const handler = mocks.handle.mock.calls[0][1] as Translate
+    await handler(null, '明天下午開會吧', 'zh', 'ja')
+    await handler(null, '好的沒問題', 'zh', 'ja')
+    expect(mocks.initialize).toHaveBeenCalledOnce()
+    expect(mocks.dispose).not.toHaveBeenCalled()
+  })
+
+  it('offers stream terminology for speech recognized with 臺', async () => {
+    await translate(null, '明天晚上開臺記得來看', 'zh', 'ja')
+    expect(mocks.translate.mock.calls[0][0]).toBe('明天晚上開台記得來看')
+    expect(mocks.translate.mock.calls[0][3].glossary).toContainEqual({ source: '開台', target: '配信開始' })
+  })
+
   it('translates common phrases and preserves emoji without loading a model', async () => {
     await expect(translate(null, '謝謝今天的直播', 'zh', 'ja')).resolves.toBe('今日の配信ありがとうございました！')
     await expect(translate(null, 'こんばんは', 'ja', 'zh')).resolves.toBe('晚上好！')
@@ -89,7 +121,7 @@ describe('desktop text translation', () => {
     expect(mocks.initialize).toHaveBeenCalledOnce()
     expect(mocks.dispose).toHaveBeenCalledOnce()
     expect(mocks.run).toHaveBeenCalledTimes(4)
-    expect(mocks.run).toHaveBeenCalledWith('background', expect.any(Function))
+    expect(mocks.run).toHaveBeenCalledWith('background', expect.any(Function), undefined)
   })
 
   it('borrows the live translator without loading or disposing another model', async () => {
@@ -165,6 +197,35 @@ describe('desktop text translation', () => {
     mocks.translate.mockRejectedValueOnce(new Error('Model output was invalid'))
     await expect(translate(null, '답장을 보내 주세요.', 'ko', 'en')).rejects.toThrow('Model output was invalid')
     expect(mocks.translate).toHaveBeenCalledOnce()
+  })
+
+  it.each(['queued', 'running'])('releases %s background text work when the caller aborts', async state => {
+    const scheduler = new LiveWorkScheduler()
+    mocks.run.mockImplementation(scheduler.run.bind(scheduler))
+    ctx.pipeline = {
+      active: true,
+      getTranslatorForBackgroundText: () => ({ id: 'plamo-3', translate: mocks.translate })
+    } as unknown as AppContext['pipeline']
+    const controller = new AbortController()
+    let releaseFinal!: () => void
+    const final = state === 'queued'
+      ? scheduler.run('final', () => new Promise<void>(resolve => { releaseFinal = resolve }))
+      : undefined
+    let didStart!: () => void
+    const started = new Promise<void>(resolve => { didStart = resolve })
+    mocks.translate.mockImplementationOnce((_text, _from, _to, { signal }: { signal: AbortSignal }) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+        didStart()
+      }))
+    const pending = createTextTranslator(ctx)('답장을 보내 주세요.', 'ko', 'en', controller.signal)
+    if (state === 'running') await started
+    controller.abort()
+    await expect(pending).rejects.toHaveProperty('name', 'AbortError')
+    releaseFinal?.()
+    await final
+    expect(mocks.translate).toHaveBeenCalledTimes(state === 'queued' ? 0 : 1)
+    await expect(scheduler.run('final', async () => 'next caption')).resolves.toBe('next caption')
   })
 
   it('bounds concurrent model work and allows retry after a failed initialization', async () => {

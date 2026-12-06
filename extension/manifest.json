@@ -15,7 +15,9 @@
     "activeTab",
     "tabs",
     "tabCapture",
-    "offscreen"
+    "offscreen",
+    "contextMenus",
+    "scripting"
   ],
   "host_permissions": [
     "https://cdn-lfs-us-1.hf.co/*",
@@ -155,9 +157,64 @@
       ],
       "all_frames": true,
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*",
+        "file:///*"
+      ],
+      "exclude_matches": [
+        "https://vocalume.vercel.app/*"
+      ],
+      "js": [
+        "reader/text-tools.js",
+        "reader/messages.js",
+        "reader/content.js"
+      ],
+      "css": [
+        "reader/content.css"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
     }
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
-  }
+  },
+  "commands": {
+    "reader-page": {
+      "suggested_key": {
+        "default": "Alt+A",
+        "mac": "Alt+A"
+      },
+      "description": "Translate or restore the whole page"
+    },
+    "reader-selection": {
+      "suggested_key": {
+        "default": "Alt+S",
+        "mac": "Alt+S"
+      },
+      "description": "Translate the selected text"
+    },
+    "reader-manga": {
+      "suggested_key": {
+        "default": "Alt+M",
+        "mac": "Alt+M"
+      },
+      "description": "Translate text on screen (manga and images)"
+    }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "reader/ocr.html"
+      ],
+      "matches": [
+        "http://*/*",
+        "https://*/*",
+        "file:///*"
+      ]
+    }
+  ]
 }

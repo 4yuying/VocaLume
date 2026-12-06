@@ -1,5 +1,5 @@
 import {ort} from './whisper-runtime.js';
-import {Resampler,SpeechWindows,SpeechGain} from './streaming.mjs?v=4.6.9';
+import {Resampler,SpeechWindows,SpeechGain} from './streaming.mjs?v=4.6.8';
 ort.env.wasm.wasmPaths=new URL('./ort/',import.meta.url).href;
 ort.env.wasm.numThreads=1;
 const context=new Float32Array(64),frame=new Float32Array(512),contextual=new Float32Array(576);

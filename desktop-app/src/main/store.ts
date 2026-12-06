@@ -136,8 +136,10 @@ export interface AppSettings {
   streamingIntervalMs: number
   /** Show confidence-based styling on subtitle text (opacity/italic for low-confidence) */
   showConfidenceIndicator: boolean
-  /** Audio source: microphone only, system audio (loopback), or both mixed */
-  audioSource: 'microphone' | 'system' | 'both'
+  /** Audio source: microphone only, system audio (loopback), both mixed, or a livestream link */
+  audioSource: 'microphone' | 'system' | 'both' | 'stream'
+  /** Last livestream link. A channel's link stays valid for its next broadcast. */
+  liveStreamUrl: string
   /** Opt-in Windows playback input. Empty uses display loopback. */
   systemLoopbackDeviceId: string
   /** Whether the user has completed the Quick Start onboarding (#510) */
@@ -242,7 +244,7 @@ export const store = new Store<AppSettings>({
     slmSpeculativeDecoding: false,
     simulMtEnabled: true,
     simulMtWaitK: 2,
-    draftTranslationEngine: 'offline-hymt2',
+    draftTranslationEngine: 'offline-plamo3',
     whisperVariant: 'kotoba-v2.0',
     moonshineVariant: 'base',
     sherpaOnnxModel: 'whisper-base',
@@ -253,6 +255,7 @@ export const store = new Store<AppSettings>({
     streamingIntervalMs: 800,
     showConfidenceIndicator: true,
     audioSource: 'microphone',
+    liveStreamUrl: '',
     systemLoopbackDeviceId: '',
     ttsEnabled: false,
     ttsVoice: 'auto',

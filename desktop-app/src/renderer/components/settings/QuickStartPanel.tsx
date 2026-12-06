@@ -163,13 +163,17 @@ export function QuickStartPanel({ onSetupComplete }: QuickStartPanelProps): Reac
             <label style={fieldLabelStyle}>{t("Source")}</label>
             <select
               value={sourceLanguage}
-              onChange={(e) => setSourceLanguage(e.target.value as SourceLanguage)}
+              onChange={(e) => {
+                const source = e.target.value as SourceLanguage
+                setSourceLanguage(source)
+                if (source === 'yue' && targetLanguage === 'yue') setTargetLanguage('zh')
+              }}
               style={selectStyle}
               disabled={phase === 'applying'}
             >
               <option value="auto">{t("Auto-detect")}</option>
               <option value="yue">{t("Cantonese")}</option>
-              {Object.entries(LANGUAGE_LABELS).map(([code, label]) => (
+              {Object.entries(LANGUAGE_LABELS).filter(([code]) => code !== 'yue').map(([code, label]) => (
                 <option key={code} value={code}>{t(label)}</option>
               ))}
             </select>
@@ -181,12 +185,16 @@ export function QuickStartPanel({ onSetupComplete }: QuickStartPanelProps): Reac
             <label style={fieldLabelStyle}>{t("Target")}</label>
             <select
               value={targetLanguage}
-              onChange={(e) => setTargetLanguage(e.target.value as Language)}
+              onChange={(e) => {
+                const target = e.target.value as Language
+                setTargetLanguage(target)
+                if (target === 'yue' && sourceLanguage === 'yue') setSourceLanguage('auto')
+              }}
               style={selectStyle}
               disabled={phase === 'applying'}
             >
               {Object.entries(LANGUAGE_LABELS).map(([code, label]) => (
-                <option key={code} value={code}>{t(label)}</option>
+                <option key={code} value={code}>{code === 'yue' ? t("Spoken Cantonese") + ' · Hy-MT3' : t(label)}</option>
               ))}
             </select>
           </div>

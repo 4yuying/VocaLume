@@ -1,5 +1,3 @@
-import * as taiwanChinese from '../taiwan-chinese.mjs';
-import * as youtubeGlossary from '../youtube-glossary.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -7,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import * as cloud from '../cloud-api.mjs';
 import * as policy from '../translation-policy.mjs';
 import * as taiwan from '../taiwan-chinese.mjs';
+import * as youtubeGlossary from '../youtube-glossary.mjs';
 import {RecordingQueue} from '../recording-queue.mjs';
 import {ResultGate} from '../stream-core.mjs';
 import {CueCursor} from '../cue-cursor.mjs';
@@ -34,7 +33,7 @@ function setup(speechMode, respond, lifecycle={}) {
   close(){this.port=null;nativeClosed++;}
  }
  const source=readFileSync(new URL('../background.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
- vm.runInNewContext(source,{...cloud,...youtubeGlossary,...policy,...taiwan,NativeClient,RecordingQueue,ResultGate,CueCursor,NativeCueTimeline,
+ vm.runInNewContext(source,{...cloud,...policy,...taiwan,...youtubeGlossary,NativeClient,RecordingQueue,ResultGate,CueCursor,NativeCueTimeline,
   chrome,AbortSignal,AbortController,URLSearchParams,Date,console,setTimeout:captureTimer,clearTimeout:timer=>timers.delete(timer),
   fetch:async()=>{requests++;return {ok:true,json:async()=>[[['明天的廣播將於晚上9點開始。']]]};}});
  return {
@@ -73,10 +72,10 @@ for(const mode of ['desktop','browser']){
   const draft=await state.call({type:'make-draft',direction:'ja-zh',text:'明日の配信は午後九時に始まります。'});
   assert.equal(draft.ok,true,draft.error);
   assert.equal(draft.text.draft,'明天的直播將於晚上9點開始。');
-  assert.equal(state.requests,mode==='desktop'?0:1);
+  assert.equal(state.requests,0,'a draft uses the on-device model in both modes');
   await state.call({type:'subtitle-control',action:'stop'});
   assert.deepEqual(state.operations.map(item=>item.op),
-   mode==='browser'?['browser-claim','release-capture']:['init','translate','release-capture']);
+   mode==='browser'?['browser-claim','translate','release-capture']:['init','translate','release-capture']);
   assert.equal(state.updates.at(-1).item,null);
  });
 }

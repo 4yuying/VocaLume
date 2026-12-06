@@ -3,11 +3,11 @@ import { existsSync } from 'node:fs'
 import { access } from 'node:fs/promises'
 import { endianness, homedir } from 'node:os'
 import { join } from 'node:path'
-import type { SpeechEvidence, STTEngine, STTResult, TimedWord } from '../types'
+import type { GlossaryEntry, SpeechEvidence, STTEngine, STTResult, TimedWord } from '../types'
+import { haasKeywords } from './haas-keywords'
 import { isImplausibleTranscript, isUnspokenOutro } from './transcript-guard'
 import { lowerInferencePriority, macInferenceThreads, windowsInferenceThreads } from '../inference-resources'
 import { createLogger } from '../../main/logger'
-import { supportsHaas } from '../../engine-selection'
 const log = createLogger('haas-ja')
 const LITTLE_ENDIAN = endianness() === 'LE'
 
@@ -19,12 +19,6 @@ export function haasPaths() {
     if (existsSync(binary) && existsSync(model)) return { directory, binary, model }
   }
   const windows=process.platform==='win32'
-  if (supportsHaas(process.platform, process.arch) && process.platform !== 'darwin' && process.resourcesPath) {
-    const directory = join(process.resourcesPath, 'haas-ja')
-    const binary = join(directory, windows ? 'speech.exe' : 'speech')
-    const model = join(directory, 'haas-q8.gguf')
-    if (existsSync(binary) && existsSync(model)) return { directory, binary, model }
-  }
   const root=windows ? process.env.LOCALAPPDATA || join(homedir(),'AppData','Local') : join(homedir(),'Library','Application Support')
   const directory=join(root,'VocaLume','haas-ja')
   return {directory,binary:join(directory,windows?'speech.exe':'speech'),model:join(directory,'haas-q8.gguf')}
@@ -74,9 +68,14 @@ export class HaasJaEngine implements STTEngine {
   private cancelStartup?: () => void
   private generation = 0
   private requests = new Set<AbortController>()
+  private glossaryKeywords: string[] = []
 
   constructor(private readonly usePhrases: boolean, private readonly device?: 'auto' | 'cpu' | 'gpu') {
     this.id = usePhrases ? 'haas-ja-recommended' : 'haas-ja-fast'
+  }
+
+  setGlossary(entries: readonly GlossaryEntry[]): void {
+    this.glossaryKeywords = haasKeywords(entries)
   }
 
   async initialize(): Promise<void> {
@@ -93,12 +92,10 @@ export class HaasJaEngine implements STTEngine {
     })
     if(generation!==this.generation)throw new Error('Haas-ja initialization cancelled')
     const windows=process.platform==='win32'
-    const args=['serve',model,'--host','127.0.0.1','--port','0','--device',this.device || (process.platform === 'darwin' ? 'gpu' : 'auto')]
+    const args=['serve',model,'--host','127.0.0.1','--port','0','--device',this.device || (windows?'auto':'gpu')]
     if(windows)args.push('--threads',String(windowsInferenceThreads().whisper))
     else if (process.platform === 'darwin') args.push('--threads', String(macInferenceThreads().speech))
-    // The Linux runtime keeps libspeech beside the executable.
-    const env = process.platform === 'linux' ? { ...process.env, LD_LIBRARY_PATH: directory } : process.env
-    const child=spawn(binary,args,{windowsHide:true,env})
+    const child=spawn(binary,args,{windowsHide:true})
     this.process=child
     child.once('spawn',()=>{if(windows&&child.pid)lowerInferencePriority(child.pid)})
     try {
@@ -127,12 +124,11 @@ export class HaasJaEngine implements STTEngine {
     } finally {if(this.process===child)this.cancelStartup=undefined}
   }
 
-  private get keywords(): readonly string[] {
-    return this.usePhrases ? phrases : []
+  private get keywords(): string[] {
+    return this.usePhrases ? [...phrases, ...this.glossaryKeywords] : this.glossaryKeywords
   }
 
   get correctsNames(): boolean { return this.keywords.length > 0 }
-
 
   async processAudio(samples: Float32Array, sampleRate: number, evidence?: SpeechEvidence, signal?: AbortSignal): Promise<STTResult | null> {
     const keywords = this.keywords

@@ -35,7 +35,7 @@ function sourceFiles(root) {
     }
   }
   for (const name of ['package.json', 'package-lock.json', 'electron.vite.config.ts', 'electron-builder.yml', 'tsconfig.json', 'tsconfig.node.json', 'tsconfig.web.json',
-    'scripts/after-pack.js', 'scripts/before-pack.cjs', 'scripts/build-app.cjs', 'scripts/build-provenance.cjs', 'scripts/voice-tone.swift', 'scripts/capture-claim.swift']) {
+    'scripts/after-pack.js', 'scripts/before-pack.cjs', 'scripts/build-app.cjs', 'scripts/build-provenance.cjs', 'scripts/voice-tone.swift', 'scripts/capture-claim.swift', 'scripts/apple-stt/Sources/main.swift']) {
     const file = path.join(root, name)
     if (fs.existsSync(file)) files.push({ path: name, sha256: digest(fs.readFileSync(file)) })
   }

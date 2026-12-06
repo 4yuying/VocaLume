@@ -1,5 +1,57 @@
 import { describe, expect, it } from 'vitest'
-import { buildPlamo3Prompt, plamoLiveTerms, plamoTraditionalCaptionTerms } from './plamo-3-prompt'
+import { buildPlamo3Prompt, nearDuplicateCaption, normalizeWrittenCantonese, plamoHistory, plamoLiveTerms, plamoTraditionalCaptionTerms } from './plamo-3-prompt'
+
+describe('PLaMo 3 caption history', () => {
+  it('orders history before the glossary and the current input, as the model card does', async () => {
+    const prompt = (await buildPlamo3Prompt('スパチャありがとう。', 'ja', 'zh', undefined, {
+      history: [{ source: '怪我はありませんか？', translated: '有沒有受傷？' }]
+    })).toString()
+    expect(prompt).toBe(
+      '<|plamo:tag|>dataset<|plamo:msg|>translation' +
+      '<|plamo:tag|>input<|plamo:key|>lang<|plamo:val|>ja<|plamo:msg|>怪我はありませんか？' +
+      '<|plamo:tag|>output<|plamo:key|>lang<|plamo:val|>zh-hant<|plamo:msg|>有沒有受傷？' +
+      '<|plamo:tag|>glossary<|plamo:index|>スパチャ<|plamo:item|>超級留言' +
+      '<|plamo:tag|>input<|plamo:key|>lang<|plamo:val|>ja<|plamo:msg|>スパチャありがとう。' +
+      '<|plamo:tag|>output<|plamo:key|>lang<|plamo:val|>zh-hant<|plamo:msg|>')
+  })
+
+  it('writes typed Chinese replies in polite Korean by showing two polite examples first', async () => {
+    const prompt = (await buildPlamo3Prompt('生日快樂！', 'zh', 'ko')).toString()
+    expect(prompt.match(/<\|plamo:tag\|>input/gu)).toHaveLength(3)
+    expect(prompt).toContain('오늘 방송 정말 재미있었어요!')
+    expect(prompt.endsWith('<|plamo:tag|>input<|plamo:key|>lang<|plamo:val|>zh-hant<|plamo:msg|>生日快樂！<|plamo:tag|>output<|plamo:key|>lang<|plamo:val|>ko<|plamo:msg|>')).toBe(true)
+    // Other directions, and captions that bring their own history, are untouched.
+    expect((await buildPlamo3Prompt('生日快樂！', 'zh', 'ja')).toString().match(/<\|plamo:tag\|>input/gu)).toHaveLength(1)
+    const withHistory = (await buildPlamo3Prompt('生日快樂！', 'zh', 'ko', undefined, { history: [{ source: '你好', translated: '안녕하세요' }] })).toString()
+    expect(withHistory).toContain('안녕하세요')
+    expect(withHistory).not.toContain('오늘 방송 정말 재미있었어요!')
+  })
+
+  it('sends no history for written text, exactly as before', async () => {
+    const withoutOptions = (await buildPlamo3Prompt('明日は休みます。', 'ja', 'zh')).toString()
+    expect((await buildPlamo3Prompt('明日は休みます。', 'ja', 'zh', undefined, { history: [] })).toString()).toBe(withoutOptions)
+    expect(withoutOptions.match(/<\|plamo:tag\|>input/gu)).toHaveLength(1)
+  })
+
+  it('keeps the two newest translated pairs within the character budget', () => {
+    const pair = (n: number) => ({ source: `第${n}文です。`, translated: `第${n}句。` })
+    expect(plamoHistory([pair(1), pair(2), pair(3)])).toEqual([pair(2), pair(3)])
+    // Untranslated, passed-through and failed lines are not translation examples.
+    expect(plamoHistory([pair(1), { source: 'OK', translated: 'OK' }, { source: '失敗した行', translated: ' ' }])).toEqual([pair(1)])
+    expect(plamoHistory([{ source: 'あ'.repeat(200), translated: '啊'.repeat(100) }, pair(3)])).toEqual([pair(3)])
+    expect(plamoHistory(undefined)).toEqual([])
+  })
+
+  it('drops a previous caption worded like the current one, but keeps the question of a short reply', () => {
+    expect(nearDuplicateCaption('魚が逃げてしまいました。', '魚が逃げてしまいます。')).toBe(true)
+    expect(nearDuplicateCaption('昨日は最後まで見られませんでした。', '今日は最後まで見られません。明日また来ます。')).toBe(true)
+    expect(nearDuplicateCaption('準備はできましたか？', 'できました。')).toBe(false)
+    expect(nearDuplicateCaption('明日は配信を休みます。', '来週の土曜に続きをやる予定です。')).toBe(false)
+    const question = { source: '準備はできましたか？', translated: '準備好了嗎？' }
+    expect(plamoHistory([question], 'できました。')).toEqual([question])
+    expect(plamoHistory([{ source: '魚が逃げてしまいました。', translated: '魚跑掉了。' }], '魚が逃げてしまいます。')).toEqual([])
+  })
+})
 
 describe('PLaMo 3 translation prompt', () => {
   it('uses target-specific Japanese livestream terms', async () => {
@@ -57,6 +109,28 @@ describe('PLaMo 3 translation prompt', () => {
   })
 })
 
+describe('livestream chat terms', () => {
+  it.each([
+    ['The stream was fun', 'en', 'zh', 'stream', '直播'],
+    ['다음 방송은 언제예요?', 'ko', 'zh', '방송', '直播'],
+    ['下次什麼時候開台？', 'zh', 'en', '開台', 'go live'],
+    ['初見です、よろしく', 'ja', 'zh', '初見です', '第一次來看']
+  ])('offers the stream meaning for %s', async (text, from, to, source, target) => {
+    const prompt = JSON.stringify(await buildPlamo3Prompt(text, from, to))
+    expect(prompt).toContain('<|plamo:index|>')
+    expect(prompt).toContain(`"${source}"`)
+    expect(prompt).toContain(`"${target}"`)
+  })
+
+  it.each([
+    ['We crossed a stream in the forest', 'en', 'zh'],
+    ['뉴스 방송을 봤어요', 'ko', 'zh'],
+    ['このゲームは初見です', 'ja', 'zh']
+  ])('leaves other meanings alone: %s', async (text, from, to) => {
+    expect(JSON.stringify(await buildPlamo3Prompt(text, from, to))).not.toContain('<|plamo:index|>')
+  })
+})
+
 describe('PLaMo 3 livestream terms beyond Japanese to Chinese', () => {
   it('gives Korean captions the stream words PLaMo 3 misread', () => {
     expect(plamoLiveTerms('다음 주에 합방 있어요.', 'ko', 'zh')).toEqual([{ source: '합방', target: '聯動直播' }])
@@ -87,6 +161,19 @@ describe('PLaMo 3 livestream terms beyond Japanese to Chinese', () => {
     expect(plamoLiveTerms('Watch the VOD later.', 'en', 'ko')).toEqual([{ source: 'VOD', target: '다시보기' }])
     expect(plamoLiveTerms('The VODKA was cold.', 'en', 'ko')).toEqual([])
     expect(plamoLiveTerms('The river becomes a small stream.', 'en', 'zh')).toEqual([])
+  })
+
+  it('uses the meaning of stream and mods supported by the English sentence', async () => {
+    expect(plamoLiveTerms('This stream is full of trout.', 'en', 'zh')).toEqual([{ source: 'stream', target: '溪流' }])
+    expect(plamoLiveTerms('The live stream is full of trout.', 'en', 'zh')).toEqual([{ source: 'live stream', target: '直播' }])
+    expect(plamoLiveTerms('I installed two mods for the game.', 'en', 'zh')).toEqual([{ source: 'mods', target: '模組' }])
+    expect(plamoLiveTerms('Ask the mods to remove spam from chat.', 'en', 'zh')).toEqual([{ source: 'mods', target: '管理員' }])
+    expect(plamoLiveTerms('The moderators installed game mods.', 'en', 'zh')).toEqual([
+      { source: 'moderators', target: '管理員' }, { source: 'mods', target: '模組' }
+    ])
+    const custom = (await buildPlamo3Prompt('I installed two mods for the game.', 'en', 'zh', [{ source: 'mods', target: '改裝套件' }])).toString()
+    expect(custom).toContain('<|plamo:index|>mods<|plamo:item|>改裝套件')
+    expect(custom).not.toContain('模組')
   })
 
   it('puts the terms in the prompt, and lets a personal term replace an overlapping one', async () => {
@@ -127,4 +214,30 @@ describe('PLaMo 3 proper nouns and Cantonese chat', () => {
     expect(plamoLiveTerms('The file is 64 bits.', 'en', 'zh')).toEqual([])
     expect(plamoLiveTerms('ママに新衣装を描いてもらいました', 'ja', 'zh')).toEqual([{ source: 'ママ', target: '繪師媽媽' }])
   })
+})
+
+describe('chat lines measured in the 4.7.0 preview test', () => {
+  it.each([
+    ['我第一次來', 'zh', 'en', "I'm here for the first time"],
+    ['辛苦了，晚安', 'zh', 'ko', '수고하셨어요'],
+    ['それな、まじでわかる', 'ja', 'zh', '沒錯']
+  ])('gives %s its chat meaning', async (text, from, to, target) => {
+    expect(JSON.stringify(await buildPlamo3Prompt(text, from, to))).toContain(target)
+  })
+
+  it('does not treat a first visit to a workplace as a chat greeting', async () => {
+    expect(JSON.stringify(await buildPlamo3Prompt('這是我第一次來這裡', 'zh', 'en'))).not.toContain('first time"')
+  })
+
+  it('shortens stretched English letters before translating', async () => {
+    const prompt = JSON.stringify(await buildPlamo3Prompt('I LOVE THIS VIDEOOOO', 'en', 'zh'))
+    expect(prompt).toContain('VIDEOO')
+    expect(prompt).not.toContain('VIDEOOO')
+  })
+})
+
+
+it('normalizes colloquial terms the Cantonese rewrite model leaves in its output', () => {
+  expect(normalizeWrittenCantonese('大家好，今日我哋睇直播，听日會同朋友打機。'))
+    .toBe('大家好，今天我們睇直播，明天會同朋友玩遊戲。')
 })

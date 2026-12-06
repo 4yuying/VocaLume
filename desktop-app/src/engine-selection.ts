@@ -20,11 +20,6 @@ export function normalizeMacSttEngine(engine: SttEngineType, available: MacEngin
   return engine
 }
 
-/** Platforms with a speech.cpp runtime for Haas-ja. There is no Intel Mac build. */
-export function supportsHaas(platform: string, arch: string): boolean {
-  return arch === 'arm64' ? platform === 'darwin' : arch === 'x64' && (platform === 'win32' || platform === 'linux')
-}
-
 /** Route explicit speech languages to compatible local recognition engines. */
 export function resolveSpeechEngine(
   language: string,
@@ -76,7 +71,7 @@ export function resolveEngineMode(
   gpuInfo: { hasGpu: boolean } | null,
   platform?: string
 ): EngineMode {
-  if (mode === 'offline-apple' && platform === 'win32') return 'offline-hymt15'
+  if (mode === 'offline-apple' && platform === 'win32') return 'offline-plamo3'
   if (mode !== 'auto') return mode
   const hasKeys = !!(apiKeys.apiKey || apiKeys.deeplApiKey || apiKeys.geminiApiKey || (apiKeys.microsoftApiKey && apiKeys.microsoftRegion))
   if (hasKeys) return 'rotation'

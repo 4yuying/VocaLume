@@ -90,7 +90,7 @@ export function useEngineSettings(init: EngineSettingsInit): EngineSettingsState
       // The main process also migrates the persisted value on startup.
       if (s.translationEngine) {
         const raw = str(s.translationEngine, 'auto')
-        const valid: EngineMode[] = ['auto', 'rotation', 'online', 'online-deepl', 'online-gemini', 'online-microsoft', 'offline-hymt2', 'offline-hunyuan-mt', 'offline-apple', 'offline-plamo3']
+        const valid: EngineMode[] = ['auto', 'rotation', 'online', 'online-public', 'online-deepl', 'online-gemini', 'online-microsoft', 'offline-hymt2', 'offline-hunyuan-mt', 'offline-apple', 'offline-plamo3']
         setEngineMode((valid.includes(raw as EngineMode) ? raw : 'auto') as EngineMode)
       }
       if (s.googleApiKey) setApiKey(str(s.googleApiKey, ''))

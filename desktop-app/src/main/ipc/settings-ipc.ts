@@ -1,7 +1,8 @@
 import { configureObsCaptions, configureObsCaptionTransport, obsCaptionStatus, setObsCaptionRecordMode } from '../obs-captions'
 import { app, ipcMain, dialog, shell } from 'electron'
 import { arch, platform, release, totalmem } from 'os'
-import { readFile, writeFile } from 'fs/promises'
+import { readdir, readFile, writeFile } from 'fs/promises'
+import { join } from 'path'
 import { store } from '../store'
 import type { SubtitleSettings, CorrectionEntry } from '../store'
 import { validateSubtitleSettings } from '../ipc-validators'
@@ -27,8 +28,23 @@ import {
   exportCsvGlossary,
   mergeGlossaries
 } from '../../engines/translator/glossary-manager'
+import { suggestMisheard } from '../../engines/translator/misheard-suggestions'
 
 const _log = createLogger('ipc:settings')
+
+/** Newest transcript files searched for wrong spellings. */
+const SUGGESTION_LOG_FILES = 40
+
+async function recentJapaneseCaptions(): Promise<string[]> {
+  const dir = join(app.getPath('userData'), 'logs')
+  const files = await readdir(dir).catch(() => [] as string[])
+  const lines: string[] = []
+  for (const file of files.filter((name) => name.endsWith('.txt')).sort().slice(-SUGGESTION_LOG_FILES)) {
+    const content = await readFile(join(dir, file), 'utf-8').catch(() => '')
+    for (const match of content.matchAll(/^\[[^\]]+\] \[JA\] (.+)$/gm)) lines.push(match[1])
+  }
+  return lines
+}
 
 /** Register settings persistence IPC handlers */
 export function registerSettingsIpc(ctx: AppContext): void {
@@ -102,62 +118,62 @@ export function registerSettingsIpc(ctx: AppContext): void {
 
   ipcMain.handle('get-settings', async () => {
     const macEngines = await getMacEngineAvailability()
-    const savedTranslator = store.get('translationEngine')
-    const savedStt = store.get('sttEngine')
     const snapshot = store.store
     return {
       macEngines,
+      speechToneMode: snapshot.speechToneMode,
+      translationEngine: macEngines && !macEngines.appleTranslate && snapshot.translationEngine === 'offline-apple' ? 'offline-plamo3' : snapshot.translationEngine,
+      googleApiKey: snapshot.googleApiKey,
+      deeplApiKey: snapshot.deeplApiKey,
+      geminiApiKey: snapshot.geminiApiKey,
+      microsoftApiKey: snapshot.microsoftApiKey,
+      microsoftRegion: snapshot.microsoftRegion,
+      openaiApiKey: snapshot.openaiApiKey,
+      cloudRealtimeEnabled: snapshot.cloudRealtimeEnabled,
+      geminiLiveApiKey: snapshot.geminiLiveApiKey,
+      geminiLiveEnabled: snapshot.geminiLiveEnabled,
+      sttEngine: macEngines ? normalizeMacSttEngine(snapshot.sttEngine as SttEngineType, macEngines) : snapshot.sttEngine,
       audioSource: snapshot.audioSource,
-      speechToneMode: store.get('speechToneMode'),
-      translationEngine: macEngines && !macEngines.appleTranslate && savedTranslator === 'offline-apple' ? 'offline-plamo3' : savedTranslator,
-      googleApiKey: store.get('googleApiKey'),
-      deeplApiKey: store.get('deeplApiKey'),
-      geminiApiKey: store.get('geminiApiKey'),
-      microsoftApiKey: store.get('microsoftApiKey'),
-      microsoftRegion: store.get('microsoftRegion'),
-      openaiApiKey: store.get('openaiApiKey'),
-      cloudRealtimeEnabled: store.get('cloudRealtimeEnabled'),
-      geminiLiveApiKey: store.get('geminiLiveApiKey'),
-      geminiLiveEnabled: store.get('geminiLiveEnabled'),
-      sttEngine: macEngines ? normalizeMacSttEngine(savedStt as SttEngineType, macEngines) : savedStt,
-      selectedMicrophone: store.get('selectedMicrophone'),
-      selectedDisplay: store.get('selectedDisplay'),
-      subtitleSettings: store.get('subtitleSettings'),
-      slmKvCacheQuant: store.get('slmKvCacheQuant'),
-      slmModelSize: store.get('slmModelSize'),
-      slmSpeculativeDecoding: store.get('slmSpeculativeDecoding'),
-      glossaryTerms: store.get('glossaryTerms') || [],
-      orgGlossaryTerms: store.get('orgGlossaryTerms') || [],
-      gerEnabled: store.get('gerEnabled'),
-      adaptiveRoutingEnabled: store.get('adaptiveRoutingEnabled'),
-      adaptiveRoutingShortThreshold: store.get('adaptiveRoutingShortThreshold'),
-      adaptiveRoutingLongThreshold: store.get('adaptiveRoutingLongThreshold'),
-      adaptiveRoutingQualityEngine: store.get('adaptiveRoutingQualityEngine'),
-      noiseSuppressionEnabled: store.get('noiseSuppressionEnabled'),
-      streamingIntervalMs: store.get('streamingIntervalMs'),
-      simulMtEnabled: store.get('simulMtEnabled'),
-      simulMtWaitK: store.get('simulMtWaitK'),
-      whisperVariant: store.get('whisperVariant'),
-      moonshineVariant: store.get('moonshineVariant'),
-      sherpaOnnxModel: store.get('sherpaOnnxModel'),
-      sourceLanguage: store.get('sourceLanguage'),
-      targetLanguage: store.get('targetLanguage'),
-      wsAudioPort: store.get('wsAudioPort'),
-      ttsEnabled: store.get('ttsEnabled'),
-      ttsVoice: store.get('ttsVoice'),
-      ttsOutputDevice: store.get('ttsOutputDevice'),
-      ttsVolume: store.get('ttsVolume'),
-      hasCompletedSetup: store.get('hasCompletedSetup'),
-      draftSttEnabled: store.get('draftSttEnabled'),
-      speakerDiarizationEnabled: (macEngines?.speakerIdentification ?? true) && store.get('speakerDiarizationEnabled'),
-      telemetryConsent: store.get('telemetryConsent'),
-      telemetryConsentShown: store.get('telemetryConsentShown'),
-      showConfidenceIndicator: store.get('showConfidenceIndicator'),
-      isFirstRun: store.get('isFirstRun'),
-      onboardingModelStatus: store.get('onboardingModelStatus'),
-      onboardingDownloadProgress: store.get('onboardingDownloadProgress'),
-      preferredLocalEngine: store.get('preferredLocalEngine'),
-      updateChannel: store.get('updateChannel')
+      liveStreamUrl: snapshot.liveStreamUrl,
+      systemLoopbackDeviceId: snapshot.systemLoopbackDeviceId,
+      selectedMicrophone: snapshot.selectedMicrophone,
+      selectedDisplay: snapshot.selectedDisplay,
+      subtitleSettings: snapshot.subtitleSettings,
+      slmKvCacheQuant: snapshot.slmKvCacheQuant,
+      slmModelSize: snapshot.slmModelSize,
+      slmSpeculativeDecoding: snapshot.slmSpeculativeDecoding,
+      glossaryTerms: snapshot.glossaryTerms || [],
+      orgGlossaryTerms: snapshot.orgGlossaryTerms || [],
+      gerEnabled: snapshot.gerEnabled,
+      adaptiveRoutingEnabled: snapshot.adaptiveRoutingEnabled,
+      adaptiveRoutingShortThreshold: snapshot.adaptiveRoutingShortThreshold,
+      adaptiveRoutingLongThreshold: snapshot.adaptiveRoutingLongThreshold,
+      adaptiveRoutingQualityEngine: snapshot.adaptiveRoutingQualityEngine,
+      noiseSuppressionEnabled: snapshot.noiseSuppressionEnabled,
+      streamingIntervalMs: snapshot.streamingIntervalMs,
+      simulMtEnabled: snapshot.simulMtEnabled,
+      simulMtWaitK: snapshot.simulMtWaitK,
+      whisperVariant: snapshot.whisperVariant,
+      moonshineVariant: snapshot.moonshineVariant,
+      sherpaOnnxModel: snapshot.sherpaOnnxModel,
+      sourceLanguage: snapshot.sourceLanguage,
+      targetLanguage: snapshot.targetLanguage,
+      wsAudioPort: snapshot.wsAudioPort,
+      ttsEnabled: snapshot.ttsEnabled,
+      ttsVoice: snapshot.ttsVoice,
+      ttsOutputDevice: snapshot.ttsOutputDevice,
+      ttsVolume: snapshot.ttsVolume,
+      hasCompletedSetup: snapshot.hasCompletedSetup,
+      draftSttEnabled: snapshot.draftSttEnabled,
+      speakerDiarizationEnabled: (macEngines?.speakerIdentification ?? true) && snapshot.speakerDiarizationEnabled,
+      telemetryConsent: snapshot.telemetryConsent,
+      telemetryConsentShown: snapshot.telemetryConsentShown,
+      showConfidenceIndicator: snapshot.showConfidenceIndicator,
+      isFirstRun: snapshot.isFirstRun,
+      onboardingModelStatus: snapshot.onboardingModelStatus,
+      onboardingDownloadProgress: snapshot.onboardingDownloadProgress,
+      preferredLocalEngine: snapshot.preferredLocalEngine,
+      updateChannel: snapshot.updateChannel
     }
   })
 
@@ -215,6 +231,9 @@ export function registerSettingsIpc(ctx: AppContext): void {
     store.set('orgGlossaryTerms', terms)
     syncMergedGlossary()
   })
+
+  ipcMain.handle('suggest-misheard', async () =>
+    suggestMisheard(store.get('glossaryTerms') || [], await recentJapaneseCaptions()))
 
   // Import glossary from file via native dialog (#517)
   ipcMain.handle('import-glossary', async (_event, target: 'personal' | 'org') => {
@@ -333,7 +352,7 @@ export function registerSettingsIpc(ctx: AppContext): void {
     const glossary = store.get('glossaryTerms') || []
     const existingIdx = glossary.findIndex((e) => e.source === sourceText)
     if (existingIdx >= 0) {
-      glossary[existingIdx] = { source: sourceText, target: correctedTranslation }
+      glossary[existingIdx] = { ...glossary[existingIdx], target: correctedTranslation }
     } else {
       glossary.push({ source: sourceText, target: correctedTranslation })
     }

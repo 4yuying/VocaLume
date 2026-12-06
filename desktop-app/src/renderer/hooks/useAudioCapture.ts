@@ -15,6 +15,7 @@ import {
   SPEECH_ONSET_PROBABILITY, SPEECH_END_PROBABILITY
 } from './captureSegmentation'
 import type { SpeechEvidence } from '../../engines/types'
+import { openLiveStream } from './liveStreamSource'
 
 type PreviewDelivery = (buffer: Float32Array, evidence?: SpeechEvidence) => Promise<number>
 type FinalDelivery = (buffer: Float32Array, evidence?: SpeechEvidence) => void
@@ -24,8 +25,8 @@ export interface AudioDevice {
   label: string
 }
 
-/** Audio source mode: microphone only, system audio (loopback), or both mixed (#501) */
-export type AudioSource = 'microphone' | 'system' | 'both'
+/** Audio source mode: microphone only, system audio (loopback), both mixed (#501), or a livestream link */
+export type AudioSource = 'microphone' | 'system' | 'both' | 'stream'
 
 export { AudioCaptureStartError } from './captureAcquisition'
 
@@ -50,6 +51,8 @@ export interface UseAudioCaptureReturn {
   setSystemLoopbackDeviceId: (id: string) => void
   audioSource: AudioSource
   setAudioSource: (source: AudioSource) => void
+  liveStreamUrl: string
+  setLiveStreamUrl: (url: string) => void
   isCapturing: boolean
   inputLevel: InputLevel
   permissionError: string | null // #48: mic permission error
@@ -64,6 +67,8 @@ export interface UseAudioCaptureReturn {
   onRealtimeChunk: (callback: (chunk: Float32Array) => void) => () => void
   /** Callback for VAD turn-boundary hints in realtime mode (#721). Returns unsubscribe function. */
   onSpeechBoundary: (callback: (boundary: SpeechBoundary) => void) => () => void
+  /** Callback when the source itself is over, such as a finished livestream. Returns unsubscribe function. */
+  onSourceEnded: (callback: (reason: string) => void) => () => void
 }
 
 /** Optional noise suppression preprocessor injected from the parent component */
@@ -79,7 +84,8 @@ const REALTIME_CHUNK_SAMPLES = Math.floor(SAMPLE_RATE * 0.1)
 const AUDIO_START_TIMEOUT_MESSAGES: Record<AudioSource, string> = {
   microphone: 'Microphone input did not start. Check the selected device and microphone access, then retry.',
   system: 'System audio did not start. Check that system audio capture is available and allowed, then retry.',
-  both: 'Mixed audio did not start. Check microphone access and system audio capture, then retry.'
+  both: 'Mixed audio did not start. Check microphone access and system audio capture, then retry.',
+  stream: 'The livestream did not send any sound.'
 }
 
 export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, streamingIntervalMs?: number): UseAudioCaptureReturn {
@@ -91,6 +97,7 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
   const [systemLoopbackInputs, setSystemLoopbackInputs] = useState<AudioDevice[]>([])
   const [systemLoopbackDeviceId, setSystemLoopbackDeviceId] = useState('')
   const [audioSource, setAudioSource] = useState<AudioSource>('microphone')
+  const [liveStreamUrl, setLiveStreamUrl] = useState('')
   const [isCapturing, setIsCapturing] = useState(false)
   const [inputLevel] = useState(createInputLevel)
   const [permissionError, setPermissionError] = useState<string | null>(null) // #48
@@ -112,6 +119,8 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
   const vadAudioContextRef = useRef<AudioContext | null>(null)
   const audioContextRef = useRef<AudioContext | null>(null)
   const refreshDevicesRef = useRef<(() => Promise<void>) | null>(null)
+  const liveStreamRef = useRef<{ start: () => void; close: () => void } | null>(null)
+  const sourceEndedCallbackRef = useRef<((reason: string) => void) | null>(null)
 
   // Windows and cloud translation retain the pause-aware capture path.
   const isSpeakingRef = useRef(false)
@@ -239,6 +248,8 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
       loopbackStreamRef.current.getTracks().forEach((t) => t.stop())
       loopbackStreamRef.current = null
     }
+    liveStreamRef.current?.close()
+    liveStreamRef.current = null
     const vadContext = vadAudioContextRef.current
     vadAudioContextRef.current = null
     if (vadContext && vadContext.state !== 'closed') {
@@ -322,6 +333,11 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
         model: 'legacy',
         audioContext: vadContext,
         getStream: async () => {
+          if (currentAudioSource === 'stream') {
+            const live = await openLiveStream(vadContext, liveStreamUrl, reason => sourceEndedCallbackRef.current?.(reason))
+            liveStreamRef.current = live
+            return live.stream
+          }
           // #501: Get the appropriate stream based on audio source setting
           if (currentAudioSource === 'system') {
             // System audio only — no microphone
@@ -469,6 +485,7 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
       } finally {
         clearTimeout(frameTimeout)
       }
+      liveStreamRef.current?.start()
       setIsCapturing(true)
       console.log(`[audio-capture] VAD started (${captureMode} mode)`)
     } catch (err) {
@@ -485,7 +502,7 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
       setIsCapturing(false)
       throw err
     }
-  }, [selectedDevice, audioSource, isCapturing, effectiveInterval, startStreamingTimer, stopStreamingTimer, getLoopbackStream, mixStreams, cleanupResources, processNoiseSuppression, destroyNoiseSuppression, inputLevel])
+  }, [selectedDevice, audioSource, liveStreamUrl, isCapturing, effectiveInterval, startStreamingTimer, stopStreamingTimer, getLoopbackStream, mixStreams, cleanupResources, processNoiseSuppression, destroyNoiseSuppression, inputLevel])
 
   const stop = useCallback(() => {
     stopStreamingTimer()
@@ -538,6 +555,11 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
     return () => { speechBoundaryCallbackRef.current = null }
   }, [])
 
+  const onSourceEnded = useCallback((callback: (reason: string) => void) => {
+    sourceEndedCallbackRef.current = callback
+    return () => { sourceEndedCallbackRef.current = null }
+  }, [])
+
   return {
     devices,
     selectedDevice,
@@ -547,6 +569,8 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
     setSystemLoopbackDeviceId,
     audioSource,
     setAudioSource,
+    liveStreamUrl,
+    setLiveStreamUrl,
     isCapturing,
     inputLevel,
     permissionError,
@@ -556,6 +580,7 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
     onStreamingChunk,
     onSpeechSegmentEnd,
     onRealtimeChunk,
-    onSpeechBoundary
+    onSpeechBoundary,
+    onSourceEnded
   }
 }

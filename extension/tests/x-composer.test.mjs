@@ -116,3 +116,35 @@ test('X does not rewrite unchanged subtitle status or rerender the same rows',as
  for(let i=0;i<3;i++){const pending=t.api.poll();t.respond({running:false,items:[]});await pending;}
  assert.deepEqual(t.counts(),{renders:1,writes:2});
 });
+
+test('X finds post text with or without data-testid="tweetText", once per post',()=>{
+ const isPostBody=vm.runInNewContext(source.slice(source.indexOf('  const postSelector'),source.indexOf('  function scan'))+'\nisPostBody',{});
+ // A minimal element: a tag, attributes and a parent, with closest/matches/querySelector over them.
+ const el=(attrs={},parent=null)=>{
+  const node={attrs,parentElement:parent,children:[]};if(parent)parent.children.push(node);
+  const test=(n,part)=>{part=part.trim();if(part==='article')return n.attrs.tag==='article';if(part==='div[lang]')return n.attrs.tag==='div'&&'lang' in n.attrs;
+   const m=part.match(/^\[([\w-]+)="([^"]+)"\]$/);if(m)return n.attrs[m[1]]===m[2];if(part==='.jtl-x-controls')return n.attrs.class==='jtl-x-controls';return false;};
+  const any=(n,selector)=>selector.split(',').some(part=>test(n,part));
+  node.matches=selector=>any(node,selector);
+  node.closest=selector=>{for(let n=node;n;n=n.parentElement)if(any(n,selector))return n;return null;};
+  node.querySelector=selector=>{const walk=n=>{for(const c of n.children){if(any(c,selector))return c;const f=walk(c);if(f)return f;}return null;};return walk(node);};
+  return node;
+ };
+ const article=el({tag:'article'});
+ const legacy=el({tag:'div',lang:'ja','data-testid':'tweetText'},article);
+ assert.equal(isPostBody(legacy),true,'existing tweetText posts still work');
+ const article2=el({tag:'article'});
+ const bare=el({tag:'div',lang:'ja'},article2);
+ const inner=el({tag:'div',lang:'ja'},bare);
+ assert.equal(isPostBody(bare),true,'a post without tweetText gets a button');
+ assert.equal(isPostBody(inner),false,'only the outermost lang block, not a nested one');
+ const wrapper=el({tag:'div',lang:'ja'},el({tag:'article'}));
+ el({tag:'div',lang:'ja','data-testid':'tweetText'},wrapper);
+ assert.equal(isPostBody(wrapper),false,'a block that holds a tweetText leaves the button to it');
+ const quoted=el({tag:'div',lang:'ja'},el({tag:'div'},article2));
+ assert.equal(isPostBody(quoted),true,'a quoted post beside the main text gets its own button, as tweetText posts do');
+ const composer=el({tag:'div',lang:'ja'},el({tag:'div',contenteditable:'true'},el({tag:'article'})));
+ assert.equal(isPostBody(composer),false,'the composer is not a post');
+ const ours=el({tag:'div',lang:'ja'},el({tag:'div',class:'jtl-x-controls'},el({tag:'article'})));
+ assert.equal(isPostBody(ours),false,'VocaLume controls are never post text');
+});

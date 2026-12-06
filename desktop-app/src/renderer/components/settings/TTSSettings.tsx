@@ -41,15 +41,9 @@ const TTS_VOICES: Record<string, Array<{ id: string; label: string }>> = {
   pt: [{ id: 'pf_dora', label: 'Dora (F)' }]
 }
 
-/** All voices flattened for the selector */
+/** kokoro-js 1.2 only ships English voices; other languages use system voices. */
 const ALL_VOICES = [
-  { group: 'English', voices: TTS_VOICES.en! },
-  { group: 'Japanese', voices: TTS_VOICES.ja! },
-  { group: 'Chinese', voices: TTS_VOICES.zh! },
-  { group: 'French', voices: TTS_VOICES.fr! },
-  { group: 'Spanish', voices: TTS_VOICES.es! },
-  { group: 'Italian', voices: TTS_VOICES.it! },
-  { group: 'Portuguese', voices: TTS_VOICES.pt! }
+  { group: 'English', voices: TTS_VOICES.en! }
 ]
 
 interface TTSSettingsProps {
@@ -291,7 +285,7 @@ export function TTSSettings({ disabled, platform }: TTSSettingsProps): React.JSX
 
       <div style={{ fontSize: '11px', color: '#64748b', marginTop: '6px' }}>{platform === 'win32'
         ? t('Uses installed Windows speech voices. Kokoro is available for English.')
-        : t("Offline TTS via Kokoro-82M (ONNX). Model downloads on first use (~80MB).")} </div>
+        : t("Offline voices: Kokoro-82M for English (about 80MB on first use) and your system voices for other languages.")} </div>
       {enabled && speechError && <div role="alert" style={errorContainerStyle}>{t(speechError)}</div>}
     </Section>
     <VirtualMicSettings disabled={disabled} platform={platform} ttsEnabled={enabled} devices={devices}

@@ -12,7 +12,8 @@ import { startPipeline } from './ipc/pipeline-ipc'
 vi.mock('./store', () => ({ store: { get: vi.fn() } }))
 vi.mock('./ipc/pipeline-ipc', () => ({ startPipeline: vi.fn(async () => ({ success: true })) }))
 const textInference = vi.hoisted(() => vi.fn(async () => 'こんにちは'))
-const disposeTextModel = vi.hoisted(() => vi.fn(async () => {}))
+const disposeTextModel = vi.hoisted(() => vi.fn(async (_model?: object) => {}))
+const loadTextModel = vi.hoisted(() => vi.fn((_model?: object) => {}))
 
 it('uses a Windows named pipe instead of an unsupported Unix socket path', () => {
   const first = companionEndpoint('C:\\Users\\one\\caption', 'win32')
@@ -23,7 +24,9 @@ it('uses a Windows named pipe instead of an unsupported Unix socket path', () =>
 })
 
 vi.mock('../engines/translator/PLaMo3Translator', () => ({ PLaMo3Translator: class {
-  async initialize() {} async dispose() { await disposeTextModel() }
+  constructor() { loadTextModel(this) }
+  async initialize() {}
+  async dispose() { await disposeTextModel(this) }
   async translate(...args: unknown[]) { return textInference(...(args as [])) }
 } }))
 
@@ -55,6 +58,107 @@ it('releases a drafts-only model while the pipe stays connected without stopping
     await vi.waitFor(() => expect(messages[1]).toMatchObject({ id: 2, ok: true }), { interval: 5 })
   } finally {
     socket.destroy()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+it('hands a loaded PLaMo 3 to the next browser connection and unloads it only after the idle time', async () => {
+  // Arrange
+  const directory = mkdtempSync(join(tmpdir(), 'jtl-keep-text-'))
+  const pipeline = Object.assign(new EventEmitter(), { running: false, active: false, stop: vi.fn() })
+  const server = await startExtensionCompanion({ pipeline } as unknown as AppContext, directory, 300)
+  const translateOnce = async (text: string): Promise<Record<string, unknown>> => {
+    const socket = connect(companionEndpoint(directory))
+    socket.setEncoding('utf8')
+    let buffer = ''
+    const reply = new Promise<Record<string, unknown>>(resolve => socket.on('data', chunk => {
+      buffer += chunk
+      const end = buffer.indexOf('\n')
+      if (end >= 0) resolve(JSON.parse(buffer.slice(0, end)))
+    }))
+    socket.write(JSON.stringify({ id: 1, op: 'translate', direction: 'ja-zh', text }) + '\n')
+    try { return await reply } finally { socket.destroy() }
+  }
+  const loadedBefore = loadTextModel.mock.calls.length
+  const models = (): unknown[] => loadTextModel.mock.calls.slice(loadedBefore).map(([model]) => model)
+  const unloaded = (): unknown[] => disposeTextModel.mock.calls.map(([model]) => model).filter(model => models().includes(model))
+  try {
+    // Act
+    const first = await translateOnce('明日のライブ')
+    const second = await translateOnce('次のライブ')
+
+    // Assert
+    expect(first).toMatchObject({ ok: true })
+    expect(second).toMatchObject({ ok: true })
+    expect(models()).toHaveLength(1)
+    expect(unloaded()).toHaveLength(0)
+    await vi.waitFor(() => expect(unloaded()).toHaveLength(1), { timeout: 2000 })
+    expect(pipeline.stop).not.toHaveBeenCalled()
+  } finally {
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+it('unloads a kept PLaMo 3 when the companion closes', async () => {
+  // Arrange
+  const directory = mkdtempSync(join(tmpdir(), 'jtl-keep-close-'))
+  const pipeline = Object.assign(new EventEmitter(), { running: false, active: false, stop: vi.fn() })
+  const server = await startExtensionCompanion({ pipeline } as unknown as AppContext, directory, 60_000)
+  const socket = connect(companionEndpoint(directory))
+  socket.setEncoding('utf8')
+  const reply = new Promise<string>(resolve => socket.once('data', chunk => resolve(String(chunk))))
+  const loadedBefore = loadTextModel.mock.calls.length
+  const unloaded = (): unknown[] => {
+    const models = loadTextModel.mock.calls.slice(loadedBefore).map(([model]) => model)
+    return disposeTextModel.mock.calls.map(([model]) => model).filter(model => models.includes(model))
+  }
+  socket.write(JSON.stringify({ id: 1, op: 'translate', direction: 'ja-zh', text: '明日のライブ' }) + '\n')
+  await reply
+  socket.destroy()
+  await new Promise(resolve => setTimeout(resolve, 50))
+  expect(unloaded()).toHaveLength(0)
+
+  // Act
+  await new Promise<void>(resolve => server.close(() => resolve()))
+
+  // Assert
+  await vi.waitFor(() => expect(unloaded()).toHaveLength(1))
+  rmSync(directory, { recursive: true, force: true })
+})
+
+it('unloads a kept PLaMo 3 when the next connection loads the large draft model', async () => {
+  // Arrange
+  const directory = mkdtempSync(join(tmpdir(), 'jtl-keep-swap-'))
+  const pipeline = Object.assign(new EventEmitter(), { running: false, active: false, stop: vi.fn() })
+  vi.mocked(store.get).mockImplementation(((key: string) => key === 'draftTranslationEngine' ? 'offline-hymt2' : undefined) as typeof store.get)
+  const server = await startExtensionCompanion({ pipeline } as unknown as AppContext, directory, 60_000)
+  const send = async (request: Record<string, unknown>): Promise<Record<string, unknown>> => {
+    const socket = connect(companionEndpoint(directory))
+    socket.setEncoding('utf8')
+    const reply = new Promise<Record<string, unknown>>(resolve => socket.once('data', chunk => resolve(JSON.parse(String(chunk).split('\n')[0]))))
+    socket.write(JSON.stringify({ id: 1, op: 'translate', ...request }) + '\n')
+    try { return await reply } finally { socket.destroy() }
+  }
+  const loadedBefore = loadTextModel.mock.calls.length
+  const unloaded = (): unknown[] => {
+    const models = loadTextModel.mock.calls.slice(loadedBefore).map(([model]) => model)
+    return disposeTextModel.mock.calls.map(([model]) => model).filter(model => models.includes(model))
+  }
+  try {
+    await send({ direction: 'ja-zh', text: '明日のライブ' })
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(unloaded()).toHaveLength(0)
+
+    // Act
+    const draft = await send({ direction: 'zh-ja', text: '明天的直播', quality: 'quality' })
+
+    // Assert
+    expect(draft).toMatchObject({ ok: true })
+    expect(unloaded()).toHaveLength(1)
+  } finally {
+    vi.mocked(store.get).mockReset()
     await new Promise<void>(resolve => server.close(() => resolve()))
     rmSync(directory, { recursive: true, force: true })
   }

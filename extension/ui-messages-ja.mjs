@@ -9,6 +9,7 @@ export const UI_JA = {
   "Use original → translation, with up to 80 characters per term.": "「原文 → 訳文」の形式で、各用語は 80 文字以内で入力してください。",
   "Up to 200 terms per glossary.": "用語集 1 つにつき 200 語まで登録できます。",
   "Glossary saved.": "用語を保存しました。",
+  "Captions reappear when the pointer leaves the box. Turn this setting off to drag or resize the box.": "ポインターが字幕枠から離れると、字幕が再表示されます。字幕枠を移動またはリサイズするには、この設定をオフにします。",
   "Interface language": "表示言語",
   "Automatic (IP region)": "自動（IP アドレスの地域）",
   "Follow system": "システム設定に従う",

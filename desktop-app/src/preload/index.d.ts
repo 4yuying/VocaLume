@@ -2,6 +2,14 @@ import type { SpeechEvidence, TranslationResult, TTSPlaybackData, TtsVoiceOption
 import type { MediaFileCue } from '../media-transcript'
 import type { UiLanguageChoice, UiLanguageState } from './ui-language'
 
+export interface VoiceReplyResult {
+  original: string
+  translation: string
+  audio: Float32Array
+  sampleRate: number
+  voiceError?: string
+}
+
 export interface ElectronAPI {
   pipelineStart: (config: unknown, captureAudio?: boolean) => Promise<{ success?: boolean; error?: string; prepareTranslation?: boolean; guidedCaptions?: boolean }>
   pipelineStop: () => Promise<{ logPath?: string }>
@@ -14,6 +22,7 @@ export interface ElectronAPI {
   decodeMediaFile: (path: string) => Promise<Uint8Array>
   exportFileTranscript: (contents: string) => Promise<void>
   translateText: (text: string, sourceLanguage: string, targetLanguage: string) => Promise<string>
+  voiceReply: (audio: Float32Array, sourceLanguage: string, targetLanguage: string) => Promise<VoiceReplyResult>
   chooseMediaFolder: () => Promise<string | null>
   scanMediaFolder: () => Promise<{ files: { path: string; name: string; revision: string }[]; eventDriven: boolean } | null>
   stopMediaFolderWatch: () => Promise<void>
@@ -65,6 +74,7 @@ export interface ElectronAPI {
   getMacOSVersion: () => Promise<string | null>
   saveGlossary: (terms: Array<{ source: string; target: string }>) => Promise<void>
   saveOrgGlossary: (terms: Array<{ source: string; target: string }>) => Promise<void>
+  suggestMisheard: () => Promise<Array<{ source: string; spelling: string; count: number; example: string }>>
   importGlossary: (target: 'personal' | 'org') => Promise<{
     entries?: Array<{ source: string; target: string }>
     count?: number
@@ -89,6 +99,14 @@ export interface ElectronAPI {
   wsAudioStop: () => Promise<void>
   wsAudioGetStatus: () => Promise<{ running: boolean; connected: boolean; port: number | null }>
   onWsAudioStatus: (callback: (status: { running: boolean; connected: boolean; port: number | null }) => void) => (() => void)
+  // Captions from a livestream link
+  getLiveStreamTool: () => Promise<string | null>
+  installLiveStreamTool: () => Promise<{ version?: string; error?: string }>
+  checkLiveStream: (page: string) => Promise<{ error?: string }>
+  openLiveStream: (page: string, sampleRate: number) => Promise<{ error?: string }>
+  closeLiveStream: () => void
+  onLiveStreamAudio: (callback: (samples: Uint8Array) => void) => (() => void)
+  onLiveStreamEnded: (callback: (reason: string) => void) => (() => void)
   // System audio loopback (#501)
   enableLoopbackAudio: () => Promise<void>
   disableLoopbackAudio: () => Promise<void>
@@ -235,10 +253,11 @@ export interface ElectronAPI {
   updateDownload: () => Promise<{ success?: boolean; openedBrowser?: boolean; error?: string }>
   updateInstall: () => Promise<{ success?: boolean; deferred?: boolean }>
   updateSetChannel: (channel: 'stable' | 'beta') => Promise<{ success?: boolean; error?: string }>
-  updateGetStatus: () => Promise<{ state: string; version?: string; progress?: number; error?: string; currentVersion?: string; channel?: 'stable' | 'beta'; installMode?: 'automatic' | 'browser'; releaseUrl?: string }>
-  obsCaptionStatus: () => Promise<{ mode: 'off' | 'translation' | 'bilingual'; path: string; error: string; browserUrl: string; transport: 'file' | 'push'; source: string; pushAvailable: boolean; hideDesktopOverlay: boolean }>
-  mobileCompanionStatus: () => Promise<{ url: string; pairingCode: string } | null>
-  setMobileCompanion: (enabled: boolean) => ReturnType<ElectronAPI['mobileCompanionStatus']>
+  updateGetStatus: () => Promise<{ state: string; version?: string; progress?: number; error?: string; currentVersion?: string; channel?: 'stable' | 'beta'; installMode?: 'automatic' | 'browser'; releaseUrl?: string; managedDisabled?: boolean }>
+  obsCaptionStatus: () => Promise<{ mode: 'off' | 'translation' | 'bilingual'; transport: 'file' | 'push';
+    source: string; pushAvailable: boolean; path: string; error: string; browserUrl: string; hideDesktopOverlay: boolean }>
+  mobileCompanionStatus: () => Promise<{ url: string; pairingCode: string; wifi: boolean; wifiUrls: string[] } | null>
+  setMobileCompanion: (enabled: boolean, wifi: boolean) => ReturnType<ElectronAPI['mobileCompanionStatus']>
   openMobileCompanion: () => Promise<void>
   configureObsCaptions: (mode: 'off' | 'translation' | 'bilingual') => ReturnType<ElectronAPI['obsCaptionStatus']>
   configureObsCaptionTransport: (transport: 'file' | 'push', source: string) => ReturnType<ElectronAPI['obsCaptionStatus']>

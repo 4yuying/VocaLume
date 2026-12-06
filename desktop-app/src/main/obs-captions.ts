@@ -22,13 +22,18 @@ let fileDrain: Promise<void> | undefined
 let latestFile: (PendingCaption & { path: string; force: boolean }) | undefined
 let writtenFile: { path: string; text: string } | undefined
 let error = ''
-let browserUrl = ''
 let client: ObsCaptionPush | undefined
 let pushDrain: Promise<void> | undefined
 let latestPush: PendingCaption | undefined
 let pushedCaption = false
 let changingTransport = false
 const changes = new SerialTaskQueue()
+// Local page for an OBS Browser Source; it starts with the first enabled mode.
+let browserUrl = ''
+async function startBrowserSource(): Promise<void> {
+  if (mode !== 'off' && !browserUrl) browserUrl = await startObsBrowserCaption()
+}
+if (mode !== 'off') void startBrowserSource()
 const outputPath = () => join(app.getPath('userData'), 'vocalume-obs-caption.txt')
 const newClient = (name: string) => new ObsCaptionPush(join(app.getPath('appData'), 'obs-studio', 'plugin_config', 'obs-websocket', 'config.json'), name)
 
@@ -53,11 +58,12 @@ function writeFileCaption(text: string, queuedAt?: number, force = false): Promi
     while (latestFile) {
       const next = latestFile
       latestFile = undefined
-      if (!next.force && writtenFile?.path === next.path && writtenFile.text === next.text) continue
+      const text = wrapObsText(next.text)
+      if (!next.force && writtenFile?.path === next.path && writtenFile.text === text) continue
       try {
-        await writeFile(next.path + '.tmp', next.text, { encoding: 'utf8', mode: 0o600 })
+        await writeFile(next.path + '.tmp', text, { encoding: 'utf8', mode: 0o600 })
         await replaceCaption(next.path)
-        writtenFile = { path: next.path, text: next.text }
+        writtenFile = { path: next.path, text }
         error = ''
         if (next.queuedAt !== undefined) {
           console.info(`[OBS] Caption file ready in ${Math.round(performance.now() - next.queuedAt)}ms`)
@@ -81,8 +87,9 @@ function pushCaption(text: string, queuedAt?: number): Promise<void> {
       const next = latestPush
       latestPush = undefined
       try {
-        const changed = await target.write(next.text)
-        pushedCaption = Boolean(next.text)
+        const text = wrapObsText(next.text)
+        const changed = await target.write(text)
+        pushedCaption = Boolean(text)
         error = ''
         if (changed && next.queuedAt !== undefined) console.info(`[OBS] Caption pushed in ${Math.round(performance.now() - next.queuedAt)}ms`)
       } catch (cause) {
@@ -95,12 +102,11 @@ function pushCaption(text: string, queuedAt?: number): Promise<void> {
 }
 
 function write(text: string, queuedAt?: number): Promise<void> {
-  const caption = wrapObsText(text)
-  return transport === 'push' ? pushCaption(caption, queuedAt) : writeFileCaption(caption, queuedAt)
+  return transport === 'push' ? pushCaption(text, queuedAt) : writeFileCaption(text, queuedAt)
 }
 
 export function obsCaptionStatus() {
-  return { mode, browserUrl, transport, source, pushAvailable, path: outputPath(), error,
+  return { mode, transport, source, pushAvailable, path: outputPath(), error, browserUrl,
     hideDesktopOverlay: Boolean(store.get('obsHideDesktopOverlay')) }
 }
 
@@ -126,11 +132,9 @@ export function configureObsCaptions(value: unknown) {
     changingTransport = true
     try {
       mode = value
-      pushObsBrowserCaption('')
-      if (mode !== 'off') {
-        try { browserUrl = await startObsBrowserCaption() } catch { browserUrl = '' }
-      }
       captions = []
+      pushObsBrowserCaption('')
+      await startBrowserSource()
       if (transport === 'file' && (wasEnabled || mode !== 'off')) await writeFileCaption('', undefined, true)
       if (transport === 'push' && wasEnabled && (pushedCaption || pushDrain)) await write('')
       if (error && transport === 'file') mode = 'off'
@@ -208,7 +212,7 @@ function writeCompletedCaptions(): void {
   if (mode === 'off' || changingTransport || !captions.length) return
   const selected = recordMode ? captions : captions.slice(-1)
   const text = selected.map(({ sourceText, translatedText }) =>
-    mode === 'bilingual' ? [sourceText.trim(), translatedText.trim()].filter(Boolean).join('\n') : translatedText.trim()
+    mode === 'bilingual' ? [...new Set([sourceText.trim(), translatedText.trim()])].filter(Boolean).join('\n') : translatedText.trim()
   ).join('\n')
   pushObsBrowserCaption(text)
   void write(text, process.env.VOCALUME_CAPTION_TIMING === '1' ? performance.now() : undefined)

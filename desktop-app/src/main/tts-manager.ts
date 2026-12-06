@@ -1,5 +1,6 @@
 import type { BrowserWindow, WebContents } from 'electron'
-import type { TranslationResult } from '../engines/types'
+import type { Language, TranslationResult, TTSResult } from '../engines/types'
+import { SystemVoiceTTSEngine } from '../engines/tts/SystemVoiceTTSEngine'
 import type { VirtualMicManager } from './virtual-mic-manager'
 import { KokoroTTSEngine } from '../engines/tts/KokoroTTSEngine'
 import { TtsVoiceUnavailableError, WindowsTTSEngine } from '../engines/tts/WindowsTTSEngine'
@@ -16,6 +17,7 @@ type SpeechJob = { text: string; language: TranslationResult['targetLanguage']; 
 /** Optional speech is a latest-only lane beside the caption pipeline. */
 export class TTSManager {
   private engine?: SpeechEngine
+  private systemVoice?: SystemVoiceTTSEngine
   private enabled = false
   private voice = 'auto'
   private volume = 1
@@ -37,8 +39,7 @@ export class TTSManager {
   })
 
   constructor(
-    private readonly makeEngine: () => SpeechEngine = () => process.platform === 'win32'
-      ? new WindowsTTSEngine() : new KokoroTTSEngine({ onProgress: msg => log.info(msg) }),
+    private readonly makeEngine: () => SpeechEngine = defaultSpeechEngine,
     private readonly idleMs = MODEL_IDLE_MS
   ) {}
 
@@ -164,6 +165,26 @@ export class TTSManager {
     }
   }
 
+  /**
+   * Synthesize speech without the caption queue, for voice replies.
+   * Works whether or not caption read-aloud is enabled.
+   */
+  async synthesize(text: string, language: Language): Promise<TTSResult> {
+    if (language !== 'en' && SystemVoiceTTSEngine.supported()) return this.systemVoiceEngine().synthesize(text, language)
+    this.clearIdleTimer()
+    try {
+      const engine = await this.ensureEngine(new AbortController().signal)
+      return await engine.synthesize(text, language)
+    } finally {
+      if (!this.draining && !this.pending) this.scheduleIdleRelease()
+    }
+  }
+
+  private systemVoiceEngine(): SystemVoiceTTSEngine {
+    this.systemVoice ??= new SystemVoiceTTSEngine()
+    return this.systemVoice
+  }
+
   private async ensureEngine(signal: AbortSignal): Promise<SpeechEngine> {
     await this.releasing
     signal.throwIfAborted()
@@ -227,5 +248,30 @@ export class TTSManager {
     this.playbackTarget = undefined
     await this.draining
     await this.releaseEngine()
+    await this.systemVoice?.dispose()
+    this.systemVoice = undefined
+  }
+}
+
+function defaultSpeechEngine(): SpeechEngine {
+  if (process.platform === 'win32') return new WindowsTTSEngine()
+  const kokoro = new KokoroTTSEngine({ onProgress: msg => log.info(msg) })
+  return process.platform === 'darwin' ? macSpeechEngine(kokoro, new SystemVoiceTTSEngine()) : kokoro
+}
+
+/**
+ * Kokoro only ships English voices, so on macOS other languages use the system
+ * voices. Kokoro's model loads on the first English sentence, not before.
+ */
+export function macSpeechEngine(kokoro: SpeechEngine, system: Pick<SystemVoiceTTSEngine, 'synthesize' | 'dispose'>): SpeechEngine {
+  return {
+    initialize: async () => undefined,
+    setVoice: voice => kokoro.setVoice(voice),
+    synthesize: async (text, language, signal) => {
+      if (language !== 'en') return system.synthesize(text, language)
+      await kokoro.initialize()
+      return kokoro.synthesize(text, language, signal)
+    },
+    dispose: async () => { await Promise.all([kokoro.dispose(), system.dispose()]) }
   }
 }

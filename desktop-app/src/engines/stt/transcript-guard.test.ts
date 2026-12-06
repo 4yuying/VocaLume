@@ -66,3 +66,12 @@ it('accepts a guided capture only with valid positions', async () => {
   expect(speechEvidenceFor(1, 2, { ...window, guided: 'true' })).not.toHaveProperty('guided')
   expect(speechEvidenceFor(1, 2, { ...window, captureEndSample: 1, guided: true })).not.toHaveProperty('guided')
 })
+
+it('rejects further video sign-offs and subtitle credits, not everyday farewells', () => {
+  for (const text of ['また次回の動画でお会いしましょう。', 'ご視聴いただきありがとうございます', '字幕作成者 山田', '字幕 by someone', '作詞・作曲・編曲 初音ミク']) {
+    expect(isOutroArtifact(text), text).toBe(true)
+  }
+  for (const text of ['またね', 'お疲れ様でした', 'おやすみなさい', 'ありがとうございました', '字幕を作るのは大変です', '次の動画もお楽しみにしてくれたら嬉しいな']) {
+    expect(isOutroArtifact(text), text).toBe(false)
+  }
+})

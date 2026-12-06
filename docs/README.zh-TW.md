@@ -1,76 +1,137 @@
-# VocaLume
+<p align="center">
+  <img src="./brand/VocaLume-icon-original.png" width="96" height="96" alt="VocaLume 標誌：藍色「中」對話框與薄荷綠「あ」對話框，旁邊有聲波">
+</p>
 
-![VocaLume](brand/VocaLume-logo-hd.png)
+<h1 align="center">VocaLume</h1>
 
-**免費看直播雙語字幕，也能打中文、翻成日文再回覆。**
+<p align="center">
+  <strong>看懂每一場直播，用任何語言回覆。</strong><br>
+  免費、在自己電腦上執行的雙語字幕、聊天室翻譯與回覆草稿翻譯，適用直播、影片與聊天。
+</p>
 
-為想看懂外語直播、跟不同語言的朋友聊天的人製作。語音、閱讀和打字可分別選擇翻譯語言，不只限於日文。
+<p align="center">
+  <a href="https://github.com/clark970417-eng/VocaLume/releases/latest"><img src="https://img.shields.io/github/v/release/clark970417-eng/VocaLume?label=release" alt="最新版本"></a>
+  <a href="https://github.com/clark970417-eng/VocaLume/actions/workflows/compatibility.yml"><img src="https://github.com/clark970417-eng/VocaLume/actions/workflows/compatibility.yml/badge.svg" alt="相容性與穩定性檢查"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-informational" alt="平台：Windows 與 macOS">
+  <img src="https://img.shields.io/badge/status-public%20beta-orange" alt="狀態：公開測試版">
+</p>
 
-[網站與影片示範](https://vocalume.vercel.app/) · [4.6.6 測試版下載](https://github.com/clark970417-eng/VocaLume/releases/tag/beta-v4.6.6) · [English](../README.md)
+<p align="center">
+  <a href="#下載">下載</a> ·
+  <a href="#快速開始">快速開始</a> ·
+  <a href="#功能">功能</a> ·
+  <a href="https://vocalume.vercel.app/#demo">影片示範</a> ·
+  <a href="./user-guide.md">使用手冊</a> ·
+  <a href="./README.md">文件</a><br>
+  <a href="../README.md">English</a> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.ja.md">日本語</a> · <a href="./README.ko.md">한국어</a>
+</p>
 
-[简体中文](README.zh-CN.md)
+[![VocaLume 在日文 YouTube 直播上的畫面：影片上顯示日文與繁體中文雙語字幕，右側聊天室每則留言下方都有中文翻譯。點擊前往 VocaLume 網站觀看示範影片。](https://vocalume.vercel.app/assets/demo-poster.png)](https://vocalume.vercel.app/#demo)
 
-## 先下載適合電腦的版本
+<p align="center"><sub>▶ 到 VocaLume 網站<a href="https://vocalume.vercel.app/#demo">觀看示範影片</a>。<br>直播片段：<a href="https://www.youtube.com/watch?v=KISmMEKMBjk&t=1465s">鹿乃まほろ・原直播 ↗</a> · #まほろくりっぷ<br>實錄字幕，介面、聊天室與觀看人數為模擬。非官方，無合作或推薦關係。</sub></p>
 
-選擇適合電腦的 App。要在瀏覽器看即時字幕，再下載一種擴充功能 ZIP。通用 ZIP 也包含 Windows 連接工具。**Source code** 是開發用原始碼。
+VocaLume 由桌面 App 與瀏覽器擴充功能組成。App 會聽電腦播放的聲音，即時顯示雙語字幕；擴充功能可以翻譯支援網站上的貼文、標題和聊天室，也能把你打好的草稿翻成另一種語言，再由**你自己**決定是否送出。本機模式的語音辨識與翻譯都在你的電腦上執行，不需要帳號，也不需要付費 API，而且絕不會替你自動送出訊息。
 
-| 你的電腦 | 下載 |
+語音、閱讀和打字可以分別選擇翻譯語言，不只限於日文。
+
+## 下載
+
+**最新版：[VocaLume 4.6.9](https://github.com/clark970417-eng/VocaLume/releases/latest)**（公開測試版）。直接點選適合你電腦的檔案即可；**Source code 是原始碼，不是安裝程式。**
+
+| 你的電腦 | 安裝檔 |
 | --- | --- |
-| Windows x64 | [點這裡下載](https://github.com/clark970417-eng/VocaLume/releases/download/beta-v4.6.6/VocaLume.Setup.4.6.6.exe) |
-| Mac · Apple Silicon (M1–M5) | [點這裡下載](https://github.com/clark970417-eng/VocaLume/releases/download/beta-v4.6.6/VocaLume-4.6.6-arm64.dmg) |
-| Mac · Intel | [點這裡下載](https://github.com/clark970417-eng/VocaLume/releases/download/beta-v4.6.6/VocaLume-4.6.6.dmg) |
-| Linux x64 · 實驗性 | [點這裡下載](https://github.com/clark970417-eng/VocaLume/releases/download/beta-v4.6.6/VocaLume-4.6.6.AppImage) |
-| Windows 擴充功能（Chrome / Edge） | [點這裡下載](https://github.com/clark970417-eng/VocaLume/releases/download/beta-v4.6.6/vocalume-extension-windows.zip) |
-| 通用擴充功能（Chrome / Edge / Opera GX） | [點這裡下載](https://github.com/clark970417-eng/VocaLume/releases/download/beta-v4.6.6/vocalume-extension.zip) |
+| Windows x64 | [VocaLume.Setup.4.6.9.exe](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.9/VocaLume.Setup.4.6.9.exe) |
+| Mac · Apple Silicon（M1–M5） | [VocaLume-4.6.9-arm64.dmg](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.9/VocaLume-4.6.9-arm64.dmg) |
+| Mac · Intel | [VocaLume-4.6.9.dmg](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.9/VocaLume-4.6.9.dmg) |
+| 瀏覽器擴充功能 · Windows（Chrome／Edge） | [vocalume-extension-windows.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.9/vocalume-extension-windows.zip) |
+| 瀏覽器擴充功能 · 通用版（Chrome／Edge／Opera GX，含 Windows 連接工具） | [vocalume-extension.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.9/vocalume-extension.zip) |
+| Linux x64 · 實驗性 | [VocaLume-4.6.9.AppImage](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.9/VocaLume-4.6.9.AppImage) |
 
-上方是 **4.6.6 測試版** App 與擴充功能，請依電腦平台下載。
+不知道 Mac 是哪一種？點 ** → 關於這台 Mac**，查看「晶片」或「處理器」。安裝檔尚未做開發者簽章，Windows 或 macOS 可能會跳出安全提示；可以用發行頁上的 `SHA256SUMS.txt` 核對下載檔案（[作法](./user-guide.md#核對下載)）。
 
-不知道 Mac 是哪種？點 ** → 關於這台 Mac**，查看「晶片」或「處理器」。
+## 快速開始
 
-## 三步開始使用
+1. **安裝桌面 App**，第一次開啟時讓它下載模型。選擇聲音來源、聽到的語言，以及要翻成的語言。
+2. **要在網站上使用，再加裝擴充功能。** 把 ZIP 解壓縮到固定資料夾（**之後不能刪除**），開啟 `chrome://extensions`（Chrome）、`edge://extensions`（Edge）或 `opera://extensions`（Opera GX），打開「開發人員模式」，選「載入未封裝項目」。
+3. **讓擴充功能和 App 連接一次**，瀏覽器字幕才能使用本機引擎：[Mac](./user-guide.md#連接-mac-app-與-extension) · [Windows](./user-guide.md#連接-windows-app-與-extension)。
+4. **播放影片並開始字幕**，或在支援的網站開啟文字翻譯。回覆時先看過譯文，再自己送出。
 
-1. **安裝 App、下載模型：** 選擇聲音來源、聽到的語言，以及要翻譯成的語言。
-2. **要在網站用，也裝擴充功能：** ZIP 解壓到固定資料夾，在 Chrome 開啟 `chrome://extensions`，Edge 開啟 `edge://extensions`，Opera GX 開啟 `opera://extensions`。接著開啟「開發人員模式」，選「載入未封裝擴充功能」。**這個資料夾不能刪除。**
-   要在瀏覽器使用本機字幕，請依 [Mac](user-guide.md#連接-mac-app-與-extension) 或 [Windows](user-guide.md#連接-windows-app-與-extension) 的步驟連接一次。Linux 可用獨立 App 或擴充功能的瀏覽器模式。
-3. **開始看字幕或回覆：** 播放影片並開始語音字幕；網站文字翻譯可自行開啟。回覆時先翻譯、確認內容，再自行送出。
+[完整安裝與使用手冊](./user-guide.md) · [常見問題](./user-guide.md#常見問題) · [擴充功能與 API 設定](./extension-guide.md)
 
-[完整安裝、更新與疑難排解](user-guide.md)
+## 功能
 
-## 可以拿來做什麼？
+| | 可以做什麼 |
+| --- | --- |
+| **聽懂** | 把電腦上任何聲音即時轉成雙語字幕，可選單組或四組字幕。YouTube 的 **CC 模式**可直接翻譯影片本身的字幕。 |
+| **讀懂** | 在 YouTube、X、Discord、Twitch 等支援的網站，於貼文、標題和聊天訊息下方顯示譯文。 |
+| **回覆** | 用熟悉的語言打字，按翻譯按鈕（或 Tab）就在原本的輸入框裡換成對方的語言。不會自動送出。 |
+| **說出來** | 按 ⌘⇧Y（Windows 為 Ctrl+Shift+Y），用自己的語言說話再按一次。VocaLume 翻譯後用喇叭唸出來，或送到虛擬麥克風讓 Zoom、Meet、Discord 的對方聽到。 |
+| **讀更多** | 整頁翻譯（Alt+A）、選取翻譯（Alt+S）、Netflix、Prime Video、Crunchyroll 等播放器的字幕、漫畫對話框（Alt+M）與 PDF，可設定各網站的詞彙表。 |
+| **用手機看** | 透過 Tailscale Serve 私人連結與配對碼，在手機上看即時字幕、翻譯文字。 |
+| **直播** | 透過 OBS 瀏覽器來源或文字檔顯示字幕；Windows 也能直接推送到 OBS 文字來源。可只顯示譯文，或同時顯示原文。 |
+| **調整** | 依頻道設定主播名稱、遊戲用語與直播詞彙；自訂字幕字型、顏色、外框與背景。 |
+| **選擇引擎** | 本機模型（PLaMo 3 Translate、SenseVoice、Haas-ja），或選填自己的 Gemini、OpenAI、Claude 及相容 API 金鑰。 |
 
-- **聽懂直播：** 顯示雙語字幕，可選單組或四組。
-- **讀懂文字：** 翻譯支援網站的貼文、標題和聊天室。
-- **方便回覆：** 先用熟悉的語言打字，再翻成對方的語言，不必一直切出去複製貼上。
-- **直播字幕與聊天：** 將譯文或雙語字幕輸出到 OBS，並把支援的直播聊天室留言翻成自己看得懂的語言。
-- **調成喜歡的樣子：** 選擇語言方向、字幕大小、顏色、外框與背景。
-- **自行選擇引擎：** 使用本機模型，或選填自己的 Gemini、OpenAI、Claude 等 API。
+<table>
+  <tr>
+    <td width="50%"><a href="https://vocalume.vercel.app/#chat-demo"><img src="https://vocalume.vercel.app/assets/chat-poster.jpg" alt="模擬的 Discord 聊天：日文訊息下方顯示中文翻譯，「中 → 日」按鈕把使用者的草稿翻成日文"></a></td>
+    <td width="50%"><a href="https://vocalume.vercel.app/#obs-demo"><img src="https://vocalume.vercel.app/assets/obs-poster.jpg" alt="模擬的 OBS 直播：主播的日文語音顯示為日文與繁中字幕，觀眾的英文、中文、韓文留言翻成日文給主播看"></a></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><strong>用另一種語言回覆</strong> · 聊天示範</sub></td>
+    <td align="center"><sub><strong>主播雙向翻譯</strong> · OBS 示範</sub></td>
+  </tr>
+</table>
 
-## 使用前知道這幾件事就好
+## 支援平台與需求
 
-- **本機模式免費，不需要付費 API。** 首次需下載模型，速度依電腦效能與負載而異；選用外部 API 則依服務商收費。
-- **目前是公開測試版。** 辨識與翻譯可能失敗或翻錯，重要內容請對照原文。
-- **提供 Mac、Windows App；Linux 為實驗性。** Windows 本機瀏覽器字幕的測試範圍可參考[實機驗收報告](reports/windows-acceptance-2026-11-06.md)。瀏覽器模式的語音字幕需要 WebGPU 與網路翻譯。
-- **安裝檔尚未簽章／公證。** 遇到系統提示請參考使用手冊。
-- **介面語言。** App 與擴充功能提供繁體中文、簡體中文、英文、日文與韓文。Windows 或 Mac 連接後可同步介面語言。擴充功能在官網啟用時，官網也可同步。翻譯語言可另外設定。
+| | 狀態 |
+| --- | --- |
+| **Windows x64** | 桌面 App 與擴充功能。本機連接已在 Chrome 與 Edge 測試（[驗收報告](./reports/windows-acceptance-2026-11-06.md)）。 |
+| **macOS** | 提供 Apple Silicon 與 Intel 版本。瀏覽器連接已在 Chrome 與 Opera GX 測試。Apple Silicon 版隨附日文語音辨識用的 Haas-ja Q8_0。 |
+| **Linux x64** | 實驗性；可使用獨立 App 或純瀏覽器模式。 |
+| **iPhone** | 測試中，需從原始碼建置。原生 App（[`iphone-app/`](../iphone-app/)）與 YouTube 字幕網頁版（[`youtube-pwa/`](../youtube-pwa/)）。 |
+| **純瀏覽器字幕** | 需要 WebGPU 與網路文字翻譯。 |
+| **介面語言** | English、繁體中文、简体中文、日本語、한국어。App 與擴充功能連接後會同步介面語言；擴充功能在官網啟用時，官網也會跟著同步。翻譯語言另外設定。 |
 
-## 一起讓它更好用
+速度取決於電腦效能與當下負載。模型會在第一次使用時下載，並各自有授權條款。
 
-遇到問題或想要的新功能，歡迎[留下回饋](https://github.com/clark970417-eng/VocaLume/issues/new)。附上系統、操作情況與不含個資的截圖即可，**不要提供密碼或 API 金鑰**。
+## 隱私
 
-## 收藏專案，追蹤最新版本 ⭐
+本機模式下，聲音、字幕和草稿都在你的電腦上處理。純瀏覽器翻譯，以及你啟用的任何雲端引擎，會把要翻譯的聲音或文字送到該服務商，並適用他們的隱私條款與收費。VocaLume 不會替你發文或送出訊息。回報問題時，請不要附上密碼或 API 金鑰。詳見[隱私說明](./legal/privacy.md)。
 
-1. 打開 [VocaLume GitHub 首頁](https://github.com/clark970417-eng/VocaLume)，登入 GitHub；沒有帳號可先[免費註冊](https://github.com/signup)。**下載不需要帳號。**
-2. 在專案頁右上方按 **Star ☆**；變成 **Starred ★** 就代表收藏成功。手機版的位置可能不同。
-3. **想收到新版通知：** 在同一頁按 **Watch → Custom → 勾選 Releases → Apply**。若已顯示 Watching，可開啟該選單調整通知。
-4. 之後也能直接打開 [版本列表](https://github.com/clark970417-eng/VocaLume/releases)，確認版本、閱讀更新內容並下載。
+## 測試版能保證與不能保證的事
 
-**Star 是收藏，不會自動訂閱新版通知，也不會自動更新 App。** 新版通知由 GitHub 處理，實際接收方式依你的帳號通知設定。收到通知後，停止收音並依本頁的更新步驟安裝。
+- **辨識與翻譯可能出錯。** 重要內容請對照原文；人名、代名詞與俚語最需要留意。
+- **語音回覆**在 macOS 26 可辨識各種支援的語言；Windows 與較舊的 Mac 使用字幕辨識引擎，可能只聽得懂字幕語言。Windows 語音尚未在實機測試。
+- **自動檢查不等於人工審閱。** 品質結果只涵蓋特定語言組合與裝置，不代表所有環境。詳見[測試結果與待驗證項目](./quality/README.md)。
+- **安裝檔未簽章。** 在完成開發者簽章前，第一次安裝會出現系統警告。
+
+## 追蹤新版本
+
+- **新版通知：** 在 [GitHub 專案頁](https://github.com/clark970417-eng/VocaLume)選 **Watch → Custom → 勾選 Releases → Apply**。按 ⭐ Star 只是收藏，不會通知你，也不會自動更新 App。
+- **更新紀錄：** [CHANGELOG.md](../CHANGELOG.md) 與[版本說明](./releases/README.md)，包含如何回到舊版。
+- **更新方式：** 先停止收音，再直接安裝新版本（[詳細步驟](./user-guide.md#更新與回復舊版)）。
+
+## 回饋與參與
+
+[回報問題或提出功能建議](https://github.com/clark970417-eng/VocaLume/issues/new/choose)。請附上作業系統、VocaLume 版本、選擇的語言，以及發生了什麼事。
 
 <details>
-<summary>更多設定、測試記錄與授權</summary>
+<summary><strong>給開發者：</strong>專案結構、建置與測試</summary>
 
-[擴充功能與 API 設定](extension-guide.md) · [測試結果與待驗證項目](quality/README.md) · [4.6.6 更新](releases/4.6.6.md) · [開發說明](development.md) · [隱私](legal/privacy.md) · [第三方來源與授權](legal/third-party-notices.md)
+| 資料夾 | 內容 |
+| --- | --- |
+| [`extension/`](../extension/) | 瀏覽器擴充功能與 native messaging 連接 |
+| [`desktop-app/`](../desktop-app/) | Electron 桌面 App 與本機語音／翻譯引擎 |
+| [`website/`](../website/) | 多語產品網站與安裝頁面 |
+| [`docs/`](./) | 使用說明、版本說明、品質報告與法律聲明 |
+| [`scripts/`](../scripts/) | 打包與維護腳本 |
 
-自動檢查不代表已完成雙語人工驗收或所有電腦的實機測試。桌面部分衍生自 [LiveTranslate](https://github.com/rioX432/live-translate)，保留原作者 MIT 授權；模型另有各自授權。
+從[開發說明](./development.md)開始。Windows：[安裝與疑難排解](./windows-repair.md) · [效能報告](./reports/windows-validation-2026-11-06.md)。正式版由 [`release`](../.github/workflows/release.yml) 與 [`beta`](../.github/workflows/beta.yml) workflow 建置；[`compatibility`](../.github/workflows/compatibility.yml) 負責穩定性檢查。
 
 </details>
+
+## 授權與致謝
+
+VocaLume 原創部分依 [VocaLume Noncommercial License 1.0](../LICENSE) 免費供**非商業**使用；商用與轉售需事先取得書面同意，衍生版本須在 README 與關於介面註明 VocaLume。第三方原授權保留，舊版已授予的權利不受影響。桌面部分衍生自 [LiveTranslate](https://github.com/rioX432/live-translate)，保留其 MIT 授權；模型與其他第三方程式碼保留各自授權（[第三方來源與授權](./legal/third-party-notices.md)）。

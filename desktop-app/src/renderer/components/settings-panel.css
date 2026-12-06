@@ -43,6 +43,11 @@
   width: 100%; min-height: 40px; border: 1px solid #475569; border-radius: 7px;
   background: #1b283b; color: #e2e8f0; padding: 8px 10px; font: inherit;
 }
+.settings-live-stream { display: grid; gap: 10px; margin-bottom: 12px; }
+.settings-live-stream > p { margin: 0; }
+.settings-live-stream-tool { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: #b5c4d8; }
+.settings-live-stream-tool button { min-height: 36px; margin-left: auto; padding: 6px 14px; font: inherit; font-weight: 600; color: #d9e7f5; background: #1b283b; border: 1px solid #475569; border-radius: 7px; cursor: pointer; }
+.settings-live-stream-tool button:disabled { opacity: .5; cursor: default; }
 .file-transcript { overflow-wrap: anywhere; }
 .file-transcript textarea { resize: vertical; min-height: 64px; }
 .text-translation { display: grid; gap: 14px; }
@@ -53,10 +58,14 @@
 .text-translation .text-translation-primary { justify-self: start; color: #101827; background: #8ce4d4; border-color: #8ce4d4; font-weight: 600; }
 .text-translation button:disabled { opacity: .5; cursor: default; }
 .text-translation [role=status]:empty { display: none; }
+.voice-reply { margin-bottom: 28px; padding-bottom: 24px; border-bottom: 1px solid #334155; }
 .settings-glossary-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; }
 .settings-glossary-fields input { min-width: 0; }
+.settings-glossary-fields input:nth-child(2) { grid-column: 2 / -1; }
+.settings-glossary-fields .settings-glossary-misheard { grid-column: 1 / 3; }
 .settings-content code, .settings-content output, .settings-footer [aria-live] { overflow-wrap: anywhere; }
 @media (max-width: 500px) {
   .settings-glossary-fields { grid-template-columns: minmax(0, 1fr) auto; }
-  .settings-glossary-fields input:first-child { grid-column: 1 / -1; }
+  .settings-glossary-fields input:first-child, .settings-glossary-fields input:nth-child(2) { grid-column: 1 / -1; }
+  .settings-glossary-fields .settings-glossary-misheard { grid-column: 1; }
 }

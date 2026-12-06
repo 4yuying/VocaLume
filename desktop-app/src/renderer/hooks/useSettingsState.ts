@@ -235,6 +235,7 @@ export function useSettingsState(): SettingsState {
         targetLanguage: language.targetLanguage,
         noiseSuppressionEnabled: session.noiseSuppression.enabled,
         audioSource: session.audio.audioSource,
+        liveStreamUrl: session.audio.liveStreamUrl,
         systemLoopbackDeviceId: session.audio.systemLoopbackDeviceId,
         draftSttEnabled: language.draftSttEnabled,
         speakerDiarizationEnabled: language.speakerDiarizationEnabled,
@@ -268,15 +269,25 @@ export function useSettingsState(): SettingsState {
 
       await saveCurrentSettings()
 
-      const resolvedMode = resolveEngineMode(engine.engineMode, apiKeys, engine.gpuInfo, language.platform)
+      if (options?.captureAudio !== false && session.audio.audioSource === 'stream') {
+        // Report a wrong link before spending time on loading the models.
+        session.setStatus('Opening the livestream...')
+        const { error } = await window.api.checkLiveStream(session.audio.liveStreamUrl)
+        if (error) throw new AudioCaptureStartError(error)
+      }
+
+      const cantoneseTarget = language.targetLanguage === 'yue'
+      const resolvedMode = cantoneseTarget ? 'offline-plamo3' : resolveEngineMode(engine.engineMode, apiKeys, engine.gpuInfo, language.platform)
       const config = buildEngineConfig(resolvedMode, language.sttEngine, apiKeys, {
         // File import is a finite cascade job. Realtime cloud engines only accept
         // a live PCM stream and would otherwise return no result for the file.
-        cloudRealtimeEnabled: options?.captureAudio === false ? false : engine.cloudRealtimeEnabled,
-        geminiLiveEnabled: options?.captureAudio === false ? false : engine.geminiLiveEnabled
+        cloudRealtimeEnabled: !cantoneseTarget && options?.captureAudio !== false && engine.cloudRealtimeEnabled,
+        geminiLiveEnabled: !cantoneseTarget && options?.captureAudio !== false && engine.geminiLiveEnabled
       })
 
-      const result = await withIpcTimeout(window.api.pipelineStart({ ...config, mediaFileSession: options?.captureAudio === false }, options?.captureAudio !== false), 120_000, 'pipelineStart')
+      // The first Cantonese session may need to fetch the 1.35 GB model.
+      const startTimeout = cantoneseTarget ? 15 * 60_000 : 120_000
+      const result = await withIpcTimeout(window.api.pipelineStart({ ...config, mediaFileSession: options?.captureAudio === false }, options?.captureAudio !== false), startTimeout, 'pipelineStart')
       if (result.error) {
         session.setStatus(`Error: ${result.error}`)
         session.setIsStarting(false)
@@ -287,7 +298,12 @@ export function useSettingsState(): SettingsState {
       // #721: cloud e2e pipelines consume a continuous 100ms PCM stream; cascade
       // pipelines use the VAD-segmented rolling buffer.
       if (options?.captureAudio !== false) {
-        await session.audio.start({ captureMode: config.mode === 'e2e' ? 'realtime' : 'cascade', ...(result.prepareTranslation && { prepareTranslation: true }), ...(result.guidedCaptions && { guidedCaptions: true }), ...(config.mode === 'cascade' && isNetworkCascadeTranslator(config.translatorEngineId) && { preferPauseBoundaries: true }) })
+        await session.audio.start({
+          captureMode: config.mode === 'e2e' ? 'realtime' : 'cascade',
+          prepareTranslation: result.prepareTranslation,
+          guidedCaptions: result.guidedCaptions,
+          ...(config.mode === 'cascade' && isNetworkCascadeTranslator(config.translatorEngineId) ? { preferPauseBoundaries: true } : {})
+        })
       }
       session.setIsRunning(true)
       session.startSessionTimer()
@@ -338,7 +354,12 @@ export function useSettingsState(): SettingsState {
       pipelineStarted = true
       // #721: preserve the resumed session's capture mode
       const resumeMode = (session.crashedSession.config as { mode?: string }).mode === 'e2e' ? 'realtime' : 'cascade'
-      await session.audio.start({ captureMode: resumeMode, ...(result.prepareTranslation && { prepareTranslation: true }), ...(result.guidedCaptions && { guidedCaptions: true }), ...(resumeMode === 'cascade' && isNetworkCascadeTranslator(session.crashedSession.config.translatorEngineId) && { preferPauseBoundaries: true }) })
+      await session.audio.start({
+        captureMode: resumeMode,
+        prepareTranslation: result.prepareTranslation,
+        guidedCaptions: result.guidedCaptions,
+        ...(resumeMode === 'cascade' && isNetworkCascadeTranslator(session.crashedSession.config.translatorEngineId) ? { preferPauseBoundaries: true } : {})
+      })
       session.setIsRunning(true)
       session.setCrashedSession(null)
       session.startSessionTimer()

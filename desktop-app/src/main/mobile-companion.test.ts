@@ -1,14 +1,24 @@
 import { get } from 'node:http'
+import { networkInterfaces } from 'node:os'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  getMobileCompanionStatus, publishMobileCaption, startMobileCompanion, stopMobileCompanion
+  getMobileCompanionStatus, publishMobileCaption, setMobileCaptioning, startMobileCompanion, stopMobileCompanion
 } from './mobile-companion'
 
-function post(base: string, path: string, body: unknown, headers: Record<string, string> = {}) {
-  return fetch(new URL(path, base), {
+function fetchCompanion(url: URL | string, options?: RequestInit) {
+  // These tests repeatedly restart the same port. Keep Node 22's fetch pool
+  // from handing the next test a socket from the previous server instance.
+  const headers = new Headers(options?.headers)
+  headers.set('Connection', 'close')
+  return fetch(url, { ...options, headers })
+}
+
+function post(base: string, path: string, body: unknown, headers: Record<string, string> = {}, signal?: AbortSignal) {
+  return fetchCompanion(new URL(path, base), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
+    signal
   })
 }
 
@@ -24,6 +34,7 @@ function auth(token: string): Record<string, string> {
 
 afterEach(() => {
   stopMobileCompanion()
+  setMobileCaptioning(false)
   vi.restoreAllMocks()
 })
 
@@ -36,15 +47,15 @@ describe('mobile companion', () => {
     expect(status.pairingCode).toMatch(/^\d{8}$/)
     expect(getMobileCompanionStatus()).toEqual(status)
     expect(await startMobileCompanion(async () => '')).toEqual(status)
-    expect((await fetch(status.url)).status).toBe(200)
-    expect((await fetch(new URL('mobile.js', status.url))).headers.get('Content-Type')).toMatch(/^text\/javascript/)
+    expect((await fetchCompanion(status.url)).status).toBe(200)
+    expect((await fetchCompanion(new URL('mobile.js', status.url))).headers.get('Content-Type')).toMatch(/^text\/javascript/)
     expect((await post(status.url, 'pair', { code: 'wrong' })).status).toBe(401)
     const token = await pair(status.url, status.pairingCode)
     expect((await post(status.url, 'translate', { text: 'こんばんは', from: 'ja', to: 'zh' })).status).toBe(401)
     const response = await post(status.url, 'translate', { text: ' こんばんは ', from: 'ja', to: 'zh' }, auth(token))
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ text: '晚上好' })
-    expect(translate).toHaveBeenCalledExactlyOnceWith('こんばんは', 'ja', 'zh')
+    expect(translate).toHaveBeenCalledExactlyOnceWith('こんばんは', 'ja', 'zh', expect.any(AbortSignal))
   })
 
   it('rejects untrusted hosts and origins and confines private Serve sessions to their identity', async () => {
@@ -75,14 +86,42 @@ describe('mobile companion', () => {
     expect((await post(status.url, 'translate', body, { ...privateServe, ...auth(token) })).status).toBe(200)
   })
 
-  it('streams authenticated captions, hides extra pipeline fields, and clears after stop', async () => {
+  const wifiAddress = Object.values(networkInterfaces()).flatMap(list => list ?? [])
+    .find(({ address, family }) => family === 'IPv4' && /^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(address))?.address
+
+  it.skipIf(!wifiAddress)('answers the same Wi-Fi only when allowed, and still requires pairing', async () => {
+    const wifiUrl = `http://${wifiAddress}:17649/`
+    await startMobileCompanion(async () => '晚上好')
+    await expect(fetchCompanion(wifiUrl)).rejects.toThrow()
+    stopMobileCompanion()
+
+    const status = await startMobileCompanion(async () => '晚上好', true)
+    expect(status.wifiUrls).toContain(wifiUrl)
+    expect((await fetchCompanion(wifiUrl)).status).toBe(200)
+    const body = { text: 'こんばんは', from: 'ja', to: 'zh' }
+    expect((await post(wifiUrl, 'translate', body)).status).toBe(401)
+    const token = await pair(wifiUrl, status.pairingCode)
+    expect((await post(wifiUrl, 'translate', body, auth(token))).status).toBe(200)
+    expect((await post(status.url, 'translate', body, auth(token))).status).toBe(401)
+    for (const spoofed of ['127.0.0.1:17649', 'other.example.com']) {
+      const code = await new Promise<number | undefined>((resolve, reject) => {
+        get(wifiUrl, { headers: { Host: spoofed } }, response => {
+          response.resume()
+          resolve(response.statusCode)
+        }).on('error', reject)
+      })
+      expect(code).toBe(403)
+    }
+  })
+
+  it('streams authenticated captions, applies corrections, and clears after stop', async () => {
     const status = await startMobileCompanion(async () => 'unused')
     const token = await pair(status.url, status.pairingCode)
     const eventsUrl = new URL('events', status.url)
-    expect((await fetch(eventsUrl)).status).toBe(401)
-    expect((await fetch(new URL(`events?token=${token}`, status.url))).status).toBe(404)
+    expect((await fetchCompanion(eventsUrl)).status).toBe(401)
+    expect((await fetchCompanion(new URL(`events?token=${token}`, status.url))).status).toBe(404)
     const controller = new AbortController()
-    const response = await fetch(eventsUrl, { headers: auth(token), signal: controller.signal })
+    const response = await fetchCompanion(eventsUrl, { headers: auth(token), signal: controller.signal })
     expect(response.headers.get('Content-Type')).toMatch(/^text\/event-stream/)
     const reader = response.body!.getReader()
     const decoder = new TextDecoder()
@@ -90,24 +129,25 @@ describe('mobile companion', () => {
       return decoder.decode((await reader.read()).value)
     }
     try {
-      expect(await next()).toBe('data: null\n\n')
-      const result = { sourceText: 'ありがとう', translatedText: '謝謝', timestamp: 123 }
+      const event = (value: object) => `data: ${JSON.stringify(value)}\n\n`
+      expect(await next()).toBe(event({ live: false, captions: [] }))
+      setMobileCaptioning(true)
+      expect(await next()).toBe(event({ live: true, captions: [] }))
+      const result = { sourceText: 'ありがとう', translatedText: '謝謝', timestamp: 123, confidence: 0.9 }
       publishMobileCaption(result)
-      expect(await next()).toBe('data: {"sourceText":"ありがとう","translatedText":"謝謝"}\n\n')
-      publishMobileCaption(null)
-      expect(await next()).toBe('data: null\n\n')
+      expect(await next()).toBe(event({ live: true, captions: [{ id: 123, source: 'ありがとう', target: '謝謝' }] }))
+      publishMobileCaption({ ...result, timestamp: 99, captionRevision: 1 })
+      publishMobileCaption({ ...result, translatedText: '謝謝你', captionRevision: 1 })
+      const corrected = { id: 123, source: 'ありがとう', target: '謝謝你' }
+      expect(await next()).toBe(event({ live: true, captions: [corrected] }))
+      setMobileCaptioning(false)
+      expect(await next()).toBe(event({ live: false, captions: [] }))
+      const reconnected = await fetchCompanion(eventsUrl, { headers: auth(token), signal: controller.signal })
+      expect(decoder.decode((await reconnected.body!.getReader().read()).value)).toBe(event({ live: false, captions: [corrected] }))
       stopMobileCompanion()
       expect(getMobileCompanionStatus()).toBeNull()
       const restarted = await startMobileCompanion(async () => 'unused')
-      // A restarted companion can reuse the same port. Check it over a fresh
-      // socket so a pooled connection to the just-stopped server is never reused.
-      const restartedStatus = await new Promise<number | undefined>((resolve, reject) => {
-        get(new URL('events', restarted.url), { headers: auth(token), agent: false }, response => {
-          response.resume()
-          resolve(response.statusCode)
-        }).on('error', reject)
-      })
-      expect(restartedStatus).toBe(401)
+      expect((await fetchCompanion(new URL('events', restarted.url), { headers: auth(token) })).status).toBe(401)
     } finally {
       controller.abort()
     }
@@ -131,5 +171,29 @@ describe('mobile companion', () => {
       expect((await post(status.url, 'pair', { code: 'wrong' })).status).toBe(401)
     }
     expect((await post(status.url, 'pair', { code: status.pairingCode })).status).toBe(429)
+  })
+
+  it('cancels inference when the phone drops its request and lets the next request run', async () => {
+    const translate = vi.fn(async (text: string, _from: string, _to: string, signal: AbortSignal) => {
+      if (text !== '古い依頼') return '新的請求'
+      return new Promise<string>((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+      })
+    })
+    const status = await startMobileCompanion(translate)
+    const token = await pair(status.url, status.pairingCode)
+    const controller = new AbortController()
+    const body = { text: '古い依頼', from: 'ja', to: 'zh' }
+    const pending = post(status.url, 'translate', body, auth(token), controller.signal)
+    await vi.waitFor(() => expect(translate).toHaveBeenCalledOnce())
+    const inferenceSignal = translate.mock.calls[0][3]
+    expect(inferenceSignal).toBeDefined()
+    expect(inferenceSignal.aborted).toBe(false)
+    controller.abort()
+    await expect(pending).rejects.toHaveProperty('name', 'AbortError')
+    await vi.waitFor(() => expect(inferenceSignal.aborted).toBe(true))
+    const reply = await post(status.url, 'translate', { ...body, text: '新しい依頼' }, auth(token))
+    expect(reply.status).toBe(200)
+    expect(await reply.json()).toEqual({ text: '新的請求' })
   })
 })

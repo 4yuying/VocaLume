@@ -22,3 +22,4 @@ test-results/
 e2e/**/*.js
 scripts/*/.build/
 resources/bin/voice-tone-helper
+resources/bin/apple-stt

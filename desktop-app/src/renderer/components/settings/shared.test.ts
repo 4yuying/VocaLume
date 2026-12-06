@@ -33,6 +33,11 @@ describe('EngineMode catalog (#702)', () => {
 })
 
 describe('buildEngineConfig (#702)', () => {
+  it('keeps public cloud translation explicitly selectable without API keys', () => {
+    expect(buildEngineConfig('online-public', STT, NO_KEYS)).toEqual({
+      mode: 'cascade', sttEngineId: STT, translatorEngineId: 'google-public-translate'
+    })
+  })
   it('migrates the legacy HY-MT 1.5 choice to PLaMo', () => {
     expect(buildEngineConfig('offline-hymt15', STT, NO_KEYS)).toEqual({
       mode: 'cascade',

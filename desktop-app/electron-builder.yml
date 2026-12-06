@@ -143,7 +143,6 @@ linux:
   # Retain the existing Linux extra-resource set.
   extraResources:
     - *appleBridgeResources
-    - *bundledHaas
   files:
     - *compiledApp
     - *appManifest

@@ -62,4 +62,4 @@ Google already knew 音ゲー and ラスボス, so locking them gained nothing. 
 ## Limits
 
 - One synthetic voice and written sentences, not live streams. Google's output can change without notice.
-- The desktop mode (Haas-ja and PLaMo 3) does not use this path. It was measured separately and is faster and more accurate on the same sentences: recognition character error about 4–5 % against Whisper small's 10–11 %, translation about 55 ms against Google's 0.95 s median.
+- The desktop mode (Haas-ja and PLaMo 3) does not use this path. It was measured separately and is faster and more accurate on the same sentences: recognition character error about 4–5 % against Whisper small's 10–11 %, translation about 55 ms. Google's median changed a lot between runs on the same day: 0.95 s in this test, 0.05 s on 168 caption requests in another run and 1.6 s on 50 text lines in a third.

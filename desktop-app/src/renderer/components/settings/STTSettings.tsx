@@ -33,15 +33,13 @@ export function STTSettings({
   // Kotoba-Whisper outputs JA only — show when source is JA or auto, on Apple Silicon
   const showKotobaWhisper = macEngines?.appleSilicon && (sourceLanguage === 'ja' || sourceLanguage === 'auto')
 
-  // Windows and Linux offer Haas-ja as a choice; Apple Silicon selects it automatically.
-  const manualHaas = platform === 'win32' || platform === 'linux'
   const effectiveEngine = macEngines
     ? resolveMacSpeechEngine(sourceLanguage, sttEngine, macEngines)
-    : resolveSpeechEngine(sourceLanguage, sttEngine, manualHaas, 'whisper-local',
+    : resolveSpeechEngine(sourceLanguage, sttEngine, platform === 'win32', 'whisper-local',
       platform === 'win32' || platform === 'linux' ? 'korean-zipformer' : 'sensevoice-sherpa')
   const usesHaas = effectiveEngine.startsWith('haas-ja-')
-  const usesSenseVoice = /^(zh|yue|en|ko)(?:-|$)/i.test(sourceLanguage)
-  const automaticEngine = (usesHaas && !manualHaas) || usesSenseVoice || (macEngines?.appleSilicon && sourceLanguage === 'ja')
+  const hasLanguageDefault = /^(zh|yue|en|ko)(?:-|$)/i.test(sourceLanguage)
+  const automaticEngine = (usesHaas && platform !== 'win32') || hasLanguageDefault || (macEngines?.appleSilicon && sourceLanguage === 'ja')
 
   return (
     <Section label={t("Speech Recognition")} helpText={t("Choose a speech recognition engine. Whisper Local is recommended for most users.")}>
@@ -52,7 +50,7 @@ export function STTSettings({
         disabled={disabled || automaticEngine}
         aria-label={t("STT engine")}
       >
-        {(macEngines?.haasJa || manualHaas) && sourceLanguage === 'ja' && <>
+        {(macEngines?.haasJa || platform === 'win32') && sourceLanguage === 'ja' && <>
           <option value="haas-ja-recommended">Haas-ja Q8_0 · {t("Recommended")}</option>
           <option value="haas-ja-fast">Haas-ja Q8_0 · {t("Fastest recognition")}</option>
         </>}

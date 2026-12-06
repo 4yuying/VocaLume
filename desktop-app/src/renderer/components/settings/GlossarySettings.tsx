@@ -1,12 +1,14 @@
 import { t } from '../../ui-language'
 import React, { useEffect, useState } from 'react'
 import { Section } from './Section'
+import type { GlossaryEntry } from '../../../engines/types'
+import { parseMisheard } from '../../../engines/translator/glossary-manager'
 import { disclosureArrowStyle, disclosureToggleStyle, inputStyle } from './shared'
 
 interface GlossarySettingsProps {
   disabled: boolean
-  glossaryTerms: Array<{ source: string; target: string }>
-  onGlossaryTermsChange: (terms: Array<{ source: string; target: string }>) => void
+  glossaryTerms: GlossaryEntry[]
+  onGlossaryTermsChange: (terms: GlossaryEntry[]) => void
   orgGlossaryTerms: Array<{ source: string; target: string }>
   onOrgGlossaryTermsChange: (terms: Array<{ source: string; target: string }>) => void
 }
@@ -33,9 +35,36 @@ export function GlossarySettings({
 }: GlossarySettingsProps): React.JSX.Element {
   const [newGlossarySource, setNewGlossarySource] = useState('')
   const [newGlossaryTarget, setNewGlossaryTarget] = useState('')
+  const [newGlossaryMisheard, setNewGlossaryMisheard] = useState('')
   const [glossaryStatus, setGlossaryStatus] = useState('')
   const [showOrgGlossary, setShowOrgGlossary] = useState(orgGlossaryTerms.length > 0)
   const [conflicts, setConflicts] = useState<Array<{ source: string; personalTarget: string; orgTarget: string }>>([])
+
+  const [suggestions, setSuggestions] = useState<Awaited<ReturnType<typeof window.api.suggestMisheard>> | null>(null)
+  const [searching, setSearching] = useState(false)
+
+  const handleSuggest = async (): Promise<void> => {
+    setSearching(true)
+    try {
+      setSuggestions(await window.api.suggestMisheard())
+    } catch (err: unknown) {
+      console.warn('[glossary] Suggestion search failed:', err instanceof Error ? err.message : String(err))
+      setSuggestions([])
+    } finally {
+      setSearching(false)
+    }
+  }
+
+  const answerSuggestion = (source: string, spelling: string, accept: boolean): void => {
+    if (accept) {
+      const updated = glossaryTerms.map((term) => term.source.trim() === source
+        ? { ...term, misheard: [...new Set([...(term.misheard ?? []), spelling])] }
+        : term)
+      onGlossaryTermsChange(updated)
+      window.api.saveGlossary(updated)
+    }
+    setSuggestions((list) => list?.filter((item) => item.source !== source || item.spelling !== spelling) ?? null)
+  }
 
   useEffect(() => {
     if (orgGlossaryTerms.length > 0 && glossaryTerms.length > 0) {
@@ -148,9 +177,10 @@ export function GlossarySettings({
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap'
                   }}
-                  title={term.source}
+                  title={term.misheard?.length ? `${term.source} (${term.misheard.join(', ')})` : term.source}
                 >
                   {term.source}
+                  {!!term.misheard?.length && <span style={{ color: '#94a3b8' }}> ({term.misheard.join(', ')})</span>}
                 </span>
                 <span style={{ color: '#94a3b8', flexShrink: 0 }}>→</span>
                 <span
@@ -188,6 +218,24 @@ export function GlossarySettings({
             ))}
           </div>
         )}
+        {glossaryTerms.length > 0 && (
+          <div style={{ marginBottom: '8px' }}>
+            <button onClick={handleSuggest} disabled={disabled || searching} style={glossaryButtonStyle}>{t("Find misheard words in past captions")}</button>
+            {suggestions?.length === 0 && (
+              <div role="status" style={{ fontSize: '11px', color: '#94a3b8', marginTop: '6px' }}>{t("No similar spellings found")}</div>
+            )}
+            {suggestions?.map((item) => (
+              <div key={`${item.source}\n${item.spelling}`} style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', padding: '4px 0', borderBottom: '1px solid #1e293b', fontSize: '12px' }}>
+                <span style={{ flex: 1, minWidth: '160px', color: '#e2e8f0' }} title={item.example}>
+                  {item.spelling} → {item.source} <span style={{ color: '#94a3b8' }}>×{item.count}</span>
+                  <span style={{ display: 'block', fontSize: '11px', color: '#94a3b8' }}>{item.example}</span>
+                </span>
+                <button onClick={() => answerSuggestion(item.source, item.spelling, true)} disabled={disabled} style={glossaryButtonStyle}>{t("Add")}</button>
+                <button onClick={() => answerSuggestion(item.source, item.spelling, false)} style={glossaryButtonStyle}>{t("Ignore")}</button>
+              </div>
+            ))}
+          </div>
+        )}
         <div className="settings-glossary-fields">
           <input
             type="text"
@@ -207,14 +255,31 @@ export function GlossarySettings({
             style={{ ...inputStyle, flex: 1, fontFamily: 'inherit' }}
             disabled={disabled}
           />
+          <input
+            type="text"
+            className="settings-glossary-misheard"
+            value={newGlossaryMisheard}
+            onChange={(e) => setNewGlossaryMisheard(e.target.value)}
+            placeholder={t("Often misheard as (optional)")}
+            aria-label={t("Often misheard as (optional)")}
+            aria-describedby="glossary-misheard-help"
+            style={{ ...inputStyle, flex: 1, fontFamily: 'inherit' }}
+            disabled={disabled}
+          />
           <button
             onClick={() => {
               if (!newGlossarySource.trim() || !newGlossaryTarget.trim()) return
-              const updated = [...glossaryTerms, { source: newGlossarySource.trim(), target: newGlossaryTarget.trim() }]
+              const source = newGlossarySource.trim()
+              const misheard = parseMisheard(newGlossaryMisheard)
+              const updated = [
+                ...glossaryTerms.filter((term) => term.source !== source),
+                { source, target: newGlossaryTarget.trim(), ...(misheard.length > 0 && { misheard }) }
+              ]
               onGlossaryTermsChange(updated)
               window.api.saveGlossary(updated)
               setNewGlossarySource('')
               setNewGlossaryTarget('')
+              setNewGlossaryMisheard('')
             }}
             disabled={disabled || !newGlossarySource.trim() || !newGlossaryTarget.trim()}
             style={{
@@ -229,6 +294,9 @@ export function GlossarySettings({
               whiteSpace: 'nowrap'
             }}
           >{t("Add")} </button>
+        </div>
+        <div id="glossary-misheard-help" style={{ fontSize: '11px', color: '#94a3b8', marginTop: '6px' }}>
+          {t("For Japanese captions with Haas-ja: enter the wrong spellings you see, separated by commas. Spellings without kanji need at least 4 characters.")}
         </div>
       </Section>
 

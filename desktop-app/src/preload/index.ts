@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld('api', {
   exportFileTranscript: (contents: string) => ipcRenderer.invoke('export-file-transcript', contents),
   translateText: (text: string, sourceLanguage: string, targetLanguage: string) =>
     ipcRenderer.invoke('translate-text', text, sourceLanguage, targetLanguage) as Promise<string>,
+  voiceReply: (audio: Float32Array, sourceLanguage: string, targetLanguage: string) =>
+    ipcRenderer.invoke('voice-reply', audio, sourceLanguage, targetLanguage),
   chooseMediaFolder: () => ipcRenderer.invoke('choose-media-folder'),
   scanMediaFolder: () => ipcRenderer.invoke('scan-media-folder'),
   stopMediaFolderWatch: () => ipcRenderer.invoke('stop-media-folder-watch'),
@@ -154,6 +156,7 @@ contextBridge.exposeInMainWorld('api', {
   exportGlossary: (target: 'personal' | 'org', format: 'json' | 'csv') =>
     ipcRenderer.invoke('export-glossary', target, format),
   getMergedGlossary: () => ipcRenderer.invoke('get-merged-glossary'),
+  suggestMisheard: () => ipcRenderer.invoke('suggest-misheard'),
 
   // #238: Check if draft model is available for speculative decoding
   isDraftModelAvailable: (engine?: string) => ipcRenderer.invoke('is-draft-model-available', engine),
@@ -182,6 +185,23 @@ contextBridge.exposeInMainWorld('api', {
     const handler = (_event: Electron.IpcRendererEvent, status: { running: boolean; connected: boolean; port: number | null }): void => callback(status)
     ipcRenderer.on('ws-audio-status', handler)
     return () => ipcRenderer.off('ws-audio-status', handler)
+  },
+
+  // Captions from a livestream link
+  getLiveStreamTool: () => ipcRenderer.invoke('live-stream-tool'),
+  installLiveStreamTool: () => ipcRenderer.invoke('live-stream-tool-install'),
+  checkLiveStream: (page: string) => ipcRenderer.invoke('live-stream-check', page),
+  openLiveStream: (page: string, sampleRate: number) => ipcRenderer.invoke('live-stream-open', page, sampleRate),
+  closeLiveStream: () => ipcRenderer.send('live-stream-close'),
+  onLiveStreamAudio: (callback: (samples: Uint8Array) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, samples: Uint8Array): void => callback(samples)
+    ipcRenderer.on('live-stream-audio', handler)
+    return () => ipcRenderer.off('live-stream-audio', handler)
+  },
+  onLiveStreamEnded: (callback: (reason: string) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, reason: string): void => callback(reason)
+    ipcRenderer.on('live-stream-ended', handler)
+    return () => ipcRenderer.off('live-stream-ended', handler)
   },
 
   // System audio loopback (#501)
@@ -316,7 +336,7 @@ contextBridge.exposeInMainWorld('api', {
   updateGetStatus: () => ipcRenderer.invoke('update-get-status'),
   obsCaptionStatus: () => ipcRenderer.invoke('obs-caption-status'),
   mobileCompanionStatus: () => ipcRenderer.invoke('mobile-companion-status'),
-  setMobileCompanion: (enabled: boolean) => ipcRenderer.invoke('set-mobile-companion', enabled),
+  setMobileCompanion: (enabled: boolean, wifi: boolean) => ipcRenderer.invoke('set-mobile-companion', enabled, wifi),
   openMobileCompanion: () => ipcRenderer.invoke('open-mobile-companion'),
   configureObsCaptions: (mode: 'off' | 'translation' | 'bilingual') => ipcRenderer.invoke('configure-obs-captions', mode),
   configureObsCaptionTransport: (transport: 'file' | 'push', source: string) =>

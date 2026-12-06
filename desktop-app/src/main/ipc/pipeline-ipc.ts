@@ -1,5 +1,5 @@
 import { availableParallelism, totalmem } from 'node:os'
-import { resolveMacSpeechEngine, resolveSpeechEngine, supportsHaas, resolveWindowsJapaneseFallback } from '../../engine-selection'
+import { resolveMacSpeechEngine, resolveSpeechEngine, resolveWindowsJapaneseFallback } from '../../engine-selection'
 import { isHaasAvailable } from '../../engines/stt/HaasJaEngine'
 import { isSenseVoiceModelInstalled } from '../../engines/stt/SenseVoiceSherpaEngine'
 import type { SttEngineType } from '../../engine-selection'
@@ -122,7 +122,19 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig) {
       // #519: Apply MDM admin locks — override user-selected engine if locked
       const mdm = getMdmConfig()
       const macEngines = await getMacEngineAvailability()
-      if (mdm.lockedEngine && config.translatorEngineId) {
+      const cantoneseTarget = store.get('targetLanguage') === 'yue'
+      if (cantoneseTarget) {
+        if (mdm.lockedEngine && mdm.lockedEngine !== 'hunyuan-mt-3-cantonese') {
+          return { error: 'Your managed translation engine does not support Cantonese captions.' }
+        }
+        config = {
+          ...config,
+          mode: 'cascade',
+          e2eEngineId: undefined,
+          sttEngineId: config.sttEngineId ?? 'whisper-local',
+          translatorEngineId: 'hunyuan-mt-3-cantonese'
+        }
+      } else if (mdm.lockedEngine && config.translatorEngineId) {
         log.info(`MDM: Overriding translator engine from ${config.translatorEngineId} to ${mdm.lockedEngine}`)
         config.translatorEngineId = mdm.lockedEngine
       } else if (macEngines && !macEngines.appleTranslate && config.translatorEngineId === 'apple-translate') {
@@ -130,13 +142,14 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig) {
       }
       if (config.sttEngineId && !mdm.lockedSttEngine) {
         const appleSilicon = process.platform === 'darwin' && process.arch === 'arm64'
+        const supportsHaas = appleSilicon || (process.platform === 'win32' && process.arch === 'x64')
         config.sttEngineId = macEngines ? resolveMacSpeechEngine(store.get('sourceLanguage'), config.sttEngineId as SttEngineType, macEngines) : resolveSpeechEngine(
-          store.get('sourceLanguage'), config.sttEngineId as SttEngineType, supportsHaas(process.platform, process.arch),
+          store.get('sourceLanguage'), config.sttEngineId as SttEngineType, supportsHaas,
           appleSilicon ? 'mlx-whisper' : 'whisper-local',
           process.platform === 'win32' || process.platform === 'linux' ? 'korean-zipformer' : 'sensevoice-sherpa'
         )
         if (config.sttEngineId.startsWith('haas-ja-') && !(await isHaasAvailable())) {
-          config.sttEngineId = process.platform !== 'darwin' ? resolveWindowsJapaneseFallback({
+          config.sttEngineId = process.platform === 'win32' ? resolveWindowsJapaneseFallback({
             logicalCpus: availableParallelism(),
             totalMemoryBytes: totalmem(),
             senseVoiceInstalled: isSenseVoiceModelInstalled()
@@ -293,15 +306,15 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig) {
       ctx.pipeline!.setLanguageConfig(store.get('sourceLanguage'), store.get('targetLanguage'))
       ctx.pipeline!.setSpeechToneMode(store.get('speechToneMode'))
 
-      ctx.pipeline!.setGEREnabled(!!store.get('gerEnabled'))
+      ctx.pipeline!.setGEREnabled(!cantoneseTarget && !!store.get('gerEnabled'))
 
       // Configure SimulMT (#239)
-      ctx.pipeline!.setSimulMt(store.get('simulMtEnabled'), store.get('simulMtWaitK'))
+      ctx.pipeline!.setSimulMt(!cantoneseTarget && store.get('simulMtEnabled'), store.get('simulMtWaitK'))
 
       // Configure adaptive quality routing (#547)
       ctx.pipeline!.setAdaptiveRouting(
         {
-          enabled: store.get('adaptiveRoutingEnabled'),
+          enabled: !cantoneseTarget && store.get('adaptiveRoutingEnabled'),
           shortThreshold: store.get('adaptiveRoutingShortThreshold'),
           longThreshold: store.get('adaptiveRoutingLongThreshold')
         },
@@ -327,7 +340,7 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig) {
 
         // #575: Auto-fallback to cloud engine if local engine fails on fresh install
         const isLocalEngine = config.translatorEngineId && !['google-translate', 'google-public-translate', 'deepl-translate', 'gemini-translate', 'microsoft-translate', 'rotation-controller'].includes(config.translatorEngineId)
-        if (isLocalEngine && config.apiKey) {
+        if (!cantoneseTarget && isLocalEngine && config.apiKey) {
           log.warn(`Local engine ${config.translatorEngineId} failed, falling back to Google Translate`)
           ctx.mainWindow?.webContents.send('status-update', `Local engine failed — falling back to cloud translation`)
 

@@ -1,6 +1,7 @@
 import { GlossarySettings } from './settings/GlossarySettings'
 import { FileTranslationSettings } from './settings/FileTranslationSettings'
 import { TextTranslation } from './settings/TextTranslation'
+import { VoiceReply } from './settings/VoiceReply'
 import { useFileTranslation } from '../hooks/useFileTranslation'
 import { ObsCaptionSettings } from './settings/ObsCaptionSettings'
 import { MobileCompanionSettings } from './settings/MobileCompanionSettings'
@@ -40,6 +41,7 @@ function SettingsPanel(): React.JSX.Element {
   const s = useSettingsState()
   const [selectedTab, setSelectedTab] = useState<SettingsTab>('translate')
   const [visited, setVisited] = useState<Partial<Record<SettingsTab, boolean>>>({ translate: true })
+  const [voiceReplyPresses, setVoiceReplyPresses] = useState(0)
   const contentRef = useRef<HTMLElement>(null)
   const selectTab = (tab: SettingsTab): void => {
     setSelectedTab(tab)
@@ -68,7 +70,10 @@ function SettingsPanel(): React.JSX.Element {
   // Listen for global shortcut actions from main process (#551)
   useEffect(() => {
     const unsub = window.api.onShortcutAction?.((action: string) => {
-      if (action === 'toggle-capture-start' && !s.isRunning && !s.isStarting) {
+      if (action === 'voice-reply-toggle') {
+        selectTab('text')
+        setVoiceReplyPresses(count => count + 1)
+      } else if (action === 'toggle-capture-start' && !s.isRunning && !s.isStarting) {
         s.handleStart()
       } else if (action === 'toggle-capture-stop' && s.isRunning) {
         s.handleStop()
@@ -83,6 +88,11 @@ function SettingsPanel(): React.JSX.Element {
       unsubLang?.()
     }
   }, [s.isRunning, s.isStarting, s.handleStart, s.handleStop])
+
+  // A finished livestream ends the session with its last sentence already captioned.
+  useEffect(() => s.audio.onSourceEnded(reason => {
+    void s.handleStop().then(() => s.setStatus(reason))
+  }))
 
   // Show nothing until we know whether to show Onboarding
   if (!onboardingChecked) {
@@ -386,7 +396,7 @@ function SettingsPanel(): React.JSX.Element {
           </>}
         </section>
         <section id="settings-panel-text" role="tabpanel" aria-labelledby="settings-tab-text" tabIndex={0} hidden={selectedTab !== 'text'}>
-          {visited.text && <TextTranslation />}
+          {visited.text && <><VoiceReply shortcutPresses={voiceReplyPresses} /><TextTranslation /></>}
         </section>
       </main>
       <footer className="settings-footer" hidden={selectedTab === 'text' && !disabled}>

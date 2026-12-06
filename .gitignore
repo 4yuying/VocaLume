@@ -54,8 +54,20 @@ __pycache__/
 /icons
 /ort
 /vendor
+/reader
+/reader-background.mjs
 /desktop
 /tests
+/dom-changes.js
+/page-language.js
+/streaming.d.mts
+/ui-language-sync.mjs
+/ui-messages-*.mjs
+/website-language-content.js
+/website-language.d.mts
+/website-language.mjs
+/youtube-channel.js
+/youtube-glossary.d.mts
+/youtube-glossary.mjs
 
 /desktop-app/resources/haas-ja-arm64/
-/desktop-app/resources/haas-ja-x64/

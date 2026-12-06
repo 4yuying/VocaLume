@@ -40,6 +40,17 @@ it('returns null for absent/failed inference and does not send unrequested phras
  fetch.mockResolvedValue({ok:false,status:503})
  expect(await engine.processAudio(new Float32Array(16000),16000)).toBeNull()
 })
+it('sends the glossary in either mode and stops when it is cleared', async () => {
+ await ready()
+ const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ text: '今日は良い天気ですね。' }) })
+ vi.stubGlobal('fetch', fetch)
+ engine.setGlossary([{ source: '鹿乃まほろ', target: '鹿乃真幌', misheard: ['かのまほろ'] }])
+ await engine.processAudio(new Float32Array(16000), 16000)
+ engine.setGlossary([])
+ await engine.processAudio(new Float32Array(16000), 16000)
+ expect(fetch.mock.calls.map(call => call[1].body.getAll('keywords[]'))).toEqual([['鹿乃まほろ=かのまほろ'], []])
+ expect(fetch.mock.calls[1][1].body.has('keywords_alpha')).toBe(false)
+})
 it('keeps the WAV header and clipped PCM samples byte-for-byte equivalent', async () => {
  await ready()
  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ text: 'こんにちは。' }) })

@@ -34,7 +34,10 @@ const LITTLE_ENDIAN = endianness() === 'LE'
 /** How long a new browser connection waits for the current one to close before
  * it is treated as a second client and refused. */
 const OWNER_RELEASE_GRACE_MS = 2000
-const TRANSLATOR_IDLE_MS = 45_000
+/** How long a text model stays loaded after its last use. The browser closes an
+ * idle native port after 15 s, and on a busy Mac reloading PLaMo 3 for the next
+ * message took 5-66 s, while the loaded model answered in about 0.1 s. */
+const TRANSLATOR_IDLE_MS = 10 * 60_000
 
 /** Windows requires a named pipe; Unix systems use a protected domain socket. */
 export function companionEndpoint(directory: string, platform = process.platform, languageOnly = false): string {
@@ -152,6 +155,35 @@ export async function startExtensionCompanion(
     waiting.push(adopt)
   })
   const work = liveWork(ctx)
+  // A connection hands its loaded PLaMo 3 text model to the next one, so a message
+  // after the browser's idle disconnect does not reload it. HY-MT2 7B is too large
+  // to keep without a connection.
+  let keptText: { engine: PLaMo3Translator; timer: ReturnType<typeof setTimeout> } | undefined
+  let serverClosed = false
+  const releaseKeptText = async (): Promise<void> => {
+    const kept = keptText
+    keptText = undefined
+    if (!kept) return
+    clearTimeout(kept.timer)
+    try { await kept.engine.dispose() } catch { /* its worker is already gone */ }
+  }
+  const keepText = (engine: PLaMo3Translator): void => {
+    void releaseKeptText()
+    if (serverClosed) { void engine.dispose().catch(() => {}); return }
+    const timer = setTimeout(() => { if (keptText?.engine === engine) void releaseKeptText() }, translatorIdleMs)
+    timer.unref?.()
+    keptText = { engine, timer }
+  }
+  const adoptKeptText = (): PLaMo3Translator | undefined => {
+    const kept = keptText
+    keptText = undefined
+    if (kept) clearTimeout(kept.timer)
+    return kept?.engine
+  }
+  const unsubscribeKeptText = subscribePerformanceState(state => {
+    if (state.speculativeTranslationPaused) void releaseKeptText()
+  })
+  server.once('close', () => { serverClosed = true; unsubscribeKeptText(); void releaseKeptText() })
   function serve(socket: Socket): void {
     owned = true
     const previousTeardown = teardown
@@ -180,10 +212,24 @@ export async function startExtensionCompanion(
     const translatorFor = async (mode: LocalMode): Promise<HunyuanMT2Translator | PLaMo3Translator> => {
       if (!translator || translatorMode !== mode) {
         await translator?.dispose()
-        translator = mode === 'offline-hymt2' ? new HunyuanMT2Translator({ variant: '7B-Q4_K_M' }) : new PLaMo3Translator()
+        // Another model replaces PLaMo 3 in the shared worker, leaving a kept copy nothing to keep.
+        if (mode !== 'offline-plamo3') await releaseKeptText()
+        translator = (mode === 'offline-plamo3' ? adoptKeptText() : undefined)
+          ?? (mode === 'offline-hymt2' ? new HunyuanMT2Translator({ variant: '7B-Q4_K_M' }) : new PLaMo3Translator())
         translatorMode = mode
       }
       return translator
+    }
+    /** On disconnect a loaded PLaMo 3 waits for the next connection; any other model is unloaded,
+     * as is PLaMo 3 while captions keep another model in the shared worker. */
+    const handOverTranslator = async (): Promise<void> => {
+      const captionModel = ctx.pipeline?.active ? ctx.pipeline.currentConfig?.translatorEngineId : undefined
+      if (!(translator instanceof PLaMo3Translator) || performanceState().speculativeTranslationPaused ||
+          (captionModel !== undefined && captionModel !== 'plamo-3')) return discardTranslator()
+      clearTranslatorTimer()
+      const engine = translator
+      translator = undefined; translatorMode = undefined
+      keepText(engine)
     }
     const discardTranslator = async (): Promise<void> => {
       clearTranslatorTimer()
@@ -237,22 +283,25 @@ export async function startExtensionCompanion(
         engine.translate(text, 'zh', 'ja', { signal, previousSegments: [], glossary, writingStyle })
     }
     const writtenDraft = async (engine: TranslatorEngine, text: string,
-      style: 'general' | 'viewer' | 'polite' | undefined, signal: AbortSignal, japaneseSource: boolean, glossary: GlossaryEntry[]) =>
+      style: 'general' | 'viewer' | 'polite' | undefined, signal: AbortSignal, japaneseSource: boolean, youtubeGlossary: GlossaryEntry[] = []) =>
       japaneseSource
-        ? { text: await engine.translate(text, 'ja', 'zh', { signal, previousSegments: [], writingStyle: style, ...(glossary.length && { glossary }) }) }
-        : await translateWrittenDraft(text, draftWith(engine, text, style, glossary), signal)
+        ? { text: await engine.translate(text, 'ja', 'zh', { signal, previousSegments: [], writingStyle: style, ...(youtubeGlossary.length && { glossary: youtubeGlossary }) }) }
+        : await translateWrittenDraft(text, draftWith(engine, text, style, youtubeGlossary), signal)
     /** Answer a draft request later, on the caption model, behind any audio work
      * already queued. Scheduled as its own task: awaiting it from inside the
      * current task would deadlock the serial scheduler. */
-    const deferDraft = (id: number | undefined, text: string, mode: LocalMode, writingStyle?: 'general' | 'viewer' | 'polite', youtubeGlossary: GlossaryEntry[] = [], japaneseSource = false): void => {
+    const deferDraft = (id: number | undefined, text: string, mode: LocalMode, writingStyle?: 'general' | 'viewer' | 'polite', japaneseSource = false, youtubeGlossary: GlossaryEntry[] = []): void => {
       pending++
       beginTextRequest()
       void queue.run(false, async localPreempt => {
         try {
-          if (closed) return
-          const small = await translatorForText(mode)
-          const draft = await writtenDraft(small, text, writingStyle, localPreempt, japaneseSource, youtubeGlossary)
-          send({ id, ok: true, result: { ...draft, fallbackModel: true } })
+          await work.run('background', async globalPreempt => {
+            if (closed) return
+            const fallbackPreempt = AbortSignal.any([localPreempt, globalPreempt])
+            const small = await translatorForText(mode)
+            const draft = await writtenDraft(small, text, writingStyle, fallbackPreempt, japaneseSource, youtubeGlossary)
+            send({ id, ok: true, result: { ...draft, fallbackModel: true, ...(japaneseSource && { quality: 'fast' }) } })
+          }, work.hasDetachedFinals ? localPreempt : undefined)
         } catch (error) {
           send({ id, ok: false, error: error instanceof Error ? error.message : String(error) })
         } finally { pending--; finishTextRequest() }
@@ -343,17 +392,17 @@ export async function startExtensionCompanion(
       for (;;) {
         const newline = buffer.indexOf('\n'); if (newline < 0) break
         const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1)
-        let m: { id?: number; op?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; youtubeGlossary?: unknown; subscription?: string }
+        let m: { id?: number; op?: string; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; youtubeGlossary?: unknown }
         try { m = JSON.parse(line) } catch { send({ ok: false, error: 'Invalid request' }); continue }
         if (!m || typeof m !== 'object') { send({ ok: false, error: 'Invalid request' }); continue }
+        // Caption translations from the extension wait like audio, not like page text.
         const liveCaption = m.op === 'translate' && m.liveCaption === true
-        const audioPriority = liveCaption || ['decode', 'init', 'stop'].includes(m.op || '')
+        const audioPriority = liveCaption || ['decode', 'init', 'stop', 'browser-claim', 'release-capture'].includes(m.op || '')
         const direction = m.direction || 'ja-zh'
         const [from, to] = typeof direction === 'string' ? direction.split('-') as [Language, Language] : []
-        const japaneseQualityDraft = from === 'ja' && to === 'zh' && m.quality === 'quality'
-        const isDraft = !liveCaption && ((from === 'zh' && to === 'ja') || japaneseQualityDraft)
+        const writtenRequest = !liveCaption && ((from === 'zh' && to === 'ja') || (from === 'ja' && to === 'zh' && m.quality === 'quality'))
         const youtubeTerms = m.op === 'translate' ? cleanYoutubeGlossary(m.youtubeGlossary) : []
-        const key = m.op === 'translate' && !isDraft && typeof m.text === 'string' && m.text.length <= 3000
+        const key = m.op === 'translate' && !writtenRequest && typeof m.text === 'string' && m.text.length <= 3000
           ? JSON.stringify([m.text, from, to, store.get('translationEngine'), youtubeTerms])
           : undefined
         const existing = key === undefined ? undefined : pendingReads.get(key)
@@ -378,6 +427,7 @@ export async function startExtensionCompanion(
           ctx.pipeline?.interruptStreamingPreview?.(ending)
         }
         pending++
+        if (m.op === 'translate') beginTextRequest()
         const priority = m.op === 'translate' && !liveCaption ? 'background'
           : m.op === 'decode' && !m.final && !!m.segment ? 'preview' : 'final'
         let retried = false
@@ -387,8 +437,7 @@ export async function startExtensionCompanion(
           await previousTeardown
           let retryRead = false
           const canRetry = (signal: AbortSignal): boolean => !!read && !retried && !closed && signal.aborted
-          const operate = async (globalPreempt: AbortSignal): Promise<void> => {
-            const preempt = AbortSignal.any([localPreempt, globalPreempt])
+          const operate = async (preempt: AbortSignal): Promise<void> => {
             let deferred = false
             const alreadyOwned = ownsSession
             try {
@@ -412,7 +461,7 @@ export async function startExtensionCompanion(
               } else if (m.op === 'release-capture') {
                 if (subscription && ownerSubscription === subscription) await stopOwnedCapture()
                 if (subscription && sharedSubscription === subscription) sharedSubscription = undefined
-                if (subscription && browserCapture && browserCapture.subscription === subscription) {
+                if (subscription && browserCapture?.subscription === subscription) {
                   browserCapture.release()
                   browserCapture = undefined
                 }
@@ -519,6 +568,8 @@ export async function startExtensionCompanion(
                   mergeGlossaries(store.get('glossaryTerms') || [], store.get('orgGlossaryTerms') || []),
                   youtubeTerms
                 ) : []
+                const japaneseQualityDraft = from === 'ja' && to === 'zh' && m.quality === 'quality'
+                const isDraft = (from === 'zh' && to === 'ja') || japaneseQualityDraft
                 const captionMode = modeOf(store.get('translationEngine'))
                 const captureBusy = pipeline.running || pipeline.active
                 // Fast drafts reuse the caption model, avoiding a cold 7B load.
@@ -537,12 +588,14 @@ export async function startExtensionCompanion(
                     // being released, before this listener existed.
                     if (signal.aborted) interrupt()
                     await large.initialize()
-                    result = { ...await writtenDraft(large, m.text, writingStyle, signal, japaneseQualityDraft, youtubeGlossary), ...(japaneseQualityDraft && { quality: 'quality' }) }
+                    signal.throwIfAborted()
+                    const draft = await writtenDraft(large, m.text, writingStyle, signal, japaneseQualityDraft, youtubeGlossary)
+                    result = { ...draft, ...(japaneseQualityDraft && { quality: 'quality' }) }
                   } catch (error) {
-                    if (!signal.aborted) throw error
+                    if (!preempt.aborted) throw error
                     // The large model produced nothing before captions needed the
                     // hardware. Finish this draft on the caption model after them.
-                    deferDraft(m.id, m.text, captionMode, writingStyle, youtubeGlossary, japaneseQualityDraft)
+                    deferDraft(m.id, m.text, captionMode, writingStyle, japaneseQualityDraft, youtubeGlossary)
                     deferred = true
                   } finally {
                     signal.removeEventListener('abort', interrupt)
@@ -551,31 +604,37 @@ export async function startExtensionCompanion(
                   }
                 } else {
                   const active = await translatorForText(displacesCaptions ? captionMode : requestedMode)
-                  result = isDraft
-                    ? { ...await writtenDraft(active, m.text, writingStyle, preempt, japaneseQualityDraft, youtubeGlossary), ...(japaneseQualityDraft && { quality: captureBusy || preempt.aborted ? 'fast' : 'quality' }) }
-                    : { text: await active.translate(m.text, from, to, { signal: preempt, previousSegments: [], ...(youtubeGlossary.length && { glossary: youtubeGlossary }) }) }
+                  if (isDraft) {
+                    const draft = await writtenDraft(active, m.text, writingStyle, preempt, japaneseQualityDraft, youtubeGlossary)
+                    result = { ...draft, ...(japaneseQualityDraft && { quality: captureBusy || preempt.aborted ? 'fast' : 'quality' }) }
+                  } else result = { text: await active.translate(m.text, from, to, { signal: preempt, previousSegments: [], ...(youtubeGlossary.length && { glossary: youtubeGlossary }) }) }
                 }
               } else throw new Error('Unsupported operation')
               if (!deferred) reply({ ok: true, result: m.op === 'decode' ? { ...(result as object), performance: performanceState() } : result })
             } catch (error) {
-              if (m.op === 'init' && ownsSession) { ownsSession = false; ctx.extensionConnected = false }
+              if (m.op === 'init' && !alreadyOwned && ownsSession) { ownsSession = false; ownerSubscription = undefined; ctx.extensionConnected = false }
               retryRead = canRetry(preempt)
               if (!retryRead) reply({ ok: false, error: error instanceof Error ? error.message : String(error) })
             }
             finally {
-              if (!retryRead) pending--
-              if (m.op === 'translate') scheduleTranslatorRelease()
+              // A read that will retry keeps its slot and its text-request count.
+              if (!retryRead) {
+                pending--
+                if (m.op === 'translate') finishTextRequest()
+              }
             }
           }
           if (m.op === 'status' || m.op === 'settings' || !['translate', 'decode', 'init', 'stop', 'release-capture'].includes(m.op || '')) {
             await operate(localPreempt)
           } else {
             try {
-              await work.run(priority, operate, priority === 'background' && work.hasDetachedFinals ? localPreempt : undefined, read?.promote.signal)
+              await work.run(priority, globalPreempt => operate(AbortSignal.any([localPreempt, globalPreempt])),
+                priority === 'background' && work.hasDetachedFinals ? localPreempt : undefined, read?.promote.signal)
             } catch (error) {
               retryRead = canRetry(localPreempt)
               if (!retryRead) {
                 pending--
+                if (m.op === 'translate') finishTextRequest()
                 reply({ ok: false, error: error instanceof Error ? error.message : String(error) })
               }
             }
@@ -614,7 +673,7 @@ export async function startExtensionCompanion(
       ctx.pipeline?.off('state-change', sharedState)
       // The socket is gone, so another client may connect now; its work waits for this.
       owned = false
-      teardown = queue.idle().then(async () => { try { if (ownsSession) { await ctx.pipeline?.stop(); ctx.logger?.endSession(); ctx.logger = null }; await drainFinals(); await discardTranslator() } finally { ctx.extensionConnected = false } }).catch(() => {})
+      teardown = queue.idle().then(async () => { try { if (ownsSession) { await ctx.pipeline?.stop(); ctx.logger?.endSession(); ctx.logger = null }; await drainFinals(); await handOverTranslator() } finally { ctx.extensionConnected = false } }).catch(() => {})
       waiting.shift()?.()
     })
   }

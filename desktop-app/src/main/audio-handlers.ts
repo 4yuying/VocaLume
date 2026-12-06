@@ -87,7 +87,7 @@ function captureEvidence(value: unknown, chunk: Float32Array, checkpointOnly = f
     return undefined
   }
   return checkpointOnly && evidence?.captureStartSample !== undefined && evidence.captureEndSample !== undefined
-    ? { ...evidence, checkpointOnly: true } : evidence
+    ? { ...evidence, checkpointOnly: true, ...(window.preparationOnly === true && { preparationOnly: true as const }) } : evidence
 }
 
 /**
@@ -104,17 +104,6 @@ function toRealtimeChunk(audioData: unknown): Float32Array | null {
   return null
 }
 
-function captureCheckpoint(value: unknown, audio: Float32Array): SpeechEvidence | undefined {
-  if (!value || typeof value !== 'object') return undefined
-  const metadata = value as Record<string, unknown>
-  const evidence = speechEvidenceFor(metadata.speechSeconds, audio.length / SAMPLE_RATE, metadata)
-  if (evidence?.captureStartSample === undefined || evidence.captureEndSample === undefined) return undefined
-  return {
-    ...evidence,
-    checkpointOnly: true,
-    ...(metadata.preparationOnly === true && { preparationOnly: true as const })
-  }
-}
 
 /** Register audio processing IPC handlers */
 export function registerAudioHandlers(ctx: AppContext): void {

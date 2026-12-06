@@ -16,6 +16,7 @@ export type ShortcutAction =
   | 'copy-last-subtitle'
   | 'switch-languages'
   | 'toggle-edit-mode'
+  | 'voice-reply'
 
 /** Default shortcut accelerators (platform-aware via CommandOrControl) */
 const DEFAULT_SHORTCUTS: Record<ShortcutAction, string> = {
@@ -25,7 +26,8 @@ const DEFAULT_SHORTCUTS: Record<ShortcutAction, string> = {
   'decrease-font': 'CommandOrControl+Shift+-',
   'copy-last-subtitle': 'CommandOrControl+Shift+C',
   'switch-languages': 'CommandOrControl+Shift+L',
-  'toggle-edit-mode': 'CommandOrControl+Shift+E'
+  'toggle-edit-mode': 'CommandOrControl+Shift+E',
+  'voice-reply': 'CommandOrControl+Shift+Y'
 }
 
 /** Common language pairs for cycling */
@@ -145,6 +147,10 @@ export function registerGlobalShortcuts(ctx: AppContext): () => void {
   tryRegister('switch-languages', shortcuts['switch-languages'], () => {
     const currentSource = store.get('sourceLanguage')
     const currentTarget = store.get('targetLanguage')
+    if (currentTarget === 'yue' && (ctx.pipeline?.active || ctx.pipelineStarting)) {
+      ctx.mainWindow?.webContents.send('status-update', 'Stop Cantonese captions before switching languages.')
+      return
+    }
 
     // Find current pair index, then advance to next
     const currentIdx = LANGUAGE_PAIRS.findIndex(
@@ -179,6 +185,16 @@ export function registerGlobalShortcuts(ctx: AppContext): () => void {
     log.info(`Edit mode ${editModeEnabled ? 'enabled' : 'disabled'} via shortcut`)
   })
 
+  // Voice reply: first press starts recording your speech, second press translates and speaks it
+  tryRegister('voice-reply', shortcuts['voice-reply'], () => {
+    if (ctx.mainWindow) {
+      ctx.mainWindow.webContents.send('shortcut-action', 'voice-reply-toggle')
+      return
+    }
+    const window = ctx.openSettings?.()
+    window?.webContents.once('did-finish-load', () => ctx.mainWindow?.webContents.send('shortcut-action', 'voice-reply-toggle'))
+  })
+
   return () => {
     for (const accelerator of registered) {
       globalShortcut.unregister(accelerator)
@@ -202,6 +218,7 @@ export function getShortcutLabels(): Record<ShortcutAction, { action: string; sh
     'decrease-font': { action: 'Decrease font', shortcut: `${mod}+Shift+-` },
     'copy-last-subtitle': { action: 'Copy last subtitle', shortcut: `${mod}+Shift+C` },
     'switch-languages': { action: 'Switch languages', shortcut: `${mod}+Shift+L` },
-    'toggle-edit-mode': { action: 'Toggle edit mode', shortcut: `${mod}+Shift+E` }
+    'toggle-edit-mode': { action: 'Toggle edit mode', shortcut: `${mod}+Shift+E` },
+    'voice-reply': { action: 'Speak a translated reply', shortcut: `${mod}+Shift+Y` }
   }
 }

@@ -125,11 +125,7 @@ function repairAlignedClauses(source: string, output: string): string {
 const DRAWN_OUT = /(?<![\u3040-\u30ff])ー+(?![\u3040-\u30ff])/gu
 
 export function finishJaZhTranslation(source: string, output: string): string {
-  let result = repairAlignedClauses(source, output.trim())
-  result = result.replace(/\uFFFD+$/u, '').replace(DRAWN_OUT, '～')
-  if (/スパチャ/u.test(source)) {
-    result = result.replace(/(?:(?<=\p{Script=Han})[ \t]+)?\b(?:spa[ -]?cha|super[ -]?chat)\b(?:[ \t]+(?=\p{Script=Han}))?|スパチャ/giu, '超級留言')
-  }
+  let result = repairAlignedClauses(source, output.trim().replace(/\uFFFD+$/u, '').trimEnd()).replace(DRAWN_OUT, '～')
   // 統計 describes a specific release/report, not generic data. Only refine
   // a unique employment phrase when the source mentions no competing dataset.
   if (/雇用統計/u.test(source) && !/雇用(?:データ|資料)|就業(?:データ|資料)/u.test(source)) {
@@ -148,6 +144,10 @@ export function finishJaZhTranslation(source: string, output: string): string {
 
   if (/来てくれてありがとう/.test(source) && !/手伝|助け|協力|お世話/.test(source)) {
     result = result.replace(/謝謝([你您])(?:能)?(?:過來|來)(?:幫忙|幫助)(?:我們|我)?/g, '謝謝$1來')
+  }
+
+  if (/スパチャ/u.test(source)) {
+    result = result.replace(/(?:(?<=\p{Script=Han})[ \t]+)?\b(?:spa[ -]?cha|super[ -]?chat)\b(?:[ \t]+(?=\p{Script=Han}))?|スパチャ/giu, '超級留言')
   }
 
   if (/リスポーン地点/.test(source)) {

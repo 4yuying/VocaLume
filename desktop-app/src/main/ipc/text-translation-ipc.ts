@@ -20,18 +20,36 @@ function isLanguage(value: unknown): value is Language {
 
 type TextModel = Pick<PLaMo3Translator, 'downloadModel' | 'initialize' | 'translate' | 'dispose'>
 
+export interface TextTranslatorOptions {
+  /** Keep the owned model loaded this long after a request, so back-to-back requests skip the reload. 0 releases it at once. */
+  keepLoadedMs?: number
+}
+
 export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () => TextModel = () =>
   new PLaMo3Translator({
     kvCacheQuant: store.get('slmKvCacheQuant')
-  })) {
+  }), { keepLoadedMs = 0 }: TextTranslatorOptions = {}) {
   let translating = false
+  let ownedTranslator: TextModel | undefined
+  let ownedTranslatorReady = false
+  let idleTimer: ReturnType<typeof setTimeout> | undefined
 
-  return async (input: unknown, from: unknown, to: unknown): Promise<string> => {
+  const releaseOwned = async (): Promise<void> => {
+    clearTimeout(idleTimer)
+    const translator = ownedTranslator
+    ownedTranslator = undefined
+    ownedTranslatorReady = false
+    await translator?.dispose()
+  }
+
+  return async (input: unknown, from: unknown, to: unknown, requestSignal?: AbortSignal): Promise<string> => {
+    requestSignal?.throwIfAborted()
     if (typeof input !== 'string' || !input.trim() || input.length > MAX_INPUT_LENGTH) throw new Error('Invalid text length')
     if (!isLanguage(from) || !isLanguage(to) || from === to) throw new Error('Invalid translation languages')
     if (translating) throw new Error('A text translation is already running')
 
-    const source = input.trim()
+    // Speech recognition writes 臺 where terminology and phrases expect 台 (開臺 → 開台).
+    const source = from === 'zh' && to === 'ja' ? input.trim().replace(/臺/g, '台') : input.trim()
     const direction = `${from}-${to}`
     const customTerms = mergeGlossaries(store.get('glossaryTerms'), store.get('orgGlossaryTerms'))
     if (!customTerms.some(term => term.source && source.includes(term.source))) {
@@ -40,13 +58,14 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
     }
 
     translating = true
-    let ownedTranslator: TextModel | undefined
-    let ownedTranslatorReady = false
+    clearTimeout(idleTimer)
+    let succeeded = false
     let remainingRetries = MAX_LIVE_PREEMPTION_RETRIES
     try {
       const work = liveWork(ctx)
       const inferChunk = (chunk: string): Promise<string | null> => {
-        return work.run('background', async signal => {
+        return work.run('background', async workSignal => {
+          const signal = requestSignal ? AbortSignal.any([workSignal, requestSignal]) : workSignal
           const pipeline = ctx.pipeline
           const liveTranslator = pipeline?.active ? pipeline.getTranslatorForBackgroundText() : null
           if (pipeline?.active && !liveTranslator) {
@@ -67,15 +86,17 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
           const result = await translateWrittenDraft(chunk, (text, draftSignal) =>
             translator.translate(text, from, to, { previousSegments: [], glossary, writingStyle: 'general', signal: draftSignal ?? signal }), signal)
           return result.text
-        })
+        }, requestSignal)
       }
 
       const translateChunk = async (chunk: string): Promise<string> => {
         while (true) {
           try {
             const result = await inferChunk(chunk)
+            requestSignal?.throwIfAborted()
             if (result !== null) return result
           } catch (error) {
+            requestSignal?.throwIfAborted()
             if (!(error instanceof LiveWorkPreempted) || remainingRetries === 0) throw error
             remainingRetries--
             continue // Rejoin at background priority so the waiting caption runs first.
@@ -85,7 +106,11 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
           await ownedTranslator.downloadModel()
         }
       }
-      if (source.length <= MAX_CHUNK_LENGTH) return await translateChunk(source)
+      if (source.length <= MAX_CHUNK_LENGTH) {
+        const result = await translateChunk(source)
+        succeeded = true
+        return result
+      }
 
       const lines = []
       for (const line of source.split(/\r\n|\r|\n/)) {
@@ -93,10 +118,16 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
         for (const chunk of splitTranslationText(line, MAX_CHUNK_LENGTH)) chunks.push(await translateChunk(chunk))
         lines.push(chunks.join(to === 'ja' || to === 'zh' ? '' : ' '))
       }
+      succeeded = true
       return lines.join('\n')
     } finally {
       try {
-        await ownedTranslator?.dispose()
+        if (succeeded && keepLoadedMs > 0 && ownedTranslator) {
+          idleTimer = setTimeout(() => { if (!translating) void releaseOwned().catch(() => undefined) }, keepLoadedMs)
+          idleTimer.unref?.()
+        } else {
+          await releaseOwned()
+        }
       } finally {
         translating = false
       }
@@ -105,6 +136,7 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
 }
 
 export function registerTextTranslationIpc(ctx: AppContext): void {
-  const translate = createTextTranslator(ctx)
+  // Messages arrive in bursts; reloading PLaMo 3 for each one took seconds.
+  const translate = createTextTranslator(ctx, undefined, { keepLoadedMs: 3 * 60_000 })
   ipcMain.handle('translate-text', (_event, input: unknown, from: unknown, to: unknown) => translate(input, from, to))
 }

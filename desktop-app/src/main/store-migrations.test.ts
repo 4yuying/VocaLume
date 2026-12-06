@@ -24,7 +24,7 @@ it('preserves offline translation when a Windows profile has the Apple translato
   const fixture = mockStore('offline-apple')
   expect(migrateUnsupportedTranslator(fixture.store, 'darwin')).toBe(false)
   expect(migrateUnsupportedTranslator(fixture.store, 'win32')).toBe(true)
-  expect(fixture.getCurrent()).toBe('offline-plamo3')
+  expect(fixture.getCurrent()).toBe('offline-hymt15')
   expect(migrateUnsupportedTranslator(fixture.store, 'win32')).toBe(false)
   const keys = { apiKey: 'configured', deeplApiKey: '', geminiApiKey: '', microsoftApiKey: '', microsoftRegion: '' }
   const selected = resolveEngineMode('offline-apple', keys, null, 'win32')

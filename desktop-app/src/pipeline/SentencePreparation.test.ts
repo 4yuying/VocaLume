@@ -22,12 +22,13 @@ function fixture(from: 'ja' | 'zh' = 'ja', serial = false, engine = 'hunyuan-mt-
  })
  const translator={id:engine,translate,...(serial && {translateSimulMt:translate})}
  const translateFinal=vi.fn(async()=>from==='ja'?'今天不玩遊戲。':'今日はゲームをしません。')
+ const contextBuffer=new ContextBuffer()
  const processor=new StreamingProcessor({
-  emitter,agreement:new LocalAgreement(),contextBuffer:new ContextBuffer(),getSTTEngine:()=>({processAudio:stt}),
+  emitter,agreement:new LocalAgreement(),contextBuffer,getSTTEngine:()=>({processAudio:stt}),
   getTranslator:()=>translator,getGlossary:()=>glossary,translateFinal,getSimulMtConfig:()=>({enabled:serial,waitK:3}),
   getSourceLanguage:()=>from,resolveTargetLanguage:()=>from==='ja'?'zh':'ja',incrementProcessing(){},decrementProcessing(){},getGeneration:()=>1
  } as unknown as StreamingDeps)
- return {processor,stt,translate,translateFinal,events,finish:(s:string)=>finish(s),signal:()=>signal,
+ return {processor,stt,translate,translateFinal,events,contextBuffer,finish:(s:string)=>finish(s),signal:()=>signal,
   setSource:(s:string)=>{source=s},setGlossary:(g:GlossaryEntry[])=>{glossary=g}}
 }
 
@@ -165,6 +166,37 @@ it('prepares unpunctuated Japanese for PLaMo desktop and confirms the final text
   expect(result?.translatedText).toBe('今天不玩遊戲。')
   expect(f.stt).toHaveBeenCalledTimes(3)
   expect(f.translateFinal).not.toHaveBeenCalled()
+ } finally { f.processor.reset() }
+})
+
+it('prepares a PLaMo caption with the caption pairs the final would send and reuses it', async () => {
+ const f = fixture('ja', false, 'plamo-3')
+ const checkpoint = { ...evidence, checkpointOnly:true as const, captureStartSample:0 }
+ try {
+  f.contextBuffer.add('明日は配信します。', '明天會直播。')
+  f.setSource('今日は遊びません')
+  await f.processor.processStreaming(audio, 16000, { ...checkpoint, captureEndSample:audio.length, preparationOnly:true })
+  expect(f.translate).toHaveBeenCalledOnce()
+  expect(f.translate.mock.calls[0][3]?.previousSegments).toEqual([{ source:'明日は配信します。', translated:'明天會直播。' }])
+  f.finish('今天不玩遊戲。')
+  const result = await f.processor.finalizeStreaming(finalAudio, 16000, { ...checkpoint, captureEndSample:finalAudio.length })
+  expect(result?.translatedText).toBe('今天不玩遊戲。')
+  expect(f.translateFinal).not.toHaveBeenCalled()
+ } finally { f.processor.reset() }
+})
+
+it('does not reuse a preparation made with different caption pairs', async () => {
+ const f = fixture('ja', false, 'plamo-3')
+ const checkpoint = { ...evidence, checkpointOnly:true as const, captureStartSample:0 }
+ try {
+  f.setSource('今日は遊びません')
+  await f.processor.processStreaming(audio, 16000, { ...checkpoint, captureEndSample:audio.length, preparationOnly:true })
+  expect(f.translate).toHaveBeenCalledOnce()
+  f.contextBuffer.add('明日は配信します。', '明天會直播。')
+  f.finish('沒有上下文的譯文')
+  const result = await f.processor.finalizeStreaming(finalAudio, 16000, { ...checkpoint, captureEndSample:finalAudio.length })
+  expect(f.translateFinal).toHaveBeenCalledOnce()
+  expect(result?.translatedText).toBe('今天不玩遊戲。')
  } finally { f.processor.reset() }
 })
 
