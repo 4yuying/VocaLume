@@ -36,16 +36,16 @@ VocaLume is a desktop app and browser extension. The app listens to your compute
 
 ## Download
 
-**Latest: [VocaLume 4.6.7](https://github.com/clark970417-eng/VocaLume/releases/latest)** · public beta. Pick the file for your computer; you do not need the *Source code* archives.
+**Latest: [VocaLume 4.6.9](https://github.com/clark970417-eng/VocaLume/releases/latest)** · public beta. Pick the file for your computer; you do not need the *Source code* archives.
 
 | Your computer | Installer |
 | --- | --- |
-| Windows x64 | [VocaLume.Setup.4.6.7.exe](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume.Setup.4.6.7.exe) |
-| Mac · Apple Silicon (M1–M5) | [VocaLume-4.6.7-arm64.dmg](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume-4.6.7-arm64.dmg) |
-| Mac · Intel | [VocaLume-4.6.7.dmg](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume-4.6.7.dmg) |
-| Browser extension · Windows (Chrome / Edge) | [vocalume-extension-windows.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/vocalume-extension-windows.zip) |
-| Browser extension · universal (Chrome / Edge / Opera GX; includes Windows setup) | [vocalume-extension.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/vocalume-extension.zip) |
-| Linux x64 · experimental | [VocaLume-4.6.6.AppImage](https://github.com/clark970417-eng/VocaLume/releases/download/beta-v4.6.6/VocaLume-4.6.6.AppImage) (last Linux build) |
+| Windows x64 | [VocaLume.Setup.4.6.9.exe](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.9/VocaLume.Setup.4.6.9.exe) |
+| Mac · Apple Silicon (M1–M5) | [VocaLume-4.6.9-arm64.dmg](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.9/VocaLume-4.6.9-arm64.dmg) |
+| Mac · Intel | [VocaLume-4.6.9.dmg](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.9/VocaLume-4.6.9.dmg) |
+| Browser extension · Windows (Chrome / Edge) | [vocalume-extension-windows.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.9/vocalume-extension-windows.zip) |
+| Browser extension · universal (Chrome / Edge / Opera GX; includes Windows setup) | [vocalume-extension.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.9/vocalume-extension.zip) |
+| Linux x64 · experimental | [VocaLume-4.6.9.AppImage](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.9/VocaLume-4.6.9.AppImage) |
 
 Not sure which Mac you have? Open ** → About This Mac** and check *Chip* or *Processor*. Installers are not code-signed yet, so Windows or macOS may show a security prompt; check your download against `SHA256SUMS.txt` on the release page ([how](./docs/installation.md#verify-downloads)).
 
