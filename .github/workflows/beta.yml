@@ -269,8 +269,8 @@ jobs:
         run: |
           sha=$(gh run view "${{ inputs.replace_run_id }}" --repo "$GITHUB_REPOSITORY" --json headSha,conclusion --jq 'select(.conclusion=="success") | .headSha')
           test -n "$sha" || { echo 'The build run did not succeed.' >&2; exit 1; }
-          git merge-base --is-ancestor e06b7ae "$sha"
-          git merge-base --is-ancestor 8682afd "$sha" || git log --format=%s "$sha" | grep -q 'Backport packaged Apple Speech recognition'
+          git log --format=%s "$sha" | grep -qx 'Allow macOS to verify the capture helper on first launch'
+          git log --format=%s "$sha" | grep -qx 'Backport packaged Apple Speech recognition to 4.6.9'
           echo "BUILD_SHA=$sha" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
         with:
