@@ -139,7 +139,8 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
 
   async translate(text: string, from: Language, to: Language, context?: TranslateContext): Promise<string> {
     if (!text.trim()) return ''
-    if (from === to) return text
+    const rewriteCantonese = this.id === 'plamo-3' && from === 'zh' && to === 'zh' && context?.cantoneseToWrittenChinese
+    if (from === to && !rewriteCantonese) return text
     context?.signal?.throwIfAborted()
     this.interruption.signal.throwIfAborted()
     // こん + a name the viewer keeps (こんすい with 星街すいせい in the glossary) is a
@@ -161,7 +162,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
       : []
     const namingGlossary = plamoTerms.length ? [...personalGlossary, ...plamoTerms] : context?.glossary
     const protectedSource = protectNames(text, namingGlossary)
-    if (alreadyTargetLanguage(text, from, to) && !hasGlossary) return text
+    if (!rewriteCantonese && alreadyTargetLanguage(text, from, to) && !hasGlossary) return text
     if (protectedSource.entries.length && !/[\p{L}\p{N}]/u.test(protectedSource.body)) return protectedSource.restore(protectedSource.text)
     if (!hasGlossary) {
       const reply = contextualShortReply(text, from, to, context?.sourceContext)
@@ -200,7 +201,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     // bad native result cached, so retrying the same caption can never recover.
     const result = await this.translationRequests.run(key, async (signal, onPartial) => {
       const request = (requestContext: typeof serialContext): Promise<string> => this.pool.sendRequest(
-        { type: 'translate', text: protectedText.text, from, to, context: requestContext },
+        { type: 'translate', text: protectedText.text, from: rewriteCantonese ? 'yue' : from, to, context: requestContext },
         'translate', this.workerOptions, signal, context?.onPartial ? onPartial : undefined
       )
       const accept = (output: string): string =>

@@ -141,6 +141,8 @@ it('exports only final translations, supports bilingual output, and clears on di
     })
     await configureObsCaptions('bilingual')
     expect(profile.mode).toBe('bilingual')
+    publishObsCaption({ sourceText: ' 워싱턴 ', translatedText: '워싱턴' })
+    await vi.waitFor(async () => expect(await readFile(path, 'utf8')).toBe('워싱턴'))
     publishObsCaption({ sourceText: 'またね', translatedText: '再見' })
     await vi.waitFor(async () => expect(await readFile(path, 'utf8')).toBe('またね\n再見'))
     publishObsCaption({ sourceText: 'さようなら', translatedText: '再會' })

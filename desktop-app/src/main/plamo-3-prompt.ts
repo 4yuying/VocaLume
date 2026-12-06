@@ -291,6 +291,14 @@ const ZH_KO_POLITE_EXAMPLES: readonly Plamo3HistorySegment[] = [
   { source: '謝謝你回答我的問題。', translated: '제 질문에 답해 주셔서 감사해요.' }
 ]
 
+const YUE_ZH_WRITTEN_TERMS = [
+  { source: '琴日', target: '昨天' },
+  { source: '聽晚', target: '明天晚上' },
+  { source: '而家', target: '現在' },
+  { source: '補返', target: '補看' },
+  { source: '打機', target: '玩遊戲' }
+]
+
 /** PFML3 keeps the matched terms separate from the text to translate. */
 export async function buildPlamo3Prompt(
   text: string,
@@ -311,13 +319,17 @@ export async function buildPlamo3Prompt(
   }
   for (const { source, target } of plamoTraditionalCaptionTerms(text, from, to)) terms.set(source, target)
   // A personal term that overlaps a built-in one (방송 and 오늘 방송) wins alone.
+  const rewriteCantonese = sourceLanguage === 'yue' && targetLanguage === 'zh-hant'
+  if (rewriteCantonese) {
+    for (const term of selectApplicableGlossary(text, YUE_ZH_WRITTEN_TERMS) ?? []) terms.set(term.source, term.target)
+  }
   const personal = (selectApplicableGlossary(text, glossary) ?? []).filter(entry => entry.target?.trim())
   for (const { source, target } of plamoLiveTerms(text, from, to)) {
     if (!personal.some(entry => entry.source.includes(source) || source.includes(entry.source))) terms.set(source, target)
   }
   for (const { source, target } of personal) terms.set(source, target)
 
-  const sourceAttribute = /^[a-z]{2,3}(?:-[a-z]{2,8})?$/u.test(sourceLanguage) ? `${lang}${sourceLanguage}` : ''
+  const sourceAttribute = !rewriteCantonese && /^[a-z]{2,3}(?:-[a-z]{2,8})?$/u.test(sourceLanguage) ? `${lang}${sourceLanguage}` : ''
   const parts: LlamaTextInputValue[] = [tokens(`${tag}dataset${msg}translation`)]
   // Model card order: earlier input/output pairs, then the glossary right
   // before the current input. History text stays literal, like the input.
