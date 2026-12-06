@@ -17,7 +17,23 @@ Firefox 沒有擷取分頁聲音的 API（`tabCapture` / `offscreen`），所以
 2. 開啟 `about:debugging#/runtime/this-firefox`。
 3. 按「載入暫時附加元件…」，選資料夾裡的 `manifest.json`。
 
-暫時附加元件在關閉 Firefox 後會移除。要長期安裝，需把 ZIP 送到 addons.mozilla.org 簽署（可選「不公開上架」自行散佈）。
+暫時附加元件在關閉 Firefox 後會移除。
+
+## 正式版 Firefox 永久安裝
+
+1. 取得 Mozilla 簽署的 VocaLume `.xpi`。
+2. 在 `about:addons` 點齒輪，再選「從檔案安裝附加元件」，選取該 XPI。
+3. 重啟 Firefox，確認 VocaLume 仍列在擴充套件中，再試一次選取文字翻譯。
+
+### 維護者簽署候選包
+
+使用有權管理此附加元件 ID 的 AMO 帳號，在環境中設定 `WEB_EXT_API_KEY`（JWT issuer）與 `WEB_EXT_API_SECRET`（JWT secret）。以待驗收的原始候選 ZIP 執行：
+
+```sh
+./scripts/sign-firefox-extension.sh /path/to/vocalume-extension-firefox.zip /path/to/signed-output
+```
+
+腳本先驗證候選包，再向 Mozilla 申請 `unlisted` 簽署。AMO 核准後會回傳可自行散佈的 XPI。若 AMO 要求原始碼壓縮包，可用 `WEB_EXT_UPLOAD_SOURCE_CODE` 指向對應版本的原始碼檔。 [Mozilla 簽署與散佈說明](https://extensionworkshop.com/documentation/publish/signing-and-distribution-overview/)
 
 ## 第一次使用
 Firefox 預設不會自動授與網站權限。到 `about:addons` → VocaLume → 「權限」，開啟需要翻譯的網站權限。
