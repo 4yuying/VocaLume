@@ -440,3 +440,66 @@ test('two chat messages under one parent each keep their own translation line',a
  assert.deepEqual(lines.filter(line=>line.isConnected).map(line=>line.textContent).sort(),['中：謝謝直播','中：辛苦了'].sort());
  assert.equal(t.requests.filter(r=>r.message.type==='translate').length,2);
 });
+
+// 4.7.0 preview on Twitch: after 「下次什麼時候開台？」 the reply button never finished, while the same
+// make-draft message sent from DevTools answered. Every way the click can end must leave a visible result.
+const replyStatus=t=>t.controls.filter(c=>c.isConnected).at(-1).children[1].textContent;
+const click={preventDefault(){},stopPropagation(){}};
+const reply=async(t,setupBox)=>{t.box.value='下次什麼時候開台？';setupBox?.(t);await settle();};
+
+test('Twitch: a draft still lands when the page remounts the reply controls while it is translating',async()=>{
+ const t=setup('www.twitch.tv',null,null,false,false,{typeSource:'zh',typeTarget:'ko'});await settle();
+ await reply(t);
+ void t.controls[0].children[0].onclick(click);
+ const draft=t.requests.find(r=>r.message.type==='make-draft');
+ assert.equal(draft.message.direction,'zh-ko');
+ // Twitch re-renders its chat-input area: the extension's row is dropped and the next scan adds a new one.
+ t.controls[0].remove();t.scan();
+ assert.equal(t.controls.filter(c=>c.isConnected).length,1);
+ assert.equal(replyStatus(t),'翻譯中…','the new row shows the request still running');
+ assert.equal(t.controls.at(-1).children[0].disabled,true);
+ draft.reply({ok:true,text:{draft:'다음에는 언제 방송하나요?',mode:'本機翻譯草稿 · 請確認語氣'}});await settle();
+ assert.equal(t.box.value,'다음에는 언제 방송하나요?');
+ assert.equal(replyStatus(t),'已放入譯文，確認後自行送出');
+ assert.equal(t.controls.at(-1).children[0].disabled,false);
+});
+
+test('Twitch: a slow press that does not move is still a click and translates',async()=>{
+ const t=setup('www.twitch.tv',null,null,false,false,{typeSource:'zh',typeTarget:'ko'});await settle();
+ await reply(t);
+ const button=t.controls[0].children[0];
+ t.controls[0].getBoundingClientRect=()=>({left:100,top:200,width:100,height:30});
+ button.setPointerCapture=()=>{};t.controls[0].parentElement={};
+ const press={button:0,pointerId:1,clientX:110,clientY:210,...click};
+ // The test clock fires the 350 ms hold at once, as a busy page does between press and release.
+ button.onpointerdown(press);button.onpointermove({...press,clientX:112,clientY:211});button.onpointerup(press);
+ void button.onclick(press);
+ assert.ok(t.requests.find(r=>r.message.type==='make-draft'),'the click was not swallowed');
+});
+
+test('Twitch: a draft request that never answers ends with a visible timeout and a usable button',async()=>{
+ const t=setup('www.twitch.tv',null,null,false,false,{typeSource:'zh',typeTarget:'ko'});await settle();
+ await reply(t);
+ const button=t.controls[0].children[0];
+ void button.onclick(click);await settle();
+ assert.equal(replyStatus(t),'翻譯中…');
+ t.expire();await settle();
+ assert.equal(replyStatus(t),'翻譯逾時，請再試一次。');
+ assert.equal(button.disabled,false);
+ // A reply that arrives after the timeout does not overwrite the reply box.
+ t.requests.find(r=>r.message.type==='make-draft').reply({ok:true,text:{draft:'다음에는 언제 방송하나요?'}});await settle();
+ assert.equal(t.box.value,'下次什麼時候開台？');
+});
+
+test('Twitch: after a remount, retyping the same text still counts as a change to the pending draft',async()=>{
+ const t=setup('www.twitch.tv',null,null,false,false,{typeSource:'zh',typeTarget:'ko'});await settle();
+ await reply(t);
+ void t.controls[0].children[0].onclick(click);
+ const draft=t.requests.find(r=>r.message.type==='make-draft');
+ t.controls[0].remove();t.scan();
+ // The user clears the box and types the same sentence again while the old request runs.
+ t.edit('');t.edit('下次什麼時候開台？');
+ draft.reply({ok:true,text:{draft:'다음에는 언제 방송하나요?'}});await settle();
+ assert.equal(t.box.value,'下次什麼時候開台？');
+ assert.equal(replyStatus(t),'原文已修改，請重新翻譯');
+});
