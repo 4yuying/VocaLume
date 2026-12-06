@@ -13,7 +13,7 @@ import type { GlossaryEntry } from '../engines/types'
 export const DRAFT_ZH_JA_GLOSSARY: GlossaryEntry[] = [
   { source: '直播存檔', target: 'アーカイブ' },
   { source: '直播', target: '配信' },
-  { source: '開台', target: '配信開始' },
+  { source: '開台', target: '配信を始める' },
   { source: '停更', target: '更新停止' },
   { source: '留言', target: 'コメント' },
   { source: '訂閱', target: 'チャンネル登録' },

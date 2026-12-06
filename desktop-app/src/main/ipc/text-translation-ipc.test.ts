@@ -75,7 +75,7 @@ describe('desktop text translation', () => {
   it('offers stream terminology for speech recognized with 臺', async () => {
     await translate(null, '明天晚上開臺記得來看', 'zh', 'ja')
     expect(mocks.translate.mock.calls[0][0]).toBe('明天晚上開台記得來看')
-    expect(mocks.translate.mock.calls[0][3].glossary).toContainEqual({ source: '開台', target: '配信開始' })
+    expect(mocks.translate.mock.calls[0][3].glossary).toContainEqual({ source: '開台', target: '配信を始める' })
   })
 
   it('translates common phrases and preserves emoji without loading a model', async () => {

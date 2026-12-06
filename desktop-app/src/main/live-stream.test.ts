@@ -113,6 +113,23 @@ describe('decodeLiveStream', () => {
     expect(received).toEqual([4, 8])
   })
 
+  it('restarts a live decoder if HTTP stays open without producing audio', async () => {
+    vi.useFakeTimers()
+    const process = decoder()
+    const kill = vi.fn(() => process.emit('close'))
+    Object.assign(process, { kill })
+    const done = decodeLiveStream('/ffmpeg', stream, 48000, false, () => {}, new AbortController().signal)
+
+    await vi.advanceTimersByTimeAsync(15_000)
+    process.stdout.emit('data', Buffer.alloc(4))
+    await vi.advanceTimersByTimeAsync(19_999)
+    expect(kill).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(kill).toHaveBeenCalledWith('SIGKILL')
+    await expect(done).resolves.toBe(true)
+  })
+
   it('reports that nothing was heard', async () => {
     const process = decoder()
     const done = decodeLiveStream('/ffmpeg', stream, 48000, false, () => {}, new AbortController().signal)

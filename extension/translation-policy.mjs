@@ -153,6 +153,7 @@ export function phraseTranslation(text,direction,knownNames=[],greetingOnly=fals
  // With a matched glossary term only a こん + name hello is answered here; the
  // rest of the fixed phrases would bypass the viewer's terms.
  if(greetingOnly)return direction==='ja-zh'?greetingTranslation(text,knownNames):undefined;
+ if(direction==='en-zh'&&/^so{2,}\s+good[.!！。]*$/iu.test(text.trim()))return '太棒了！';
  if(isNonLinguisticText(text))return text;
  if(alreadyTargetLanguage(text,from,to))return text;
  const names=protectNames(text);

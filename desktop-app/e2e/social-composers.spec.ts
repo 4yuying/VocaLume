@@ -164,3 +164,50 @@ for(const platform of platforms.filter(p=>['TikTok','Bilibili'].includes(p.name)
     expect(await page.evaluate(()=> (window as any).__fixture.submitted)).toEqual([draft])
   }finally{await page.close()}
 })
+
+test('Twitch gives a waiting visible message a turn during a burst of newer messages', async () => {
+  const twitch = platforms.find(platform => platform.name === 'Twitch')!
+  const page = await fixture(twitch)
+  try {
+    await page.evaluate(() => {
+      let now = Date.now()
+      Date.now = () => now
+      const pending: Array<{ text: string; done: (reply: unknown) => void }> = []
+      const runtime = (window as any).chrome.runtime
+      const original = runtime.sendMessage
+      runtime.sendMessage = (payload: { type: string; text: string }, done: (reply: unknown) => void) => {
+        if (payload.type !== 'translate') return original(payload, done)
+        pending.push({ text: payload.text, done })
+      }
+      Object.assign(window, {
+        twitchQueue: pending,
+        addTwitchLine(text: string) {
+          const row = document.createElement('div')
+          const message = document.createElement('span')
+          message.dataset.aTarget = 'chat-line-message-body'
+          message.textContent = text
+          row.append(message)
+          document.querySelector('main')!.append(row)
+        },
+        ageTwitchQueue: () => { now += 7000 },
+        releaseTwitchLine: () => pending[0].done({ ok: true, text: '測試譯文' })
+      })
+    })
+    await page.evaluate(() => {
+      for (const line of ['今日は遊びます。', 'こんばんは皆さん。', 'これは楽しいです。']) (window as any).addTwitchLine(line)
+    })
+    await expect.poll(() => page.evaluate(() => (window as any).twitchQueue.length)).toBe(3)
+    const waiting = '明日は配信を見ます。'
+    await page.evaluate(text => (window as any).addTwitchLine(text), waiting)
+    await expect(page.locator('.jtl-social-translation')).toHaveCount(4)
+    await page.evaluate(() => {
+      ;(window as any).ageTwitchQueue()
+      ;(window as any).addTwitchLine('このゲームは面白いですね。')
+    })
+    await expect(page.locator('.jtl-social-translation')).toHaveCount(5)
+    await page.evaluate(() => (window as any).releaseTwitchLine())
+    await expect.poll(() => page.evaluate(() => (window as any).twitchQueue[3]?.text)).toBe(waiting)
+  } finally {
+    await page.close()
+  }
+})
