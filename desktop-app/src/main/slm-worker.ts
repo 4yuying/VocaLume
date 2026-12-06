@@ -1,7 +1,7 @@
 import { japaneseChineseInstruction, type WritingStyle } from './japanese-chinese-prompt'
 import { multilingualTranslationInstruction } from './multilingual-prompt'
 import { boundedTranslation, TranslationCancelledError } from './bounded-translation'
-import { buildPlamo3Prompt } from './plamo-3-prompt'
+import { buildPlamo3Prompt, normalizeWrittenCantonese } from './plamo-3-prompt'
 /**
  * UtilityProcess worker for SLM inference via node-llama-cpp.
  * Supports TranslateGemma, Hunyuan-MT, LFM2, and PLaMo models.
@@ -352,7 +352,9 @@ function buildTranslationPrompt(
 function finishTranslationResult(source: string, from: string, to: string, response: string): string {
   if (to === 'zh') {
     const output = normalizeTaiwanChinese(response)
-    return from === 'ja' ? finishJaZhTranslation(source, applyTaiwanLivestreamTerminology(source, output)) : output.trim()
+    if (from === 'ja') return finishJaZhTranslation(source, applyTaiwanLivestreamTerminology(source, output))
+    if (from === 'yue') return normalizeWrittenCantonese(output).trim()
+    return output.trim()
   }
   return from === 'zh' && to === 'ja' ? finishZhJaTranslation(source, response) : response.trim()
 }

@@ -4,6 +4,9 @@ This file records user-facing changes. Public preview builds use `beta-vX.Y.Z` t
 
 ## 4.7.0 - Unreleased
 
+- With SenseVoice and PLaMo 3, selecting Cantonese speech and Traditional Chinese output rewrites the final caption into written Traditional Chinese.
+- OBS bilingual output displays identical source and translation text once. Browser Source can recover captions through regular requests if its event stream disconnects.
+
 - Reading and reply text stays on PLaMo 3: the extension waits for a slow or busy model instead of switching to Google after a few seconds, and replies in every language pair ask it first, not only Chinese to Japanese. Google answers only while the desktop app cannot be reached or when the model's answer is unusable. Written drafts use PLaMo 3 instead of HY-MT2 7B.
 - Chat words PLaMo 3 read literally now keep their livestream meaning: stream and 방송 as 直播, 開台 as go live, and a leading 初見です as 第一次來看.
 - The text tab and the phone page keep PLaMo 3 loaded for three minutes between messages.
@@ -26,6 +29,13 @@ This file records user-facing changes. Public preview builds use `beta-vX.Y.Z` t
 - In testing, built from source: a native iPhone app (Haas-ja speech recognition and PLaMo 3 Translate on the phone, [`iphone-app/`](iphone-app/README.md)) and a YouTube captions web app ([`youtube-pwa/`](youtube-pwa/README.md)).
 - The glossary now corrects Haas-ja speech recognition. Each term can list the wrong spellings seen in Japanese captions (常聽錯成), and they are replaced with the right name before translation.
 - Fixes: voice replies in Russian, Dutch, Polish, Arabic, Thai, Vietnamese and Indonesian no longer reuse the previous reply's recognition language; Windows voice output no longer breaks on translations that contain double quotes.
+
+## 4.6.9 - 2026-12-06
+
+- Added dedicated Korean Zipformer recognition on Windows and Linux and fixed packaging PortAudio in the Linux AppImage.
+- Added SenseVoice Cantonese mode and joined spoken English initials within Cantonese captions.
+- Expanded livestream terms for Korean, English, Chinese and Japanese and fixed reply translation when Twitch redraws the chat input.
+- Added a Firefox package for website, chat and selected-text translation. See the [Firefox installation guide](docs/firefox-extension-install.md).
 
 ## 4.6.8 - 2026-12-05
 

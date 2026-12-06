@@ -291,6 +291,27 @@ const ZH_KO_POLITE_EXAMPLES: readonly Plamo3HistorySegment[] = [
   { source: '謝謝你回答我的問題。', translated: '제 질문에 답해 주셔서 감사해요.' }
 ]
 
+const YUE_ZH_WRITTEN_FORMS: Readonly<Record<string, string>> = {
+  我哋: '我們',
+  你哋: '你們',
+  佢哋: '他們',
+  今日: '今天',
+  尋日: '昨天',
+  琴日: '昨天',
+  聽日: '明天',
+  听日: '明天',
+  聽晚: '明天晚上',
+  听晚: '明天晚上',
+  而家: '現在',
+  打機: '玩遊戲',
+  打机: '玩遊戲'
+}
+
+export function normalizeWrittenCantonese(text: string): string {
+  return text.replace(/我哋|你哋|佢哋|今日|尋日|琴日|[聽听][日晚]|而家|打[機机]/gu,
+    word => YUE_ZH_WRITTEN_FORMS[word] ?? word)
+}
+
 /** PFML3 keeps the matched terms separate from the text to translate. */
 export async function buildPlamo3Prompt(
   text: string,
@@ -311,13 +332,14 @@ export async function buildPlamo3Prompt(
   }
   for (const { source, target } of plamoTraditionalCaptionTerms(text, from, to)) terms.set(source, target)
   // A personal term that overlaps a built-in one (방송 and 오늘 방송) wins alone.
+  const rewriteCantonese = sourceLanguage === 'yue' && targetLanguage === 'zh-hant'
   const personal = (selectApplicableGlossary(text, glossary) ?? []).filter(entry => entry.target?.trim())
   for (const { source, target } of plamoLiveTerms(text, from, to)) {
     if (!personal.some(entry => entry.source.includes(source) || source.includes(entry.source))) terms.set(source, target)
   }
   for (const { source, target } of personal) terms.set(source, target)
 
-  const sourceAttribute = /^[a-z]{2,3}(?:-[a-z]{2,8})?$/u.test(sourceLanguage) ? `${lang}${sourceLanguage}` : ''
+  const sourceAttribute = !rewriteCantonese && /^[a-z]{2,3}(?:-[a-z]{2,8})?$/u.test(sourceLanguage) ? `${lang}${sourceLanguage}` : ''
   const parts: LlamaTextInputValue[] = [tokens(`${tag}dataset${msg}translation`)]
   // Model card order: earlier input/output pairs, then the glossary right
   // before the current input. History text stays literal, like the input.
