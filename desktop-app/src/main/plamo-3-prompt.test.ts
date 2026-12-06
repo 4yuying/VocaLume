@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildPlamo3Prompt, nearDuplicateCaption, plamoHistory, plamoLiveTerms, plamoTraditionalCaptionTerms } from './plamo-3-prompt'
+import { buildPlamo3Prompt, nearDuplicateCaption, normalizeWrittenCantonese, plamoHistory, plamoLiveTerms, plamoTraditionalCaptionTerms } from './plamo-3-prompt'
 
 describe('PLaMo 3 caption history', () => {
   it('orders history before the glossary and the current input, as the model card does', async () => {
@@ -221,4 +221,10 @@ describe('chat lines measured in the 4.7.0 preview test', () => {
     expect(prompt).toContain('VIDEOO')
     expect(prompt).not.toContain('VIDEOOO')
   })
+})
+
+
+it('normalizes colloquial terms the Cantonese rewrite model leaves in its output', () => {
+  expect(normalizeWrittenCantonese('大家好，今日我哋睇直播，听日會同朋友打機。'))
+    .toBe('大家好，今天我們睇直播，明天會同朋友玩遊戲。')
 })

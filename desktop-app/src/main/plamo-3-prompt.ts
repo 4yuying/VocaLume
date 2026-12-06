@@ -291,13 +291,26 @@ const ZH_KO_POLITE_EXAMPLES: readonly Plamo3HistorySegment[] = [
   { source: '謝謝你回答我的問題。', translated: '제 질문에 답해 주셔서 감사해요.' }
 ]
 
-const YUE_ZH_WRITTEN_TERMS = [
-  { source: '琴日', target: '昨天' },
-  { source: '聽晚', target: '明天晚上' },
-  { source: '而家', target: '現在' },
-  { source: '補返', target: '補看' },
-  { source: '打機', target: '玩遊戲' }
-]
+const YUE_ZH_WRITTEN_FORMS: Readonly<Record<string, string>> = {
+  我哋: '我們',
+  你哋: '你們',
+  佢哋: '他們',
+  今日: '今天',
+  尋日: '昨天',
+  琴日: '昨天',
+  聽日: '明天',
+  听日: '明天',
+  聽晚: '明天晚上',
+  听晚: '明天晚上',
+  而家: '現在',
+  打機: '玩遊戲',
+  打机: '玩遊戲'
+}
+
+export function normalizeWrittenCantonese(text: string): string {
+  return text.replace(/我哋|你哋|佢哋|今日|尋日|琴日|[聽听][日晚]|而家|打[機机]/gu,
+    word => YUE_ZH_WRITTEN_FORMS[word] ?? word)
+}
 
 /** PFML3 keeps the matched terms separate from the text to translate. */
 export async function buildPlamo3Prompt(
@@ -320,9 +333,6 @@ export async function buildPlamo3Prompt(
   for (const { source, target } of plamoTraditionalCaptionTerms(text, from, to)) terms.set(source, target)
   // A personal term that overlaps a built-in one (방송 and 오늘 방송) wins alone.
   const rewriteCantonese = sourceLanguage === 'yue' && targetLanguage === 'zh-hant'
-  if (rewriteCantonese) {
-    for (const term of selectApplicableGlossary(text, YUE_ZH_WRITTEN_TERMS) ?? []) terms.set(term.source, term.target)
-  }
   const personal = (selectApplicableGlossary(text, glossary) ?? []).filter(entry => entry.target?.trim())
   for (const { source, target } of plamoLiveTerms(text, from, to)) {
     if (!personal.some(entry => entry.source.includes(source) || source.includes(entry.source))) terms.set(source, target)
