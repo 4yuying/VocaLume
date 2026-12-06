@@ -24,10 +24,14 @@ try {
   execFileSync('git', ['-C', source, 'fetch', '--quiet', '--depth=1',
     'https://github.com/Kutalia/whisper.cpp.git', revision], { stdio: 'inherit' })
   execFileSync('git', ['-C', source, 'checkout', '--quiet', '--detach', revision], { stdio: 'inherit' })
+  // The pinned Whisper project uses C++11, but current node-addon-api
+  // requires C++17 for the binding. Keep Whisper's own targets unchanged.
+  fs.appendFileSync(path.join(source, 'examples', 'addon.node', 'CMakeLists.txt'),
+    '\nset_target_properties(addon.node PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)\n')
   execFileSync(cmake, [
     'build', '--directory', source, '--out', path.join(workspace, 'build'),
     '--target', 'addon.node', '--config', 'Release', '--runtime', 'electron',
-    '--runtime-version', electronVersion, '--arch', 'x64', '--parallel', '2',
+    '--runtime-version', electronVersion, '--arch', 'x64', '--parallel', '4',
     '--CDCMAKE_OSX_DEPLOYMENT_TARGET=12.0',
     '--CDCMAKE_BUILD_WITH_INSTALL_RPATH=ON', '--CDCMAKE_INSTALL_RPATH=@loader_path',
     '--CDCMAKE_LIBRARY_OUTPUT_DIRECTORY=' + output,
