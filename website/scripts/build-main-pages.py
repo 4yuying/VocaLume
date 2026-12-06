@@ -40,7 +40,7 @@ PAGES = {
         'title': 'VocaLume — 讀懂、回覆，也聽懂。',
         'description': '用 VocaLume 看懂直播、閱讀外語訊息，也用自己的語言回覆。本機即時語音字幕與聊天室翻譯免費使用，支援 OBS 輸出與自選翻譯 API。',
         'og_description': '用 VocaLume 看懂直播、閱讀外語訊息，也用自己的語言回覆。本機即時語音字幕與聊天室翻譯免費使用，支援 OBS 輸出與自選翻譯 API。',
-        'twitter_description': '本機即時語音字幕、跨語聊天翻譯與 OBS 主播字幕輸出，免費公開測試中。',
+        'twitter_description': '本機即時語音字幕、跨語聊天翻譯與 OBS 主播字幕輸出，免費使用。',
         'og_image_alt': 'VocaLume 即時直播字幕與跨語聊天翻譯示範介面',
         'ld_description': '本機即時語音字幕、跨語聊天翻譯與 OBS 字幕輸出工具，免費供非商業使用。',
         'skip': '跳到內容',
@@ -49,7 +49,7 @@ PAGES = {
         'lang_label': '選擇語言',
         'lang_current': '繁體中文',
         'lang_auto': '自動（依 IP 地區）',
-        'eyebrow': '本機翻譯・公開測試中',
+        'eyebrow': '本機翻譯・正式版',
         'h1': '讀懂另一種語言，<br><em>接住每一句話。</em>',
         'lead': '直播裡的笑點、聊天室的日常、想親口說的謝謝。<br class="desktop">讓字幕跟上對話，也讓你的回覆跨過語言。',
         'cta_primary': '免費下載體驗',
@@ -97,7 +97,7 @@ PAGES = {
             ('04', '把翻譯字幕放進直播', '用桌面 App 把麥克風語音翻成字幕，再輸出到 OBS。主播也能用擴充功能閱讀 YouTube 或 Twitch 的外語留言。', '◉'),
         ],
         'how_h2': '第一次用，三步就好。',
-        'how_guide_url': 'https://github.com/clark970417-eng/VocaLume/blob/main/docs/user-guide.md',
+        'how_guide_url': 'https://github.com/4yuying/VocaLume/blob/main/docs/user-guide.md',
         'how_guide_label': '完整安裝說明 ↗',
         'steps': [
             ('下載並安裝', '到 GitHub 選擇適合裝置的 App，依說明安裝瀏覽器擴充功能，完成模型下載。'),
@@ -110,11 +110,11 @@ PAGES = {
             (False, '怎麼把字幕加到 OBS？', '在 VocaLume 桌面 App 選擇麥克風和翻譯語言，開啟 OBS 字幕輸出。在 OBS 新增文字來源，勾選「從檔案讀取」，並選取 App 顯示的字幕檔。要把字幕播給觀眾看，請將文字來源放進直播場景。'),
             (False, '翻譯一定會成功、準確嗎？', '不保證每次都成功或完全正確。音質、背景音樂、多人同時說話、口音、斷句、專有名詞，以及裝置效能與所選模型，都可能影響結果。過短或缺少上下文的句子也可能誤譯。若翻譯失敗，可依介面提示重試或查看字幕記錄；重要內容請對照原文確認。目前尚無足以代表所有裝置、語言與情境的成功率或準確率數據。'),
             (True, '真的可以免費使用嗎？', '本機辨識與翻譯不需要付費 API，使用自己的電腦運算。首次使用需下載模型；若改用自己提供的外部 API，費用依服務商計算。'),
-            (False, '需要很強的電腦嗎？', '處理速度取決於裝置、模型、音訊內容與負載。建議先下載公開測試版，確認在你的裝置上是否適合；本機運算也會使用電量與硬體資源。'),
+            (False, '需要很強的電腦嗎？', '處理速度取決於裝置、模型、音訊內容與負載。建議先下載使用，確認在你的裝置上是否適合；本機運算也會使用電量與硬體資源。'),
             (False, '每個網站都能使用嗎？', '網站相容性仍在持續改善。不同網站與編輯器可能有不同限制；請依安裝說明操作，有問題歡迎附上使用環境到 GitHub 回報。'),
             (False, '翻譯後會自動送出訊息嗎？', '不會。翻譯會先成為草稿，由你檢查內容，再自行送出。實際翻譯可能出現辨識或語意錯誤，重要內容請再次確認。'),
         ],
-        'closing_eyebrow': '公開測試中・持續更新',
+        'closing_eyebrow': '正式版・持續更新',
         'closing_h2': '還不是最終版本，<br>接下來，一起慢慢完善。',
         'closing_p': 'VocaLume 仍在開發中，會持續改善翻譯品質、效能與網站相容性。<br>你可以收藏專案，隨時回來查看新版本與開發進度；<br>遇到問題，或有想加入的功能，也歡迎直接留下回饋。',
         'closing_star': '收藏專案・追蹤進度 ☆',
@@ -133,7 +133,7 @@ PAGES = {
         'title': 'VocaLume — Read, reply, and understand.',
         'description': 'Watch streams, read foreign-language messages, and reply in your own language with VocaLume. Free local live captions, chat translation, and OBS output.',
         'og_description': 'Watch streams, read foreign-language messages, and reply in your own language with VocaLume. Free local live captions, chat translation, and OBS output.',
-        'twitter_description': 'Free local live captions, cross-language chat translation, and OBS caption output in public beta.',
+        'twitter_description': 'Free local live captions, cross-language chat translation, and OBS caption output.',
         'og_image_alt': 'VocaLume live stream captions and cross-language chat translation preview',
         'ld_description': 'Free local live captions, cross-language chat translation, and OBS output for desktop and browser.',
         'skip': 'Skip to content',
@@ -142,7 +142,7 @@ PAGES = {
         'lang_label': 'Choose language',
         'lang_current': 'English',
         'lang_auto': 'Automatic (IP region)',
-        'eyebrow': 'LOCAL TRANSLATION · PUBLIC BETA',
+        'eyebrow': 'LOCAL TRANSLATION · RELEASE',
         'h1': 'Another language.<br><em>A closer connection.</em>',
         'lead': 'The jokes in a stream. The little moments in chat. A thank-you you want to share.<br class="desktop">Follow the conversation, and reply in your own language.',
         'cta_primary': 'Download for free',
@@ -190,7 +190,7 @@ PAGES = {
             ('04', 'Put translated captions on stream', 'Use the desktop app to translate your microphone audio and send captions to OBS. The browser extension translates foreign-language chat on YouTube or Twitch for the streamer.', '◉'),
         ],
         'how_h2': 'Three steps to get started.',
-        'how_guide_url': 'https://github.com/clark970417-eng/VocaLume/blob/main/docs/installation.md',
+        'how_guide_url': 'https://github.com/4yuying/VocaLume/blob/main/docs/installation.md',
         'how_guide_label': 'Full installation guide ↗',
         'steps': [
             ('Download and install', 'Get the app for your device from GitHub, follow the extension setup guide, and download the models.'),
@@ -203,11 +203,11 @@ PAGES = {
             (False, 'How do I add captions to OBS?', 'Choose your microphone and translation language in the VocaLume desktop app, then enable OBS caption output. Add a text source in OBS, enable Read from file, and select the caption file shown in the app. Include that text source in your stream scene so viewers can see it.'),
             (False, 'Will translations always work and be accurate?', 'Success and accuracy are not guaranteed. Audio quality, background music, overlapping speakers, accents, sentence boundaries, names, device performance, and the selected model can affect results. Short phrases without context may be mistranslated. If a translation fails, follow the interface prompts to retry or check caption history. Verify important content against the original. We do not yet have success-rate or accuracy figures representative of all devices, languages, and situations.'),
             (True, 'Is it really free?', 'Local speech recognition and translation run on your computer without a paid API. Models download on first use. Optional external APIs are billed by their providers.'),
-            (False, 'Do I need a powerful computer?', 'Speed depends on your hardware, model, audio, and system load. Try the public beta to see how it performs on your device. Local processing uses battery and hardware resources.'),
+            (False, 'Do I need a powerful computer?', 'Speed depends on your hardware, model, audio, and system load. Try VocaLume to see how it performs on your device. Local processing uses battery and hardware resources.'),
             (False, 'Does it work on every website?', 'Website compatibility is still improving, and some sites or editors have limitations. Follow the setup guide and report issues on GitHub with your environment details.'),
             (False, 'Are translated messages sent automatically?', 'No. Translations become drafts for you to review and send. Recognition and translation can make mistakes, so double-check important messages.'),
         ],
-        'closing_eyebrow': 'PUBLIC BETA · STILL EVOLVING',
+        'closing_eyebrow': 'RELEASE · STILL EVOLVING',
         'closing_h2': 'This is a beginning.<br>More improvements are on the way.',
         'closing_p': 'VocaLume is not a final release. Translation quality, performance,<br>and website compatibility will continue to improve with future updates.<br>Follow the project’s progress, or tell us what could work better for you.',
         'closing_star': 'Bookmark the project ☆',
@@ -235,7 +235,7 @@ PAGES = {
         'lang_label': '言語を選択',
         'lang_current': '日本語',
         'lang_auto': '自動（IP の地域）',
-        'eyebrow': 'ローカル翻訳・公開ベータ',
+        'eyebrow': 'ローカル翻訳・正式版',
         'h1': '違う言葉でも、<br><em>もっと近くに。</em>',
         'lead': '配信の冗談も、チャットの何気ない一言も、伝えたい「ありがとう」も。<br class="desktop">会話を理解して、自分の言葉で返そう。',
         'cta_primary': '無料でダウンロード',
@@ -283,7 +283,7 @@ PAGES = {
             ('04', '翻訳字幕を配信に表示', 'デスクトップアプリでマイク音声を翻訳し、字幕を OBS に出力できます。拡張機能では YouTube や Twitch の外国語コメントも読めます。', '◉'),
         ],
         'how_h2': '3つのステップで始めよう。',
-        'how_guide_url': 'https://github.com/clark970417-eng/VocaLume/blob/main/docs/installation.md',
+        'how_guide_url': 'https://github.com/4yuying/VocaLume/blob/main/docs/installation.md',
         'how_guide_label': '詳しいインストールガイド ↗',
         'steps': [
             ('ダウンロードしてインストール', 'GitHubから端末に合うアプリを入手し、拡張機能の設定ガイドに沿ってモデルをダウンロードします。'),
@@ -296,11 +296,11 @@ PAGES = {
             (False, 'OBS に字幕を追加するには？', 'VocaLume のデスクトップアプリでマイクと翻訳先の言語を選び、OBS 字幕出力を有効にします。OBS でテキストソースを追加し、ファイルからの読み込みを有効にして、アプリに表示された字幕ファイルを選びます。視聴者に表示するには、そのテキストソースを配信シーンに追加してください。'),
             (False, '翻訳は必ず成功し、正確ですか？', '成功や正確さは保証されません。音質、BGM、複数人の発話、アクセント、区切り方、固有名詞、端末性能、モデルによって結果は変わります。文脈のない短い表現は誤訳されることがあります。失敗時は画面の案内に従って再試行するか、字幕履歴をご確認ください。重要な内容は原文と照合してください。全端末・全言語・全場面を代表する成功率や精度の数値は、まだありません。'),
             (True, '本当に無料ですか？', 'ローカル音声認識・翻訳は、有料APIを使わず自分のPCで処理します。初回にモデルをダウンロードします。任意の外部APIは提供元の料金がかかります。'),
-            (False, '高性能なPCが必要ですか？', '速度は端末、モデル、音声、負荷によって変わります。公開ベータでご自身の端末での動作をご確認ください。ローカル処理は電力とハードウェア資源を使用します。'),
+            (False, '高性能なPCが必要ですか？', '速度は端末、モデル、音声、負荷によって変わります。まずはご自身の端末での動作をご確認ください。ローカル処理は電力とハードウェア資源を使用します。'),
             (False, 'どのサイトでも使えますか？', '対応は改善中です。一部サイトや入力欄には制限があります。ガイドを確認し、問題があれば環境情報を添えてGitHubにご報告ください。'),
             (False, '翻訳したメッセージは自動送信されますか？', 'いいえ。翻訳は下書きになり、自分で確認・送信します。認識や翻訳は間違うことがあるため、重要なメッセージは再確認してください。'),
         ],
-        'closing_eyebrow': '公開ベータ・継続的に改善中',
+        'closing_eyebrow': '正式版・継続的に改善中',
         'closing_h2': 'まだ完成版ではありません。<br>これから、一緒に育てていきます。',
         'closing_p': 'VocaLumeは開発中です。翻訳品質や性能、<br>サイトへの対応を、今後も改善していきます。<br>開発の進み具合をチェックしたり、使ってみた感想をお寄せください。',
         'closing_star': 'プロジェクトを保存・進捗を見る ☆',
@@ -319,7 +319,7 @@ PAGES = {
         'title': 'VocaLume — 읽고, 답하고, 이해하세요.',
         'description': 'VocaLume로 실시간 방송 자막과 외국어 채팅을 이해하고 내 언어로 답장하세요. 무료 로컬 번역과 OBS 자막 출력을 지원합니다.',
         'og_description': 'VocaLume로 실시간 방송 자막과 외국어 채팅을 이해하고 내 언어로 답장하세요. 무료 로컬 번역과 OBS 자막 출력을 지원합니다.',
-        'twitter_description': '무료 로컬 실시간 방송 자막, 다국어 채팅 번역, OBS 자막 출력 도구 공개 베타.',
+        'twitter_description': '무료 로컬 실시간 방송 자막, 다국어 채팅 번역, OBS 자막 출력 도구.',
         'og_image_alt': 'VocaLume 실시간 방송 자막 및 다국어 채팅 번역 미리보기',
         'ld_description': '무료 로컬 실시간 방송 자막, 다국어 채팅 번역, OBS 자막 출력 도구.',
         'skip': '본문으로 이동',
@@ -328,7 +328,7 @@ PAGES = {
         'lang_label': '언어 선택',
         'lang_current': '한국어',
         'lang_auto': '자동(IP 지역)',
-        'eyebrow': '로컬 번역 · 공개 베타',
+        'eyebrow': '로컬 번역 · 정식 버전',
         'h1': '서로 다른 언어도,<br><em>더 가까운 대화로.</em>',
         'lead': '방송 속 농담, 채팅의 소소한 순간, 전하고 싶은 고마운 마음까지.<br class="desktop">대화를 이해하고, 내 언어로 답해 보세요.',
         'cta_primary': '무료 다운로드',
@@ -376,7 +376,7 @@ PAGES = {
             ('04', '번역 자막을 방송에 표시', '데스크톱 앱에서 마이크 음성을 번역하고 OBS로 자막을 출력하세요. 브라우저 확장 프로그램으로 YouTube 또는 Twitch의 외국어 채팅도 읽을 수 있습니다.', '◉'),
         ],
         'how_h2': '세 단계로 시작하세요.',
-        'how_guide_url': 'https://github.com/clark970417-eng/VocaLume/blob/main/docs/installation.md',
+        'how_guide_url': 'https://github.com/4yuying/VocaLume/blob/main/docs/installation.md',
         'how_guide_label': '전체 설치 안내 ↗',
         'steps': [
             ('다운로드 및 설치', 'GitHub에서 기기에 맞는 앱을 받고 확장 프로그램 설정 안내에 따라 모델을 다운로드하세요.'),
@@ -389,11 +389,11 @@ PAGES = {
             (False, 'OBS에 자막을 어떻게 추가하나요?', 'VocaLume 데스크톱 앱에서 마이크와 번역 언어를 선택한 뒤 OBS 자막 출력을 켜세요. OBS에서 텍스트 소스를 추가하고 파일에서 읽기를 켠 다음 앱에 표시된 자막 파일을 선택하세요. 시청자에게 보여 주려면 해당 소스를 방송 장면에 추가하세요.'),
             (False, '번역은 항상 성공하고 정확한가요?', '성공과 정확성을 보장하지 않습니다. 음질, 배경 음악, 겹치는 말소리, 억양, 문장 구분, 고유명사, 기기 성능, 모델이 결과에 영향을 줍니다. 문맥이 없는 짧은 표현은 오역될 수 있습니다. 실패하면 화면 안내에 따라 다시 시도하거나 자막 기록을 확인하세요. 중요한 내용은 원문과 대조하세요. 모든 기기, 언어, 상황을 대표하는 성공률이나 정확도 수치는 아직 없습니다.'),
             (True, '정말 무료인가요?', '로컬 음성 인식과 번역은 유료 API 없이 내 컴퓨터에서 실행됩니다. 처음 사용할 때 모델을 다운로드합니다. 외부 API는 선택 사항이며 제공업체의 요금이 적용됩니다.'),
-            (False, '고성능 컴퓨터가 필요한가요?', '속도는 기기, 모델, 음성, 시스템 부하에 따라 달라집니다. 공개 베타로 내 기기에서의 성능을 확인하세요. 로컬 처리는 전력과 하드웨어 자원을 사용합니다.'),
+            (False, '고성능 컴퓨터가 필요한가요?', '속도는 기기, 모델, 음성, 시스템 부하에 따라 달라집니다. 직접 내 기기에서의 성능을 확인하세요. 로컬 처리는 전력과 하드웨어 자원을 사용합니다.'),
             (False, '모든 사이트에서 쓸 수 있나요?', '사이트 호환성은 개선 중이며 일부 사이트나 입력창에는 제한이 있습니다. 안내를 확인하고 문제가 있으면 사용 환경과 함께 GitHub에 알려 주세요.'),
             (False, '번역된 메시지가 자동으로 전송되나요?', '아니요. 번역은 초안으로 표시되며 직접 확인하고 전송합니다. 인식과 번역에 오류가 있을 수 있으니 중요한 메시지는 다시 확인하세요.'),
         ],
-        'closing_eyebrow': '공개 베타 · 계속 개선 중',
+        'closing_eyebrow': '정식 버전 · 계속 개선 중',
         'closing_h2': '아직 최종 버전이 아닙니다.<br>앞으로 함께 다듬어 갑니다.',
         'closing_p': 'VocaLume은 개발 중입니다. 번역 품질과 성능,<br>사이트 호환성을 계속 개선할 예정입니다.<br>개발 소식을 확인하거나 더 나아졌으면 하는 점을 알려 주세요.',
         'closing_star': '프로젝트 저장 · 진행 상황 보기 ☆',
@@ -412,7 +412,7 @@ PAGES = {
         'title': 'VocaLume — 读懂、回复，也听懂。',
         'description': '用 VocaLume 看懂直播、阅读外语消息，也用自己的语言回复。本地实时语音字幕与聊天室翻译免费使用，支持 OBS 输出与自选翻译 API。',
         'og_description': '用 VocaLume 看懂直播、阅读外语消息，也用自己的语言回复。本地实时语音字幕与聊天室翻译免费使用，支持 OBS 输出与自选翻译 API。',
-        'twitter_description': '本地实时语音字幕、跨语聊天翻译与 OBS 主播字幕输出，免费公开测试中。',
+        'twitter_description': '本地实时语音字幕、跨语聊天翻译与 OBS 主播字幕输出，免费使用。',
         'og_image_alt': 'VocaLume 实时直播字幕与跨语聊天翻译演示界面',
         'ld_description': '本地实时语音字幕、跨语聊天翻译与 OBS 字幕输出工具，免费供非商业使用。',
         'skip': '跳到内容',
@@ -421,7 +421,7 @@ PAGES = {
         'lang_label': '选择语言',
         'lang_current': '简体中文',
         'lang_auto': '自动（按 IP 地区）',
-        'eyebrow': '本地翻译・公开测试中',
+        'eyebrow': '本地翻译・正式版',
         'h1': '读懂另一种语言，<br><em>接住每一句话。</em>',
         'lead': '直播里的笑点、聊天室的日常、想亲口说的谢谢。<br class="desktop">让字幕跟上对话，也让你的回复跨过语言。',
         'cta_primary': '免费下载体验',
@@ -469,7 +469,7 @@ PAGES = {
             ('04', '把翻译字幕放进直播', '用桌面 App 翻译麦克风语音并输出字幕到 OBS。主播也能用扩展阅读 YouTube 或 Twitch 的外语留言。', '◉'),
         ],
         'how_h2': '第一次用，三步就好。',
-        'how_guide_url': 'https://github.com/clark970417-eng/VocaLume/blob/main/docs/README.zh-CN.md',
+        'how_guide_url': 'https://github.com/4yuying/VocaLume/blob/main/docs/README.zh-CN.md',
         'how_guide_label': '完整安装说明 ↗',
         'steps': [
             ('下载并安装', '到 GitHub 选择适合设备的 App，依说明安装浏览器扩展程序，完成模型下载。'),
@@ -482,11 +482,11 @@ PAGES = {
             (False, '怎么把字幕添加到 OBS？', '在 VocaLume 桌面 App 中选择麦克风和翻译语言，开启 OBS 字幕输出。在 OBS 中添加文字来源，勾选“从文件读取”，并选择 App 显示的字幕文件。要让观众看到字幕，请把文字来源放进直播场景。'),
             (False, '翻译一定会成功、准确吗？', '不保证每次都成功或完全正确。音质、背景音乐、多人同时说话、口音、断句、专有名词，以及设备性能与所选模型，都可能影响结果。过短或缺少上下文的句子也可能误译。若翻译失败，可按界面提示重试或查看字幕记录。重要内容请对照原文确认。目前尚无足以代表所有设备、语言与情境的成功率或准确率数据。'),
             (True, '真的可以免费使用吗？', '本地识别与翻译不需要付费 API，使用自己的电脑运算。首次使用需下载模型；若改用自己提供的外部 API，费用依服务商计算。'),
-            (False, '需要很强的电脑吗？', '处理速度取决于设备、模型、音频内容与负载。建议先下载公开测试版，确认在你的设备上是否适合；本地运算也会使用电量与硬件资源。'),
+            (False, '需要很强的电脑吗？', '处理速度取决于设备、模型、音频内容与负载。建议先下载使用，确认在你的设备上是否适合；本地运算也会使用电量与硬件资源。'),
             (False, '每个网站都能使用吗？', '网站兼容性仍在持续改善。不同网站与编辑器可能有不同限制；请依安装说明操作，有问题欢迎附上使用环境到 GitHub 报告。'),
             (False, '翻译后会自动送出消息吗？', '不会。翻译会先成为草稿，由你检查内容，再自行送出。实际翻译可能出现识别或语意错误，重要内容请再次确认。'),
         ],
-        'closing_eyebrow': '公开测试中・持续更新',
+        'closing_eyebrow': '正式版・持续更新',
         'closing_h2': '还不是最终版本，<br>接下来，一起慢慢完善。',
         'closing_p': 'VocaLume 仍在开发中，会持续改善翻译质量、性能与网站兼容性。<br>你可以收藏项目，随时回来查看新版本与开发进度；<br>遇到问题，或有想加入的功能，也欢迎直接留下反馈。',
         'closing_star': '收藏项目・追踪进度 ☆',
@@ -572,7 +572,7 @@ def render_page(t: dict) -> str:
 </head>
 <body>
   <a class="skip" href="#main">{t['skip']}</a>
-  <header class="nav"><a class="brand" href="#"><img src="assets/design/vocalume.webp" alt="" width="39" height="39"><span>VocaLume</span></a><nav aria-label="{t['nav_label']}"><a href="#demo">{nav_demo}</a><a href="#how">{nav_how}</a><a href="#questions">{nav_faq}</a><a href="#updates">{nav_updates}</a></nav><div class="language-picker" data-language-menu><button class="language-trigger" id="site-language" type="button" aria-label="{t['lang_label']}" aria-haspopup="menu" aria-expanded="false" aria-controls="language-options"><svg class="language-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/><path d="M3.5 12h17M5 7.5h14M5 16.5h14"/></svg><span>{t['lang_current']}</span><svg class="language-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div class="language-options" id="language-options" role="menu" aria-label="{t['lang_label']}" hidden>{options_html}</div></div><a class="nav-github" href="https://github.com/clark970417-eng/VocaLume" target="_blank" rel="noreferrer">GitHub ↗</a></header>
+  <header class="nav"><a class="brand" href="#"><img src="assets/design/vocalume.webp" alt="" width="39" height="39"><span>VocaLume</span></a><nav aria-label="{t['nav_label']}"><a href="#demo">{nav_demo}</a><a href="#how">{nav_how}</a><a href="#questions">{nav_faq}</a><a href="#updates">{nav_updates}</a></nav><div class="language-picker" data-language-menu><button class="language-trigger" id="site-language" type="button" aria-label="{t['lang_label']}" aria-haspopup="menu" aria-expanded="false" aria-controls="language-options"><svg class="language-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/><path d="M3.5 12h17M5 7.5h14M5 16.5h14"/></svg><span>{t['lang_current']}</span><svg class="language-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div class="language-options" id="language-options" role="menu" aria-label="{t['lang_label']}" hidden>{options_html}</div></div><a class="nav-github" href="https://github.com/4yuying/VocaLume" target="_blank" rel="noreferrer">GitHub ↗</a></header>
   <main id="main">
     <section class="hero wrap" id="hero-section">
       <div class="hero-copy"><p class="eyebrow"><span></span> {t['eyebrow']}</p><h1>{t['h1']}</h1><p class="lead">{t['lead']}</p><div class="actions"><a class="button primary" href="{RELEASE_URL}" target="_blank" rel="noreferrer">{t['cta_primary']} <span aria-hidden="true">↓</span></a><a class="button secondary" href="/mobile/">{t['cta_mobile']} <span aria-hidden="true">↗</span></a></div><p class="mobile-install-hint">{t['mobile_hint']}</p></div>
@@ -588,9 +588,9 @@ def render_page(t: dict) -> str:
     <section class="capabilities wrap" id="features-section"><div class="feature-intro"><h2>{t['features_h2']}</h2><p>{t['features_p']}</p></div><div class="feature-list">{features_html}</div></section>
     <section class="how-section" id="how"><div class="wrap"><div class="section-heading"><div><h2>{t['how_h2']}</h2></div><a class="text-link" href="{t['how_guide_url']}" target="_blank" rel="noreferrer">{t['how_guide_label']}</a></div><ol class="steps">{steps_html}</ol><p class="install-note">{t['install_note']}</p></div></section>
     <section class="faq wrap" id="questions"><div><h2>{t['faq_h2']}</h2></div><div class="faq-list">{faqs_html}</div></section>
-    <section class="closing wrap" id="updates"><span class="closing-spark" aria-hidden="true">✧</span><p class="eyebrow">{t['closing_eyebrow']}</p><h2>{t['closing_h2']}</h2><p>{t['closing_p']}</p><div class="actions"><a class="button secondary" href="https://github.com/clark970417-eng/VocaLume" target="_blank" rel="noreferrer">{t['closing_star']}</a><a class="button primary" href="https://github.com/clark970417-eng/VocaLume/issues/new" target="_blank" rel="noreferrer">{t['closing_feedback']}</a></div><p class="update-note">{t['update_note']}</p></section>
+    <section class="closing wrap" id="updates"><span class="closing-spark" aria-hidden="true">✧</span><p class="eyebrow">{t['closing_eyebrow']}</p><h2>{t['closing_h2']}</h2><p>{t['closing_p']}</p><div class="actions"><a class="button secondary" href="https://github.com/4yuying/VocaLume" target="_blank" rel="noreferrer">{t['closing_star']}</a><a class="button primary" href="https://github.com/4yuying/VocaLume/issues/new" target="_blank" rel="noreferrer">{t['closing_feedback']}</a></div><p class="update-note">{t['update_note']}</p></section>
   </main>
-  <footer class="footer wrap"><a class="brand" href="#"><img src="assets/design/vocalume.webp" alt="" width="29" height="29"><span>VocaLume</span></a><p>{t['footer_tagline']}</p><a href="https://github.com/clark970417-eng/VocaLume/issues" target="_blank" rel="noreferrer">{t['footer_issues']}</a><a href="https://github.com/clark970417-eng/VocaLume/blob/main/docs/legal/privacy.md" target="_blank" rel="noreferrer">{t['footer_privacy']}</a></footer>
+  <footer class="footer wrap"><a class="brand" href="#"><img src="assets/design/vocalume.webp" alt="" width="29" height="29"><span>VocaLume</span></a><p>{t['footer_tagline']}</p><a href="https://github.com/4yuying/VocaLume/issues" target="_blank" rel="noreferrer">{t['footer_issues']}</a><a href="https://github.com/4yuying/VocaLume/blob/main/docs/legal/privacy.md" target="_blank" rel="noreferrer">{t['footer_privacy']}</a></footer>
   <aside class="license-note wrap">© 2026 Clark · VocaLume · <a href="/license.txt">{t['license_link']}</a><p>{t['license_text']}</p></aside>
   <script type="module" src="app.js?v={ASSET_VERSION}"></script>
   <script src="language.js?v={ASSET_VERSION}"></script>
