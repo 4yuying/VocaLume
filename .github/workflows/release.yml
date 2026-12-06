@@ -128,9 +128,13 @@ jobs:
           if (-not $env:CSC_LINK) { throw 'Missing required signing secret: WINDOWS_CERTIFICATE_PFX' }
           if (-not $env:CSC_KEY_PASSWORD) { throw 'Missing required signing secret: WINDOWS_CERTIFICATE_PASSWORD' }
       - run: npm run build
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y patchelf
       - name: Build installer and publish update metadata
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CXXFLAGS: ${{ runner.os == 'Linux' && '-include string' || '' }}
           CSC_LINK: ${{ runner.os == 'Windows' && secrets.WINDOWS_CERTIFICATE_PFX || '' }}
           CSC_KEY_PASSWORD: ${{ runner.os == 'Windows' && secrets.WINDOWS_CERTIFICATE_PASSWORD || '' }}
         run: npx electron-builder ${{ matrix.target }} --publish always

@@ -186,6 +186,10 @@ export function registerSettingsIpc(ctx: AppContext): void {
     validated.hideOnHover ??= store.get('subtitleSettings').hideOnHover ?? false
     validated.captionMode ??= store.get('subtitleSettings').captionMode ?? 'realtime'
     const previous = store.get('subtitleSettings')
+    // Older settings windows send only the original fields; keep the newer ones.
+    for (const key of ['backgroundColor', 'captionOpacity', 'showOutline', 'outlineColor', 'outlineWidth'] as const) {
+      if (validated[key] === undefined && previous?.[key] !== undefined) (validated as unknown as Record<string, unknown>)[key] = previous[key]
+    }
     store.set('subtitleSettings', validated)
     ctx.subtitleWindow?.webContents.send('subtitle-settings-changed', validated)
     if (validated.position !== previous?.position) resetSubtitlePosition(ctx)

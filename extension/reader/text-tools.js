@@ -392,8 +392,21 @@
     }
   }
 
+  /** How long a page waits for its first translation before the pill says the engine is slow. */
+  const SLOW_ENGINE_MS = 5000;
+  /** The page pill's status line: a message key and its values. */
+  function pageStatus({total = 0, done = 0, pending = 0, failed = 0, skipped = 0, scanned = true, startedAt = 0, error = ''} = {}, now = 0) {
+    const values = {done, total};
+    if (!scanned) return {key: '已收到，正在找要翻譯的文字…', values};
+    if (!total) return {key: '這頁沒有找到要翻譯的文字。', values};
+    if (pending) return {key: !done && now - startedAt >= SLOW_ENGINE_MS ? '翻譯中 {done}/{total}，等待翻譯引擎回應…' : '翻譯中 {done}/{total}', values};
+    if (failed && error) return {key: '已翻譯 {done} 段（失敗原因：{error}）', values: {...values, error: String(error).replace(/\s+/gu, ' ').trim().slice(0, 80)}};
+    if (done && skipped === done && !failed) return {key: '這頁已經是閱讀語言，沒有要翻譯的文字。', values};
+    return {key: '已翻譯 {done} 段', values};
+  }
+
   root.VocaLumeReaderText = Object.freeze({
     SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText,
-    matchingTerms, requestTranslation, parseTagged, stripTags, parseGlossary, formatGlossary, quadBox, groupOcrRegions, groupPdfItems, findBubble
+    matchingTerms, requestTranslation, pageStatus, SLOW_ENGINE_MS, parseTagged, stripTags, parseGlossary, formatGlossary, quadBox, groupOcrRegions, groupPdfItems, findBubble
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

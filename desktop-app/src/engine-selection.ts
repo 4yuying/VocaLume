@@ -1,5 +1,5 @@
 export type EngineMode = 'auto' | 'rotation' | 'online' | 'online-public' | 'online-deepl' | 'online-gemini' | 'online-microsoft' | 'offline-hymt15' | 'offline-hymt2' | 'offline-hunyuan-mt' | 'offline-apple' | 'offline-plamo3'
-export type SttEngineType = 'haas-ja-recommended' | 'haas-ja-fast' | 'whisper-local' | 'mlx-whisper' | 'kotoba-whisper' | 'qwen3-asr' | 'sensevoice-sherpa' | 'apple-speech-transcriber'
+export type SttEngineType = 'haas-ja-recommended' | 'haas-ja-fast' | 'whisper-local' | 'mlx-whisper' | 'kotoba-whisper' | 'qwen3-asr' | 'sensevoice-sherpa' | 'korean-zipformer' | 'apple-speech-transcriber'
 
 export interface MacEngineAvailability {
   appleSilicon: boolean
@@ -14,7 +14,7 @@ export function normalizeMacSttEngine(engine: SttEngineType, available: MacEngin
   if ((!available.appleSilicon && (engine === 'mlx-whisper' || engine === 'kotoba-whisper')) ||
       (!available.haasJa && (engine === 'haas-ja-recommended' || engine === 'haas-ja-fast')) ||
       (!available.qwenAsr && engine === 'qwen3-asr') ||
-      (!available.appleSpeech && engine === 'apple-speech-transcriber')) {
+      (!available.appleSpeech && engine === 'apple-speech-transcriber') || engine === 'korean-zipformer') {
     return available.appleSilicon ? 'mlx-whisper' : 'whisper-local'
   }
   return engine
@@ -25,15 +25,18 @@ export function resolveSpeechEngine(
   language: string,
   selected: SttEngineType,
   supportsHaas: boolean,
-  fallback: SttEngineType = 'whisper-local'
+  fallback: SttEngineType = 'whisper-local',
+  koreanDefault: SttEngineType = 'sensevoice-sherpa'
 ): SttEngineType {
   const usesHaas = selected === 'haas-ja-recommended' || selected === 'haas-ja-fast'
   if (language === 'ja' && selected === 'sensevoice-sherpa') return selected
   if (language === 'ja' && supportsHaas) {
     return usesHaas ? selected : 'haas-ja-fast'
   }
-  if (/^(zh|yue|en|ko)(?:-|$)/i.test(language)) return 'sensevoice-sherpa'
+  if (/^ko(?:-|$)/i.test(language)) return koreanDefault
+  if (/^(zh|yue|en)(?:-|$)/i.test(language)) return 'sensevoice-sherpa'
   if (usesHaas || (selected === 'sensevoice-sherpa' && language !== 'auto' && language !== 'ja') ||
+      (selected === 'korean-zipformer' && !/^ko(?:-|$)/i.test(language)) ||
       (selected === 'kotoba-whisper' && language !== 'ja' && language !== 'auto')) return fallback
   return selected
 }
@@ -53,6 +56,9 @@ export function resolveWindowsJapaneseFallback(resources: {
 export function resolveMacSpeechEngine(
   language: string, selected: SttEngineType, available: MacEngineAvailability
 ): SttEngineType {
+  if (available.appleSilicon && available.appleSpeech && /^ko(?:-|$)/i.test(language)) {
+    return 'apple-speech-transcriber'
+  }
   if (language === 'ja' && available.appleSilicon && !available.haasJa) return 'kotoba-whisper'
   const fallback = available.appleSilicon ? 'mlx-whisper' : 'whisper-local'
   return resolveSpeechEngine(language, normalizeMacSttEngine(selected, available), available.appleSilicon, fallback)

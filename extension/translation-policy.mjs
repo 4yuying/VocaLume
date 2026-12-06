@@ -145,13 +145,19 @@ const ownOshi=source=>{const own=OWN_OSHI.exec(source)?.[0];return own?[{source:
 export function captionTerminology(text,direction,glossary=[]){
  return chatTerminology(text,direction,glossary).filter(entry=>entry.source!=='配信');
 }
-export function phraseTranslation(text,direction){
+/** `names` are the viewer's glossary sources: a こん + name hello is recognised
+ * only for a name already known (see streamer-vocabulary.js). `greetingOnly`
+ * is set when a glossary term matched. */
+export function phraseTranslation(text,direction,knownNames=[],greetingOnly=false){
  const [from,to]=direction.split('-');
+ // With a matched glossary term only a こん + name hello is answered here; the
+ // rest of the fixed phrases would bypass the viewer's terms.
+ if(greetingOnly)return direction==='ja-zh'?greetingTranslation(text,knownNames):undefined;
  if(isNonLinguisticText(text))return text;
  if(alreadyTargetLanguage(text,from,to))return text;
  const names=protectNames(text);
  if(names.entries.length&&!/[\p{L}\p{N}]/u.test(names.body))return names.restore(names.text);
- return gameTermTranslation(text,from,to)??(direction==='ja-zh'?greetingTranslation(text):undefined)??(direction==='ja-zh'?jaPhrases:direction==='zh-ja'?zhPhrases:new Map()).get(phraseKey(text))??(direction==='ja-zh'?jaChatPhrases.get(phraseKey(text)):undefined);
+ return gameTermTranslation(text,from,to)??(direction==='ja-zh'?greetingTranslation(text,knownNames):undefined)??(direction==='ja-zh'?jaPhrases:direction==='zh-ja'?zhPhrases:new Map()).get(phraseKey(text))??(direction==='ja-zh'?jaChatPhrases.get(phraseKey(text)):undefined);
 }
 export const viewerPrompt = `You are a professional Traditional Chinese to Japanese translator. Translate the ENTIRE input faithfully. This is translation, NOT summarization: retain EVERY clause, reason, plan, contrast, uncertainty and negation. Do not omit information to make a shorter or cuter message.
 The writer is a viewer replying to a Japanese VTuber, game streamer or cosplayer. Use natural, gently cute but polite Japanese. Prefer soft です/ます, ですね and ますね, while allowing short warm exclamations and gentle ね/〜. Do not mechanically force every sentence into formal honorifics. Thanks may use ありがとう or ありがとうございます; avoid business language such as 承知いたしました. Cute means natural warmth, not intimacy. Preserve who does each action: if the viewer goes to sleep, do not tell the streamer to sleep. Keep names, numbers and emoji unchanged. Never add affection, promises, praise, hearts, gender, nicknames, requests or greetings that are absent in the input. Avoid business honorifics, baby talk and forced slang.
@@ -172,6 +178,13 @@ export class TranslationValidationError extends Error {
 }
 export function validateTranslation(value,direction,source='',glossary=[],liveCaption=false){
  let text=String(value||'').trim();
+ // PLaMo 3 can end its answer with the first byte of a character it never finishes, which
+ // decodes as U+FFFD ("I LOVE THIS VIDEOOOO" → 我超愛這支影片的啦啦�). The text before it
+ // is the whole answer. A U+FFFD inside the text means a lost character, so the answer is unusable.
+ if(!String(source).includes('�')){
+  text=text.replace(/�+$/u,'').trimEnd();
+  if(text.includes('�'))throw new TranslationValidationError('翻譯含有無法顯示的字元');
+ }
  const [from,to]=String(direction||'').split('-');
  if(from==='ja'&&to==='zh'&&source&&text){
   text=repairComparativeStatistics(source,text);

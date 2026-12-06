@@ -30,6 +30,8 @@ exports.default = async function afterPack(context) {
     await fixMacOS(context)
   } else if (platform === 'windows') {
     await fixWindows(context)
+  } else if (platform === 'linux') {
+    fixLinuxPortAudio(context)
   }
 }
 
@@ -127,4 +129,16 @@ async function fixWindows(context) {
   }
 
   console.log('[after-pack] Windows whisper-node-addon fixes applied')
+}
+
+function fixLinuxPortAudio(context) {
+  const addonDir = path.join(context.appOutDir, 'resources', 'app.asar.unpacked',
+    'node_modules', 'naudiodon', 'build', 'Release')
+  const addon = path.join(addonDir, 'naudiodon.node')
+  if (!fs.existsSync(addon)) return // Optional dependency was not installed.
+  if (!fs.existsSync(path.join(addonDir, 'libportaudio.so.2'))) {
+    throw new Error('PortAudio shared library is missing next to naudiodon.node')
+  }
+  // The upstream build embeds the build machine's absolute directory.
+  execFileSync('patchelf', ['--set-rpath', '$ORIGIN', addon], { stdio: 'inherit' })
 }

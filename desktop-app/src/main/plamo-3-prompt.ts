@@ -29,25 +29,187 @@ const JA_ZH_LIVE_TERMS = [
   { source: 'てぇてぇ', target: '好尊' }
 ]
 
-// Livestream words PLaMo 3 read literally in short chat lines: stream as a creek,
-// 방송 as a TV programme, 開台 as a product launch. Each applies to one direction,
-// and not when the sentence is clearly about something else.
-const CHAT_TERMS: Record<string, ReadonlyArray<{ match: RegExp; unless?: RegExp; target: string }>> = {
-  'en>zh-hant': [{
-    match: /\b(?:live ?)?stream\b/iu,
-    unless: /\b(?:river|creek|water|bank|mountain|fish\w*|forest|data|bytes?|file)\b/iu,
-    target: '直播'
-  }],
-  'ko>zh-hant': [{ match: /방송/u, unless: /방송국|뉴스|라디오|TV|텔레비전|드라마|예능/iu, target: '直播' }],
-  'ja>zh-hant': [{ match: /^初見です/u, target: '第一次來看' }],
-  'zh-hant>en': [{ match: /開[台臺]/u, unless: /電視|電臺|電台|燈/u, target: 'go live' }]
+/** A livestream term for one language pair. `match` finds it in the input
+ * (default: the literal source); `when` must also match the input and `unless`
+ * must not, for words that also have an everyday meaning. */
+interface LiveTerm { source: string; target: string; match?: RegExp; when?: RegExp; unless?: RegExp }
+
+// 방송국, 방송사, TV and news are broadcasting, not a creator's stream.
+const KO_BROADCASTING = /방송(?:국|사|인)|TV|티비|텔레비전|뉴스|드라마|라디오|예능/iu
+// 방종 is also a word for self-indulgence; ending a stream is said as a verb.
+const KO_END_STREAM = /방종(?:할|합|하|했|각)/u
+// 클립 is also a paper clip; a stream clip is made, cut, uploaded or thanked for.
+const KO_CLIP = /클립.{0,6}(?:만들|따|올|편집|영상|감사|고마)|(?:방송|영상).{0,8}클립/u
+// コメント is 채팅 in a live chat, but 댓글 under a video or post.
+const JA_LIVE_COMMENT = /配信|枠|スパチャ|リスナー|読|拾/u
+const JA_VIDEO_COMMENT = /動画|コメント欄|投稿|記事|ブログ/u
+// アーカイブ is a stream archive only when it is being watched.
+const JA_WATCH_ARCHIVE = /配信|見|観|リアタイ/u
+// 聯動 is also a mechanical linkage.
+const ZH_COLLAB = /直播|開台|主播|頻道|實況/u
+// 숲 is a forest; SOOP (the former AfreecaTV) is where someone streams.
+const KO_SOOP = /숲\s?(?:TV|티비)|숲.{0,8}(?:방송|라이브|스트리밍|별풍선)/u
+// ママ is the artist who drew a VTuber's model only when drawing is mentioned.
+const JA_ARTIST_MAMA = /描|衣装|立ち絵|モデル|イラスト|デザイン/u
+// マシュマロ is the anonymous question box only when messages are read or sent.
+const JA_MARSHMALLOW = /読|届|送|募集|返信|答/u
+// "members" are channel members only in a welcome or a members-only mention.
+const EN_MEMBERS = /\b(?:new|welcome|members?[- ]only|membership)\b/iu
+const latin = (pattern: string) => new RegExp(`(?<![A-Za-z])(?:${pattern})(?![A-Za-z])`, 'iu')
+
+/** Measured on PLaMo 3 0.8B: each entry corrects a word the model got wrong
+ * without it (합방 as 合併, 방종 as 放鬆 or "go to bed", メン限 as "men",
+ * 超級留言 as 素敵なコメント, 我推 as "my push"). Words it already translated
+ * well (配信 → 방송, stream → 直播, 구독, 시청자) are left out, since an
+ * unneeded entry only adds a chance of a worse sentence. See
+ * docs/retests/2026-12-06-multilingual-live-terms.md. */
+const LIVE_TERMS: Record<string, LiveTerm[]> = {
+  'ko-zh': [
+    { source: '치지직', target: 'CHZZK' },
+    { source: '숲', target: 'SOOP', when: KO_SOOP },
+    { source: '버튜버', target: 'VTuber' },
+    { source: '도네', target: '斗內' },
+    { source: '치즈 후원', target: '起司贊助' },
+    { source: '노래 방송', target: '歌回' },
+    { source: '저챗', target: '雜談直播' },
+    { source: '킹받', target: '超火大' },
+    { source: '방송', target: '直播', unless: KO_BROADCASTING },
+    { source: '채팅', target: '聊天室' },
+    { source: '슈퍼챗', target: '超級留言' },
+    { source: '다시보기', target: '直播存檔' },
+    { source: '합방', target: '聯動直播' },
+    { source: '최애', target: '最推' },
+    { source: '덕질', target: '追星' },
+    { source: '방종', target: '關台', when: KO_END_STREAM },
+    { source: '멤버십 전용', target: '會員限定' },
+    { source: '클립', target: '精華剪輯', when: KO_CLIP }
+  ],
+  'ko-ja': [
+    { source: '치지직', target: 'CHZZK' },
+    { source: '숲', target: 'SOOP', when: KO_SOOP },
+    { source: '버튜버', target: 'VTuber' },
+    { source: '도네', target: '投げ銭' },
+    { source: '노래 방송', target: '歌枠' },
+    { source: '저챗', target: '雑談配信' },
+    { source: '방송', target: '配信', unless: KO_BROADCASTING },
+    { source: '채팅', target: 'コメント' },
+    { source: '슈퍼챗', target: 'スパチャ' },
+    { source: '다시보기', target: 'アーカイブ' },
+    { source: '합방', target: 'コラボ配信' },
+    { source: '방종', target: '配信終了', when: KO_END_STREAM },
+    { source: '멤버십 전용', target: 'メン限' },
+    { source: '클립', target: '切り抜き', when: KO_CLIP }
+  ],
+  'ko-en': [
+    { source: '치지직', target: 'CHZZK' },
+    { source: '숲', target: 'SOOP', when: KO_SOOP },
+    { source: '버튜버', target: 'VTuber' },
+    { source: '방송', target: 'stream', unless: KO_BROADCASTING },
+    { source: '다시보기', target: 'VOD' },
+    { source: '합방', target: 'collab stream' },
+    { source: '방종', target: 'end the stream', when: KO_END_STREAM }
+  ],
+  'ja-ko': [
+    { source: 'コメント', target: '채팅', when: JA_LIVE_COMMENT, unless: JA_VIDEO_COMMENT },
+    { source: '推し活', target: '덕질' },
+    // 推して and 推した are the ordinary verb (to push, to recommend).
+    { source: '推し', target: '최애', match: /推し(?![てたまなつ活])/u },
+    { source: 'アーカイブ', target: '다시보기', when: JA_WATCH_ARCHIVE },
+    { source: '切り抜き', target: '클립' },
+    { source: 'コラボ配信', target: '합방' },
+    { source: '同接', target: '동시 시청자' },
+    { source: 'メン限', target: '멤버십 전용 방송' }
+  ],
+  'ja-zh': [
+    { source: 'にじさんじ', target: '彩虹社' },
+    { source: 'ぶいすぽっ！', target: 'VSPO!', match: /ぶいすぽっ?[！!]?/u },
+    { source: 'ママ', target: '繪師媽媽', when: JA_ARTIST_MAMA },
+    { source: '3Dお披露目', target: '3D披露直播' },
+    { source: '箱推し', target: '箱推' },
+    { source: 'オフコラボ', target: '線下聯動' },
+    { source: 'マシュマロ', target: '棉花糖提問箱', when: JA_MARSHMALLOW },
+    { source: 'モデレーター', target: '管理員' },
+    { source: '待機所', target: '待機室' },
+    // A chat greeting; このゲームは初見です is about playing something new.
+    { source: '初見です', target: '第一次來看', match: /^初見です/u }
+  ],
+  'ja-en': [
+    { source: '切り抜き', target: 'clip' },
+    { source: '同接', target: 'concurrent viewers' },
+    { source: 'アーカイブ', target: 'VOD', when: JA_WATCH_ARCHIVE },
+    { source: 'メン限', target: 'members-only stream' },
+    { source: '初見さん', target: 'first-time viewers' }
+  ],
+  'zh-ko': [
+    { source: '開live', target: '방송' },
+    { source: '直播存檔', target: '다시보기' },
+    { source: '我推', target: '최애' },
+    { source: '超級留言', target: '슈퍼챗' },
+    { source: '聯動直播', target: '합방' },
+    { source: '精華剪輯', target: '클립' }
+  ],
+  'zh-ja': [
+    // Cantonese chat, which arrives as Chinese.
+    { source: '唔該晒', target: 'ありがとうございます' },
+    { source: '開live', target: '配信' },
+    { source: '打機', target: 'ゲーム' },
+    { source: '聽日', target: '明日' },
+    { source: '超級留言', target: 'スパチャ' }
+  ],
+  'zh-en': [
+    // PLaMo 3 read 開台 in a short chat line as a product launch.
+    { source: '開台', target: 'go live', match: /開[台臺]/u, unless: /電視|電臺|電台|燈/u },
+    { source: '聽日', target: 'tomorrow' },
+    { source: '超級留言', target: 'Super Chat' },
+    { source: '直播存檔', target: 'VOD' },
+    { source: '聯動', target: 'collab', when: ZH_COLLAB },
+    { source: '我推', target: 'oshi' }
+  ],
+  'en-zh': [
+    // Short chat lines alone once came back as 溪流 (a creek); 4.7.0 measured that.
+    { source: 'stream', target: '直播', match: latin('(?:live ?)?stream'), unless: /\b(?:river|creek|water|bank|mountain|fish\w*|forest|data|bytes?|file)\b/iu },
+    { source: 'raid', target: '突襲', match: latin('raid(?:s|ed)?') },
+    { source: 'lurking', target: '潛水', match: latin('lurk(?:ing|er|ers)?') },
+    { source: 'mods', target: '管理員', match: latin('mods?|moderators?') },
+    { source: 'bits', target: '小奇點', match: /(?<![A-Za-z])bits(?![A-Za-z])/u, when: /\b(?:thanks?|thank you|cheer|for the)\b/iu },
+    { source: 'gifted subs', target: '贈送訂閱', match: latin('gift(?:ed)? subs?') },
+    { source: 'members', target: '會員', match: latin('members?'), when: EN_MEMBERS },
+    { source: 'superchat', target: '超級留言', match: latin('super ?chats?') },
+    { source: 'VOD', target: '直播存檔', match: latin('VODs?') },
+    { source: 'collab', target: '聯動直播', match: latin('collabs?') }
+  ],
+  'en-ja': [
+    { source: 'superchat', target: 'スパチャ', match: latin('super ?chats?') },
+    { source: 'VOD', target: 'アーカイブ', match: latin('VODs?') }
+  ],
+  'en-ko': [
+    { source: 'VOD', target: '다시보기', match: latin('VODs?') },
+    { source: 'collab', target: '합방', match: latin('collabs?') }
+  ]
 }
 
-function chatTerms(text: string, from: string, to: string) {
-  return (CHAT_TERMS[`${from}>${to}`] ?? []).flatMap(({ match, unless, target }) => {
-    const source = text.match(match)?.[0]
-    return source && !unless?.test(text) ? [{ source, target }] : []
-  })
+const pairLanguage = (code: string) => code.toLowerCase().split('-')[0]
+
+/** Livestream terms for the pairs beyond Japanese to Traditional Chinese, as
+ * they occur in `text`. The glossary source is the text as written, so a
+ * capitalised "Super Chat" is matched by the model. Longer terms take their
+ * span first: 推し活 is one term, not 推し + 活. */
+export function plamoLiveTerms(text: string, from: string, to: string): Array<{ source: string; target: string }> {
+  const entries = LIVE_TERMS[`${pairLanguage(from)}-${pairLanguage(to)}`] ?? []
+  const taken: Array<[number, number]> = []
+  const terms: Array<{ source: string; target: string }> = []
+  for (const entry of [...entries].sort((a, b) => b.source.length - a.source.length)) {
+    if (entry.when && !entry.when.test(text)) continue
+    if (entry.unless?.test(text)) continue
+    const pattern = new RegExp(entry.match?.source ?? entry.source.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), `${entry.match?.flags.replace('g', '') ?? 'u'}g`)
+    for (const found of text.matchAll(pattern)) {
+      const start = found.index ?? 0, end = start + found[0].length
+      if (taken.some(([a, b]) => start < b && end > a)) continue
+      taken.push([start, end])
+      if (!terms.some(term => term.source === found[0])) terms.push({ source: found[0], target: entry.target })
+    }
+  }
+  return terms
 }
 
 const LIVE_RESTART = /(?:枠を?取り直(?:す|して|そう))/u
@@ -132,11 +294,13 @@ export async function buildPlamo3Prompt(
       terms.set(source, target)
     }
   }
-  for (const { source, target } of chatTerms(text, sourceLanguage, targetLanguage)) terms.set(source, target)
   for (const { source, target } of plamoTraditionalCaptionTerms(text, from, to)) terms.set(source, target)
-  for (const { source, target } of selectApplicableGlossary(text, glossary) ?? []) {
-    if (target?.trim()) terms.set(source, target)
+  // A personal term that overlaps a built-in one (방송 and 오늘 방송) wins alone.
+  const personal = (selectApplicableGlossary(text, glossary) ?? []).filter(entry => entry.target?.trim())
+  for (const { source, target } of plamoLiveTerms(text, from, to)) {
+    if (!personal.some(entry => entry.source.includes(source) || source.includes(entry.source))) terms.set(source, target)
   }
+  for (const { source, target } of personal) terms.set(source, target)
 
   const sourceAttribute = /^[a-z]{2,3}(?:-[a-z]{2,8})?$/u.test(sourceLanguage) ? `${lang}${sourceLanguage}` : ''
   const parts: LlamaTextInputValue[] = [tokens(`${tag}dataset${msg}translation`)]

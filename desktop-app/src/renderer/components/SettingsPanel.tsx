@@ -10,6 +10,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useSettingsState } from '../hooks/useSettingsState'
 import { SettingsNavigation, type SettingsTab } from './SettingsNavigation'
 import './settings-panel.css'
+import { EXTENSION_CAPTION_DEFAULTS } from '../caption-style'
 import { Onboarding } from './Onboarding'
 import { InterfaceLanguage } from './InterfaceLanguage'
 import { useUiLanguage } from '../ui-language'
@@ -208,11 +209,36 @@ function SettingsPanel(): React.JSX.Element {
             onTranslatedColorChange={(v) => { s.setSubtitleTranslatedColor(v); s.pushSubtitleSettings({ translatedTextColor: v }) }}
             bgOpacity={s.subtitleBgOpacity}
             onBgOpacityChange={(v) => { s.setSubtitleBgOpacity(v); s.pushSubtitleSettings({ backgroundOpacity: v }) }}
+            bgColor={s.subtitleBgColor}
+            onBgColorChange={(v) => { s.setSubtitleBgColor(v); s.pushSubtitleSettings({ backgroundColor: v }) }}
+            captionOpacity={s.captionOpacity}
+            onCaptionOpacityChange={(v) => { s.setCaptionOpacity(v); s.pushSubtitleSettings({ captionOpacity: v }) }}
+            showOutline={s.showOutline}
+            onShowOutlineChange={(v) => { s.setShowOutline(v); s.pushSubtitleSettings({ showOutline: v }) }}
+            outlineColor={s.outlineColor}
+            onOutlineColorChange={(v) => { s.setOutlineColor(v); s.pushSubtitleSettings({ outlineColor: v }) }}
+            outlineWidth={s.outlineWidth}
+            onOutlineWidthChange={(v) => { s.setOutlineWidth(v); s.pushSubtitleSettings({ outlineWidth: v }) }}
+            onResetAppearance={() => {
+              const d = EXTENSION_CAPTION_DEFAULTS
+              s.setSubtitleFontSize(d.fontSize)
+              s.setSubtitleSourceColor(d.sourceTextColor)
+              s.setSubtitleTranslatedColor(d.translatedTextColor)
+              s.setShowOutline(d.showOutline)
+              s.setOutlineColor(d.outlineColor)
+              s.setOutlineWidth(d.outlineWidth)
+              s.setSubtitleBgColor(d.backgroundColor)
+              s.setSubtitleBgOpacity(d.backgroundOpacity)
+              s.setCaptionOpacity(d.captionOpacity)
+              s.setHideOnHover(false)
+              s.pushSubtitleSettings({ ...d, hideOnHover: false })
+            }}
             position={s.subtitlePosition}
             onPositionChange={(v) => { s.setSubtitlePosition(v); s.pushSubtitleSettings({ position: v }) }}
             lowPowerRendering={s.lowPowerRendering}
             onLowPowerRenderingChange={(v) => { s.setLowPowerRendering(v); s.pushSubtitleSettings({ lowPowerRendering: v }) }}
-            supportsHideOnHover={s.platform === 'win32' || s.platform === 'darwin'}
+            supportsHideOnHover={s.platform === 'win32' || s.platform === 'darwin' || s.platform === 'linux'}
+            supportsDirectDrag={s.platform === 'win32' || s.platform === 'darwin'}
             hideOnHover={s.hideOnHover}
             onHideOnHoverChange={(v) => { s.setHideOnHover(v); s.pushSubtitleSettings({ hideOnHover: v }) }}
             showConfidenceIndicator={s.showConfidenceIndicator}

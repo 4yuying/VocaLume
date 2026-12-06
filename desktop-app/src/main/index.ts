@@ -19,6 +19,7 @@ import { KotobaWhisperEngine } from '../engines/stt/KotobaWhisperEngine'
 import { SenseVoiceEngine } from '../engines/stt/SenseVoiceEngine'
 import { SherpaOnnxEngine } from '../engines/stt/SherpaOnnxEngine'
 import { SenseVoiceSherpaEngine } from '../engines/stt/SenseVoiceSherpaEngine'
+import { KoreanZipformerEngine } from '../engines/stt/KoreanZipformerEngine'
 import { SpeechSwiftEngine } from '../engines/stt/SpeechSwiftEngine'
 import { AppleSpeechTranscriberEngine } from '../engines/stt/AppleSpeechTranscriberEngine'
 import { Qwen3ASREngine } from '../engines/stt/Qwen3ASREngine'
@@ -133,6 +134,15 @@ async function initPipeline(): Promise<void> {
   ctx.pipeline.registerSTT('sensevoice-sherpa', () => new SenseVoiceSherpaEngine({
     onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg)
   }))
+  if (process.platform === 'win32' || process.platform === 'linux') {
+    ctx.pipeline.registerSTT('korean-zipformer', () => new KoreanZipformerEngine({
+      onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg),
+      fallback: new SenseVoiceSherpaEngine({
+        sourceLanguage: 'ko',
+        onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg)
+      })
+    }))
+  }
   // Qwen3-ASR 0.6B via speech-swift — Apple Silicon only, primary engine
   if (process.platform === 'darwin') {
     ctx.pipeline.registerSTT('qwen3-asr', () => new Qwen3ASREngine({
@@ -148,7 +158,12 @@ async function initPipeline(): Promise<void> {
   // Apple SpeechTranscriber (macOS 26+) — primary on Tahoe, zero model management, ANE-native (#548)
   if (process.platform === 'darwin') {
     ctx.pipeline.registerSTT('apple-speech-transcriber', () => new AppleSpeechTranscriberEngine({
-      onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg)
+      onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg),
+      ...(store.get('sourceLanguage') === 'ko' && {
+        fallback: new SenseVoiceSherpaEngine({
+          onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg)
+        })
+      })
     }))
   }
   // Moonshine Tiny JA: ultra-fast draft STT for Japanese interim results (#536)
