@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
-import uuid
 
 from selenium import webdriver
 from selenium.webdriver.support.ui import WebDriverWait
@@ -12,10 +11,9 @@ from selenium.webdriver.support.ui import WebDriverWait
 
 def main():
     extension_id = "vocalume@4yuying.github.io"
-    internal_id = str(uuid.uuid4())
     options = webdriver.FirefoxOptions()
     options.add_argument("-headless")
-    options.set_preference("extensions.webextensions.uuids", json.dumps({extension_id: internal_id}))
+    options.add_argument("-remote-allow-system-access")
     # Deny browser HTTP access while leaving the desktop app free to fetch its model.
     options.set_preference("network.proxy.type", 1)
     options.set_preference("network.proxy.http", "127.0.0.1")
@@ -30,7 +28,15 @@ def main():
                 with webdriver.Firefox(options=options) as browser:
                     package = Path("beta-artifacts/vocalume-extension-firefox.xpi").resolve()
                     assert browser.install_addon(str(package), temporary=True) == extension_id
-                    browser.get(f"moz-extension://{internal_id}/popup.html")
+                    with browser.context(browser.CONTEXT_CHROME):
+                        browser.execute_script("""
+                            const policy = WebExtensionPolicy.getByID(arguments[0]);
+                            const tab = gBrowser.addTab(policy.getURL('popup.html'), {
+                              triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal()
+                            });
+                            gBrowser.selectedTab = tab;
+                        """, extension_id)
+                    browser.switch_to.window(browser.window_handles[-1])
                     WebDriverWait(browser, 20).until(
                         lambda driver: driver.execute_script("return typeof browser?.runtime?.sendMessage === 'function'")
                     )
@@ -50,7 +56,7 @@ def main():
                           } finally { client.close(); }
                         })().then(done, error => done({ error: String(error) }));
                     """)
-                    print(json.dumps(result, ensure_ascii=False))
+                    print(json.dumps(result, ensure_ascii=True))
                     assert result.get("version") == "4.7.0", result
                     assert result["status"]["desktopUI"] is True, result
                     answer = result["result"]["text"]
@@ -60,7 +66,7 @@ def main():
                         browser.runtime.sendMessage({type:'translate', text:'Good thur', direction:'en-zh'})
                           .then(done, error => done({error:String(error)}));
                     """)
-                    print(json.dumps(greeting, ensure_ascii=False))
+                    print(json.dumps(greeting, ensure_ascii=True))
                     assert greeting.get("ok") and greeting.get("text") == "星期四愉快！", greeting
             finally:
                 app.terminate()
