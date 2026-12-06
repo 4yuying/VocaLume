@@ -2,7 +2,7 @@
 export type Language = 'ja' | 'en' | 'zh' | 'ko' | 'fr' | 'de' | 'es' | 'pt' | 'ru' | 'it' | 'nl' | 'pl' | 'ar' | 'th' | 'vi' | 'id'
 
 /** Source language setting: specific language or auto-detect */
-export type SourceLanguage = 'auto' | Language
+export type SourceLanguage = 'auto' | 'yue' | Language
 
 /** Human-readable language labels */
 export const LANGUAGE_LABELS: Record<Language, string> = {

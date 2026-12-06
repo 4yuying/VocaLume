@@ -3,7 +3,7 @@ import { colors, fontSize } from '../../theme'
 
 /** Supported language codes — must match Language type in types.ts */
 export type Language = 'ja' | 'en' | 'zh' | 'ko' | 'fr' | 'de' | 'es' | 'pt' | 'ru' | 'it' | 'nl' | 'pl' | 'ar' | 'th' | 'vi' | 'id'
-export type SourceLanguage = 'auto' | Language
+export type { SourceLanguage } from '../../../engines/types'
 
 export const LANGUAGE_LABELS: Record<Language, string> = {
   ja: 'Japanese',
