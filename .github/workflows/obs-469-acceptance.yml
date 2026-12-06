@@ -24,9 +24,6 @@ jobs:
       run:
         shell: bash
         working-directory: desktop-app
-    env:
-      GH_TOKEN: ${{ github.token }}
-      BUILD_RUN: '47645242194'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,28 +36,54 @@ jobs:
         run: |
           npm ci --ignore-scripts
           python -m pip install Pillow
-      - name: Download exact branch packages
-        env:
-          ARTIFACT: desktop-${{ matrix.artifact }}
+      - name: Record dependency audit
+        continue-on-error: true
+        run: npm audit --audit-level=moderate
+      - name: Install build runtime
         run: |
-          url="repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN"
-          [[ "$(gh api "$url" --jq .head_sha)" == 3f30f093d099a9537aa40fadf323c576a1b7c93d ]]
-          for attempt in {1..65}; do
-            if gh api "$url/artifacts" --jq '.artifacts[].name' | grep -Fx "$ARTIFACT"; then
-              gh run download "$BUILD_RUN" -R "$GITHUB_REPOSITORY" -n "$ARTIFACT" -D qa-package
-              exit
-            fi
-            [[ "$(gh api "$url" --jq .status)" != completed ]] || break
-            sleep 15
-          done
-          echo "Missing build artifact $ARTIFACT" >&2
-          exit 1
+          node node_modules/electron/install.js
+          node node_modules/ffmpeg-static/install.js
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y patchelf
+      - if: runner.os == 'macOS'
+        run: node scripts/rebuild-whisper-mac-x64.cjs
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: Remove-Item -Recurse -Force node_modules/naudiodon -ErrorAction SilentlyContinue
+      - name: Build 4.6.9 candidate without publishing
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          CXXFLAGS: ${{ runner.os == 'Linux' && '-include string' || '' }}
+        run: |
+          npm run build
+          case "$RUNNER_OS" in
+            Windows)
+              npx electron-builder --win nsis --x64 --publish never -c.directories.output=qa-package
+              node scripts/verify-windows-package.cjs qa-package/win-unpacked
+              ;;
+            Linux)
+              npx electron-builder --linux AppImage --x64 --publish never -c.directories.output=qa-package
+              node scripts/verify-linux-package.cjs qa-package/linux-unpacked
+              ;;
+            macOS)
+              npx electron-builder --mac dmg --x64 --publish never --config.mac.identity=- -c.directories.output=qa-package
+              node scripts/verify-mac-package.cjs qa-package/mac/VocaLume.app
+              ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-${{ matrix.artifact }}
+          path: |
+            desktop-app/qa-package/*.dmg
+            desktop-app/qa-package/*.exe
+            desktop-app/qa-package/*.AppImage
+          if-no-files-found: error
       - name: Install Windows NSIS candidate and OBS
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $dest = Join-Path $env:RUNNER_TEMP 'VocaLume'
-          $candidate = Get-ChildItem qa-package -Recurse -Filter '*.exe' | Select-Object -First 1
+          $candidate = Get-ChildItem qa-package -Filter '*.exe' | Select-Object -First 1
           $installer = Start-Process -FilePath $candidate.FullName -ArgumentList '/S', "/D=$dest" -PassThru -Wait
           if ($installer.ExitCode -ne 0) { throw "NSIS exited $($installer.ExitCode)" }
           $app = Get-ChildItem $dest -Filter VocaLume.exe -Recurse | Select-Object -First 1
@@ -78,7 +101,7 @@ jobs:
           test -c /dev/fuse || sudo modprobe fuse
           test -c /dev/fuse
           if ! command -v fusermount; then sudo ln -s "$(command -v fusermount3)" /usr/local/bin/fusermount; fi
-          image=$(find "$PWD/qa-package" -name '*.AppImage' -print -quit)
+          image=$(find "$PWD/qa-package" -maxdepth 1 -name '*.AppImage' -print -quit)
           chmod +x "$image"
           echo "KOREAN_PACKAGED_APP=$image" >> "$GITHUB_ENV"
           echo "QA_OBS_BINARY=$(command -v obs)" >> "$GITHUB_ENV"
