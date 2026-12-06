@@ -21,3 +21,5 @@ Firefox 沒有擷取分頁聲音的 API（`tabCapture` / `offscreen`），所以
 
 ## 第一次使用
 Firefox 預設不會自動授與網站權限。到 `about:addons` → VocaLume → 「權限」，開啟需要翻譯的網站權限。
+
+如果按下啟動字幕時顯示「不支援擷取分頁聲音」，可在有原生字幕的 YouTube 影片上手動選 YouTube CC 模式。要從分頁音訊辨識語音，請使用 Chrome、Edge 或 Opera。

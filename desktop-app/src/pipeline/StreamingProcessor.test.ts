@@ -61,6 +61,27 @@ for (const language of ['ja', 'zh'] as const) for (const simul of [false, true])
   })
 }
 
+it('rewrites the final Cantonese cue without publishing a copied translation while listening', async () => {
+  const source = '我哋聽晚一齊打機。'
+  const translated = '我們明天晚上一起玩遊戲。'
+  const translateFinal = vi.fn(async () => translated)
+  const processor = new StreamingProcessor({
+    emitter: new EventEmitter(), agreement: new LocalAgreement(), contextBuffer: new ContextBuffer(),
+    getSTTEngine: () => ({ processAudio: async () => ({ text: source, language: 'zh' }) }),
+    getTranslator: () => ({ id: 'plamo-3', translate: translateFinal }),
+    getGlossary: () => [], resolveTargetLanguage: () => 'zh',
+    getSimulMtConfig: () => ({ enabled: false, waitK: 1 }),
+    rewritesCantonese: () => true, translateFinal,
+    incrementProcessing() {}, decrementProcessing() {}
+  } as unknown as StreamingDeps)
+  const audio = new Float32Array(32000)
+  try {
+    expect((await processor.processStreaming(audio, 16000))?.translatedText).toBe('')
+    expect((await processor.finalizeStreaming(audio, 16000))?.translatedText).toBe(translated)
+    expect(translateFinal).toHaveBeenCalledOnce()
+  } finally { processor.reset() }
+})
+
 it('rejects an older interim after auto-language changes away and back to the same direction', async () => {
   vi.useFakeTimers()
   let language = 'ja', source = '今日は参加できません。', finish!: (value:string)=>void

@@ -139,7 +139,8 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
 
   async translate(text: string, from: Language, to: Language, context?: TranslateContext): Promise<string> {
     if (!text.trim()) return ''
-    if (from === to) return text
+    const rewriteCantonese = this.id === 'plamo-3' && from === 'zh' && to === 'zh' && context?.cantoneseToWrittenChinese
+    if (from === to && !rewriteCantonese) return text
     context?.signal?.throwIfAborted()
     this.interruption.signal.throwIfAborted()
     // こん + a name the viewer keeps (こんすい with 星街すいせい in the glossary) is a
@@ -161,7 +162,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
       : []
     const namingGlossary = plamoTerms.length ? [...personalGlossary, ...plamoTerms] : context?.glossary
     const protectedSource = protectNames(text, namingGlossary)
-    if (alreadyTargetLanguage(text, from, to) && !hasGlossary) return text
+    if (!rewriteCantonese && alreadyTargetLanguage(text, from, to) && !hasGlossary) return text
     if (protectedSource.entries.length && !/[\p{L}\p{N}]/u.test(protectedSource.body)) return protectedSource.restore(protectedSource.text)
     if (!hasGlossary) {
       const reply = contextualShortReply(text, from, to, context?.sourceContext)
@@ -198,10 +199,25 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     const key = JSON.stringify([this.workerOptions, text, from, to, serialContext])
     // Validate inside the cache task: rejecting only at the browser leaves the
     // bad native result cached, so retrying the same caption can never recover.
-    const result = await this.translationRequests.run(key, async (signal, onPartial) => validateTranslation(protectedText.restore(await this.pool.sendRequest(
-      { type: 'translate', text: protectedText.text, from, to, context: serialContext },
-      'translate', this.workerOptions, signal, context?.onPartial ? onPartial : undefined
-    )), `${from}-${to}`, text, serialContext?.glossary), this.requestSignal(context?.signal), context?.onPartial ? value => {
+    const result = await this.translationRequests.run(key, async (signal, onPartial) => {
+      const request = (requestContext: typeof serialContext): Promise<string> => this.pool.sendRequest(
+        { type: 'translate', text: protectedText.text, from: rewriteCantonese ? 'yue' : from, to, context: requestContext },
+        'translate', this.workerOptions, signal, context?.onPartial ? onPartial : undefined
+      )
+      const accept = (output: string): string =>
+        validateTranslation(protectedText.restore(output), `${from}-${to}`, text, serialContext?.glossary)
+      const output = await request(serialContext)
+      try {
+        return accept(output)
+      } catch (invalid) {
+        // Greedy decoding repeats the same output for the same prompt. When
+        // caption history shaped a rejected result (a name left in kana, a lost
+        // marker), the history-free prompt is the one retry that can differ.
+        if (!serialContext?.previousSegments?.length || signal.aborted) throw invalid
+        this.log.warn(`Retrying ${from}→${to} without caption history after rejected output`)
+        return accept(await request({ ...serialContext, previousSegments: [] }))
+      }
+    }, this.requestSignal(context?.signal), context?.onPartial ? value => {
       const restored = protectedText.restorePartial(value)
       if (restored.trim()) context.onPartial!(restored)
     } : undefined)

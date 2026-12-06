@@ -35,7 +35,7 @@ const JA_ZH_LIVE_TERMS = [
 interface LiveTerm { source: string; target: string; match?: RegExp; when?: RegExp; unless?: RegExp }
 
 // 방송국, 방송사, TV and news are broadcasting, not a creator's stream.
-const KO_BROADCASTING = /방송(?:국|사|인)|TV|티비|뉴스|드라마|라디오|예능/iu
+const KO_BROADCASTING = /방송(?:국|사|인)|TV|티비|텔레비전|뉴스|드라마|라디오|예능/iu
 // 방종 is also a word for self-indulgence; ending a stream is said as a verb.
 const KO_END_STREAM = /방종(?:할|합|하|했|각)/u
 // 클립 is also a paper clip; a stream clip is made, cut, uploaded or thanked for.
@@ -129,7 +129,11 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
     { source: 'オフコラボ', target: '線下聯動' },
     { source: 'マシュマロ', target: '棉花糖提問箱', when: JA_MARSHMALLOW },
     { source: 'モデレーター', target: '管理員' },
-    { source: '待機所', target: '待機室' }
+    { source: '待機所', target: '待機室' },
+    // A chat greeting; このゲームは初見です is about playing something new.
+    { source: '初見です', target: '第一次來看', match: /^初見です/u },
+    // それな agrees with the previous message; the model read it as 那個.
+    { source: 'それな', target: '沒錯', match: /^それな/u }
   ],
   'ja-en': [
     { source: '切り抜き', target: 'clip' },
@@ -140,6 +144,9 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
   ],
   'zh-ko': [
     { source: '開live', target: '방송' },
+    // Chat sign-offs came out in the plain form (수고했다, 잘 자), rude to a streamer.
+    { source: '辛苦了', target: '수고하셨어요' },
+    { source: '晚安', target: '안녕히 주무세요' },
     { source: '直播存檔', target: '다시보기' },
     { source: '我推', target: '최애' },
     { source: '超級留言', target: '슈퍼챗' },
@@ -155,6 +162,10 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
     { source: '超級留言', target: 'スパチャ' }
   ],
   'zh-en': [
+    // PLaMo 3 read 開台 in a short chat line as a product launch.
+    // A first visit came out as a title, My First Visit.
+    { source: '我第一次來', target: "I'm here for the first time", match: /^我第一次[來来]/u },
+    { source: '開台', target: 'go live', match: /開[台臺]/u, unless: /電視|電臺|電台|燈/u },
     { source: '聽日', target: 'tomorrow' },
     { source: '超級留言', target: 'Super Chat' },
     { source: '直播存檔', target: 'VOD' },
@@ -162,6 +173,8 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
     { source: '我推', target: 'oshi' }
   ],
   'en-zh': [
+    // Short chat lines alone once came back as 溪流 (a creek); 4.7.0 measured that.
+    { source: 'stream', target: '直播', match: latin('(?:live ?)?stream'), unless: /\b(?:river|creek|water|bank|mountain|fish\w*|forest|data|bytes?|file)\b/iu },
     { source: 'raid', target: '突襲', match: latin('raid(?:s|ed)?') },
     { source: 'lurking', target: '潛水', match: latin('lurk(?:ing|er|ers)?') },
     { source: 'mods', target: '管理員', match: latin('mods?|moderators?') },
@@ -228,12 +241,84 @@ export function plamoTraditionalCaptionTerms(text: string, from: string, to: str
   return terms
 }
 
+export interface Plamo3HistorySegment { source: string; translated: string }
+
+/** Most recent caption pairs given to the model, newest kept first. */
+export const PLAMO_HISTORY_SEGMENTS = 2
+/** Combined source and translation characters of those pairs. */
+export const PLAMO_HISTORY_CHARACTERS = 240
+
+const bigrams = (text: string): Set<string> => {
+  const characters = [...text.replace(/[\s\p{P}]/gu, '')]
+  return new Set(characters.slice(1).map((character, index) => characters[index] + character))
+}
+
+/** A previous line worded almost like the current one acts as a template, not
+ * context: measured with PLaMo 3, its translation was copied together with its
+ * tense (しまいました for しまいます). Short replies that echo a question's verb
+ * (できましたか？ → できました。) stay, because that context resolves them. */
+export function nearDuplicateCaption(previous: string, current: string): boolean {
+  const a = bigrams(previous), b = bigrams(current)
+  const shorter = Math.min(a.size, b.size)
+  if (shorter < 7) return false
+  let shared = 0
+  for (const pair of a) if (b.has(pair)) shared++
+  return shared / shorter >= 0.6
+}
+
+/** Earlier source/translation pairs for PFML3 document translation. The model
+ * card recommends this history for consecutive text and dropping the oldest
+ * pairs first. Lines that were not actually translated are left out. */
+export function plamoHistory(segments?: readonly Plamo3HistorySegment[], current = ''): Plamo3HistorySegment[] {
+  const selected: Plamo3HistorySegment[] = []
+  let characters = 0
+  for (let index = (segments?.length ?? 0) - 1; index >= 0 && selected.length < PLAMO_HISTORY_SEGMENTS; index--) {
+    const source = segments![index].source?.trim() ?? ''
+    const translated = segments![index].translated?.trim() ?? ''
+    if (!source || !translated || source === translated || nearDuplicateCaption(source, current)) continue
+    characters += source.length + translated.length
+    if (characters > PLAMO_HISTORY_CHARACTERS) break
+    selected.unshift({ source, translated })
+  }
+  return selected
+}
+
+/** Typed Chinese replies to a streamer should come out in polite Korean (해요체/합쇼체). The model
+ * picks its own register and often wrote 했다 or 힘내라. Two example pairs ahead of the input fixed
+ * that on 15 held-out sentences: 9 → 15 polite endings (scripts/benchmark-ko-reply-style.ts). */
+const ZH_KO_POLITE_EXAMPLES: readonly Plamo3HistorySegment[] = [
+  { source: '今天的直播很好看！', translated: '오늘 방송 정말 재미있었어요!' },
+  { source: '謝謝你回答我的問題。', translated: '제 질문에 답해 주셔서 감사해요.' }
+]
+
+const YUE_ZH_WRITTEN_FORMS: Readonly<Record<string, string>> = {
+  我哋: '我們',
+  你哋: '你們',
+  佢哋: '他們',
+  今日: '今天',
+  尋日: '昨天',
+  琴日: '昨天',
+  聽日: '明天',
+  听日: '明天',
+  聽晚: '明天晚上',
+  听晚: '明天晚上',
+  而家: '現在',
+  打機: '玩遊戲',
+  打机: '玩遊戲'
+}
+
+export function normalizeWrittenCantonese(text: string): string {
+  return text.replace(/我哋|你哋|佢哋|今日|尋日|琴日|[聽听][日晚]|而家|打[機机]/gu,
+    word => YUE_ZH_WRITTEN_FORMS[word] ?? word)
+}
+
 /** PFML3 keeps the matched terms separate from the text to translate. */
 export async function buildPlamo3Prompt(
   text: string,
   from: string,
   to: string,
-  glossary?: Array<{ source: string; target: string }>
+  glossary?: Array<{ source: string; target: string }>,
+  options: { history?: readonly Plamo3HistorySegment[] } = {}
 ): Promise<LlamaText> {
   const { LlamaText, SpecialTokensText } = await import('node-llama-cpp')
   const tokens = (text: string) => new SpecialTokensText(text)
@@ -247,23 +332,36 @@ export async function buildPlamo3Prompt(
   }
   for (const { source, target } of plamoTraditionalCaptionTerms(text, from, to)) terms.set(source, target)
   // A personal term that overlaps a built-in one (방송 and 오늘 방송) wins alone.
+  const rewriteCantonese = sourceLanguage === 'yue' && targetLanguage === 'zh-hant'
   const personal = (selectApplicableGlossary(text, glossary) ?? []).filter(entry => entry.target?.trim())
   for (const { source, target } of plamoLiveTerms(text, from, to)) {
     if (!personal.some(entry => entry.source.includes(source) || source.includes(entry.source))) terms.set(source, target)
   }
   for (const { source, target } of personal) terms.set(source, target)
 
+  const sourceAttribute = !rewriteCantonese && /^[a-z]{2,3}(?:-[a-z]{2,8})?$/u.test(sourceLanguage) ? `${lang}${sourceLanguage}` : ''
   const parts: LlamaTextInputValue[] = [tokens(`${tag}dataset${msg}translation`)]
+  // Model card order: earlier input/output pairs, then the glossary right
+  // before the current input. History text stays literal, like the input.
+  // Written text carries no caption history; typed Chinese → Korean gets the polite examples instead.
+  const history = plamoHistory(options.history, text)
+  const examples = !history.length && sourceLanguage === 'zh-hant' && targetLanguage === 'ko' ? ZH_KO_POLITE_EXAMPLES : history
+  for (const segment of examples) {
+    parts.push(
+      tokens(`${tag}input${sourceAttribute}${msg}`), segment.source,
+      tokens(`${tag}output${lang}`), targetLanguage, tokens(msg), segment.translated
+    )
+  }
   if (terms.size) {
     parts.push(tokens(`${tag}glossary`))
     for (const [source, target] of terms) {
       parts.push(tokens('<|plamo:index|>'), source, tokens('<|plamo:item|>'), target)
     }
   }
-  const sourceAttribute = /^[a-z]{2,3}(?:-[a-z]{2,8})?$/u.test(sourceLanguage) ? `${lang}${sourceLanguage}` : ''
   parts.push(
     tokens(`${tag}input${sourceAttribute}${msg}`),
-    text,
+    // Stretched letters (VIDEOOOO) made the model emit filler syllables.
+    sourceLanguage === 'en' ? text.replace(/([A-Za-z])\1{2,}/gu, '$1$1') : text,
     tokens(`${tag}output${lang}`),
     targetLanguage,
     tokens(msg)

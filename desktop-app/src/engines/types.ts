@@ -328,6 +328,8 @@ export interface GlossaryEntry {
 
 /** Context passed to translators that support context-aware translation */
 export interface TranslateContext {
+  /** Rewrite spoken Cantonese into standard written Traditional Chinese. */
+  cantoneseToWrittenChinese?: boolean
   /** One validated, adjacent source utterance for a spoken reply or explicit reference. */
   sourceContext?: string
   /** Optional register for written drafts. Undefined preserves the original tone. */

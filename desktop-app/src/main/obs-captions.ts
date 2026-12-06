@@ -208,7 +208,7 @@ function writeCompletedCaptions(): void {
   if (mode === 'off' || changingTransport || !captions.length) return
   const selected = recordMode ? captions : captions.slice(-1)
   const text = selected.map(({ sourceText, translatedText }) =>
-    mode === 'bilingual' ? [sourceText.trim(), translatedText.trim()].filter(Boolean).join('\n') : translatedText.trim()
+    mode === 'bilingual' ? [...new Set([sourceText.trim(), translatedText.trim()])].filter(Boolean).join('\n') : translatedText.trim()
   ).join('\n')
   pushObsBrowserCaption(text)
   void write(text, process.env.VOCALUME_CAPTION_TIMING === '1' ? performance.now() : undefined)
