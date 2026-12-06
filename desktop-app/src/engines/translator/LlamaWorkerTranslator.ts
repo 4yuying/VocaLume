@@ -12,7 +12,7 @@ import { gameTermTranslation, selectGameTerminology } from '../../../../extensio
 import { shortJaZhTranslation, expandJapaneseContractions } from './ja-zh-short'
 import { contextualShortReply } from './contextual-short-reply'
 import { protectNames, alreadyTargetLanguage, isNonLinguisticText } from '../../../../extension/translation-guards.mjs'
-import { validateTranslation } from '../../../../extension/translation-policy.mjs'
+import { englishShortChatTranslation, validateTranslation } from '../../../../extension/translation-policy.mjs'
 
 export interface GGUFVariantConfig {
   filename: string
@@ -165,6 +165,10 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     if (!rewriteCantonese && alreadyTargetLanguage(text, from, to) && !hasGlossary) return text
     if (protectedSource.entries.length && !/[\p{L}\p{N}]/u.test(protectedSource.body)) return protectedSource.restore(protectedSource.text)
     if (!hasGlossary) {
+      if (this.id === 'plamo-3' && from === 'en' && to === 'zh') {
+        const short = englishShortChatTranslation(text)
+        if (short !== undefined) return short
+      }
       const reply = contextualShortReply(text, from, to, context?.sourceContext)
       if (reply !== undefined) return reply
       const term = gameTermTranslation(text, from, to)
