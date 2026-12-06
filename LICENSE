@@ -1,5 +1,5 @@
 VocaLume Noncommercial License 1.0
-Copyright (c) 2026 Clark (clark970417-eng). All rights reserved except as granted below.
+Copyright (c) 2026 Clark (4yuying). All rights reserved except as granted below.
 
 1. Scope
 These terms apply only to original VocaLume material whose copyright is owned by Clark, distributed with these terms. Third-party code, models, libraries, artwork, recordings and trademarks remain subject to their respective licenses and owners. In mixed files these terms cover only Clark-owned contributions. Retained MIT and other upstream permissions are not restricted by this license. This license does not revoke permissions previously granted for earlier copies or releases. User inputs and translation outputs are not claimed under this license.
@@ -9,7 +9,7 @@ You may use, study, copy, modify and redistribute the covered material free of c
 
 3. Attribution and derivatives
 Keep this license and all applicable copyright and third-party notices with every redistributed copy. A derivative containing covered material must prominently state in its README (or equivalent documentation) AND its About/credits interface:
-“Based on VocaLume by Clark (clark970417-eng) — https://github.com/4yuying/VocaLume”
+“Based on VocaLume by Clark (4yuying) — https://github.com/4yuying/VocaLume”
 Clearly identify your modifications and that your version is unofficial. Do not imply endorsement. Pass on these terms for the covered material; no rights in independently authored additions or third-party components are claimed here. No trademark rights are granted.
 
 4. Disclaimer
