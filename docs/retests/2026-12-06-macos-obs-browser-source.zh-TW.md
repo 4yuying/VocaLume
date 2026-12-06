@@ -28,3 +28,5 @@ VocaLume 現在定期確認 SSE 是否仍有資料往來。連線靜默超時後
 ```sh
 open -a /Applications/OBS.app --args --collection 'VocaLume Browser Captions'
 ```
+
+同版 Intel OBS 在 Rosetta 下也做了執行中新增靜態來源的對照，場景仍透明。啟動場景的完整字幕驗收使用 Apple Silicon 原生版。
