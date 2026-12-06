@@ -24,7 +24,8 @@ it('keeps a dropped caption where it was dropped when getBounds still reports th
   const start = { x: 235, y: 33, width: 1235, height: 923 }
   const window = {
     webContents: {}, getBounds: () => ({ ...start }), getPosition: () => [start.x, start.y],
-    setPosition: vi.fn(), setBounds: vi.fn(), setIgnoreMouseEvents: vi.fn(), setShape: vi.fn()
+    setPosition: vi.fn(), setBounds: vi.fn(), setIgnoreMouseEvents: vi.fn(), setShape: vi.fn(),
+    on: vi.fn(), once: vi.fn(), isVisible: () => true, setIgnoreMouseEventsForced: vi.fn()
   }
   registerDisplayIpc({ subtitleWindow: window } as never)
   const drag = handlers.get('subtitle-pointer-drag')!
