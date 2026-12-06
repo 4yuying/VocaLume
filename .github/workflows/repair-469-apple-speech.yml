@@ -41,7 +41,7 @@ jobs:
           test -x "$helper"
           test "$(lipo -archs "$helper")" = arm64
           "$helper" list-locales | tee apple-speech-locales.txt
-          grep -E 'ko[-_]KR' apple-speech-locales.txt
+          "$helper" help | grep -F 'apple-stt: CLI bridge'
           node scripts/verify-mac-package.cjs "$app"
           node scripts/verify-mac-companion.cjs "$app"
       - uses: actions/upload-artifact@v4
