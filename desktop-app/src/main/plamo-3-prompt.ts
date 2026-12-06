@@ -47,6 +47,14 @@ const JA_VIDEO_COMMENT = /動画|コメント欄|投稿|記事|ブログ/u
 const JA_WATCH_ARCHIVE = /配信|見|観|リアタイ/u
 // 聯動 is also a mechanical linkage.
 const ZH_COLLAB = /直播|開台|主播|頻道|實況/u
+// 숲 is a forest; SOOP (the former AfreecaTV) is where someone streams.
+const KO_SOOP = /숲\s?(?:TV|티비)|숲.{0,8}(?:방송|라이브|스트리밍|별풍선)/u
+// ママ is the artist who drew a VTuber's model only when drawing is mentioned.
+const JA_ARTIST_MAMA = /描|衣装|立ち絵|モデル|イラスト|デザイン/u
+// マシュマロ is the anonymous question box only when messages are read or sent.
+const JA_MARSHMALLOW = /読|届|送|募集|返信|答/u
+// "members" are channel members only in a welcome or a members-only mention.
+const EN_MEMBERS = /\b(?:new|welcome|members?[- ]only|membership)\b/iu
 const latin = (pattern: string) => new RegExp(`(?<![A-Za-z])(?:${pattern})(?![A-Za-z])`, 'iu')
 
 /** Measured on PLaMo 3 0.8B: each entry corrects a word the model got wrong
@@ -57,6 +65,14 @@ const latin = (pattern: string) => new RegExp(`(?<![A-Za-z])(?:${pattern})(?![A-
  * docs/retests/2026-12-06-multilingual-live-terms.md. */
 const LIVE_TERMS: Record<string, LiveTerm[]> = {
   'ko-zh': [
+    { source: '치지직', target: 'CHZZK' },
+    { source: '숲', target: 'SOOP', when: KO_SOOP },
+    { source: '버튜버', target: 'VTuber' },
+    { source: '도네', target: '斗內' },
+    { source: '치즈 후원', target: '起司贊助' },
+    { source: '노래 방송', target: '歌回' },
+    { source: '저챗', target: '雜談直播' },
+    { source: '킹받', target: '超火大' },
     { source: '방송', target: '直播', unless: KO_BROADCASTING },
     { source: '채팅', target: '聊天室' },
     { source: '슈퍼챗', target: '超級留言' },
@@ -69,6 +85,12 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
     { source: '클립', target: '精華剪輯', when: KO_CLIP }
   ],
   'ko-ja': [
+    { source: '치지직', target: 'CHZZK' },
+    { source: '숲', target: 'SOOP', when: KO_SOOP },
+    { source: '버튜버', target: 'VTuber' },
+    { source: '도네', target: '投げ銭' },
+    { source: '노래 방송', target: '歌枠' },
+    { source: '저챗', target: '雑談配信' },
     { source: '방송', target: '配信', unless: KO_BROADCASTING },
     { source: '채팅', target: 'コメント' },
     { source: '슈퍼챗', target: 'スパチャ' },
@@ -79,6 +101,9 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
     { source: '클립', target: '切り抜き', when: KO_CLIP }
   ],
   'ko-en': [
+    { source: '치지직', target: 'CHZZK' },
+    { source: '숲', target: 'SOOP', when: KO_SOOP },
+    { source: '버튜버', target: 'VTuber' },
     { source: '방송', target: 'stream', unless: KO_BROADCASTING },
     { source: '다시보기', target: 'VOD' },
     { source: '합방', target: 'collab stream' },
@@ -95,6 +120,17 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
     { source: '同接', target: '동시 시청자' },
     { source: 'メン限', target: '멤버십 전용 방송' }
   ],
+  'ja-zh': [
+    { source: 'にじさんじ', target: '彩虹社' },
+    { source: 'ぶいすぽっ！', target: 'VSPO!', match: /ぶいすぽっ?[！!]?/u },
+    { source: 'ママ', target: '繪師媽媽', when: JA_ARTIST_MAMA },
+    { source: '3Dお披露目', target: '3D披露直播' },
+    { source: '箱推し', target: '箱推' },
+    { source: 'オフコラボ', target: '線下聯動' },
+    { source: 'マシュマロ', target: '棉花糖提問箱', when: JA_MARSHMALLOW },
+    { source: 'モデレーター', target: '管理員' },
+    { source: '待機所', target: '待機室' }
+  ],
   'ja-en': [
     { source: '切り抜き', target: 'clip' },
     { source: '同接', target: 'concurrent viewers' },
@@ -103,6 +139,7 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
     { source: '初見さん', target: 'first-time viewers' }
   ],
   'zh-ko': [
+    { source: '開live', target: '방송' },
     { source: '直播存檔', target: '다시보기' },
     { source: '我推', target: '최애' },
     { source: '超級留言', target: '슈퍼챗' },
@@ -110,15 +147,27 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
     { source: '精華剪輯', target: '클립' }
   ],
   'zh-ja': [
+    // Cantonese chat, which arrives as Chinese.
+    { source: '唔該晒', target: 'ありがとうございます' },
+    { source: '開live', target: '配信' },
+    { source: '打機', target: 'ゲーム' },
+    { source: '聽日', target: '明日' },
     { source: '超級留言', target: 'スパチャ' }
   ],
   'zh-en': [
+    { source: '聽日', target: 'tomorrow' },
     { source: '超級留言', target: 'Super Chat' },
     { source: '直播存檔', target: 'VOD' },
     { source: '聯動', target: 'collab', when: ZH_COLLAB },
     { source: '我推', target: 'oshi' }
   ],
   'en-zh': [
+    { source: 'raid', target: '突襲', match: latin('raid(?:s|ed)?') },
+    { source: 'lurking', target: '潛水', match: latin('lurk(?:ing|er|ers)?') },
+    { source: 'mods', target: '管理員', match: latin('mods?|moderators?') },
+    { source: 'bits', target: '小奇點', match: /(?<![A-Za-z])bits(?![A-Za-z])/u, when: /\b(?:thanks?|thank you|cheer|for the)\b/iu },
+    { source: 'gifted subs', target: '贈送訂閱', match: latin('gift(?:ed)? subs?') },
+    { source: 'members', target: '會員', match: latin('members?'), when: EN_MEMBERS },
     { source: 'superchat', target: '超級留言', match: latin('super ?chats?') },
     { source: 'VOD', target: '直播存檔', match: latin('VODs?') },
     { source: 'collab', target: '聯動直播', match: latin('collabs?') }

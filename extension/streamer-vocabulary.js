@@ -25,25 +25,48 @@
     opening:new RegExp(`^([\\s\\p{S}\\p{M}\\u200d\\ufe0f]*)(?:${escape(alias)}|${escape(katakana(alias))})${entry.kind==='thanks'?'(?:でした)?':''}[ー〜～~]*(?=[\\s、，,.。!！…]|$)`,'iu')
   })));
 
-  function greetingTranslation(value) {
+  // こん + a name (こんマリ, こんすい) is a stream hello built from こんにちは and
+  // こんばんは, so it is neither 晚上好 nor tied to a time of day. It counts as a
+  // greeting only when the name is real: a katakana name written straight after
+  // hiragana こん, or part of a name the viewer already has in a glossary. A
+  // hiragana word after こん alone (こんど, こんすい as 昏睡) is not a greeting, and
+  // the name must end at punctuation or a space (こんまほ学園 is a school).
+  const KON_WHOLE=new RegExp(`^(${decoration}*)(こん|コン|kon)([\\p{Script=Katakana}ー]+|[\\p{Script=Hiragana}]+|[a-z]+)(${decoration}*)$`,'iu');
+  const KON_OPENING=/^([\s\p{S}\p{M}\u200d\ufe0f]*)(こん|コン|kon)([\p{Script=Katakana}ー]+|[\p{Script=Hiragana}]+|[a-z]+)(?=[\s、，,.。!！…ー〜～~]|$)/iu;
+  const knownNames=names=>[...entries.map(entry=>entry.creator),...(names||[])]
+    .map(name=>lookup(String(name||''))).filter(name=>name.length>=2);
+  function konName(prefix,name,names){
+    if(name.length<2)return false;
+    if(prefix==='こん'&&/^[\p{Script=Katakana}ー]+$/u.test(name)&&!/^ー/u.test(name))return true;
+    const key=lookup(name);
+    return key.length>=2&&knownNames(names).some(known=>known.includes(key));
+  }
+  function greetingTranslation(value,names=[]) {
     const text=String(value||'').trim();
     // A question or a quoted word is content about a greeting, not a greeting.
     if(/[?？「」『』“”"'#＃@＠]/u.test(text))return undefined;
     const normalized=lookup(text);
-    const match=whole.exec(normalized);if(!match)return undefined;
-    let entry=aliases.get(match[2]);
-    if(!entry&&match[2].endsWith('でした')){
+    const match=whole.exec(normalized);
+    let entry=match&&aliases.get(match[2]);
+    if(match&&!entry&&match[2].endsWith('でした')){
       const past=aliases.get(match[2].slice(0,-3));if(past?.kind==='thanks')entry=past;
     }
-    if(!entry)return undefined;
-    const suffix=match[3].replace(/[ー~〜]+/gu,'～');
-    return match[1]+entry.chinese+(/[。.!！～]/u.test(suffix)?'':'！')+suffix;
+    if(entry){
+      const suffix=match[3].replace(/[ー~〜]+/gu,'～');
+      return match[1]+entry.chinese+(/[。.!！～]/u.test(suffix)?'':'！')+suffix;
+    }
+    const kon=KON_WHOLE.exec(text.normalize('NFKC'));
+    if(!kon||!konName(kon[2],kon[3],names))return undefined;
+    const suffix=kon[4].replace(/[ー~〜]+/gu,'～');
+    return kon[1]+'你好'+(/[。.!！～]/u.test(suffix)?'':'！')+suffix;
   }
-  function normalizeGreetingSource(value) {
+  function normalizeGreetingSource(value,names=[]) {
     const text=String(value||'');
     for(const {entry,opening} of rules){
       if(opening.test(text))return text.replace(opening,(_match,leading)=>leading+entry.standard);
     }
+    const kon=KON_OPENING.exec(text);
+    if(kon&&konName(kon[2],kon[3],names))return kon[1]+'こんにちは'+text.slice(kon[0].length);
     return text;
   }
   globalThis.VocaLumeStreamerVocabulary=Object.freeze({

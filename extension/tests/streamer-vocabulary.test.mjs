@@ -60,3 +60,18 @@ test('packaged content scripts load the same catalogue before scanning and both 
  assert.match(workflow,/streamer-vocabulary\.js streamer-vocabulary\.mjs/);
  assert.match(workflow,/youtube-source\.js youtube-cue\.mjs/);
 });
+
+test('こん + a known name is a time-neutral hello, never 晚上好, and other こん words stay',()=>{
+ const names=['星街すいせい','湊あくあ','Marine'];
+ // A katakana name written straight after hiragana こん needs no glossary.
+ assert.equal(greetingTranslation('こんマリ～'),'你好～');
+ // Hiragana or romaji names count only when the viewer keeps that name.
+ assert.equal(greetingTranslation('こんすい～',names),'你好～');
+ assert.equal(greetingTranslation('こんあくあ',names),'你好！');
+ assert.equal(greetingTranslation('konmarine',names),'你好！');
+ for(const text of ['こんすい','こんあくあ','konmarine'])assert.equal(greetingTranslation(text),undefined);
+ for(const text of ['こんど','コンビニ','こんばんは','こんにちは','こんマリ？','こんすいせいです'])assert.equal(greetingTranslation(text,names),undefined);
+ assert.equal(normalizeGreetingSource('こんすい～今日も来たよ',names),'こんにちは～今日も来たよ');
+ assert.equal(normalizeGreetingSource('こんマリ！今日もかわいい'),'こんにちは！今日もかわいい');
+ for(const text of ['こんどまた来るね','コンビニ行ってくる','こんすい～今日も来たよ','こんあくあ学園'])assert.equal(normalizeGreetingSource(text,text.includes('学園')?names:[]),text);
+});
