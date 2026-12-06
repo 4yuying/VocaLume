@@ -48,7 +48,8 @@ def main():
     if source.resolve() == target.resolve():
         raise ValueError("Firefox and universal ZIP paths must differ")
 
-    guide = Path(__file__).resolve().parents[1] / "docs" / "firefox-extension-install.md"
+    root = Path(__file__).resolve().parents[1]
+    guide = root / "docs" / "firefox-extension-install.md"
     with ZipFile(source) as universal, ZipFile(target, "w") as firefox:
         universal.getinfo("manifest.json")
         for entry in universal.infolist():
@@ -58,6 +59,8 @@ def main():
             data = universal.read(entry)
             if name == "manifest.json":
                 data = firefox_manifest(data)
+            elif name in NATIVE_HOST_FILES:
+                data = (root / "extension" / name).read_bytes()
             elif name == "INSTALL.md":
                 data = guide.read_bytes()
             firefox.writestr(entry, data, compresslevel=9)
