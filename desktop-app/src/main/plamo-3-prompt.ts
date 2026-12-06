@@ -307,8 +307,9 @@ const YUE_ZH_WRITTEN_FORMS: Readonly<Record<string, string>> = {
   打机: '玩遊戲'
 }
 
-export function normalizeWrittenCantonese(text: string): string {
-  return text.replace(/我哋|你哋|佢哋|今日|尋日|琴日|[聽听][日晚]|而家|打[機机]/gu,
+export function normalizeWrittenCantonese(text: string, fallback = text): string {
+  const readableText = text.includes('\uFFFD') ? fallback.replace(/\uFFFD/gu, '') : text
+  return readableText.replace(/我哋|你哋|佢哋|今日|尋日|琴日|[聽听][日晚]|而家|打[機机]/gu,
     word => YUE_ZH_WRITTEN_FORMS[word] ?? word)
 }
 
