@@ -241,3 +241,8 @@ it('normalizes colloquial terms the Cantonese rewrite model leaves in its output
   expect(normalizeWrittenCantonese('大家好，今日我哋睇直播，听日會同朋友打機。'))
     .toBe('大家好，今天我們睇直播，明天會同朋友玩遊戲。')
 })
+
+it('preserves the source when the Cantonese rewrite contains a truncated character', () => {
+  expect(normalizeWrittenCantonese('明天我會去\uFFFD', '聽日我哋去直播。')).toBe('明天我們去直播。')
+  expect(normalizeWrittenCantonese('明天我們會去直播。', '聽日我哋去直播。')).toBe('明天我們會去直播。')
+})
