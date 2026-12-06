@@ -124,6 +124,12 @@ test('Mac registration uses the installed App, supports custom names and preserv
   await writeFile(join(helpers,'capture-claim-helper'),'fixture',{mode:0o700});
   const launcher=installMac({extensionId,app,home:root});
   assert.equal(installMac({extensionId:secondId,app,home:root}),launcher);
+  assert.equal(installMac({firefox:true,app,home:root}),launcher);
+  for(const name of ['org.jtl.companion','org.jtl.ui_language']){
+   const firefox=JSON.parse(await readFile(join(root,'Library/Application Support/Mozilla/NativeMessagingHosts',name+'.json'),'utf8'));
+   assert.deepEqual(firefox.allowed_extensions,['vocalume@4yuying.github.io']);
+   assert.equal(firefox.allowed_origins,undefined);
+  }
   const script=await readFile(launcher,'utf8');
   assert.match(script,/ELECTRON_RUN_AS_NODE=1 "\$executable"/);
   assert.match(script,/native-host\.cjs/);
