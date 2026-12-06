@@ -3,10 +3,10 @@
 from pathlib import Path
 
 dist = Path(__file__).resolve().parents[1] / 'dist'
-VERSION = '4.6.6'
+VERSION = '4.6.9'
 ASSET_VERSION = '20261123'
 SITE_ORIGIN = 'https://vocalume.vercel.app'
-RELEASE_URL = f'https://github.com/clark970417-eng/VocaLume/releases/tag/beta-v{VERSION}'
+RELEASE_URL = f'https://github.com/4yuying/VocaLume/releases/tag/{VERSION}'
 
 ORBIT_SVG = (
     '<svg class="language-orbit" viewBox="0 0 200 200" fill="none" aria-hidden="true">'
