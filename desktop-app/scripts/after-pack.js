@@ -19,6 +19,15 @@ exports.default = async function afterPack(context) {
       execFileSync('/usr/bin/xcrun', ['swiftc', '-O', '-target', target,
         path.join(__dirname, source), '-o', path.join(helperDir, name)], { stdio: 'inherit' })
     }
+    if (arm64) {
+      try {
+        execFileSync('/usr/bin/xcrun', ['swiftc', '-O', '-target', 'arm64-apple-macos26.0',
+          path.join(__dirname, 'apple-stt/Sources/main.swift'), '-o', path.join(helperDir, 'apple-stt')], { stdio: 'inherit' })
+      } catch (error) {
+        // Macs without this helper use the existing SenseVoice compatibility path.
+        console.warn(`[after-pack] Apple SpeechTranscriber unavailable: ${error.message}`)
+      }
+    }
     await fixMacOS(context)
   } else if (platform === 'windows') {
     await fixWindows(context)
