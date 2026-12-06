@@ -97,6 +97,28 @@ describe('PLaMo 3 translation prompt', () => {
   })
 })
 
+describe('livestream chat terms', () => {
+  it.each([
+    ['The stream was fun', 'en', 'zh', 'stream', '直播'],
+    ['다음 방송은 언제예요?', 'ko', 'zh', '방송', '直播'],
+    ['下次什麼時候開台？', 'zh', 'en', '開台', 'go live'],
+    ['初見です、よろしく', 'ja', 'zh', '初見です', '第一次來看']
+  ])('offers the stream meaning for %s', async (text, from, to, source, target) => {
+    const prompt = JSON.stringify(await buildPlamo3Prompt(text, from, to))
+    expect(prompt).toContain('<|plamo:index|>')
+    expect(prompt).toContain(`"${source}"`)
+    expect(prompt).toContain(`"${target}"`)
+  })
+
+  it.each([
+    ['We crossed a stream in the forest', 'en', 'zh'],
+    ['뉴스 방송을 봤어요', 'ko', 'zh'],
+    ['このゲームは初見です', 'ja', 'zh']
+  ])('leaves other meanings alone: %s', async (text, from, to) => {
+    expect(JSON.stringify(await buildPlamo3Prompt(text, from, to))).not.toContain('<|plamo:index|>')
+  })
+})
+
 describe('PLaMo 3 livestream terms beyond Japanese to Chinese', () => {
   it('gives Korean captions the stream words PLaMo 3 misread', () => {
     expect(plamoLiveTerms('다음 주에 합방 있어요.', 'ko', 'zh')).toEqual([{ source: '합방', target: '聯動直播' }])
@@ -166,5 +188,25 @@ describe('PLaMo 3 proper nouns and Cantonese chat', () => {
     expect(plamoLiveTerms('The team members met today.', 'en', 'zh')).toEqual([])
     expect(plamoLiveTerms('The file is 64 bits.', 'en', 'zh')).toEqual([])
     expect(plamoLiveTerms('ママに新衣装を描いてもらいました', 'ja', 'zh')).toEqual([{ source: 'ママ', target: '繪師媽媽' }])
+  })
+})
+
+describe('chat lines measured in the 4.7.0 preview test', () => {
+  it.each([
+    ['我第一次來', 'zh', 'en', "I'm here for the first time"],
+    ['辛苦了，晚安', 'zh', 'ko', '수고하셨어요'],
+    ['それな、まじでわかる', 'ja', 'zh', '沒錯']
+  ])('gives %s its chat meaning', async (text, from, to, target) => {
+    expect(JSON.stringify(await buildPlamo3Prompt(text, from, to))).toContain(target)
+  })
+
+  it('does not treat a first visit to a workplace as a chat greeting', async () => {
+    expect(JSON.stringify(await buildPlamo3Prompt('這是我第一次來這裡', 'zh', 'en'))).not.toContain('first time"')
+  })
+
+  it('shortens stretched English letters before translating', async () => {
+    const prompt = JSON.stringify(await buildPlamo3Prompt('I LOVE THIS VIDEOOOO', 'en', 'zh'))
+    expect(prompt).toContain('VIDEOO')
+    expect(prompt).not.toContain('VIDEOOO')
   })
 })

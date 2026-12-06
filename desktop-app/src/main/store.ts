@@ -244,7 +244,7 @@ export const store = new Store<AppSettings>({
     slmSpeculativeDecoding: false,
     simulMtEnabled: true,
     simulMtWaitK: 2,
-    draftTranslationEngine: 'offline-hymt2',
+    draftTranslationEngine: 'offline-plamo3',
     whisperVariant: 'kotoba-v2.0',
     moonshineVariant: 'base',
     sherpaOnnxModel: 'whisper-base',

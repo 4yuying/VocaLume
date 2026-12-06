@@ -12,7 +12,7 @@ export function registerMobileCompanionIpc(ctx: AppContext): void {
       throw new Error('Download PLaMo 3 Translate 0.8B from the desktop Models tab, then try again.')
     }
     return new PLaMo3Translator({ kvCacheQuant: store.get('slmKvCacheQuant') })
-  })
+  }, { keepLoadedMs: 3 * 60_000 })
 
   ipcMain.handle('mobile-companion-status', () => getMobileCompanionStatus())
   ipcMain.handle('set-mobile-companion', (_event, enabled: unknown, wifi: unknown) => {

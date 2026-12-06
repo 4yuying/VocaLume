@@ -42,7 +42,9 @@ beforeEach(() => {
   ctx = { pipeline: null } as AppContext
   registerTextTranslationIpc(ctx)
   expect(mocks.handle).toHaveBeenCalledWith('translate-text', expect.any(Function))
-  translate = mocks.handle.mock.calls[0][1] as Translate
+  // Most cases check release behaviour, so they use a translator that keeps nothing loaded.
+  const unkept = createTextTranslator(ctx)
+  translate = (_event, text, from, to) => unkept(text, from, to)
 })
 
 describe('desktop text translation', () => {
@@ -60,6 +62,20 @@ describe('desktop text translation', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('keeps the model loaded between messages from the text tab', async () => {
+    const handler = mocks.handle.mock.calls[0][1] as Translate
+    await handler(null, '明天下午開會吧', 'zh', 'ja')
+    await handler(null, '好的沒問題', 'zh', 'ja')
+    expect(mocks.initialize).toHaveBeenCalledOnce()
+    expect(mocks.dispose).not.toHaveBeenCalled()
+  })
+
+  it('offers stream terminology for speech recognized with 臺', async () => {
+    await translate(null, '明天晚上開臺記得來看', 'zh', 'ja')
+    expect(mocks.translate.mock.calls[0][0]).toBe('明天晚上開台記得來看')
+    expect(mocks.translate.mock.calls[0][3].glossary).toContainEqual({ source: '開台', target: '配信開始' })
   })
 
   it('translates common phrases and preserves emoji without loading a model', async () => {

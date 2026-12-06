@@ -35,7 +35,7 @@ const JA_ZH_LIVE_TERMS = [
 interface LiveTerm { source: string; target: string; match?: RegExp; when?: RegExp; unless?: RegExp }
 
 // 방송국, 방송사, TV and news are broadcasting, not a creator's stream.
-const KO_BROADCASTING = /방송(?:국|사|인)|TV|티비|뉴스|드라마|라디오|예능/iu
+const KO_BROADCASTING = /방송(?:국|사|인)|TV|티비|텔레비전|뉴스|드라마|라디오|예능/iu
 // 방종 is also a word for self-indulgence; ending a stream is said as a verb.
 const KO_END_STREAM = /방종(?:할|합|하|했|각)/u
 // 클립 is also a paper clip; a stream clip is made, cut, uploaded or thanked for.
@@ -129,7 +129,11 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
     { source: 'オフコラボ', target: '線下聯動' },
     { source: 'マシュマロ', target: '棉花糖提問箱', when: JA_MARSHMALLOW },
     { source: 'モデレーター', target: '管理員' },
-    { source: '待機所', target: '待機室' }
+    { source: '待機所', target: '待機室' },
+    // A chat greeting; このゲームは初見です is about playing something new.
+    { source: '初見です', target: '第一次來看', match: /^初見です/u },
+    // それな agrees with the previous message; the model read it as 那個.
+    { source: 'それな', target: '沒錯', match: /^それな/u }
   ],
   'ja-en': [
     { source: '切り抜き', target: 'clip' },
@@ -140,6 +144,9 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
   ],
   'zh-ko': [
     { source: '開live', target: '방송' },
+    // Chat sign-offs came out in the plain form (수고했다, 잘 자), rude to a streamer.
+    { source: '辛苦了', target: '수고하셨어요' },
+    { source: '晚安', target: '안녕히 주무세요' },
     { source: '直播存檔', target: '다시보기' },
     { source: '我推', target: '최애' },
     { source: '超級留言', target: '슈퍼챗' },
@@ -155,6 +162,10 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
     { source: '超級留言', target: 'スパチャ' }
   ],
   'zh-en': [
+    // PLaMo 3 read 開台 in a short chat line as a product launch.
+    // A first visit came out as a title, My First Visit.
+    { source: '我第一次來', target: "I'm here for the first time", match: /^我第一次[來来]/u },
+    { source: '開台', target: 'go live', match: /開[台臺]/u, unless: /電視|電臺|電台|燈/u },
     { source: '聽日', target: 'tomorrow' },
     { source: '超級留言', target: 'Super Chat' },
     { source: '直播存檔', target: 'VOD' },
@@ -162,6 +173,8 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
     { source: '我推', target: 'oshi' }
   ],
   'en-zh': [
+    // Short chat lines alone once came back as 溪流 (a creek); 4.7.0 measured that.
+    { source: 'stream', target: '直播', match: latin('(?:live ?)?stream'), unless: /\b(?:river|creek|water|bank|mountain|fish\w*|forest|data|bytes?|file)\b/iu },
     { source: 'raid', target: '突襲', match: latin('raid(?:s|ed)?') },
     { source: 'lurking', target: '潛水', match: latin('lurk(?:ing|er|ers)?') },
     { source: 'mods', target: '管理員', match: latin('mods?|moderators?') },
@@ -314,7 +327,8 @@ export async function buildPlamo3Prompt(
   }
   parts.push(
     tokens(`${tag}input${sourceAttribute}${msg}`),
-    text,
+    // Stretched letters (VIDEOOOO) made the model emit filler syllables.
+    sourceLanguage === 'en' ? text.replace(/([A-Za-z])\1{2,}/gu, '$1$1') : text,
     tokens(`${tag}output${lang}`),
     targetLanguage,
     tokens(msg)

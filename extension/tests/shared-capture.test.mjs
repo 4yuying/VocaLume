@@ -72,10 +72,10 @@ for(const mode of ['desktop','browser']){
   const draft=await state.call({type:'make-draft',direction:'ja-zh',text:'明日の配信は午後九時に始まります。'});
   assert.equal(draft.ok,true,draft.error);
   assert.equal(draft.text.draft,'明天的直播將於晚上9點開始。');
-  assert.equal(state.requests,mode==='desktop'?0:1);
+  assert.equal(state.requests,0,'a draft uses the on-device model in both modes');
   await state.call({type:'subtitle-control',action:'stop'});
   assert.deepEqual(state.operations.map(item=>item.op),
-   mode==='browser'?['browser-claim','release-capture']:['init','translate','release-capture']);
+   mode==='browser'?['browser-claim','translate','release-capture']:['init','translate','release-capture']);
   assert.equal(state.updates.at(-1).item,null);
  });
 }
