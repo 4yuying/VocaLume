@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { mkdtempSync, symlinkSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { openObsRelease } from './obs-release-render'
 
 test('Intel DMG starts and writes Japanese desktop and OBS captions', async () => {
   test.skip(!process.env.QA_INTEL_APP || !process.env.QA_MODELS, 'Requires a mounted Intel DMG and SenseVoice model')
@@ -18,6 +19,7 @@ test('Intel DMG starts and writes Japanese desktop and OBS captions', async () =
     args: ['--user-data-dir=' + profile],
     env: { ...process.env, SKIP_ONBOARDING: '1' }
   })
+  let obs: Awaited<ReturnType<typeof openObsRelease>> | undefined
   try {
     expect(await app.evaluate(({ app }) => ({
       arch: process.arch, version: app.getVersion(), packaged: app.getAppPath().endsWith('app.asar')
@@ -31,6 +33,7 @@ test('Intel DMG starts and writes Japanese desktop and OBS captions', async () =
       await window.api.configureObsCaptionTransport('file', '')
       return window.api.configureObsCaptions('bilingual')
     })
+    if (process.env.QA_OBS_BINARY) obs = await openObsRelease(process.env.QA_OBS_BINARY, status)
     const result = await settings.evaluate(async samples => {
       await window.api.saveSettings({ sourceLanguage: 'ja', targetLanguage: 'ja' })
       const start = await window.api.pipelineStart({ mode: 'cascade', sttEngineId: 'sensevoice-sherpa', translatorEngineId: 'google-public-translate' }, true)
@@ -40,10 +43,13 @@ test('Intel DMG starts and writes Japanese desktop and OBS captions', async () =
     expect(result?.sourceText).toMatch(/[\u3040-\u30ff]/)
     await expect(overlay.getByText(result!.translatedText, { exact: true }).first()).toBeVisible()
     await expect.poll(() => readFileSync(status.path, 'utf8').replace(/\s/g, '')).toContain(result!.translatedText.replace(/\s/g, ''))
+    await obs?.assertFrame('caption', true)
     await settings.evaluate(() => window.api.pipelineStop())
     await expect.poll(() => readFileSync(status.path, 'utf8')).toBe('')
+    await obs?.assertFrame('cleared', false)
     console.log('Intel DMG, desktop overlay and OBS caption file passed')
   } finally {
+    obs?.close()
     await app.close()
   }
 })

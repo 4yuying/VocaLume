@@ -9,7 +9,9 @@ export async function openObsRelease(binary: string, caption: { path: string; br
   const evidence = resolve('qa-evidence')
   const home = mkdtempSync(join(tmpdir(), 'vocalume-obs-'))
   const windows = process.platform === 'win32'
-  const root = windows ? resolve(dirname(binary), '../../config/obs-studio') : join(home, 'obs-studio')
+  const mac = process.platform === 'darwin'
+  const root = windows ? resolve(dirname(binary), '../../config/obs-studio')
+    : join(home, mac ? 'Library/Application Support/obs-studio' : 'obs-studio')
   const config = join(root, 'plugin_config/obs-websocket')
   const password = randomBytes(24).toString('hex')
   const port = 44609
@@ -20,11 +22,11 @@ export async function openObsRelease(binary: string, caption: { path: string; br
   }), { mode: 0o600 })
   writeFileSync(join(root, 'user.ini'), '[General]\nFirstRun=true\n')
   const legacyWebSocket = `[OBSWebSocket]\nFirstLoad=false\nServerEnabled=true\nServerPort=${port}\nAuthRequired=true\nServerPassword=${password}\nAlertsEnabled=false\n`
-  writeFileSync(join(root, 'global.ini'), '[General]\nFirstRun=true\nBrowserHWAccel=false\n' + (windows ? '' : legacyWebSocket), { mode: 0o600 })
+  writeFileSync(join(root, 'global.ini'), '[General]\nFirstRun=true\nBrowserHWAccel=false\nMacOSPermissionsDialogLastShown=999\n' + (windows || mac ? '' : legacyWebSocket), { mode: 0o600 })
   const log = openSync(join(evidence, 'obs.log'), 'w')
   const processHandle = spawn(binary, [
     ...(windows ? ['--portable'] : []), '--multi', '--disable-shutdown-check', '--disable-updater', '--disable-missing-files-check'
-  ], { cwd: dirname(binary), env: { ...process.env, XDG_CONFIG_HOME: home }, stdio: ['ignore', log, log] })
+  ], { cwd: dirname(binary), env: { ...process.env, XDG_CONFIG_HOME: home, ...(mac ? { HOME: home, CFFIXED_USER_HOME: home } : {}) }, stdio: ['ignore', log, log] })
   closeSync(log)
 
   type Response = { requestStatus: { result: boolean; comment?: string }; responseData?: Record<string, any> }
@@ -82,7 +84,7 @@ export async function openObsRelease(binary: string, caption: { path: string; br
     expect(inputKind).toBeTruthy()
     const inputSettings = windows
       ? { url: caption.browserUrl, width: 1280, height: 480, shutdown: false }
-      : { from_file: true, text_file: caption.path, font: { face: 'Noto Sans CJK KR', style: 'Regular', size: 36 } }
+      : { from_file: true, text_file: caption.path, font: { face: mac ? 'Arial Unicode MS' : 'Noto Sans CJK KR', style: 'Regular', size: 36 } }
     await call('CreateInput', { sceneName, inputKind, inputSettings, inputName: 'VocaLume QA', sceneItemEnabled: true })
     console.log(`OBS ${obsVersion} actual ${inputKind} in scene ${sceneName}`)
     const assertFrame = async (name: string, expected: boolean) => {
