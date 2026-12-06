@@ -7,6 +7,7 @@ This file records user-facing changes. Public preview builds use `beta-vX.Y.Z` t
 - Use natural Japanese phrasing for 開台 and translate standalone elongated English praise such as “soooo good” without assuming it describes food.
 - Remove the obsolete quality selector from the extension popup. Drafts use PLaMo 3 automatically.
 - Keep the desktop subtitle window at its last dragged position when the pointer is released.
+- Run the macOS Whisper fallback for voice replies in a separate process so a native recognition failure leaves the app open.
 - Reconnect when a live audio decoder stops producing samples, and preserve the reason when a stream becomes sign-in only.
 - Give waiting Twitch messages a turn even when newer messages continue to arrive.
 
