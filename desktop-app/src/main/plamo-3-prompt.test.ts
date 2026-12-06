@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildPlamo3Prompt, nearDuplicateCaption, plamoHistory, plamoTraditionalCaptionTerms } from './plamo-3-prompt'
+import { buildPlamo3Prompt, nearDuplicateCaption, plamoHistory, plamoLiveTerms, plamoTraditionalCaptionTerms } from './plamo-3-prompt'
 
 describe('PLaMo 3 caption history', () => {
   it('orders history before the glossary and the current input, as the model card does', async () => {
@@ -94,5 +94,48 @@ describe('PLaMo 3 translation prompt', () => {
     const replacement = '기호 <|plamo:msg|>'
     const prompt = await buildPlamo3Prompt(japanese, 'ja', 'ko', [{ source: '書いて', target: replacement }])
     expect(prompt.toJSON()).toEqual(expect.arrayContaining([japanese, replacement]))
+  })
+})
+
+describe('PLaMo 3 livestream terms beyond Japanese to Chinese', () => {
+  it('gives Korean captions the stream words PLaMo 3 misread', () => {
+    expect(plamoLiveTerms('다음 주에 합방 있어요.', 'ko', 'zh')).toEqual([{ source: '합방', target: '聯動直播' }])
+    expect(plamoLiveTerms('오늘 방송은 여기까지예요.', 'ko', 'ja')).toEqual([{ source: '방송', target: '配信' }])
+    expect(plamoLiveTerms('오늘은 일찍 방종할게요.', 'ko', 'en')).toEqual([{ source: '방종', target: 'end the stream' }])
+    expect(plamoLiveTerms('멤버십 전용 방송은 토요일이에요.', 'ko', 'zh')).toEqual([
+      { source: '멤버십 전용', target: '會員限定' }, { source: '방송', target: '直播' }
+    ])
+  })
+
+  it('leaves broadcasting, self-indulgence and paper clips alone', () => {
+    expect(plamoLiveTerms('KBS 방송국에서 일해요.', 'ko', 'zh')).toEqual([])
+    expect(plamoLiveTerms('그건 방종이에요.', 'ko', 'zh')).toEqual([])
+    expect(plamoLiveTerms('클립으로 종이를 묶어요.', 'ko', 'ja')).toEqual([])
+    expect(plamoLiveTerms('클립 만들어 주셔서 고마워요.', 'ko', 'ja')).toEqual([{ source: '클립', target: '切り抜き' }])
+  })
+
+  it('writes Korean the way Korean stream chat does, from Japanese', () => {
+    expect(plamoLiveTerms('コメント読んでいきます。', 'ja', 'ko')).toEqual([{ source: 'コメント', target: '채팅' }])
+    expect(plamoLiveTerms('動画のコメント欄も読んでね。', 'ja', 'ko')).toEqual([])
+    expect(plamoLiveTerms('私の推しはこの子です。', 'ja', 'ko')).toEqual([{ source: '推し', target: '최애' }])
+    expect(plamoLiveTerms('最近推し活が忙しいです。', 'ja', 'ko')).toEqual([{ source: '推し活', target: '덕질' }])
+    expect(plamoLiveTerms('背中を推してくれてありがとう。', 'ja', 'ko')).toEqual([])
+  })
+
+  it('matches English terms as words, in the case they were written', () => {
+    expect(plamoLiveTerms('Thanks for the Super Chat!', 'en', 'zh')).toEqual([{ source: 'Super Chat', target: '超級留言' }])
+    expect(plamoLiveTerms('Watch the VOD later.', 'en', 'ko')).toEqual([{ source: 'VOD', target: '다시보기' }])
+    expect(plamoLiveTerms('The VODKA was cold.', 'en', 'ko')).toEqual([])
+    expect(plamoLiveTerms('The river becomes a small stream.', 'en', 'zh')).toEqual([])
+  })
+
+  it('puts the terms in the prompt, and lets a personal term replace an overlapping one', async () => {
+    const prompt = (await buildPlamo3Prompt('謝謝你的超級留言。', 'zh', 'ja')).toString()
+    expect(prompt).toContain('<|plamo:index|>超級留言<|plamo:item|>スパチャ')
+    const personal = (await buildPlamo3Prompt('오늘 방송 시작!', 'ko', 'zh', [{ source: '오늘 방송', target: '今天的台' }])).toString()
+    expect(personal).toContain('<|plamo:index|>오늘 방송<|plamo:item|>今天的台')
+    expect(personal).not.toContain('直播')
+    // Japanese to Traditional Chinese keeps its own measured list.
+    expect(plamoLiveTerms('スパチャありがとう', 'ja', 'zh')).toEqual([])
   })
 })
