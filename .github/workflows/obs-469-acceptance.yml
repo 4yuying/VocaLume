@@ -1,0 +1,128 @@
+name: 4.6.9 packaged desktop acceptance
+on:
+  push:
+    branches: [fix/macos-obs-browser-source]
+    paths: ['.github/workflows/obs-469-acceptance.yml', 'desktop-app/e2e/obs-release-*', 'desktop-app/e2e/korean-zipformer-ci.spec.ts']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  acceptance:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            artifact: Windows
+          - runner: ubuntu-24.04
+            artifact: Linux
+          - runner: macos-15-intel
+            artifact: macOS-Intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop-app
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_RUN: '47645242194'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: |
+          npm ci --ignore-scripts
+          python -m pip install Pillow
+      - name: Download exact branch packages
+        env:
+          ARTIFACT: desktop-${{ matrix.artifact }}
+        run: |
+          url="repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN"
+          [[ "$(gh api "$url" --jq .head_sha)" == 3f30f093d099a9537aa40fadf323c576a1b7c93d ]]
+          for attempt in {1..65}; do
+            if gh api "$url/artifacts" --jq '.artifacts[].name' | grep -Fx "$ARTIFACT"; then
+              gh run download "$BUILD_RUN" -R "$GITHUB_REPOSITORY" -n "$ARTIFACT" -D qa-package
+              exit
+            fi
+            [[ "$(gh api "$url" --jq .status)" != completed ]] || break
+            sleep 15
+          done
+          echo "Missing build artifact $ARTIFACT" >&2
+          exit 1
+      - name: Install Windows NSIS candidate and OBS
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP 'VocaLume'
+          $candidate = Get-ChildItem qa-package -Recurse -Filter '*.exe' | Select-Object -First 1
+          $installer = Start-Process -FilePath $candidate.FullName -ArgumentList '/S', "/D=$dest" -PassThru -Wait
+          if ($installer.ExitCode -ne 0) { throw "NSIS exited $($installer.ExitCode)" }
+          $app = Get-ChildItem $dest -Filter VocaLume.exe -Recurse | Select-Object -First 1
+          if (!$app) { throw "Installed executable missing" }
+          "KOREAN_PACKAGED_APP=$($app.FullName)" | Out-File $env:GITHUB_ENV -Append
+          curl.exe -fsSL --retry 3 https://github.com/obsproject/obs-studio/releases/download/33.0.3/OBS-Studio-33.0.3-Windows-x64.zip -o obs.zip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Expand-Archive obs.zip -DestinationPath qa-obs
+          "QA_OBS_BINARY=$((Resolve-Path qa-obs/bin/64bit/obs64.exe).Path)" | Out-File $env:GITHUB_ENV -Append
+      - name: Prepare Linux FUSE and OBS
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgtk-3-0t64 libnss3 libasound2t64 libfuse2t64 fuse3 obs-studio
+          test -c /dev/fuse || sudo modprobe fuse
+          test -c /dev/fuse
+          if ! command -v fusermount; then sudo ln -s "$(command -v fusermount3)" /usr/local/bin/fusermount; fi
+          image=$(find "$PWD/qa-package" -name '*.AppImage' -print -quit)
+          chmod +x "$image"
+          echo "KOREAN_PACKAGED_APP=$image" >> "$GITHUB_ENV"
+          echo "QA_OBS_BINARY=$(command -v obs)" >> "$GITHUB_ENV"
+      - name: Prepare Korean broadcast sample
+        if: runner.os != 'macOS'
+        run: |
+          curl -fsSL --retry 3 https://catalog.ldc.upenn.edu/desc/addenda/LDC2006S42.wav -o korean-voa.wav
+          python - <<'PY'
+          import hashlib, wave
+          from pathlib import Path
+          assert hashlib.sha256(Path("korean-voa.wav").read_bytes()).hexdigest() == "dcb7971c9d08c283451e920318a678dbc37e0e533751786f5b502e65a3fd4e47"
+          with wave.open("korean-voa.wav", "rb") as f:
+              assert (f.getframerate(), f.getsampwidth(), f.getnchannels()) == (16000, 2, 1)
+              f.setpos(round(12.323 * 16000))
+              Path("korean.pcm").write_bytes(f.readframes(round(6.057 * 16000)))
+          PY
+      - name: Test installed Windows app and OBS
+        if: runner.os == 'Windows'
+        run: KOREAN_PCM=korean.pcm npx playwright test korean-zipformer-ci
+      - name: Test FUSE-mounted Linux app and OBS
+        if: runner.os == 'Linux'
+        run: |
+          unset APPIMAGE_EXTRACT_AND_RUN APPIMAGE_EXTRACT_AND_RUN_MODE
+          KOREAN_REQUIRE_FUSE=1 KOREAN_PCM=korean.pcm xvfb-run -a npx playwright test korean-zipformer-ci
+      - name: Mount Intel DMG and test packaged captions
+        if: runner.os == 'macOS'
+        run: |
+          image=$(find qa-package -name '*.dmg' -print -quit)
+          mkdir -p "$RUNNER_TEMP/vocalume-dmg"
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/vocalume-dmg" "$image"
+          intel_app="$RUNNER_TEMP/vocalume-dmg/VocaLume.app/Contents/MacOS/VocaLume"
+          file "$intel_app" | grep x86_64
+          store="$RUNNER_TEMP/qa-models/sherpa-onnx/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17"
+          mkdir -p "$store"
+          root=https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main
+          curl -fsSL --retry 3 "$root/model.int8.onnx" -o "$store/model.int8.onnx"
+          curl -fsSL --retry 3 "$root/tokens.txt" -o "$store/tokens.txt"
+          (cd "$store"; printf '%s\n' 'c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51  model.int8.onnx' 'f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc  tokens.txt' | shasum -a 256 -c -)
+          QA_INTEL_APP="$intel_app" QA_MODELS="$RUNNER_TEMP/qa-models" npx playwright test obs-release-intel
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: acceptance-${{ matrix.artifact }}
+          path: |
+            desktop-app/test-results
+            desktop-app/qa-evidence
+          if-no-files-found: ignore
