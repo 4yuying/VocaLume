@@ -145,6 +145,14 @@ const ownOshi=source=>{const own=OWN_OSHI.exec(source)?.[0];return own?[{source:
 export function captionTerminology(text,direction,glossary=[]){
  return chatTerminology(text,direction,glossary).filter(entry=>entry.source!=='配信');
 }
+export function englishShortChatTranslation(text){
+ const line=text.trim();
+ // A standalone weekday wish can use an abbreviation. Questions, names
+ // addressed with a comma and longer sentences still need context.
+ if(/^(?:good[ \t]+thur(?:s|sday)?|happy[ \t]+thu(?:r(?:s|sday)?)?)[.!！。]*$/iu.test(line))return '星期四愉快！';
+ if(/^so{2,}\s+good[.!！。]*$/iu.test(line))return '太棒了！';
+ if(/^that[ \t]+was[ \t]+so{2,}[ \t]+good[.!！。]*$/iu.test(line))return '剛剛太棒了！';
+}
 /** `names` are the viewer's glossary sources: a こん + name hello is recognised
  * only for a name already known (see streamer-vocabulary.js). `greetingOnly`
  * is set when a glossary term matched. */
@@ -153,6 +161,10 @@ export function phraseTranslation(text,direction,knownNames=[],greetingOnly=fals
  // With a matched glossary term only a こん + name hello is answered here; the
  // rest of the fixed phrases would bypass the viewer's terms.
  if(greetingOnly)return direction==='ja-zh'?greetingTranslation(text,knownNames):undefined;
+ if(direction==='en-zh'){
+  const short=englishShortChatTranslation(text);
+  if(short!==undefined)return short;
+ }
  if(isNonLinguisticText(text))return text;
  if(alreadyTargetLanguage(text,from,to))return text;
  const names=protectNames(text);
