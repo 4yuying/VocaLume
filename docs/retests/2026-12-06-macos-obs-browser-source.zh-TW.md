@@ -50,3 +50,14 @@ OBS 33.0.3 使用的 obs-browser macOS 建置啟用 Qt 訊息迴圈，第一次�
 - [CEF 主執行緒及訊息迴圈要求](https://github.com/chromiumembedded/cef/blob/master/docs/general_usage.md#message-loop-integration)
 
 桌面建置、TypeScript 及 5 項 OBS 字幕測試通過。測試 App 的 `app.asar` SHA-256 為 `a746c8b64a9393aa9eef9ab4df6d99d80a94d8707fda46ee5cfd0cf9fb0c6f85`。
+
+## 第五輪 WebSocket 首次建立冷啟動驗收
+
+在 Apple Silicon 的 OBS Studio 33.0.3 新增一個選用的 [相容外掛](../../tools/obs-browser-bootstrap/README.md)。它在 OBS 載入模組完成後呼叫內建瀏覽器的初始化入口，並檢查執行緒為 macOS 主執行緒和 OBS 版本為 33.0.3。如此一來，WebSocket 的第一個 `CreateInput` 建立來源時，CEF 已完成初始化。使用原版 OBS、obs-browser、obs-websocket 和標準 `CreateInput`。
+
+| 冷啟動對照 | 結果 |
+| --- | --- |
+| 空場景，透過 WebSocket 新增第一個 Browser Source，網址為綠底靜態 HTML | OBS 場景截圖顯示綠底與測試文字。 |
+| 空場景，透過 WebSocket 新增第一個 Browser Source，網址為 VocaLume 字幕頁 | 兩個全新的隔離設定均通過。標準 `GetInputList` 確認建立前有零個 Browser Source，第一次 `CreateInput` 成功，兩組粵語原文與繁中譯文依序出畫。停止翻譯後截圖完全透明，OBS 正常退出。 |
+
+外掛以本機 ad hoc 簽署，測試限 Apple Silicon macOS 26.7.3 與 OBS 33.0.3。測試包沿用第四輪 App，新增外掛、原始碼和驗收證據。未安裝到日常 OBS 設定，未發佈。
