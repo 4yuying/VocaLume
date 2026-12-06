@@ -8,3 +8,5 @@
 | pdf.js (pdfjs-dist) | 4.10.38 | Apache-2.0 | `pdfjs/` |
 
 The OCR models are not bundled; they are downloaded once on first use into the browser's Cache Storage and checked against the pinned SHA-256 before use.
+
+The subtitle sound-tag and entity cleanup in `reader/text-tools.js` (`cleanSubtitle`) is an original implementation of an idea from jammaru/sakutto `src/captions/text-cleanup.ts` (MIT); no code was copied.
