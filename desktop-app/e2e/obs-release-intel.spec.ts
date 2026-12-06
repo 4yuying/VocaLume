@@ -39,7 +39,7 @@ test('Intel DMG starts and writes Japanese desktop and OBS captions', async () =
     }, audio)
     expect(result?.sourceText).toMatch(/[\u3040-\u30ff]/)
     await expect(overlay.getByText(result!.translatedText, { exact: true }).first()).toBeVisible()
-    await expect.poll(() => readFileSync(status.path, 'utf8')).toContain(result!.translatedText)
+    await expect.poll(() => readFileSync(status.path, 'utf8').replace(/\s/g, '')).toContain(result!.translatedText.replace(/\s/g, ''))
     await settings.evaluate(() => window.api.pipelineStop())
     await expect.poll(() => readFileSync(status.path, 'utf8')).toBe('')
     console.log('Intel DMG, desktop overlay and OBS caption file passed')

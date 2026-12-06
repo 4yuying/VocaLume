@@ -19,7 +19,8 @@ export async function openObsRelease(binary: string, caption: { path: string; br
     first_load: false, server_enabled: true, server_port: port, auth_required: true, server_password: password, alerts_enabled: false
   }), { mode: 0o600 })
   writeFileSync(join(root, 'user.ini'), '[General]\nFirstRun=true\n')
-  writeFileSync(join(root, 'global.ini'), '[General]\nFirstRun=true\nBrowserHWAccel=false\n')
+  const legacyWebSocket = `[OBSWebSocket]\nFirstLoad=false\nServerEnabled=true\nServerPort=${port}\nAuthRequired=true\nServerPassword=${password}\nAlertsEnabled=false\n`
+  writeFileSync(join(root, 'global.ini'), '[General]\nFirstRun=true\nBrowserHWAccel=false\n' + (windows ? '' : legacyWebSocket), { mode: 0o600 })
   const log = openSync(join(evidence, 'obs.log'), 'w')
   const processHandle = spawn(binary, [
     ...(windows ? ['--portable'] : []), '--multi', '--disable-shutdown-check', '--disable-updater', '--disable-missing-files-check'
@@ -81,7 +82,7 @@ export async function openObsRelease(binary: string, caption: { path: string; br
     expect(inputKind).toBeTruthy()
     const inputSettings = windows
       ? { url: caption.browserUrl, width: 1280, height: 480, shutdown: false }
-      : { from_file: true, text_file: caption.path, font: { face: 'DejaVu Sans', style: 'Book', size: 36 } }
+      : { from_file: true, text_file: caption.path, font: { face: 'Noto Sans CJK KR', style: 'Regular', size: 36 } }
     await call('CreateInput', { sceneName, inputKind, inputSettings, inputName: 'VocaLume QA', sceneItemEnabled: true })
     console.log(`OBS ${obsVersion} actual ${inputKind} in scene ${sceneName}`)
     const assertFrame = async (name: string, expected: boolean) => {

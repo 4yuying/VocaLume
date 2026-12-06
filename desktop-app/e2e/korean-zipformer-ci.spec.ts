@@ -85,7 +85,7 @@ test('desktop starts and displays Korean captions from Zipformer', async () => {
     expect(await settings.evaluate(() => Reflect.get(window, 'koreanSmokeStatuses'))).toContain('Korean Zipformer ready')
     await expect(overlay.getByText(/안녕하십니까|워싱턴/).first()).toBeVisible()
     if (obs && obsStatus) {
-      await expect.poll(() => readFileSync(obsStatus.path, 'utf8')).toContain(result!.translatedText)
+      await expect.poll(() => readFileSync(obsStatus.path, 'utf8').replace(/\s/g, '')).toContain(result!.translatedText.replace(/\s/g, ''))
       await obs.assertFrame('caption', true)
       await settings.evaluate(() => window.api.pipelineStop())
       await expect.poll(() => readFileSync(obsStatus.path, 'utf8')).toBe('')
