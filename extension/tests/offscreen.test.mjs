@@ -150,3 +150,30 @@ for(const failedDelivery of [false,true]) test(`stop drains queued speech and fi
  assert.equal(result.ok,!failedDelivery);assert.equal(asr.terminated,true);assert.equal(delivering,3);
  if(failedDelivery)assert.match(result.error,/傳送失敗/);
 });
+
+test('power saving reaches the VAD as a one-second preview interval and follows live changes for its own session',async()=>{
+ let listener,capture;const workers=[];
+ class Worker{constructor(url){this.url=url;this.posts=[];workers.push(this);}postMessage(m){this.posts.push(m);}terminate(){}}
+ class AudioContext{constructor(){this.sampleRate=48000;this.audioWorklet={addModule:async()=>{}};}resume(){}createMediaStreamSource(){return {connect(){},disconnect(){}};}close(){return Promise.resolve();}}
+ class AudioWorkletNode{constructor(){this.port={};capture=this;}connect(){}disconnect(){}}
+ const track={stop(){}};
+ const chrome={runtime:{id:'test',sendMessage:async()=>({ok:true}),onMessage:{addListener:f=>listener=f}}};
+ const src=fs.readFileSync(new URL('../offscreen.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
+ vm.runInNewContext(src,{chrome,Worker,AudioContext,AudioWorkletNode,navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[track],getAudioTracks:()=>[track]})}},SpeechResultFilter,cleanText,Agreement,DecodeQueue,Measurements,PreviewBudget,Date,performance,setTimeout:()=>1,clearTimeout(){},setInterval:()=>1,clearInterval(){}});
+ const call=m=>new Promise(r=>listener(m,{},r));
+ await call({type:'offscreen-start',session:'one',streamId:'test',powerSave:true});
+ const vad=workers.find(w=>w.url.startsWith('vad')),asr=workers.find(w=>w.url.startsWith('speech'));
+ asr.onmessage({data:{type:'ready',model:'test',dtype:'fp32'}});vad.onmessage({data:{type:'ready'}});
+ const interval=()=>{
+  capture.port.onmessage({data:new Float32Array(2048)});
+  const post=vad.posts.at(-1);vad.onmessage({data:{type:'processed',epoch:post.epoch,probability:.1,vadMs:1}});
+  return post.interval;
+ };
+ const set=(session,powerSave,id='test')=>listener({type:'offscreen-power-save',session,powerSave},{id},()=>{});
+ assert.equal(interval(),1);
+ set('previous',false);assert.equal(interval(),1);
+ set('one',false,'another-extension');assert.equal(interval(),1);
+ set('one',false);assert.equal(interval(),.5);
+ set('one',true);assert.equal(interval(),1);
+ await call({type:'offscreen-stop'});
+});

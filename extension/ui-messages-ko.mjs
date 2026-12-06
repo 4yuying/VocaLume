@@ -45,6 +45,8 @@ export const UI_KO = {
   "Single pair · wait for translation": "한 쌍 · 번역이 끝나면 전환",
   "Four entries · keep completed captions": "네 쌍 · 완료된 자막 유지",
   "Final caption hold time": "마지막 자막 유지 시간",
+  "Power saving": "절전 모드",
+  "Previews update about once a second; captions may finish a little later, sometimes merged into one sentence": "미리보기는 약 1초마다 갱신됩니다. 완성된 자막이 조금 늦거나 한 문장으로 합쳐질 수 있습니다",
   "Position": "표시 위치",
   "Near the bottom": "화면 하단",
   "Slightly higher": "하단보다 약간 위",
