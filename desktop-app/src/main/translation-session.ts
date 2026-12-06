@@ -4,7 +4,7 @@ export function resetTranslationHistory(
   session: { setChatHistory(history: []): void; resetChatHistory(): void },
   modelType: string
 ): void {
-  if (modelType === 'hunyuan-mt-15' || modelType === 'hunyuan-mt-2') session.setChatHistory([])
+  if (['hunyuan-mt-15', 'hunyuan-mt-2', 'hunyuan-mt-3'].includes(modelType)) session.setChatHistory([])
   else session.resetChatHistory()
 }
 
@@ -13,7 +13,7 @@ export function resetTranslationHistory(
 export function translationContextForModel<T extends { previousSegments?: unknown[]; sourceContext?: string }>(
   context: T | undefined, modelType: string
 ): T | undefined {
-  if (!context || !['hunyuan-mt-15', 'hunyuan-mt-2'].includes(modelType)) return context
+  if (!context || !['hunyuan-mt-15', 'hunyuan-mt-2', 'hunyuan-mt-3'].includes(modelType)) return context
   // The adjacent source question is used by conservative reply rules only.
   // Passing it into this small model caused question/answer leakage in A/B tests.
   const safe = { ...context, previousSegments: [] }

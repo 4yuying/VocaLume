@@ -90,7 +90,7 @@ export const UI_DESKTOP_KO = {
   "Characters": "문자 수",
   "Check for Updates": "업데이트 확인",
   "Checking for updates...": "업데이트를 확인하는 중…",
-  "Chinese": "중국어",
+  "Chinese": "중국어", "Cantonese": "광둥어", "Spoken Cantonese": "구어체 광둥어",
   "Choose a file to begin translation": "번역할 파일 선택",
   "Choose a speech recognition engine. Whisper Local is recommended for most users.": "음성 인식 엔진을 선택하세요. 일반적으로 로컬 Whisper를 권장합니다.",
   "Choose a spoken language before swapping": "언어를 바꾸기 전에 말하는 언어를 선택하세요",

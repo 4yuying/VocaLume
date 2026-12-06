@@ -528,6 +528,9 @@ export class StreamingProcessor {
         this.lastTranslatedConfirmed = rewriteCantonese ? '' : fullSourceText
         this.clauseTranslatedPrefix = fullSourceText
         this.clauseTranslation = this.lastTranslatedConfirmed
+      } else if (targetLang === 'yue') {
+        // Publish the original preview and translate once the spoken cue is complete.
+        this.lastTranslatedConfirmed = ''
       } else if (completeSentenceOnly) {
         // Prepare at most one agreed, complete sentence. Never publish a
         // speculative Chinese/Japanese result before the final source agrees.

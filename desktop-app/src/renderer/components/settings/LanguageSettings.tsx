@@ -30,7 +30,7 @@ export function LanguageSettings({
               const newSource = e.target.value as SourceLanguage
               onSourceLanguageChange(newSource)
               if (newSource !== 'auto' && newSource === targetLanguage) {
-                onTargetLanguageChange(newSource === 'en' ? 'ja' : 'en')
+                onTargetLanguageChange(newSource === 'yue' ? 'zh' : newSource === 'en' ? 'ja' : 'en')
               }
             }}
             style={selectStyle}
@@ -61,13 +61,14 @@ export function LanguageSettings({
               const newTarget = e.target.value as Language
               onTargetLanguageChange(newTarget)
               if (sourceLanguage !== 'auto' && sourceLanguage === newTarget) {
-                onSourceLanguageChange(newTarget === 'en' ? 'ja' : 'en')
+                onSourceLanguageChange(newTarget === 'yue' ? 'auto' : newTarget === 'en' ? 'ja' : 'en')
               }
             }}
             style={selectStyle}
             disabled={disabled}
             aria-label={t("Target language")}
           >
+            <option value="yue">{t("Spoken Cantonese")} · Hy-MT3</option>
             {ALL_LANGUAGES.map((lang) => (
               <option key={lang} value={lang}>{t(LANGUAGE_LABELS[lang])}</option>
             ))}

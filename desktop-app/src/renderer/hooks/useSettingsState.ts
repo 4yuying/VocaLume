@@ -268,15 +268,18 @@ export function useSettingsState(): SettingsState {
 
       await saveCurrentSettings()
 
-      const resolvedMode = resolveEngineMode(engine.engineMode, apiKeys, engine.gpuInfo, language.platform)
+      const cantoneseTarget = language.targetLanguage === 'yue'
+      const resolvedMode = cantoneseTarget ? 'offline-plamo3' : resolveEngineMode(engine.engineMode, apiKeys, engine.gpuInfo, language.platform)
       const config = buildEngineConfig(resolvedMode, language.sttEngine, apiKeys, {
         // File import is a finite cascade job. Realtime cloud engines only accept
         // a live PCM stream and would otherwise return no result for the file.
-        cloudRealtimeEnabled: options?.captureAudio === false ? false : engine.cloudRealtimeEnabled,
-        geminiLiveEnabled: options?.captureAudio === false ? false : engine.geminiLiveEnabled
+        cloudRealtimeEnabled: !cantoneseTarget && options?.captureAudio !== false && engine.cloudRealtimeEnabled,
+        geminiLiveEnabled: !cantoneseTarget && options?.captureAudio !== false && engine.geminiLiveEnabled
       })
 
-      const result = await withIpcTimeout(window.api.pipelineStart({ ...config, mediaFileSession: options?.captureAudio === false }, options?.captureAudio !== false), 120_000, 'pipelineStart')
+      // The first Cantonese session may need to fetch the 1.35 GB model.
+      const startTimeout = cantoneseTarget ? 15 * 60_000 : 120_000
+      const result = await withIpcTimeout(window.api.pipelineStart({ ...config, mediaFileSession: options?.captureAudio === false }, options?.captureAudio !== false), startTimeout, 'pipelineStart')
       if (result.error) {
         session.setStatus(`Error: ${result.error}`)
         session.setIsStarting(false)
