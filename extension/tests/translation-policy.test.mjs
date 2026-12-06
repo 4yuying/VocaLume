@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {phraseTranslation,validateTranslation,splitTranslationText,TranslationMemo,firstTranslation,polishChinese} from '../translation-policy.mjs';
+import {normalizeLivestreamChat,phraseTranslation,validateTranslation,splitTranslationText,TranslationMemo,firstTranslation,polishChinese} from '../translation-policy.mjs';
 test('whole phrases preserve negation, questions and viewer perspective',()=>{
  assert.equal(phraseTranslation('我先去睡覺了','zh-ja'),'そろそろ寝ますね。');
  assert.equal(phraseTranslation('不要勉強自己喔','zh-ja'),'無理しないでくださいね。');
@@ -94,4 +94,12 @@ test('long chat messages split on sentence boundaries and never lose text',()=>{
  assert.ok(chunks.length>2);
  assert.ok(chunks.every(chunk=>chunk.length<=120));
  assert.equal(chunks.join(''),source);
+});
+
+test('Twitch chat keeps Japanese greetings, meal idioms and scheduling natural',()=>{
+ assert.equal(phraseTranslation('お疲れ様！','ja-zh'),'辛苦了！');
+ assert.equal(phraseTranslation('お久しぶりです。','ja-zh'),'好久不見！');
+ assert.equal(phraseTranslation('今からご飯を食べます。','ja-zh'),'我現在要去吃飯了。');
+ assert.equal(normalizeLivestreamChat('明日も配信しますか？','ja-zh'),'明日もライブ配信をしますか？');
+ assert.equal(normalizeLivestreamChat('明日はメールを配信しますか？','ja-zh'),'明日はメールを配信しますか？');
 });

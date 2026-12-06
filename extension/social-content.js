@@ -356,7 +356,7 @@
     line.textContent = '';
     setUi(line, () => `${langLabel(languageSettings.readTarget)}：${uiText('翻譯中…')}`);
     try {
-      const result = await requestTranslation(source, isTitle, order, valid, readDirection, auto);
+      const result = await requestTranslation(source, isTitle, order, valid, readDirection, site === 'twitch' && !isTitle);
       if (!valid()) { discard(); return; }
       setUi(line, () => `${langLabel(languageSettings.readTarget)}：${result}`);
     } catch (_) {
