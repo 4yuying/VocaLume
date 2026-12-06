@@ -15,6 +15,18 @@ describe('PLaMo 3 caption history', () => {
       '<|plamo:tag|>output<|plamo:key|>lang<|plamo:val|>zh-hant<|plamo:msg|>')
   })
 
+  it('writes typed Chinese replies in polite Korean by showing two polite examples first', async () => {
+    const prompt = (await buildPlamo3Prompt('生日快樂！', 'zh', 'ko')).toString()
+    expect(prompt.match(/<\|plamo:tag\|>input/gu)).toHaveLength(3)
+    expect(prompt).toContain('오늘 방송 정말 재미있었어요!')
+    expect(prompt.endsWith('<|plamo:tag|>input<|plamo:key|>lang<|plamo:val|>zh-hant<|plamo:msg|>生日快樂！<|plamo:tag|>output<|plamo:key|>lang<|plamo:val|>ko<|plamo:msg|>')).toBe(true)
+    // Other directions, and captions that bring their own history, are untouched.
+    expect((await buildPlamo3Prompt('生日快樂！', 'zh', 'ja')).toString().match(/<\|plamo:tag\|>input/gu)).toHaveLength(1)
+    const withHistory = (await buildPlamo3Prompt('生日快樂！', 'zh', 'ko', undefined, { history: [{ source: '你好', translated: '안녕하세요' }] })).toString()
+    expect(withHistory).toContain('안녕하세요')
+    expect(withHistory).not.toContain('오늘 방송 정말 재미있었어요!')
+  })
+
   it('sends no history for written text, exactly as before', async () => {
     const withoutOptions = (await buildPlamo3Prompt('明日は休みます。', 'ja', 'zh')).toString()
     expect((await buildPlamo3Prompt('明日は休みます。', 'ja', 'zh', undefined, { history: [] })).toString()).toBe(withoutOptions)

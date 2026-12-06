@@ -283,6 +283,14 @@ export function plamoHistory(segments?: readonly Plamo3HistorySegment[], current
   return selected
 }
 
+/** Typed Chinese replies to a streamer should come out in polite Korean (해요체/합쇼체). The model
+ * picks its own register and often wrote 했다 or 힘내라. Two example pairs ahead of the input fixed
+ * that on 15 held-out sentences: 9 → 15 polite endings (scripts/benchmark-ko-reply-style.ts). */
+const ZH_KO_POLITE_EXAMPLES: readonly Plamo3HistorySegment[] = [
+  { source: '今天的直播很好看！', translated: '오늘 방송 정말 재미있었어요!' },
+  { source: '謝謝你回答我的問題。', translated: '제 질문에 답해 주셔서 감사해요.' }
+]
+
 /** PFML3 keeps the matched terms separate from the text to translate. */
 export async function buildPlamo3Prompt(
   text: string,
@@ -313,7 +321,10 @@ export async function buildPlamo3Prompt(
   const parts: LlamaTextInputValue[] = [tokens(`${tag}dataset${msg}translation`)]
   // Model card order: earlier input/output pairs, then the glossary right
   // before the current input. History text stays literal, like the input.
-  for (const segment of plamoHistory(options.history, text)) {
+  // Written text carries no caption history; typed Chinese → Korean gets the polite examples instead.
+  const history = plamoHistory(options.history, text)
+  const examples = !history.length && sourceLanguage === 'zh-hant' && targetLanguage === 'ko' ? ZH_KO_POLITE_EXAMPLES : history
+  for (const segment of examples) {
     parts.push(
       tokens(`${tag}input${sourceAttribute}${msg}`), segment.source,
       tokens(`${tag}output${lang}`), targetLanguage, tokens(msg), segment.translated
