@@ -135,6 +135,15 @@
   const discordLines = new WeakMap();
   const composers = new WeakMap();
   const composing = new WeakSet();
+  // A reply draft can wait for VocaLume to load PLaMo 3 (up to 120 s) and then for a fallback.
+  // Past this the request is reported as timed out instead of leaving 「翻譯中…」 forever.
+  const DRAFT_TIMEOUT_MS = 150000, DRAFT_SLOW_MS = 10000;
+  // Editors with a draft request in flight. Twitch can re-render its chat-input area while a
+  // draft is translating; the row installed in its place must show the same request.
+  const draftsInFlight = new WeakSet();
+  // Edits per editor. A row installed after a remount must count edits the pending request checks.
+  const draftRevisions = new WeakMap();
+  const draftRevision = box => draftRevisions.get(box) || 0;
   let activeComposer;
   let activeControls;
   let composerLayoutObserver;
@@ -554,6 +563,9 @@
       if (!press || event.pointerId !== press.id) return;
       clearTimeout(holdTimer);
       if (press.dragging) { event.preventDefault(); event.stopPropagation(); }
+      // A press held past the drag delay without moving is still a click. On a busy page the
+      // 350 ms timer can fire before the release is handled, and the click must not vanish.
+      if (press.dragging && !press.moved) suppressClick = false;
       press = null;
     };
     button.addEventListener('pointerdown', event => {
@@ -581,10 +593,12 @@
     });
     button.addEventListener('pointermove', event => {
       if (!press || event.pointerId !== press.id) return;
+      const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8;
       if (!press.dragging) {
-        if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8) clearTimeout(holdTimer);
+        if (moved) clearTimeout(holdTimer);
         return;
       }
+      press.moved ||= moved;
       event.preventDefault(); event.stopPropagation();
       composerPosition = {left: press.left + event.clientX - press.x, top: press.top + event.clientY - press.y};
       positionComposerControls(box, controls);
@@ -602,10 +616,10 @@
     preview.readOnly = true;
     preview.hidden = true;
     setUi(preview, '翻譯草稿', 'aria-label');
-    let draftRevision = 0, appliedDraft, appliedDirection;
+    let appliedDraft, appliedDirection;
     const alreadyTranslated = source => source === appliedDraft && direction('type') === appliedDirection;
     controls.noteDraftEdit = () => {
-      draftRevision++;
+      draftRevisions.set(box, draftRevision(box) + 1);
       if (button.disabled) return;
       appliedDraft = undefined;
       preview.hidden = true;
@@ -619,36 +633,64 @@
       if (composing.has(box)) { setUi(status, '請先完成輸入法選字。'); return; }
       const source = editableText(box);
       const currentEpoch = epoch;
-      const requestedRevision = draftRevision;
+      const requestedRevision = draftRevision(box);
       if (!source) { setUi(status, '請先輸入留言。'); return; }
       if (alreadyTranslated(source)) return;
-      button.disabled = true;
+      if (draftsInFlight.has(box)) return;
+      draftsInFlight.add(box);
+      // The row for this editor now; Twitch may replace it while the request runs.
+      const current = () => composers.get(box)?.isConnected ? composers.get(box) : controls;
+      current().showDraftState(true);
+      let slowTimer, deadline, ended = false;
+      const end = (view, text) => { ended = true; setUi(view.draftStatus, text); };
+      try {
+        const result = await new Promise((resolve, reject) => {
+          slowTimer = setTimeout(() => setUi(current().draftStatus, '仍在翻譯，請稍候…'), DRAFT_SLOW_MS);
+          deadline = setTimeout(() => reject(new Error('翻譯逾時')), DRAFT_TIMEOUT_MS);
+          message({type: 'make-draft', text: source, direction: direction('type')}).then(resolve, reject);
+        });
+        clearTimeout(slowTimer); clearTimeout(deadline);
+        if (!enabled || currentEpoch !== epoch || !box.isConnected) return;
+        const view = current();
+        if (draftRevision(box) !== requestedRevision || editableText(box) !== source) {
+          end(view, '原文已修改，請重新翻譯');
+          return;
+        }
+        if (composing.has(box)) { end(view, '請先完成輸入法選字。'); return; }
+        if (!result?.draft?.trim()) throw new Error('沒有收到翻譯草稿');
+        view.draftPreview.value = result.draft;
+        view.draftPreview.hidden = false;
+        const inserted = await replaceEditable(box, result.draft);
+        if (!enabled || currentEpoch !== epoch || !box.isConnected) return;
+        if (inserted) { appliedDraft = editableText(box); appliedDirection = direction('type'); }
+        const shown = current();
+        if (shown !== view) { shown.draftPreview.value = result.draft; }
+        shown.draftPreview.hidden = inserted;
+        end(shown, inserted ? '已放入譯文，確認後自行送出' : '留言框未接受譯文；請複製下方草稿後貼入。');
+      } catch (error) {
+        clearTimeout(slowTimer); clearTimeout(deadline);
+        end(current(), contextInvalid ? contextRecoveryMessage
+          : error?.message === '翻譯逾時' ? '翻譯逾時，請再試一次。' : '翻譯失敗，請再試一次。');
+      } finally {
+        draftsInFlight.delete(box);
+        // A request dropped because the settings or the editor changed leaves no stale 「翻譯中…」.
+        const view = current();
+        if (!ended) setUi(view.draftStatus, '');
+        view.showDraftState(false);
+      }
+    });
+    controls.draftStatus = status;
+    controls.draftPreview = preview;
+    controls.showDraftState = busy => {
+      button.disabled = busy || contextInvalid;
+      if (!busy) return;
       preview.hidden = true;
       preview.value = '';
       setUi(status, '翻譯中…');
-      try {
-        const result = await message({type: 'make-draft', text: source, direction: direction('type')});
-        if (!enabled || currentEpoch !== epoch || !box.isConnected || !controls.isConnected) return;
-        if (draftRevision !== requestedRevision || editableText(box) !== source) {
-          setUi(status, '原文已修改，請重新翻譯');
-          return;
-        }
-        if (composing.has(box)) { setUi(status, '請先完成輸入法選字。'); return; }
-        if (!result?.draft?.trim()) throw new Error('沒有收到翻譯草稿');
-        preview.value = result.draft;
-        preview.hidden = false;
-        const inserted = await replaceEditable(box, result.draft);
-        if (!enabled || currentEpoch !== epoch || !box.isConnected || !controls.isConnected) return;
-        if (inserted) { appliedDraft = editableText(box); appliedDirection = direction('type'); }
-        preview.hidden = inserted;
-        setUi(status, inserted ? '已放入譯文，確認後自行送出' : '留言框未接受譯文；請複製下方草稿後貼入。');
-      } catch (error) {
-        setUi(status, contextInvalid ? contextRecoveryMessage : '翻譯失敗，請再試一次。');
-      } finally {
-        button.disabled = contextInvalid;
-      }
-    });
+    };
     controls.append(button, status, preview);
+    // A row installed while this editor's draft is still translating shows that request.
+    if (draftsInFlight.has(box)) controls.showDraftState(true);
     controls.translateWithTab = event => {
       if (!enabled || !controls.isConnected || event.isComposing || composing.has(box)) return;
       const source = editableText(box), lang = languageSettings.typeSource;
