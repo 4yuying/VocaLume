@@ -1,0 +1,64 @@
+name: Retest published 4.6.9 Korean captions
+on:
+  push:
+    branches: [qa/4.6.9-published-korean]
+permissions:
+  contents: read
+jobs:
+  korean:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts
+      - name: Sample and checksums
+        run: |
+          curl -fsSL --retry 3 https://catalog.ldc.upenn.edu/desc/addenda/LDC2006S42.wav -o korean-voa.wav
+          curl -fsSL https://github.com/4yuying/VocaLume/releases/download/4.6.9/SHA256SUMS.txt -o SHA256SUMS.txt
+          python - <<'PY'
+          import hashlib, wave
+          from pathlib import Path
+          assert hashlib.sha256(Path("korean-voa.wav").read_bytes()).hexdigest() == "dcb7971c9d08c283451e920318a678dbc37e0e533751786f5b502e65a3fd4e47"
+          with wave.open("korean-voa.wav", "rb") as f:
+              f.setpos(round(12.323 * 16000))
+              Path("korean.pcm").write_bytes(f.readframes(round(6.057 * 16000)))
+          PY
+      - name: Launch the installed Windows package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $name = 'VocaLume.Setup.4.6.9.exe'
+          curl.exe -fsSL --retry 3 "https://github.com/4yuying/VocaLume/releases/download/4.6.9/$name" -o $name
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $expected = ((Get-Content SHA256SUMS.txt | Where-Object { $_.EndsWith($name) }) -split '\s+')[0]
+          if ((Get-FileHash $name).Hash -ine $expected) { throw 'Windows SHA mismatch' }
+          $target = Join-Path $env:RUNNER_TEMP 'VocaLume469'
+          $install = Start-Process -FilePath (Resolve-Path $name) -ArgumentList '/S', "/D=$target" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw 'NSIS failed' }
+          $env:KOREAN_PACKAGED_APP = Join-Path $target 'VocaLume.exe'
+          $env:KOREAN_PCM = 'korean.pcm'
+          npx playwright test korean-zipformer-ci
+      - name: Launch the original AppImage using FUSE
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0t64 libnss3 libasound2t64 libfuse2t64 fuse3
+          test -c /dev/fuse || sudo modprobe fuse
+          if ! command -v fusermount; then sudo ln -s "$(command -v fusermount3)" /usr/local/bin/fusermount; fi
+          name=VocaLume-4.6.9.AppImage
+          curl -fsSL --retry 3 "https://github.com/4yuying/VocaLume/releases/download/4.6.9/$name" -o "$name"
+          awk -v f="$name" '$2==f' SHA256SUMS.txt | shasum -a 256 -c
+          chmod +x "$name"
+          KOREAN_REQUIRE_FUSE=1 KOREAN_PACKAGED_APP="$PWD/$name" KOREAN_PCM=korean.pcm xvfb-run -a npx playwright test korean-zipformer-ci
