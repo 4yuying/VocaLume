@@ -97,7 +97,7 @@ export const UI_ZH_CN = {
   "Choose a spoken language before swapping": "先选择听到的语言，再交换语言",
   "Japanese": "日文",
   "English": "英文",
-  "Chinese": "繁体中文",
+  "Chinese": "繁体中文", "Cantonese": "粤语", "Spoken Cantonese": "口语粤语",
   "Korean": "韩文",
   "French": "法文",
   "German": "德文",

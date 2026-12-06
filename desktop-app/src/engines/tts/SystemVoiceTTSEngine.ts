@@ -11,6 +11,7 @@ const MAC_SAMPLE_RATE = 24_000
 
 /** BCP-47 tags handed to the operating system when picking a voice. */
 const LANGUAGE_TAGS: Record<Language, string> = {
+  yue: 'yue-HK',
   ja: 'ja-JP', en: 'en-US', zh: 'zh-TW', ko: 'ko-KR', fr: 'fr-FR', de: 'de-DE', es: 'es-ES', pt: 'pt-BR',
   ru: 'ru-RU', it: 'it-IT', nl: 'nl-NL', pl: 'pl-PL', ar: 'ar-SA', th: 'th-TH', vi: 'vi-VN', id: 'id-ID'
 }

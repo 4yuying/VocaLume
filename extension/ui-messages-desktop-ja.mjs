@@ -96,7 +96,7 @@ export const UI_DESKTOP_JA = {
   "Characters": "文字数",
   "Check for Updates": "更新を確認",
   "Checking for updates...": "更新を確認しています…",
-  "Chinese": "中国語",
+  "Chinese": "中国語", "Cantonese": "広東語", "Spoken Cantonese": "口語の広東語",
   "Choose a file to begin translation": "翻訳するファイルを選ぶ",
   "Choose a speech recognition engine. Whisper Local is recommended for most users.": "音声認識エンジンを選びます。通常はローカルの Whisper が推奨です。",
   "Choose a spoken language before swapping": "入れ替える前に話す言語を選んでください",
