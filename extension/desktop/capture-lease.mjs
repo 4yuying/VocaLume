@@ -5,10 +5,11 @@ import {spawn} from 'node:child_process';
 export function claimMacCapture(helper,path){
  return new Promise((resolve,reject)=>{
   const child=spawn(helper,[path],{stdio:['pipe','pipe','ignore']});
+  // macOS can spend several seconds verifying a newly installed helper.
   const timer=setTimeout(()=>{
    child.kill();
    reject(new Error('VocaLume capture lock did not respond'));
-  },2000);
+  },10000);
   child.stdin.on('error',()=>{}); // The helper may exit before a losing request can close stdin.
   child.once('error',error=>{clearTimeout(timer);reject(error);});
   child.once('exit',code=>{
