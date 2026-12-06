@@ -21,7 +21,7 @@ def main():
     options.set_preference("network.proxy.ssl", "127.0.0.1")
     options.set_preference("network.proxy.ssl_port", 1)
 
-    with tempfile.TemporaryDirectory(prefix="vl-firefox-") as profile:
+    with tempfile.TemporaryDirectory(prefix="vl-firefox-", ignore_cleanup_errors=True) as profile:
         with subprocess.Popen([os.environ["BETA_EXECUTABLE"], "--user-data-dir=" + profile],
                               env={**os.environ, "SKIP_ONBOARDING": "1"}) as app:
             try:
@@ -40,8 +40,16 @@ def main():
                     WebDriverWait(browser, 20).until(
                         lambda driver: driver.execute_script("return typeof browser?.runtime?.sendMessage === 'function'")
                     )
-                    print("Firefox", browser.capabilities["browserVersion"], "loaded the 4.7.0 popup")
-                    browser.set_script_timeout(270)
+                    print("Firefox", browser.capabilities["browserVersion"], "loaded the 4.7.0 popup", flush=True)
+                    browser.command_executor.client_config.timeout = 340
+                    browser.set_script_timeout(320)
+                    status = browser.execute_async_script("""
+                        const done = arguments[0];
+                        browser.runtime.sendNativeMessage('org.jtl.companion', {id:1, op:'status'})
+                          .then(done, error => done({error:String(error)}));
+                    """)
+                    print(json.dumps(status), flush=True)
+                    assert status.get("ok") and status["result"]["desktopUI"] is True, status
                     result = browser.execute_async_script("""
                         const done = arguments[0];
                         (async () => {
@@ -51,7 +59,7 @@ def main():
                             const status = await client.request('status');
                             const result = await client.request('translate', {
                               text: 'I installed two mods for the game.', direction: 'en-zh'
-                            }, 240000);
+                            }, 300000);
                             return { version: browser.runtime.getManifest().version, status, result };
                           } finally { client.close(); }
                         })().then(done, error => done({ error: String(error) }));
