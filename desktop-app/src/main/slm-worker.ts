@@ -358,7 +358,10 @@ function finishTranslationResult(source: string, from: string, to: string, respo
   if (to === 'zh') {
     const output = normalizeTaiwanChinese(response)
     if (from === 'ja') return finishJaZhTranslation(source, applyTaiwanLivestreamTerminology(source, output))
-    if (from === 'yue') return normalizeWrittenCantonese(output).trim()
+    if (from === 'yue') {
+      const fallback = output.includes('\uFFFD') ? normalizeTaiwanChinese(source) : output
+      return normalizeWrittenCantonese(output, fallback).trim()
+    }
     return output.trim()
   }
   return from === 'zh' && to === 'ja' ? finishZhJaTranslation(source, response) : response.trim()
