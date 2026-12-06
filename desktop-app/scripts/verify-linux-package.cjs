@@ -9,7 +9,7 @@ const app = path.resolve(process.argv[2] || 'dist/linux-unpacked')
 const archive = path.join(app, 'resources', 'app.asar')
 const entries = new Set(asar.listPackage(archive).map(entry => entry.replaceAll('\\', '/')))
 assert(entries.has('/out/main/korean-zipformer-worker.js'), 'Missing Korean Zipformer worker')
-const executable = [path.join(app, 'vocalume'), path.join(app, 'VocaLume')].find(fs.existsSync)
+const executable = ['live-translate', 'vocalume', 'VocaLume'].map(name => path.join(app, name)).find(fs.existsSync)
 assert(executable, 'Missing Linux application executable')
 const script = `
   const assert = require('node:assert/strict')
