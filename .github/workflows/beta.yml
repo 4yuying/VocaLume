@@ -138,7 +138,15 @@ jobs:
         run: npm run smoke:korean-zipformer -- "$RUNNER_TEMP/korean-zipformer" --download
       - name: Build the Intel Mac speech engine
         if: matrix.os == 'macos-15-intel'
-        run: node scripts/rebuild-whisper-mac-x64.cjs
+        run: |
+          version=$(node -p "require('electron/package.json').version")
+          archive="$RUNNER_TEMP/electron-headers.tar.gz"
+          headers="$HOME/.cmake-js/electron-x64/v$version"
+          curl -fsSL --retry 3 "https://artifacts.electronjs.org/headers/dist/v$version/node-v$version.tar.gz" -o "$archive"
+          mkdir -p "$headers"
+          tar -xzf "$archive" -C "$headers" --strip-components=1
+          test -f "$headers/include/node/node.h"
+          node scripts/rebuild-whisper-mac-x64.cjs
       - name: Stage bundled Haas-ja for Apple Silicon
         if: matrix.artifact == 'macOS-Apple-Silicon'
         run: bash scripts/stage-haas-mac.sh
