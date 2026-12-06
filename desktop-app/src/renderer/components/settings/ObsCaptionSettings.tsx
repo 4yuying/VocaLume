@@ -80,7 +80,14 @@ export function ObsCaptionSettings() {
           </label>
           {status.browserUrl && (
             <>
-              <p>{t('In OBS, add a Browser source from the Sources panel and paste this URL.')}</p>
+              {navigator.platform.startsWith('Mac') ? (
+                <>
+                  <a href={new URL('./obs-browser-scene.json', import.meta.url).href} download="VocaLume Browser Captions.json">
+                    {t('Download OBS browser scene')}
+                  </a>
+                  <p>{t('In OBS, import and select the downloaded scene collection, then quit and reopen OBS.')}</p>
+                </>
+              ) : <p>{t('In OBS, add a Browser source from the Sources panel and paste this URL.')}</p>}
               <label className="settings-field">
                 {t('OBS Browser Source URL')}
                 <input className="settings-input" value={status.browserUrl} readOnly />

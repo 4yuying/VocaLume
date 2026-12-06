@@ -61,3 +61,9 @@ OBS 33.0.3 使用的 obs-browser macOS 建置啟用 Qt 訊息迴圈，第一次�
 | 空場景，透過 WebSocket 新增第一個 Browser Source，網址為 VocaLume 字幕頁 | 兩個全新的隔離設定均通過。標準 `GetInputList` 確認建立前有零個 Browser Source，第一次 `CreateInput` 成功，兩組粵語原文與繁中譯文依序出畫。停止翻譯後截圖完全透明，OBS 正常退出。 |
 
 外掛以本機 ad hoc 簽署，測試限 Apple Silicon macOS 26.7.3 與 OBS 33.0.3。測試包沿用第四輪 App，新增外掛、原始碼和驗收證據。未安裝到日常 OBS 設定，未發佈。
+
+## 2026 年 12 月 7 日安裝版操作
+
+在 VocaLume 的「字幕 → OBS 即時字幕」啟用字幕輸出，下載「OBS 瀏覽器場景」。在 OBS 選「場景集合 → 匯入」，選取下載的 JSON 並切換到 **VocaLume Browser Captions**。完全退出 OBS 後重新開啟，讓瀏覽器來源在啟動時初始化。匯出的 JSON 使用既有的本機字幕網址。
+
+同一台 Apple Silicon Mac 使用原版 OBS 33.0.3 載入場景。韓文、粵語測試字幕先後出現在 OBS 場景預覽，清空字幕後回復空白。冷啟動時透過 WebSocket 直接建立第一個來源的失敗另有上文記錄。
