@@ -23,5 +23,10 @@ jobs:
           mkdir -p stage/metadata stage/release
           gh release download 4.6.9 -p SHA256SUMS.txt -p release-manifest.json -D stage/metadata
           gh run download "$DESKTOP_BUILD" -n desktop-macOS-Apple-Silicon -n desktop-macOS-Intel -n desktop-Windows -n desktop-Linux -D stage/desktop
-          find stage/desktop -type f \( -name '*.dmg' -o -name '*.zip' -o -name '*.exe' -o -name '*.AppImage' \) -exec mv {} stage/release/ \;
+          find stage/desktop -type f \( -name '*.dmg' -o -name '*.zip' \) -exec mv {} stage/release/ \;
+          mapfile -t windows < <(find stage/desktop/desktop-Windows -type f -name '*.exe')
+          mapfile -t linux < <(find stage/desktop/desktop-Linux -type f -name '*.AppImage')
+          test "${#windows[@]}" -eq 1 && test "${#linux[@]}" -eq 1
+          mv "${windows[0]}" stage/release/VocaLume.Setup.4.6.9.exe
+          mv "${linux[0]}" stage/release/VocaLume-4.6.9.AppImage
       - run: python3 scripts/promote-tested-469.py stage
