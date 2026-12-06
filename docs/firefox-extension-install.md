@@ -1,0 +1,23 @@
+# 在 Firefox 安裝 VocaLume
+
+需要桌面版 Firefox 140 或更新版本。
+
+安裝時，Firefox 會顯示資料傳輸權限。使用線上翻譯時，VocaLume 可能將網頁文字、聊天訊息或輸入草稿傳送給翻譯服務。使用自訂 API 時，VocaLume 會將 API 金鑰傳送給你選擇的服務以驗證請求。
+
+## 能用的功能
+- 網頁整頁翻譯、選取文字翻譯（Alt+A / Alt+S）
+- YouTube、X、Twitch、Bilibili、TikTok 的聊天室與留言翻譯
+- 輸入框打字翻譯、圖片／漫畫文字翻譯（Alt+M）
+
+## 不能用的功能
+Firefox 沒有擷取分頁聲音的 API（`tabCapture` / `offscreen`），所以**分頁即時語音字幕**只能在 Chrome、Edge、Opera 使用。
+
+## 暫時安裝（開發／測試）
+1. 解壓縮 `vocalume-extension-firefox.zip`。
+2. 開啟 `about:debugging#/runtime/this-firefox`。
+3. 按「載入暫時附加元件…」，選資料夾裡的 `manifest.json`。
+
+暫時附加元件在關閉 Firefox 後會移除。要長期安裝，需把 ZIP 送到 addons.mozilla.org 簽署（可選「不公開上架」自行散佈）。
+
+## 第一次使用
+Firefox 預設不會自動授與網站權限。到 `about:addons` → VocaLume → 「權限」，開啟需要翻譯的網站權限。

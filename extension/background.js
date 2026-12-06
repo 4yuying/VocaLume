@@ -865,6 +865,7 @@ async function startCapture(tabId){
  }
  captureRole=engineMode;coordinatedCapture=engineMode==='browser'&&selected?.coordinated===true;
  pendingSharedEvents=[];
+ if(!chrome.tabCapture?.getMediaStreamId||!chrome.offscreen?.hasDocument)throw new Error('這個瀏覽器（例如 Firefox）不支援擷取分頁聲音。網頁、聊天室與選取文字翻譯仍可使用；分頁字幕請改用 Chrome、Edge 或 Opera。');
  await ensureOffscreen();
  const streamId=await chrome.tabCapture.getMediaStreamId({targetTabId:tabId});
  running=true;modelStatus='正在擷取分頁聲音';
