@@ -94,7 +94,7 @@ export function ObsCaptionSettings() {
               </div>
               {transport === 'push' && (
                 <>
-                  <p>{t('In OBS, enable WebSocket with a password. Add a Text (GDI+) source with Read from file turned off, then enter its exact name here.')}</p>
+                  <p>{t('In OBS, enable WebSocket with a password. Add a text source with Read from file turned off, then enter its exact name here.')}</p>
                   <label className="settings-field">
                     {t('OBS text source name')}
                     <input className="settings-input" value={source} maxLength={256} disabled={busy}

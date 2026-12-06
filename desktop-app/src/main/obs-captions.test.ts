@@ -31,7 +31,7 @@ it('restores the selected OBS output mode on application startup', () => {
   expect(obsCaptionStatus()).toMatchObject({ mode: 'bilingual', hideDesktopOverlay: true })
 })
 
-it.skipIf(process.platform !== 'win32')('pushes authenticated final captions to the chosen OBS source and keeps file mode selectable', async () => {
+it.skipIf(process.platform !== 'win32' && process.platform !== 'darwin')('pushes authenticated final captions to the chosen OBS source and keeps file mode selectable', async () => {
   profile.path = await mkdtemp(join(tmpdir(), 'vocalume-obs-push-'))
   const server = new WebSocketServer({ host: '127.0.0.1', port: 0 })
   await new Promise<void>(resolve => server.once('listening', resolve))
@@ -65,7 +65,8 @@ it.skipIf(process.platform !== 'win32')('pushes authenticated final captions to 
         captions.push(d.requestData.inputSettings.text)
       }
       const reply = () => socket.send(JSON.stringify({ op: 7, d: { requestId: d.requestId, requestStatus: { result: true },
-        responseData: isLookup ? { inputKind: 'text_gdiplus', inputSettings: { read_from_file: d.requestData.inputName === 'File source' } } : undefined } }))
+        responseData: isLookup ? { inputKind: process.platform === 'darwin' ? 'text_ft2_source_v2' : 'text_gdiplus',
+          inputSettings: { [process.platform === 'darwin' ? 'from_file' : 'read_from_file']: d.requestData.inputName === 'File source' } } : undefined } }))
       if (!isLookup && holdNextUpdate) {
         holdNextUpdate = false
         acknowledge = reply
