@@ -51,6 +51,11 @@ async function saveGlossary() {
 async function init() {
   await ready;
   localize();
+  // The interface language can arrive after the popup opens (IP region lookup) or change in
+  // the popup itself; the reader i18n module updates first, then this relabels the section.
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && (changes['vocalume.uiLanguage'] || changes['vocalume.uiRegionLocale'])) localize();
+  });
   const tab = await activeTab();
   const host = hostOf(tab?.url);
   const saved = await chrome.storage.local.get(['readerPageMode', 'readerAutoSites', 'readerSubtitles', 'readerSelectionButton']);
