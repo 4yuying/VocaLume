@@ -405,8 +405,26 @@
     return {key: '已翻譯 {done} 段', values};
   }
 
+  /**
+   * Subtitle cleanup (idea from jammaru/sakutto, MIT): sound tags such as [Music] or ♪ are not
+   * speech, and text-track cues carry HTML entities. Returns '' for a cue that is only a tag.
+   */
+  const SOUND_WORD = 'music|musical|instrumental|singing|laughter|laughing|applause|clapping|noise|inaudible|silence|背景音|音楽|拍手|笑い声|効果音|無音';
+  const SOUND_TAG = new RegExp(`\\[\\s*(?:${SOUND_WORD})\\s*\\]|\\(\\s*(?:${SOUND_WORD})\\s*\\)|[♪♫♩]+`, 'giu');
+  const ENTITIES = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', lrm: '', rlm: ''};
+  function cleanSubtitle(text) {
+    const decoded = String(text || '').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/giu, (whole, name) => {
+      if (name[0] === '#') {
+        const code = name[1].toLowerCase() === 'x' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+        return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : whole;
+      }
+      return name.toLowerCase() in ENTITIES ? ENTITIES[name.toLowerCase()] : whole;
+    });
+    return decoded.replace(SOUND_TAG, ' ').split('\n').map(line => line.replace(/[ \t\u00a0]+/gu, ' ').trim()).filter(Boolean).join('\n');
+  }
+
   root.VocaLumeReaderText = Object.freeze({
-    SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText,
+    cleanSubtitle, SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText,
     matchingTerms, requestTranslation, pageStatus, SLOW_ENGINE_MS, parseTagged, stripTags, parseGlossary, formatGlossary, quadBox, groupOcrRegions, groupPdfItems, findBubble
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);
