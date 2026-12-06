@@ -168,6 +168,7 @@ export function QuickStartPanel({ onSetupComplete }: QuickStartPanelProps): Reac
               disabled={phase === 'applying'}
             >
               <option value="auto">{t("Auto-detect")}</option>
+              <option value="yue">{t("Cantonese")}</option>
               {Object.entries(LANGUAGE_LABELS).map(([code, label]) => (
                 <option key={code} value={code}>{t(label)}</option>
               ))}

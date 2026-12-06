@@ -170,7 +170,7 @@ export class TranslationPipeline extends EventEmitter {
       translateFinal: this.translateFinal.bind(this),
       getSimulMtConfig: () => ({ enabled: this.simulMtEnabled, waitK: this.simulMtWaitK }),
       getSpeechToneMode: () => this.speechToneMode,
-      getSourceLanguage: () => this.sourceLanguage,
+      getSourceLanguage: () => this.sourceLanguage === 'yue' ? 'zh' : this.sourceLanguage,
       resolveTargetLanguage: (lang) => this.resolveTargetLanguage(lang),
       incrementProcessing: () => { this.processingCount++ },
       decrementProcessing: () => {

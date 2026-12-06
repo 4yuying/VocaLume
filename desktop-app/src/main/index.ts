@@ -246,7 +246,7 @@ async function initPipeline(): Promise<void> {
     }),
     () => {
       const from = store.get('sourceLanguage')
-      return from === 'auto' ? undefined : [from, store.get('targetLanguage')]
+      return from === 'auto' ? undefined : [from === 'yue' ? 'zh' : from, store.get('targetLanguage')]
     }
   ))
   // Speaker identification requires the bundled Apple Silicon FluidAudio helper.
