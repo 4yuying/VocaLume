@@ -142,6 +142,17 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     if (from === to) return text
     context?.signal?.throwIfAborted()
     this.interruption.signal.throwIfAborted()
+    // こん + a name the viewer keeps (こんすい with 星街すいせい in the glossary) is a
+    // time-neutral hello. A personal term for the greeting itself wins.
+    const glossaryNames = (context?.glossary ?? []).map(entry => entry.source).filter(Boolean)
+    const greetingTerm = context?.glossary?.some(entry => /^(?:こん|コン|kon)/iu.test(entry.source ?? '') && text.includes(entry.source))
+    if (from === 'ja' && !greetingTerm) {
+      if (to === 'zh') {
+        const greeting = greetingTranslation(text, glossaryNames)
+        if (greeting) return greeting
+      }
+      text = normalizeGreetingSource(text, glossaryNames)
+    }
     const hasGlossary = context?.glossary?.some(entry => entry.source?.trim() && text.includes(entry.source))
     if (isNonLinguisticText(text) && !hasGlossary) return text
     const personalGlossary = context?.glossary ?? []

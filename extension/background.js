@@ -24,6 +24,10 @@ let pendingSharedEvents=[];
 let desktopPerformance;
 import {ResultGate} from './stream-core.mjs';
 import {CueCursor, RollingCaptionBuffer} from './cue-cursor.mjs';
+/** Glossary sources, so a こん + name hello is recognised for names the viewer keeps. */
+const glossaryNames=glossary=>(glossary||[]).map(entry=>entry?.source).filter(Boolean);
+/** A viewer's own term for the greeting itself (こんまほ → 晚安) wins over the built-in reading. */
+const greetingTerm=terms=>(terms||[]).some(entry=>/^(?:こん|コン|kon)/iu.test(entry?.source||''));
 import {protectDraftText,phraseTranslation,viewerPrompt,chinesePrompt,validateTranslation,translateFormatted,TranslationMemo,firstTranslation,polishChinese,normalizeGreetingSource,gameTerminologyPrompt,protectNames,normalizeLivestreamChat,captionTerminology,tidyChinese} from './translation-policy.mjs';
 const publicTranslations=new Map();
 const PUBLIC_TRANSLATION_CACHE_SIZE=200;
@@ -191,7 +195,7 @@ async function makeSingleDraft(text,direction,configured,glossary){
  if(/^w{2,}$/i.test(text))return {draft:text,mode:'保留原文語氣'};
  const {from,to}=parseDirection(direction);
  const terms=matchingYoutubeGlossary(text,glossary);
- const phrase=fixedGlossaryTranslation(text,terms)??(!terms.length&&phraseTranslation(text,direction));if(phrase)return {draft:phrase,mode:'校對短句'};
+ const phrase=(fixedGlossaryTranslation(text,terms)??(!greetingTerm(terms)&&phraseTranslation(text,direction,glossaryNames(glossary),terms.length>0)));if(phrase)return {draft:phrase,mode:'校對短句'};
  configured ||= await settings();
  const key=`draft:${apiCacheScope(configured)}:${direction}:${configured.writingStyle||'general'}:${configured.writingQuality||'fast'}:${configured.speechMode==='desktop'}:${Boolean(configured.openrouterKey)}:${Boolean(configured.nvidiaKey)}:${JSON.stringify(terms)}:${text}`;
  return textMemo.run(key,async()=>{
@@ -216,7 +220,7 @@ async function makeSingleDraft(text,direction,configured,glossary){
  });
 }
 async function styledTranslation(text,direction,signal,configured,glossary=[],reference){
- if(direction==='ja-zh' && !glossary.length)text=normalizeGreetingSource(text);
+ if(direction.startsWith('ja-')&&!greetingTerm(glossary))text=normalizeGreetingSource(text,glossaryNames(glossary));
  configured ||= await settings();
  const {writingStyle}=configured;
  const nvidiaProfile=apiProfile(configured,'nvidia'),routerProfile=apiProfile(configured,'openrouter');
@@ -246,8 +250,8 @@ async function styledTranslation(text,direction,signal,configured,glossary=[],re
 }
 async function translateSingle(text,direction,priority=false,configured,glossary=[]){
  const terms=matchingYoutubeGlossary(text,glossary);
- const phrase=fixedGlossaryTranslation(text,terms)??(!terms.length&&phraseTranslation(text,direction));if(phrase)return phrase;
- if(direction==='ja-zh'&&!terms.length)text=normalizeGreetingSource(text);
+ const phrase=(fixedGlossaryTranslation(text,terms)??(!greetingTerm(terms)&&phraseTranslation(text,direction,glossaryNames(glossary),terms.length>0)));if(phrase)return phrase;
+ if(direction.startsWith('ja-')&&!greetingTerm(terms))text=normalizeGreetingSource(text,glossaryNames(glossary));
  configured ||= await settings();
  if(selectedApi(configured)!=='auto')return styledTranslation(text,direction,undefined,configured,terms);
  if(direction==='zh-ja')return (await makeDraft(text,direction,configured,terms)).draft;
@@ -359,8 +363,8 @@ function presentDesktopCaption(segment){
 function cancelTranslations(){translationPending=null;publishedId=-1;for(const controller of captionRequests.values())controller.abort();captionRequests.clear();}
 async function translateCaption(text,signal,direction=pair(speechFrom,speechTo),configured,glossary=[],liveCaption=true,reference,final=false){
  const terms=matchingYoutubeGlossary(text,glossary);
- const phrase=fixedGlossaryTranslation(text,terms)??(!terms.length&&phraseTranslation(text,direction));if(phrase)return phrase;
- if(direction==='ja-zh'&&!terms.length)text=normalizeGreetingSource(text);
+ const phrase=(fixedGlossaryTranslation(text,terms)??(!greetingTerm(terms)&&phraseTranslation(text,direction,glossaryNames(glossary),terms.length>0)));if(phrase)return phrase;
+ if(direction.startsWith('ja-')&&!greetingTerm(terms))text=normalizeGreetingSource(text,glossaryNames(glossary));
  parseDirection(direction);
  configured ||= await settings();
  if(engineMode==='desktop'||configured.speechMode==='desktop')return localTranslation(text,direction,12000,terms,liveCaption);

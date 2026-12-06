@@ -293,3 +293,20 @@ it('keeps a personal card-term override ahead of the built-in protected term', a
  expect((pool.sendRequest.mock.calls[0][0] as any).text).toBe('[NAME0]が好き')
  await engine.dispose()
 })
+
+it('answers こん + a known name as a time-neutral hello and normalizes it before other targets', async () => {
+  const { pool } = fakePool()
+  const engine = new HunyuanMT2Translator({ pool: pool as unknown as WorkerPool })
+  const glossary = [{ source: '星街すいせい', target: '星街彗星' }]
+  await expect(engine.translate('こんすい～', 'ja', 'zh', { previousSegments: [], glossary })).resolves.toBe('你好～')
+  await expect(engine.translate('こんマリ！', 'ja', 'zh')).resolves.toBe('你好!')
+  expect(pool.sendRequest).not.toHaveBeenCalled()
+  await engine.initialize()
+  pool.sendRequest.mockResolvedValueOnce('Hi~ I came again today')
+  await engine.translate('こんすい～今日も来たよ', 'ja', 'en', { previousSegments: [], glossary })
+  expect(pool.sendRequest.mock.calls[0][0]).toMatchObject({ text: 'こんにちは～今日も来たよ' })
+  // Without the name, こんすい may be 昏睡 (a coma): it goes to the model as written.
+  pool.sendRequest.mockResolvedValueOnce('昏睡')
+  await engine.translate('こんすい', 'ja', 'zh')
+  expect(pool.sendRequest.mock.calls[1][0]).toMatchObject({ text: 'こんすい' })
+})

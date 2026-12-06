@@ -99,3 +99,32 @@ describe('PLaMo 3 livestream terms beyond Japanese to Chinese', () => {
     expect(plamoLiveTerms('スパチャありがとう', 'ja', 'zh')).toEqual([])
   })
 })
+
+describe('PLaMo 3 proper nouns and Cantonese chat', () => {
+  it('names platforms, agencies and stream words the model misread', () => {
+    expect(plamoLiveTerms('치지직에서 방송해요', 'ko', 'zh')).toEqual([{ source: '치지직', target: 'CHZZK' }, { source: '방송', target: '直播' }])
+    expect(plamoLiveTerms('숲에서도 방송해요', 'ko', 'ja')).toEqual([{ source: '방송', target: '配信' }, { source: '숲', target: 'SOOP' }])
+    expect(plamoLiveTerms('にじさんじとオフコラボします', 'ja', 'zh')).toEqual([
+      { source: 'にじさんじ', target: '彩虹社' }, { source: 'オフコラボ', target: '線下聯動' }
+    ])
+    expect(plamoLiveTerms('Thanks for the gifted subs and the raid!', 'en', 'zh')).toEqual([
+      { source: 'gifted subs', target: '贈送訂閱' }, { source: 'raid', target: '突襲' }
+    ])
+  })
+
+  it('reads Cantonese chat, which arrives as Chinese', () => {
+    expect(plamoLiveTerms('唔該晒！聽日見！', 'zh', 'ja')).toEqual([
+      { source: '唔該晒', target: 'ありがとうございます' }, { source: '聽日', target: '明日' }
+    ])
+    expect(plamoLiveTerms('多謝你今日開live！', 'zh', 'ko')).toEqual([{ source: '開live', target: '방송' }])
+  })
+
+  it('leaves the everyday meanings alone', () => {
+    expect(plamoLiveTerms('숲에서 산책했어요', 'ko', 'zh')).toEqual([])
+    expect(plamoLiveTerms('ママが晩ご飯を作ってくれた', 'ja', 'zh')).toEqual([])
+    expect(plamoLiveTerms('マシュマロを焼いて食べた', 'ja', 'zh')).toEqual([])
+    expect(plamoLiveTerms('The team members met today.', 'en', 'zh')).toEqual([])
+    expect(plamoLiveTerms('The file is 64 bits.', 'en', 'zh')).toEqual([])
+    expect(plamoLiveTerms('ママに新衣装を描いてもらいました', 'ja', 'zh')).toEqual([{ source: 'ママ', target: '繪師媽媽' }])
+  })
+})
