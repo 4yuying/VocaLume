@@ -190,3 +190,23 @@ describe('PLaMo 3 proper nouns and Cantonese chat', () => {
     expect(plamoLiveTerms('ママに新衣装を描いてもらいました', 'ja', 'zh')).toEqual([{ source: 'ママ', target: '繪師媽媽' }])
   })
 })
+
+describe('chat lines measured in the 4.7.0 preview test', () => {
+  it.each([
+    ['我第一次來', 'zh', 'en', "I'm here for the first time"],
+    ['辛苦了，晚安', 'zh', 'ko', '수고하셨어요'],
+    ['それな、まじでわかる', 'ja', 'zh', '沒錯']
+  ])('gives %s its chat meaning', async (text, from, to, target) => {
+    expect(JSON.stringify(await buildPlamo3Prompt(text, from, to))).toContain(target)
+  })
+
+  it('does not treat a first visit to a workplace as a chat greeting', async () => {
+    expect(JSON.stringify(await buildPlamo3Prompt('這是我第一次來這裡', 'zh', 'en'))).not.toContain('first time"')
+  })
+
+  it('shortens stretched English letters before translating', async () => {
+    const prompt = JSON.stringify(await buildPlamo3Prompt('I LOVE THIS VIDEOOOO', 'en', 'zh'))
+    expect(prompt).toContain('VIDEOO')
+    expect(prompt).not.toContain('VIDEOOO')
+  })
+})

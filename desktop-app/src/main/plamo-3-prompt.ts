@@ -131,7 +131,9 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
     { source: 'モデレーター', target: '管理員' },
     { source: '待機所', target: '待機室' },
     // A chat greeting; このゲームは初見です is about playing something new.
-    { source: '初見です', target: '第一次來看', match: /^初見です/u }
+    { source: '初見です', target: '第一次來看', match: /^初見です/u },
+    // それな agrees with the previous message; the model read it as 那個.
+    { source: 'それな', target: '沒錯', match: /^それな/u }
   ],
   'ja-en': [
     { source: '切り抜き', target: 'clip' },
@@ -142,6 +144,9 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
   ],
   'zh-ko': [
     { source: '開live', target: '방송' },
+    // Chat sign-offs came out in the plain form (수고했다, 잘 자), rude to a streamer.
+    { source: '辛苦了', target: '수고하셨어요' },
+    { source: '晚安', target: '안녕히 주무세요' },
     { source: '直播存檔', target: '다시보기' },
     { source: '我推', target: '최애' },
     { source: '超級留言', target: '슈퍼챗' },
@@ -158,6 +163,8 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
   ],
   'zh-en': [
     // PLaMo 3 read 開台 in a short chat line as a product launch.
+    // A first visit came out as a title, My First Visit.
+    { source: '我第一次來', target: "I'm here for the first time", match: /^我第一次[來来]/u },
     { source: '開台', target: 'go live', match: /開[台臺]/u, unless: /電視|電臺|電台|燈/u },
     { source: '聽日', target: 'tomorrow' },
     { source: '超級留言', target: 'Super Chat' },
@@ -320,7 +327,8 @@ export async function buildPlamo3Prompt(
   }
   parts.push(
     tokens(`${tag}input${sourceAttribute}${msg}`),
-    text,
+    // Stretched letters (VIDEOOOO) made the model emit filler syllables.
+    sourceLanguage === 'en' ? text.replace(/([A-Za-z])\1{2,}/gu, '$1$1') : text,
     tokens(`${tag}output${lang}`),
     targetLanguage,
     tokens(msg)
