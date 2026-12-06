@@ -63,6 +63,8 @@ export const UI_ZH_CN = {
   'In OBS, add a Text source and enable Read from file. Select this file after enabling output.': '在 OBS 添加文本来源并勾选「从文件读取」。开启输出后，选择下方文件。',
   'OBS caption file path': 'OBS 字幕文件路径',
   'OBS Browser Source URL': 'OBS 浏览器来源网址',
+  "Download OBS browser scene": "下载 OBS 浏览器场景",
+  "In OBS, import and select the downloaded scene collection, then quit and reopen OBS.": "在 OBS 导入并切换到下载的场景集合，再完全退出并重新打开 OBS。",
   'Hide desktop subtitles while using OBS': '使用 OBS 时隐藏桌面字幕',
   'Could not configure OBS caption output.': '无法设置 OBS 字幕输出。',
 

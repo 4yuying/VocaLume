@@ -1,7 +1,7 @@
-name: Build 4.6.9 with Apple SpeechTranscriber
+name: Build 4.6.9 Mac OBS scene update
 on:
   push:
-    branches: [fix/4.6.9-apple-speech-build]
+    branches: [fix/4.6.9-obs-scene-export]
 permissions:
   contents: read
 jobs:

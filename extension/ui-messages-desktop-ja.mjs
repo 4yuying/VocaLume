@@ -310,6 +310,8 @@ export const UI_DESKTOP_JA = {
   "Not detected": "検出されませんでした",
   "OBS caption file path": "OBS 字幕ファイルのパス",
   "OBS Browser Source URL": "OBS ブラウザソースの URL",
+  "Download OBS browser scene": "OBS ブラウザーシーンをダウンロード",
+  "In OBS, import and select the downloaded scene collection, then quit and reopen OBS.": "OBS でダウンロードしたシーンコレクションをインポートして選択し、OBS を完全に終了してから再起動してください。",
   "Hide desktop subtitles while using OBS": "OBS 使用中はデスクトップ字幕を非表示にする",
   "OBS live captions": "OBS ライブ字幕",
   "Off": "オフ",
