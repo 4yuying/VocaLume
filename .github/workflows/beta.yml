@@ -59,6 +59,13 @@ jobs:
           name: browser-extension-Windows
           path: beta/vocalume-extension-windows.zip
           if-no-files-found: error
+      - name: Package Firefox extension
+        run: python3 scripts/package-firefox-extension.py beta/vocalume-extension.zip beta/vocalume-extension-firefox.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-extension-Firefox
+          path: beta/vocalume-extension-firefox.zip
+          if-no-files-found: error
 
   desktop:
     strategy:
