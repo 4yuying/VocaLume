@@ -336,6 +336,7 @@ export const UI_DESKTOP_KO = {
   "Not detected": "감지되지 않음",
   "OBS caption file path": "OBS 자막 파일 경로",
   "OBS Browser Source URL": "OBS 브라우저 소스 URL",
+  "In OBS, add a Browser source from the Sources panel and paste this URL.": "OBS의 소스 목록에서 브라우저 소스를 추가한 다음 이 URL을 붙여 넣으세요。",
   "Hide desktop subtitles while using OBS": "OBS 사용 중 데스크톱 자막 숨기기",
   "OBS live captions": "OBS 실시간 자막",
   "Off": "끄기",

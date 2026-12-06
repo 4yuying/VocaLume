@@ -78,10 +78,15 @@ export function ObsCaptionSettings() {
               }} />
             {t('Hide desktop subtitles while using OBS')}
           </label>
-          {status.browserUrl && <label className="settings-field">
-            {t('OBS Browser Source URL')}
-            <input className="settings-input" value={status.browserUrl} readOnly />
-          </label>}
+          {status.browserUrl && (
+            <>
+              <p>{t('In OBS, add a Browser source from the Sources panel and paste this URL.')}</p>
+              <label className="settings-field">
+                {t('OBS Browser Source URL')}
+                <input className="settings-input" value={status.browserUrl} readOnly />
+              </label>
+            </>
+          )}
           {status.pushAvailable && (
             <>
               <div className="settings-field">

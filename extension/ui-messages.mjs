@@ -71,6 +71,7 @@ export const UI_ZH_TW = {
   'In OBS, add a Text source and enable Read from file. Select this file after enabling output.': '在 OBS 新增文字來源並勾選「從檔案讀取」。開啟輸出後，選擇下方檔案。',
   'OBS caption file path': 'OBS 字幕檔案路徑',
   'OBS Browser Source URL': 'OBS 瀏覽器來源網址',
+  'In OBS, add a Browser source from the Sources panel and paste this URL.': '在 OBS 的「來源」面板新增「瀏覽器」來源，再貼上這個網址。',
   'Hide desktop subtitles while using OBS': '使用 OBS 時隱藏桌面字幕',
   'Could not configure OBS caption output.': '無法設定 OBS 字幕輸出。',
 
