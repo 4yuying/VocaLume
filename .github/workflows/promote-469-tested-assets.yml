@@ -1,0 +1,31 @@
+name: Update the published 4.6.9 packages
+on:
+  push:
+    branches: [qa/4.6.9-promote-tested-assets]
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: replace-release-4.6.9
+  cancel-in-progress: false
+jobs:
+  replace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MAC_BUILD: '47672429439'
+      EXTENSION_BUILD: '47672377087'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get tested Actions packages and current checksums
+        run: |
+          gh run watch "$MAC_BUILD" --exit-status --interval 15
+          gh run watch "$EXTENSION_BUILD" --exit-status --interval 15
+          mkdir -p stage/metadata stage/release
+          gh release download 4.6.9 -p SHA256SUMS.txt -p release-manifest.json -D stage/metadata
+          gh run download "$MAC_BUILD" -n desktop-macOS-Apple-Silicon -D stage/mac
+          gh run download "$EXTENSION_BUILD" -n browser-extension -n browser-extension-Windows -n browser-extension-Firefox -D stage/browser
+          find stage/mac -type f \( -name '*.dmg' -o -name '*.zip' \) -exec mv {} stage/release/ \;
+          find stage/browser -type f -name '*.zip' -exec mv {} stage/release/ \;
+      - run: python3 scripts/promote-tested-469.py stage
