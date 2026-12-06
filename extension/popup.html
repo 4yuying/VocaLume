@@ -121,6 +121,11 @@
         <label for="captionMode">字幕顯示<select id="captionMode"><option value="realtime">單組字幕 · 等待完整譯文</option><option value="record">四組字幕 · 保留完整記錄</option></select></label>
         <label for="holdSeconds">最後一組字幕停留時間 <output id="holdSecondsValue">3 秒</output><input id="holdSeconds" type="range" min="1" max="6" step="1" value="3"></label>
         <label for="position">顯示位置<select id="position"><option value="6">靠近底部</option><option value="12">稍微提高</option><option value="20">畫面中下方</option></select></label>
+        <label class="switch" for="powerSave">
+          <span><strong>省電模式</strong> <span class="platforms">預覽約每秒更新；完整字幕可能稍晚，有時合併成一句</span></span>
+          <input id="powerSave" type="checkbox" role="switch">
+          <span class="switch-track" aria-hidden="true"></span>
+        </label>
         <button id="openAppearance" class="text-button" type="button">字幕預覽、文字大小與顏色 →</button>
         <details id="engineOptions"><summary id="engineSummary">翻譯方式</summary>
           <label for="engineMode">使用<select id="engineMode"><option value="desktop">VocaLume 桌面程式 · 本機模型</option><option value="browser">瀏覽器 · 辨識＋網路翻譯</option></select></label>
