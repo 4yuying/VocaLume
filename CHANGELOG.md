@@ -4,8 +4,14 @@ This file records user-facing changes. Public preview builds use `beta-vX.Y.Z` t
 
 ## 4.6.9 - Unreleased
 
+Speech recognition and term choice, plus fixes. 4.7.0 features are not included.
+
+- **Korean speech recognition (Windows and Linux).** Korean captions now use a dedicated Korean Zipformer model instead of SenseVoice. macOS keeps its previous Korean recognizer.
+- **Cantonese.** A spoken Cantonese mode backed by SenseVoice; English initials spoken inside Cantonese (such as "O K" or "A I") are joined back together.
+- English recognition is unchanged: the earlier model tested better and stays.
 - Translate livestream words in other languages on the device too (desktop app and the extension's desktop mode). Korean captions now read 합방 as 聯動直播 / コラボ配信 instead of 合併, 방종 as 關台 instead of 放鬆, and 방송, 채팅, 슈퍼챗, 다시보기, 최애 and 덕질 as stream words. Japanese to Korean writes a live-chat コメント as 채팅 rather than 댓글, 推し as 최애 and 推し活 as 덕질; Japanese, Chinese and English to and from each other get メン限, 同接, 超級留言, 我推, VOD and collab right. 방송국, a video's コメント欄 and the verb 推して are left alone. Every term was kept only after it fixed a measured mistake; 88 sentences were re-checked with the final list ([measurements](docs/retests/2026-12-06-multilingual-live-terms.md)).
 - Read こん + a name (こんマリ, こんすい) as a hello that suits any time of day (你好, never 晚上好), in the desktop app and in both extension modes. It counts only when the name is real: a katakana name right after こん, or part of a name in your glossary or the channel's glossary. こんど, こんすい with no such name (it can be 昏睡), コンビニ and こんまほ学園 stay as written. On the device, translation also gets more proper nouns and Cantonese chat right: にじさんじ (彩虹社), ぶいすぽっ！, 치지직 (CHZZK), 숲 (SOOP), 버튜버, 도네, 저챗, 唔該晒, 聽日, 開live, raid, mods, bits and gifted subs ([measurements](docs/retests/2026-12-06-kon-greetings-and-proper-nouns.md)).
+- Fixes: the reply box's translate button always finishes with a visible result, even when Twitch redraws its chat input mid-translation; the Linux AppImage finds PortAudio wherever it is unpacked.
 
 ## 4.6.8 - 2026-12-05
 

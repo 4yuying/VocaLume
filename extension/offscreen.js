@@ -158,7 +158,7 @@ function initializeWorker(s){
  worker.postMessage({type:'init',sourceLanguage:s.sourceLanguage,profile:s.profile});
 }
 function initializeVad(s){
- s.vad=new Worker('vad-worker.js?v=4.6.8',{type:'module'});
+ s.vad=new Worker('vad-worker.js?v=4.6.9',{type:'module'});
  s.vadTimeout=setTimeout(()=>{if(active===s){send(s,'speech-error',{error:'人聲模型載入逾時'});stop();}},30000);
  s.vad.onerror=()=>{if(active===s){send(s,'speech-error',{error:'人聲模型載入失敗'});stop();}};
  s.vad.onmessage=({data:m})=>{
