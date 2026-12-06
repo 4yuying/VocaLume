@@ -7,6 +7,6 @@ export interface StreamerGreeting {
 }
 export const entries: readonly StreamerGreeting[]
 export const creatorNames: readonly string[]
-export function greetingTranslation(text: string): string | undefined
-export function normalizeGreetingSource(text: string): string
+export function greetingTranslation(text: string, names?: readonly string[]): string | undefined
+export function normalizeGreetingSource(text: string, names?: readonly string[]): string
 export function isStandaloneGreeting(text: string): boolean
