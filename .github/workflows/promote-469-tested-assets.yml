@@ -14,19 +14,14 @@ jobs:
     timeout-minutes: 30
     env:
       GH_TOKEN: ${{ github.token }}
-      DESKTOP_BUILD: '47675354938'
+      MAC_BUILD: '47679466838'
     steps:
       - uses: actions/checkout@v4
-      - name: Get tested Actions packages and current checksums
+      - name: Get the tested arm64 package and current checksums
         run: |
-          gh run watch "$DESKTOP_BUILD" --exit-status --interval 15
+          gh run watch "$MAC_BUILD" --exit-status --interval 15
           mkdir -p stage/metadata stage/release
           gh release download 4.6.9 -p SHA256SUMS.txt -p release-manifest.json -D stage/metadata
-          gh run download "$DESKTOP_BUILD" -n desktop-macOS-Apple-Silicon -n desktop-macOS-Intel -n desktop-Windows -n desktop-Linux -D stage/desktop
-          find stage/desktop -type f \( -name '*.dmg' -o -name '*.zip' \) -exec mv {} stage/release/ \;
-          mapfile -t windows < <(find stage/desktop/desktop-Windows -type f -name '*.exe')
-          mapfile -t linux < <(find stage/desktop/desktop-Linux -type f -name '*.AppImage')
-          test "${#windows[@]}" -eq 1 && test "${#linux[@]}" -eq 1
-          mv "${windows[0]}" stage/release/VocaLume.Setup.4.6.9.exe
-          mv "${linux[0]}" stage/release/VocaLume-4.6.9.AppImage
+          gh run download "$MAC_BUILD" -n desktop-macOS-Apple-Silicon -D stage/mac
+          find stage/mac -type f \( -name '*.dmg' -o -name '*.zip' \) -exec mv {} stage/release/ \;
       - run: python3 scripts/promote-tested-469.py stage

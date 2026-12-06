@@ -10,10 +10,8 @@ root = Path(sys.argv[1])
 release = root / "release"
 repo = "repos/4yuying/VocaLume"
 tag = "4.6.9"
-desktop_names = ("VocaLume-4.6.9-arm64.dmg", "VocaLume-4.6.9-arm64-mac.zip",
-                 "VocaLume-4.6.9.dmg", "VocaLume-4.6.9-mac.zip",
-                 "VocaLume.Setup.4.6.9.exe", "VocaLume-4.6.9.AppImage")
-names = (*desktop_names, "release-manifest.json", "SHA256SUMS.txt")
+mac_names = ("VocaLume-4.6.9-arm64.dmg", "VocaLume-4.6.9-arm64-mac.zip")
+names = (*mac_names, "release-manifest.json", "SHA256SUMS.txt")
 revision = os.environ["GITHUB_SHA"]
 suffix = revision[:7]
 
@@ -45,12 +43,11 @@ def main():
         build = json.loads(run("api", f"{repo}/actions/runs/{run_id}"))
         assert build["conclusion"] == "success", build["conclusion"]
         return {"commit": build["head_sha"], "workflow": build["html_url"]}
-    manifest.pop("macOSArm64Replacement", None)
-    manifest["desktopReplacement"] = {
-        **build_provenance("DESKTOP_BUILD"),
+    manifest["macOSArm64ObsSceneReplacement"] = {
+        **build_provenance("MAC_BUILD"),
         "signed": False,
-        "scope": "Preserve readable Cantonese captions on malformed rewrites and bundle Apple SpeechTranscriber on arm64",
-        "replaces": list(desktop_names)
+        "scope": "Export the tested OBS 33.0.3 browser caption scene on macOS",
+        "replaces": list(mac_names)
     }
     (release / "release-manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
     checksums = (root / "metadata" / names[-1]).read_text()
