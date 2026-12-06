@@ -1,0 +1,45 @@
+name: Test 4.7.0 Firefox extension
+on:
+  push:
+    branches: [test/4.7.0-pr50]
+    paths:
+      - .github/workflows/beta-firefox-smoke.yml
+      - scripts/smoke-firefox-beta.py
+      - scripts/package-firefox-extension.py
+      - extension/desktop/install-windows.ps1
+permissions:
+  contents: read
+  actions: read
+jobs:
+  firefox:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install selenium==4.38.0
+      - name: Download desktop beta and rebuild Firefox ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh run download 47642274074 -n desktop-Windows -n browser-extension -D beta-artifacts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/package-firefox-extension.py beta-artifacts/browser-extension/vocalume-extension.zip beta-artifacts/vocalume-extension-firefox.zip
+          Copy-Item beta-artifacts/vocalume-extension-firefox.zip beta-artifacts/vocalume-extension-firefox.xpi
+          Expand-Archive beta-artifacts/vocalume-extension-firefox.zip beta-artifacts/firefox
+          $installer = (Get-ChildItem beta-artifacts/desktop-Windows -Filter *.exe).FullName
+          $target = Join-Path $env:RUNNER_TEMP 'VocaLumeFirefoxBeta'
+          $installed = Start-Process -FilePath $installer -ArgumentList '/S', "/D=$target" -Wait -PassThru
+          if ($installed.ExitCode -ne 0) { throw "Installer failed" }
+          $exe = Join-Path $target VocaLume.exe
+          powershell -NoProfile -ExecutionPolicy Bypass -File beta-artifacts/firefox/desktop/install-windows.ps1 -Firefox -App "$exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "BETA_EXECUTABLE=$exe" >> $env:GITHUB_ENV
+      - run: python scripts/smoke-firefox-beta.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-extension-Firefox-verified
+          path: beta-artifacts/vocalume-extension-firefox.zip
+          if-no-files-found: error

@@ -14,8 +14,8 @@ function writeConfig(path, content, mode = 0o600) {
   writeFileSync(temporary, content, { mode, flag: 'wx' });
   renameSync(temporary, path);
 }
-function installMac({ extensionId, app = process.execPath, home = homedir() }) {
-  if (typeof extensionId !== 'string' || !/^[a-p]{32}$/.test(extensionId)) throw new Error('Expected a 32-character Chromium extension ID');
+function installMac({ extensionId, firefox = false, app = process.execPath, home = homedir() }) {
+  if (!firefox && (typeof extensionId !== 'string' || !/^[a-p]{32}$/.test(extensionId))) throw new Error('Expected a 32-character Chromium extension ID');
   const executable = resolve(app);
   if (!/\.app\/Contents\/MacOS\/[^/\r\n]+$/.test(executable.replaceAll('\\', '/'))) {
     throw new Error('Run the installer using the executable inside your VocaLume.app');
@@ -46,7 +46,7 @@ function installMac({ extensionId, app = process.execPath, home = homedir() }) {
   const languageLauncher = join(support, 'launch-native-language');
   writeConfig(languageLauncher, '#!/bin/sh\nexec ' + quote(launcher) + ' --ui-language\n', 0o700);
   const origin = `chrome-extension://${extensionId}/`;
-  for (const browser of browsers) {
+  for (const browser of firefox ? ['Mozilla'] : browsers) {
     const folder = join(applicationSupport, browser, 'NativeMessagingHosts');
     mkdirSync(folder, { recursive: true });
     for (const [name, description, path] of [
@@ -54,6 +54,11 @@ function installMac({ extensionId, app = process.execPath, home = homedir() }) {
       ['org.jtl.ui_language', 'VocaLume interface language', languageLauncher]
     ]) {
       const file = join(folder, name + '.json');
+      if (firefox) {
+        writeConfig(file, JSON.stringify({ name, description, path, type: 'stdio',
+          allowed_extensions: ['vocalume@4yuying.github.io'] }, null, 2) + '\n');
+        continue;
+      }
       let previous;
       try { previous = JSON.parse(readFileSync(file, 'utf8')).allowed_origins; }
       catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error; }
@@ -69,7 +74,7 @@ module.exports = { installMac };
 if (require.main === module) {
   try {
     if (process.platform !== 'darwin') throw new Error('This installer runs on macOS.');
-    installMac({ extensionId: process.argv[2] });
+    installMac({ extensionId: process.argv[2], firefox: process.argv[2] === '--firefox' });
     console.log('VocaLume connected. Reload the extension and choose desktop mode.');
   } catch (error) { console.error(error.message); process.exitCode = 1; }
 }

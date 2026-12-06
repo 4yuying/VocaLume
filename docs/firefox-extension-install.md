@@ -23,3 +23,21 @@ Firefox 沒有擷取分頁聲音的 API（`tabCapture` / `offscreen`），所以
 Firefox 預設不會自動授與網站權限。到 `about:addons` → VocaLume → 「權限」，開啟需要翻譯的網站權限。
 
 如果按下啟動字幕時顯示「不支援擷取分頁聲音」，可在有原生字幕的 YouTube 影片上手動選 YouTube CC 模式。要從分頁音訊辨識語音，請使用 Chrome、Edge 或 Opera。
+
+## 使用本機 PLaMo
+
+先安裝並開啟同版本的 VocaLume 桌面程式，再從解壓縮的擴充功能資料夾執行對應的連接指令。
+
+**Windows（PowerShell）**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\desktop\install-windows.ps1 -Firefox
+```
+
+**macOS（終端機）**
+
+```sh
+ELECTRON_RUN_AS_NODE=1 /Applications/VocaLume.app/Contents/MacOS/VocaLume ./desktop/install-mac.cjs --firefox
+```
+
+重新載入擴充功能，選擇電腦版模式，並在桌面程式選用 PLaMo 3。第一次翻譯需要下載模型。

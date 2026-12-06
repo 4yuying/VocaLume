@@ -1,5 +1,6 @@
 param(
-    [Parameter(Mandatory=$true)][ValidatePattern('^[a-p]{32}$')][string]$ExtensionId,
+    [Parameter(Mandatory=$true, ParameterSetName='Chromium')][ValidatePattern('^[a-p]{32}$')][string]$ExtensionId,
+    [Parameter(Mandatory=$true, ParameterSetName='Firefox')][switch]$Firefox,
     [string]$App = (Join-Path $env:LOCALAPPDATA 'Programs\VocaLume\VocaLume.exe')
 )
 $ErrorActionPreference = 'Stop'
@@ -28,6 +29,16 @@ foreach ($hostSpec in @(
     @{ name='org.jtl.companion'; description='VocaLume local desktop connection'; path=$launcher },
     @{ name='org.jtl.ui_language'; description='VocaLume interface language'; path=$languageLauncher }
 )) {
+    if ($Firefox) {
+        $target = Join-Path $support ($hostSpec.name + '.firefox.json')
+        $hostSpec.type = 'stdio'
+        $hostSpec.allowed_extensions = @('vocalume@4yuying.github.io')
+        [IO.File]::WriteAllText($target, ($hostSpec | ConvertTo-Json), $utf8)
+        $key = "HKCU:\Software\Mozilla\NativeMessagingHosts\$($hostSpec.name)"
+        New-Item -Path $key -Force | Out-Null
+        Set-Item -Path $key -Value $target
+        continue
+    }
     $target = Join-Path $support ($hostSpec.name + '.json')
     $hostOrigins = $origins
     if ($target -ne $companionTarget -and (Test-Path -LiteralPath $target)) {
@@ -43,4 +54,4 @@ foreach ($hostSpec in @(
         Set-Item -Path $key -Value $target
     }
 }
-Write-Output "Registered VocaLume for $ExtensionId. Reload the extension and select desktop mode."
+Write-Output "Registered VocaLume. Reload the extension and select desktop mode."

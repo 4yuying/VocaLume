@@ -15,8 +15,10 @@ GECKO_ID = "vocalume@4yuying.github.io"
 # Firefox 140 provides native consent for data sent to translation providers.
 MIN_FIREFOX = "140.0"
 CHROMIUM_ONLY_PERMISSIONS = {"offscreen", "tabCapture"}
-# Native-host setup scripts are written for Chrome/Opera manifests.
-SKIP_PREFIXES = ("desktop/",)
+NATIVE_HOST_FILES = {
+    "desktop/install-windows.ps1", "desktop/install-mac.cjs",
+    "desktop/windows-host.cjs", "desktop/capture-lease.mjs",
+}
 
 
 def firefox_manifest(raw):
@@ -51,7 +53,7 @@ def main():
         universal.getinfo("manifest.json")
         for entry in universal.infolist():
             name = entry.filename
-            if name.startswith(SKIP_PREFIXES) or name in {"offscreen.html", "offscreen.js"}:
+            if (name.startswith("desktop/") and name not in NATIVE_HOST_FILES) or name in {"offscreen.html", "offscreen.js"}:
                 continue
             data = universal.read(entry)
             if name == "manifest.json":
