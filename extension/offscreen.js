@@ -175,7 +175,7 @@ function initializeVad(s){
  s.vad.postMessage({type:'init',epoch:s.epoch,origin:Date.now(),rate:s.context.sampleRate,desktop:s.desktop});
 }
 async function start(m){
- stop();const s=active={session:m.session,epoch:0,ready:false,vadReady:false,restarts:0,restartTimer:null,frames:0,level:0,decodeMs:500,previewBudget:new PreviewBudget(),previewsSkipped:0,recording:Boolean(m.recording),queue:new DecodeQueue({retainFinals:Boolean(m.recording)||m.mode==='desktop',retainInterim:m.mode==='desktop'}),vadQueue:[],filter:new SpeechResultFilter(),agreement:new Agreement(),metrics:new Measurements(),expired:0,rejected:0,overruns:0,finalRecognition:{emitted:0,accepted:0,rejected:0}};
+ stop();const s=active={session:m.session,epoch:0,ready:false,vadReady:false,restarts:0,restartTimer:null,frames:0,level:0,decodeMs:500,previewBudget:new PreviewBudget({powerSave:m.powerSave===true}),previewsSkipped:0,recording:Boolean(m.recording),queue:new DecodeQueue({retainFinals:Boolean(m.recording)||m.mode==='desktop',retainInterim:m.mode==='desktop'}),vadQueue:[],filter:new SpeechResultFilter(),agreement:new Agreement(),metrics:new Measurements(),expired:0,rejected:0,overruns:0,finalRecognition:{emitted:0,accepted:0,rejected:0}};
  try{
   s.desktop=m.mode==='desktop';s.sourceLanguage=m.sourceLanguage;
   s.profile=!s.desktop&&m.speechProfile==='small-fp16'?'small-fp16':'default';
@@ -197,6 +197,10 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
   if(s.id===chrome.runtime.id&&active?.desktop&&m.session===active.session){
    active.performance=m.performance;active.performanceRevision++;
   }
+  return;
+ }
+ if(m.type==='offscreen-power-save'){
+  if(s.id===chrome.runtime.id&&active&&m.session===active.session)active.previewBudget.powerSave=m.powerSave===true;
   return;
  }
  if(m.type==='offscreen-native-coverage'){
