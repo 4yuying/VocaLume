@@ -10,9 +10,10 @@ root = Path(sys.argv[1])
 release = root / "release"
 repo = "repos/4yuying/VocaLume"
 tag = "4.6.9"
-names = ("VocaLume-4.6.9-arm64.dmg", "VocaLume-4.6.9-arm64-mac.zip",
-         "vocalume-extension.zip", "vocalume-extension-windows.zip", "vocalume-extension-firefox.zip",
-         "release-manifest.json", "SHA256SUMS.txt")
+desktop_names = ("VocaLume-4.6.9-arm64.dmg", "VocaLume-4.6.9-arm64-mac.zip",
+                 "VocaLume-4.6.9.dmg", "VocaLume-4.6.9-mac.zip",
+                 "VocaLume.Setup.4.6.9.exe", "VocaLume-4.6.9.AppImage")
+names = (*desktop_names, "release-manifest.json", "SHA256SUMS.txt")
 revision = os.environ["GITHUB_SHA"]
 suffix = revision[:7]
 
@@ -44,18 +45,12 @@ def main():
         build = json.loads(run("api", f"{repo}/actions/runs/{run_id}"))
         assert build["conclusion"] == "success", build["conclusion"]
         return {"commit": build["head_sha"], "workflow": build["html_url"]}
-    manifest["macOSArm64Replacement"] = {
-        **build_provenance("MAC_BUILD"),
-        "architecture": "arm64",
+    manifest.pop("macOSArm64Replacement", None)
+    manifest["desktopReplacement"] = {
+        **build_provenance("DESKTOP_BUILD"),
         "signed": False,
-        "scope": "Apple SpeechTranscriber built and checked with the macOS 26 SDK",
-        "replaces": list(names[:2])
-    }
-    manifest["firefoxReplacement"] = {
-        **build_provenance("EXTENSION_BUILD"),
-        "signed": False,
-        "scope": "Reader entry points, unsupported tab audio guidance, and Twitch translation wording",
-        "replaces": list(names[2:5])
+        "scope": "Preserve readable Cantonese captions on malformed rewrites and bundle Apple SpeechTranscriber on arm64",
+        "replaces": list(desktop_names)
     }
     (release / "release-manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
     checksums = (root / "metadata" / names[-1]).read_text()
