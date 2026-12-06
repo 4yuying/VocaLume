@@ -84,6 +84,8 @@ test('frequent chat cheers bypass both desktop inference and network translation
  assert(replies.every(r=>r.ok));assert.deepEqual([...new Set(replies.map(r=>r.text))],['漂亮！','加油！','可惜了！']);
  const greetings=await Promise.all(['こんまほ','Konmaho','おつかの～','おつぺこ','こんこよ'].map(text=>new Promise(resolve=>listener({type:'translate',text,direction:'ja-zh'},{},resolve))));
  assert(greetings.every(reply=>reply.ok));assert.deepEqual(greetings.map(reply=>reply.text),['你好！','你好！','辛苦了～','辛苦了！','你好！']);
+ const thursdayWish=await new Promise(resolve=>listener({type:'translate',text:'Good thur',direction:'en-zh'},{},resolve));
+ assert.equal(thursdayWish.ok,true);assert.equal(thursdayWish.text,'星期四愉快！');
  assert.equal(inference,0);assert.equal(network,0);
 });
 

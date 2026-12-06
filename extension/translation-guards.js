@@ -22,7 +22,7 @@
   const han = /[\u3400-\u9fff]/u;
   const honorific = /^(?:ちゃん|さん|さま|様|くん|君|たん)/u;
   const chineseEvidence = /[這这們们嗎吗麼么覺觉讓让還还會会說说]|你好|您好|謝謝|谢谢|今天|明天|昨天|辛苦了|喜歡|喜欢|已經|已经|真的|中文|[我你您][是有在不沒没想要也很能愛爱]|(?:好|太)(?:可愛|可爱|看|聽|听)/u;
-  const scripts = {ja:kana, zh:han, ko:/\p{Script=Hangul}/u, ru:/\p{Script=Cyrillic}/u, ar:/\p{Script=Arabic}/u, th:/\p{Script=Thai}/u};
+  const scripts = {ja:kana, zh:han, yue:han, ko:/\p{Script=Hangul}/u, ru:/\p{Script=Cyrillic}/u, ar:/\p{Script=Arabic}/u, th:/\p{Script=Thai}/u};
   const latinLanguages = new Set(['en','es','fr','de','pt','it','vi','id','nl','pl']);
   const latin = /\p{Script=Latin}/u;
   const latinWord = /[\p{Script=Latin}\p{M}\p{N}_]/u;

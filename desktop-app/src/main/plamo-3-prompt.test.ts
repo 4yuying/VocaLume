@@ -163,6 +163,19 @@ describe('PLaMo 3 livestream terms beyond Japanese to Chinese', () => {
     expect(plamoLiveTerms('The river becomes a small stream.', 'en', 'zh')).toEqual([])
   })
 
+  it('uses the meaning of stream and mods supported by the English sentence', async () => {
+    expect(plamoLiveTerms('This stream is full of trout.', 'en', 'zh')).toEqual([{ source: 'stream', target: '溪流' }])
+    expect(plamoLiveTerms('The live stream is full of trout.', 'en', 'zh')).toEqual([{ source: 'live stream', target: '直播' }])
+    expect(plamoLiveTerms('I installed two mods for the game.', 'en', 'zh')).toEqual([{ source: 'mods', target: '模組' }])
+    expect(plamoLiveTerms('Ask the mods to remove spam from chat.', 'en', 'zh')).toEqual([{ source: 'mods', target: '管理員' }])
+    expect(plamoLiveTerms('The moderators installed game mods.', 'en', 'zh')).toEqual([
+      { source: 'moderators', target: '管理員' }, { source: 'mods', target: '模組' }
+    ])
+    const custom = (await buildPlamo3Prompt('I installed two mods for the game.', 'en', 'zh', [{ source: 'mods', target: '改裝套件' }])).toString()
+    expect(custom).toContain('<|plamo:index|>mods<|plamo:item|>改裝套件')
+    expect(custom).not.toContain('模組')
+  })
+
   it('puts the terms in the prompt, and lets a personal term replace an overlapping one', async () => {
     const prompt = (await buildPlamo3Prompt('謝謝你的超級留言。', 'zh', 'ja')).toString()
     expect(prompt).toContain('<|plamo:index|>超級留言<|plamo:item|>スパチャ')

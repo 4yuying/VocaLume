@@ -55,6 +55,8 @@ const JA_ARTIST_MAMA = /描|衣装|立ち絵|モデル|イラスト|デザイン
 const JA_MARSHMALLOW = /読|届|送|募集|返信|答/u
 // "members" are channel members only in a welcome or a members-only mention.
 const EN_MEMBERS = /\b(?:new|welcome|members?[- ]only|membership)\b/iu
+const EN_GAME_MODS = /\b(?:game\s+mods?|mods?\s+for\s+(?:the|this|my|our)\s+game|(?:install|download)(?:s|ed|ing)?(?:\s+[\w-]+){0,3}\s+mods?)\b/iu
+const EN_STREAM_HABITAT = /(?<!\blive[ -])\bstream\b(?=\s+(?:is\s+(?:full of|home to)|contains|has)\s+(?:(?:a lot of|many|wild)\s+)*(?:trout|salmon)\b)/iu
 const latin = (pattern: string) => new RegExp(`(?<![A-Za-z])(?:${pattern})(?![A-Za-z])`, 'iu')
 
 /** Measured on PLaMo 3 0.8B: each entry corrects a word the model got wrong
@@ -174,10 +176,13 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
   ],
   'en-zh': [
     // Short chat lines alone once came back as 溪流 (a creek); 4.7.0 measured that.
+    { source: 'stream', target: '溪流', match: EN_STREAM_HABITAT },
     { source: 'stream', target: '直播', match: latin('(?:live ?)?stream'), unless: /\b(?:river|creek|water|bank|mountain|fish\w*|forest|data|bytes?|file)\b/iu },
     { source: 'raid', target: '突襲', match: latin('raid(?:s|ed)?') },
     { source: 'lurking', target: '潛水', match: latin('lurk(?:ing|er|ers)?') },
-    { source: 'mods', target: '管理員', match: latin('mods?|moderators?') },
+    { source: 'moderators', target: '管理員', match: latin('moderators?') },
+    { source: 'mods', target: '模組', match: latin('mods?'), when: EN_GAME_MODS },
+    { source: 'mods', target: '管理員', match: latin('mods?'), unless: EN_GAME_MODS },
     { source: 'bits', target: '小奇點', match: /(?<![A-Za-z])bits(?![A-Za-z])/u, when: /\b(?:thanks?|thank you|cheer|for the)\b/iu },
     { source: 'gifted subs', target: '贈送訂閱', match: latin('gift(?:ed)? subs?') },
     { source: 'members', target: '會員', match: latin('members?'), when: EN_MEMBERS },

@@ -63,6 +63,24 @@ it('does not repeat a rejected PLaMo request that had no caption history', async
   await engine.dispose()
 })
 
+it('answers known English chat phrases in PLaMo while preserving glossary overrides and longer messages', async () => {
+  const { pool } = fakePool()
+  const engine = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
+  await expect(engine.translate('Good thur', 'en', 'zh')).resolves.toBe('星期四愉快！')
+  await expect(engine.translate('That was soooo good!', 'en', 'zh')).resolves.toBe('剛剛太棒了！')
+  expect(pool.acquire).not.toHaveBeenCalled()
+  expect(pool.sendRequest).not.toHaveBeenCalled()
+
+  await engine.initialize()
+  const glossary = [{ source: 'thur', target: '瑟爾' }]
+  pool.sendRequest.mockResolvedValueOnce('瑟爾，很好。').mockResolvedValueOnce('週四見！')
+  await expect(engine.translate('Good thur', 'en', 'zh', { previousSegments: [], glossary })).resolves.toBe('瑟爾，很好。')
+  await expect(engine.translate('See you on Thurs!', 'en', 'zh')).resolves.toBe('週四見！')
+  expect(pool.sendRequest.mock.calls[0][0]).toMatchObject({ context: { glossary } })
+  expect(pool.sendRequest).toHaveBeenCalledTimes(2)
+  await engine.dispose()
+})
+
 function fakePool() {
   const order: string[] = []
   const pool = {

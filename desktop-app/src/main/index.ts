@@ -30,6 +30,7 @@ import { OpusMTTranslator } from '../engines/translator/OpusMTTranslator'
 import { GooglePublicTranslator } from '../engines/translator/GooglePublicTranslator'
 import { SLMTranslator } from '../engines/translator/SLMTranslator'
 import { HunyuanMTTranslator } from '../engines/translator/HunyuanMTTranslator'
+import { CantoneseCaptionTranslator } from '../engines/translator/CantoneseCaptionTranslator'
 import { HunyuanMT2Translator } from '../engines/translator/HunyuanMT2Translator'
 import { LFM2Translator } from '../engines/translator/LFM2Translator'
 import { PLaMoTranslator } from '../engines/translator/PLaMoTranslator'
@@ -212,6 +213,9 @@ async function initPipeline(): Promise<void> {
   ctx.pipeline.registerTranslator('plamo-3', () => new PLaMo3Translator({
     onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg),
     kvCacheQuant: store.get('slmKvCacheQuant')
+  }))
+  ctx.pipeline.registerTranslator('hunyuan-mt-3-cantonese', () => new CantoneseCaptionTranslator({
+    onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg)
   }))
   ctx.pipeline.registerTranslator('hunyuan-mt-2', () => new HunyuanMT2Translator({
     variant: '7B-Q4_K_M',

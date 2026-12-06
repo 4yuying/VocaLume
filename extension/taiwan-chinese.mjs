@@ -48,3 +48,9 @@ export function applyTaiwanLivestreamTerminology(source, output, reference = '')
   if (typeof output !== 'string' || !broadcastSense(source, reference)) return output;
   return output.replace(/廣播(?!電臺|電台|節目|劇|電視)/gu, '直播');
 }
+
+let hongKongConverter;
+export function normalizeHongKongChinese(value) {
+  hongKongConverter ??= Converter({ from: 'cn', to: 'hk' });
+  return hongKongConverter(value);
+}
