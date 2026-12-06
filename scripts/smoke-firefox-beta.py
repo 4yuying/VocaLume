@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 
 from selenium import webdriver
+from selenium.webdriver.firefox.service import Service
 from selenium.webdriver.support.ui import WebDriverWait
 
 
@@ -13,7 +14,6 @@ def main():
     extension_id = "vocalume@4yuying.github.io"
     options = webdriver.FirefoxOptions()
     options.add_argument("-headless")
-    options.add_argument("-remote-allow-system-access")
     # Deny browser HTTP access while leaving the desktop app free to fetch its model.
     options.set_preference("network.proxy.type", 1)
     options.set_preference("network.proxy.http", "127.0.0.1")
@@ -25,7 +25,7 @@ def main():
         with subprocess.Popen([os.environ["BETA_EXECUTABLE"], "--user-data-dir=" + profile],
                               env={**os.environ, "SKIP_ONBOARDING": "1"}) as app:
             try:
-                with webdriver.Firefox(options=options) as browser:
+                with webdriver.Firefox(options=options, service=Service(service_args=["--allow-system-access"])) as browser:
                     package = Path("beta-artifacts/vocalume-extension-firefox.xpi").resolve()
                     assert browser.install_addon(str(package), temporary=True) == extension_id
                     with browser.context(browser.CONTEXT_CHROME):
