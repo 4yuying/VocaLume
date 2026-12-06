@@ -1,0 +1,54 @@
+name: Build 4.6.9 with Apple SpeechTranscriber
+on:
+  push:
+    branches: [fix/4.6.9-apple-speech-build]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: desktop-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop-app/package-lock.json
+      - run: npm ci --ignore-scripts
+      - name: Prepare runtime and verify SDK
+        run: |
+          node node_modules/electron/install.js
+          node node_modules/ffmpeg-static/install.js
+          sdk=$(xcrun --sdk macosx --show-sdk-version)
+          test "${sdk%%.*}" -ge 26
+      - run: node scripts/audit-dependencies.mjs
+      - run: npm run typecheck
+      - run: npm test -- --run
+      - run: bash scripts/stage-haas-mac.sh
+      - run: npm run build
+      - name: Package arm64 with the required helper
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          VOCALUME_REQUIRE_APPLE_STT: '1'
+        run: npx electron-builder --mac dmg zip --arm64 --publish never --config.mac.identity=-
+      - name: Verify Apple SpeechTranscriber and native runtime
+        run: |
+          app=dist/mac-arm64/VocaLume.app
+          helper="$app/Contents/Resources/bridge-scripts/bin/apple-stt"
+          test -x "$helper"
+          test "$(lipo -archs "$helper")" = arm64
+          "$helper" list-locales | tee apple-speech-locales.txt
+          grep -E 'ko[-_]KR' apple-speech-locales.txt
+          node scripts/verify-mac-package.cjs "$app"
+          node scripts/verify-mac-companion.cjs "$app"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-macOS-Apple-Silicon
+          path: |
+            desktop-app/dist/*arm64.dmg
+            desktop-app/dist/*arm64-mac.zip
+            desktop-app/apple-speech-locales.txt
+          if-no-files-found: error

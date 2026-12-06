@@ -25,6 +25,7 @@ exports.default = async function afterPack(context) {
           path.join(__dirname, 'apple-stt/Sources/main.swift'), '-o', path.join(helperDir, 'apple-stt')], { stdio: 'inherit' })
       } catch (error) {
         // Macs without this helper use the existing SenseVoice compatibility path.
+        if (process.env.VOCALUME_REQUIRE_APPLE_STT === '1') throw error
         console.warn(`[after-pack] Apple SpeechTranscriber unavailable: ${error.message}`)
       }
     }
