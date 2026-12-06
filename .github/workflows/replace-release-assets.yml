@@ -47,6 +47,7 @@ jobs:
           cd ..
           node scripts/verify-release-assets.mjs beta beta-v4.6.9 "$BUILD_SHA" \
             "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${{ inputs.run_id }}"
+          gh release download 4.6.9 --repo "$GITHUB_REPOSITORY" -p vocalume-extension-firefox.zip -D beta --clobber
+          (cd beta && sha256sum vocalume-extension-firefox.zip | sed 's/  / */' >> SHA256SUMS.txt && cat SHA256SUMS.txt)
           gh release upload 4.6.9 beta/* --repo "$GITHUB_REPOSITORY" --clobber
-          gh release download 4.6.9 --repo "$GITHUB_REPOSITORY" -p vocalume-extension-firefox.zip -D firefox --clobber
-          ls -l beta firefox
+          gh release view 4.6.9 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size)"'
