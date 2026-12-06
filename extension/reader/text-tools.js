@@ -402,6 +402,8 @@
     if (pending) return {key: !done && now - startedAt >= SLOW_ENGINE_MS ? '翻譯中 {done}/{total}，等待翻譯引擎回應…' : '翻譯中 {done}/{total}', values};
     if (failed && error) return {key: '已翻譯 {done} 段（失敗原因：{error}）', values: {...values, error: String(error).replace(/\s+/gu, ' ').trim().slice(0, 80)}};
     if (done && skipped === done && !failed) return {key: '這頁已經是閱讀語言，沒有要翻譯的文字。', values};
+    // Translation is viewport first: blocks further down wait until they are scrolled into view.
+    if (done + failed < total) return {key: '已翻譯 {done}/{total} 段，其餘捲動到時翻譯', values};
     return {key: '已翻譯 {done} 段', values};
   }
 
