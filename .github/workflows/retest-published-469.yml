@@ -4,6 +4,7 @@ on:
     branches: [qa/4.6.9-published-korean]
 permissions:
   contents: read
+  actions: read
 jobs:
   korean:
     strategy:
@@ -24,6 +25,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci --ignore-scripts
+      - name: Wait for the updated 4.6.9 release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run watch 47675416014 --repo 4yuying/VocaLume --exit-status --interval 15
+          gh release view 4.6.9 --repo 4yuying/VocaLume --json assets --jq '.assets[] | [.name, .size] | @tsv'
       - name: Sample and checksums
         run: |
           curl -fsSL --retry 3 https://catalog.ldc.upenn.edu/desc/addenda/LDC2006S42.wav -o korean-voa.wav
