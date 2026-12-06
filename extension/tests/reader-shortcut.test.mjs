@@ -143,5 +143,6 @@ test('page status says when nothing was found, when the engine is slow, and why 
   assert.deepEqual(JSON.parse(JSON.stringify(at({total: 4, done: 1, failed: 3, error: 'VocaLume desktop app is not reachable'}))),
     {key: '已翻譯 {done} 段（失敗原因：{error}）', values: {done: 1, total: 4, error: 'VocaLume desktop app is not reachable'}});
   assert.equal(at({total: 4, done: 4}).key, '已翻譯 {done} 段');
+  assert.equal(at({total: 58, done: 27}).key, '已翻譯 {done}/{total} 段，其餘捲動到時翻譯', 'blocks below the fold are still to come');
   assert.equal(at({total: 2, done: 0, failed: 2, error: 'x'.repeat(300)}).values.error.length, 80, 'long errors are cut short');
 });

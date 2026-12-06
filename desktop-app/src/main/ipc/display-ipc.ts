@@ -130,8 +130,12 @@ export function toggleSubtitleEditMode(ctx: AppContext): boolean {
   return !!window && setSubtitleInteractionMode(ctx, 'edit', interactionFor(window).mode !== 'edit')
 }
 
-function rememberSubtitlePosition(ctx: AppContext, window: BrowserWindow, resized = false, from?: Electron.Rectangle): void {
-  const current = window.getBounds()
+function rememberSubtitlePosition(
+  ctx: AppContext, window: BrowserWindow, resized = false, from?: Electron.Rectangle, placed?: { x: number; y: number }
+): void {
+  // Right after setPosition, macOS can still report the old position from getBounds(); trust the
+  // position we just set, or the drop would be saved and restored at the drag's starting point.
+  const current = { ...window.getBounds(), ...placed }
   const display = screen.getDisplayMatching(current)
   const record = isRecordCaptionLayout()
   const positions = store.get('subtitlePositions') ?? {}
@@ -263,7 +267,7 @@ export function registerDisplayIpc(ctx: AppContext): void {
     if (nextX !== currentX || nextY !== currentY) window.setPosition(nextX, nextY)
     if (phase === 'end') {
       interaction.drag = undefined
-      if (nextX !== drag.bounds.x || nextY !== drag.bounds.y) rememberSubtitlePosition(ctx, window, false, drag.bounds)
+      if (nextX !== drag.bounds.x || nextY !== drag.bounds.y) rememberSubtitlePosition(ctx, window, false, drag.bounds, { x: nextX, y: nextY })
       updateSubtitleInput(ctx, window, interaction)
     }
   })

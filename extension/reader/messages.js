@@ -36,6 +36,7 @@
     '翻譯中 {done}/{total}，等待翻譯引擎回應…': ['翻译中 {done}/{total}，等待翻译引擎响应…', 'Translating {done}/{total}, waiting for the translation engine…', '翻訳中 {done}/{total}、翻訳エンジンの応答を待っています…', '번역 중 {done}/{total}, 번역 엔진 응답을 기다리는 중…'],
     '這頁已經是閱讀語言，沒有要翻譯的文字。': ['这页已经是阅读语言，没有要翻译的文字。', 'This page is already in your reading language.', 'このページはすでに読む言語です。翻訳する文章はありません。', '이 페이지는 이미 읽는 언어입니다.'],
     '已翻譯 {done} 段（失敗原因：{error}）': ['已翻译 {done} 段（失败原因：{error}）', '{done} blocks translated (failed: {error})', '{done} 段落を翻訳（失敗の理由：{error}）', '{done}개 문단 번역됨(실패 원인: {error})'],
+    '已翻譯 {done}/{total} 段，其餘捲動到時翻譯': ['已翻译 {done}/{total} 段，其余滚动到时翻译', '{done}/{total} blocks translated; the rest translate as you scroll', '{done}/{total} 段落を翻訳、残りはスクロールすると翻訳', '{done}/{total}개 문단 번역됨, 나머지는 스크롤하면 번역'],
     '已翻譯 {done} 段': ['已翻译 {done} 段', '{done} blocks translated', '{done} 段落を翻訳', '{done}개 문단 번역됨'],
     '{failed} 段失敗，點此重試': ['{failed} 段失败，点此重试', '{failed} failed — retry', '{failed} 件失敗・再試行', '{failed}개 실패 · 다시 시도'],
     '關閉': ['关闭', 'Close', '閉じる', '닫기'],
