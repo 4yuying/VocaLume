@@ -1,0 +1,145 @@
+name: 4.7.0 package acceptance
+on:
+  push:
+    branches: [qa/4.7.0-packages]
+permissions:
+  contents: read
+  actions: read
+env:
+  BUILD_RUN: '47756742082'
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  files:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for the build
+        run: gh run watch "$BUILD_RUN" --exit-status --interval 30 >/dev/null
+      - name: Download every file and check it
+        run: |
+          set -euo pipefail
+          gh run download "$BUILD_RUN" -D dl
+          find dl -type f -exec ls -l {} +
+          test "$(find dl -type f | wc -l)" -eq 9
+          find dl -type f -size -100k | (! grep .)
+          find dl -type f -exec sha256sum {} +
+          for zip in $(find dl -name '*.zip'); do unzip -tq "$zip"; done
+          for zip in $(find dl -name 'vocalume-extension*.zip'); do
+            unzip -p "$zip" manifest.json | jq -e '.version == "4.7.0"' >/dev/null && echo "$zip is 4.7.0"
+          done
+
+  mac:
+    needs: files
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-26, artifact: macOS-Apple-Silicon, arch: arm64 }
+          - { runner: macos-15-intel, artifact: macOS-Intel, arch: x64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: desktop-app
+      - run: gh run download "$BUILD_RUN" -n desktop-${{ matrix.artifact }} -D dl
+      - name: Open the DMG and ZIP and verify both apps
+        working-directory: desktop-app
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/dmg" "$RUNNER_TEMP/zip"
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/dmg" ../dl/*.dmg
+          ditto -x -k ../dl/*.zip "$RUNNER_TEMP/zip"
+          for app in "$RUNNER_TEMP/dmg/VocaLume.app" "$RUNNER_TEMP/zip/VocaLume.app"; do
+            codesign --verify --deep --strict "$app"
+            test "$(defaults read "$app/Contents/Info" CFBundleShortVersionString)" = 4.7.0
+            node scripts/verify-mac-package.cjs "$app"
+            node scripts/verify-mac-companion.cjs "$app"
+            if [ ${{ matrix.arch }} = arm64 ]; then bash scripts/verify-bundled-haas-mac.sh "$app"; fi
+          done
+      - name: Japanese captions and OBS file from both packages
+        working-directory: desktop-app
+        run: |
+          set -euo pipefail
+          store="$RUNNER_TEMP/qa-models/sherpa-onnx/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17"
+          mkdir -p "$store"
+          root=https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main
+          curl -fsSL --retry 3 "$root/model.int8.onnx" -o "$store/model.int8.onnx"
+          curl -fsSL --retry 3 "$root/tokens.txt" -o "$store/tokens.txt"
+          sed -i '' "s/arch: 'x64', version: '4.6.9'/arch: '${{ matrix.arch }}', version: '4.7.0'/" e2e/obs-release-intel.spec.ts
+          for kind in dmg zip; do
+            QA_INTEL_APP="$RUNNER_TEMP/$kind/VocaLume.app/Contents/MacOS/VocaLume" QA_MODELS="$RUNNER_TEMP/qa-models" npx playwright test obs-release-intel
+          done
+
+  windows:
+    needs: files
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: python -m pip install selenium==4.38.0
+      - run: npm ci --ignore-scripts
+        working-directory: desktop-app
+      - run: npx playwright install chromium
+        working-directory: desktop-app
+      - name: Install the app and unpack the extensions
+        shell: pwsh
+        run: |
+          gh run download $env:BUILD_RUN -n desktop-Windows -n browser-extension-Windows -n browser-extension-Firefox -D beta-artifacts
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $installer = (Get-ChildItem beta-artifacts/desktop-Windows -Filter *.exe).FullName
+          $target = Join-Path $env:RUNNER_TEMP 'VocaLume'
+          $installed = Start-Process -FilePath $installer -ArgumentList '/S', "/D=$target" -Wait -PassThru
+          if ($installed.ExitCode -ne 0) { throw "Installer failed" }
+          Expand-Archive (Get-ChildItem beta-artifacts/browser-extension-Windows/*.zip).FullName "$env:RUNNER_TEMP\ext"
+          $ff = (Get-ChildItem beta-artifacts/browser-extension-Firefox/*.zip).FullName
+          Copy-Item $ff beta-artifacts/vocalume-extension-firefox.xpi
+          Expand-Archive $ff beta-artifacts/firefox
+          "BETA_EXECUTABLE=$target\VocaLume.exe" >> $env:GITHUB_ENV
+          "KOREAN_PACKAGED_APP=$target\VocaLume.exe" >> $env:GITHUB_ENV
+          "BETA_EXTENSION_DIR=$env:RUNNER_TEMP\ext" >> $env:GITHUB_ENV
+      - name: Korean captions in the installed app
+        shell: bash
+        run: |
+          curl -fsSL --retry 3 https://catalog.ldc.upenn.edu/desc/addenda/LDC2006S42.wav -o desktop-app/korean-voa.wav
+          cd desktop-app
+          python -c "import wave; f=wave.open('korean-voa.wav','rb'); f.setpos(round(12.323*16000)); open('korean.pcm','wb').write(f.readframes(round(6.057*16000)))"
+          KOREAN_PCM=korean.pcm npx playwright test korean-zipformer-ci
+      - name: Chromium extension with the installed app
+        if: always()
+        working-directory: desktop-app
+        run: npx playwright test packaged-extension
+      - name: Firefox extension with the installed app
+        if: always()
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File beta-artifacts/firefox/desktop/install-windows.ps1 -Firefox -App "$env:BETA_EXECUTABLE"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/smoke-firefox-beta.py
+
+  linux:
+    needs: files
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+        working-directory: desktop-app
+      - name: Korean captions from the FUSE-mounted AppImage
+        working-directory: desktop-app
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgtk-3-0t64 libnss3 libasound2t64 libfuse2t64 fuse3 fonts-noto-cjk
+          test -c /dev/fuse || sudo modprobe fuse
+          command -v fusermount || sudo ln -s "$(command -v fusermount3)" /usr/local/bin/fusermount
+          gh run download "$BUILD_RUN" -n desktop-Linux -D dl
+          chmod +x dl/*.AppImage
+          curl -fsSL --retry 3 https://catalog.ldc.upenn.edu/desc/addenda/LDC2006S42.wav -o korean-voa.wav
+          python3 -c "import wave; f=wave.open('korean-voa.wav','rb'); f.setpos(round(12.323*16000)); open('korean.pcm','wb').write(f.readframes(round(6.057*16000)))"
+          KOREAN_PACKAGED_APP="$(realpath dl/*.AppImage)" KOREAN_REQUIRE_FUSE=1 KOREAN_PCM=korean.pcm xvfb-run -a npx playwright test korean-zipformer-ci
