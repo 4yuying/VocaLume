@@ -115,15 +115,15 @@ function SettingsPanel(): React.JSX.Element {
   const captionModeControl = (
     <>
           {(s.platform === 'win32' || s.platform === 'darwin') && (
-            <label>
-              {t('字幕顯示')}{' '}
+            <label className="settings-field" style={{ marginBottom: '14px' }}>
+              {t('字幕顯示')}
               <select value={s.captionMode} onChange={event => {
                 const mode = event.target.value === 'record' ? 'record' : 'realtime'
                 s.setCaptionMode(mode)
                 s.pushSubtitleSettings({ captionMode: mode })
               }}>
-                <option value="realtime">{t('單組字幕 · 等待完整譯文')}</option>
-                <option value="record">{t('四組字幕 · 保留完整記錄')}</option>
+                <option value="realtime" title={t('單組字幕 · 等待完整譯文')}>{t('單組字幕')}</option>
+                <option value="record" title={t('四組字幕 · 保留完整記錄')}>{t('四組字幕')}</option>
               </select>
             </label>
           )}

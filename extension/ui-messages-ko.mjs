@@ -1,5 +1,14 @@
 // Browser extension interface strings.
 export const UI_KO = {
+  "Caption preview, size & colors": "자막 미리보기, 글자 크기 및 색상",
+  "Choose models in the App": "앱에서 모델 설정",
+  "Official website": "공식 웹사이트",
+  "License": "라이선스",
+  "Caption source": "자막 소스",
+  "Applies the next time captions start": "다음에 자막을 시작할 때 적용",
+  "Single pair": "한 쌍",
+  "Four entries": "네 쌍",
+  "Hold time": "표시 시간",
   "YouTube glossary": "YouTube 용어집",
   "Apply to": "적용 범위",
   "All YouTube channels": "모든 YouTube 채널",

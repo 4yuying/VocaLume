@@ -13,7 +13,7 @@
 .interface-language select { min-height: 36px; max-width: 100%; border: 1px solid #475569; border-radius: 7px; padding: 5px 8px; color: #e2e8f0; background: #1b283b; font: inherit; }
 .settings-intro { margin: 4px 0 0; font-size: 12px; color: #b5c4d8; }
 .settings-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: 0 24px; padding: 4px; background: #1b283b; border: 1px solid var(--settings-line); border-radius: 10px; }
-.settings-tabs button { min-width: 0; border: 0; background: transparent; color: #d3dce8; padding: 10px 6px; border-radius: 6px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; }
+.settings-tabs button { min-width: 0; border: 0; background: transparent; color: #d3dce8; padding: 10px 6px; border-radius: 6px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; overflow-wrap: break-word; }
 .settings-tabs button[aria-selected=true] { background: #8ce4d4; color: #101827; }
 .settings-content { flex: 1; min-height: 0; overflow: auto; padding: 20px 24px; scrollbar-width: thin; scrollbar-color: #475569 transparent; }
 .settings-content [role=tabpanel] { outline-offset: 3px; }
@@ -21,7 +21,7 @@
 .settings-content input, .settings-content select, .settings-content textarea { max-width: 100%; }
 .settings-intro { margin-bottom: 18px; }
 .settings-note { font-size: 12px; color: #b5c4d8; padding: 10px 12px; background: #1b283b; border-radius: 8px; }
-.settings-notice { padding: 8px 12px; margin-bottom: 16px; background: #1b283b; border-left: 3px solid #8ce4d4; font-size: 12px; color: #c7d4e4; }
+.settings-notice { padding: 8px 12px; margin-bottom: 16px; background: #1b283b; border: 1px solid #8ce4d455; border-radius: 8px; font-size: 12px; color: #c7d4e4; }
 .settings-disclosure { border-top: 1px solid var(--settings-line); padding-top: 8px; margin-top: 16px; }
 .settings-disclosure > summary { cursor: pointer; padding: 8px 0; font-size: 13px; color: #c7d4e4; font-weight: 600; }
 .settings-disclosure > summary::marker { color: #8ce4d4; }
@@ -48,7 +48,7 @@
 .settings-live-stream-tool { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: #b5c4d8; }
 .settings-live-stream-tool button { min-height: 36px; margin-left: auto; padding: 6px 14px; font: inherit; font-weight: 600; color: #d9e7f5; background: #1b283b; border: 1px solid #475569; border-radius: 7px; cursor: pointer; }
 .settings-live-stream-tool button:disabled { opacity: .5; cursor: default; }
-.file-transcript { overflow-wrap: anywhere; }
+.file-transcript { overflow-wrap: break-word; }
 .file-transcript-actions, .file-transcript-pages, .file-transcript-cue-header {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
 }
@@ -95,9 +95,31 @@ video.file-media-element { max-height: min(180px, 30dvh); background: #0b111b; }
 .settings-glossary-fields input { min-width: 0; }
 .settings-glossary-fields input:nth-child(2) { grid-column: 2 / -1; }
 .settings-glossary-fields .settings-glossary-misheard { grid-column: 1 / 3; }
-.settings-content code, .settings-content output, .settings-footer [aria-live] { overflow-wrap: anywhere; }
+.settings-content code, .settings-content output, .settings-footer [aria-live] { overflow-wrap: break-word; }
 @media (max-width: 500px) {
   .settings-glossary-fields { grid-template-columns: minmax(0, 1fr) auto; }
   .settings-glossary-fields input:first-child, .settings-glossary-fields input:nth-child(2) { grid-column: 1 / -1; }
   .settings-glossary-fields .settings-glossary-misheard { grid-column: 1; }
+}
+
+/* Compact settings grid: related controls share a row, and each label sits above its
+   control so long English, Japanese or Korean labels never push the control aside. */
+.settings-grid { display: grid; gap: 10px 14px; align-items: start; }
+.settings-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.settings-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.settings-grid-center { align-items: center; }
+.settings-span-all { grid-column: 1 / -1; }
+.settings-range-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.settings-range-head output { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.settings-check { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; cursor: pointer; text-wrap: pretty; }
+.settings-check input { margin: 3px 0 0; flex-shrink: 0; }
+.settings-checks { display: grid; gap: 6px; }
+.settings-display-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.settings-display-row button { white-space: nowrap; }
+.settings-shell label, .settings-shell summary, .settings-tabs button { text-wrap: pretty; overflow-wrap: break-word; }
+@media (min-width: 501px) { .settings-tabs { grid-template-columns: repeat(6, auto); } }
+.settings-tabs button { overflow-wrap: break-word; text-wrap: balance; font-size: 12.5px; line-height: 1.25; padding: 8px 6px; }
+@media (max-width: 560px) {
+  .settings-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .settings-grid-2, .settings-display-row { grid-template-columns: minmax(0, 1fr); }
 }
