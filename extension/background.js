@@ -304,7 +304,15 @@ const protectChatTerms=(text,direction,terms)=>protectNames(text,terms,[...terms
 async function translate(text,direction,priority=false,livestreamChat=false,glossary=[]){
  parseDirection(direction);if(typeof text!=='string'||!text.trim()||text.length>3000)throw new Error('請輸入 1–3000 字');
  text=text.trim();
- if(livestreamChat && !matchingYoutubeGlossary(text,glossary).length)text=normalizeLivestreamChat(text,direction);
+ if(livestreamChat){
+  const customTerms=matchingYoutubeGlossary(text,glossary);
+  if(!customTerms.length)text=normalizeLivestreamChat(text,direction);
+  // This job title looks like a name to the Japanese honorific guard.
+  // Pass the explicit meaning to local and configured providers as well.
+  if(typeof chatTerminology==='function'){
+   glossary=[...glossary,...chatTerminology(text,direction,customTerms).filter(term=>term.source==='衣装さん')];
+  }
+ }
  // Chat slang and trailing laughter (やばすぎて草, ｗｗｗ) are settled before any engine sees them.
  const slang=matchingYoutubeGlossary(text,glossary).length||typeof chatSlang!=='function'?{text,finish:value=>value}:chatSlang(text,direction);
  if(slang.phrase)return slang.phrase;

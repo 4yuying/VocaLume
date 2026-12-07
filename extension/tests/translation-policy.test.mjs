@@ -23,6 +23,11 @@ test('English chat handles standalone Thursday wishes and elongated praise',()=>
  assert.equal(phraseTranslation('Good thur','en-ko'),undefined);
  assert.equal(phraseTranslation('Good thur','en-zh',['thur'],true),undefined);
 });
+test('recovers a truncated final Unicode character and rejects corrupted text inside a translation',()=>{
+ assert.equal(validateTranslation('我超愛這支影片的啦啦�','en-zh','I LOVE THIS VIDEOOOO'),'我超愛這支影片的啦啦');
+ assert.throws(()=>validateTranslation('我超愛�這支影片','en-zh','I LOVE THIS VIDEOOOO'),/無法顯示的字元/u);
+ assert.equal(validateTranslation('我超愛這支影片 🥰','en-zh','I love this video 🥰'),'我超愛這支影片 🥰');
+});
 test('output checks reject English, commentary and leftover Japanese but retain known names',()=>{
  assert.throws(()=>validateTranslation('Let us play today','ja-zh'));
  assert.throws(()=>validateTranslation('中文こんにちは','ja-zh'));

@@ -2,11 +2,13 @@ import React, { useRef } from 'react'
 import { t } from '../../ui-language'
 import { MEDIA_FILE_ACCEPT } from '../../../media-formats'
 import type { MediaTranscriptRow } from '../../../media-transcript'
+import type { FilePlaybackSource } from './FileMediaPlayer'
 import { FileTranscript } from './FileTranscript'
-import { buttonStyle } from './shared'
+import { buttonStyle, type Language, type SourceLanguage } from './shared'
 
-export function FileTranslationSettings({ disabled, jobId, watchFolder, onToggleWatchFolder, onTranslateFile, onCancel,
-  rows, onEditCue, review, onReview }: {
+export function FileTranslationSettings({ active, disabled, jobId, watchFolder, onToggleWatchFolder, onTranslateFile, onCancel,
+  rows, onEditCue, playbackSource, fileLanguages, review, onReview }: {
+  active: boolean
   disabled: boolean
   jobId: string | null
   watchFolder: string | null
@@ -15,6 +17,8 @@ export function FileTranslationSettings({ disabled, jobId, watchFolder, onToggle
   onCancel: () => Promise<void>
   rows: readonly MediaTranscriptRow[]
   onEditCue: (jobId: string, cueId: number, translatedText: string) => void
+  playbackSource: FilePlaybackSource | null
+  fileLanguages: { source: SourceLanguage; target: Language } | null
   review: boolean
   onReview: (enabled: boolean) => void
 }): React.JSX.Element {
@@ -44,6 +48,8 @@ export function FileTranslationSettings({ disabled, jobId, watchFolder, onToggle
       {watchFolder ? t('Stop watching folder') : t('Watch folder and translate automatically')}
     </button>
     {watchFolder && <p className="settings-note">{watchFolder}</p>}
-    <FileTranscript key={rows[0]?.jobId} rows={rows} onEditCue={onEditCue} />
+    <FileTranscript key={rows[0]?.jobId} active={active} translating={jobId !== null} rows={rows} onEditCue={onEditCue}
+      playbackSource={playbackSource?.jobId === rows[0]?.jobId ? playbackSource : null}
+      isTraditionalChinese={fileLanguages?.target === 'zh'} isJapanese={fileLanguages?.source === 'ja'} />
   </>
 }

@@ -112,17 +112,23 @@ export function decodeLiveStream(
   decoder.stderr.on('data', (message: Buffer) => { if (!signal.aborted) log.warn('FFmpeg:', message.toString('utf8').trim().slice(0, 500)) })
   let heard = false
   let partial: Buffer = Buffer.alloc(0)
+  // An HLS server can keep returning an unchanged playlist without a socket
+  // error. Restart decoding when it stops producing PCM, even if HTTP is alive.
+  const restartOnSilence = (): void => { if (!signal.aborted) decoder.kill('SIGKILL') }
+  const watchdog = stream.live ? setTimeout(restartOnSilence, NETWORK_TIMEOUT_MS).unref() : undefined
   decoder.stdout.on('data', (chunk: Buffer) => {
     const data = partial.length ? Buffer.concat([partial, chunk]) : chunk
     const whole = data.length - data.length % 4
     partial = data.subarray(whole)
     if (!whole || signal.aborted) return
     heard = true
+    watchdog?.refresh()
     onAudio(data.subarray(0, whole))
   })
   return new Promise(accept => {
-    decoder.once('error', () => accept(heard))
-    decoder.once('close', () => accept(heard))
+    const finish = (): void => { clearTimeout(watchdog); accept(heard) }
+    decoder.once('error', finish)
+    decoder.once('close', finish)
   })
 }
 
@@ -149,7 +155,9 @@ async function reopen({ resolve, signal }: PlaybackSteps): Promise<LiveStream | 
     try { return await resolve() }
     catch (error) {
       // The page says why unless it could not be reached.
-      if (error instanceof LiveStreamError && error.message !== CANNOT_OPEN) return LIVESTREAM_ENDED
+      if (error instanceof LiveStreamError && error.message !== CANNOT_OPEN) {
+        return error.message === NOT_LIVE ? LIVESTREAM_ENDED : error.message
+      }
     }
   }
   return CONNECTION_LOST

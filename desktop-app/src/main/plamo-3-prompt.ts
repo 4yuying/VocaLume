@@ -135,7 +135,9 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
     // A chat greeting; このゲームは初見です is about playing something new.
     { source: '初見です', target: '第一次來看', match: /^初見です/u },
     // それな agrees with the previous message; the model read it as 那個.
-    { source: 'それな', target: '沒錯', match: /^それな/u }
+    { source: 'それな', target: '沒錯', match: /^それな/u },
+    // Chat laughter (草, 草草): only at the end and not part of a word like 薬草.
+    { source: '草', target: '笑死', match: /(?<!\p{Script=Han})草+(?=[wｗ!！]*$)/u }
   ],
   'ja-en': [
     { source: '切り抜き', target: 'clip' },

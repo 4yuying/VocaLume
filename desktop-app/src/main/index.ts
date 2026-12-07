@@ -9,6 +9,8 @@ import { isUiTest } from './ui-test-mode'
 import { initAutoUpdater } from './auto-updater'
 import type { Language } from '../engines/types'
 import { app, protocol, net, powerSaveBlocker, powerMonitor } from 'electron'
+import { MEDIA_PLAYBACK_SCHEME } from '../media-playback'
+import { serveMediaPlayback } from './media-playback'
 import { bindPipelineActivity } from './pipeline-activity'
 import { initMain as initAudioLoopback } from 'electron-audio-loopback'
 import { PipelineState, TranslationPipeline } from '../pipeline/TranslationPipeline'
@@ -386,10 +388,11 @@ registerAudioHandlers(ctx)
 registerIpcHandlers(ctx)
 registerUpdateHandlers(ctx)
 
-// --- Register custom protocol for serving VAD assets outside asar ---
+// --- Register custom protocols for VAD assets and original media playback ---
 // Must be called before app.whenReady()
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'vad-asset', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }
+  { scheme: 'vad-asset', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
+  { scheme: MEDIA_PLAYBACK_SCHEME, privileges: { standard: true, secure: true, stream: true } }
 ])
 
 // --- Initialize electron-audio-loopback before app is ready ---
@@ -432,6 +435,7 @@ app.whenReady().then(async () => {
     headers.set('Access-Control-Allow-Origin', '*')
     return new Response(asset.body, { status: asset.status, headers })
   })
+  protocol.handle(MEDIA_PLAYBACK_SCHEME, serveMediaPlayback)
 
   // #519: Load MDM managed preferences early (before pipeline init)
   loadMdmConfig()

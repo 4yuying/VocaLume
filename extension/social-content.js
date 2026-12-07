@@ -157,6 +157,7 @@
   let activeTranslations = 0;
   let translationOrder = 0;
   const MAX_ACTIVE_TRANSLATIONS = 3;
+  const TWITCH_QUEUE_AGING_MS = 6_000;
   const MAX_CACHED_TRANSLATIONS = 500;
   let enabled = false;
   let globalTextEnabled = true;
@@ -252,7 +253,15 @@
 
   function pumpTranslations() {
     while (activeTranslations < MAX_ACTIVE_TRANSLATIONS && translationQueue.length) {
-      translationQueue.sort((a, b) => b.order - a.order);
+      const agingCutoff = Date.now() - TWITCH_QUEUE_AGING_MS;
+      translationQueue.sort((a, b) => {
+        if (site === 'twitch') {
+          const aAged = a.queuedAt <= agingCutoff, bAged = b.queuedAt <= agingCutoff;
+          if (aAged && bAged) return a.queuedAt - b.queuedAt;
+          if (aAged !== bAged) return aAged ? -1 : 1;
+        }
+        return b.order - a.order;
+      });
       const task = translationQueue.shift();
       if (task.epoch !== epoch || !enabled || ![...task.consumers].some(valid => valid())) {
         if (translationInFlight.get(task.key) === task) translationInFlight.delete(task.key);
@@ -291,7 +300,7 @@
     }
     let task = translationInFlight.get(key);
     if (!task || task.epoch !== epoch) {
-      task = {key, source, isTitle, direction: readDirection, livestreamChat, epoch, consumers: new Set(), order: order ?? ++translationOrder};
+      task = {key, source, isTitle, direction: readDirection, livestreamChat, epoch, consumers: new Set(), queuedAt: Date.now(), order: order ?? ++translationOrder};
       task.promise = new Promise((resolve, reject) => { task.resolve = resolve; task.reject = reject; });
       // Register ownership before the pump can reject an obsolete task.
       translationInFlight.set(key, task);

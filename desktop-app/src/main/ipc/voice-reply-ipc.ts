@@ -1,6 +1,8 @@
 import { ipcMain } from 'electron'
 import { release } from 'os'
 import { findAppleSttBinary } from '../../engines/stt/AppleSpeechTranscriberEngine'
+import { WhisperLocalEngine } from '../../engines/stt/WhisperLocalEngine'
+import type { WhisperVariant } from '../../engines/model-downloader'
 import type { Language } from '../../engines/types'
 import type { AppContext } from '../app-context'
 import { store } from '../store'
@@ -37,6 +39,14 @@ export function registerVoiceReplyIpc(ctx: AppContext): void {
   const voiceReply = createVoiceReply({
     sttEngineId: replySttEngine,
     createSTT: id => {
+      // The native Whisper add-on can terminate the process during model load.
+      // Keep reply inference out of the main process on macOS, as on Windows.
+      if (id === 'whisper-local' && process.platform === 'darwin') {
+        return Promise.resolve(new WhisperLocalEngine({
+          modelVariant: store.get('whisperVariant') as WhisperVariant,
+          isolateVoiceReply: true
+        }))
+      }
       if (!ctx.pipeline) throw new Error('Speech recognition is not ready yet.')
       return ctx.pipeline.createSTT(id)
     },

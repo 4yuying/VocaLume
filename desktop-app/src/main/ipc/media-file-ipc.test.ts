@@ -6,16 +6,23 @@ import type { FileSegmentOptions } from '../../pipeline/TranslationPipeline'
 import type { AppContext } from '../app-context'
 import { registerMediaFileIpc } from './media-file-ipc'
 
-const { handlers, spawn, fileStat } = vi.hoisted(() => ({
+const { handlers, spawn, fileStat, showSaveDialog, writeFile, setMediaPlaybackSource } = vi.hoisted(() => ({
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
   spawn: vi.fn(),
-  fileStat: vi.fn()
+  fileStat: vi.fn(),
+  showSaveDialog: vi.fn(),
+  writeFile: vi.fn(),
+  setMediaPlaybackSource: vi.fn()
 }))
-vi.mock('electron', () => ({ ipcMain: { handle: (name: string, fn: (...args: unknown[]) => unknown) => handlers.set(name, fn) } }))
+vi.mock('electron', () => ({
+  ipcMain: { handle: (name: string, fn: (...args: unknown[]) => unknown) => handlers.set(name, fn) },
+  dialog: { showSaveDialog }
+}))
 vi.mock('node:child_process', () => ({ spawn }))
 vi.mock('ffmpeg-static', () => ({ default: 'ffmpeg' }))
 vi.mock('../interface-language', () => ({ getUiLanguageState: () => ({ locale: 'en' }) }))
-vi.mock('node:fs/promises', () => ({ stat: fileStat }))
+vi.mock('../media-playback', () => ({ setMediaPlaybackSource }))
+vi.mock('node:fs/promises', () => ({ stat: fileStat, writeFile }))
 
 const rate = 16_000
 function source(text: string): STTResult { return { text, language: 'ja', timestamp: 0, isFinal: true } }
@@ -61,6 +68,7 @@ describe('streaming file import', () => {
   beforeEach(() => {
     handlers.clear()
     spawn.mockReset()
+    setMediaPlaybackSource.mockReset()
     fileStat.mockReset().mockResolvedValue({ isFile: () => true })
   })
 
@@ -70,6 +78,9 @@ describe('streaming file import', () => {
       { stt: source('市場の予測を上回りました。'), translated: '就業統計超出市場預測' }
     ])
     expect(await job.done).toEqual({ processedSeconds: 27, cancelled: false })
+    expect(setMediaPlaybackSource).toHaveBeenCalledExactlyOnceWith(
+      expect.any(EventEmitter), 'job-1', expect.stringMatching(/short\.wav$/u), expect.any(Function)
+    )
     expect(job.calls.map(call => call.sourceText)).toEqual(['雇用統計は市場の予測', '雇用統計は市場の予測を上回りました。'])
     expect(job.calls.map(call => call.published)).toEqual([true, false])
     expect(job.calls[0]!.length + job.calls[1]!.length).toBe(rate * 28.1)
@@ -98,6 +109,7 @@ describe('streaming file import', () => {
     await expect(handlers.get('process-media-file')!({ sender: fileSender() }, 'short.wav', 'job-2'))
       .rejects.toThrow('Start a file translation session')
     expect(spawn).not.toHaveBeenCalled()
+    expect(setMediaPlaybackSource).not.toHaveBeenCalled()
   })
 
   it('cancels a job when its pipeline stops while a segment is still running', async () => {
@@ -155,5 +167,34 @@ describe('streaming file import', () => {
       .rejects.toThrow('longer than four minutes')
     expect(spawn.mock.calls[0]![1]).toEqual(expect.arrayContaining(['-t', '241']))
     expect(decoder.kill).toHaveBeenCalledWith('SIGKILL')
+  })
+})
+
+describe('file subtitle save dialog', () => {
+  const subtitles = '1\n00:00:00,000 --> 00:00:02,000\n繁體中文\n'
+
+  beforeEach(() => {
+    handlers.clear()
+    showSaveDialog.mockReset()
+    writeFile.mockReset()
+    registerMediaFileIpc({ pipeline: null } as AppContext)
+  })
+
+  it('saves subtitles as UTF-8 through the native SRT dialog', async () => {
+    showSaveDialog.mockResolvedValue({ canceled: false, filePath: '/fixtures/subtitles.srt' })
+    await expect(handlers.get('export-file-subtitles')!({}, subtitles)).resolves.toBe(true)
+    expect(showSaveDialog).toHaveBeenCalledWith(expect.objectContaining({
+      defaultPath: 'VocaLume-subtitles.srt', filters: [{ name: 'SRT', extensions: ['srt'] }]
+    }))
+    expect(writeFile).toHaveBeenCalledWith('/fixtures/subtitles.srt', subtitles, 'utf8')
+  })
+
+  it('rejects empty subtitles and reports cancellation without writing', async () => {
+    const exportSubtitles = handlers.get('export-file-subtitles')!
+    await expect(exportSubtitles({}, '   ')).rejects.toThrow('Invalid subtitles')
+    expect(showSaveDialog).not.toHaveBeenCalled()
+    showSaveDialog.mockResolvedValue({ canceled: true })
+    await expect(exportSubtitles({}, subtitles)).resolves.toBe(false)
+    expect(writeFile).not.toHaveBeenCalled()
   })
 })

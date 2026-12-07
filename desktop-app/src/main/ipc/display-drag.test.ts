@@ -36,4 +36,8 @@ it('keeps a dropped caption where it was dropped when getBounds still reports th
   expect(window.setPosition).toHaveBeenLastCalledWith(329, 89)
   expect(window.setBounds).not.toHaveBeenCalledWith(expect.objectContaining({ x: 235, y: 33 }))
   expect((saved.subtitlePositions as Record<string, { x: number; y: number }>)['1']).toMatchObject({ x: 329, y: 89 })
+
+  drag(event, 'start', 600, 600)
+  drag(event, 'move', 364.7, 566.7)
+  expect(window.setPosition).toHaveBeenLastCalledWith(0, 0)
 })

@@ -49,7 +49,39 @@
 .settings-live-stream-tool button { min-height: 36px; margin-left: auto; padding: 6px 14px; font: inherit; font-weight: 600; color: #d9e7f5; background: #1b283b; border: 1px solid #475569; border-radius: 7px; cursor: pointer; }
 .settings-live-stream-tool button:disabled { opacity: .5; cursor: default; }
 .file-transcript { overflow-wrap: anywhere; }
+.file-transcript-actions, .file-transcript-pages, .file-transcript-cue-header {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+}
+.file-transcript button {
+  min-height: 36px; padding: 5px 10px; border: 1px solid #475569; border-radius: 7px;
+  background: #1b283b; color: #e2e8f0; font: inherit; font-size: 13px; cursor: pointer;
+}
+.file-transcript button.file-transcript-primary { background: #8ce4d4; color: #101827; border-color: #8ce4d4; font-weight: 600; }
+.file-transcript button:disabled { opacity: .55; cursor: default; }
+.file-transcript button:focus-visible { outline: 2px solid #83b9ff; outline-offset: 2px; }
+.file-transcript-workspace { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.file-transcript-cues { display: grid; gap: 12px; min-width: 0; }
+.file-transcript-player { position: sticky; top: 0; z-index: 1; background: #101827; }
+.file-transcript-filename { margin: 0; padding-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #b5c4d8; }
+.file-media-player { display: grid; gap: 6px; padding: 8px 0; }
+.file-media-player p { margin: 0; }
+.file-media-element { display: block; width: 100%; border-radius: 8px; }
+video.file-media-element { max-height: min(180px, 30dvh); background: #0b111b; }
+.file-transcript-review-filter { display: flex; align-items: center; gap: 8px; width: fit-content; cursor: pointer; }
+.file-transcript-review-filter input { width: 16px; height: 16px; margin: 0; }
+.file-transcript-pages { font-size: 12px; color: #b5c4d8; }
+.file-transcript-cue { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--settings-line); border-radius: 8px; }
+.file-transcript-cue-header { justify-content: space-between; font-size: 12px; }
+.file-transcript button.file-transcript-seek { color: #a6ece0; font-variant-numeric: tabular-nums; }
+.file-transcript-seek span { margin-right: 4px; }
+.file-transcript-original { margin: 0; white-space: pre-wrap; }
+.file-transcript-reasons { margin: 0; color: #fbd38d; font-size: 12px; }
 .file-transcript textarea { resize: vertical; min-height: 64px; }
+@media (min-width: 760px) {
+  .file-transcript-workspace.has-player { display: grid; grid-template-columns: minmax(230px, 2fr) minmax(0, 3fr); }
+  .file-transcript-player { align-self: start; }
+  video.file-media-element { max-height: min(240px, 36dvh); }
+}
 .text-translation { display: grid; gap: 14px; }
 .text-translation-languages { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 8px; }
 .text-translation-message { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }

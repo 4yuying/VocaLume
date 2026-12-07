@@ -10,14 +10,25 @@ export interface MediaFileCue {
 }
 
 export type MediaTranscriptRow = MediaFileCue & { editedText?: string }
+export type MediaSubtitleMode = 'translation' | 'bilingual'
+export type MediaCueReviewReason = 'unrecognized' | 'translation-failed' | 'overlong'
 
 const FILE_TRANSCRIPT_PAGE_SIZE = 40
+const MAX_SUBTITLE_LINES = 2
+const MAX_SUBTITLE_LINE_WIDTH = 42
+const WIDE_SUBTITLE_CHARACTER = /[\u3000-\u303F\uFF01-\uFF60\uFFE0-\uFFE6\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
 
-export function pageMediaTranscript(rows: readonly MediaTranscriptRow[], query: string, requestedPage: number) {
+export function pageMediaTranscript(
+  rows: readonly MediaTranscriptRow[], query: string, requestedPage: number,
+  include?: (row: MediaTranscriptRow) => boolean
+) {
   const search = query.trim().toLocaleLowerCase()
-  const matching = search ? rows.flatMap((row, index) =>
-    [row.sourceText, row.editedText ?? row.translatedText].some(text => text.toLocaleLowerCase().includes(search))
-      ? [{ row, index }] : []) : null
+  const matching = search || include ? rows.flatMap((row, index) => {
+    if (include && !include(row)) return []
+    if (search && ![row.sourceText, row.editedText ?? row.translatedText]
+      .some(text => text.toLocaleLowerCase().includes(search))) return []
+    return [{ row, index }]
+  }) : null
   const total = matching?.length ?? rows.length
   const pages = Math.max(1, Math.ceil(total / FILE_TRANSCRIPT_PAGE_SIZE))
   const page = Math.min(pages - 1, Math.max(0, requestedPage))
@@ -56,4 +67,42 @@ export function exportMediaTranscript(
     row.sourceText,
     row.editedText ?? row.translatedText
   ].filter(Boolean).join('\n')).join('\n\n')
+}
+
+export function mediaCueReviewReasons(row: MediaFileCue): MediaCueReviewReason[] {
+  const reasons: MediaCueReviewReason[] = []
+  if (row.status !== 'translated') reasons.push(row.status)
+  const lines = subtitleLines(row.translatedText)
+  if (lines.length > MAX_SUBTITLE_LINES || lines.some(line => subtitleLineWidth(line) > MAX_SUBTITLE_LINE_WIDTH)) {
+    reasons.push('overlong')
+  }
+  return reasons
+}
+
+export function exportMediaSubtitles(rows: readonly MediaTranscriptRow[], mode: MediaSubtitleMode): string {
+  const captions: string[] = []
+  const orderedRows = rows.filter(row => hasSubtitleTimes(row)).sort((a, b) => a.startSeconds - b.startSeconds)
+  for (const row of orderedRows) {
+    const lines = mode === 'bilingual' ? subtitleLines(row.sourceText) : []
+    lines.push(...subtitleLines(row.editedText ?? row.translatedText))
+    if (!lines.length) continue
+    const start = formatCueTime(row.startSeconds).replace('.', ',')
+    const end = formatCueTime(row.endSeconds).replace('.', ',')
+    captions.push(`${captions.length + 1}\n${start} --> ${end}\n${lines.join('\n')}`)
+  }
+  return captions.length ? `${captions.join('\n\n')}\n` : ''
+}
+
+function hasSubtitleTimes(row: MediaTranscriptRow): boolean {
+  const start = Math.round(row.startSeconds * 1000)
+  const end = Math.round(row.endSeconds * 1000)
+  return row.startSeconds >= 0 && Number.isSafeInteger(start) && Number.isSafeInteger(end) && end > start
+}
+
+function subtitleLines(text: string): string[] {
+  return text.split(/\r\n?|\n/u).map(line => line.trim()).filter(Boolean)
+}
+
+function subtitleLineWidth(line: string): number {
+  return Array.from(line).reduce((width, character) => width + (WIDE_SUBTITLE_CHARACTER.test(character) ? 2 : 1), 0)
 }

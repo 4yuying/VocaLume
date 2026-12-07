@@ -220,13 +220,20 @@ describe('chat lines measured in the 4.7.0 preview test', () => {
   it.each([
     ['我第一次來', 'zh', 'en', "I'm here for the first time"],
     ['辛苦了，晚安', 'zh', 'ko', '수고하셨어요'],
-    ['それな、まじでわかる', 'ja', 'zh', '沒錯']
+    ['それな、まじでわかる', 'ja', 'zh', '沒錯'],
+    ['草', 'ja', 'zh', '笑死'],
+    ['それは草ｗｗ', 'ja', 'zh', '笑死']
   ])('gives %s its chat meaning', async (text, from, to, target) => {
     expect(JSON.stringify(await buildPlamo3Prompt(text, from, to))).toContain(target)
   })
 
   it('does not treat a first visit to a workplace as a chat greeting', async () => {
     expect(JSON.stringify(await buildPlamo3Prompt('這是我第一次來這裡', 'zh', 'en'))).not.toContain('first time"')
+  })
+
+  it('keeps 草 as a plant inside words and mid-sentence', () => {
+    expect(plamoLiveTerms('薬草', 'ja', 'zh')).toEqual([])
+    expect(plamoLiveTerms('庭の草を抜いた', 'ja', 'zh')).toEqual([])
   })
 
   it('shortens stretched English letters before translating', async () => {

@@ -366,8 +366,9 @@ function SubtitleOverlay(): React.JSX.Element {
     if (!drag || drag.id !== event.pointerId) return
     dragRef.current = null
     if (drag.frame !== undefined) cancelAnimationFrame(drag.frame)
-    const useEventPoint = event.type === 'pointerup'
-    window.api.subtitlePointerDrag('end', useEventPoint ? event.screenX : drag.x, useEventPoint ? event.screenY : drag.y)
+    // The floating window may have moved under the captured pointer. Commit
+    // the last pointer movement so releasing it does not move the window again.
+    window.api.subtitlePointerDrag('end', drag.x, drag.y)
     resetSilenceTimer()
   }
   const startResize = (side: ResizeSide) => (event: React.PointerEvent<HTMLDivElement>): void => {

@@ -19,6 +19,7 @@ export class WhisperLocalEngine implements STTEngine {
   private workerClient: WhisperWorkerClient | null = null
   private onProgress?: (message: string) => void
   private modelVariant?: WhisperVariant
+  private readonly isolateVoiceReply: boolean
   private sourceLanguage: SourceLanguage = 'auto'
   private languageStabilizer = new SpeechLanguageStabilizer()
   private generation = 0
@@ -31,9 +32,10 @@ export class WhisperLocalEngine implements STTEngine {
   // Promise-based mutex — queues callers so only one transcribe() runs at a time (#363)
   private mutex: Promise<void> = Promise.resolve()
 
-  constructor(options?: { onProgress?: (message: string) => void; modelVariant?: WhisperVariant }) {
+  constructor(options?: { onProgress?: (message: string) => void; modelVariant?: WhisperVariant; isolateVoiceReply?: boolean }) {
     this.onProgress = options?.onProgress
     this.modelVariant = options?.modelVariant
+    this.isolateVoiceReply = options?.isolateVoiceReply === true
     const variantNames: Record<string, string> = {
       'large-v3-turbo': 'large-v3-turbo',
       'base': 'base',
@@ -54,7 +56,7 @@ export class WhisperLocalEngine implements STTEngine {
     if (generation !== this.generation) throw new Error('Whisper initialization cancelled')
     let transcribe: NonNullable<typeof this.transcribe>
     // Windows DLL loading itself can stall the event loop, even before decoding.
-    if (process.platform === 'win32') {
+    if (process.platform === 'win32' || this.isolateVoiceReply) {
       const { WhisperWorkerClient } = await import('./whisper-worker-client')
       const client = this.workerClient ??= new WhisperWorkerClient()
       await client.initialize()
@@ -101,7 +103,8 @@ export class WhisperLocalEngine implements STTEngine {
         translate: false,
         vad: false,
         no_timestamps: true,
-        ...(process.platform === 'win32' && process.env.VOCALUME_WHISPER_CPU === '1' ? { use_gpu: false } : {}),
+        ...((process.platform === 'win32' && process.env.VOCALUME_WHISPER_CPU === '1') ||
+          (process.platform === 'darwin' && this.isolateVoiceReply) ? { use_gpu: false } : {}),
         ...(threads !== undefined ? { n_threads: threads } : {}),
         no_prints: true
       })

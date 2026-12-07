@@ -11,6 +11,7 @@ import { addJapaneseCaptionBoundaries } from '../../engines/translator/japanese-
 import type { MediaFileCue } from '../../media-transcript'
 import type { AppContext } from '../app-context'
 import { liveWork } from '../live-work'
+import { setMediaPlaybackSource } from '../media-playback'
 import { performanceState } from '../performance-state'
 import {
   chooseMediaCut, compactDigitalSilence, findOpeningSegmentEnd, hasAudibleMediaFrame, mediaOverlapPrefix,
@@ -51,6 +52,17 @@ export function registerMediaFileIpc(ctx: AppContext): void {
       filters: [{ name: 'TXT', extensions: ['txt'] }]
     })
     if (!canceled && filePath) await writeFile(filePath, contents, 'utf8')
+  })
+  ipcMain.handle('export-file-subtitles', async (_event, contents: unknown) => {
+    if (typeof contents !== 'string' || !contents.trim()) throw new Error('Invalid subtitles.')
+    const { canceled, filePath } = await dialog.showSaveDialog({
+      title: translateUiText('Export SRT subtitles', getUiLanguageState().locale),
+      defaultPath: 'VocaLume-subtitles.srt',
+      filters: [{ name: 'SRT', extensions: ['srt'] }]
+    })
+    if (canceled || !filePath) return false
+    await writeFile(filePath, contents, 'utf8')
+    return true
   })
   let watched: { path: string; owner: Electron.WebContents; native?: FSWatcher; close: () => void } | undefined
   ipcMain.handle('choose-media-folder', async ({ sender }) => {
@@ -141,6 +153,7 @@ export function registerMediaFileIpc(ctx: AppContext): void {
       if (work.mediaSession !== session || ctx.pipeline !== pipeline || !pipeline.running || ctx.pipelineInputOwner !== 'file') {
         throw new Error('The file translation session ended.')
       }
+      setMediaPlaybackSource(event.sender, jobId, inputPath, executableFfmpegPath)
       return await processMediaWithFfmpeg(ctx, pipeline, job, inputPath, jobId, review === true)
     } catch (error) {
       if (job.cancel.signal.aborted && !job.decoder) return { processedSeconds: 0, cancelled: true }

@@ -285,7 +285,7 @@ listen('#engineMode', 'change', async () => {
   renderEngine();
   await savePreferences({speechMode: $('#engineMode').value}, '翻譯方式已儲存；下次開始時套用');
 });
-for (const id of ['writingStyle', 'writingQuality']) listen('#' + id, 'change', () => savePreferences({[id]: $('#' + id).value}));
+listen('#writingStyle', 'change', () => savePreferences({writingStyle: $('#writingStyle').value}));
 listen('#browserSpeechProfile','change',()=>savePreferences({browserSpeechProfile:$('#browserSpeechProfile').value},'翻譯方式已儲存；下次開始時套用'));
 
 function renderSpeech() {
@@ -443,7 +443,7 @@ listen('#retryRecording', 'click', async () => {
 
 async function initialize() {
   $('#extensionVersion').textContent = 'v' + chrome.runtime.getManifest().version;
-  const saved = await chrome.storage.local.get(['languageSettings', 'subtitleSettings', 'captionStyleV34', 'speechMode', 'browserSpeechProfile', 'writingStyle', 'writingQuality', 'websiteTextOptInEnabled', 'streamerChatMode', 'popupPanel']);
+  const saved = await chrome.storage.local.get(['languageSettings', 'subtitleSettings', 'captionStyleV34', 'speechMode', 'browserSpeechProfile', 'writingStyle', 'websiteTextOptInEnabled', 'streamerChatMode', 'popupPanel']);
   const languages = {...languageDefaults, ...saved.languageSettings};
   for (const id of languageIds) {
     if (id === 'syncTextLanguages') $('#' + id).checked = Boolean(languages[id]);
@@ -466,7 +466,6 @@ async function initialize() {
   $('#engineMode').value = saved.speechMode === 'desktop' ? 'desktop' : 'browser';
   $('#browserSpeechProfile').value = saved.browserSpeechProfile==='small-fp16'?'small-fp16':'default';
   $('#writingStyle').value = ['general', 'viewer', 'polite'].includes(saved.writingStyle) ? saved.writingStyle : 'general';
-  $('#writingQuality').value = saved.writingQuality === 'quality' ? 'quality' : 'fast';
   renderEngine();
   if (!navigated) showPanel(saved.popupPanel, {remember: false});
   await Promise.all([loadCurrentSiteAccess(), loadTranslationStatus(), refresh()]);

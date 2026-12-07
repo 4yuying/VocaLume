@@ -1,4 +1,4 @@
-import { performanceState, subscribePerformanceState } from './performance-state'
+import { performanceState, pressureEscalation, subscribePerformanceState } from './performance-state'
 import { liveWork } from './live-work'
 import { isSpeechToneMode } from '../pipeline/SpeechTone'
 /** Private local adapter for the existing browser UI; uses the production pipeline. */
@@ -180,8 +180,12 @@ export async function startExtensionCompanion(
     if (kept) clearTimeout(kept.timer)
     return kept?.engine
   }
+  // Free text models once when the Mac enters a paused state, not on every
+  // update while it stays there: a model reloaded during a long memory warning
+  // would otherwise be dropped again and cost every few requests a 6 s reload.
+  const keptTextEscalated = pressureEscalation()
   const unsubscribeKeptText = subscribePerformanceState(state => {
-    if (state.speculativeTranslationPaused) void releaseKeptText()
+    if (keptTextEscalated(state)) void releaseKeptText()
   })
   server.once('close', () => { serverClosed = true; unsubscribeKeptText(); void releaseKeptText() })
   function serve(socket: Socket): void {
@@ -203,9 +207,10 @@ export async function startExtensionCompanion(
     let textRequestEpoch = 0
     let translatorIdleTimer: ReturnType<typeof setTimeout> | undefined
     const send = (value: unknown): void => { if (!closed) socket.write(JSON.stringify(value) + '\n') }
+    const textEscalated = pressureEscalation()
     const unsubscribePerformance = subscribePerformanceState(state => {
       if (ownsSession) send({ event: 'performance', result: state })
-      if (state.speculativeTranslationPaused && translator) scheduleTranslatorRelease(0)
+      if (textEscalated(state) && translator) scheduleTranslatorRelease(0)
     })
     type LocalMode = 'offline-hymt2' | 'offline-plamo3'
     const modeOf = (value: unknown): LocalMode => value === 'offline-hymt2' ? 'offline-hymt2' : 'offline-plamo3'
@@ -224,18 +229,36 @@ export async function startExtensionCompanion(
      * as is PLaMo 3 while captions keep another model in the shared worker. */
     const handOverTranslator = async (): Promise<void> => {
       const captionModel = ctx.pipeline?.active ? ctx.pipeline.currentConfig?.translatorEngineId : undefined
-      if (!(translator instanceof PLaMo3Translator) || performanceState().speculativeTranslationPaused ||
+      if (!(translator instanceof PLaMo3Translator) || mustFreeTextModel() ||
           (captionModel !== undefined && captionModel !== 'plamo-3')) return discardTranslator()
       clearTranslatorTimer()
       const engine = translator
       translator = undefined; translatorMode = undefined
       keepText(engine)
     }
+    /** PLaMo 3 (0.8B) is cheaper to keep than to reload while macOS reports a
+     * memory warning; only the 7B model, or critical pressure or heat, frees it at once. */
+    const mustFreeTextModel = (): boolean => {
+      const state = performanceState()
+      return state.previewsPaused || (state.speculativeTranslationPaused && !(translator instanceof PLaMo3Translator))
+    }
     const discardTranslator = async (): Promise<void> => {
       clearTranslatorTimer()
       const stale = translator
       translator = undefined; translatorMode = undefined
       try { await stale?.dispose() } catch { /* its worker is already gone */ }
+    }
+    /** Captions that stop leave their loaded PLaMo 3 for the next text request,
+     * which would otherwise wait several seconds to load a second copy. */
+    const adoptCaptionTranslator = (engine: TranslatorEngine | null | undefined): void => {
+      if (!engine) return
+      if (!(engine instanceof PLaMo3Translator) || translator || closed) {
+        void engine.dispose().catch(() => {})
+        return
+      }
+      translator = engine
+      translatorMode = 'offline-plamo3'
+      scheduleTranslatorRelease()
     }
     const clearTranslatorTimer = (): void => {
       if (translatorIdleTimer) clearTimeout(translatorIdleTimer)
@@ -262,7 +285,7 @@ export async function startExtensionCompanion(
     }
     const finishTextRequest = (): void => {
       textRequests--
-      scheduleTranslatorRelease(performanceState().speculativeTranslationPaused ? 0 : translatorIdleMs)
+      scheduleTranslatorRelease(mustFreeTextModel() ? 0 : translatorIdleMs)
     }
     const translatorForText = async (mode: LocalMode): Promise<TranslatorEngine> => {
       const pipeline = ctx.pipeline
@@ -377,7 +400,7 @@ export async function startExtensionCompanion(
         if (result) caption(result)
       }
       lastAudio = null; lastEvidence = undefined
-      if (ownsSession) { await drainFinals(); await pipeline?.stop(); ctx.logger?.endSession(); ctx.logger = null }
+      if (ownsSession) { await drainFinals(); adoptCaptionTranslator(await pipeline?.stop({ retainTranslator: 'plamo-3' })); ctx.logger?.endSession(); ctx.logger = null }
       ownsSession = false; ownerSubscription = undefined; ctx.extensionConnected = false
       current = {}; revisions.clear(); lastShown.clear()
     }
@@ -673,7 +696,7 @@ export async function startExtensionCompanion(
       ctx.pipeline?.off('state-change', sharedState)
       // The socket is gone, so another client may connect now; its work waits for this.
       owned = false
-      teardown = queue.idle().then(async () => { try { if (ownsSession) { await ctx.pipeline?.stop(); ctx.logger?.endSession(); ctx.logger = null }; await drainFinals(); await handOverTranslator() } finally { ctx.extensionConnected = false } }).catch(() => {})
+      teardown = queue.idle().then(async () => { try { if (ownsSession) { adoptCaptionTranslator(await ctx.pipeline?.stop({ retainTranslator: 'plamo-3' })); ctx.logger?.endSession(); ctx.logger = null }; await drainFinals(); await handOverTranslator() } finally { ctx.extensionConnected = false } }).catch(() => {})
       waiting.shift()?.()
     })
   }
