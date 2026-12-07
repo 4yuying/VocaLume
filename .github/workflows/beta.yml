@@ -107,6 +107,9 @@ jobs:
           cache-dependency-path: desktop-app/package-lock.json
       - run: npm ci
         if: runner.os != 'Windows'
+        env:
+          # Packages use CPU ONNX Runtime; the CUDA archive download now returns 404.
+          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
       - run: npm ci --ignore-scripts
         if: runner.os == 'Windows'
       # Install Electron once before parallel tests can trigger its lazy download.
