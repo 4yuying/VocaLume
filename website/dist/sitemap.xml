@@ -94,4 +94,94 @@
     <xhtml:link rel="alternate" hreflang="ko" href="https://vocalume.vercel.app/download/ko.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://vocalume.vercel.app/download/en.html"/>
   </url>
+  <url>
+    <loc>https://vocalume.vercel.app/captions/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://vocalume.vercel.app/captions/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://vocalume.vercel.app/captions/zh-CN.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://vocalume.vercel.app/captions/en.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://vocalume.vercel.app/captions/ja.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://vocalume.vercel.app/captions/ko.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vocalume.vercel.app/captions/en.html"/>
+  </url>
+  <url>
+    <loc>https://vocalume.vercel.app/captions/zh-CN.html</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://vocalume.vercel.app/captions/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://vocalume.vercel.app/captions/zh-CN.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://vocalume.vercel.app/captions/en.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://vocalume.vercel.app/captions/ja.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://vocalume.vercel.app/captions/ko.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vocalume.vercel.app/captions/en.html"/>
+  </url>
+  <url>
+    <loc>https://vocalume.vercel.app/captions/en.html</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://vocalume.vercel.app/captions/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://vocalume.vercel.app/captions/zh-CN.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://vocalume.vercel.app/captions/en.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://vocalume.vercel.app/captions/ja.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://vocalume.vercel.app/captions/ko.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vocalume.vercel.app/captions/en.html"/>
+  </url>
+  <url>
+    <loc>https://vocalume.vercel.app/captions/ja.html</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://vocalume.vercel.app/captions/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://vocalume.vercel.app/captions/zh-CN.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://vocalume.vercel.app/captions/en.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://vocalume.vercel.app/captions/ja.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://vocalume.vercel.app/captions/ko.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vocalume.vercel.app/captions/en.html"/>
+  </url>
+  <url>
+    <loc>https://vocalume.vercel.app/captions/ko.html</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://vocalume.vercel.app/captions/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://vocalume.vercel.app/captions/zh-CN.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://vocalume.vercel.app/captions/en.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://vocalume.vercel.app/captions/ja.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://vocalume.vercel.app/captions/ko.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vocalume.vercel.app/captions/en.html"/>
+  </url>
+  <url>
+    <loc>https://vocalume.vercel.app/text/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://vocalume.vercel.app/text/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://vocalume.vercel.app/text/zh-CN.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://vocalume.vercel.app/text/en.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://vocalume.vercel.app/text/ja.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://vocalume.vercel.app/text/ko.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vocalume.vercel.app/text/en.html"/>
+  </url>
+  <url>
+    <loc>https://vocalume.vercel.app/text/zh-CN.html</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://vocalume.vercel.app/text/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://vocalume.vercel.app/text/zh-CN.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://vocalume.vercel.app/text/en.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://vocalume.vercel.app/text/ja.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://vocalume.vercel.app/text/ko.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vocalume.vercel.app/text/en.html"/>
+  </url>
+  <url>
+    <loc>https://vocalume.vercel.app/text/en.html</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://vocalume.vercel.app/text/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://vocalume.vercel.app/text/zh-CN.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://vocalume.vercel.app/text/en.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://vocalume.vercel.app/text/ja.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://vocalume.vercel.app/text/ko.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vocalume.vercel.app/text/en.html"/>
+  </url>
+  <url>
+    <loc>https://vocalume.vercel.app/text/ja.html</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://vocalume.vercel.app/text/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://vocalume.vercel.app/text/zh-CN.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://vocalume.vercel.app/text/en.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://vocalume.vercel.app/text/ja.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://vocalume.vercel.app/text/ko.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vocalume.vercel.app/text/en.html"/>
+  </url>
+  <url>
+    <loc>https://vocalume.vercel.app/text/ko.html</loc>
+    <xhtml:link rel="alternate" hreflang="zh-Hant" href="https://vocalume.vercel.app/text/"/>
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://vocalume.vercel.app/text/zh-CN.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://vocalume.vercel.app/text/en.html"/>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://vocalume.vercel.app/text/ja.html"/>
+    <xhtml:link rel="alternate" hreflang="ko" href="https://vocalume.vercel.app/text/ko.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://vocalume.vercel.app/text/en.html"/>
+  </url>
 </urlset>

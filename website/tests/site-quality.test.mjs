@@ -99,10 +99,10 @@ test('robots.txt, sitemap.xml, and vercel.json are valid and complete', () => {
 test('download pages include Mac, Windows, Linux, and extension packages and highlight visitor OS', () => {
   for (const page of downloadPages) {
     const html = readDist(page);
-    assert.ok(html.includes('VocaLume-4.6.9-arm64.dmg'), `${page}: missing Mac Apple Silicon DMG`);
-    assert.ok(html.includes('VocaLume-4.6.9.dmg'), `${page}: missing Intel Mac DMG`);
-    assert.ok(html.includes('VocaLume.Setup.4.6.9.exe'), `${page}: missing Windows installer`);
-    assert.ok(html.includes('VocaLume-4.6.9.AppImage'), `${page}: missing Linux AppImage`);
+    assert.ok(html.includes('VocaLume-4.7.0-arm64.dmg'), `${page}: missing Mac Apple Silicon DMG`);
+    assert.ok(html.includes('VocaLume-4.7.0.dmg'), `${page}: missing Intel Mac DMG`);
+    assert.ok(html.includes('VocaLume.Setup.4.7.0.exe'), `${page}: missing Windows installer`);
+    assert.ok(html.includes('VocaLume-4.7.0.AppImage'), `${page}: missing Linux AppImage`);
     assert.ok(html.includes('vocalume-extension.zip'), `${page}: missing universal extension ZIP`);
     assert.ok(html.includes('vocalume-extension-windows.zip'), `${page}: missing Windows extension ZIP`);
   }
