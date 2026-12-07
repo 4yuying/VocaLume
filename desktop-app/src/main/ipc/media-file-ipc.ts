@@ -273,7 +273,10 @@ async function processMediaWithFfmpeg(
       try {
         const completed = await work.run('background', async signal => {
           if (work.mediaSession !== session || !pipeline.running) { stop(); return false }
-          if (performanceState().speculativeTranslationPaused) return false
+          // The user asked for this job. macOS can report a memory warning for a long
+          // time, so wait only for critical pressure or a hot, throttled machine.
+          const load = performanceState()
+          if (load.previewsPaused || load.thermalState === 'serious' || load.speedLimit < 80) return false
           signal.addEventListener('abort', stop, { once: true })
           try {
             await operation()
