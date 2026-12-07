@@ -97,7 +97,9 @@ export function installReaderTools({translate, chrome: api = globalThis.chrome})
     return reply;
   }
 
-  api.contextMenus.onClicked.addListener((info, tab) => {
+  const isOff = async () => (await api.storage?.local?.get?.('extensionEnabled').catch(() => ({})))?.extensionEnabled === false;
+  api.contextMenus.onClicked.addListener(async (info, tab) => {
+    if (await isOff()) return;
     if (info.menuItemId === 'vlr-pdf') { api.tabs.create({url: readerPdfUrl(api.runtime, info.linkUrl), index: (tab?.index ?? 0) + 1}); return; }
     if (!Number.isInteger(tab?.id)) return;
     if (info.menuItemId === 'vlr-selection') send(tab.id, {type: 'reader-selection', text: info.selectionText}, info.frameId);
@@ -107,6 +109,7 @@ export function installReaderTools({translate, chrome: api = globalThis.chrome})
   });
 
   api.commands?.onCommand.addListener(async (command, tab) => {
+    if (await isOff()) return;
     tab ??= (await api.tabs.query({active: true, currentWindow: true}))[0] ?? (await api.tabs.query({active: true, lastFocusedWindow: true}))[0];
     if (!Number.isInteger(tab?.id)) return;
     if (command === 'reader-page') return togglePage(tab.id);

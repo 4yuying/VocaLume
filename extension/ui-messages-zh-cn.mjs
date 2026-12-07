@@ -86,6 +86,8 @@ export const UI_ZH_CN = {
 
   'Copyright & use': '版权与使用',
   'Free for noncommercial use. Commercial use and resale require permission. Derivative versions must credit VocaLume in their README and About interface. Third-party licenses remain unchanged.': '免费供非商业使用；商用与转售需取得同意。衍生版本须在 README 与关于界面注明 VocaLume 来源。第三方原授权不变。',
+  "Turn VocaLume on or off": "\u5f00\u542f\u6216\u5173\u95ed VocaLume",
+  "VocaLume is off. Page translation, captions and shortcuts are paused on every site.": "VocaLume \u5df2\u5173\u95ed\u3002\u6240\u6709\u7f51\u7ad9\u7684\u9875\u9762\u7ffb\u8bd1\u3001\u5b57\u5e55\u4e0e\u5feb\u6377\u952e\u90fd\u5df2\u6682\u505c\u3002",
   "Interface language": "接口语言",
   "Follow system": "跟随系统",
   "Automatic (IP region)": "自动（按 IP 地区）",
