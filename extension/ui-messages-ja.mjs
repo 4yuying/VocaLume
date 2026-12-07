@@ -1,5 +1,14 @@
 // Browser extension interface strings.
 export const UI_JA = {
+  "Caption preview, size & colors": "字幕プレビュー・文字サイズ・色",
+  "Choose models in the App": "アプリでモデルを設定",
+  "Official website": "公式サイト",
+  "License": "ライセンス",
+  "Caption source": "字幕ソース",
+  "Applies the next time captions start": "次に字幕を開始したときに適用",
+  "Single pair": "1 組表示",
+  "Four entries": "4 組表示",
+  "Hold time": "表示時間",
   "YouTube glossary": "YouTube 用語集",
   "Apply to": "適用範囲",
   "All YouTube channels": "すべての YouTube チャンネル",

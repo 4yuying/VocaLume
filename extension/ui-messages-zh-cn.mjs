@@ -1,5 +1,14 @@
 // Interface copy only; never convert user text or interpolation values.
 export const UI_ZH_CN = {
+  "字幕預覽、文字大小與顏色": "字幕预览、文字大小与颜色",
+  "開啟 App 調整模型": "打开 App 调整模型",
+  "官方網站": "官方网站",
+  "授權條款": "许可条款",
+  "字幕來源": "字幕来源",
+  "下次開始收音時套用": "下次开始收音时套用",
+  "單組字幕": "单组字幕",
+  "四組字幕": "四组字幕",
+  "停留時間": "停留时间",
   "Mobile companion": "手机连接",
   "Use your phone to translate text or read live captions from this computer.": "用手机粘贴文字翻译，或阅读这台电脑生成的实时字幕。",
   "Stop mobile companion": "关闭手机连接",

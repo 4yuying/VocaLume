@@ -119,7 +119,7 @@ export function SubtitleSettings({
             </div>
           </div>
           <div>
-            <div style={sliderLabelStyle}>{t("文字大小")} {fontSize}px</div>
+            <div className="settings-range-head" style={sliderLabelStyle}><span>{t("文字大小")}</span><output>{fontSize}px</output></div>
             <input
               type="range"
               aria-label={t("Subtitle font size")}
@@ -131,8 +131,8 @@ export function SubtitleSettings({
               style={{ width: '100%' }}
             />
           </div>
-          <div style={{ display: 'flex', gap: '12px' }}>
-            <div style={{ flex: 1 }}>
+          <div className="settings-grid settings-grid-3">
+            <div>
               <div style={sliderLabelStyle}>{t("原文顏色")}</div>
               <input
                 type="color"
@@ -142,7 +142,7 @@ export function SubtitleSettings({
                 style={colorInputStyle}
               />
             </div>
-            <div style={{ flex: 1 }}>
+            <div>
               <div style={sliderLabelStyle}>{t("譯文顏色")}</div>
               <input
                 type="color"
@@ -152,13 +152,7 @@ export function SubtitleSettings({
                 style={colorInputStyle}
               />
             </div>
-          </div>
-          <label>
-            <input type="checkbox" checked={showOutline} onChange={event => onShowOutlineChange(event.target.checked)} />
-            {' '}{t("文字描邊")}
-          </label>
-          <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-end' }}>
-            <div style={{ flex: 1 }}>
+            <div>
               <div style={sliderLabelStyle}>{t("描邊顏色")}</div>
               <input
                 type="color"
@@ -169,8 +163,14 @@ export function SubtitleSettings({
                 style={colorInputStyle}
               />
             </div>
-            <div style={{ flex: 1 }}>
-              <div style={sliderLabelStyle}>{t("粗細")} {outlineWidth}px</div>
+          </div>
+          <div className="settings-grid settings-grid-2 settings-grid-center">
+            <label className="settings-check">
+              <input type="checkbox" checked={showOutline} onChange={event => onShowOutlineChange(event.target.checked)} />
+              <span>{t("文字描邊")}</span>
+            </label>
+            <div>
+              <div className="settings-range-head" style={sliderLabelStyle}><span>{t("粗細")}</span><output>{outlineWidth}px</output></div>
               <input
                 type="range"
                 aria-label={t("粗細")}
@@ -186,7 +186,7 @@ export function SubtitleSettings({
           </div>
           <details>
             <summary style={{ cursor: 'pointer' }}>{t("背景與透明度")}</summary>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '8px' }}>
+            <div className="settings-grid settings-grid-2" style={{ marginTop: '8px' }}>
               <div>
                 <div style={sliderLabelStyle}>{t("字幕背景顏色")}</div>
                 <input
@@ -198,7 +198,7 @@ export function SubtitleSettings({
                 />
               </div>
               <div>
-                <div style={sliderLabelStyle}>{t("背景不透明度")} {bgOpacity}%</div>
+                <div className="settings-range-head" style={sliderLabelStyle}><span>{t("背景不透明度")}</span><output>{bgOpacity}%</output></div>
                 <input
                   type="range"
                   aria-label={t("Subtitle background opacity")}
@@ -210,8 +210,8 @@ export function SubtitleSettings({
                   style={{ width: '100%' }}
                 />
               </div>
-              <div>
-                <div style={sliderLabelStyle}>{t("整體不透明度")} {captionOpacity}%</div>
+              <div className="settings-span-all">
+                <div className="settings-range-head" style={sliderLabelStyle}><span>{t("整體不透明度")}</span><output>{captionOpacity}%</output></div>
                 <input
                   type="range"
                   aria-label={t("整體不透明度")}
@@ -226,9 +226,9 @@ export function SubtitleSettings({
             </div>
           </details>
           {supportsHideOnHover && (
-            <label>
+            <label className="settings-check">
               <input type="checkbox" checked={hideOnHover} onChange={event => onHideOnHoverChange(event.target.checked)} />
-              {' '}{t('滑鼠靠近時隱藏字幕')}
+              <span>{t('滑鼠靠近時隱藏字幕')}</span>
             </label>
           )}
           <button
@@ -238,45 +238,42 @@ export function SubtitleSettings({
           >
             {t("恢復預設字幕設定")}
           </button>
-          <label>
-            <input type="checkbox" checked={lowPowerRendering} onChange={event => onLowPowerRenderingChange(event.target.checked)} />
-            {' '}{t('Low-power subtitle display')}
-          </label>
-          <div>
-            <div style={sliderLabelStyle}>{t("Position")}</div>
-            <select
-              value={position}
-              onChange={(e) => onPositionChange(e.target.value as SubtitlePositionType)}
-              aria-label={t("Subtitle position")}
-              style={selectStyle}
-            >
-              <option value="bottom">{t("Bottom")}</option>
-              <option value="top">{t("Top")}</option>
-            </select>
+          <div className="settings-grid settings-grid-2 settings-grid-center">
+            <div>
+              <div style={sliderLabelStyle}>{t("Position")}</div>
+              <select
+                value={position}
+                onChange={(e) => onPositionChange(e.target.value as SubtitlePositionType)}
+                aria-label={t("Subtitle position")}
+                style={selectStyle}
+              >
+                <option value="bottom">{t("Bottom")}</option>
+                <option value="top">{t("Top")}</option>
+              </select>
+            </div>
+            <div className="settings-checks">
+              <label className="settings-check">
+                <input type="checkbox" checked={lowPowerRendering} onChange={event => onLowPowerRenderingChange(event.target.checked)} />
+                <span>{t('Low-power subtitle display')}</span>
+              </label>
+              <label className="settings-check">
+                <input
+                  type="checkbox"
+                  checked={showConfidenceIndicator}
+                  onChange={(e) => onShowConfidenceIndicatorChange(e.target.checked)}
+                  aria-label={t("Show confidence indicator")}
+                />
+                <span>{t("Show confidence indicator")}</span>
+              </label>
+            </div>
           </div>
-          <label style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            marginTop: '4px',
-            fontSize: '13px',
-            color: '#94a3b8',
-            cursor: 'pointer'
-          }}>
-            <input
-              type="checkbox"
-              checked={showConfidenceIndicator}
-              onChange={(e) => onShowConfidenceIndicatorChange(e.target.checked)}
-              aria-label={t("Show confidence indicator")}
-            />
-            <span>{t("Show confidence indicator")}</span>
-          </label>
         </div>
       </Section>
 
       {/* Speaker color palette preview (#509) */}
       <Section label={t("Subtitle Display")}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div className="settings-display-row">
           <select
             value={selectedDisplay}
             onChange={(e) => onDisplayChange(Number(e.target.value))}
@@ -319,6 +316,7 @@ export function SubtitleSettings({
                 fontWeight: 500
               }}
             >{t("Reset")} </button>
+          </div>
           </div>
           {isDragMode && (
             <div style={{ fontSize: '11px', color: '#f59e0b' }}>{t("Drag the box anywhere on the screen, or drag its edges and corners to resize it, then click \"Done Repositioning\"")} </div>
