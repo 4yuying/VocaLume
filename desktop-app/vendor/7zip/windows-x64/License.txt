@@ -15,8 +15,8 @@
 
   Redistributions in binary form must reproduce related license information from this file.
 
-  Note: 
-        You can use 7-Zip Extra on any computer, including a computer in a commercial 
+  Note:
+        You can use 7-Zip Extra on any computer, including a computer in a commercial
         organization. You don't need to register or pay for 7-Zip.
 
   It is allowed to digitally sign DLL and EXE files included into this package

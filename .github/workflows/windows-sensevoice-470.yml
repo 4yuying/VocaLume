@@ -25,6 +25,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: node node_modules/electron/install.js
       - run: node node_modules/ffmpeg-static/install.js
+      - name: Exclude the unsupported Windows virtual microphone backend
+        run: Remove-Item -Recurse -Force node_modules/naudiodon -ErrorAction SilentlyContinue
       - run: npm run typecheck
       - run: npm run build
       - name: Build the Windows test installer
