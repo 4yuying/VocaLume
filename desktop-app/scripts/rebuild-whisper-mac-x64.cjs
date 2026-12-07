@@ -24,6 +24,14 @@ try {
   execFileSync('git', ['-C', source, 'fetch', '--quiet', '--depth=1',
     'https://github.com/Kutalia/whisper.cpp.git', revision], { stdio: 'inherit' })
   execFileSync('git', ['-C', source, 'checkout', '--quiet', '--detach', revision], { stdio: 'inherit' })
+  // cmake-js 8 cannot unpack Electron's headers with tar 8 (extract() is not a
+  // stream there), so place them in its cache with the system tar first.
+  const headers = path.join(os.homedir(), '.cmake-js', 'electron-x64', `v${electronVersion}`)
+  const archive = path.join(workspace, 'headers.tar.gz')
+  fs.mkdirSync(headers, { recursive: true })
+  execFileSync('curl', ['-fsSL', '--retry', '3', '-o', archive,
+    `https://artifacts.electronjs.org/headers/dist/v${electronVersion}/node-v${electronVersion}.tar.gz`], { stdio: 'inherit' })
+  execFileSync('tar', ['-xzf', archive, '-C', headers, '--strip-components', '1'], { stdio: 'inherit' })
   execFileSync(cmake, [
     'build', '--directory', source, '--out', path.join(workspace, 'build'),
     '--target', 'addon.node', '--config', 'Release', '--runtime', 'electron',
