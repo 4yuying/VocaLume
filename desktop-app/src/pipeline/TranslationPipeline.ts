@@ -448,7 +448,9 @@ export class TranslationPipeline extends EventEmitter {
     })
   }
 
-  async stop(): Promise<void> {
+  /** Stop the session. With `retainTranslator`, a loaded translator of that id is
+   * returned to the caller undisposed, so text translation can keep using it. */
+  async stop(options: { retainTranslator?: string } = {}): Promise<TranslatorEngine | null> {
     this.unsubscribePerformance?.()
     this.unsubscribePerformance = undefined
     this.memoryMonitor.stop()
@@ -462,8 +464,10 @@ export class TranslationPipeline extends EventEmitter {
     this.agreement.reset()
     this.contextBuffer.reset()
     this.translationCache.clear()
+    const retained = options.retainTranslator ? this.engineManager.detachTranslator(options.retainTranslator) : null
     // Dispose engines to free memory (#211)
     await this.engineManager.disposeEngines()
+    return retained
   }
 
   // --- Audio processing ---
