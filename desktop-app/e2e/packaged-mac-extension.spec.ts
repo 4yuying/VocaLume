@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { chromium } from 'playwright'
+import { spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
@@ -44,5 +45,9 @@ test('Mac extension ZIP translates through the packaged app', async () => {
     })
     console.log(JSON.stringify(result))
     expect(result.text).toContain('雨')
-  } finally { await context.close() }
+  } finally {
+    // The native host started the app; Chromium cannot close while it is running.
+    spawnSync('pkill', ['-f', resolve(appPath!)])
+    await context.close()
+  }
 })

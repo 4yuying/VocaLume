@@ -74,7 +74,7 @@ jobs:
             QA_INTEL_APP="$RUNNER_TEMP/$kind/VocaLume.app/Contents/MacOS/VocaLume" QA_MODELS="$RUNNER_TEMP/qa-models" npx playwright test obs-release-intel
           done
       - name: Download the models the app would fetch on first launch
-        if: always() && matrix.arch == 'arm64'
+        if: always()
         run: |
           set -euo pipefail
           models="$HOME/Library/Application Support/live-translate/models"
@@ -86,9 +86,12 @@ jobs:
           curl -fsSL --retry 3 -o "$models/ggml-kotoba-whisper-v2.0-q5_0.bin" "$hf/kotoba-tech/kotoba-whisper-v2.0-ggml/resolve/main/ggml-kotoba-whisper-v2.0-q5_0.bin"
           echo "QA_MODELS=$models" >> "$GITHUB_ENV"
       - name: Phone connection, voice reply and file subtitles
-        if: always() && matrix.arch == 'arm64'
+        if: always()
         working-directory: desktop-app
-        run: QA_APP="$RUNNER_TEMP/zip/VocaLume.app/Contents/MacOS/VocaLume" npx playwright test packaged-features
+        run: |
+          (while :; do echo "pressure $(date +%T) $(sysctl -n kern.memorystatus_vm_pressure_level)"; sleep 30; done) &
+          sysctl hw.memsize
+          QA_APP="$RUNNER_TEMP/zip/VocaLume.app/Contents/MacOS/VocaLume" npx playwright test packaged-features
       - name: Mac Chromium extension talks to the packaged app
         if: always() && matrix.arch == 'arm64'
         working-directory: desktop-app
