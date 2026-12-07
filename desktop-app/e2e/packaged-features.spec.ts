@@ -97,6 +97,7 @@ test.describe('packaged app', () => {
       await page.locator('#media-file').setInputFiles(media)
       const editor = page.locator('details.file-transcript')
       await expect(editor).toBeVisible({ timeout: 420_000 }).catch(async error => {
+        console.log('ERR', String(error).slice(0, 600)); console.log('UI', await page.locator('body').innerText().then(text => text.replace(/\n+/g, ' | ').slice(0, 1500), String))
         console.log('APPLOG', logs.join('').split('\n').filter(line => !/frames\/s|control|special_|memory\]/.test(line)).slice(-40).join('\n'))
         throw error
       })
