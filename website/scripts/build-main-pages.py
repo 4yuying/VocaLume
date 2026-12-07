@@ -45,7 +45,7 @@ PAGES = {
         'ld_description': '本機即時語音字幕、跨語聊天翻譯與 OBS 字幕輸出工具，免費供非商業使用。',
         'skip': '跳到內容',
         'nav_label': '主要導覽',
-        'nav': ('翻譯字幕', '文字翻譯', '開始使用', '常見問題'),
+        'nav': ('功能示範', '開始使用', '常見問題', '最新消息'),
         'lang_label': '選擇語言',
         'lang_current': '繁體中文',
         'lang_auto': '自動（依 IP 地區）',
@@ -95,7 +95,6 @@ PAGES = {
             ('02', '讀懂貼文與聊天', '在支援的網站翻譯外文內容。網站文字翻譯由你決定何時開啟，避免不需要的翻譯打擾。', '文'),
             ('03', '用自己的語言回覆', '輸入中文，先轉成日文草稿；檢查內容與語氣後，再由你送出。也能選擇其他支援的語言組合。', '↗'),
             ('04', '把翻譯字幕放進直播', '用桌面 App 把麥克風語音翻成字幕，再輸出到 OBS。主播也能用擴充功能閱讀 YouTube 或 Twitch 的外語留言。', '◉'),
-            ('05', '在手機上看字幕', '用手機連到電腦，看即時字幕、翻譯文字。輸入八位數配對碼，斷線後會補上漏掉的字幕。', '▯'),
         ],
         'how_h2': '第一次用，三步就好。',
         'how_guide_url': 'https://github.com/4yuying/VocaLume/blob/main/docs/user-guide.md',
@@ -139,7 +138,7 @@ PAGES = {
         'ld_description': 'Free local live captions, cross-language chat translation, and OBS output for desktop and browser.',
         'skip': 'Skip to content',
         'nav_label': 'Main navigation',
-        'nav': ('Captions', 'Text translation', 'Setup', 'FAQ'),
+        'nav': ('Demos', 'Setup', 'FAQ', 'Updates'),
         'lang_label': 'Choose language',
         'lang_current': 'English',
         'lang_auto': 'Automatic (IP region)',
@@ -189,7 +188,6 @@ PAGES = {
             ('02', 'Read posts and chat', 'Translate text on supported websites. You decide when to enable it, so translations only appear when you want them.', '文'),
             ('03', 'Reply in your own language', 'Type in English and get a Japanese draft. Check the wording and tone, then send it yourself. Other supported language pairs are available too.', '↗'),
             ('04', 'Put translated captions on stream', 'Use the desktop app to translate your microphone audio and send captions to OBS. The browser extension translates foreign-language chat on YouTube or Twitch for the streamer.', '◉'),
-            ('05', 'Captions on your phone', 'Pair your phone with the computer using an eight-digit code to read live captions and translate text. Missed lines fill in after a dropped connection.', '▯'),
         ],
         'how_h2': 'Three steps to get started.',
         'how_guide_url': 'https://github.com/4yuying/VocaLume/blob/main/docs/installation.md',
@@ -233,7 +231,7 @@ PAGES = {
         'ld_description': '配信のリアルタイム字幕、チャット翻訳、OBS 字幕出力に対応した無料ローカル翻訳ツール。',
         'skip': '本文へ移動',
         'nav_label': 'メインナビゲーション',
-        'nav': ('翻訳字幕', 'テキスト翻訳', '使い方', 'FAQ'),
+        'nav': ('デモ', '使い方', 'FAQ', '更新情報'),
         'lang_label': '言語を選択',
         'lang_current': '日本語',
         'lang_auto': '自動（IP の地域）',
@@ -283,7 +281,6 @@ PAGES = {
             ('02', '投稿やチャットを読む', '対応サイトのテキストを翻訳。必要なときだけ自分で有効にできます。', '文'),
             ('03', '自分の言葉で返信する', '中国語を日本語の下書きに翻訳。表現や語調を確認してから、自分で送信します。他の対応言語の組み合わせも使えます。', '↗'),
             ('04', '翻訳字幕を配信に表示', 'デスクトップアプリでマイク音声を翻訳し、字幕を OBS に出力できます。拡張機能では YouTube や Twitch の外国語コメントも読めます。', '◉'),
-            ('05', 'スマホで字幕を見る', '8 桁のペアリングコードでスマホとパソコンをつなぎ、リアルタイム字幕を読んだりテキストを翻訳したりできます。切断中の字幕もあとから補われます。', '▯'),
         ],
         'how_h2': '3つのステップで始めよう。',
         'how_guide_url': 'https://github.com/4yuying/VocaLume/blob/main/docs/installation.md',
@@ -327,7 +324,7 @@ PAGES = {
         'ld_description': '무료 로컬 실시간 방송 자막, 다국어 채팅 번역, OBS 자막 출력 도구.',
         'skip': '본문으로 이동',
         'nav_label': '주 메뉴',
-        'nav': ('번역 자막', '텍스트 번역', '사용법', '도움말'),
+        'nav': ('기능 데모', '사용법', '도움말', '업데이트'),
         'lang_label': '언어 선택',
         'lang_current': '한국어',
         'lang_auto': '자동(IP 지역)',
@@ -377,7 +374,6 @@ PAGES = {
             ('02', '게시물과 채팅 읽기', '지원되는 사이트의 텍스트를 번역합니다. 필요할 때 직접 켤 수 있습니다.', '文'),
             ('03', '내 언어로 답하기', '한국어를 입력해 일본어 초안으로 바꿉니다. 표현과 말투를 확인한 후 직접 전송하세요. 다른 지원 언어 조합도 사용할 수 있습니다.', '↗'),
             ('04', '번역 자막을 방송에 표시', '데스크톱 앱에서 마이크 음성을 번역하고 OBS로 자막을 출력하세요. 브라우저 확장 프로그램으로 YouTube 또는 Twitch의 외국어 채팅도 읽을 수 있습니다.', '◉'),
-            ('05', '휴대폰으로 자막 보기', '8자리 페어링 코드로 휴대폰을 컴퓨터에 연결해 실시간 자막을 보고 텍스트를 번역합니다. 연결이 끊긴 동안의 자막도 나중에 채워집니다.', '▯'),
         ],
         'how_h2': '세 단계로 시작하세요.',
         'how_guide_url': 'https://github.com/4yuying/VocaLume/blob/main/docs/installation.md',
@@ -421,7 +417,7 @@ PAGES = {
         'ld_description': '本地实时语音字幕、跨语聊天翻译与 OBS 字幕输出工具，免费供非商业使用。',
         'skip': '跳到内容',
         'nav_label': '主要导览',
-        'nav': ('翻译字幕', '文字翻译', '开始使用', '常见问题'),
+        'nav': ('功能演示', '开始使用', '常见问题', '最新消息'),
         'lang_label': '选择语言',
         'lang_current': '简体中文',
         'lang_auto': '自动（按 IP 地区）',
@@ -471,7 +467,6 @@ PAGES = {
             ('02', '读懂帖子与聊天', '在支持的网站翻译外文内容。网站文本翻译由你决定何时打开，避免不必要的打扰。', '文'),
             ('03', '用自己的语言回复', '输入中文，先转成日文草稿；检查内容与语气后，再由你送出。也能选择其他支持的语言组合。', '↗'),
             ('04', '把翻译字幕放进直播', '用桌面 App 翻译麦克风语音并输出字幕到 OBS。主播也能用扩展阅读 YouTube 或 Twitch 的外语留言。', '◉'),
-            ('05', '在手机上看字幕', '用手机连接电脑，查看实时字幕、翻译文字。输入八位配对码，断线后会补上漏掉的字幕。', '▯'),
         ],
         'how_h2': '第一次用，三步就好。',
         'how_guide_url': 'https://github.com/4yuying/VocaLume/blob/main/docs/README.zh-CN.md',
@@ -525,8 +520,7 @@ def render_page(t: dict) -> str:
         for code, label in LANG_OPTIONS
     )
 
-    nav_captions, nav_text, nav_how, nav_faq = t['nav']
-    sub_page = {'zh-Hant': '', 'zh-Hans': 'zh-CN.html', 'en': 'en.html', 'ja': 'ja.html', 'ko': 'ko.html'}[lang]
+    nav_demo, nav_how, nav_faq, nav_updates = t['nav']
     features_html = ''.join(
         f'<article><span class="feature-number">{num}</span><div><h3>{h3}</h3><p>{p}</p></div><span aria-hidden="true">{icon}</span></article>'
         for num, h3, p, icon in t['features']
@@ -578,7 +572,7 @@ def render_page(t: dict) -> str:
 </head>
 <body>
   <a class="skip" href="#main">{t['skip']}</a>
-  <header class="nav"><a class="brand" href="#"><img src="assets/design/vocalume.webp" alt="" width="39" height="39"><span>VocaLume</span></a><nav aria-label="{t['nav_label']}"><a href="/captions/{sub_page}">{nav_captions}</a><a href="/text/{sub_page}">{nav_text}</a><a href="#how">{nav_how}</a><a href="#questions">{nav_faq}</a></nav><div class="language-picker" data-language-menu><button class="language-trigger" id="site-language" type="button" aria-label="{t['lang_label']}" aria-haspopup="menu" aria-expanded="false" aria-controls="language-options"><svg class="language-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/><path d="M3.5 12h17M5 7.5h14M5 16.5h14"/></svg><span>{t['lang_current']}</span><svg class="language-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div class="language-options" id="language-options" role="menu" aria-label="{t['lang_label']}" hidden>{options_html}</div></div><a class="nav-github" href="https://github.com/4yuying/VocaLume" target="_blank" rel="noreferrer">GitHub ↗</a></header>
+  <header class="nav"><a class="brand" href="#"><img src="assets/design/vocalume.webp" alt="" width="39" height="39"><span>VocaLume</span></a><nav aria-label="{t['nav_label']}"><a href="#demo">{nav_demo}</a><a href="#how">{nav_how}</a><a href="#questions">{nav_faq}</a><a href="#updates">{nav_updates}</a></nav><div class="language-picker" data-language-menu><button class="language-trigger" id="site-language" type="button" aria-label="{t['lang_label']}" aria-haspopup="menu" aria-expanded="false" aria-controls="language-options"><svg class="language-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="3.8" ry="8.5"/><path d="M3.5 12h17M5 7.5h14M5 16.5h14"/></svg><span>{t['lang_current']}</span><svg class="language-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button><div class="language-options" id="language-options" role="menu" aria-label="{t['lang_label']}" hidden>{options_html}</div></div><a class="nav-github" href="https://github.com/4yuying/VocaLume" target="_blank" rel="noreferrer">GitHub ↗</a></header>
   <main id="main">
     <section class="hero wrap" id="hero-section">
       <div class="hero-copy"><p class="eyebrow"><span></span> {t['eyebrow']}</p><h1>{t['h1']}</h1><p class="lead">{t['lead']}</p><div class="actions"><a class="button primary" href="{RELEASE_URL}" target="_blank" rel="noreferrer">{t['cta_primary']} <span aria-hidden="true">↓</span></a><a class="button secondary" href="/mobile/">{t['cta_mobile']} <span aria-hidden="true">↗</span></a></div><p class="mobile-install-hint">{t['mobile_hint']}</p></div>
