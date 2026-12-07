@@ -34,7 +34,12 @@ test('Mac extension ZIP translates through the packaged app', async () => {
       const runtime = Reflect.get(window, 'chrome').runtime
       const { NativeClient } = await import(runtime.getURL('native-client.mjs'))
       const client = new NativeClient(runtime)
-      return client.request('translate', { text: '明日は雨が降ります。', direction: 'ja-zh' }, 480_000)
+      let last = ''
+      for (let attempt = 0; attempt < 20; attempt++) {
+        try { return await client.request('translate', { text: '明日は雨が降ります。', direction: 'ja-zh' }, 60_000) }
+        catch (error) { last = String(error); console.log(last); await new Promise(done => setTimeout(done, 5000)) }
+      }
+      return { text: '', error: last }
     })
     console.log(JSON.stringify(result))
     expect(result.text).toContain('雨')

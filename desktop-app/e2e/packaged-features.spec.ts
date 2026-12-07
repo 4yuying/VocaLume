@@ -58,6 +58,7 @@ test.describe('packaged app', () => {
   })
 
   test('voice reply recognises Chinese, translates to Japanese and returns audio', async () => {
+    test.skip(!!process.env.CI, 'GitHub macOS VMs have no Apple speech assets; run on a real Mac')
     const { app, page } = await open()
     try {
       const { samples } = speak('Meijia', '我明天晚上會回來看直播。')
@@ -82,6 +83,12 @@ test.describe('packaged app', () => {
       await app.evaluate(({ dialog }, filePath) => {
         dialog.showSaveDialog = (async () => ({ canceled: false, filePath })) as typeof dialog.showSaveDialog
       }, srt)
+      if (process.env.CI) {
+        // The VM has no Apple speech assets, so recognise with the bundled Whisper.
+        await page.evaluate(() => window.api.saveSettings({ sttEngine: 'whisper-local', translationEngine: 'offline-plamo3' }))
+        await page.reload()
+        await page.waitForFunction(() => !!window.api?.pipelineStart)
+      }
       await page.locator('.interface-language select').selectOption('en')
       await page.getByRole('tab', { name: 'Live translation', exact: true }).click()
       await page.locator('[aria-label="Source language"]').selectOption('ja')

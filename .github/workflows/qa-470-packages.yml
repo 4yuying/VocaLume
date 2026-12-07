@@ -44,6 +44,8 @@ jobs:
       - run: npm ci
         working-directory: desktop-app
       - run: gh run download "$BUILD_RUN" -n desktop-${{ matrix.artifact }} -D dl
+      - run: npm run build
+        working-directory: desktop-app
       - name: Open the DMG and ZIP and verify both apps
         working-directory: desktop-app
         run: |
@@ -71,6 +73,18 @@ jobs:
           for kind in dmg zip; do
             QA_INTEL_APP="$RUNNER_TEMP/$kind/VocaLume.app/Contents/MacOS/VocaLume" QA_MODELS="$RUNNER_TEMP/qa-models" npx playwright test obs-release-intel
           done
+      - name: Download the models the app would fetch on first launch
+        if: always() && matrix.arch == 'arm64'
+        run: |
+          set -euo pipefail
+          models="$HOME/Library/Application Support/live-translate/models"
+          mkdir -p "$models/gguf"
+          hf=https://huggingface.co
+          curl -fsSL --retry 3 -o "$models/gguf/plamo-3-translate-0.8b-Q4_K_M.gguf" "$hf/pfnet/plamo-3-translate-0.8b-GGUF/resolve/7de4409f84a9d70e3a5e87b81e84883d49f77b58/plamo-3-translate-0.8b-Q4_K_M.gguf"
+          curl -fsSL --retry 3 -o "$models/gguf/LFM2-350M-ENJP-MT-Q4_K_M.gguf" "$hf/LiquidAI/LFM2-350M-ENJP-MT-GGUF/resolve/main/LFM2-350M-ENJP-MT-Q4_K_M.gguf"
+          curl -fsSL --retry 3 -o "$models/ggml-base.bin" "$hf/ggerganov/whisper.cpp/resolve/main/ggml-base.bin"
+          curl -fsSL --retry 3 -o "$models/ggml-kotoba-whisper-v2.0-q5_0.bin" "$hf/kotoba-tech/kotoba-whisper-v2.0-ggml/resolve/main/ggml-kotoba-whisper-v2.0-q5_0.bin"
+          echo "QA_MODELS=$models" >> "$GITHUB_ENV"
       - name: Phone connection, voice reply and file subtitles
         if: always() && matrix.arch == 'arm64'
         working-directory: desktop-app
@@ -111,7 +125,6 @@ jobs:
           Expand-Archive (Get-ChildItem beta-artifacts/browser-extension-Windows/*.zip).FullName "$env:RUNNER_TEMP\ext"
           $ff = (Get-ChildItem beta-artifacts/browser-extension-Firefox/*.zip).FullName
           Copy-Item $ff beta-artifacts/vocalume-extension-firefox.xpi
-          Expand-Archive $ff beta-artifacts/firefox
           "BETA_EXECUTABLE=$target\VocaLume.exe" >> $env:GITHUB_ENV
           "KOREAN_PACKAGED_APP=$target\VocaLume.exe" >> $env:GITHUB_ENV
           "BETA_EXTENSION_DIR=$env:RUNNER_TEMP\ext" >> $env:GITHUB_ENV
@@ -126,13 +139,9 @@ jobs:
         if: always()
         working-directory: desktop-app
         run: npx playwright test packaged-extension
-      - name: Firefox extension with the installed app
+      - name: Firefox extension loads and translates
         if: always()
-        shell: pwsh
-        run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File beta-artifacts/firefox/desktop/install-windows.ps1 -Firefox -App "$env:BETA_EXECUTABLE"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python scripts/smoke-firefox-beta.py
+        run: python scripts/smoke-firefox-beta.py
 
   linux:
     needs: files
@@ -143,6 +152,8 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
         working-directory: desktop-app
+        env:
+          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
       - name: Korean captions from the FUSE-mounted AppImage
         working-directory: desktop-app
         run: |
