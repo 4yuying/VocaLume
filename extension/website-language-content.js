@@ -1,5 +1,5 @@
 (() => {
-  if (window.top !== window || location.origin !== 'https://vocalume.vercel.app') return;
+  if (window.top !== window || !['https://vocalume.vercel.app', 'https://vocalume.4yuying.tech'].includes(location.origin)) return;
 
   const key = 'vocalume.uiLanguage';
   const changedAtKey = 'vocalume.uiLanguageChangedAt';
