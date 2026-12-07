@@ -58,7 +58,6 @@ if (!reducedMotion && 'IntersectionObserver' in window) {
 // Follow the visible section while scrolling, without rewriting history or focus.
 const sectionLinks = [...document.querySelectorAll('.nav nav a')];
 const destinations = sectionLinks
-  .filter(link => link.getAttribute('href').startsWith('#'))
   .map(link => ({ link, section: document.querySelector(link.getAttribute('href')) }))
   .filter(item => item.section);
 

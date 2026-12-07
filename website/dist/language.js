@@ -48,8 +48,9 @@
   const positionKey = 'vocalume-language-position';
   const cookieKey = 'vocalume-lang';
   const current = document.documentElement.lang;
-  const section = location.pathname.match(/^\/(download|captions|text)(?:\/|$)/);
-  const directory = section ? '/' + section[1] + '/' : '/';
+  const directory = location.pathname === '/download' || location.pathname.startsWith('/download/')
+    ? '/download/'
+    : '/';
   const supports = language => typeof language === 'string' && Object.hasOwn(pages, language);
   const isPreference = value => value === 'auto' || supports(value);
   const search = new URLSearchParams(location.search);
@@ -184,7 +185,7 @@
   });
 
   const landing = location.pathname === directory || location.pathname === directory + pages['zh-Hant']
-    || location.pathname === directory.slice(0, -1);
+    || location.pathname === '/download';
   const saved = readPreference();
   if (!tabLanguage && landing && supports(saved) && saved !== current) {
     location.replace(href(directory + pages[saved], search));

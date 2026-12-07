@@ -117,8 +117,7 @@ em { font-style: normal; color: var(--blue); }
   transition: background .18s, color .18s;
 }
 .nav nav a:hover,
-.nav nav a[aria-current="location"],
-.nav nav a[aria-current="page"] {
+.nav nav a[aria-current="location"] {
   background: #f2f7fb;
   color: var(--rose);
 }
