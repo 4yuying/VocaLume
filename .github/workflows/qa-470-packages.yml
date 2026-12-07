@@ -6,7 +6,7 @@ permissions:
   contents: read
   actions: read
 env:
-  BUILD_RUN: '47756742082'
+  BUILD_RUN: '47759147845'
   GH_TOKEN: ${{ github.token }}
 jobs:
   files:
@@ -71,6 +71,19 @@ jobs:
           for kind in dmg zip; do
             QA_INTEL_APP="$RUNNER_TEMP/$kind/VocaLume.app/Contents/MacOS/VocaLume" QA_MODELS="$RUNNER_TEMP/qa-models" npx playwright test obs-release-intel
           done
+      - name: Phone connection, voice reply and file subtitles
+        if: always() && matrix.arch == 'arm64'
+        working-directory: desktop-app
+        run: QA_APP="$RUNNER_TEMP/zip/VocaLume.app/Contents/MacOS/VocaLume" npx playwright test packaged-features
+      - name: Mac Chromium extension talks to the packaged app
+        if: always() && matrix.arch == 'arm64'
+        working-directory: desktop-app
+        run: |
+          set -euo pipefail
+          gh run download "$BUILD_RUN" -n browser-extension -D "$RUNNER_TEMP/ext-dl"
+          unzip -q "$RUNNER_TEMP"/ext-dl/*.zip -d "$RUNNER_TEMP/ext"
+          npx playwright install chromium
+          QA_APP="$RUNNER_TEMP/zip/VocaLume.app/Contents/MacOS/VocaLume" QA_EXTENSION="$RUNNER_TEMP/ext" npx playwright test packaged-mac-extension
 
   windows:
     needs: files
@@ -143,3 +156,12 @@ jobs:
           curl -fsSL --retry 3 https://catalog.ldc.upenn.edu/desc/addenda/LDC2006S42.wav -o korean-voa.wav
           python3 -c "import wave; f=wave.open('korean-voa.wav','rb'); f.setpos(round(12.323*16000)); open('korean.pcm','wb').write(f.readframes(round(6.057*16000)))"
           KOREAN_PACKAGED_APP="$(realpath dl/*.AppImage)" KOREAN_REQUIRE_FUSE=1 KOREAN_PCM=korean.pcm xvfb-run -a npx playwright test korean-zipformer-ci
+      - name: Manga OCR and PDF reader from the downloaded extension
+        if: always()
+        working-directory: desktop-app
+        run: |
+          set -euo pipefail
+          gh run download "$BUILD_RUN" -n browser-extension -D "$RUNNER_TEMP/ext-dl"
+          unzip -q "$RUNNER_TEMP"/ext-dl/*.zip -d "$RUNNER_TEMP/ext"
+          npx playwright install --with-deps chromium
+          QA_EXTENSION="$RUNNER_TEMP/ext" xvfb-run -a npx playwright test packaged-features
