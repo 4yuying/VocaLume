@@ -4,6 +4,8 @@ This file records user-facing changes. Public preview builds use `beta-vX.Y.Z` t
 
 ## 4.7.0 - 2026-12-07
 
+- Add a master on/off switch to the extension popup header. Turning it off pauses page, chat and typing translation, captions, reader tools and shortcuts on every site, and the toolbar icon shows OFF.
+- Widen the Opera extension popup and keep caption history scrollable instead of snapping back to the bottom.
 - Use natural Japanese phrasing for 開台 and translate standalone elongated English praise such as “soooo good” without assuming it describes food.
 - Remove the obsolete quality selector from the extension popup. Drafts use PLaMo 3 automatically.
 - Keep the desktop subtitle window at its last dragged position when the pointer is released.
