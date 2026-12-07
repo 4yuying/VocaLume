@@ -1,6 +1,6 @@
 # VocaLume website
 
-Live website: https://vocalume.vercel.app/
+Live website: https://vocalume.4yuying.tech/
 
 The product site includes Traditional Chinese, Simplified Chinese, English, Japanese and Korean pages, responsive layouts, interactive localized video posters, a mobile translation PWA (`/mobile/`), and installation instructions. It is served as static HTML/CSS/JavaScript with zero client-side framework or bundler dependencies.
 

@@ -20,15 +20,15 @@
   <a href="#download">Download</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#features">Features</a> ·
-  <a href="https://vocalume.vercel.app/#demo">Video demos</a> ·
+  <a href="https://vocalume.4yuying.tech/#demo">Video demos</a> ·
   <a href="./docs/installation.md">Install guide</a> ·
   <a href="./docs/README.md">Docs</a><br>
   <a href="./docs/README.zh-TW.md">繁體中文</a> · <a href="./docs/README.zh-CN.md">简体中文</a> · <a href="./docs/README.ja.md">日本語</a> · <a href="./docs/README.ko.md">한국어</a>
 </p>
 
-[![VocaLume on a Japanese YouTube live stream: bilingual Japanese and Traditional Chinese captions over the video, and every chat message translated underneath. Click to watch the demo on the VocaLume website.](https://vocalume.vercel.app/assets/demo-poster.png)](https://vocalume.vercel.app/#demo)
+[![VocaLume on a Japanese YouTube live stream: bilingual Japanese and Traditional Chinese captions over the video, and every chat message translated underneath. Click to watch the demo on the VocaLume website.](https://vocalume.4yuying.tech/assets/demo-poster.png)](https://vocalume.4yuying.tech/#demo)
 
-<p align="center"><sub>▶ <a href="https://vocalume.vercel.app/#demo">Watch the demos</a> on the VocaLume website.<br>Stream clip: <a href="https://www.youtube.com/watch?v=KISmMEKMBjk&t=1465s">鹿乃まほろ / Kano Mahoro · original stream ↗</a> · #まほろくりっぷ<br>The clip and its subtitles are real recordings; the browser, chat and viewer count are simulated. Unofficial; no partnership with or endorsement by the streamer.</sub></p>
+<p align="center"><sub>▶ <a href="https://vocalume.4yuying.tech/#demo">Watch the demos</a> on the VocaLume website.<br>Stream clip: <a href="https://www.youtube.com/watch?v=KISmMEKMBjk&t=1465s">鹿乃まほろ / Kano Mahoro · original stream ↗</a> · #まほろくりっぷ<br>The clip and its subtitles are real recordings; the browser, chat and viewer count are simulated. Unofficial; no partnership with or endorsement by the streamer.</sub></p>
 
 > **免費在自己的電腦翻譯直播與聊天。** 看雙語字幕、讀懂聊天室，打中文也能翻成日文再回覆。→ [繁體中文說明](./docs/README.zh-TW.md) · [中文使用手冊](./docs/user-guide.md)
 
@@ -74,8 +74,8 @@ Not sure which Mac you have? Open ** → About This Mac** and check *Chip* or *P
 
 <table>
   <tr>
-    <td width="50%"><a href="https://vocalume.vercel.app/#chat-demo"><img src="https://vocalume.vercel.app/assets/chat-poster.jpg" alt="Simulated Discord chat: a Japanese message with its Chinese translation below, and a 中 → 日 button that turns the user's draft into Japanese"></a></td>
-    <td width="50%"><a href="https://vocalume.vercel.app/#obs-demo"><img src="https://vocalume.vercel.app/assets/obs-poster.jpg" alt="Simulated OBS stream: the streamer's Japanese speech captioned in Japanese and Traditional Chinese, and viewers' English, Chinese and Korean chat translated into Japanese for the streamer"></a></td>
+    <td width="50%"><a href="https://vocalume.4yuying.tech/#demo"><img src="https://vocalume.4yuying.tech/assets/chat-poster.jpg" alt="Simulated Discord chat: a Japanese message with its Chinese translation below, and a 中 → 日 button that turns the user's draft into Japanese"></a></td>
+    <td width="50%"><a href="https://vocalume.4yuying.tech/#demo"><img src="https://vocalume.4yuying.tech/assets/obs-poster.jpg" alt="Simulated OBS stream: the streamer's Japanese speech captioned in Japanese and Traditional Chinese, and viewers' English, Chinese and Korean chat translated into Japanese for the streamer"></a></td>
   </tr>
   <tr>
     <td align="center"><sub><strong>Reply in another language</strong> · chat demo</sub></td>

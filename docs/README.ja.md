@@ -20,15 +20,15 @@
   <a href="#ダウンロード">ダウンロード</a> ·
   <a href="#クイックスタート">クイックスタート</a> ·
   <a href="#機能">機能</a> ·
-  <a href="https://vocalume.vercel.app/#demo">デモ動画</a> ·
+  <a href="https://vocalume.4yuying.tech/#demo">デモ動画</a> ·
   <a href="./installation.md">インストールガイド（英語）</a> ·
   <a href="./README.md">ドキュメント</a><br>
   <a href="../README.md">English</a> · <a href="./README.zh-TW.md">繁體中文</a> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.ko.md">한국어</a>
 </p>
 
-[![日本語の YouTube ライブ配信で動く VocaLume：動画に日本語と繁体字中国語の二言語字幕、右側のチャット欄では各メッセージの下に翻訳が表示されている。クリックすると VocaLume のサイトでデモ動画を見られます。](https://vocalume.vercel.app/assets/demo-poster.png)](https://vocalume.vercel.app/#demo)
+[![日本語の YouTube ライブ配信で動く VocaLume：動画に日本語と繁体字中国語の二言語字幕、右側のチャット欄では各メッセージの下に翻訳が表示されている。クリックすると VocaLume のサイトでデモ動画を見られます。](https://vocalume.4yuying.tech/assets/demo-poster.png)](https://vocalume.4yuying.tech/#demo)
 
-<p align="center"><sub>▶ VocaLume のサイトで<a href="https://vocalume.vercel.app/#demo">デモ動画を見る</a>。<br>配信クリップ：<a href="https://www.youtube.com/watch?v=KISmMEKMBjk&t=1465s">鹿乃まほろ・元の配信 ↗</a> · #まほろくりっぷ<br>配信映像と字幕は実際の録画で、ブラウザ・チャット・視聴者数は再現です。非公式であり、配信者との提携や推薦はありません。</sub></p>
+<p align="center"><sub>▶ VocaLume のサイトで<a href="https://vocalume.4yuying.tech/#demo">デモ動画を見る</a>。<br>配信クリップ：<a href="https://www.youtube.com/watch?v=KISmMEKMBjk&t=1465s">鹿乃まほろ・元の配信 ↗</a> · #まほろくりっぷ<br>配信映像と字幕は実際の録画で、ブラウザ・チャット・視聴者数は再現です。非公式であり、配信者との提携や推薦はありません。</sub></p>
 
 VocaLume はデスクトップアプリとブラウザ拡張機能で構成されています。アプリはパソコンで再生中の音声を聞き取り、二言語の字幕をリアルタイムに表示します。拡張機能は対応サイトの投稿・タイトル・チャットを翻訳し、あなたが書いた下書きを別の言語に変換します。送信するかどうかは**あなた自身**が決めます。ローカルモードでは音声認識も翻訳もすべて自分のパソコン上で動き、アカウントも有料 API も不要です。メッセージを勝手に送信することはありません。
 
@@ -74,8 +74,8 @@ VocaLume はデスクトップアプリとブラウザ拡張機能で構成さ�
 
 <table>
   <tr>
-    <td width="50%"><a href="https://vocalume.vercel.app/#chat-demo"><img src="https://vocalume.vercel.app/assets/chat-poster.jpg" alt="Discord チャットの再現画面：日本語メッセージの下に中国語訳が表示され、「中 → 日」ボタンで下書きを日本語に変換"></a></td>
-    <td width="50%"><a href="https://vocalume.vercel.app/#obs-demo"><img src="https://vocalume.vercel.app/assets/obs-poster.jpg" alt="OBS 配信の再現画面：配信者の日本語音声が日本語と繁体字中国語の字幕になり、視聴者の英語・中国語・韓国語のコメントが日本語に翻訳されて配信者に表示される"></a></td>
+    <td width="50%"><a href="https://vocalume.4yuying.tech/#demo"><img src="https://vocalume.4yuying.tech/assets/chat-poster.jpg" alt="Discord チャットの再現画面：日本語メッセージの下に中国語訳が表示され、「中 → 日」ボタンで下書きを日本語に変換"></a></td>
+    <td width="50%"><a href="https://vocalume.4yuying.tech/#demo"><img src="https://vocalume.4yuying.tech/assets/obs-poster.jpg" alt="OBS 配信の再現画面：配信者の日本語音声が日本語と繁体字中国語の字幕になり、視聴者の英語・中国語・韓国語のコメントが日本語に翻訳されて配信者に表示される"></a></td>
   </tr>
   <tr>
     <td align="center"><sub><strong>別の言語で返信</strong> · チャットデモ</sub></td>
