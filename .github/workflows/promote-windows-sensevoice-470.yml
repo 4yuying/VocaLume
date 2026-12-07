@@ -1,0 +1,29 @@
+name: Release the tested Windows 4.7.0 SenseVoice installer
+on:
+  push:
+    branches: [qa/publish-windows-sensevoice-470]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: replace-release-4.7.0
+  cancel-in-progress: false
+jobs:
+  replace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify the exact tested artifact
+        run: |
+          gh run download 47864733663 -n VocaLume-4.7.0-Windows-SenseVoice-tested -D stage/tested
+          mapfile -t installers < <(find stage/tested -type f -name '*.exe')
+          test "${#installers[@]}" -eq 1
+          tested="${installers[0]}"
+          (cd "$(dirname "$tested")" && sha256sum -c SHA256SUMS.txt)
+          mkdir -p stage/metadata stage/release
+          gh release download 4.7.0 -p SHA256SUMS.txt -p release-manifest.json -D stage/metadata
+          mv "$tested" stage/release/VocaLume.Setup.4.7.0.exe
+      - run: python3 scripts/promote-tested-win470.py stage
