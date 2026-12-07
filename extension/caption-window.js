@@ -1,6 +1,6 @@
 (() => {
  if(window.JtlCaptionWindow)return;
- const HIDE_DISTANCE=12,RESTORE_DISTANCE=18;
+ const HIDE_DISTANCE=12,RESTORE_DISTANCE=18,HISTORY_ROWS=40,BOTTOM_SLACK=24;
  // Display-only compression: keep stored transcripts and translation input intact.
  window.jtlCompactCaption=text=>String(text||'').replace(/\s+/g,' ').trim()
   .replace(/([あアぁァ啊呀哇])(?:[あアぁァ啊呀哇ー〜～]*\1){2,}[ー〜～]*[!！]*/gu,'$1～！')
@@ -31,12 +31,14 @@
     this.visible=visible;
     this.syncPointerTracking();
    }
-   const desired=rows.slice(-4).map(row=>{
+   const desired=rows.slice(-HISTORY_ROWS).map(row=>{
     const original=String(row.original||''),translated=String(row.translated||'');
     const message=row.failed?'翻譯未完成 · 可在「字幕記錄」重試':row.error?'翻譯未完成':!row.translated&&row.pending?'正在聆聽／翻譯…':'';
     return {original,translated,message,key:JSON.stringify([original,translated,message])};
    });
    if(desired.length===this.rows.length&&desired.every((row,i)=>row.key===this.rows[i].key))return;
+   // Follow new lines only while the reader is at the bottom; a scrolled-up view stays put.
+   const lines=this.lines,follow=lines.scrollHeight-lines.scrollTop-lines.clientHeight<=BOTTOM_SLACK,keep=lines.scrollTop;
    const unused=new Set(this.rows);
    const next=desired.map((row,i)=>{
     const same=this.rows[i];
@@ -57,7 +59,7 @@
     if(existing!==row.pair)this.lines.insertBefore(row.pair,existing||null);
    }
    this.rows=next;
-   this.lines.scrollTop=this.lines.scrollHeight;
+   lines.scrollTop=follow?lines.scrollHeight:keep;
   }
   syncPointerTracking(){
    const root=this.root;
@@ -166,6 +168,8 @@
   }
   begin(event){
    if(event.button!==0||this.adjusting)return;
+   // Leave the scrollbar to scrolling instead of moving the box.
+   const lines=this.lines;if(event.target===lines&&(event.offsetX>=lines.clientWidth||event.offsetY>=lines.clientHeight))return;
    const root=this.root,parent=root.parentElement;if(!parent)return;
    event.preventDefault();event.stopPropagation();
    const box=root.getBoundingClientRect(),host={left:0,top:0,width:window.innerWidth,height:window.innerHeight},side=event.target.dataset.side||'';

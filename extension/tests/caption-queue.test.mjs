@@ -21,18 +21,21 @@ function panel(){
 const row=n=>({original:`日本語${n}`,translated:`中文${n}`});
 const pairs=root=>root.children.flatMap(child=>child.children ?? []).length ? root.children : [];
 
-test('four-entry mode keeps the newest four, oldest at the top, Japanese above Chinese',async()=>{
+test('history mode keeps the newest forty, oldest at the top, Japanese above Chinese',async()=>{
  const t=panel();await Promise.resolve();
- t.panel.render([row(1),row(2),row(3),row(4)]);
+ const rows=Array.from({length:40},(_,i)=>row(i+1));
+ t.panel.render(rows);
  const lines=t.root.children[0];
- assert.equal(lines.children.length,4);
+ assert.equal(lines.children.length,40);
  const retained=lines.children.slice(1);
- const texts=lines.children.map(pair=>pair.children.map(line=>line.children[0]?.textContent));
- assert.deepEqual(texts,[['日本語1','中文1'],['日本語2','中文2'],['日本語3','中文3'],['日本語4','中文4']]);
- // A fifth utterance drops the oldest and the rest move up.
- t.panel.render([row(1),row(2),row(3),row(4),row(5)]);
+ const texts=lines.children.slice(0,2).map(pair=>pair.children.map(line=>line.children[0]?.textContent));
+ assert.deepEqual(texts,[['日本語1','中文1'],['日本語2','中文2']]);
+ // A forty-first utterance drops the oldest and the rest move up.
+ t.panel.render([...rows,row(41)]);
  const after=t.root.children[0].children.map(pair=>pair.children[0].children[0]?.textContent);
- assert.deepEqual(after,['日本語2','日本語3','日本語4','日本語5']);
+ assert.equal(after.length,40);
+ assert.equal(after[0],'日本語2');
+ assert.equal(after[39],'日本語41');
  for(const [i,node] of retained.entries())assert.equal(lines.children[i],node);
 });
 
