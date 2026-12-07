@@ -53,6 +53,11 @@ for (const entry of entries) {
   if (llama) assert(/^win-x64(?:-|$)/.test(llama[1]), 'Foreign llama file: ' + entry)
 }
 
+const extractor = path.join(resources, '7zip', '7za.exe')
+assert.equal(createHash('sha256').update(fs.readFileSync(extractor)).digest('hex'),
+  'dd3757f31c97e33776f2590317d4fb12f2da075db3dbb1e3f94d0f2a01d84ffa', 'Unexpected 7-Zip executable')
+assert(fs.statSync(path.join(resources, '7zip', 'License.txt')).size > 0, 'Missing 7-Zip license')
+
 const bridges = path.join(resources, 'bridge-scripts')
 for (const file of ['ane-translate-bridge.py', 'mlx-whisper-bridge.py', 'bin/fluid-audio-bridge', 'bin/voice-tone-helper', 'bin/capture-claim-helper']) {
   assert(!fs.existsSync(path.join(bridges, file)), 'Apple-only bridge in Windows payload: ' + file)

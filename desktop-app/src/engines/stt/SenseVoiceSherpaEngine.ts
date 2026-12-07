@@ -1,4 +1,7 @@
 import { join } from 'path'
+import { fileURLToPath } from 'node:url'
+import { createHash } from 'node:crypto'
+import { mkdtemp, rename, rm } from 'node:fs/promises'
 import { existsSync, mkdirSync } from 'fs'
 import { execFile } from 'child_process'
 import { promisify } from 'node:util'
@@ -30,6 +33,7 @@ const SENSEVOICE_MODEL = {
   /** tar.bz2 download URL from sherpa-onnx releases */
   downloadUrl:
     'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2',
+  sha256: '7d1efa2138a65b0b488df37f8b89e3d91a60676e416f515b952358d83dfd347e',
   modelFile: 'model.int8.onnx',
   tokensFile: 'tokens.txt',
   sizeMB: 229
@@ -39,11 +43,14 @@ const SUPPORTED_SOURCE_LANGUAGES = new Set<SourceLanguage>(['ja', 'en', 'zh', 'k
 
 function senseVoiceModelDirectory(modelsRoot: string): string {
   const legacy = join(modelsRoot, 'sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17')
-  return existsSync(join(legacy, SENSEVOICE_MODEL.modelFile)) ? legacy : join(modelsRoot, SENSEVOICE_MODEL.dirName)
+  return hasSenseVoiceFiles(legacy) ? legacy : join(modelsRoot, SENSEVOICE_MODEL.dirName)
 }
 
 export function isSenseVoiceModelInstalled(modelsRoot = join(app.getPath('userData'), 'models', 'sherpa-onnx')): boolean {
-  const directory = senseVoiceModelDirectory(modelsRoot)
+  return hasSenseVoiceFiles(senseVoiceModelDirectory(modelsRoot))
+}
+
+function hasSenseVoiceFiles(directory: string): boolean {
   return existsSync(join(directory, SENSEVOICE_MODEL.modelFile)) && existsSync(join(directory, SENSEVOICE_MODEL.tokensFile))
 }
 
@@ -178,7 +185,7 @@ export class SenseVoiceSherpaEngine implements STTEngine {
     const modelDir = senseVoiceModelDirectory(modelsRoot)
 
     // Auto-download model if not present
-    if (!existsSync(modelDir)) {
+    if (!hasSenseVoiceFiles(modelDir)) {
       await this.downloadModel(modelsRoot, modelDir)
     }
 
@@ -349,10 +356,12 @@ export class SenseVoiceSherpaEngine implements STTEngine {
 
   /**
    * Download and extract the SenseVoice model tar.bz2 archive.
-   * Uses system tar to extract (available on macOS and most Linux/Windows).
+   * On Windows the packaged 7-Zip executable handles both layers without PATH utilities.
    */
   private async downloadModel(modelsRoot: string, modelDir: string): Promise<void> {
-    const archivePath = join(modelsRoot, `${SENSEVOICE_MODEL.dirName}.tar.bz2`)
+    const staging = await mkdtemp(join(modelsRoot, 'sensevoice-download-'))
+    const tarName = `${SENSEVOICE_MODEL.dirName}.tar`
+    const archivePath = join(staging, tarName + '.bz2')
     const controller = new AbortController()
     // Keep the timeout active through the body, not just the response headers.
     const timeout = setTimeout(() => controller.abort(), 10 * 60_000)
@@ -361,8 +370,10 @@ export class SenseVoiceSherpaEngine implements STTEngine {
       const response = await fetch(SENSEVOICE_MODEL.downloadUrl, {redirect:'follow',signal:controller.signal})
       if (!response.ok || !response.body) throw new Error(`SenseVoice download failed: HTTP ${response.status}`)
       const total = Number(response.headers.get('content-length')) || 0
+      const checksum = createHash('sha256')
       let received = 0, previousPercent = -1, previousTime = 0
       const progress = new Transform({transform: (chunk: Buffer, _encoding, callback) => {
+        checksum.update(chunk)
         received += chunk.length
         const percent = total ? Math.floor(received / total * 100) : 0
         const now = Date.now()
@@ -374,12 +385,31 @@ export class SenseVoiceSherpaEngine implements STTEngine {
       }})
       // pipeline respects disk backpressure and forwards read/write errors.
       await pipeline(Readable.from(response.body as unknown as AsyncIterable<Uint8Array>), progress, createWriteStream(archivePath))
+      if (checksum.digest('hex') !== SENSEVOICE_MODEL.sha256) {
+        throw new Error('SenseVoice model archive checksum does not match')
+      }
       this.onProgress?.('Extracting SenseVoice model...')
-      await promisify(execFile)('tar', ['-xjf',archivePath,'-C',modelsRoot], {timeout:120_000,windowsHide:true})
-      if (!existsSync(join(modelDir,SENSEVOICE_MODEL.modelFile))) throw new Error('SenseVoice archive did not contain the expected int8 model')
+      const run = promisify(execFile)
+      const options = { timeout: 120_000, windowsHide: true }
+      if (process.platform === 'win32') {
+        const bundled = join(process.resourcesPath, '7zip', '7za.exe')
+        const executable = existsSync(bundled) ? bundled
+          : fileURLToPath(new URL('../../vendor/7zip/windows-x64/7za.exe', import.meta.url))
+        await run(executable, ['x', '-tbzip2', archivePath, '-o' + staging, '-y'], options)
+        await run(executable, ['x', '-ttar', join(staging, tarName), '-o' + staging, '-y'], options)
+      } else {
+        await run('tar', ['-xjf', archivePath, '-C', staging], options)
+      }
+      const extracted = join(staging, SENSEVOICE_MODEL.dirName)
+      if (!hasSenseVoiceFiles(extracted)) throw new Error('SenseVoice archive is missing the int8 model or tokens')
+
+      mkdirSync(modelDir, { recursive: true })
+      for (const file of [SENSEVOICE_MODEL.modelFile, SENSEVOICE_MODEL.tokensFile]) {
+        await rename(join(extracted, file), join(modelDir, file))
+      }
     } finally {
       clearTimeout(timeout)
-      await import('node:fs/promises').then(fs => fs.unlink(archivePath).catch(() => {}))
+      await rm(staging, { recursive: true, force: true }).catch(() => {})
     }
   }
 

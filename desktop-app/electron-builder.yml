@@ -99,6 +99,9 @@ win:
       arch:
         - x64
   icon: build/icon.ico
+  extraResources:
+    - from: vendor/7zip/windows-x64
+      to: 7zip
   files:
     - *compiledApp
     - *appManifest
