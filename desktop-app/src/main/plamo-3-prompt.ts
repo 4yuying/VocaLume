@@ -55,6 +55,8 @@ const JA_ARTIST_MAMA = /描|衣装|立ち絵|モデル|イラスト|デザイン
 const JA_MARSHMALLOW = /読|届|送|募集|返信|答/u
 // "members" are channel members only in a welcome or a members-only mention.
 const EN_MEMBERS = /\b(?:new|welcome|members?[- ]only|membership)\b/iu
+const EN_GAME_MODS = /\b(?:game\s+mods?|mods?\s+for\s+(?:the|this|my|our)\s+game|(?:install|download)(?:s|ed|ing)?(?:\s+[\w-]+){0,3}\s+mods?)\b/iu
+const EN_STREAM_HABITAT = /(?<!\blive[ -])\bstream\b(?=\s+(?:is\s+(?:full of|home to)|contains|has)\s+(?:(?:a lot of|many|wild)\s+)*(?:trout|salmon)\b)/iu
 const latin = (pattern: string) => new RegExp(`(?<![A-Za-z])(?:${pattern})(?![A-Za-z])`, 'iu')
 
 /** Measured on PLaMo 3 0.8B: each entry corrects a word the model got wrong
@@ -133,7 +135,9 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
     // A chat greeting; このゲームは初見です is about playing something new.
     { source: '初見です', target: '第一次來看', match: /^初見です/u },
     // それな agrees with the previous message; the model read it as 那個.
-    { source: 'それな', target: '沒錯', match: /^それな/u }
+    { source: 'それな', target: '沒錯', match: /^それな/u },
+    // Chat laughter (草, 草草): only at the end and not part of a word like 薬草.
+    { source: '草', target: '笑死', match: /(?<!\p{Script=Han})草+(?=[wｗ!！]*$)/u }
   ],
   'ja-en': [
     { source: '切り抜き', target: 'clip' },
@@ -174,10 +178,13 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
   ],
   'en-zh': [
     // Short chat lines alone once came back as 溪流 (a creek); 4.7.0 measured that.
+    { source: 'stream', target: '溪流', match: EN_STREAM_HABITAT },
     { source: 'stream', target: '直播', match: latin('(?:live ?)?stream'), unless: /\b(?:river|creek|water|bank|mountain|fish\w*|forest|data|bytes?|file)\b/iu },
     { source: 'raid', target: '突襲', match: latin('raid(?:s|ed)?') },
     { source: 'lurking', target: '潛水', match: latin('lurk(?:ing|er|ers)?') },
-    { source: 'mods', target: '管理員', match: latin('mods?|moderators?') },
+    { source: 'moderators', target: '管理員', match: latin('moderators?') },
+    { source: 'mods', target: '模組', match: latin('mods?'), when: EN_GAME_MODS },
+    { source: 'mods', target: '管理員', match: latin('mods?'), unless: EN_GAME_MODS },
     { source: 'bits', target: '小奇點', match: /(?<![A-Za-z])bits(?![A-Za-z])/u, when: /\b(?:thanks?|thank you|cheer|for the)\b/iu },
     { source: 'gifted subs', target: '贈送訂閱', match: latin('gift(?:ed)? subs?') },
     { source: 'members', target: '會員', match: latin('members?'), when: EN_MEMBERS },
@@ -283,6 +290,36 @@ export function plamoHistory(segments?: readonly Plamo3HistorySegment[], current
   return selected
 }
 
+/** Typed Chinese replies to a streamer should come out in polite Korean (해요체/합쇼체). The model
+ * picks its own register and often wrote 했다 or 힘내라. Two example pairs ahead of the input fixed
+ * that on 15 held-out sentences: 9 → 15 polite endings (scripts/benchmark-ko-reply-style.ts). */
+const ZH_KO_POLITE_EXAMPLES: readonly Plamo3HistorySegment[] = [
+  { source: '今天的直播很好看！', translated: '오늘 방송 정말 재미있었어요!' },
+  { source: '謝謝你回答我的問題。', translated: '제 질문에 답해 주셔서 감사해요.' }
+]
+
+const YUE_ZH_WRITTEN_FORMS: Readonly<Record<string, string>> = {
+  我哋: '我們',
+  你哋: '你們',
+  佢哋: '他們',
+  今日: '今天',
+  尋日: '昨天',
+  琴日: '昨天',
+  聽日: '明天',
+  听日: '明天',
+  聽晚: '明天晚上',
+  听晚: '明天晚上',
+  而家: '現在',
+  打機: '玩遊戲',
+  打机: '玩遊戲'
+}
+
+export function normalizeWrittenCantonese(text: string, fallback = text): string {
+  const readableText = text.includes('\uFFFD') ? fallback.replace(/\uFFFD/gu, '') : text
+  return readableText.replace(/我哋|你哋|佢哋|今日|尋日|琴日|[聽听][日晚]|而家|打[機机]/gu,
+    word => YUE_ZH_WRITTEN_FORMS[word] ?? word)
+}
+
 /** PFML3 keeps the matched terms separate from the text to translate. */
 export async function buildPlamo3Prompt(
   text: string,
@@ -303,17 +340,21 @@ export async function buildPlamo3Prompt(
   }
   for (const { source, target } of plamoTraditionalCaptionTerms(text, from, to)) terms.set(source, target)
   // A personal term that overlaps a built-in one (방송 and 오늘 방송) wins alone.
+  const rewriteCantonese = sourceLanguage === 'yue' && targetLanguage === 'zh-hant'
   const personal = (selectApplicableGlossary(text, glossary) ?? []).filter(entry => entry.target?.trim())
   for (const { source, target } of plamoLiveTerms(text, from, to)) {
     if (!personal.some(entry => entry.source.includes(source) || source.includes(entry.source))) terms.set(source, target)
   }
   for (const { source, target } of personal) terms.set(source, target)
 
-  const sourceAttribute = /^[a-z]{2,3}(?:-[a-z]{2,8})?$/u.test(sourceLanguage) ? `${lang}${sourceLanguage}` : ''
+  const sourceAttribute = !rewriteCantonese && /^[a-z]{2,3}(?:-[a-z]{2,8})?$/u.test(sourceLanguage) ? `${lang}${sourceLanguage}` : ''
   const parts: LlamaTextInputValue[] = [tokens(`${tag}dataset${msg}translation`)]
   // Model card order: earlier input/output pairs, then the glossary right
   // before the current input. History text stays literal, like the input.
-  for (const segment of plamoHistory(options.history, text)) {
+  // Written text carries no caption history; typed Chinese → Korean gets the polite examples instead.
+  const history = plamoHistory(options.history, text)
+  const examples = !history.length && sourceLanguage === 'zh-hant' && targetLanguage === 'ko' ? ZH_KO_POLITE_EXAMPLES : history
+  for (const segment of examples) {
     parts.push(
       tokens(`${tag}input${sourceAttribute}${msg}`), segment.source,
       tokens(`${tag}output${lang}`), targetLanguage, tokens(msg), segment.translated

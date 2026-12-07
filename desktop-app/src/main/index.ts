@@ -9,6 +9,8 @@ import { isUiTest } from './ui-test-mode'
 import { initAutoUpdater } from './auto-updater'
 import type { Language } from '../engines/types'
 import { app, protocol, net, powerSaveBlocker, powerMonitor } from 'electron'
+import { MEDIA_PLAYBACK_SCHEME } from '../media-playback'
+import { serveMediaPlayback } from './media-playback'
 import { bindPipelineActivity } from './pipeline-activity'
 import { initMain as initAudioLoopback } from 'electron-audio-loopback'
 import { PipelineState, TranslationPipeline } from '../pipeline/TranslationPipeline'
@@ -30,6 +32,7 @@ import { OpusMTTranslator } from '../engines/translator/OpusMTTranslator'
 import { GooglePublicTranslator } from '../engines/translator/GooglePublicTranslator'
 import { SLMTranslator } from '../engines/translator/SLMTranslator'
 import { HunyuanMTTranslator } from '../engines/translator/HunyuanMTTranslator'
+import { CantoneseCaptionTranslator } from '../engines/translator/CantoneseCaptionTranslator'
 import { HunyuanMT2Translator } from '../engines/translator/HunyuanMT2Translator'
 import { LFM2Translator } from '../engines/translator/LFM2Translator'
 import { PLaMoTranslator } from '../engines/translator/PLaMoTranslator'
@@ -213,6 +216,9 @@ async function initPipeline(): Promise<void> {
     onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg),
     kvCacheQuant: store.get('slmKvCacheQuant')
   }))
+  ctx.pipeline.registerTranslator('hunyuan-mt-3-cantonese', () => new CantoneseCaptionTranslator({
+    onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg)
+  }))
   ctx.pipeline.registerTranslator('hunyuan-mt-2', () => new HunyuanMT2Translator({
     variant: '7B-Q4_K_M',
     onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg),
@@ -247,7 +253,7 @@ async function initPipeline(): Promise<void> {
     }),
     () => {
       const from = store.get('sourceLanguage')
-      return from === 'auto' ? undefined : [from, store.get('targetLanguage')]
+      return from === 'auto' ? undefined : [from === 'yue' ? 'zh' : from, store.get('targetLanguage')]
     }
   ))
   // Speaker identification requires the bundled Apple Silicon FluidAudio helper.
@@ -382,10 +388,11 @@ registerAudioHandlers(ctx)
 registerIpcHandlers(ctx)
 registerUpdateHandlers(ctx)
 
-// --- Register custom protocol for serving VAD assets outside asar ---
+// --- Register custom protocols for VAD assets and original media playback ---
 // Must be called before app.whenReady()
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'vad-asset', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }
+  { scheme: 'vad-asset', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
+  { scheme: MEDIA_PLAYBACK_SCHEME, privileges: { standard: true, secure: true, stream: true } }
 ])
 
 // --- Initialize electron-audio-loopback before app is ready ---
@@ -428,6 +435,7 @@ app.whenReady().then(async () => {
     headers.set('Access-Control-Allow-Origin', '*')
     return new Response(asset.body, { status: asset.status, headers })
   })
+  protocol.handle(MEDIA_PLAYBACK_SCHEME, serveMediaPlayback)
 
   // #519: Load MDM managed preferences early (before pipeline init)
   loadMdmConfig()

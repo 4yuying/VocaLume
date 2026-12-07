@@ -633,13 +633,13 @@
     for (const selector of SUBTITLE_SELECTORS) {
       if (!candidates.length) break;
       const nodes = candidates.filter(node => node.matches(selector));
-      const text = nodes.map(node => T.elementText(node)).filter(Boolean).join('\n').trim();
+      const text = T.cleanSubtitle(nodes.map(node => T.elementText(node)).filter(Boolean).join('\n'));
       if (text) return {text, element: nodes[0], nodes};
     }
     for (const video of document.querySelectorAll('video')) {
       for (const track of video.textTracks || []) {
         if (track.mode === 'disabled' || !track.activeCues?.length) continue;
-        const text = [...track.activeCues].map(cue => String(cue.text || '').replace(/<[^>]+>/gu, '')).join('\n').trim();
+        const text = T.cleanSubtitle([...track.activeCues].map(cue => String(cue.text || '').replace(/<[^>]+>/gu, '')).join('\n'));
         if (text) return {text, element: null, video, track};
       }
     }

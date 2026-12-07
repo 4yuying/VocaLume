@@ -42,7 +42,7 @@ jobs:
     strategy:
       matrix:
         include:
-          - os: macos-15
+          - os: macos-26
             arch: arm64
           - os: macos-15
             arch: x64
@@ -78,6 +78,7 @@ jobs:
           done
       - name: Sign, notarize and publish macOS package
         env:
+          VOCALUME_REQUIRE_APPLE_STT: ${{ matrix.arch == 'arm64' && '1' || '0' }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_LINK: ${{ secrets.MACOS_CERTIFICATE_P12 }}
           CSC_KEY_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}

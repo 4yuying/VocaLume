@@ -188,7 +188,7 @@ export class AppleSpeechTranscriberEngine implements STTEngine {
 
   setLanguage(language: SourceLanguage): void {
     if (language !== 'auto') {
-      const locale = LANGUAGE_TO_LOCALE[language]
+      const locale = LANGUAGE_TO_LOCALE[language === 'yue' ? 'zh' : language]
       if (locale) this.setLocale(locale)
     }
     this.fallback?.setLanguage?.(language)

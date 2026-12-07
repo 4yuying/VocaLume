@@ -1,5 +1,5 @@
 /** Supported language codes (ISO 639-1) */
-export type Language = 'ja' | 'en' | 'zh' | 'ko' | 'fr' | 'de' | 'es' | 'pt' | 'ru' | 'it' | 'nl' | 'pl' | 'ar' | 'th' | 'vi' | 'id'
+export type Language = 'ja' | 'en' | 'zh' | 'ko' | 'fr' | 'de' | 'es' | 'pt' | 'ru' | 'it' | 'nl' | 'pl' | 'ar' | 'th' | 'vi' | 'id' | 'yue'
 
 /** Source language setting: specific language or auto-detect */
 export type SourceLanguage = 'auto' | Language
@@ -21,11 +21,12 @@ export const LANGUAGE_LABELS: Record<Language, string> = {
   ar: 'Arabic',
   th: 'Thai',
   vi: 'Vietnamese',
-  id: 'Indonesian'
+  id: 'Indonesian',
+  yue: 'Cantonese'
 }
 
 /** All supported language codes */
-export const ALL_LANGUAGES: Language[] = Object.keys(LANGUAGE_LABELS) as Language[]
+export const ALL_LANGUAGES: Language[] = (Object.keys(LANGUAGE_LABELS) as Language[]).filter(language => language !== 'yue')
 
 /** STT engine result */
 export interface STTResult {
@@ -332,6 +333,8 @@ export interface GlossaryEntry {
 
 /** Context passed to translators that support context-aware translation */
 export interface TranslateContext {
+  /** Rewrite spoken Cantonese into standard written Traditional Chinese. */
+  cantoneseToWrittenChinese?: boolean
   /** One validated, adjacent source utterance for a spoken reply or explicit reference. */
   sourceContext?: string
   /** Optional register for written drafts. Undefined preserves the original tone. */

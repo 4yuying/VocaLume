@@ -2,11 +2,60 @@ import { createServer, type ServerResponse } from 'node:http'
 
 const host = '127.0.0.1'
 const port = 17648
+const heartbeatIntervalMs = 2000
+const streamTimeoutMs = 5000
 const clients = new Set<ServerResponse>()
 let latest = ''
 let started: Promise<string> | undefined
 const page = '<!doctype html><meta charset="utf-8"><style>body{margin:0;background:transparent;display:flex;align-items:flex-end;justify-content:center;height:100vh}#caption{min-width:0;overflow-wrap:anywhere;white-space:pre-wrap;text-align:center;color:white;font:600 36px sans-serif;text-shadow:0 2px 4px black;padding:0 1em 1em}</style><div id="caption"></div><script src="/caption.js"></script>'
-const script = "const output=document.getElementById('caption');const stream=new EventSource('/events');stream.onmessage=e=>{output.textContent=JSON.parse(e.data)};stream.onerror=()=>{output.textContent=''}"
+const script = `
+const output = document.getElementById('caption')
+let receivedAt = 0
+let streamActivity = -Infinity
+let revision = 0
+const stream = typeof EventSource === 'function' ? new EventSource('/events') : null
+
+function showCaption(text) {
+  output.textContent = text
+  receivedAt = performance.now()
+  revision++
+}
+
+if (stream) {
+  stream.onmessage = event => {
+    streamActivity = performance.now()
+    showCaption(JSON.parse(event.data))
+  }
+  stream.addEventListener('heartbeat', () => { streamActivity = performance.now() })
+  stream.onerror = () => { streamActivity = -Infinity }
+}
+
+function streamIsHealthy() {
+  return performance.now() - streamActivity < ${streamTimeoutMs}
+}
+
+async function refresh() {
+  if (streamIsHealthy()) {
+    setTimeout(refresh, 200)
+    return
+  }
+  const startedAt = revision
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 1500)
+  try {
+    const response = await fetch('/caption.json', { signal: controller.signal })
+    if (!response.ok) throw new Error('Caption unavailable')
+    const text = await response.json()
+    if (!streamIsHealthy() && revision === startedAt) showCaption(text)
+  } catch {
+    if (!streamIsHealthy() && performance.now() - receivedAt > 3000) output.textContent = ''
+  } finally {
+    clearTimeout(timeout)
+    setTimeout(refresh, 200)
+  }
+}
+refresh()
+`
 
 export function startObsBrowserCaption(): Promise<string> {
   return started ??= new Promise(resolve => {
@@ -23,6 +72,8 @@ export function startObsBrowserCaption(): Promise<string> {
         clients.add(res)
         res.once('close', () => clients.delete(res))
         res.write(`data: ${JSON.stringify(latest)}\n\n`)
+      } else if (req.url === '/caption.json') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify(latest))
       } else if (req.url === '/caption.js') {
         res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' }).end(script)
       } else if (req.url === '/') {
@@ -33,6 +84,9 @@ export function startObsBrowserCaption(): Promise<string> {
     })
     server.once('error', () => { started = undefined; resolve('') })
     server.listen(port, host, () => {
+      const heartbeat = setInterval(() => sendEvent('event: heartbeat\ndata: 1\n\n'), heartbeatIntervalMs)
+      heartbeat.unref()
+      server.once('close', () => clearInterval(heartbeat))
       server.unref()
       resolve('http://' + host + ':' + port + '/')
     })
@@ -42,7 +96,10 @@ export function startObsBrowserCaption(): Promise<string> {
 export function pushObsBrowserCaption(text: string): void {
   if (text === latest) return
   latest = text
-  const event = `data: ${JSON.stringify(text)}\n\n`
+  sendEvent(`data: ${JSON.stringify(text)}\n\n`)
+}
+
+function sendEvent(event: string): void {
   for (const client of clients) {
     if (client.writableLength > 8192) client.destroy()
     else client.write(event)

@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/clark970417-eng/VocaLume/releases/latest"><img src="https://img.shields.io/github/v/release/clark970417-eng/VocaLume?label=release" alt="Latest release"></a>
-  <a href="https://github.com/clark970417-eng/VocaLume/actions/workflows/compatibility.yml"><img src="https://github.com/clark970417-eng/VocaLume/actions/workflows/compatibility.yml/badge.svg" alt="Compatibility and stability gates"></a>
+  <a href="https://github.com/4yuying/VocaLume/releases/latest"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="Latest release"></a>
+  <a href="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml"><img src="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml/badge.svg" alt="Compatibility and stability gates"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-informational" alt="Platforms: Windows and macOS">
-  <img src="https://img.shields.io/badge/status-public%20beta-orange" alt="Status: public beta">
+  <img src="https://img.shields.io/badge/status-stable-brightgreen" alt="Status: stable">
 </p>
 
 <p align="center">
@@ -36,16 +36,16 @@ VocaLume is a desktop app and browser extension. The app listens to your compute
 
 ## Download
 
-**Latest: [VocaLume 4.6.7](https://github.com/clark970417-eng/VocaLume/releases/latest)** · public beta. Pick the file for your computer; you do not need the *Source code* archives.
+**Latest: [VocaLume 4.6.9](https://github.com/4yuying/VocaLume/releases/latest)**. Pick the file for your computer; you do not need the *Source code* archives.
 
 | Your computer | Installer |
 | --- | --- |
-| Windows x64 | [VocaLume.Setup.4.6.7.exe](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume.Setup.4.6.7.exe) |
-| Mac · Apple Silicon (M1–M5) | [VocaLume-4.6.7-arm64.dmg](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume-4.6.7-arm64.dmg) |
-| Mac · Intel | [VocaLume-4.6.7.dmg](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume-4.6.7.dmg) |
-| Browser extension · Windows (Chrome / Edge) | [vocalume-extension-windows.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/vocalume-extension-windows.zip) |
-| Browser extension · universal (Chrome / Edge / Opera GX; includes Windows setup) | [vocalume-extension.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/vocalume-extension.zip) |
-| Linux x64 · experimental | [VocaLume-4.6.6.AppImage](https://github.com/clark970417-eng/VocaLume/releases/download/beta-v4.6.6/VocaLume-4.6.6.AppImage) (last Linux build) |
+| Windows x64 | [VocaLume.Setup.4.6.9.exe](https://github.com/4yuying/VocaLume/releases/download/4.6.9/VocaLume.Setup.4.6.9.exe) |
+| Mac · Apple Silicon (M1–M5) | [VocaLume-4.6.9-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/4.6.9/VocaLume-4.6.9-arm64.dmg) |
+| Mac · Intel | [VocaLume-4.6.9.dmg](https://github.com/4yuying/VocaLume/releases/download/4.6.9/VocaLume-4.6.9.dmg) |
+| Browser extension · Windows (Chrome / Edge) | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.6.9/vocalume-extension-windows.zip) |
+| Browser extension · universal (Chrome / Edge / Opera GX; includes Windows setup) | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.6.9/vocalume-extension.zip) |
+| Linux x64 · experimental | [VocaLume-4.6.9.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.6.9/VocaLume-4.6.9.AppImage) |
 
 Not sure which Mac you have? Open ** → About This Mac** and check *Chip* or *Processor*. Installers are not code-signed yet, so Windows or macOS may show a security prompt; check your download against `SHA256SUMS.txt` on the release page ([how](./docs/installation.md#verify-downloads)).
 
@@ -100,7 +100,7 @@ Speed depends on your hardware and what else is running. Models download on firs
 
 In local mode, audio, captions and drafts are processed on your computer. Browser-only translation and any cloud engine you enable send the audio or text being translated to that provider, under their privacy terms and charges. VocaLume never posts or sends a message on your behalf. When you report a problem, never include passwords or API keys. Details: [Privacy](./docs/legal/privacy.md).
 
-## What the beta does and does not promise
+## What VocaLume does and does not promise
 
 - **Recognition and translation can be wrong.** Check anything important against the original; names, pronouns and slang need the most care.
 - **Voice reply** recognizes any supported language on macOS 26. On Windows and older Macs it uses the caption recognizer, which may understand only the caption language. The Windows voice has not been tested on a real machine yet.
@@ -109,13 +109,13 @@ In local mode, audio, captions and drafts are processed on your computer. Browse
 
 ## Stay updated
 
-- **Releases:** on the [GitHub project](https://github.com/clark970417-eng/VocaLume), choose **Watch → Custom → Releases → Apply** to be notified about new versions. A ⭐ Star bookmarks the project but does not notify you.
+- **Releases:** on the [GitHub project](https://github.com/4yuying/VocaLume), choose **Watch → Custom → Releases → Apply** to be notified about new versions. A ⭐ Star bookmarks the project but does not notify you.
 - **Changelog:** [CHANGELOG.md](./CHANGELOG.md) and [release notes](./docs/releases/README.md), including how to roll back.
 - **Updating:** stop capture first, then install the new version over the old one ([details](./docs/installation.md#updating)).
 
 ## Feedback & contributing
 
-[Report a problem or suggest a feature](https://github.com/clark970417-eng/VocaLume/issues/new/choose). Include your OS, VocaLume version, the languages you chose and what happened.
+[Report a problem or suggest a feature](https://github.com/4yuying/VocaLume/issues/new/choose). Include your OS, VocaLume version, the languages you chose and what happened.
 
 <details>
 <summary><strong>For developers:</strong> repository layout, builds and tests</summary>

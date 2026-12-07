@@ -14,7 +14,7 @@ let recordMode = (process.platform === 'win32' || process.platform === 'darwin')
 let captions: Caption[] = []
 const savedMode = store.get('obsCaptionMode')
 let mode: Mode = savedMode === 'translation' || savedMode === 'bilingual' ? savedMode : 'off'
-const pushAvailable = process.platform === 'win32'
+const pushAvailable = process.platform === 'win32' || process.platform === 'darwin'
 let source = store.get('obsCaptionSource') || ''
 let transport: Transport = pushAvailable && source && store.get('obsCaptionTransport') === 'push' ? 'push' : 'file'
 type PendingCaption = { text: string; queuedAt?: number }
@@ -147,7 +147,7 @@ export function configureObsCaptions(value: unknown) {
 export function configureObsCaptionTransport(value: unknown, name: unknown) {
   if (value !== 'file' && value !== 'push') throw new Error('Invalid OBS caption transport')
   if (value === 'push' && (!pushAvailable || typeof name !== 'string' || !name.trim() || name.length > 256)) {
-    throw new Error('Enter the name of an OBS Text (GDI+) source.')
+    throw new Error('Enter the name of an OBS text source.')
   }
   return changes.run(async () => {
     const nextSource = value === 'push' ? (name as string).trim() : source
@@ -212,7 +212,7 @@ function writeCompletedCaptions(): void {
   if (mode === 'off' || changingTransport || !captions.length) return
   const selected = recordMode ? captions : captions.slice(-1)
   const text = selected.map(({ sourceText, translatedText }) =>
-    mode === 'bilingual' ? [sourceText.trim(), translatedText.trim()].filter(Boolean).join('\n') : translatedText.trim()
+    mode === 'bilingual' ? [...new Set([sourceText.trim(), translatedText.trim()])].filter(Boolean).join('\n') : translatedText.trim()
   ).join('\n')
   pushObsBrowserCaption(text)
   void write(text, process.env.VOCALUME_CAPTION_TIMING === '1' ? performance.now() : undefined)

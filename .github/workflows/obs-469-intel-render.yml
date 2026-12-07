@@ -1,0 +1,69 @@
+name: 4.6.9 Intel OBS rendering
+on:
+  push:
+    branches: [fix/macos-obs-browser-source]
+    paths: ['.github/workflows/obs-469-intel-render.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  obs:
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts && python -m pip install Pillow
+      - name: Download the previously built Intel candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN: '47646320425'
+        run: |
+          url="repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN"
+          [[ "$(gh api "$url" --jq .head_sha)" == 5893f84fedc91f9f1ef02dccc666b3b1bb9f381e ]]
+          for attempt in {1..40}; do
+            if gh api "$url/artifacts" --jq '.artifacts[].name' | grep -Fx candidate-macOS-Intel; then
+              gh run download "$BUILD_RUN" -R "$GITHUB_REPOSITORY" -n candidate-macOS-Intel -D qa-package
+              exit
+            fi
+            [[ "$(gh api "$url" --jq .status)" != completed ]] || break
+            sleep 15
+          done
+          echo "Missing Intel candidate" >&2
+          exit 1
+      - name: Mount the Intel apps and check the OBS scene
+        run: |
+          image=$(find qa-package -name '*.dmg' -print -quit)
+          mkdir -p "$RUNNER_TEMP/vocalume-dmg"
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/vocalume-dmg" "$image"
+          intel_app="$RUNNER_TEMP/vocalume-dmg/VocaLume.app/Contents/MacOS/VocaLume"
+          file "$intel_app" | grep x86_64
+          store="$RUNNER_TEMP/qa-models/sherpa-onnx/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17"
+          mkdir -p "$store"
+          root=https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main
+          curl -fsSL --retry 3 "$root/model.int8.onnx" -o "$store/model.int8.onnx"
+          curl -fsSL --retry 3 "$root/tokens.txt" -o "$store/tokens.txt"
+          (cd "$store"; printf '%s\n' 'c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51  model.int8.onnx' 'f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc  tokens.txt' | shasum -a 256 -c -)
+          curl -fsSL --retry 3 https://github.com/obsproject/obs-studio/releases/download/33.0.3/OBS-Studio-33.0.3-macOS-Intel.dmg -o "$RUNNER_TEMP/obs.dmg"
+          printf '%s  %s\n' '45269723d1265563524cb3d635fe090a0b0e1104e3a2eb02ee5355bd16742903' "$RUNNER_TEMP/obs.dmg" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/obs-dmg"
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/obs-dmg" "$RUNNER_TEMP/obs.dmg"
+          export QA_OBS_BINARY="$RUNNER_TEMP/obs-dmg/OBS.app/Contents/MacOS/OBS"
+          QA_INTEL_APP="$intel_app" QA_MODELS="$RUNNER_TEMP/qa-models" npx playwright test obs-release-intel
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: acceptance-Intel-OBS
+          path: |
+            desktop-app/test-results
+            desktop-app/qa-evidence
+          if-no-files-found: ignore

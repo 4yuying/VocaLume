@@ -30,7 +30,7 @@ export function LanguageSettings({
               const newSource = e.target.value as SourceLanguage
               onSourceLanguageChange(newSource)
               if (newSource !== 'auto' && newSource === targetLanguage) {
-                onTargetLanguageChange(newSource === 'en' ? 'ja' : 'en')
+                onTargetLanguageChange(newSource === 'yue' ? 'zh' : newSource === 'en' ? 'ja' : 'en')
               }
             }}
             style={selectStyle}
@@ -38,6 +38,7 @@ export function LanguageSettings({
             aria-label={t("Source language")}
           >
             <option value="auto">{t("Auto-detect")}</option>
+            <option value="yue">{t("Cantonese")}</option>
             {ALL_LANGUAGES.map((lang) => (
               <option key={lang} value={lang}>{t(LANGUAGE_LABELS[lang])}</option>
             ))}
@@ -45,9 +46,9 @@ export function LanguageSettings({
         </div>
         <button type="button" aria-label={t("Swap translation languages")}
           title={sourceLanguage === 'auto' ? t("Choose a spoken language before swapping") : t("Swap languages")}
-          disabled={disabled || sourceLanguage === 'auto'}
+          disabled={disabled || sourceLanguage === 'auto' || sourceLanguage === 'yue'}
           onClick={() => {
-            if (sourceLanguage === 'auto') return
+            if (sourceLanguage === 'auto' || sourceLanguage === 'yue') return
             onSourceLanguageChange(targetLanguage)
             onTargetLanguageChange(sourceLanguage)
           }}
@@ -60,13 +61,14 @@ export function LanguageSettings({
               const newTarget = e.target.value as Language
               onTargetLanguageChange(newTarget)
               if (sourceLanguage !== 'auto' && sourceLanguage === newTarget) {
-                onSourceLanguageChange(newTarget === 'en' ? 'ja' : 'en')
+                onSourceLanguageChange(newTarget === 'yue' ? 'auto' : newTarget === 'en' ? 'ja' : 'en')
               }
             }}
             style={selectStyle}
             disabled={disabled}
             aria-label={t("Target language")}
           >
+            <option value="yue">{t("Spoken Cantonese")} · Hy-MT3</option>
             {ALL_LANGUAGES.map((lang) => (
               <option key={lang} value={lang}>{t(LANGUAGE_LABELS[lang])}</option>
             ))}

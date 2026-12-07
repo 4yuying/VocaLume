@@ -169,9 +169,10 @@ export class TranslationPipeline extends EventEmitter {
       previewMinIntervalMs: process.platform === 'win32' && availableParallelism() <= 8 && totalmem() <= 9 * 1024 ** 3
         ? 1600 : 0,
       translateFinal: this.translateFinal.bind(this),
+      rewritesCantonese: () => this.rewritesCantonese(),
       getSimulMtConfig: () => ({ enabled: this.simulMtEnabled, waitK: this.simulMtWaitK }),
       getSpeechToneMode: () => this.speechToneMode,
-      getSourceLanguage: () => this.sourceLanguage,
+      getSourceLanguage: () => this.sourceLanguage === 'yue' ? 'zh' : this.sourceLanguage,
       resolveTargetLanguage: (lang) => this.resolveTargetLanguage(lang),
       incrementProcessing: () => { this.processingCount++ },
       decrementProcessing: () => {
@@ -448,7 +449,9 @@ export class TranslationPipeline extends EventEmitter {
     })
   }
 
-  async stop(): Promise<void> {
+  /** Stop the session. With `retainTranslator`, a loaded translator of that id is
+   * returned to the caller undisposed, so text translation can keep using it. */
+  async stop(options: { retainTranslator?: string } = {}): Promise<TranslatorEngine | null> {
     this.unsubscribePerformance?.()
     this.unsubscribePerformance = undefined
     this.memoryMonitor.stop()
@@ -462,8 +465,10 @@ export class TranslationPipeline extends EventEmitter {
     this.agreement.reset()
     this.contextBuffer.reset()
     this.translationCache.clear()
+    const retained = options.retainTranslator ? this.engineManager.detachTranslator(options.retainTranslator) : null
     // Dispose engines to free memory (#211)
     await this.engineManager.disposeEngines()
+    return retained
   }
 
   // --- Audio processing ---
@@ -516,11 +521,21 @@ export class TranslationPipeline extends EventEmitter {
     }
   }
 
+  private rewritesCantonese(): boolean {
+    return this.sourceLanguage === 'yue' && this.engineManager.translator?.id === 'plamo-3'
+  }
+
   private async translateFinal(
     text: string, from: Language, to: Language, recognitionConfidence?: number, sourceContext?: string, signal?: AbortSignal
   ): Promise<string> {
     signal?.throwIfAborted()
-    if (from === to) return text
+    if (from === to) {
+      return from === 'zh' && this.rewritesCantonese()
+        ? this.engineManager.translator!.translate(text, from, to, {
+          cantoneseToWrittenChinese: true, previousSegments: [], glossary: this.glossary, signal
+        })
+        : text
+    }
     const contextual = contextualShortReply(text, from, to, sourceContext)
     if (contextual !== undefined && !this.glossary.some(entry => entry.source && text.includes(entry.source))) return contextual
     const translator = this.engineManager.translator

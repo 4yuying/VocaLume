@@ -1,30 +1,8 @@
 import React from 'react'
 import { colors, fontSize } from '../../theme'
 
-/** Supported language codes — must match Language type in types.ts */
-export type Language = 'ja' | 'en' | 'zh' | 'ko' | 'fr' | 'de' | 'es' | 'pt' | 'ru' | 'it' | 'nl' | 'pl' | 'ar' | 'th' | 'vi' | 'id'
-export type SourceLanguage = 'auto' | Language
-
-export const LANGUAGE_LABELS: Record<Language, string> = {
-  ja: 'Japanese',
-  en: 'English',
-  zh: 'Chinese',
-  ko: 'Korean',
-  fr: 'French',
-  de: 'German',
-  es: 'Spanish',
-  pt: 'Portuguese',
-  ru: 'Russian',
-  it: 'Italian',
-  nl: 'Dutch',
-  pl: 'Polish',
-  ar: 'Arabic',
-  th: 'Thai',
-  vi: 'Vietnamese',
-  id: 'Indonesian'
-}
-
-export const ALL_LANGUAGES = Object.keys(LANGUAGE_LABELS) as Language[]
+export { ALL_LANGUAGES, LANGUAGE_LABELS } from '../../../engines/types'
+export type { Language, SourceLanguage } from '../../../engines/types'
 
 export type { EngineMode } from '../../../engine-selection'
 import type { EngineMode } from '../../../engine-selection'

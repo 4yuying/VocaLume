@@ -1,18 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
+import type { Language, SourceLanguage } from '../../engines/types'
+import { createFilePlaybackSource, type FilePlaybackSource } from '../../media-playback'
 import { mergeMediaCue, type MediaTranscriptRow } from '../../media-transcript'
 import { FILE_STABILITY_MS, MediaFolderQueue } from './media-folder-watch'
 
-export function useFileTranslation({ disabled, handleStart, handleStop, setStatus }: {
+export function useFileTranslation({ disabled, handleStart, handleStop, setStatus, sourceLanguage, targetLanguage }: {
   disabled: boolean
   handleStart: (options: { captureAudio: boolean }) => Promise<boolean>
   handleStop: () => Promise<void>
   setStatus: (status: string) => void
+  sourceLanguage: SourceLanguage
+  targetLanguage: Language
 }) {
   const [mediaJobId, setMediaJobId] = useState<string | null>(null)
   const activeJob = useRef<string | null>(null)
   const cancelRequested = useRef(false)
   const [reviewFile, setReviewFile] = useState(false)
   const [rows, setRows] = useState<MediaTranscriptRow[]>([])
+  const [playbackSource, setPlaybackSource] = useState<FilePlaybackSource | null>(null)
+  const [fileLanguages, setFileLanguages] = useState<{ source: SourceLanguage; target: Language } | null>(null)
 
   useEffect(() => window.api.onMediaFileProgress(({ jobId, processedSeconds }) => {
     if (jobId === activeJob.current && !cancelRequested.current) setStatus(`Translating file: ${formatMediaTime(processedSeconds)} processed`)
@@ -38,6 +44,8 @@ export function useFileTranslation({ disabled, handleStart, handleStop, setStatu
       if (!path) throw new Error('The selected file cannot be accessed.')
       activeJob.current = jobId
       setRows([])
+      setPlaybackSource(createFilePlaybackSource(jobId, name))
+      setFileLanguages({ source: sourceLanguage, target: targetLanguage })
       setMediaJobId(jobId)
       setStatus(`Opening ${name}...`)
       started = await handleStart({ captureAudio: false })
@@ -142,7 +150,8 @@ export function useFileTranslation({ disabled, handleStart, handleStop, setStatu
     }
   }
 
-  return { mediaJobId, translatePath, cancelMediaFile, watchFolder, toggleWatchFolder, rows, editCue, reviewFile, setReviewFile }
+  return { mediaJobId, translatePath, cancelMediaFile, watchFolder, toggleWatchFolder, rows, editCue, reviewFile, setReviewFile,
+    playbackSource, fileLanguages }
 }
 
 function formatMediaTime(seconds: number): string {

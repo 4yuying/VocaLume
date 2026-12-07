@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import type { STTEngine } from '../engines/types'
+import type { STTEngine, TranslatorEngine } from '../engines/types'
 import { EngineManager } from './EngineManager'
 
 it('lazily starts the optional engine and retires it only after an active use finishes', async () => {
@@ -48,4 +48,15 @@ it('does not publish an optional engine that finishes loading after retirement',
   expect(manager.getDraftStt('draft')).toBeNull()
   await vi.waitFor(() => expect(initialize).toHaveBeenCalledTimes(2))
   await manager.disposeEngines()
+})
+
+it('hands a matching translator to its next owner without disposing it', async () => {
+  const manager = new EngineManager()
+  const dispose = vi.fn(async () => {})
+  manager.translator = { id: 'plamo-3', name: 'PLaMo 3', isOffline: true, initialize: vi.fn(async () => {}), translate: vi.fn(async () => ''), dispose } as unknown as TranslatorEngine
+  expect(manager.detachTranslator('hunyuan-mt-2')).toBeNull()
+  const kept = manager.detachTranslator('plamo-3')
+  expect(kept?.id).toBe('plamo-3')
+  await manager.disposeEngines()
+  expect(dispose).not.toHaveBeenCalled()
 })

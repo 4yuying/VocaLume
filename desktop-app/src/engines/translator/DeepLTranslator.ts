@@ -8,7 +8,7 @@ const DEEPL_FREE_URL = 'https://api-free.deepl.com/v2/translate'
 const DEEPL_PRO_URL = 'https://api.deepl.com/v2/translate'
 
 /** Map Language codes to DeepL API source/target codes */
-const LANG_MAP: Record<Language, { source: string; target: string }> = {
+const LANG_MAP: Partial<Record<Language, { source: string; target: string }>> = {
   ja: { source: 'JA', target: 'JA' },
   en: { source: 'EN', target: 'EN-US' },
   zh: { source: 'ZH', target: 'ZH-HANT' },
@@ -82,6 +82,10 @@ export class DeepLTranslator implements TranslatorEngine {
     if (!text.trim()) return ''
     if (from === to) return text
 
+    const sourceCode = LANG_MAP[from]?.source
+    const targetCode = LANG_MAP[to]?.target
+    if (!sourceCode || !targetCode) throw new Error("Language is unsupported by DeepL")
+
     // Build context string from previous segments for DeepL's context parameter
     let contextStr: string | undefined
     if (from === 'ja' && to === 'zh') {
@@ -101,8 +105,8 @@ export class DeepLTranslator implements TranslatorEngine {
           },
           body: JSON.stringify({
             text: [source],
-            source_lang: LANG_MAP[from].source,
-            target_lang: LANG_MAP[to].target,
+            source_lang: sourceCode,
+            target_lang: targetCode,
             ...(contextStr && { context: contextStr })
           })
         },

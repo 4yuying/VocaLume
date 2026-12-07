@@ -36,16 +36,16 @@ VocaLume 由桌面 App 與瀏覽器擴充功能組成。App 會聽電腦播放�
 
 ## 下載
 
-**最新版：[VocaLume 4.6.7](https://github.com/clark970417-eng/VocaLume/releases/latest)**（公開測試版）。直接點選適合你電腦的檔案即可；**Source code 是原始碼，不是安裝程式。**
+**最新版：[VocaLume 4.6.9](https://github.com/clark970417-eng/VocaLume/releases/latest)**（公開測試版）。直接點選適合你電腦的檔案即可；**Source code 是原始碼，不是安裝程式。**
 
 | 你的電腦 | 安裝檔 |
 | --- | --- |
-| Windows x64 | [VocaLume.Setup.4.6.7.exe](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume.Setup.4.6.7.exe) |
-| Mac · Apple Silicon（M1–M5） | [VocaLume-4.6.7-arm64.dmg](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume-4.6.7-arm64.dmg) |
-| Mac · Intel | [VocaLume-4.6.7.dmg](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume-4.6.7.dmg) |
-| 瀏覽器擴充功能 · Windows（Chrome／Edge） | [vocalume-extension-windows.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/vocalume-extension-windows.zip) |
-| 瀏覽器擴充功能 · 通用版（Chrome／Edge／Opera GX，含 Windows 連接工具） | [vocalume-extension.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/vocalume-extension.zip) |
-| Linux x64 · 實驗性 | [VocaLume-4.6.6.AppImage](https://github.com/clark970417-eng/VocaLume/releases/download/beta-v4.6.6/VocaLume-4.6.6.AppImage)（最後一個 Linux 版本） |
+| Windows x64 | [VocaLume.Setup.4.6.9.exe](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.9/VocaLume.Setup.4.6.9.exe) |
+| Mac · Apple Silicon（M1–M5） | [VocaLume-4.6.9-arm64.dmg](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.9/VocaLume-4.6.9-arm64.dmg) |
+| Mac · Intel | [VocaLume-4.6.9.dmg](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.9/VocaLume-4.6.9.dmg) |
+| 瀏覽器擴充功能 · Windows（Chrome／Edge） | [vocalume-extension-windows.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.9/vocalume-extension-windows.zip) |
+| 瀏覽器擴充功能 · 通用版（Chrome／Edge／Opera GX，含 Windows 連接工具） | [vocalume-extension.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.9/vocalume-extension.zip) |
+| Linux x64 · 實驗性 | [VocaLume-4.6.9.AppImage](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.9/VocaLume-4.6.9.AppImage) |
 
 不知道 Mac 是哪一種？點 ** → 關於這台 Mac**，查看「晶片」或「處理器」。安裝檔尚未做開發者簽章，Windows 或 macOS 可能會跳出安全提示；可以用發行頁上的 `SHA256SUMS.txt` 核對下載檔案（[作法](./user-guide.md#核對下載)）。
 

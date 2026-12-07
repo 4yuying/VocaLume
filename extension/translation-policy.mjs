@@ -10,6 +10,7 @@ const jaPhrases = new Map([
  ['こんにちは','你好！'],['みなさん、こんにちは','大家好！'],['皆さんこんにちは','大家好！'],
  ['皆さん','大家'],['みなさん','大家'],['こんばんは','晚上好！'],
  ['本日休業','今天公休。'],
+ ['今からご飯を食べます','我現在要去吃飯了。'],
  ['ちょっと待ってください','請稍等一下。'],['お疲れ様でした','辛苦了！'],
  ['おつかれさまでした','辛苦了！'],['おやすみなさい','晚安。'],
  ['来てくれてありがとうございます','謝謝你們來看直播！'],
@@ -58,7 +59,7 @@ const jaChatPhrases = new Map(Object.entries({
  '乙':'辛苦了','おつ':'辛苦了','おつ～':'辛苦了','おつかれ':'辛苦了','おつかれ～':'辛苦了','おつかれ〜':'辛苦了','おつかれー':'辛苦了','お疲れ':'辛苦了','おつです':'辛苦了',
  '神回':'神回','神':'神','天才':'天才','有能':'太能幹了','つよい':'好強','強い':'好強','よわよわ':'好弱','かわよ':'好可愛','かわいすぎ':'太可愛了','かわいい～':'好可愛','かわいい〜':'好可愛',
  'ふつくしい':'好美','エモい':'好有感覺','しんどい':'好累','ないす':'漂亮','うまい':'好強','上手い':'好強','うますぎ':'太強了','上手すぎ':'太強了',
- '配信お疲れさまでした':'直播辛苦了','配信お疲れ様でした':'直播辛苦了','配信おつかれさまでした':'直播辛苦了','配信おつかれ':'直播辛苦了','配信お疲れ':'直播辛苦了','配信乙':'直播辛苦了','おつかれさま':'辛苦了','お疲れさま':'辛苦了',
+ '配信お疲れさまでした':'直播辛苦了','配信お疲れ様でした':'直播辛苦了','配信おつかれさまでした':'直播辛苦了','配信おつかれ':'直播辛苦了','配信お疲れ':'直播辛苦了','配信乙':'直播辛苦了','おつかれさま':'辛苦了','お疲れさま':'辛苦了','お疲れ様':'辛苦了','お久しぶりです':'好久不見',
  '推しが尊い':'我推好尊','推しが今日も尊い':'我推今天也好尊','初見さん':'第一次來的觀眾','初見さんいらっしゃい':'歡迎第一次來的觀眾','いらっしゃい':'歡迎','おかえり':'歡迎回來','おかえりー':'歡迎回來','ただいま':'我回來了','きた':'來了','きたー':'來了','キター':'來了','初見':'第一次來'
 }).map(([source,target])=>[source,target+'！']));
 // Locked terms come back from free machine translation with stray spaces, with
@@ -107,7 +108,7 @@ const jaChatTerms = Object.entries({
  'メンバー限定配信':'會員限定直播','コラボ配信':'聯動直播','耐久配信':'耐久直播','雑談配信':'雜談直播','歌配信':'歌回','生配信':'直播','初配信':'首次直播',
  'ライブ配信':'直播','配信者':'直播主','配信':'直播','歌枠':'歌回','雑談枠':'雜談直播','メン限':'會員限定','メンシ':'會員',
  '赤スパ':'紅色SC','スーパーチャット':'SC','スパチャ':'SC','同接':'同時觀看人數','切り抜き':'精華剪輯','リアタイ':'看直播',
- 'アーカイブ':'直播存檔','リスナーさん':'觀眾','リスナー':'觀眾','初見さん':'第一次來的觀眾','神回':'神回','ガチ恋':'真愛粉','民度':'素質','ガチャ爆死':'抽卡大失敗','てぇてぇ':'好尊','ワロタ':'笑死'
+ 'アーカイブ':'直播存檔','衣装さん':'服裝工作人員','リスナーさん':'觀眾','リスナー':'觀眾','初見さん':'第一次來的觀眾','神回':'神回','ガチ恋':'真愛粉','民度':'素質','ガチャ爆死':'抽卡大失敗','てぇてぇ':'好尊','ワロタ':'笑死'
 }).sort(([a],[b])=>b.length-a.length);
 /** Built-in streaming terms for JA→ZH, as protectNames terminology. Personal glossary wins. */
 export function chatTerminology(text,direction,glossary=[]){
@@ -145,6 +146,14 @@ const ownOshi=source=>{const own=OWN_OSHI.exec(source)?.[0];return own?[{source:
 export function captionTerminology(text,direction,glossary=[]){
  return chatTerminology(text,direction,glossary).filter(entry=>entry.source!=='配信');
 }
+export function englishShortChatTranslation(text){
+ const line=text.trim();
+ // A standalone weekday wish can use an abbreviation. Questions, names
+ // addressed with a comma and longer sentences still need context.
+ if(/^(?:good[ \t]+thur(?:s|sday)?|happy[ \t]+thu(?:r(?:s|sday)?)?)[.!！。]*$/iu.test(line))return '星期四愉快！';
+ if(/^so{2,}\s+good[.!！。]*$/iu.test(line))return '太棒了！';
+ if(/^that[ \t]+was[ \t]+so{2,}[ \t]+good[.!！。]*$/iu.test(line))return '剛剛太棒了！';
+}
 /** `names` are the viewer's glossary sources: a こん + name hello is recognised
  * only for a name already known (see streamer-vocabulary.js). `greetingOnly`
  * is set when a glossary term matched. */
@@ -153,6 +162,10 @@ export function phraseTranslation(text,direction,knownNames=[],greetingOnly=fals
  // With a matched glossary term only a こん + name hello is answered here; the
  // rest of the fixed phrases would bypass the viewer's terms.
  if(greetingOnly)return direction==='ja-zh'?greetingTranslation(text,knownNames):undefined;
+ if(direction==='en-zh'){
+  const short=englishShortChatTranslation(text);
+  if(short!==undefined)return short;
+ }
  if(isNonLinguisticText(text))return text;
  if(alreadyTargetLanguage(text,from,to))return text;
  const names=protectNames(text);
@@ -308,7 +321,8 @@ export async function firstTranslation(primary,backup,signal,delay=1000){
 export function normalizeLivestreamChat(text, direction) {
  const [from] = direction.split('-');
  if(from==='en') return text.replace(/\b((?:thanks|thank you)\s+(?:so much\s+)?for\s+(?:the|your|this)\s+(?:\w+\s+)?|(?:i|we)\s+(?:really\s+)?(?:loved|liked|enjoyed)\s+(?:the|your|this)\s+)stream\b/giu,'$1live broadcast');
- if(from==='ja') return text.replace(/配信アーカイブ|(?:アーカイブ)(?=で(?:見|観)|を(?:見|観))/gu,'ライブ配信の録画');
+ if(from==='ja') return text.replace(/配信アーカイブ|(?:アーカイブ)(?=で(?:見|観)|を(?:見|観))/gu,'ライブ配信の録画')
+  .replace(/^(今日|明日|来週)(も|は)?配信(?=しますか[？?]?$)/u,'$1$2ライブ配信を');
  if(from==='zh') return text.replace(/(?:直播存檔|直播存档|直播回放)/gu,'直播的錄影');
  return text;
 }

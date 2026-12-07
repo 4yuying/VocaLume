@@ -195,6 +195,14 @@ export class EngineManager {
     await Promise.all([this.draftStt.release(afterUse), this.diarizer.release(afterUse)])
   }
 
+  /** Hand the loaded caption translator to another owner instead of disposing it. */
+  detachTranslator(id: string): TranslatorEngine | null {
+    const translator = this.translator
+    if (!translator || translator.id !== id) return null
+    this.translator = null
+    return translator
+  }
+
   /** Dispose all active engines and clear references */
   async disposeEngines(): Promise<void> {
     const optionalDisposal = this.releaseOptionalEngines()

@@ -147,6 +147,10 @@ export function registerGlobalShortcuts(ctx: AppContext): () => void {
   tryRegister('switch-languages', shortcuts['switch-languages'], () => {
     const currentSource = store.get('sourceLanguage')
     const currentTarget = store.get('targetLanguage')
+    if (currentTarget === 'yue' && (ctx.pipeline?.active || ctx.pipelineStarting)) {
+      ctx.mainWindow?.webContents.send('status-update', 'Stop Cantonese captions before switching languages.')
+      return
+    }
 
     // Find current pair index, then advance to next
     const currentIdx = LANGUAGE_PAIRS.findIndex(

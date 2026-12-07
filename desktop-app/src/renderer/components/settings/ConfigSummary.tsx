@@ -30,8 +30,8 @@ export function ConfigSummary({
   targetLanguage,
   gpuInfo
 }: ConfigSummaryProps): React.JSX.Element {
-  const src = sourceLanguage === 'auto' ? 'Auto-detect' : LANGUAGE_LABELS[sourceLanguage]
-  const tgt = LANGUAGE_LABELS[targetLanguage]
+  const src = sourceLanguage === 'auto' ? 'Auto-detect' : sourceLanguage === 'yue' ? 'Cantonese' : LANGUAGE_LABELS[sourceLanguage]
+  const tgt = targetLanguage === 'yue' ? 'Spoken Cantonese' : LANGUAGE_LABELS[targetLanguage]
 
   return (
     <div style={{
@@ -48,7 +48,7 @@ export function ConfigSummary({
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
         <span>{t("Translation")}</span>
-        <span style={{ color: '#e2e8f0' }}>{t(getEngineDisplayName(engineMode))}</span>
+        <span style={{ color: '#e2e8f0' }}>{targetLanguage === 'yue' ? 'Hy-MT3 1.8B' : t(getEngineDisplayName(engineMode))}</span>
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '4px' }}>
         <span>{t("Language")}</span>

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {phraseTranslation,validateTranslation,splitTranslationText,TranslationMemo,firstTranslation,polishChinese} from '../translation-policy.mjs';
+import {normalizeLivestreamChat,phraseTranslation,validateTranslation,splitTranslationText,TranslationMemo,firstTranslation,polishChinese} from '../translation-policy.mjs';
 test('whole phrases preserve negation, questions and viewer perspective',()=>{
  assert.equal(phraseTranslation('我先去睡覺了','zh-ja'),'そろそろ寝ますね。');
  assert.equal(phraseTranslation('不要勉強自己喔','zh-ja'),'無理しないでくださいね。');
@@ -10,6 +10,23 @@ test('whole phrases preserve negation, questions and viewer perspective',()=>{
  assert.equal(phraseTranslation('這套衣服很適合你','zh-ja'),'この衣装、とてもお似合いです！');
  assert.equal(polishChinese('配信のアーカイブを見ます','去檔案館看。'),'去直播存檔看。');
  assert.equal(polishChinese('市のアーカイブ','市立檔案館'),'市立檔案館');
+});
+test('English chat handles standalone Thursday wishes and elongated praise',()=>{
+ for(const text of ['Good thur','Good Thur!','Good thurs.','Good Thursday','Happy Thu!','Happy Thurs!!']){
+  assert.equal(phraseTranslation(text,'en-zh'),'星期四愉快！');
+ }
+ assert.equal(phraseTranslation('soooo good!','en-zh'),'太棒了！');
+ assert.equal(phraseTranslation('That was soooo good!','en-zh'),'剛剛太棒了！');
+ for(const text of ['Good, Thur!','Good Thurman!','Good Thurs?','Good Friday','Good Thursday stream!','See you on Thurs!','This cake is soooo good!']){
+  assert.equal(phraseTranslation(text,'en-zh'),undefined);
+ }
+ assert.equal(phraseTranslation('Good thur','en-ko'),undefined);
+ assert.equal(phraseTranslation('Good thur','en-zh',['thur'],true),undefined);
+});
+test('recovers a truncated final Unicode character and rejects corrupted text inside a translation',()=>{
+ assert.equal(validateTranslation('我超愛這支影片的啦啦�','en-zh','I LOVE THIS VIDEOOOO'),'我超愛這支影片的啦啦');
+ assert.throws(()=>validateTranslation('我超愛�這支影片','en-zh','I LOVE THIS VIDEOOOO'),/無法顯示的字元/u);
+ assert.equal(validateTranslation('我超愛這支影片 🥰','en-zh','I love this video 🥰'),'我超愛這支影片 🥰');
 });
 test('output checks reject English, commentary and leftover Japanese but retain known names',()=>{
  assert.throws(()=>validateTranslation('Let us play today','ja-zh'));
@@ -82,4 +99,12 @@ test('long chat messages split on sentence boundaries and never lose text',()=>{
  assert.ok(chunks.length>2);
  assert.ok(chunks.every(chunk=>chunk.length<=120));
  assert.equal(chunks.join(''),source);
+});
+
+test('Twitch chat keeps Japanese greetings, meal idioms and scheduling natural',()=>{
+ assert.equal(phraseTranslation('お疲れ様！','ja-zh'),'辛苦了！');
+ assert.equal(phraseTranslation('お久しぶりです。','ja-zh'),'好久不見！');
+ assert.equal(phraseTranslation('今からご飯を食べます。','ja-zh'),'我現在要去吃飯了。');
+ assert.equal(normalizeLivestreamChat('明日も配信しますか？','ja-zh'),'明日もライブ配信をしますか？');
+ assert.equal(normalizeLivestreamChat('明日はメールを配信しますか？','ja-zh'),'明日はメールを配信しますか？');
 });

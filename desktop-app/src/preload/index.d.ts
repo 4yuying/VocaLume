@@ -21,6 +21,7 @@ export interface ElectronAPI {
   getPathForFile: (file: File) => string
   decodeMediaFile: (path: string) => Promise<Uint8Array>
   exportFileTranscript: (contents: string) => Promise<void>
+  exportFileSubtitles: (contents: string) => Promise<boolean>
   translateText: (text: string, sourceLanguage: string, targetLanguage: string) => Promise<string>
   voiceReply: (audio: Float32Array, sourceLanguage: string, targetLanguage: string) => Promise<VoiceReplyResult>
   chooseMediaFolder: () => Promise<string | null>

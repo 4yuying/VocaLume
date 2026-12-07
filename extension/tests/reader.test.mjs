@@ -504,3 +504,12 @@ test('reader text falls back to the general translator when an old service worke
   const other = {sendMessage: async () => { throw new Error('Extension context invalidated.'); }};
   await assert.rejects(T.requestTranslation(other, {text: '原文', direction: 'ja-zh'}), /context invalidated/u);
 });
+
+test('subtitle cleanup drops sound tags, decodes entities and keeps real speech', () => {
+  assert.equal(T.cleanSubtitle('[Music]'), '');
+  assert.equal(T.cleanSubtitle('♪ ♪'), '');
+  assert.equal(T.cleanSubtitle('(拍手)\nありがとう'), 'ありがとう');
+  assert.equal(T.cleanSubtitle('Tom &amp; Jerry&nbsp;&#39;s &#x41;'), "Tom & Jerry 's A");
+  assert.equal(T.cleanSubtitle('Music is life'), 'Music is life');
+  assert.equal(T.cleanSubtitle('&unknown; ok'), '&unknown; ok');
+});

@@ -78,10 +78,22 @@ export function ObsCaptionSettings() {
               }} />
             {t('Hide desktop subtitles while using OBS')}
           </label>
-          {status.browserUrl && <label className="settings-field">
-            {t('OBS Browser Source URL')}
-            <input className="settings-input" value={status.browserUrl} readOnly />
-          </label>}
+          {status.browserUrl && (
+            <>
+              {navigator.platform.startsWith('Mac') ? (
+                <>
+                  <a href={new URL('./obs-browser-scene.json', import.meta.url).href} download="VocaLume Browser Captions.json">
+                    {t('Download OBS browser scene')}
+                  </a>
+                  <p>{t('In OBS, import and select the downloaded scene collection, then quit and reopen OBS.')}</p>
+                </>
+              ) : <p>{t('In OBS, add a Browser source from the Sources panel and paste this URL.')}</p>}
+              <label className="settings-field">
+                {t('OBS Browser Source URL')}
+                <input className="settings-input" value={status.browserUrl} readOnly />
+              </label>
+            </>
+          )}
           {status.pushAvailable && (
             <>
               <div className="settings-field">
@@ -94,7 +106,7 @@ export function ObsCaptionSettings() {
               </div>
               {transport === 'push' && (
                 <>
-                  <p>{t('In OBS, enable WebSocket with a password. Add a Text (GDI+) source with Read from file turned off, then enter its exact name here.')}</p>
+                  <p>{t('In OBS, enable WebSocket with a password. Add a text source with Read from file turned off, then enter its exact name here.')}</p>
                   <label className="settings-field">
                     {t('OBS text source name')}
                     <input className="settings-input" value={source} maxLength={256} disabled={busy}

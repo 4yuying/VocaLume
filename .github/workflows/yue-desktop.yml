@@ -1,0 +1,53 @@
+name: Cantonese desktop captions
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0t64 libnss3 libasound2t64
+      - run: npm ci --ignore-scripts
+      - run: node node_modules/electron/install.js
+      - run: npm run build
+      - name: Download and verify the benchmark inputs
+        run: |
+          python -m pip install scipy soundfile opencc-python-reimplemented
+          root=https://huggingface.co/datasets/ASLP-lab/WSYue-ASR-eval/resolve/main/Short
+          curl --retry 3 -fsSL "$root/content.txt" -o content.txt
+          curl --retry 3 -fsSL "$root/wav.tar.gz" -o wav.tar.gz
+          python e2e/prepare-yue-ci.py prepare
+          store="qa-models/sherpa-onnx/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17"
+          mkdir -p "$store"
+          root=https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/resolve/main
+          curl --retry 3 -fsSL "$root/model.int8.onnx" -o "$store/model.int8.onnx"
+          curl --retry 3 -fsSL "$root/tokens.txt" -o "$store/tokens.txt"
+          (cd "$store"; printf '%s\n' 'c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51  model.int8.onnx' 'f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc  tokens.txt' | sha256sum -c -)
+      - name: Compare the same 40 Cantonese audio segments
+        env:
+          YUE_MODELS: qa-models
+        run: |
+          node e2e/yue-bench.cjs auto
+          node e2e/yue-bench.cjs yue
+          python e2e/prepare-yue-ci.py score | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: runner.os == 'Windows'
+        run: YUE_MODELS=qa-models npx playwright test yue-caption
+      - if: runner.os == 'Linux'
+        run: YUE_MODELS=qa-models xvfb-run -a npx playwright test yue-caption

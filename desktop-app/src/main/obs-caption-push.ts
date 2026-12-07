@@ -11,7 +11,7 @@ type ObsReply = {
     authentication?: { salt: string; challenge: string }
     requestId?: string
     requestStatus?: { result: boolean }
-    responseData?: { inputKind?: string; inputSettings?: { read_from_file?: boolean } }
+    responseData?: { inputKind?: string; inputSettings?: { read_from_file?: boolean; from_file?: boolean } }
   }
 }
 
@@ -62,8 +62,9 @@ export class ObsCaptionPush {
         return reply.op === 2
       })
       const input = await this.request('GetInputSettings', { inputName: this.source })
-      if (!/^text_gdiplus(?:_v\d+)?$/.test(input?.inputKind ?? '') || input?.inputSettings?.read_from_file) {
-        throw new Error('Use an OBS Text (GDI+) source with Read from file turned off.')
+      const textKind = process.platform === 'darwin' ? /^text_ft2_source(?:_v\d+)?$/ : /^text_gdiplus(?:_v\d+)?$/
+      if (!textKind.test(input?.inputKind ?? '') || input?.inputSettings?.read_from_file || input?.inputSettings?.from_file) {
+        throw new Error('Use an OBS text source with Read from file turned off.')
       }
     } catch (error) {
       this.close()

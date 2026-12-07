@@ -51,8 +51,11 @@ function SettingsPanel(): React.JSX.Element {
   const [gerEnabled, setGerEnabled] = useState(false)
   useEffect(() => { window.api.getSettings().then(v => setGerEnabled(!!v.gerEnabled)) }, [])
   const disabled = s.isRunning || s.isStarting
-  const { mediaJobId, translatePath, cancelMediaFile, watchFolder, toggleWatchFolder, rows, editCue, reviewFile, setReviewFile } =
-    useFileTranslation({ disabled, handleStart: s.handleStart, handleStop: s.handleStop, setStatus: s.setStatus })
+  const { mediaJobId, translatePath, cancelMediaFile, watchFolder, toggleWatchFolder, rows, editCue, reviewFile, setReviewFile,
+    playbackSource, fileLanguages } = useFileTranslation({
+      disabled, handleStart: s.handleStart, handleStop: s.handleStop, setStatus: s.setStatus,
+      sourceLanguage: s.sourceLanguage, targetLanguage: s.targetLanguage
+    })
 
   const [showOnboarding, setShowOnboarding] = useState(false)
   const [onboardingChecked, setOnboardingChecked] = useState(false)
@@ -184,6 +187,7 @@ function SettingsPanel(): React.JSX.Element {
         </section>
         <section id="settings-panel-files" role="tabpanel" aria-labelledby="settings-tab-files" tabIndex={0} hidden={selectedTab !== 'files'}>
           {visited.files && <FileTranslationSettings
+            active={selectedTab === 'files'}
             disabled={disabled || mediaJobId !== null}
             jobId={mediaJobId}
             watchFolder={watchFolder}
@@ -192,6 +196,8 @@ function SettingsPanel(): React.JSX.Element {
             onCancel={cancelMediaFile}
             rows={rows}
             onEditCue={editCue}
+            playbackSource={playbackSource}
+            fileLanguages={fileLanguages}
             review={reviewFile}
             onReview={setReviewFile}
           />}

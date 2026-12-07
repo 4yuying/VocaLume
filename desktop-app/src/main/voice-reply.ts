@@ -14,6 +14,7 @@ const IDLE_DISPOSE_MS = 3 * 60_000
 /** Locales for engines that take a fixed locale instead of a language (Apple SpeechTranscriber). */
 // Every language needs an entry: a missing one would keep the previous reply's locale.
 const STT_LOCALES: Record<Language, string> = {
+  yue: 'yue-HK',
   ja: 'ja-JP', en: 'en-US', zh: 'zh-TW', ko: 'ko-KR', fr: 'fr-FR', de: 'de-DE', es: 'es-ES', pt: 'pt-BR', it: 'it-IT',
   ru: 'ru-RU', nl: 'nl-NL', pl: 'pl-PL', ar: 'ar-SA', th: 'th-TH', vi: 'vi-VN', id: 'id-ID'
 }

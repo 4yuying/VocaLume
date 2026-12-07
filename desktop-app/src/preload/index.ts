@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('api', {
   getPathForFile: (file: File) => webUtils.getPathForFile(file),
   decodeMediaFile: (path: string) => ipcRenderer.invoke('decode-media-file', path),
   exportFileTranscript: (contents: string) => ipcRenderer.invoke('export-file-transcript', contents),
+  exportFileSubtitles: (contents: string): Promise<boolean> => ipcRenderer.invoke('export-file-subtitles', contents),
   translateText: (text: string, sourceLanguage: string, targetLanguage: string) =>
     ipcRenderer.invoke('translate-text', text, sourceLanguage, targetLanguage) as Promise<string>,
   voiceReply: (audio: Float32Array, sourceLanguage: string, targetLanguage: string) =>

@@ -28,7 +28,7 @@ try {
     'build', '--directory', source, '--out', path.join(workspace, 'build'),
     '--target', 'addon.node', '--config', 'Release', '--runtime', 'electron',
     '--runtime-version', electronVersion, '--arch', 'x64', '--parallel', '2',
-    '--CDCMAKE_OSX_DEPLOYMENT_TARGET=12.0',
+    '--CDCMAKE_OSX_DEPLOYMENT_TARGET=12.0', '--CDCMAKE_CXX_STANDARD=17', '--CDCMAKE_CXX_STANDARD_REQUIRED=ON',
     '--CDCMAKE_BUILD_WITH_INSTALL_RPATH=ON', '--CDCMAKE_INSTALL_RPATH=@loader_path',
     '--CDCMAKE_LIBRARY_OUTPUT_DIRECTORY=' + output,
     '--CDCMAKE_LIBRARY_OUTPUT_DIRECTORY_RELEASE=' + output,

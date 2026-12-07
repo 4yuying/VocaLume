@@ -148,7 +148,7 @@ test('capture lease distinguishes busy and bad helpers, and returns a release ha
   assert.equal(await claimMacCapture(process.execPath,helper),null);
   await writeFile(helper,'process.stdout.write("X");process.stdin.resume()');
   await assert.rejects(claimMacCapture(process.execPath,helper),/Invalid VocaLume capture lock response/);
-  await writeFile(helper,'process.stdout.write("1");process.stdin.resume()');
+  await writeFile(helper,'setTimeout(()=>{process.stdout.write("1");process.stdin.resume()},2300)');
   const release=await claimMacCapture(process.execPath,helper);
   assert.equal(typeof release,'function');
   release();
