@@ -168,3 +168,22 @@ test('YouTube terms follow channel and direction and do not reuse outdated trans
  assert.equal((await translate('https://www.youtube.com/watch?v=b','カノ')).text,'嘉乃');
  assert.equal(native.length,3,'an exact term does not occupy the model');
 });
+
+test('power saving goes to the capture at start and follows the switch while captions run',async()=>{
+ let listener;const sent=[],changed=[];
+ const chrome={storage:{local:{get:async()=>({subtitleSettings:{captionMode:'realtime',captionInput:'audio',powerSave:true}}),set:async()=>{}},onChanged:{addListener:f=>changed.push(f)}},tabs:{get:async()=>({url:'https://www.youtube.com/watch?v=test'}),sendMessage:async()=>{},onRemoved:{addListener(){}}},offscreen:{hasDocument:async()=>true},tabCapture:{getMediaStreamId:async()=> 'stream'},runtime:{getURL:p=>'chrome-extension://test/'+p,onMessage:{addListener:f=>listener=f},sendMessage:async m=>{sent.push(m);return{ok:true};}}};
+ const src=fs.readFileSync(new URL('../background.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
+ vm.runInNewContext(src,{...cloudApi,...taiwanChinese,...youtubeGlossary,RecordingQueue,chrome,ResultGate,CueCursor,phraseTranslation,viewerPrompt,chinesePrompt,validateTranslation,normalizeLivestreamChat,translateFormatted,splitTranslationText,TranslationMemo,firstTranslation,polishChinese,normalizeGreetingSource,gameTerminologyPrompt,protectNames,URLSearchParams,AbortSignal,AbortController,Date,console,fetch:async()=>({ok:true,json:async()=>([[['大家好','こんにちは']]])})});
+ const call=(m,s={})=>new Promise(resolve=>listener(m,s,resolve));
+ const change=(previous,next)=>changed.forEach(f=>f({subtitleSettings:{oldValue:{holdSeconds:3,powerSave:previous},newValue:{holdSeconds:3,powerSave:next}}},'local'));
+ const updates=()=>sent.filter(m=>m.type==='offscreen-power-save').map(m=>[m.session,m.powerSave]);
+ change(true,false);
+ assert.deepEqual(updates(),[],'nothing to update before captions start');
+ await call({type:'subtitle-control',action:'start',tabId:7});
+ const start=sent.find(m=>m.type==='offscreen-start');
+ assert.equal(start.powerSave,true);
+ change(true,true);assert.deepEqual(updates(),[],'other caption settings leave power saving alone');
+ change(true,false);change(false,true);
+ assert.deepEqual(updates(),[[start.session,false],[start.session,true]]);
+ await call({type:'subtitle-control',action:'stop'});
+});

@@ -36,7 +36,13 @@ const PUBLIC_TRANSLATION_CACHE_MS=5*60_000;
 const OPENROUTER="https://openrouter.ai/api/v1",NVIDIA="https://integrate.api.nvidia.com/v1";
 let captionMode='record',captionHold=3,speechFrom='ja',speechTo='zh';
 const setHold=value=>{captionHold=Math.max(1,Math.min(6,Number(value)||3));};
-chrome.storage.onChanged?.addListener((changes,area)=>{if(area==='local'&&changes.subtitleSettings)setHold(changes.subtitleSettings.newValue?.holdSeconds);});
+chrome.storage.onChanged?.addListener((changes,area)=>{
+ if(area!=='local'||!changes.subtitleSettings)return;
+ const next=changes.subtitleSettings.newValue,previous=changes.subtitleSettings.oldValue;
+ setHold(next?.holdSeconds);
+ // Power saving takes effect on running captions, not only at the next start.
+ if(running&&(next?.powerSave===true)!==(previous?.powerSave===true))chrome.runtime.sendMessage({type:'offscreen-power-save',session:gate.session,powerSave:next?.powerSave===true}).catch(()=>{});
+});
 const fresh=item=>item&&!item.expired&&Date.now()/1000<(item.expiresAt??item.updatedAt+3);
 const items=[];let running=false,lastError="",captureTabId=null,drainingSession=null,stopPromise=null;
 const LANGUAGE_CODES=new Set(['ja','en','zh','ko','es','fr','de','pt','it','ru','th','vi','id','ar']);
@@ -873,7 +879,7 @@ async function startCapture(tabId){
  running=true;modelStatus='正在擷取分頁聲音';
  pushSubtitle(null);
  const reply=await chrome.runtime.sendMessage({type:'offscreen-start',streamId,mode:engineMode,sourceLanguage:speechFrom,
-  speechProfile:configured.browserSpeechProfile==='small-fp16'?'small-fp16':'default',recording:captionMode==='record',session:gate.session,performance:desktopPerformance});
+  speechProfile:configured.browserSpeechProfile==='small-fp16'?'small-fp16':'default',recording:captionMode==='record',session:gate.session,performance:desktopPerformance,powerSave:prefs?.powerSave===true});
  if(!reply?.ok){running=false;throw new Error(reply?.error||'無法擷取分頁聲音');}
  await chrome.storage.local.set({captionsHidden:false});
  pushSubtitle(captionMode==='record'?recordingItem():(items.at(-1)??null));

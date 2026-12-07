@@ -16,10 +16,10 @@ const languageOptions = [
 const languageLabel = value => languageOptions.find(([code]) => code === value)?.[1] || value;
 const languageDefaults = {readSource: 'ja', readTarget: 'zh', typeSource: 'zh', typeTarget: 'ja', speechSource: 'ja', speechTarget: 'zh', syncTextLanguages: true};
 const languageIds = Object.keys(languageDefaults);
-const defaults = {japaneseColor: '#ffffff', chineseColor: '#ffffff', fontSize: 22, showOutline: true, outlineColor: '#000000', outlineWidth: 1, captionOpacity: 100, backgroundColor: '#000000', backgroundOpacity: 60, position: 6, hideOnHover: false, holdSeconds: 3, captionMode: 'realtime', captionInput: 'auto', speechToneMode: 'off'};
+const defaults = {japaneseColor: '#ffffff', chineseColor: '#ffffff', fontSize: 22, showOutline: true, outlineColor: '#000000', outlineWidth: 1, captionOpacity: 100, backgroundColor: '#000000', backgroundOpacity: 60, position: 6, hideOnHover: false, holdSeconds: 3, captionMode: 'realtime', captionInput: 'auto', speechToneMode: 'off', powerSave: false};
 const controls = Object.keys(defaults);
 const appearanceControls = ['japaneseColor', 'chineseColor', 'fontSize', 'showOutline', 'outlineColor', 'outlineWidth', 'captionOpacity', 'backgroundColor', 'backgroundOpacity', 'position', 'hideOnHover'];
-const checkControls = new Set(['showOutline', 'hideOnHover']);
+const checkControls = new Set(['showOutline', 'hideOnHover', 'powerSave']);
 const numericControls = ['fontSize', 'outlineWidth', 'position', 'holdSeconds', 'backgroundOpacity', 'captionOpacity'];
 const dedicatedHosts = ['youtube.com', 'x.com', 'twitter.com', 'bilibili.com', 'tiktok.com', 'twitch.tv', 'facebook.com', 'instagram.com', 'discord.com', 'discordapp.com'];
 const isDedicatedHost = host => dedicatedHosts.some(domain => host === domain || host.endsWith('.' + domain));

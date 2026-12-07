@@ -46,6 +46,8 @@ export const UI_JA = {
   "Single pair · wait for translation": "1組 · 翻訳が完了してから切り替え",
   "Four entries · keep completed captions": "4組 · 完了した字幕を表示",
   "Final caption hold time": "最後の字幕の表示時間",
+  "Power saving": "省電力モード",
+  "Previews update about once a second; captions may finish a little later, sometimes merged into one sentence": "プレビューは約1秒ごとに更新。完成した字幕は少し遅れ、1文にまとまることがあります",
   "Position": "表示位置",
   "Near the bottom": "画面下部",
   "Slightly higher": "少し上",

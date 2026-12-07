@@ -53,3 +53,33 @@ test('pausing previews retains all final acoustic utterances and flushes the las
  assert.equal(jobs.length,4);assert.ok(jobs.every(j=>j.final&&j.audio.length>0));
  assert.deepEqual(jobs.map(j=>j.utteranceId),[1,2,3,4]);
 });
+
+test('power saving spaces rolling previews to one a second and leaves admission alone',()=>{
+ const normal=new PreviewBudget(),saving=new PreviewBudget({powerSave:true});
+ for(const b of [normal,saving])b.complete(10,100);
+ assert.equal(normal.intervalMs(),500);assert.equal(saving.intervalMs(),1000);
+ assert.equal(saving.remainingMs(100),normal.remainingMs(100));
+ assert.equal(saving.remainingMs(100,{previewFloorMs:900}),normal.remainingMs(100,{previewFloorMs:900}));
+ assert.equal(saving.intervalMs({previewFloorMs:2500}),2500);
+ assert.equal(saving.intervalMs({previewsPaused:true}),Infinity);
+ const slow=new PreviewBudget({powerSave:true});slow.complete(2600,2600);assert.equal(slow.intervalMs(),4000);
+ saving.powerSave=false;assert.equal(saving.intervalMs(),500);
+});
+
+test('power saving halves rolling previews but still hears a guided caption at its pause',()=>{
+ const frame=new Float32Array(512).fill(.1),frames=seconds=>Math.round(seconds*16000/512);
+ const hear=(windows,seconds,probability,interval)=>{
+  const jobs=[];for(let i=0;i<frames(seconds);i++){const job=windows.push(frame,probability,interval,true);if(job)jobs.push(job);}return jobs;
+ };
+ const rolling=interval=>{const windows=new SpeechWindows({shortCues:true});hear(windows,.5,.01,interval);return hear(windows,4,.9,interval).length;};
+ const normal=rolling(.5),saving=rolling(1);
+ assert.ok(saving>0&&saving*2<=normal+1,`${saving} previews with power saving, ${normal} without`);
+ // The last words of a guided caption are heard after a short pause, sooner
+ // than the one-second spacing, so the caption can end on time.
+ const windows=new SpeechWindows({shortCues:true});
+ hear(windows,.5,.01,1);assert.equal(hear(windows,1.5,.9,1).length,1);
+ windows.hint('今日は買い物に行きました',windows.utterance,windows.id,windows.clock,{pauseSamples:20000});
+ assert.equal(hear(windows,.1,.9,1).length,0);
+ const heard=hear(windows,.25,.01,1);
+ assert.equal(heard.length,1);assert.equal(heard[0].final,false);
+});

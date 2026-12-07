@@ -1,7 +1,12 @@
 // Optional rolling recognition must leave idle time after slow inference.
 // Final utterances never pass through this admission policy.
+// Power saving spaces rolling drafts to about one per second. It changes only
+// the interval, not admission, so a caption that ends at a pause is still heard
+// about 0.2 s into it. A sentence end inside continuous speech is found at the
+// next draft instead: up to half a second later, sometimes joined to the next.
+export const POWER_SAVE_INTERVAL_MS=1000;
 export class PreviewBudget {
- constructor(){this.completedAt=null;this.durationMs=0;this.averageMs=0;this.resetSource();}
+ constructor({powerSave=false}={}){this.completedAt=null;this.durationMs=0;this.averageMs=0;this.powerSave=powerSave===true;this.resetSource();}
  resetSource(){this.source='';this.repeats=0;}
  observeSource(text,final=false){
   if(final){this.resetSource();return;}
@@ -35,6 +40,6 @@ export class PreviewBudget {
   if(pressure.previewsPaused)return Infinity;
   // No 2.5-second ceiling: a five-second decode needs more than five seconds
   // between optional previews. Acoustic final boundaries remain independent.
-  return Math.max(500,pressure.previewFloorMs||0,this.stableFloorMs(),this.averageMs/this.dutyCycle(pressure));
+  return Math.max(500,pressure.previewFloorMs||0,this.stableFloorMs(),this.averageMs/this.dutyCycle(pressure),this.powerSave?POWER_SAVE_INTERVAL_MS:0);
  }
 }

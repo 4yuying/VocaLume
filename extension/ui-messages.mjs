@@ -630,6 +630,8 @@ Object.assign(UI_EN, {
 Object.assign(UI_EN, {
   "自動翻譯直播留言": "Auto-translate live chat",
   "最後一組字幕停留時間": "Final caption hold time",
+  "省電模式": "Power saving",
+  "預覽約每秒更新；完整字幕可能稍晚，有時合併成一句": "Previews update about once a second; captions may finish a little later, sometimes merged into one sentence",
   "字幕預覽、文字大小與顏色 →": "Caption preview, size & colors →",
   "原文字幕": "Source caption",
   "翻譯字幕": "Translated caption",
