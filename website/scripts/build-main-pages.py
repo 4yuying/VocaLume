@@ -3,7 +3,7 @@
 from pathlib import Path
 
 dist = Path(__file__).resolve().parents[1] / 'dist'
-VERSION = '4.6.9'
+VERSION = '4.7.0'
 ASSET_VERSION = '20261123'
 SITE_ORIGIN = 'https://vocalume.vercel.app'
 RELEASE_URL = f'https://github.com/4yuying/VocaLume/releases/tag/{VERSION}'

@@ -2,7 +2,7 @@
 
 This file records user-facing changes. Public preview builds use `beta-vX.Y.Z` tags; stable builds use `vX.Y.Z` tags.
 
-## 4.7.0 - Unreleased
+## 4.7.0 - 2026-12-07
 
 - Use natural Japanese phrasing for 開台 and translate standalone elongated English praise such as “soooo good” without assuming it describes food.
 - Remove the obsolete quality selector from the extension popup. Drafts use PLaMo 3 automatically.
