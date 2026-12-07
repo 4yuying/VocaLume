@@ -118,3 +118,16 @@ export function subscribePerformanceState(listener: (state: PerformanceState) =>
   subscribers.add(listener)
   return () => { subscribers.delete(listener) }
 }
+
+/** True once each time the Mac moves into a worse state: first the paused
+ * (warning) level, then the critical one. Staying there does not repeat it. */
+export function pressureEscalation(): (state: ReturnType<typeof performanceState>) => boolean {
+  const level = (state: ReturnType<typeof performanceState>): number =>
+    state.previewsPaused ? 2 : state.speculativeTranslationPaused ? 1 : 0
+  let previous = level(performanceState())
+  return state => {
+    const current = level(state), escalated = current > previous
+    previous = current
+    return escalated
+  }
+}

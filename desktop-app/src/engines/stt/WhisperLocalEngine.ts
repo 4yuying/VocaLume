@@ -130,7 +130,6 @@ export class WhisperLocalEngine implements STTEngine {
       }
     } catch (err) {
       log.error('Transcription error:', err)
-      if (this.isolateVoiceReply) throw err
       return null
     } finally {
       release!()

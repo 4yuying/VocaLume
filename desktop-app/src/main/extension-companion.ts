@@ -1,4 +1,4 @@
-import { performanceState, subscribePerformanceState } from './performance-state'
+import { performanceState, pressureEscalation, subscribePerformanceState } from './performance-state'
 import { liveWork } from './live-work'
 import { isSpeechToneMode } from '../pipeline/SpeechTone'
 /** Private local adapter for the existing browser UI; uses the production pipeline. */
@@ -183,11 +183,9 @@ export async function startExtensionCompanion(
   // Free text models once when the Mac enters a paused state, not on every
   // update while it stays there: a model reloaded during a long memory warning
   // would otherwise be dropped again and cost every few requests a 6 s reload.
-  let keptTextPaused = performanceState().speculativeTranslationPaused
+  const keptTextEscalated = pressureEscalation()
   const unsubscribeKeptText = subscribePerformanceState(state => {
-    const entered = state.speculativeTranslationPaused && !keptTextPaused
-    keptTextPaused = state.speculativeTranslationPaused
-    if (entered) void releaseKeptText()
+    if (keptTextEscalated(state)) void releaseKeptText()
   })
   server.once('close', () => { serverClosed = true; unsubscribeKeptText(); void releaseKeptText() })
   function serve(socket: Socket): void {
@@ -209,12 +207,10 @@ export async function startExtensionCompanion(
     let textRequestEpoch = 0
     let translatorIdleTimer: ReturnType<typeof setTimeout> | undefined
     const send = (value: unknown): void => { if (!closed) socket.write(JSON.stringify(value) + '\n') }
-    let textPaused = performanceState().speculativeTranslationPaused
+    const textEscalated = pressureEscalation()
     const unsubscribePerformance = subscribePerformanceState(state => {
       if (ownsSession) send({ event: 'performance', result: state })
-      const entered = state.speculativeTranslationPaused && !textPaused
-      textPaused = state.speculativeTranslationPaused
-      if (entered && translator) scheduleTranslatorRelease(0)
+      if (textEscalated(state) && translator) scheduleTranslatorRelease(0)
     })
     type LocalMode = 'offline-hymt2' | 'offline-plamo3'
     const modeOf = (value: unknown): LocalMode => value === 'offline-hymt2' ? 'offline-hymt2' : 'offline-plamo3'
