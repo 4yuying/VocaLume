@@ -53,7 +53,7 @@
       "run_at": "document_idle"
     },
     {
-      "matches": ["https://vocalume.vercel.app/*"],
+      "matches": ["https://vocalume.vercel.app/*", "https://vocalume.4yuying.tech/*"],
       "js": ["website-language-content.js"],
       "run_at": "document_idle"
     },
@@ -130,6 +130,7 @@
       ],
       "exclude_matches": [
         "https://vocalume.vercel.app/*",
+        "https://vocalume.4yuying.tech/*",
         "https://www.youtube.com/*",
         "https://x.com/*",
         "https://www.x.com/*",
@@ -165,7 +166,8 @@
         "file:///*"
       ],
       "exclude_matches": [
-        "https://vocalume.vercel.app/*"
+        "https://vocalume.vercel.app/*",
+        "https://vocalume.4yuying.tech/*"
       ],
       "js": [
         "reader/text-tools.js",

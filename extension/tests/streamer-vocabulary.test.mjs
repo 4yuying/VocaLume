@@ -42,7 +42,7 @@ test('packaged content scripts load the same catalogue before scanning and both 
  for(const group of manifest.content_scripts){
   for(const script of group.js)assert.ok(fs.existsSync(new URL('../'+script,import.meta.url)));
   if(group.js.includes('website-language-content.js')){
-   assert.deepEqual(group.matches,['https://vocalume.vercel.app/*']);
+   assert.deepEqual(group.matches,['https://vocalume.vercel.app/*','https://vocalume.4yuying.tech/*']);
    assert.deepEqual(group.js,['website-language-content.js']);
   }else if(group.world==='MAIN'){
    assert.deepEqual(group.matches,['https://www.youtube.com/*']);

@@ -5,7 +5,7 @@ import {RecordingQueue} from './recording-queue.mjs';
 import {NativeClient} from './native-client.mjs';
 import {UI_LANGUAGE_KEY,UI_REGION_LOCALE_KEY,lookupRegionalUiLanguage,uiLanguagePreference} from './ui-language.mjs';
 import {createUiLanguageSync} from './ui-language-sync.mjs';
-import {WEBSITE_ORIGIN} from './website-language.mjs';
+import {WEBSITE_ORIGIN,WEBSITE_ORIGINS} from './website-language.mjs';
 import {installReaderTools} from './reader-background.mjs';
 let uiLanguageSync;
 let desktopClient;
@@ -902,7 +902,7 @@ function refreshUiRegion(){
 chrome.runtime.onMessage.addListener((m,s,send)=>{
  if(m.type==='ui-language-sync'||m.type==='ui-language-choose'){
   const popup=s.url===chrome.runtime.getURL('popup.html');
-  const website=s.frameId===0&&s.url?.startsWith(`${WEBSITE_ORIGIN}/`);
+  const website=s.frameId===0&&WEBSITE_ORIGINS.some(origin=>s.url?.startsWith(`${origin}/`));
   if(s.id!==chrome.runtime.id||(!popup&&!website))return;
   uiLanguageSync ??= createUiLanguageSync(chrome);
   if(m.type==='ui-language-sync'){uiLanguageSync.connect();send({ok:true});return;}
