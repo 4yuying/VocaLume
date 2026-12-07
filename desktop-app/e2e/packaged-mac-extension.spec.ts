@@ -29,14 +29,15 @@ test('Mac extension ZIP translates through the packaged app', async () => {
   context = await chromium.launchPersistentContext(profile, { channel: 'chromium', args })
   try {
     const popup = await context.newPage()
+    popup.on('console', message => console.log('popup', message.text()))
     await popup.goto('chrome-extension://' + id + '/popup.html')
     const result = await popup.evaluate(async () => {
       const runtime = Reflect.get(window, 'chrome').runtime
       const { NativeClient } = await import(runtime.getURL('native-client.mjs'))
       const client = new NativeClient(runtime)
       let last = ''
-      for (let attempt = 0; attempt < 20; attempt++) {
-        try { return await client.request('translate', { text: '明日は雨が降ります。', direction: 'ja-zh' }, 60_000) }
+      for (let attempt = 0; attempt < 6; attempt++) {
+        try { return await client.request('translate', { text: '明日は雨が降ります。', direction: 'ja-zh' }, 45_000) }
         catch (error) { last = String(error); console.log(last); await new Promise(done => setTimeout(done, 5000)) }
       }
       return { text: '', error: last }

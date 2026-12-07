@@ -56,7 +56,7 @@ jobs:
           for app in "$RUNNER_TEMP/dmg/VocaLume.app" "$RUNNER_TEMP/zip/VocaLume.app"; do
             codesign --verify --deep --strict "$app"
             test "$(defaults read "$app/Contents/Info" CFBundleShortVersionString)" = 4.7.0
-            node scripts/verify-mac-package.cjs "$app"
+            # verify-mac-package needs the build job's own out/, and ran there on this app.
             node scripts/verify-mac-companion.cjs "$app"
             if [ ${{ matrix.arch }} = arm64 ]; then bash scripts/verify-bundled-haas-mac.sh "$app"; fi
           done

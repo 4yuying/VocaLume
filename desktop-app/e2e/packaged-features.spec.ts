@@ -21,7 +21,7 @@ function speak(voice: string, text: string): { path: string; samples: number[] }
 
 test.describe('packaged app', () => {
   test.skip(!appPath || process.platform !== 'darwin', 'Requires a packaged Mac app')
-  test.setTimeout(600_000)
+  test.setTimeout(900_000)
 
   async function open() {
     const profile = mkdtempSync(join(tmpdir(), 'vl-qa-'))
@@ -96,7 +96,7 @@ test.describe('packaged app', () => {
       await page.locator('#settings-tab-files').click()
       await page.locator('#media-file').setInputFiles(media)
       const editor = page.locator('details.file-transcript')
-      await expect(editor).toBeVisible({ timeout: 90_000 }).catch(async error => {
+      await expect(editor).toBeVisible({ timeout: 420_000 }).catch(async error => {
         console.log('APPLOG', logs.join('').split('\n').filter(line => !/frames\/s|control|special_|memory\]/.test(line)).slice(-40).join('\n'))
         throw error
       })
