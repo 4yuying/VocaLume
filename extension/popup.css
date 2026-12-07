@@ -13,9 +13,10 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-/* Keep the preferred toolbar popup width, but fit narrower host viewports. */
-body { width: 400px; max-width: 100%; margin: 0; }
-main { display: flex; flex-direction: column; height: 580px; max-height: 100vh; min-height: 0; }
+/* Ask for a wide, tall popup. A 100vh cap let Opera GX open it at its short
+   initial height and keep it there, so the size is fixed instead. */
+body { width: 460px; max-width: 100%; margin: 0; }
+main { display: flex; flex-direction: column; height: 580px; min-height: 0; }
 .app-header, .task-tabs, footer { flex-shrink: 0; }
 .app-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 15px 18px 13px; }
 .app-header img { flex-shrink: 0; }
