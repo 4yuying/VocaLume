@@ -20,15 +20,15 @@
   <a href="#下载">下载</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#功能">功能</a> ·
-  <a href="https://vocalume.vercel.app/#demo">视频示范</a> ·
+  <a href="https://vocalume.4yuying.tech/#demo">视频示范</a> ·
   <a href="./user-guide.md">使用手册（繁体）</a> ·
   <a href="./README.md">文档</a><br>
   <a href="../README.md">English</a> · <a href="./README.zh-TW.md">繁體中文</a> · <a href="./README.ja.md">日本語</a> · <a href="./README.ko.md">한국어</a>
 </p>
 
-[![VocaLume 在日文 YouTube 直播上的画面：视频上显示日文与中文双语字幕，右侧聊天室每条留言下方都有中文翻译。点击前往 VocaLume 网站观看示范视频。](https://vocalume.vercel.app/assets/demo-poster.png)](https://vocalume.vercel.app/#demo)
+[![VocaLume 在日文 YouTube 直播上的画面：视频上显示日文与中文双语字幕，右侧聊天室每条留言下方都有中文翻译。点击前往 VocaLume 网站观看示范视频。](https://vocalume.4yuying.tech/assets/demo-poster.png)](https://vocalume.4yuying.tech/#demo)
 
-<p align="center"><sub>▶ 到 VocaLume 网站<a href="https://vocalume.vercel.app/#demo">观看示范视频</a>。<br>直播片段：<a href="https://www.youtube.com/watch?v=KISmMEKMBjk&t=1465s">鹿乃まほろ・原直播 ↗</a> · #まほろくりっぷ<br>实录字幕，界面、聊天室与观看人数为模拟。非官方，无合作或推荐关系。</sub></p>
+<p align="center"><sub>▶ 到 VocaLume 网站<a href="https://vocalume.4yuying.tech/#demo">观看示范视频</a>。<br>直播片段：<a href="https://www.youtube.com/watch?v=KISmMEKMBjk&t=1465s">鹿乃まほろ・原直播 ↗</a> · #まほろくりっぷ<br>实录字幕，界面、聊天室与观看人数为模拟。非官方，无合作或推荐关系。</sub></p>
 
 VocaLume 由桌面 App 与浏览器扩展组成。App 会听电脑播放的声音，实时显示双语字幕；扩展可以翻译支持网站上的帖子、标题和聊天室，也能把你写好的草稿翻成另一种语言，再由**你自己**决定是否发送。本机模式的语音识别与翻译都在你的电脑上运行，不需要账号，也不需要付费 API，而且绝不会替你自动发送消息。
 
@@ -74,8 +74,8 @@ VocaLume 由桌面 App 与浏览器扩展组成。App 会听电脑播放的声�
 
 <table>
   <tr>
-    <td width="50%"><a href="https://vocalume.vercel.app/#chat-demo"><img src="https://vocalume.vercel.app/assets/chat-poster.jpg" alt="模拟的 Discord 聊天：日文消息下方显示中文翻译，「中 → 日」按钮把用户的草稿翻成日文"></a></td>
-    <td width="50%"><a href="https://vocalume.vercel.app/#obs-demo"><img src="https://vocalume.vercel.app/assets/obs-poster.jpg" alt="模拟的 OBS 直播：主播的日语语音显示为日文与中文字幕，观众的英文、中文、韩文留言翻成日文给主播看"></a></td>
+    <td width="50%"><a href="https://vocalume.4yuying.tech/#demo"><img src="https://vocalume.4yuying.tech/assets/chat-poster.jpg" alt="模拟的 Discord 聊天：日文消息下方显示中文翻译，「中 → 日」按钮把用户的草稿翻成日文"></a></td>
+    <td width="50%"><a href="https://vocalume.4yuying.tech/#demo"><img src="https://vocalume.4yuying.tech/assets/obs-poster.jpg" alt="模拟的 OBS 直播：主播的日语语音显示为日文与中文字幕，观众的英文、中文、韩文留言翻成日文给主播看"></a></td>
   </tr>
   <tr>
     <td align="center"><sub><strong>用另一种语言回复</strong> · 聊天示范</sub></td>
