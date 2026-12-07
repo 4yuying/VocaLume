@@ -441,7 +441,18 @@ listen('#retryRecording', 'click', async () => {
   await refresh();
 });
 
+function renderPower(on) {
+  $('#extensionEnabled').checked = on;
+  $('#powerOffNote').hidden = on;
+  document.body?.classList?.toggle('vocalume-off', !on);
+}
+$('#extensionEnabled').addEventListener('change', event => {
+  renderPower(event.target.checked);
+  chrome.storage.local.set({extensionEnabled: event.target.checked});
+});
+
 async function initialize() {
+  renderPower((await chrome.storage.local.get('extensionEnabled')).extensionEnabled !== false);
   $('#extensionVersion').textContent = 'v' + chrome.runtime.getManifest().version;
   const saved = await chrome.storage.local.get(['languageSettings', 'subtitleSettings', 'captionStyleV34', 'speechMode', 'browserSpeechProfile', 'writingStyle', 'websiteTextOptInEnabled', 'streamerChatMode', 'popupPanel']);
   const languages = {...languageDefaults, ...saved.languageSettings};

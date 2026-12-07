@@ -19,6 +19,8 @@ export const UI_JA = {
   "Up to 200 terms per glossary.": "用語集 1 つにつき 200 語まで登録できます。",
   "Glossary saved.": "用語を保存しました。",
   "Captions reappear when the pointer leaves the box. Turn this setting off to drag or resize the box.": "ポインターが字幕枠から離れると、字幕が再表示されます。字幕枠を移動またはリサイズするには、この設定をオフにします。",
+  "Turn VocaLume on or off": "VocaLume \u306e\u30aa\u30f3\uff0f\u30aa\u30d5",
+  "VocaLume is off. Page translation, captions and shortcuts are paused on every site.": "VocaLume \u306f\u30aa\u30d5\u3067\u3059\u3002\u3059\u3079\u3066\u306e\u30b5\u30a4\u30c8\u3067\u30da\u30fc\u30b8\u7ffb\u8a33\u30fb\u5b57\u5e55\u30fb\u30b7\u30e7\u30fc\u30c8\u30ab\u30c3\u30c8\u3092\u505c\u6b62\u3057\u3066\u3044\u307e\u3059\u3002",
   "Interface language": "表示言語",
   "Automatic (IP region)": "自動（IP アドレスの地域）",
   "Follow system": "システム設定に従う",

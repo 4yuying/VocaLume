@@ -19,6 +19,8 @@ export const UI_KO = {
   "Up to 200 terms per glossary.": "용어집 하나에 최대 200개를 등록할 수 있습니다.",
   "Glossary saved.": "용어를 저장했습니다.",
   "Captions reappear when the pointer leaves the box. Turn this setting off to drag or resize the box.": "포인터가 자막 상자를 벗어나면 자막이 다시 표시됩니다. 자막 상자를 이동하거나 크기를 조정하려면 이 설정을 끄세요.",
+  "Turn VocaLume on or off": "VocaLume \ucf1c\uae30/\ub044\uae30",
+  "VocaLume is off. Page translation, captions and shortcuts are paused on every site.": "VocaLume\uc774 \uaebc\uc838 \uc788\uc2b5\ub2c8\ub2e4. \ubaa8\ub4e0 \uc0ac\uc774\ud2b8\uc5d0\uc11c \ud398\uc774\uc9c0 \ubc88\uc5ed, \uc790\ub9c9, \ub2e8\ucd95\ud0a4\uac00 \uc77c\uc2dc \uc911\uc9c0\ub418\uc5c8\uc2b5\ub2c8\ub2e4.",
   "Interface language": "인터페이스 언어",
   "Automatic (IP region)": "자동 (IP 주소 지역)",
   "Follow system": "시스템 설정 따르기",

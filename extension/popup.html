@@ -12,8 +12,10 @@
   <header class="app-header">
     <img src="icons/icon-128.png" width="32" height="32" alt="">
     <div class="app-title"><h1>VocaLume</h1><span id="extensionVersion" class="version"></span></div>
+    <label class="power-switch" title="開啟或關閉 VocaLume"><input id="extensionEnabled" type="checkbox" role="switch" checked aria-label="開啟或關閉 VocaLume"><span aria-hidden="true"></span></label>
     <label class="interface-language" for="uiLanguage" title="介面語言"><select id="uiLanguage" aria-label="介面語言"><option value="auto">自動（依 IP 地區）</option><option value="zh-TW" lang="zh-Hant">繁體中文</option><option value="zh-CN" lang="zh-Hans">简体中文</option><option value="en" lang="en">English</option><option value="ja" lang="ja">日本語</option><option value="ko" lang="ko">한국어</option></select></label>
   </header>
+  <p id="powerOffNote" class="power-off-note" hidden>VocaLume 已關閉。所有網站的頁面翻譯、字幕與快捷鍵都已暫停。</p>
   <nav class="task-tabs" role="tablist" aria-label="選擇翻譯功能">
     <button id="tab-text" type="button" role="tab" aria-controls="panel-text" aria-selected="true" data-panel="text">文字翻譯</button>
     <button id="tab-speech" type="button" role="tab" aria-controls="panel-speech" aria-selected="false" tabindex="-1" data-panel="speech">語音字幕</button>

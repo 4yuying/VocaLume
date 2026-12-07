@@ -22,12 +22,14 @@
       const all = saved.readerGlossary || {};
       settings.glossary = [...(all.global || []), ...(all[host] || [])];
     }
+    if ('extensionEnabled' in saved) extensionOn = saved.extensionEnabled !== false;
     if ('readerSelectionButton' in saved) settings.selectionButton = saved.readerSelectionButton !== false;
     if ('readerSubtitles' in saved) settings.subtitles = {enabled: false, mode: 'bilingual', ...(saved.readerSubtitles || {})};
     if ('readerAutoSites' in saved) settings.autoSites = saved.readerAutoSites || {};
     if ('readerPageMode' in saved) settings.pageMode = saved.readerPageMode === 'replace' ? 'replace' : 'bilingual';
   }
-  const SETTING_KEYS = ['languageSettings', 'readerGlossary', 'readerSelectionButton', 'readerSubtitles', 'readerAutoSites', 'readerPageMode'];
+  let extensionOn = true;
+  const SETTING_KEYS = ['extensionEnabled', 'languageSettings', 'readerGlossary', 'readerSelectionButton', 'readerSubtitles', 'readerAutoSites', 'readerPageMode'];
   const ready = chrome.storage.local.get(SETTING_KEYS).then(applySettings).catch(() => {});
 
   // ---------- translation client ----------
@@ -573,7 +575,7 @@
     if (event.button !== 0 || event.composedPath().includes(ui?.host)) return;
     setTimeout(() => {
       removeSelectionUi();
-      if (!settings.selectionButton) return;
+      if (!extensionOn || !settings.selectionButton) return;
       const text = selectedText();
       const rect = text && selectionRect();
       if (!rect || !T.directionFor(text, settings.target, pageLang())) return;
@@ -733,7 +735,7 @@
     subs.last = ''; subs.shown = '';
     subs.overlay?.remove(); subs.overlay = null;
     setOriginalHidden(null);
-    if (supportsReaderSubtitles && settings.subtitles.enabled) {
+    if (extensionOn && supportsReaderSubtitles && settings.subtitles.enabled) {
       tickSubtitles();
       subs.timer = setInterval(tickSubtitles, 250);
     }
@@ -927,6 +929,7 @@
 
   // ---------- commands from the popup, context menu and shortcuts ----------
   chrome.runtime.onMessage.addListener((payload, _sender, reply) => {
+    if (!extensionOn && payload?.type?.startsWith?.('reader-') && payload.type !== 'reader-state') { reply?.({ok: false, off: true}); return; }
     switch (payload?.type) {
       case 'reader-page': {
         const respond = () => { if (top) reply?.({ok: true, active: page.active, mode: page.mode}); };
@@ -957,13 +960,18 @@
     for (const name of SETTING_KEYS) if (changes[name]) values[name] = changes[name].newValue;
     const targetChanged = changes.languageSettings && changes.languageSettings.newValue?.readTarget !== changes.languageSettings.oldValue?.readTarget;
     applySettings(values);
+    if (changes.extensionEnabled) {
+      if (!extensionOn) { removeSelectionUi(); closeBubble(); if (page.active) stopPage(true); clearManga(); }
+      applySubtitleSettings();
+      if (extensionOn && settings.autoSites[host] && !page.active && (top || document.body?.innerText?.length > 200)) startPage();
+    }
     if (changes.readerGlossary) memo.clear();
     if (changes.readerSubtitles || targetChanged || changes.readerGlossary) applySubtitleSettings();
     if ((targetChanged || changes.readerGlossary) && page.active) { stopPage(); startPage(); }
   });
   ready.then(() => {
     applySubtitleSettings();
-    if (settings.autoSites[host] && (top || document.body?.innerText?.length > 200)) startPage();
+    if (extensionOn && settings.autoSites[host] && (top || document.body?.innerText?.length > 200)) startPage();
   });
   // Exposed for tests only.
   globalThis.__vocalumeReaderInternals = {collectBlocks, currentSubtitle, translate, settings, page};

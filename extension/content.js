@@ -3,7 +3,7 @@ if(window.__jtlV3)return;window.__jtlV3=true;
 let translated = new WeakMap();
 const lineOwners = new WeakMap();
 let streamerChatMode=false;
-let websiteTextOptInEnabled=false, textEpoch=0, contextInvalid=false,pageWork;
+let extensionOn=true,optedIn=false,websiteTextOptInEnabled=false, textEpoch=0, contextInvalid=false,pageWork;
 let languageSettings={readSource:'ja',readTarget:'zh',typeSource:'zh',typeTarget:'ja',speechSource:'ja',speechTarget:'zh',syncTextLanguages:true};
 const pageUi = globalThis.VocaLumePageLanguage;
 const domChanges = globalThis.VocaLumeDomChanges;
@@ -299,7 +299,8 @@ function applySubtitleSettings(settings) {
   if (settings) apply(settings); else chrome.storage.local.get("subtitleSettings", ({subtitleSettings}) => apply(subtitleSettings));
 }
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && changes.websiteTextOptInEnabled) setWebsiteText(changes.websiteTextOptInEnabled.newValue === true);
+  if (area === "local" && changes.websiteTextOptInEnabled) {optedIn=changes.websiteTextOptInEnabled.newValue === true;setWebsiteText(optedIn);}
+  if (area === "local" && changes.extensionEnabled) {extensionOn=changes.extensionEnabled.newValue !== false;setWebsiteText(optedIn);}
   if (area === "local" && changes.streamerChatMode) {
     streamerChatMode = changes.streamerChatMode.newValue === true;
     document.querySelectorAll('.jtl-translation').forEach(el => el.remove());
@@ -584,16 +585,18 @@ function installComposerButton(boxes) {
 }
 
 function setWebsiteText(enabled){
+ enabled=enabled&&extensionOn;
  websiteTextOptInEnabled=enabled;textEpoch++;translated=new WeakMap();
  pageWork?.sync();
  if(!enabled)document.querySelectorAll('.jtl-title,.jtl-translation,.jtl-comment-action,.jtl-composer-controls').forEach(el=>el.remove());
  else scan();
 }
-chrome.storage.local.get(['websiteTextOptInEnabled','languageSettings','streamerChatMode','captionsHidden']).then(s=>{
+chrome.storage.local.get(['websiteTextOptInEnabled','languageSettings','streamerChatMode','captionsHidden','extensionEnabled']).then(s=>{
+ extensionOn=s.extensionEnabled!==false;optedIn=s.websiteTextOptInEnabled===true;
  streamerChatMode=s.streamerChatMode === true;
  languageSettings={...languageSettings,...(s.languageSettings||{})};
  setWebsiteText(s.websiteTextOptInEnabled === true);
- if(window.top===window && s.captionsHidden===false)void pollSubtitles();
+ if(extensionOn&&window.top===window && s.captionsHidden===false)void pollSubtitles();
 });
 pageWork=domChanges.observe(scan, {active: () => websiteTextOptInEnabled && !contextInvalid && !document.hidden});
 document.addEventListener("focusin", event => {

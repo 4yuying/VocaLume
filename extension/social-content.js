@@ -816,8 +816,9 @@
     else scan();
   }
 
+  let extensionOn = true;
   function applyTextAccess() {
-    setEnabled(globalTextEnabled && currentSiteEnabled);
+    setEnabled(extensionOn && globalTextEnabled && currentSiteEnabled);
   }
 
   chrome.runtime.onMessage.addListener(payload => {
@@ -826,16 +827,18 @@
       renderSubtitles({running: payload.running??Boolean(payload.item), items: [payload.item]});
     }
   });
-  chrome.storage.local.get(['websiteTextOptInEnabled','languageSettings','genericSiteAccess','streamerChatMode','captionsHidden']).then(settings => {
+  chrome.storage.local.get(['websiteTextOptInEnabled','languageSettings','genericSiteAccess','streamerChatMode','captionsHidden','extensionEnabled']).then(settings => {
+    extensionOn = settings.extensionEnabled !== false;
     streamerChatMode = settings.streamerChatMode === true;
     languageSettings={...languageSettings,...(settings.languageSettings||{})};
     globalTextEnabled=settings.websiteTextOptInEnabled === true;
     currentSiteEnabled=dedicatedSite || settings.genericSiteAccess?.[host] === true;
     applyTextAccess();
-    if (settings.captionsHidden === false) void refreshSubtitles();
+    if (extensionOn && settings.captionsHidden === false) void refreshSubtitles();
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.websiteTextOptInEnabled) {globalTextEnabled=changes.websiteTextOptInEnabled.newValue === true;applyTextAccess();}
+    if (area === 'local' && changes.extensionEnabled) {extensionOn=changes.extensionEnabled.newValue !== false;applyTextAccess();}
     if (area === 'local' && changes.genericSiteAccess && !dedicatedSite) {currentSiteEnabled=changes.genericSiteAccess.newValue?.[host] === true;applyTextAccess();}
     if (area === 'local' && changes.streamerChatMode && site === 'twitch') {
       streamerChatMode = changes.streamerChatMode.newValue === true;

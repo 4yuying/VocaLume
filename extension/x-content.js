@@ -339,15 +339,18 @@
     }
     syncSpacePanel(scope);
   }
+  let extensionOn=true,optedIn=false;
   function setWebsiteText(enabled){
+    optedIn=enabled;enabled=enabled&&extensionOn;
     websiteTextOptInEnabled=enabled;textEpoch++;
     if(!enabled)document.querySelectorAll('.jtl-x-controls').forEach(el=>el.remove());
     scan();
   }
-  chrome.storage.local.get(['websiteTextOptInEnabled','languageSettings']).then(s=>{languageSettings={...languageSettings,...(s.languageSettings||{})};setWebsiteText(s.websiteTextOptInEnabled === true);});
+  chrome.storage.local.get(['websiteTextOptInEnabled','languageSettings','extensionEnabled']).then(s=>{extensionOn=s.extensionEnabled!==false;languageSettings={...languageSettings,...(s.languageSettings||{})};setWebsiteText(s.websiteTextOptInEnabled === true);});
   chrome.storage.onChanged.addListener((changes,area)=>{
     if(area==='local'&&changes.websiteTextOptInEnabled)setWebsiteText(changes.websiteTextOptInEnabled.newValue === true);
-    if(area==='local'&&changes.languageSettings){languageSettings={...languageSettings,...changes.languageSettings.newValue};document.querySelectorAll('.jtl-x-controls').forEach(el=>el.remove());setWebsiteText(websiteTextOptInEnabled);}
+    if(area==='local'&&changes.extensionEnabled){extensionOn=changes.extensionEnabled.newValue!==false;setWebsiteText(optedIn);}
+    if(area==='local'&&changes.languageSettings){languageSettings={...languageSettings,...changes.languageSettings.newValue};document.querySelectorAll('.jtl-x-controls').forEach(el=>el.remove());setWebsiteText(optedIn);}
   });
   chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes.subtitleSettings)captionBox?.controller.apply(changes.subtitleSettings.newValue);});
   chrome.runtime.onMessage.addListener(message => {

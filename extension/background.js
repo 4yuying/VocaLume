@@ -991,9 +991,18 @@ chrome.runtime.onMessage.addListener((m,s,send)=>{
   task=resetCapture(m.nativeRevision);
  } else if(m.type==='subtitle-control'){
   if(controlBusy||drainingSession){send({ok:false,error:'正在切換，請稍候'});return;}
-  controlBusy=true;controlAction=m.action==='stop'?'stop':'start';task=(m.action==='stop'?stopCapture():startCapture(m.tabId||s.tab?.id)).finally(()=>{controlBusy=false;controlAction='';});
+  controlBusy=true;controlAction=m.action==='stop'?'stop':'start';task=(m.action==='stop'?stopCapture():chrome.storage.local.get('extensionEnabled').then(v=>{if(v.extensionEnabled===false)throw new Error('VocaLume 已關閉');return startCapture(m.tabId||s.tab?.id);})).finally(()=>{controlBusy=false;controlAction='';});
  } else return;
  Promise.resolve(task).then(text=>send({ok:true,text}),e=>send({ok:false,error:e.message}));return true;
+});
+
+// The popup's master switch: off stops captions and shows OFF on the toolbar icon.
+function showPowerBadge(on){Promise.resolve(chrome.action?.setBadgeText?.({text:on?'':'OFF'})).catch(()=>{});if(!on)Promise.resolve(chrome.action?.setBadgeBackgroundColor?.({color:'#6b7280'})).catch(()=>{});}
+Promise.resolve(chrome.storage?.local?.get?.('extensionEnabled')).then(v=>showPowerBadge(v?.extensionEnabled!==false)).catch(()=>{});
+chrome.storage?.onChanged?.addListener((changes,area)=>{
+ if(area!=='local'||!changes.extensionEnabled)return;
+ const on=changes.extensionEnabled.newValue!==false;showPowerBadge(on);
+ if(!on&&(running||captureRole))void stopCapture();
 });
 
 // A restarted service worker no longer owns any previous capture.
