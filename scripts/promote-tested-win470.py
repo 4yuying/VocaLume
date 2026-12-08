@@ -38,20 +38,24 @@ def rename(asset, name):
 
 def main():
     manifest = json.loads((root / "metadata" / "release-manifest.json").read_text())
-    run_id = "47864733663"
-    tested_commit = "b11fbc8f0cedf8d91c4e544d2b616112f9b4113c"
+    run_id = "47965806192"
+    tested_commit = "e5aa482415ccbfb7aa84967041ed42ff87e97ffb"
     build = json.loads(run("api", f"{repo}/actions/runs/{run_id}"))
-    artifact = json.loads(run("api", f"{repo}/actions/artifacts/16078984585"))
+    artifacts = json.loads(run("api", f"{repo}/actions/runs/{run_id}/artifacts"))["artifacts"]
+    artifact, = [entry for entry in artifacts if entry["name"] == "VocaLume-4.7.0-Windows-SenseVoice-tested"]
+    pull = json.loads(run("api", f"{repo}/pulls/73"))
+    assert pull["merged"] and pull["head"]["sha"] == tested_commit
+    assert build["head_sha"] == tested_commit
     assert build["conclusion"] == "success" and build["head_sha"] == tested_commit
-    assert artifact["workflow_run"]["id"] == int(run_id)
-    assert artifact["workflow_run"]["head_sha"] == tested_commit and not artifact["expired"]
-    manifest["windowsSenseVoiceReplacement"] = {
+    assert artifact["id"] > 0
+    assert not artifact["expired"]
+    manifest["windowsCantoneseSourceReplacement"] = {
         "commit": tested_commit,
-        "mergedCommit": "a26152f494b5442957d0885b90a0d91edec5a207",
+        "mergedCommit": pull["merge_commit_sha"],
         "workflow": build["html_url"],
         "artifactId": artifact["id"],
         "signed": False,
-        "scope": "Bundled 7-Zip extractor and fresh-install SenseVoice Cantonese caption test",
+        "scope": "Traditional Cantonese source captions and fresh-install SenseVoice test",
         "replaces": [windows_name]
     }
     (release / "release-manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")

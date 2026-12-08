@@ -1,7 +1,7 @@
-name: Release the tested Windows 4.7.0 SenseVoice installer
+name: Release the tested Windows 4.7.0 Traditional Cantonese installer
 on:
   push:
-    branches: [qa/publish-windows-sensevoice-470]
+    branches: [qa/publish-traditional-cantonese-470]
 permissions:
   contents: write
   actions: read
@@ -18,7 +18,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download and verify the exact tested artifact
         run: |
-          gh run download 47864733663 -n VocaLume-4.7.0-Windows-SenseVoice-tested -D stage/tested
+          gh run watch 47965806192 --exit-status --interval 15
+          gh run download 47965806192 -n VocaLume-4.7.0-Windows-SenseVoice-tested -D stage/tested
           mapfile -t installers < <(find stage/tested -type f -name '*.exe')
           test "${#installers[@]}" -eq 1
           tested="${installers[0]}"
