@@ -1,0 +1,31 @@
+name: Release tested 4.7.0 Mac and Linux Cantonese installers
+on:
+  push:
+    branches: [qa/publish-cantonese-470-mac-linux]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: replace-release-4.7.0
+  cancel-in-progress: false
+jobs:
+  replace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TESTED_RUN: '47969694196'
+      TESTED_SHA: '6555c3d95ef4b801d8007cca0de2d6ec10a03c85'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the packages from the completed verification run
+        run: |
+          gh run view "$TESTED_RUN" --json conclusion,headSha --jq '.conclusion + " " + .headSha' | grep -Fx "success $TESTED_SHA"
+          gh run download "$TESTED_RUN" -n desktop-macOS-Apple-Silicon -n desktop-macOS-Intel -n desktop-Linux -D stage/tested
+          mkdir -p stage/metadata stage/release
+          gh release download 4.7.0 -p SHA256SUMS.txt -p release-manifest.json -D stage/metadata
+          mv stage/tested/desktop-macOS-Apple-Silicon/*.dmg stage/tested/desktop-macOS-Apple-Silicon/*-mac.zip stage/release/
+          mv stage/tested/desktop-macOS-Intel/*.dmg stage/tested/desktop-macOS-Intel/*-mac.zip stage/release/
+          mv stage/tested/desktop-Linux/*.AppImage stage/release/
+      - name: Verify and replace release assets
+        run: python3 scripts/promote-tested-yue-470-others.py stage
