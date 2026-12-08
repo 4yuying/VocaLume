@@ -54,3 +54,17 @@ export function normalizeHongKongChinese(value) {
   hongKongConverter ??= Converter({ from: 'cn', to: 'hk' });
   return hongKongConverter(value);
 }
+
+let cantoneseTranscriptConverter;
+export function normalizeCantoneseTranscript(text) {
+  if (!/\p{Script=Han}/u.test(text)) return text;
+  if (!cantoneseTranscriptConverter) {
+    const { normalizationChain, conversionChain: [simplified, hongKong] } = Locale.configs.s2hk;
+    // 吓 is also a Cantonese particle, as in 試吓. Preserve it while
+    // letting longer dictionary entries convert words where it means 嚇.
+    const speechDictionaries = simplified.map(dict => dict.replace(/(^|\|)吓 嚇(?=\||$)/gu, '$1吓 吓'));
+    cantoneseTranscriptConverter = ConverterFactory(...normalizationChain,
+      ['恐吓 恐嚇|吓一跳 嚇一跳', ...speechDictionaries], hongKong);
+  }
+  return cantoneseTranscriptConverter(text);
+}

@@ -15,6 +15,7 @@ import { createLogger } from '../../main/logger'
 import type { WhisperWorkerClient } from './whisper-worker-client'
 import { SpeechLanguageStabilizer } from './SpeechLanguageStabilizer'
 import { joinSpelledInitials } from './cantonese-initials'
+import { normalizeCantoneseTranscript } from '../../../../extension/taiwan-chinese.mjs'
 import { isImplausibleTranscript } from './transcript-guard'
 
 const log = createLogger('sensevoice-sherpa')
@@ -318,7 +319,7 @@ export class SenseVoiceSherpaEngine implements STTEngine {
       if (generation !== this.generation) return null
 
       const rawText = (result.text ?? '').trim()
-      const text = requestedLanguage === 'yue' ? joinSpelledInitials(rawText) : rawText
+      const text = requestedLanguage === 'yue' ? normalizeCantoneseTranscript(joinSpelledInitials(rawText)) : rawText
       if (!text || isImplausibleTranscript(text, audioChunk.length / sampleRate)) return null
 
       // SenseVoice returns lang field (e.g., 'en', 'ja', 'zh', 'ko')

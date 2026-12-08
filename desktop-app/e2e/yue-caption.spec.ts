@@ -62,17 +62,18 @@ test('select Cantonese and display mixed Cantonese and English in the caption wi
       expect(existsSync(resolve(model, 'tokens.txt'))).toBe(true)
       console.log('Verified first-run download and extraction from the installed Windows app')
     }
-    expect(result).toBeTruthy()
+    expect(result?.sourceText).toMatch(/今個\s*video/i)
+    expect(result?.sourceText).not.toContain('今个')
     if (packaged) console.log('Cantonese caption:', result?.sourceText)
-    await expect(overlay.getByText(/今個\s*video|今个\s*video/i).first()).toBeVisible()
-    await expect.poll(() => readFileSync(obs.path, 'utf8')).toMatch(/今個\s*video|今个\s*video/i)
+    await expect(overlay.getByText(/今個\s*video/i).first()).toBeVisible()
+    await expect.poll(() => readFileSync(obs.path, 'utf8')).toMatch(/今個\s*video/i)
     await app.evaluate(async ({ BrowserWindow }, url) => {
       const browser = new BrowserWindow({ show: false })
       await browser.loadURL(url)
     }, obs.browserUrl)
     await expect.poll(() => app.windows().some(page => page.url() === obs.browserUrl)).toBe(true)
     const browser = app.windows().find(page => page.url() === obs.browserUrl)!
-    await expect(browser.locator('#caption')).toHaveText(/今個\s*video|今个\s*video/i)
+    await expect(browser.locator('#caption')).toHaveText(/今個\s*video/i)
     console.log('OBS UTF-8 file and live Browser Source page passed')
     console.log('Verified spoken-language selection and mixed Cantonese/English caption in the real overlay')
   } finally {
