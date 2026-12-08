@@ -23,8 +23,21 @@ test('select Cantonese and display mixed Cantonese and English in the caption wi
     if (packaged) {
       expect(await app.evaluate(({ app }) => app.getVersion())).toBe('4.7.0')
       expect(existsSync(resolve(profile, 'models', 'sherpa-onnx'))).toBe(false)
-      const bundled7Zip = await app.evaluate(() => process.resourcesPath + '/7zip/7za.exe')
-      expect(existsSync(bundled7Zip)).toBe(true)
+      if (process.platform === 'win32') {
+        const bundled7Zip = await app.evaluate(() => process.resourcesPath + '/7zip/7za.exe')
+        expect(existsSync(bundled7Zip)).toBe(true)
+      }
+      if (process.platform === 'linux') {
+        const fuse = await app.evaluate(({ app }) => {
+          const mountInfo = process.getBuiltinModule('node:fs')!.readFileSync('/proc/self/mountinfo', 'utf8')
+          return mountInfo.split('\n').some(line => {
+            const [fields, fs] = line.split(' - ')
+            const point = fields.split(' ')[4]
+            return point && app.getAppPath().startsWith(point + '/') && fs?.startsWith('fuse')
+          })
+        })
+        expect(fuse, 'AppImage must run from its FUSE mount').toBe(true)
+      }
     }
     await expect.poll(() => app.windows().some(page => page.url().includes('#/subtitle'))).toBe(true)
     const overlay = app.windows().find(page => page.url().includes('#/subtitle'))!
@@ -60,7 +73,7 @@ test('select Cantonese and display mixed Cantonese and English in the caption wi
       const model = resolve(profile, 'models', 'sherpa-onnx', 'sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17')
       expect(existsSync(resolve(model, 'model.int8.onnx'))).toBe(true)
       expect(existsSync(resolve(model, 'tokens.txt'))).toBe(true)
-      console.log('Verified first-run download and extraction from the installed Windows app')
+      console.log('Verified first-run download and extraction from the packaged app')
     }
     expect(result?.sourceText).toMatch(/今個\s*video/i)
     expect(result?.sourceText).not.toContain('今个')
