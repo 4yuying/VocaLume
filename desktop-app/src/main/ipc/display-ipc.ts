@@ -20,7 +20,7 @@ interface Interaction {
   ignore?: boolean
   shape?: string
   prioritizeSubtitle?: boolean
-  drag?: { x: number; y: number; bounds: Electron.Rectangle }
+  drag?: { x: number; y: number; bounds: Electron.Rectangle; latest?: Electron.Rectangle }
   resize?: { side: ResizeSide; x: number; y: number; bounds: Electron.Rectangle }
 }
 
@@ -109,10 +109,10 @@ export function setSubtitleInteractionMode(ctx: AppContext, mode: SubtitleIntera
   const next = enabled ? mode : interaction.mode === mode ? 'view' : interaction.mode
   if (next !== interaction.mode && interaction.drag) {
     const resized = !!interaction.resize
-    const from = interaction.drag.bounds
+    const { bounds: from, latest } = interaction.drag
     interaction.drag = undefined
     interaction.resize = undefined
-    rememberSubtitlePosition(ctx, window, resized, from)
+    if (latest) rememberSubtitlePosition(ctx, window, resized, from, latest)
   }
   interaction.mode = next
   interaction.hovered = false
@@ -131,10 +131,10 @@ export function toggleSubtitleEditMode(ctx: AppContext): boolean {
 }
 
 function rememberSubtitlePosition(
-  ctx: AppContext, window: BrowserWindow, resized = false, from?: Electron.Rectangle, placed?: { x: number; y: number }
+  ctx: AppContext, window: BrowserWindow, resized = false, from?: Electron.Rectangle, placed?: Partial<Electron.Rectangle>
 ): void {
-  // Right after setPosition, macOS can still report the old position from getBounds(); trust the
-  // position we just set, or the drop would be saved and restored at the drag's starting point.
+  // macOS may report stale bounds immediately after a move or resize. Save
+  // the requested geometry so closing the gesture cannot restore the old bounds.
   const current = { ...window.getBounds(), ...placed }
   const display = screen.getDisplayMatching(current)
   const record = isRecordCaptionLayout()
@@ -263,6 +263,7 @@ export function registerDisplayIpc(ctx: AppContext): void {
     if (!drag || (phase !== 'move' && phase !== 'end')) return
     const nextX = toScreenPixel(drag.bounds.x + x - drag.x)
     const nextY = toScreenPixel(drag.bounds.y + y - drag.y)
+    drag.latest = { ...drag.bounds, x: nextX, y: nextY }
     const [currentX, currentY] = window.getPosition()
     if (nextX !== currentX || nextY !== currentY) window.setPosition(nextX, nextY)
     if (phase === 'end') {
@@ -286,10 +287,11 @@ export function registerDisplayIpc(ctx: AppContext): void {
       }
       return
     }
-    const resize = interaction.resize
-    if (!resize || (phase !== 'move' && phase !== 'end')) return
+    const { drag, resize } = interaction
+    if (!drag || !resize || (phase !== 'move' && phase !== 'end')) return
     const display = screen.getDisplayMatching(resize.bounds)
     const next = resizeSubtitleBounds(resize.bounds, resize.side, x - resize.x, y - resize.y, display.workArea ?? display.bounds)
+    drag.latest = next
     const current = window.getBounds()
     if (next.x !== current.x || next.y !== current.y || next.width !== current.width || next.height !== current.height) {
       window.setBounds(next)
@@ -297,7 +299,7 @@ export function registerDisplayIpc(ctx: AppContext): void {
     if (phase === 'end') {
       interaction.resize = undefined
       interaction.drag = undefined
-      rememberSubtitlePosition(ctx, window, true)
+      rememberSubtitlePosition(ctx, window, true, resize.bounds, next)
       updateSubtitleInput(ctx, window, interaction)
     }
   })

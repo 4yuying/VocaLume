@@ -143,6 +143,16 @@ jobs:
         if: matrix.artifact == 'macOS-Apple-Silicon'
         run: bash scripts/stage-haas-mac.sh
       - run: npm run build
+      - name: Test desktop subtitle placement
+        if: runner.os != 'Linux'
+        run: npx playwright test desktop-caption-drag
+      - name: Test Linux subtitle placement and OBS viewport
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          npx playwright install --with-deps chromium
+          xvfb-run -a npx playwright test desktop-caption-drag obs-caption-layout
       - name: Install Linux packaging tools
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y patchelf

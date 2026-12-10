@@ -71,6 +71,12 @@ import { startOnboardingDownload, isTier1Ready, isTier2Ready } from './onboardin
 import type { STTEngine, TranslatorEngine, E2ETranslationEngine, TranslationResult } from '../engines/types'
 import type { WhisperVariant } from '../engines/model-downloader'
 
+// Caption placement needs global coordinates, available through XWayland.
+if (process.platform === 'linux' && process.env.WAYLAND_DISPLAY && process.env.DISPLAY &&
+    !app.commandLine.hasSwitch('ozone-platform')) {
+  app.commandLine.appendSwitch('ozone-platform', 'x11')
+}
+
 // Keep existing settings/models while using the public name in native menus.
 const legacyUserData = app.getPath('userData')
 app.setName('VocaLume')

@@ -118,6 +118,7 @@ export const UI_DESKTOP_JA = {
   "Correct translation": "訳文を修正",
   "Correct uncertain recognition (experimental; uses extra processing)": "不確かな認識結果を補正（試験機能、追加処理あり）",
   "Correction setting saved. Restart captions to apply.": "補正設定を保存しました。字幕を再開すると適用されます。",
+  "In OBS, unlock and select the caption source, then drag it or use its red resize handles in the preview.": "OBS で字幕ソースのロックを解除して選択し、プレビュー内でドラッグして移動するか、赤いハンドルでサイズを変更します。",
   "Could not configure OBS caption output.": "OBS の字幕出力を設定できませんでした。",
   "Could not export the transcript.": "文字起こしをエクスポートできませんでした。",
   "Review uncertain file segments": "不確かなファイル区間を再確認する",

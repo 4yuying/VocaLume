@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-test('a pointer drag moves the actual desktop caption window', async () => {
+test('the desktop caption window keeps its new position and size', async () => {
   const profile = mkdtempSync(join(tmpdir(), 'vocalume-caption-drag-'))
   const app = await electron.launch({
     args: [resolve('e2e/isolated-bootstrap.cjs')],
@@ -17,17 +17,43 @@ test('a pointer drag moves the actual desktop caption window', async () => {
     const window = await app.browserWindow(overlay)
     await overlay.evaluate(() => window.api.toggleSubtitleDragMode(true))
     await expect(overlay.getByText('拖曳以調整位置').or(overlay.getByText('Drag to reposition'))).toBeAttached()
-    await window.evaluate(win => { win.setBounds({ x: 100, y: 180, width: 600, height: 200 }); win.showInactive() })
-    const before = await window.evaluate(win => win.getPosition())
-    await overlay.mouse.move(85, 25)
+    const start = await app.evaluate(({ screen }) => {
+      const { x, y } = screen.getPrimaryDisplay().workArea
+      return { x: x + 100, y: y + 140, width: 460, height: 180 }
+    })
+    await window.evaluate((win, bounds) => win.setBounds(bounds), start)
+    const rendererBounds = () => overlay.evaluate(() => ({ x: screenX, y: screenY, width: innerWidth, height: innerHeight }))
+    // CDP turns local mouse coordinates into screen coordinates in the renderer.
+    await expect.poll(rendererBounds).toEqual(start)
+    // The north-west grip moves the window origin while changing both dimensions.
+    const grip = overlay.locator('[data-resize="nw"]')
+    await grip.hover()
+    const corner = (await grip.boundingBox())!
+    const x = corner.x + corner.width / 2
+    const y = corner.y + corner.height / 2
     await overlay.mouse.down()
-    await overlay.mouse.move(130, 40)
-    await expect.poll(() => window.evaluate(win => win.getPosition())).toEqual([before[0] + 45, before[1] + 15])
-    // CDP mouse input uses window-local coordinates. Keep the release at the
-    // same screen point after the real BrowserWindow has moved.
-    const cdp = await overlay.context().newCDPSession(overlay)
-    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', button: 'left', x: 85, y: 25, clickCount: 1 })
-    await expect.poll(() => window.evaluate(win => win.getPosition())).toEqual([before[0] + 45, before[1] + 15])
+    await overlay.mouse.move(x + 35, y + 25)
+    const resized = { x: start.x + 35, y: start.y + 25, width: start.width - 35, height: start.height - 25 }
+    await expect.poll(() => window.evaluate(win => win.getBounds())).toEqual(resized)
+    await overlay.mouse.up()
+    await expect.poll(rendererBounds).toEqual(resized)
+
+    await overlay.mouse.move(85, 65)
+    await overlay.mouse.down()
+    await overlay.mouse.move(130, 80)
+    const moved = { ...resized, x: resized.x + 45, y: resized.y + 15 }
+    await expect.poll(() => window.evaluate(win => win.getBounds())).toEqual(moved)
+    await overlay.mouse.up()
+    await overlay.getByRole('button').click()
+    await expect.poll(() => overlay.evaluate(() => window.api.getSubtitleInteractionMode())).toBe('view')
+
+    await expect.poll(() => window.evaluate(win => win.getBounds())).toEqual(moved)
+
+    // Reapply the saved display placement after moving the native window away.
+    const display = await app.evaluate(({ screen }) => screen.getPrimaryDisplay().id)
+    await window.evaluate((win, bounds) => win.setBounds(bounds), start)
+    await overlay.evaluate(id => window.api.moveSubtitleToDisplay(id), display)
+    await expect.poll(() => window.evaluate(win => win.getBounds())).toEqual(moved)
   } finally {
     await app.close()
     rmSync(profile, { force: true, recursive: true })

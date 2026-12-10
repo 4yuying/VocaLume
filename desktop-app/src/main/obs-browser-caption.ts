@@ -7,7 +7,24 @@ const streamTimeoutMs = 5000
 const clients = new Set<ServerResponse>()
 let latest = ''
 let started: Promise<string> | undefined
-const page = '<!doctype html><meta charset="utf-8"><style>body{margin:0;background:transparent;display:flex;align-items:flex-end;justify-content:center;height:100vh}#caption{min-width:0;overflow-wrap:anywhere;white-space:pre-wrap;text-align:center;color:white;font:600 36px sans-serif;text-shadow:0 2px 4px black;padding:0 1em 1em}</style><div id="caption"></div><script src="/caption.js"></script>'
+const page = `<!doctype html>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; overflow: hidden; background: transparent }
+  #caption {
+    position: absolute;
+    inset: auto 0 0;
+    padding: 0 min(4vw, 1em) min(3vh, .6em);
+    color: white;
+    font: 600 clamp(12px, min(5vw, 16vh), 36px)/1.2 sans-serif;
+    text-align: center;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    text-shadow: 0 2px 4px black;
+  }
+</style>
+<div id="caption"></div>
+<script src="/caption.js"></script>`
 const script = `
 const output = document.getElementById('caption')
 let receivedAt = 0
