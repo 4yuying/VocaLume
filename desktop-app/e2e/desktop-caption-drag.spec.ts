@@ -7,7 +7,10 @@ import { join, resolve } from 'node:path'
 test('the desktop caption window keeps its new position and size', async () => {
   const profile = mkdtempSync(join(tmpdir(), 'vocalume-caption-drag-'))
   const app = await electron.launch({
-    args: [resolve('e2e/isolated-bootstrap.cjs')],
+    args: [
+      resolve('e2e/isolated-bootstrap.cjs'),
+      ...(process.platform === 'linux' ? ['--no-sandbox', '--disable-dev-shm-usage'] : [])
+    ],
     env: { ...process.env, JTL_UI_PROFILE: profile, ELECTRON_DISABLE_GPU: '1', SKIP_ONBOARDING: '1' }
   })
   try {
@@ -15,8 +18,9 @@ test('the desktop caption window keeps its new position and size', async () => {
     await expect.poll(() => Boolean(overlayPage())).toBe(true)
     const overlay = overlayPage()!
     const window = await app.browserWindow(overlay)
+    await expect(overlay.locator('[data-caption-box]')).toBeAttached({ timeout: 15_000 })
     await overlay.evaluate(() => window.api.toggleSubtitleDragMode(true))
-    await expect(overlay.getByText('拖曳以調整位置').or(overlay.getByText('Drag to reposition'))).toBeAttached()
+    await expect(overlay.locator('[data-resize="nw"]')).toBeAttached()
     const start = await app.evaluate(({ screen }) => {
       const { x, y } = screen.getPrimaryDisplay().workArea
       return { x: x + 100, y: y + 140, width: 460, height: 180 }

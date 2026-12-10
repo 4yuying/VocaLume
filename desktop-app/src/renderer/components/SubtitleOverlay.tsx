@@ -480,11 +480,14 @@ function SubtitleOverlay(): React.JSX.Element {
       }))
     })
 
+    let useInitialMode = true
     const unsubDrag = window.api.onDragModeChanged?.((enabled: boolean) => {
+      useInitialMode = false
       setIsDragMode(enabled)
     })
 
     const unsubEdit = window.api.onEditModeChanged?.((enabled: boolean) => {
+      useInitialMode = false
       setIsEditMode(enabled)
       if (!enabled) {
         setIsEditing(false)
@@ -494,13 +497,12 @@ function SubtitleOverlay(): React.JSX.Element {
     const unsubHover = windows
       ? window.api.onSubtitleHoverHidden?.(setHoverHidden)
       : window.api.onSubtitlePointerNear?.(setHoverHidden)
-    let active = true
     void window.api.getSubtitleInteractionMode?.().then(mode => {
-      if (active) { setIsDragMode(mode === 'drag'); setIsEditMode(mode === 'edit') }
+      if (useInitialMode) { setIsDragMode(mode === 'drag'); setIsEditMode(mode === 'edit') }
     })
 
     return () => {
-      active = false
+      useInitialMode = false
       unsubscribe?.()
       unsubDrag?.()
       unsubEdit?.()
