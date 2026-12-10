@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -5,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+from time import sleep
 
 repo = "4yuying/VocaLume"
 tag = "4.7.0"
@@ -79,14 +81,22 @@ def prepare():
     for name in sorted(before):
         if not re.fullmatch(r"sha256:[a-f0-9]{64}", before[name]["digest"] or ""):
             raise RuntimeError(f"Missing release checksum for {name}")
-    for name in replacement_names:
-        gh("release", "download", tag, "-R", repo, "--pattern", name, "-D", str(original_dir))
+    def backup(name):
+        for attempt in range(3):
+            try:
+                gh("release", "download", tag, "-R", repo, "--pattern", name, "-D", str(original_dir), "--clobber")
+                break
+            except subprocess.CalledProcessError:
+                if attempt == 2:
+                    raise
+                sleep(15 * (attempt + 1))
         if before[name]["digest"] != digest(original_dir / name):
             raise RuntimeError(f"The previous asset changed during the backup: {name}")
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(backup, replacement_names))
     (root / "original-assets.json").write_text(json.dumps(before))
     downloads = root / "artifacts"
-    for name in sorted(required_artifacts):
-        gh("run", "download", run_id, "-R", repo, "-n", name, "-D", str(downloads / name))
     for file in downloads.glob("*/*"):
         name = file.name.replace(" ", ".")
         if name in desktop_names:

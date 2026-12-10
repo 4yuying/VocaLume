@@ -20,6 +20,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Wait for the exact-commit candidate
         run: timeout 30m gh run watch "$TESTED_RUN" --repo "$GITHUB_REPOSITORY" --interval 30 --exit-status
+      - name: Retrieve verified desktop candidates
+        uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          run-id: ${{ env.TESTED_RUN }}
+          github-token: ${{ github.token }}
+          path: subtitle-release/artifacts
       - name: Verify tested installers and back up current 4.7.0 assets
         run: python3 scripts/promote-subtitle-hotfix.py prepare
       - uses: actions/upload-artifact@v4
