@@ -1,0 +1,33 @@
+name: Publish verified VocaLume 4.7.0 subtitle and OBS fix
+on:
+  push:
+    branches: [qa/publish-470-subtitle-hotfix]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: replace-release-4.7.0
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TESTED_RUN: '48581304439'
+      TESTED_SHA: '6552031c1906b8a767d9f64a9eab195ecb641a65'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for the exact-commit candidate
+        run: timeout 30m gh run watch "$TESTED_RUN" --repo "$GITHUB_REPOSITORY" --interval 30 --exit-status
+      - name: Verify tested installers and back up current 4.7.0 assets
+        run: python3 scripts/promote-subtitle-hotfix.py prepare
+      - uses: actions/upload-artifact@v4
+        with:
+          name: previous-4.7.0-assets
+          path: subtitle-release/original/
+          compression-level: 0
+          retention-days: 30
+          if-no-files-found: error
+      - name: Publish and verify the installers, OBS scene and checksums
+        run: python3 scripts/promote-subtitle-hotfix.py promote
