@@ -18,6 +18,8 @@ jobs:
       TESTED_SHA: '6552031c1906b8a767d9f64a9eab195ecb641a65'
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch the source of the verified OBS scene
+        run: git fetch --no-tags --depth=1 origin "$TESTED_SHA"
       - name: Wait for the exact-commit candidate
         run: timeout 30m gh run watch "$TESTED_RUN" --repo "$GITHUB_REPOSITORY" --interval 30 --exit-status
       - name: Retrieve verified desktop candidates
