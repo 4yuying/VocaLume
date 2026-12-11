@@ -7,6 +7,63 @@
 .jtl-comment-action:disabled { opacity: .65; cursor: wait; }
 #jtl-subtitles {display:none;}
 #jtl-subtitles.jtl-visible{display:block;}
+#jtl-subtitles{bottom:var(--vocalume-bottom,6%);}
+#jtl-subtitles.jtl-user-hidden{display:none!important;}
+/* Inside the YouTube player: styled like YouTube's own captions. A compact box
+   centred on the video picture (content.js measures it, so live chat in
+   fullscreen does not shift it), a dark pill per text line, and only the latest
+   line pair. It sits above the video and YouTube's captions, below
+   .ytp-chrome-bottom (z-index 59) and the VocaLume panel, and never takes
+   clicks: hover and clicks reach the video. */
+#movie_player{--vocalume-controls-clearance:64px;}
+#movie_player.ytp-big-mode{--vocalume-controls-clearance:88px;}
+#movie_player>#jtl-subtitles.jtl-in-player.jtl-caption-window{
+  position:absolute!important;z-index:45!important;
+  left:var(--vocalume-video-center,50%)!important;right:auto!important;top:auto!important;
+  bottom:var(--vocalume-bottom,6%)!important;transform:translateX(-50%)!important;
+  width:fit-content!important;max-width:calc(var(--vocalume-video-width,100%) * .82)!important;
+  height:auto!important;min-height:0!important;max-height:45%!important;
+  padding:0!important;border:0!important;background:transparent!important;
+  text-align:center!important;cursor:default!important;pointer-events:none!important;
+  font-family:"YouTube Noto",Roboto,Arial,"Noto Sans TC","Noto Sans JP","Noto Sans KR",sans-serif!important;
+  transition:bottom .1s cubic-bezier(.4,0,1,1);
+}
+/* Lift above the control bar while it shows; drop back down on autohide. */
+#movie_player:not(.ytp-autohide)>#jtl-subtitles.jtl-in-player.jtl-caption-window{
+  bottom:max(var(--vocalume-bottom,6%),var(--vocalume-controls-clearance,64px))!important;
+}
+#movie_player>#jtl-subtitles.jtl-in-player .jtl-lines{
+  height:auto!important;max-height:none!important;overflow:hidden!important;scrollbar-width:none!important;
+  padding:0!important;align-items:center;justify-content:flex-end;line-height:1.5;
+}
+#movie_player>#jtl-subtitles.jtl-in-player .jtl-lines::-webkit-scrollbar{display:none;}
+#movie_player>#jtl-subtitles.jtl-in-player .jtl-resize{display:none!important;}
+#movie_player>#jtl-subtitles.jtl-in-player,
+#movie_player>#jtl-subtitles.jtl-in-player *{pointer-events:none!important;}
+/* Two sentences, one after another (JtlCaptionBuffer): the previous one on
+   top in a softer style, the newest underneath. Never a third. */
+#movie_player>#jtl-subtitles.jtl-in-player .jtl-pair{display:none;max-width:100%;}
+#movie_player>#jtl-subtitles.jtl-in-player .jtl-pair:nth-last-child(-n+2){display:block;}
+#movie_player>#jtl-subtitles.jtl-in-player .jtl-pair:nth-last-child(2){opacity:.78;font-size:.9em;}
+/* A line still being translated: its source with a quiet marker, no status text. */
+#movie_player>#jtl-subtitles.jtl-in-player .jtl-pair.jtl-awaiting .jtl-spoken>span::after{content:" …";opacity:.65;}
+#movie_player>#jtl-subtitles.jtl-in-player.jtl-translation-only .jtl-pair.jtl-awaiting{display:none;}
+#movie_player>#jtl-subtitles.jtl-in-player .jtl-pair+.jtl-pair{margin-top:.25em;}
+#movie_player>#jtl-subtitles.jtl-in-player :is(.jtl-spoken,.jtl-chinese,.jtl-caption-status){text-align:center!important;}
+/* Balanced wrapping: no lone trailing character (like ね) on a narrow second pill. */
+#movie_player>#jtl-subtitles.jtl-in-player :is(.jtl-spoken,.jtl-chinese){text-wrap:balance;line-break:strict;}
+#movie_player>#jtl-subtitles.jtl-in-player .jtl-spoken{font-size:.82em!important;}
+/* One dark pill per wrapped line, like .ytp-caption-segment. */
+/* !important: the popup's and panel's background colour and opacity (0% is
+   transparent) must win over any page style on these spans. */
+#movie_player>#jtl-subtitles.jtl-in-player :is(.jtl-spoken,.jtl-chinese)>span{
+  background:var(--jtl-bg,rgba(8,8,8,.75))!important;padding:.04em .32em;border-radius:2px;
+  -webkit-box-decoration-break:clone;box-decoration-break:clone;
+}
+#movie_player>#jtl-subtitles.jtl-in-player .jtl-caption-status{
+  display:table!important;margin:.15em auto 0!important;padding:.08em .5em;border-radius:2px;
+  background:var(--jtl-bg,rgba(8,8,8,.75))!important;
+}
 #movie_player.jtl-native-active .ytp-caption-window-container { opacity: 0; }
 
 .jtl-composer-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 4px 0; }

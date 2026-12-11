@@ -235,54 +235,54 @@ test('generic site access is separate and a failed save restores its visible swi
   assert.match(h.get('#languageStatus').textContent, /storage unavailable/);
 });
 
-test('start failure leaves an actionable error and permits retry; a pending request cannot be started twice', async () => {
-  const h = await harness({saved: {speechMode: 'desktop'}});
+test('turning translation on: a failure stays visible and can be retried; a pending request is not sent twice', async () => {
+  const h = await harness();
+  const toggles = () => h.requests.filter(r => r.type === 'translation' && typeof r.on === 'boolean');
+  assert.equal(h.get('#translation').textContent, '開啟字幕翻譯');
+  assert.equal(h.get('#translation').attrs['aria-pressed'], 'false');
   h.state.handler = (_, reply) => reply({ok: false, error: 'Native host has exited.'});
-  await h.click('#start');
-  assert.equal(h.get('#start').disabled, false);
+  await h.click('#translation');
+  assert.equal(h.get('#translation').disabled, false);
   assert.match(h.get('#status').textContent, /Native host/);
   await h.poll();
   assert.match(h.get('#status').textContent, /Native host/, 'polling must not erase the action failure');
   let finish;
   h.state.handler = (_, reply) => { finish = reply; };
-  await h.click('#start');
-  assert.equal(h.get('#start').disabled, true);
-  h.state.health = {running: false, controlBusy: true, controlAction: 'start', modelStatus: '正在載入桌面模型'};
-  await h.poll();
-  assert.match(h.get('#status').textContent, /正在載入桌面模型/);
-  await h.click('#start');
-  assert.equal(h.requests.filter(r => r.type === 'subtitle-control').length, 2);
-  h.state.health = {running: true};
-  finish({ok: true, text: ''});
+  await h.click('#translation');
+  assert.equal(h.get('#translation').disabled, true);
+  await h.click('#translation');
+  assert.equal(toggles().length, 2);
+  assert.deepEqual(toggles().map(r => r.on), [true, true]);
+  h.state.health = {translationOn: true, running: false};
+  finish({ok: true, text: {on: true}});
   await settle();
-  assert.equal(h.get('#stop').hidden, false);
-  assert.equal(h.get('#stop').disabled, false);
+  assert.equal(h.get('#translation').textContent, '關閉字幕翻譯');
+  assert.equal(h.get('#translation').attrs['aria-pressed'], 'true');
 });
-
-test('stop failures remain retryable; draining captions block a new capture', async () => {
-  const h = await harness({health: {running: true}});
+test('turning translation off: failures remain retryable; draining captions block the switch', async () => {
+  const h = await harness({health: {translationOn: true}});
   h.state.handler = (_, reply) => reply({ok: false, error: 'temporary disconnect'});
-  await h.click('#stop');
-  assert.equal(h.get('#stop').disabled, false);
+  await h.click('#translation');
+  assert.equal(h.get('#translation').disabled, false);
   assert.match(h.get('#status').textContent, /temporary disconnect/);
-  h.state.handler = (_, reply) => { h.state.health = {running: false, draining: true, diagnostics: {queueDepth: 2}}; reply({ok: true}); };
-  await h.click('#stop');
-  assert.equal(h.get('#start').disabled, true);
+  h.state.handler = (message, reply) => { h.state.health = {translationOn: false, running: false, draining: true, diagnostics: {queueDepth: 2}}; reply({ok: true, text: {on: false}}); };
+  await h.click('#translation');
+  assert.equal(h.requests.filter(r => r.type === 'translation' && r.on === false).length, 2);
+  assert.equal(h.get('#translation').disabled, true);
   assert.match(h.get('#status').textContent, /完成剩餘字幕/);
-  h.state.health = {running: false, draining: false};
+  h.state.health = {translationOn: false, running: false, draining: false};
   await h.poll();
-  assert.equal(h.get('#start').disabled, false);
+  assert.equal(h.get('#translation').disabled, false);
+  assert.equal(h.get('#translation').textContent, '開啟字幕翻譯');
 });
-
-test('internal browser pages explain why capture is unavailable and never request capture', async () => {
+test('the translation switch works from any page, including radio sites and browser pages, and never starts tab capture', async () => {
   const h = await harness({url: 'opera://extensions'});
-  assert.equal(h.get('#start').disabled, true);
+  assert.equal(h.get('#translation').disabled, false);
   assert.equal(h.get('#currentSiteControl').hidden, true);
-  assert.match(h.get('#status').textContent, /影片或直播分頁/);
-  await h.click('#start');
+  await h.click('#translation');
+  assert.deepEqual(h.requests.filter(r => r.type === 'translation' && typeof r.on === 'boolean'), [{type: 'translation', on: true}]);
   assert.equal(h.requests.some(r => r.type === 'subtitle-control'), false);
 });
-
 test('zero outline and the outline switch leave caption background unchanged', async () => {
   const h = await harness({saved: {subtitleSettings: {backgroundColor: '#cc3344', backgroundOpacity: 55}}});
   await h.change('outlineWidth', 0, 'input');
@@ -405,21 +405,74 @@ test('legacy reading and writing tabs open the combined text page without rewrit
   }
 });
 
-test('active speech controls stay reachable when navigating to text or appearance', async () => {
-  const h = await harness({health: {running: true}});
+test('the translation switch stays reachable when navigating to text or appearance', async () => {
+  const h = await harness({health: {translationOn: true, running: true}});
   assert.equal(h.get('#speechDock').hidden, false);
-  assert.equal(h.get('#stop').hidden, false);
-  assert.equal(h.get('#start').hidden, true);
+  assert.equal(h.get('#translation').textContent, '關閉字幕翻譯');
   await h.click('#tab-settings');
   assert.equal(h.get('#speechDock').hidden, false);
   await h.click('#tab-text');
   assert.equal(h.get('#speechDock').hidden, false);
-  assert.equal(h.requests.some(r => r.type === 'subtitle-control'), false);
-  h.state.handler = (_, reply) => { h.state.health = {running: false}; reply({ok: true}); };
-  await h.click('#stop');
-  assert.equal(h.requests.filter(r => r.type === 'subtitle-control').length, 1);
+  assert.equal(h.requests.some(r => r.type === 'translation' && typeof r.on === 'boolean'), false);
+  h.state.handler = (_, reply) => { h.state.health = {translationOn: false, running: false}; reply({ok: true, text: {on: false}}); };
+  await h.click('#translation');
+  assert.deepEqual(h.requests.filter(r => r.type === 'translation' && typeof r.on === 'boolean'), [{type: 'translation', on: false}]);
   assert.equal(h.get('#speechDock').hidden, true);
   await h.click('#tab-speech');
   assert.equal(h.get('#speechDock').hidden, false);
-  assert.equal(h.get('#start').disabled, false);
+  assert.equal(h.get('#translation').disabled, false);
+});
+test('popup appearance changes keep the YouTube panel display choices and its custom height', async () => {
+  const h = await harness({saved: {subtitleSettings: {position: 15, textDisplay: 'translation', ccPairs: 2, fontSize: 46}}});
+  assert.equal(h.get('#position').value, 15);
+  assert.ok(h.get('#position').options.some(option => option.value === '15' && option.label === '15%'), 'the panel height is listed, not blanked');
+  assert.equal(h.get('#fontSize').attrs.max, '48', 'the popup accepts the panel font range');
+  await h.change('captionOpacity', 80, 'input');
+  const saved = h.state.saved.subtitleSettings;
+  assert.equal(saved.captionOpacity, 80);
+  assert.equal(saved.position, 15);
+  assert.equal(saved.textDisplay, 'translation');
+  assert.equal(saved.ccPairs, 2);
+  assert.equal(saved.fontSize, 46);
+});
+
+test('the popup caption preset defaults to Enhanced, reads Original back and saves either without touching other settings', async () => {
+  const fresh = await harness({saved: {subtitleSettings: {fontSize: 30}}});
+  assert.equal(fresh.get('#captionPreset').value, 'enhanced');
+  const h = await harness({saved: {subtitleSettings: {captionPreset: 'original', backgroundColor: '#0b1f4d', backgroundOpacity: 0, ccPairs: 2}}});
+  assert.equal(h.get('#captionPreset').value, 'original');
+  await h.change('captionPreset', 'enhanced', 'input');
+  const saved = h.state.saved.subtitleSettings;
+  assert.equal(saved.captionPreset, 'enhanced');
+  assert.deepEqual([saved.backgroundColor, saved.backgroundOpacity, saved.ccPairs], ['#0b1f4d', 0, 2], 'background and older keys are kept');
+  const odd = await harness({saved: {subtitleSettings: {captionPreset: 'legacy'}}});
+  assert.equal(odd.get('#captionPreset').value, 'enhanced', 'an unknown preset reads as Enhanced');
+});
+
+test('the YouTube CC switch sits under the translation button, shows the saved choice and turns CC on or off', async () => {
+  const h = await harness({health: {translationOn: true, ytCcEnabled: true}});
+  assert.equal(h.get('#youtubeCc').checked, true);
+  assert.equal(h.get('#youtubeCc').disabled, false);
+  h.state.handler = (message, reply) => { h.state.health = {translationOn: true, ytCcEnabled: message.enabled}; reply({ok: true, text: {on: true, ytCcEnabled: message.enabled}}); };
+  await h.change('youtubeCc', false);
+  assert.deepEqual(h.requests.filter(r => r.type === 'youtube-cc'), [{type: 'youtube-cc', enabled: false}]);
+  assert.equal(h.get('#youtubeCc').checked, false, 'CC off: the floating window shows the captions');
+  assert.equal(h.get('#translation').textContent, '關閉字幕翻譯', 'translation stays on');
+  await h.change('youtubeCc', true);
+  assert.equal(h.get('#youtubeCc').checked, true);
+});
+
+test('after a video closes, the popup says the next video turns translation back on, and Cancel stops that', async () => {
+  const h = await harness({health: {translationOn: false, running: false, ytCcEnabled: true, resumeOnVideo: true}});
+  assert.equal(h.get('#speechDock').hidden, false, 'shown on any page');
+  assert.equal(h.get('#status').textContent, '下一部 YouTube 影片會自動開始字幕翻譯');
+  assert.equal(h.get('#cancelResume').hidden, false);
+  h.state.handler = (message, reply) => {
+    if (message.type === 'resume-cancel') h.state.health = {translationOn: false, running: false, ytCcEnabled: true, resumeOnVideo: false};
+    reply({ok: true, text: {resumeOnVideo: false}});
+  };
+  await h.click('#cancelResume');
+  assert.ok(h.requests.some(r => r.type === 'resume-cancel'));
+  assert.equal(h.get('#cancelResume').hidden, true);
+  assert.notEqual(h.get('#status').textContent, '下一部 YouTube 影片會自動開始字幕翻譯');
 });

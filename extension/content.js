@@ -274,29 +274,91 @@ function runtimeMessage(message) {
   }));
 }
 
+// On YouTube watch and live pages the overlay lives inside #movie_player
+// (position:absolute), so it follows theater mode, page layout and fullscreen.
+// Elsewhere it stays a viewport-fixed box on <body>.
+function youtubePlayerHost(){
+  if(!/^\/(?:watch|live\/)/.test(window.location?.pathname||''))return null;
+  return document.querySelector('#movie_player');
+}
+function subtitleHost(){
+  const fullscreen=document.fullscreenElement, player=youtubePlayerHost();
+  if(player&&(!fullscreen||fullscreen===player||fullscreen.contains?.(player)))return player;
+  return fullscreen||document.body;
+}
+let overlayHidden=false;
 function installSubtitleOverlay() {
-  const player = document.fullscreenElement || document.body;
-  if(!player)return;
-  const existing=document.querySelector('#jtl-subtitles');
-  if(existing){if(existing.parentElement!==player)player.append(existing);return;}
-  const overlay = document.createElement("div");
-  overlay.id = "jtl-subtitles";
-  overlay.captionWindow=new window.JtlCaptionWindow(overlay,'youtubeCaptionRect');
-  lastSubtitleKey='';
-  player.appendChild(overlay);
-  applySubtitleSettings();
+  const host=subtitleHost();
+  if(!host)return;
+  const inPlayer=host===youtubePlayerHost();
+  const key=inPlayer?'youtubePlayerCaptionRect':'youtubeCaptionRect';
+  let overlay=document.querySelector('#jtl-subtitles');
+  if(!overlay){
+    overlay = document.createElement("div");
+    overlay.id = "jtl-subtitles";
+    overlay.classList.toggle('jtl-in-player',inPlayer);
+    overlay.captionWindow=new window.JtlCaptionWindow(overlay,key,{relativeToParent:inPlayer,fixed:inPlayer});
+    lastSubtitleKey='';
+    host.append(overlay);
+    applySubtitleSettings();
+  }else{
+    if(overlay.parentElement!==host)host.append(overlay);
+    overlay.classList.toggle('jtl-in-player',inPlayer);
+    overlay.captionWindow?.useFrame?.(key,inPlayer,inPlayer);
+  }
+  overlay.classList.toggle('jtl-user-hidden',overlayHidden);
+  if(inPlayer)watchVideoFrame(host,overlay);
+}
+
+// In the player the captions centre on the video picture, which YouTube can
+// narrow (for example with live chat open in fullscreen), not on the player box.
+let videoFrameWatch=null;
+function syncVideoFrame(player,overlay){
+  const video=player.querySelector?.('video');
+  const frame=player.getBoundingClientRect?.(),picture=video?.getBoundingClientRect?.();
+  if(!frame?.width||!picture?.width){
+    overlay.style.setProperty('--vocalume-video-center','');overlay.style.setProperty('--vocalume-video-width','');return;
+  }
+  const left=Math.max(picture.left,frame.left),right=Math.min(picture.right,frame.right);
+  if(right<=left)return;
+  overlay.style.setProperty('--vocalume-video-center',`${(left+right)/2-frame.left}px`);
+  overlay.style.setProperty('--vocalume-video-width',`${right-left}px`);
+}
+function watchVideoFrame(player,overlay){
+  syncVideoFrame(player,overlay);
+  const video=player.querySelector?.('video');
+  if(videoFrameWatch?.player===player&&videoFrameWatch.video===video)return;
+  videoFrameWatch?.observer?.disconnect();
+  const observer=typeof ResizeObserver==='function'?new ResizeObserver(()=>syncVideoFrame(player,overlay)):null;
+  observer?.observe(player);if(video)observer?.observe(video);
+  videoFrameWatch={player,video,observer};
 }
 
 const subtitleDefaults = {japaneseColor: "#ffffff", chineseColor: "#ffffff", fontSize: 22, outlineWidth: 1, position: 6};
 function applySubtitleSettings(settings) {
   const apply = raw => {
+    setCaptionPreset(raw);
     const s = {...subtitleDefaults, ...(raw || {})};
     const overlay = document.querySelector("#jtl-subtitles");
     if (!overlay) return;
-    overlay.style.bottom = `${s.position}%`;
+    const position=Math.max(0,Math.min(90,Number(s.position)||0));
+    // A CSS variable, so the in-player rule can keep the box above YouTube's controls.
+    overlay.style.setProperty('--vocalume-bottom', `${position}%`);
     overlay.captionWindow?.apply(s);
   };
-  if (settings) apply(settings); else chrome.storage.local.get("subtitleSettings", ({subtitleSettings}) => apply(subtitleSettings));
+  if (settings) { apply(settings); return; }
+  // An old copy left on the page after the extension reloads must not throw.
+  const extension = globalThis.VocaLumeExtension;
+  if (extension) {
+    if (extension.alive()) void extension.get("subtitleSettings").then(({subtitleSettings} = {}) => { if (extension.alive()) apply(subtitleSettings); });
+  } else {
+    try { chrome.storage.local.get("subtitleSettings", ({subtitleSettings} = {}) => apply(subtitleSettings)); } catch {}
+  }
+}
+function setOverlayHidden(hidden){
+  overlayHidden=hidden===true;
+  document.querySelector('#jtl-subtitles')?.classList.toggle('jtl-user-hidden',overlayHidden);
+  updateNativeVisibility();
 }
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.websiteTextOptInEnabled) {optedIn=changes.websiteTextOptInEnabled.newValue === true;setWebsiteText(optedIn);}
@@ -307,6 +369,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     setWebsiteText(websiteTextOptInEnabled);
   }
   if (area === "local" && changes.subtitleSettings) applySubtitleSettings(changes.subtitleSettings.newValue);
+  if (area === "local" && changes.youtubeOverlayHidden) setOverlayHidden(changes.youtubeOverlayHidden.newValue);
   if (area === "local" && (changes.languageSettings || changes.speechMode || changes.cloudTranslation || changes.nvidiaKey || changes.openrouterKey || Object.keys(changes).some(key => key.startsWith("youtubeGlossary:")))) {
     if (changes.languageSettings) languageSettings = {...languageSettings, ...changes.languageSettings.newValue};
     textEpoch++;
@@ -318,6 +381,24 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 
 let lastSubtitleKey = "", subtitleExpiryTimer;
+// Created on first use: caption-window.js (which defines it) loads before this file.
+// Caption preset: 'original' draws upstream VocaLume's single caption until it
+// expires; 'enhanced' (the default) rolls two sentences through captionBuffer.
+let originalCaptions=false;
+function setCaptionPreset(raw){
+  const original=raw?.captionPreset==='original';
+  if(original===originalCaptions)return;
+  originalCaptions=original;
+  // The other style starts clean: nothing drawn by one is kept by the other.
+  if(document.querySelector('#jtl-subtitles'))renderSubtitle(null);else captionBuffer.clear();
+}
+try{chrome.storage.local.get('subtitleSettings',saved=>setCaptionPreset(saved?.subtitleSettings));}catch{}
+let captionBufferInstance;
+const captionBuffer={
+ get target(){return captionBufferInstance??=new window.JtlCaptionBuffer();},
+ clear(){captionBufferInstance?.clear();},update(item){this.target.update(item);},
+ rows(now){return captionBufferInstance?.rows(now)??[];},nextChange(now){return captionBufferInstance?.nextChange(now);}
+};
 let pollEpoch=0;
 let polling=false,pollTimer,nativeTimer;
 let lastNativeCaption = "", nativeNotifiedAt=0, captionRunning=false;
@@ -327,7 +408,11 @@ let nativePlayerVideo=null, nativeVideoKey='', blockedNativeCaption='', nativeCh
 let subtitleVisible=false;
 function updateNativeVisibility() {
  const language=languageSettings.speechSource||'ja';
- const hide=nativeCaptionsAllowed&&subtitleVisible&&Boolean(lastNativeCaption)&&activeCaptionInput!=='audio'&&
+ // Captions from the App's system audio (nativeCaptions off) take YouTube's
+ // caption spot: YouTube's own CC line would paint over them, so it hides
+ // while ours show. Otherwise only a native caption we already translate hides.
+ const appCaptionsShown=!nativeCaptionsAllowed&&subtitleVisible&&!overlayHidden;
+ const hide=appCaptionsShown||nativeCaptionsAllowed&&subtitleVisible&&!overlayHidden&&Boolean(lastNativeCaption)&&activeCaptionInput!=='audio'&&
   (activeCaptionInput==='youtube'||matchesLanguage(lastNativeCaption,language));
  document.querySelector('#movie_player')?.classList.toggle('jtl-native-active',hide);
 }
@@ -422,6 +507,14 @@ function renderSubtitle(item) {
     return;
   }
   clearTimeout(subtitleExpiryTimer);
+  if(originalCaptions){captionBuffer.clear();showSingleCaption(item);return;}
+  // null: captions stopped or the page's timeline was reset.
+  if(!item){captionBuffer.clear();showCaptionRows();return;}
+  captionBuffer.update(item);
+  showCaptionRows();
+}
+// Upstream VocaLume's display: the newest caption alone, until it expires.
+function showSingleCaption(item){
   const expiresAt=item?.expiresAt??(item?.updatedAt+3);
   if (!item || item.expired || Date.now()/1000 >= expiresAt) {
     document.querySelector('#movie_player')?.classList.remove('jtl-native-active');
@@ -438,7 +531,7 @@ function renderSubtitle(item) {
   subtitleVisible=Boolean(item.original);
   updateNativeVisibility();
   overlay.dataset.expiresAt=expiresAt;
-  subtitleExpiryTimer=setTimeout(()=>renderSubtitle(null),Math.max(0,expiresAt*1000-Date.now()));
+  subtitleExpiryTimer=setTimeout(()=>showSingleCaption(null),Math.max(0,expiresAt*1000-Date.now()));
   const key = `${item.id}:${item.original}:${item.translated}:${item.provisional}:${item.pending}:${item.error}`;
   if (key === lastSubtitleKey) return;
   lastSubtitleKey = key;
@@ -447,11 +540,54 @@ function renderSubtitle(item) {
   setUi(overlay, item.provisional ? '暫定字幕，句尾會校正' : '已確認字幕', 'title');
   overlay.classList.toggle("jtl-visible", subtitleVisible);
 }
+// Draws the buffered rows: earlier completed lines above, the live line last.
+function showCaptionRows(){
+  if(originalCaptions)return;
+  clearTimeout(subtitleExpiryTimer);
+  const existing=document.querySelector('#jtl-subtitles');
+  const now=Date.now(),rows=captionBuffer.rows(now);
+  if (!rows.length) {
+    document.querySelector('#movie_player')?.classList.remove('jtl-native-active');
+    existing?.classList.remove("jtl-visible");
+    existing?.captionWindow?.render([]);
+    lastSubtitleKey = "";
+    subtitleVisible=false;
+    updateNativeVisibility();
+    return;
+  }
+  installSubtitleOverlay();
+  const overlay = document.querySelector("#jtl-subtitles");
+  if (!overlay) return;
+  const latest=rows.at(-1);
+  subtitleVisible=rows.some(row=>row.original);
+  updateNativeVisibility();
+  const next=captionBuffer.nextChange(now);
+  if(next!==undefined){overlay.dataset.expiresAt=next/1000;subtitleExpiryTimer=setTimeout(showCaptionRows,Math.max(0,next-now));}
+  const key = JSON.stringify(rows.map(row=>[row.id,row.original,row.translated,row.provisional,row.pending,row.error]));
+  if (key === lastSubtitleKey) return;
+  lastSubtitleKey = key;
+  overlay.captionWindow.render(rows);
+  overlay.dataset.state=latest.provisional?'provisional':'final';
+  setUi(overlay, latest.provisional ? '暫定字幕，句尾會校正' : '已確認字幕', 'title');
+  overlay.classList.toggle("jtl-visible", subtitleVisible);
+}
+// The video title, channel name and description: the background keeps names from them
+// (千石ユノ, ネオポルテ) as written when it translates this stream's captions.
+function streamContext(){
+  // Only a stream page names a stream; the home page keeps the last names until the next one.
+  if(!/(^|\.)youtube\.com$/.test(window.location?.hostname||'')||!/^\/(?:watch|live\/)/.test(window.location?.pathname||''))return {};
+  const text=element=>element?.textContent?.replace(/\s+/g,' ').trim()||'';
+  const title=text(document.querySelector('ytd-watch-metadata h1'))||String(document.title||'').replace(/\s*-\s*YouTube$/,'');
+  const channel=text(document.querySelector('ytd-watch-metadata ytd-channel-name a, #owner ytd-channel-name a'));
+  // The description names collab partners, the group and the game; keep its lines.
+  const description=String(document.querySelector('ytd-watch-metadata #description-inline-expander, ytd-watch-metadata #description')?.textContent||'').replace(/[ \t]+/g,' ').trim();
+  return {title:title.slice(0,300),channel:channel.slice(0,120),description:description.slice(0,4000)};
+}
 async function pollSubtitles() {
   if (window.top !== window || document.hidden || contextInvalid) return;
   const epoch=++pollEpoch;
   try {
-    const data = await runtimeMessage({type: "subtitles"});
+    const data = await runtimeMessage({type: "subtitles", ...streamContext()});
     if (epoch !== pollEpoch || !acceptSubtitleRevision(data,true)) return;
     activeCaptionInput=data.captionInput||'auto';
     nativeCaptionsAllowed=data.nativeCaptions!==false;
@@ -463,7 +599,11 @@ async function pollSubtitles() {
       return;
     }
     setCaptionRunning(Boolean(data.running));
-    renderSubtitle(data.running ? data.items?.at(-1) : null);
+    // While running, a missing item only means nothing new: buffered lines keep their hold.
+    if(!data.running)renderSubtitle(null);
+    else if(data.items?.length)renderSubtitle(data.items.at(-1));
+    else if(originalCaptions)renderSubtitle(null);
+    else showCaptionRows();
   } catch (error) {if(!chrome.runtime?.id){contextInvalid=true;pageWork?.disconnect();setCaptionRunning(false);document.querySelector('#jtl-subtitles')?.remove();}}
 }
 function acceptSubtitleRevision(message,fromPoll=false){
@@ -476,12 +616,23 @@ function acceptSubtitleRevision(message,fromPoll=false){
  return nativeRevision===message.nativeRevision;
 }
 chrome.runtime.onMessage.addListener(message => {
+  // Stopped, ready, or handed to the App's floating window: clear at once,
+  // even while a timeline reset or navigation is still settling.
+  if (message.type === "subtitle-update" && window.top === window && message.running === false) {
+    pollEpoch++;
+    setCaptionRunning(false);
+    renderSubtitle(null);
+    return;
+  }
   if (message.type === "subtitle-update" && window.top === window && acceptSubtitleRevision(message)) {
     pollEpoch++;
     activeCaptionInput=message.captionInput||'auto';
     nativeCaptionsAllowed=message.nativeCaptions!==false;
     if (typeof message.running === 'boolean') setCaptionRunning(message.running);
-    renderSubtitle(message.item);
+    if(message.item?.recordingRows)renderSubtitle(message.item);
+    else if(message.running===false)renderSubtitle(null);
+    // Upstream's display also clears on an empty update; the rolling one keeps its hold.
+    else if(message.item||originalCaptions)renderSubtitle(message.item);
   }
 });
 
@@ -591,7 +742,8 @@ function setWebsiteText(enabled){
  if(!enabled)document.querySelectorAll('.jtl-title,.jtl-translation,.jtl-comment-action,.jtl-composer-controls').forEach(el=>el.remove());
  else scan();
 }
-chrome.storage.local.get(['websiteTextOptInEnabled','languageSettings','streamerChatMode','captionsHidden','extensionEnabled']).then(s=>{
+chrome.storage.local.get(['websiteTextOptInEnabled','languageSettings','streamerChatMode','captionsHidden','extensionEnabled','youtubeOverlayHidden']).then(s=>{
+ setOverlayHidden(s.youtubeOverlayHidden===true);
  extensionOn=s.extensionEnabled!==false;optedIn=s.websiteTextOptInEnabled===true;
  streamerChatMode=s.streamerChatMode === true;
  languageSettings={...languageSettings,...(s.languageSettings||{})};
@@ -613,6 +765,7 @@ if (window.top === window) {
  });
  document.addEventListener('yt-navigate-finish',()=>{
   nativeNavigating=false;
+  if(document.querySelector('#jtl-subtitles'))installSubtitleOverlay();
   readNativeCaption();
   if(!captionRunning)void pollSubtitles();
   scan();
@@ -620,6 +773,7 @@ if (window.top === window) {
  document.addEventListener('seeking',event=>{if(event.target===document.querySelector('#movie_player video'))resetCaptionTimeline();},true);
  document.addEventListener('seeked',event=>{if(event.target===document.querySelector('#movie_player video'))readNativeCaption();},true);
  document.addEventListener('fullscreenchange',()=>{if(document.querySelector('#jtl-subtitles'))installSubtitleOverlay();});
+ document.addEventListener('yt-player-updated',()=>{if(document.querySelector('#jtl-subtitles'))installSubtitleOverlay();});
  document.addEventListener('visibilitychange',()=>{
   pollEpoch++;
   if(!document.hidden){void pollSubtitles();scan();}

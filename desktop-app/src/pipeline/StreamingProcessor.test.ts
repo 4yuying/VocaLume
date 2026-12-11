@@ -740,3 +740,105 @@ it('aborts an obsolete native translation when recognition revises the spoken pr
     expect(translate).toHaveBeenCalledTimes(2)
   } finally { p.reset(); vi.useRealTimers() }
 })
+
+it('drafts PLaMo 3 ja→zh translations live, latest wins, without caption history, and still translates the final with it', async () => {
+  vi.useFakeTimers()
+  // Arrange: rolling recognition grows while the streamer speaks.
+  let source = '今日はみんなと'
+  const updates: Array<{ sourceText: string; translatedText: string }> = []
+  const emitter = new EventEmitter()
+  emitter.on('interim-result', r => updates.push(r))
+  const contexts: Array<{ previousSegments?: unknown[] }> = []
+  const translate = vi.fn(async (text: string, _from: string, _to: string, ctx: { previousSegments?: unknown[] }) => {
+    contexts.push(ctx)
+    return text.includes('ゲーム') ? (text.endsWith('。') ? '今天要和大家玩遊戲。' : '今天和大家玩遊戲') : '今天和大家'
+  })
+  const context = new ContextBuffer()
+  context.add('こんにちは。', '大家好。')
+  const p = new StreamingProcessor({ emitter, agreement: new LocalAgreement(), contextBuffer: context,
+    getSTTEngine: () => ({ processAudio: async () => ({ text: source, language: 'ja' }) }),
+    getTranslator: () => ({ id: 'plamo-3', translate }),
+    getGlossary: () => [], getSimulMtConfig: () => ({ enabled: false, waitK: 1 }), resolveTargetLanguage: () => 'zh',
+    incrementProcessing() {}, decrementProcessing() {}
+  } as unknown as StreamingDeps)
+  try {
+    // Act: two previews, then the final.
+    await p.processStreaming(new Float32Array(16000), 16000)
+    await vi.advanceTimersByTimeAsync(600)
+    source = '今日はみんなとゲーム'
+    await p.processStreaming(new Float32Array(24000), 16000)
+    await vi.advanceTimersByTimeAsync(600)
+    // Assert: each preview was drafted with no caption history and published live.
+    expect(updates.map(update => update.translatedText)).toContain('今天和大家')
+    expect(updates.at(-1)?.translatedText).toBe('今天和大家玩遊戲')
+    expect(contexts.every(ctx => ctx.previousSegments?.length === 0)).toBe(true)
+    const drafts = translate.mock.calls.length
+    source = '今日はみんなとゲーム'
+    const final = await p.finalizeStreaming(new Float32Array(32000), 16000)
+    // The final is translated again, with caption history, instead of reusing the draft.
+    expect(translate).toHaveBeenCalledTimes(drafts + 1)
+    expect(contexts.at(-1)?.previousSegments?.length).toBeGreaterThan(0)
+    expect(final?.translatedText).toBe('今天和大家玩遊戲')
+  } finally { p.reset(); vi.useRealTimers() }
+})
+
+it('live drafts never queue up: one runs, only the newest waits, and the final cancels both and goes first', async () => {
+  vi.useFakeTimers()
+  // Arrange: PLaMo drafts hang until cancelled; the final (with caption history) answers at once.
+  let source = '今日は'
+  const draftSignals: AbortSignal[] = []
+  const translate = vi.fn((text: string, _from: string, _to: string, ctx: { previousSegments?: unknown[]; signal?: AbortSignal }) => {
+    if (ctx.previousSegments?.length) return Promise.resolve(`最終：${text}`)
+    if (ctx.signal) draftSignals.push(ctx.signal)
+    return new Promise<string>((_resolve, reject) => ctx.signal?.addEventListener('abort', () => reject(new Error('Translation cancelled'))))
+  })
+  const context = new ContextBuffer()
+  context.add('こんにちは。', '大家好。')
+  const p = new StreamingProcessor({ emitter: new EventEmitter(), agreement: new LocalAgreement(), contextBuffer: context,
+    getSTTEngine: () => ({ processAudio: async () => ({ text: source, language: 'ja' }) }),
+    getTranslator: () => ({ id: 'plamo-3', translate }),
+    getGlossary: () => [], getSimulMtConfig: () => ({ enabled: false, waitK: 1 }), resolveTargetLanguage: () => 'zh',
+    incrementProcessing() {}, decrementProcessing() {}
+  } as unknown as StreamingDeps)
+  try {
+    // Act: the speaker keeps talking while the first draft is still running.
+    await p.processStreaming(new Float32Array(16000), 16000)
+    await vi.advanceTimersByTimeAsync(300)
+    for (const more of ['今日はみんな', '今日はみんなと', '今日はみんなと遊']) {
+      source = more
+      await p.processStreaming(new Float32Array(16000), 16000)
+      await vi.advanceTimersByTimeAsync(300)
+    }
+    // Assert: still one draft at the model; the later text only waits, newest-only.
+    expect(translate).toHaveBeenCalledTimes(1)
+    // Act: the sentence ends.
+    source = '今日はみんなと遊びます。'
+    const final = await p.finalizeStreaming(new Float32Array(32000), 16000)
+    await vi.advanceTimersByTimeAsync(1000)
+    // Assert: the running draft was cancelled, the waiting one dropped, the final went next.
+    expect(draftSignals[0]?.aborted).toBe(true)
+    expect(translate).toHaveBeenCalledTimes(2)
+    expect(translate.mock.calls[1][0]).toBe('今日はみんなと遊びます。')
+    expect(final?.translatedText).toBe('最終：今日はみんなと遊びます。')
+  } finally { p.reset(); vi.useRealTimers() }
+})
+
+it('keeps HY-MT complete-sentence only: no live drafts while the sentence is spoken', async () => {
+  vi.useFakeTimers()
+  const translate = vi.fn(async () => '今天和大家')
+  const updates: Array<{ translatedText: string; sourceText: string }> = []
+  const emitter = new EventEmitter()
+  emitter.on('interim-result', r => updates.push(r))
+  const p = new StreamingProcessor({ emitter, agreement: new LocalAgreement(), contextBuffer: new ContextBuffer(),
+    getSTTEngine: () => ({ processAudio: async () => ({ text: '今日はみんなと', language: 'ja' }) }),
+    getTranslator: () => ({ id: 'hunyuan-mt-15', translate }),
+    getGlossary: () => [], getSimulMtConfig: () => ({ enabled: false, waitK: 1 }), resolveTargetLanguage: () => 'zh',
+    incrementProcessing() {}, decrementProcessing() {}
+  } as unknown as StreamingDeps)
+  try {
+    await p.processStreaming(new Float32Array(16000), 16000)
+    await vi.advanceTimersByTimeAsync(600)
+    expect(translate).not.toHaveBeenCalled()
+    expect(updates.at(-1)).toMatchObject({ sourceText: '今日はみんなと', translatedText: '' })
+  } finally { p.reset(); vi.useRealTimers() }
+})

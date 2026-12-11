@@ -94,10 +94,42 @@ test('browser token drafts do not compete with finals, including an identical pr
  await cue(7,'海の近くは雨でした。',{final:true});await tick();
  assert.equal(requests.length,8,'both final requests run concurrently');
  requests[7].complete();await tick();
- assert.equal(updates.at(-1).item.speechId,5,'a faster reply waits for the preceding final');
+ // The live lines (6, 7) are shown at once; their translations arrive in order.
+ assert.equal(updates.findLast(message=>message.item.translated).item.speechId,5,'a faster reply waits for the preceding final');
  const beforeOrderedDelivery=updates.length;
  requests[6].complete();await tick();
- assert.deepEqual(updates.slice(beforeOrderedDelivery).map(message=>message.item.speechId),[6,7]);
+ assert.deepEqual(updates.slice(beforeOrderedDelivery).filter(message=>message.item.translated).map(message=>message.item.speechId),[6,7]);
  assert.equal((await call({type:'health'})).text.diagnostics.browserFinals.superseded,0);
  await call({type:'subtitle-control',action:'stop'});
+});
+
+test('completed sentences queue in order while both translation slots are busy; none is dropped',async()=>{
+ let listener,session;const requests=[],updates=[];
+ const chrome={
+  storage:{local:{set:async()=>{},get:async()=>({subtitleSettings:{captionMode:'realtime'}})}},
+  tabs:{sendMessage:async(_id,message)=>updates.push(message),onRemoved:{addListener(){}}},
+  offscreen:{hasDocument:async()=>true},tabCapture:{getMediaStreamId:async()=> 'stream'},
+  runtime:{getURL:p=>'chrome-extension://test/'+p,onMessage:{addListener:f=>listener=f},
+   sendMessage:async m=>{if(m.type==='offscreen-start')session=m.session;return{ok:true};}},
+ };
+ const fetch=async(url,{signal})=>new Promise((resolve,reject)=>{
+  const text=decodeURIComponent(String(url).match(/[?&]q=([^&]*)/)?.[1]||'');
+  const chinese={一:'這是第一句。',二:'這是第二句。',三:'這是第三句。',四:'這是第四句。'}[[...'一二三四'].find(n=>text.includes(n))]||'這是一句。';
+  requests.push({text,complete:()=>resolve({ok:true,json:async()=>[[[chinese]]]})});
+  signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+ });
+ const source=fs.readFileSync(new URL('../background.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
+ vm.runInNewContext(source,{...cloudApi,...youtubeGlossary,...taiwanChinese,RecordingQueue,chrome,ResultGate,CueCursor,NativeCueTimeline,
+  ...policy,URLSearchParams,AbortSignal,AbortController,Date,console,fetch});
+ const call=(m,s={})=>new Promise(resolve=>listener(m,s,resolve));
+ const tick=()=>new Promise(resolve=>setImmediate(resolve));
+ const final=(id,text)=>call({type:'speech-result',session,id,text,final:true,audioEndAt:Date.now(),speechEndAt:Date.now()},{url:'chrome-extension://test/offscreen.html'});
+ await call({type:'subtitle-control',action:'start',tabId:7});
+ await final(1,'一つ目の文です。');await final(2,'二つ目の文です。');await final(3,'三つ目の文です。');await final(4,'四つ目の文です。');await tick();
+ assert.equal(requests.length,2,'two translations at a time');
+ for(let i=0;i<4;i++){requests[i].complete();await tick();await tick();}
+ assert.equal(requests.length,4,'the waiting sentences are translated, not replaced by the newest');
+ // Repeated updates of a caption only revise it in place; check first deliveries.
+ const translated=[...new Set(updates.filter(message=>message.item?.translated).map(message=>message.item.speechId))];
+ assert.deepEqual(translated,[1,2,3,4],'each completed sentence reaches the overlay in order');
 });

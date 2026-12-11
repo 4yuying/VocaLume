@@ -5,6 +5,7 @@ export const UI_ZH_CN = {
   "官方網站": "官方网站",
   "授權條款": "许可条款",
   "字幕來源": "字幕来源",
+  "桌面系統聲音": "桌面系统声音",
   "下次開始收音時套用": "下次开始收音时套用",
   "單組字幕": "单组字幕",
   "四組字幕": "四组字幕",
@@ -1491,4 +1492,43 @@ Object.assign(UI_ZH_CN, {
   "Voice output is not ready yet.": "语音输出还没准备好。",
   "Speak a translated reply": "说一句并翻译念出",
   "Offline voices: Kokoro-82M for English (about 80MB on first use) and your system voices for other languages.": "脱机朗读：英文用 Kokoro-82M（首次使用约下载 80MB），其他语言用系统内置声音。"
+});
+
+// Caption preset (Original / Enhanced live).
+Object.assign(UI_ZH_CN, {
+  "字幕模式": "字幕模式",
+  "增強即時模式": "增强实时模式",
+  "原創模式": "原创模式",
+  "原創：上游 VocaLume 的單句字幕，不自動加入直播名稱。": "原创：上游 VocaLume 的单句字幕，不自动加入直播名称。",
+  "增強：兩句滾動字幕、自動直播名稱、即時譯文、換直播自動延續。": "增强：两句滚动字幕、自动直播名称、即时译文、换直播自动延续。",
+  "增強：兩句滾動字幕、自動直播名稱、即時譯文、換直播自動延續。原創：上游 VocaLume 的單句字幕。": "增强：两句滚动字幕、自动直播名称、即时译文、换直播自动延续。原创：上游 VocaLume 的单句字幕。"
+});
+
+// Captions handed to the App's floating window.
+Object.assign(UI_ZH_CN, {
+  "字幕已改由桌面 App 懸浮窗顯示": "字幕已改由桌面 App 悬浮窗显示"
+});
+
+// YouTube CC and subtitle translation switches.
+Object.assign(UI_ZH_CN, {
+  "開啟時，正在看的 YouTube 影片與直播會在播放器顯示字幕；關閉或離開 YouTube 時，字幕改由桌面 App 懸浮窗顯示。": "开启时，正在看的 YouTube 视频与直播会在播放器显示字幕；关闭或离开 YouTube 时，字幕改由桌面 App 悬浮窗显示。",
+  "無法切換 YouTube CC": "无法切换 YouTube CC",
+  "無法開始 YouTube CC": "无法开始 YouTube CC",
+  "開啟字幕翻譯": "开启字幕翻译",
+  "關閉字幕翻譯": "关闭字幕翻译",
+  "正在開啟字幕翻譯…": "正在开启字幕翻译…",
+  "正在關閉字幕翻譯…": "正在关闭字幕翻译…",
+  "桌面 App 正在處理其他字幕工作": "桌面 App 正在处理其他字幕工作",
+  "下一部 YouTube 影片會自動開始字幕翻譯": "下一部 YouTube 视频会自动开始字幕翻译",
+  "取消": "取消"
+});
+
+// Floating window toolbar.
+Object.assign(UI_ZH_CN, {
+  "Show bilingual captions": "显示双语字幕",
+  "Show translation only": "仅显示译文",
+  "Quick appearance settings": "快速外观设置",
+  "Floating window font size": "悬浮窗字体大小",
+  "Floating window background opacity": "悬浮窗背景不透明度",
+  "Turn off subtitle translation": "关闭字幕翻译"
 });

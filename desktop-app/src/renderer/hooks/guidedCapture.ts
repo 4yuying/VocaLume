@@ -3,6 +3,14 @@ import type { SpeechEvidence, TranslationResult } from '../../engines/types'
 
 /** The capture windows measure pauses in steps this long. */
 const STEP_SAMPLES = 512
+/** Word-aligned recognizers answer in about 100 ms, so the spoken words can
+ * refresh this often; the preview budget still spaces out slow recognition. */
+export const GUIDED_PREVIEW_INTERVAL_MS = 300
+
+/** Seconds between live previews of a word-guided caption. */
+export function guidedPreviewSeconds(settingMs: number): number {
+  return Math.min(settingMs, GUIDED_PREVIEW_INTERVAL_MS) / 1000
+}
 let nextCapture = 0
 
 export interface GuidedDelivery {
@@ -17,7 +25,8 @@ export interface GuidedDelivery {
 
 /** Ends each caption where its recognized words do, instead of at a fixed length. */
 export class GuidedCapture {
-  private readonly windows = new SpeechWindows({ shortCues: true })
+  // Upstream's quicker clause and breath cuts; the browser extension tunes its own.
+  private readonly windows = new SpeechWindows({ shortCues: true, upstreamPauses: true })
   private readonly name = `guided-${++nextCapture}`
   private previewing = false
   private nextPreviewAt = 0

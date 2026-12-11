@@ -39,6 +39,16 @@ function isPlamoJaToZh(engineId: string | undefined, from: Language, to: Languag
   return engineId === 'plamo-3' && from === 'ja' && to === 'zh'
 }
 
+/**
+ * PLaMo 3 Translate 0.8B is fast enough (about 150 ms a caption) to also draft
+ * the sentence while it is spoken. Drafts are display only: they send no
+ * caption history, start no clause translations, and a final never reuses
+ * one, so the history-aware pause preparation and final stay as they were.
+ */
+function draftsLiveTranslation(engineId: string | undefined, from: Language, to: Language): boolean {
+  return isPlamoJaToZh(engineId, from, to)
+}
+
 function prefersCompleteSentence(engineId: string | undefined, from: Language, to: Language): boolean {
   return ['hunyuan-mt', 'hunyuan-mt-15', 'hunyuan-mt-2', 'plamo-3'].includes(engineId ?? '') &&
     ['ja', 'zh'].includes(from) && ['ja', 'zh'].includes(to)
@@ -519,6 +529,26 @@ export class StreamingProcessor {
       const useSimulMt = simulMtConfig.enabled && translator?.translateSimulMt
 
       const completeSentenceOnly = prefersCompleteSentence(translator?.id, sttResult.language, targetLang)
+      // The single pause preparation is a desktop-capture step, not a draft.
+      // Live drafts reach every display (the floating window and Chrome) and
+      // never back up the model: one runs at a time, a newer hypothesis replaces
+      // the waiting one, and a final cancels the running draft (see finalizeStreaming).
+      const liveDrafts = completeSentenceOnly && plamoDesktopPause !== true &&
+        draftsLiveTranslation(translator?.id, sttResult.language, targetLang)
+      if (completeSentenceOnly && !sameLanguage && targetLang !== 'yue') {
+        // Prepare at most one agreed, complete sentence. Never publish a
+        // speculative Chinese/Japanese result before the final source agrees.
+        if (!this.japaneseContext.referenceFor(fullSourceText, sttResult.language, targetLang, evidence, this.currentSpeaker()?.speakerIndex)) {
+          // Rolling desktop text can look complete halfway through a longer
+          // utterance. Use captured silence to avoid translating it twice.
+          const ended = sttResult.guide?.endSample !== undefined
+          const ready = guided ? ended || acousticPause
+            : captureEvidence?.checkpointOnly && isPlamoJaToZh(translator?.id, sttResult.language, targetLang)
+              ? plamoDesktopPause === true
+              : acousticPause || (!captureEvidence?.checkpointOnly && fullSourceText === agreement.confirmedText)
+          this.prepareSentence(fullSourceText, sttResult.language, targetLang, ready, guided || plamoDesktopPause === true, ended)
+        }
+      }
       if (sameLanguage) {
         // Keep text already in the selected target language verbatim and avoid
         // spending a model decode on a no-op translation.
@@ -535,27 +565,16 @@ export class StreamingProcessor {
       } else if (targetLang === 'yue') {
         // Publish the original preview and translate once the spoken cue is complete.
         this.lastTranslatedConfirmed = ''
-      } else if (completeSentenceOnly) {
-        // Prepare at most one agreed, complete sentence. Never publish a
-        // speculative Chinese/Japanese result before the final source agrees.
-        if (!this.japaneseContext.referenceFor(fullSourceText, sttResult.language, targetLang, evidence, this.currentSpeaker()?.speakerIndex)) {
-          // Rolling desktop text can look complete halfway through a longer
-          // utterance. Use captured silence to avoid translating it twice.
-          const ended = sttResult.guide?.endSample !== undefined
-          const ready = guided ? ended || acousticPause
-            : captureEvidence?.checkpointOnly && isPlamoJaToZh(translator?.id, sttResult.language, targetLang)
-              ? plamoDesktopPause === true
-              : acousticPause || (!captureEvidence?.checkpointOnly && fullSourceText === agreement.confirmedText)
-          this.prepareSentence(fullSourceText, sttResult.language, targetLang, ready, guided || plamoDesktopPause === true, ended)
-        }
+      } else if (completeSentenceOnly && !liveDrafts) {
+        // Prepared above; no speculative result before the final source agrees.
       } else if (this.supersededDrafts >= MAX_SUPERSEDED_DRAFTS) {
         // This cue keeps revising already translated words. Keep recognizing
         // and let the final translate the complete source.
         this.pendingTranslation = null
         this.simulMtPending = null
         if (this.translateDebounceTimer) { clearTimeout(this.translateDebounceTimer); this.translateDebounceTimer = null }
-      } else if (useSimulMt) {
-        // SimulMT mode (#550): translate at clause boundaries using KV cache reuse
+      } else if (useSimulMt && !liveDrafts) {
+        // SimulMT mode (#550); PLaMo drafts take the debounced path, as its finals skip SimulMT: translate at clause boundaries using KV cache reuse
         this.handleSimulMtStreaming(
           fullSourceText,
           sttResult.language,
@@ -569,7 +588,7 @@ export class StreamingProcessor {
         // Fire clause-level overlap translation when new confirmed text is available (#615).
         // This runs in parallel (fire-and-forget) so translation starts before STT
         // finishes the next chunk, reducing perceived latency.
-        if (agreement.newConfirmed) {
+        if (agreement.newConfirmed && !liveDrafts) {
           this.runClauseTranslation(
             agreement.confirmedText,
             fullSourceText,
@@ -772,7 +791,9 @@ export class StreamingProcessor {
       // A matching candidate becomes an accepted final. Resetting the next cue
       // must not cancel it; session reset still cancels every live preparation.
       if (prepared) this.preparation = undefined
-      const reused = !sameLanguage && !rewriteCantonese && !sourceContext && this.deps.canReuseInterimTranslation?.() !== false && this.lastTranslatedSource === sourceText
+      // A live draft (PLaMo) had no caption history: its final is translated with it.
+      const reused = !sameLanguage && !rewriteCantonese && !sourceContext && this.deps.canReuseInterimTranslation?.() !== false && this.lastTranslatedSource === sourceText &&
+        !draftsLiveTranslation(translator?.id, sttResult.language, targetLanguage)
         ? this.lastTranslatedConfirmed.trim() : ''
       const valid = (): boolean => contextRevision === this.recognitionContextRevision && finalGeneration === this.finalGeneration &&
         (gen === undefined || gen === this.deps.getGeneration?.())
@@ -1427,19 +1448,5 @@ export class StreamingProcessor {
       }
       this.streamingLockResolvers.push(release)
     })
-  }
-
-  /**
-   * Count words in text. For CJK text (Japanese/Chinese/Korean), count characters
-   * since there are no space-delimited word boundaries.
-   */
-  private countWords(text: string, language: Language): number {
-    if (language === 'ja' || language === 'zh') {
-      return text.replace(/\s/g, '').length
-    }
-    if (language === 'ko') {
-      return text.replace(/\s/g, '').length
-    }
-    return text.trim().split(/\s+/).filter(Boolean).length
   }
 }

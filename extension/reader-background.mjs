@@ -16,7 +16,7 @@ const NOTICE = {
 };
 const LOCALES = ['zh-TW', 'zh-CN', 'en', 'ja', 'ko'];
 /** The reader content scripts, in manifest order, for tabs that do not have a live copy. */
-export const READER_SCRIPTS = ['reader/text-tools.js', 'reader/messages.js', 'reader/content.js'];
+export const READER_SCRIPTS = ['extension-context.js', 'reader/text-tools.js', 'reader/messages.js', 'reader/content.js'];
 const PDF_LINKS = ['*://*/*.pdf', '*://*/*.pdf?*', '*://*/*.pdf#*', '*://*/*.PDF', 'file:///*.pdf'];
 
 export function readerLocale(preference, uiLanguage = '') {

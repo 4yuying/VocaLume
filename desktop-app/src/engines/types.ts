@@ -347,6 +347,12 @@ export interface TranslateContext {
   previousSegments: Array<{ source: string; translated: string }>
   /** Glossary terms that must use fixed translations */
   glossary?: GlossaryEntry[]
+  /**
+   * Proper nouns of the live stream being captioned (streamer, collab partners,
+   * group, game), for this session only. Speech recognition often writes them
+   * as similar-sounding wrong words; LLM translators correct those to these.
+   */
+  streamTerms?: string[]
 }
 
 /**

@@ -1,4 +1,7 @@
 import { t, useUiLanguage } from '../ui-language'
+import { BilingualPair } from './BilingualPair'
+import { FLOATING_HISTORY_PAIRS, transcriptHistory } from './floatingTranscript'
+import { FloatingToolbar } from './FloatingToolbar'
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { captionBackground, captionOpacityFraction, captionOutlineStyle } from '../caption-style'
 
@@ -64,6 +67,8 @@ interface SubtitleConfig {
   lowPowerRendering: boolean
   captionMode: 'realtime' | 'record'
   hideOnHover: boolean
+  /** Only the translation shows, without the source text. */
+  translationOnly?: boolean
   accessibility: AccessibilityConfig
   showConfidenceIndicator: boolean
 }
@@ -87,6 +92,9 @@ const DEFAULT_CONFIG: SubtitleConfig = {
 
 /** Silence timeout before subtitle fades out */
 const SILENCE_TIMEOUT_MS = 4000
+/** A live translation draft is drawn a little softer than a finished one. */
+const LIVE_DRAFT_OPACITY = 0.78
+
 /** Fade-out transition duration */
 const FADE_OUT_MS = 800
 
@@ -264,6 +272,9 @@ function SubtitleOverlay(): React.JSX.Element {
   const [speakerIndex, setSpeakerIndex] = useState<number>(0)
   const [config, setConfig] = useState<SubtitleConfig>(DEFAULT_CONFIG)
   const [isDragMode, setIsDragMode] = useState(false)
+  // The hover toolbar (top right) and its quick appearance panel.
+  const [toolbarHover, setToolbarHover] = useState(false)
+  const [quickSettingsOpen, setQuickSettingsOpen] = useState(false)
   const [isEditMode, setIsEditMode] = useState(false)
   const [hoverHidden, setHoverHidden] = useState(false)
   const windows = /Windows/i.test(navigator.userAgent)
@@ -271,6 +282,13 @@ function SubtitleOverlay(): React.JSX.Element {
   const linux = !windows && !mac && /Linux/i.test(navigator.userAgent)
   const [completedCaptions, setCompletedCaptions] = useState<ResultData[]>([])
   const latestCaption = useRef<number | undefined>(undefined)
+  // When the last finished sentence arrived: an older live line is stale.
+  const lastFinalAt = useRef(0)
+  // The words being spoken now, shown before their sentence is finished.
+  const [liveLine, setLiveLineState] = useState(false)
+  // The result handler is memoized; it reads the live state through this ref.
+  const liveLineRef = useRef(false)
+  const setLiveLine = useCallback((live: boolean): void => { liveLineRef.current = live; setLiveLineState(live) }, [])
   const supportsCaptionModes = windows || mac
   const recordMode = supportsCaptionModes && config.captionMode === 'record'
   const [isEditing, setIsEditing] = useState(false)
@@ -284,6 +302,8 @@ function SubtitleOverlay(): React.JSX.Element {
   const resizeRef = useRef<{ id: number; side: ResizeSide; x: number; y: number; frame?: number } | null>(null)
 
   const a11y = config.accessibility
+  // Reduced motion and low-power rendering jump to new lines instead of gliding.
+  const smoothScrollOff = a11y.reducedMotion || config.lowPowerRendering
 
   const resetSilenceTimer = useCallback((at = Date.now()) => {
     if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
@@ -295,13 +315,32 @@ function SubtitleOverlay(): React.JSX.Element {
   const handleResult = useCallback((data: unknown) => {
     const result = data as ResultData
     if (!result.sourceText?.trim()) return
+    if (supportsCaptionModes && result.isInterim) {
+      // Show the Japanese as it is spoken, with the live translation draft beneath it.
+      if (result.timestamp <= lastFinalAt.current) return
+      setLiveLine(true)
+      setConfirmedText(result.confirmedText ?? result.sourceText)
+      setInterimText(result.confirmedText !== undefined ? result.interimText ?? '' : '')
+      // The live Chinese draft, when the translator has one for these words.
+      setTranslatedText(result.translatedText ?? '')
+      setSpeakerLabel(result.speakerLabel ?? null)
+      setVisible(true)
+      resetSilenceTimer()
+      return
+    }
     if (supportsCaptionModes) {
-      if (result.isInterim || !result.translatedText?.trim()) return
+      if (!result.translatedText?.trim()) return
+      if (!result.captionRevision) {
+        lastFinalAt.current = Math.max(lastFinalAt.current, Date.now())
+        setLiveLine(false)
+      }
       if (result.captionRevision) {
         setCompletedCaptions(previous => previous.map(caption =>
           caption.timestamp === result.timestamp ? { ...caption, ...result } : caption
         ))
-        if (latestCaption.current !== result.timestamp) return
+        // A correction to the newest finished sentence updates the bottom pair,
+        // unless the next sentence is already live there: then only its history row.
+        if (latestCaption.current !== result.timestamp || liveLineRef.current) return
       } else {
         latestCaption.current = result.timestamp
         setCompletedCaptions(previous => [
@@ -340,7 +379,7 @@ function SubtitleOverlay(): React.JSX.Element {
 
     setVisible(true)
     resetSilenceTimer()
-  }, [resetSilenceTimer, supportsCaptionModes])
+  }, [resetSilenceTimer, supportsCaptionModes, setLiveLine])
 
   const startDrag = (event: React.PointerEvent<HTMLDivElement>): void => {
     if (isEditMode || event.button !== 0 || !event.isPrimary || dragRef.current) return
@@ -431,12 +470,15 @@ function SubtitleOverlay(): React.JSX.Element {
   useLayoutEffect(() => {
     const scroller = captionScrollRef.current
     if (!scroller) return
-    const toEnd = (): void => { scroller.scrollTop = scroller.scrollHeight }
+    const toEnd = (): void => {
+      if (supportsCaptionModes && !smoothScrollOff) scroller.scrollTo?.({ top: scroller.scrollHeight, behavior: 'smooth' })
+      else scroller.scrollTop = scroller.scrollHeight
+    }
     toEnd()
     const observer = new ResizeObserver(toEnd)
     for (const child of Array.from(scroller.children)) observer.observe(child)
     return () => observer.disconnect()
-  }, [confirmedText, interimText, translatedText, completedCaptions, isEditing, speakerLabel])
+  }, [confirmedText, interimText, translatedText, completedCaptions, isEditing, speakerLabel, supportsCaptionModes, smoothScrollOff])
 
   // Load initial settings and listen for changes
   useEffect(() => {
@@ -500,7 +542,7 @@ function SubtitleOverlay(): React.JSX.Element {
   // Subscribe to the result types used by the current platform
   useEffect(() => {
     const unsubResult = window.api.onTranslationResult(handleResult)
-    const unsubInterim = supportsCaptionModes ? undefined : window.api.onInterimResult(handleResult)
+    const unsubInterim = window.api.onInterimResult(handleResult)
     const unsubDraft = supportsCaptionModes ? undefined : window.api.onDraftResult(handleResult)
     const unsubActivity = supportsCaptionModes ? undefined : window.api.onSubtitleActivity?.(at => {
       setVisible(true)
@@ -511,6 +553,7 @@ function SubtitleOverlay(): React.JSX.Element {
       silenceTimerRef.current = null
       latestCaption.current = undefined
       setCompletedCaptions([])
+      setLiveLine(false)
       setConfirmedText('')
       setInterimText('')
       setTranslatedText('')
@@ -716,9 +759,12 @@ function SubtitleOverlay(): React.JSX.Element {
         data-caption-box=""
         {...dragHandlers}
         onPointerEnter={() => {
+          setToolbarHover(true)
           if (mac && !config.hideOnHover) window.api.setSubtitleCaptionHover?.(true)
         }}
         onPointerLeave={() => {
+          setToolbarHover(false)
+          setQuickSettingsOpen(false)
           if (mac) window.api.setSubtitleCaptionHover?.(false)
         }}
         style={{
@@ -734,7 +780,10 @@ function SubtitleOverlay(): React.JSX.Element {
           pointerEvents: captionVisible && !captionHoverHidden ? 'auto' : 'none',
           cursor: isEditMode ? 'auto' : 'move',
           touchAction: isEditMode ? 'auto' : 'none',
-          textAlign: 'center',
+          // The floating window is a left-aligned transcript (one pair per sentence);
+          // it fills the window so the box never jumps as words arrive.
+          textAlign: supportsCaptionModes ? 'left' : 'center',
+          ...(supportsCaptionModes && { height: '100%' }),
           // A box taller than its window scrolls instead of being clipped.
           maxHeight: '100%',
           display: 'flex',
@@ -743,19 +792,32 @@ function SubtitleOverlay(): React.JSX.Element {
         }}
       >
         {directPointer && captionVisible && !captionHoverHidden && !isEditMode && !isDragMode && resizeHandles(boxResizeSides)}
+        {directPointer && captionVisible && toolbarHover && !captionHoverHidden && !isEditMode && !isDragMode && (
+          <FloatingToolbar
+            translationOnly={config.translationOnly === true}
+            fontSize={config.fontSize}
+            backgroundOpacity={config.backgroundOpacity}
+            settingsOpen={quickSettingsOpen}
+            onToggleSettings={() => setQuickSettingsOpen(open => !open)}
+          />
+        )}
         {/* The edge handles stay outside this scroller so they keep to the box edges. */}
-        <div ref={captionScrollRef} style={{ minHeight: 0, overflowY: 'auto', scrollbarWidth: 'thin' }}>
-        {recordMode && completedCaptions.slice(0, -1).map(caption => (
-          <div key={caption.timestamp} style={{ marginBottom: '0.5rem', wordBreak: 'break-word', ...outlineStyle, ...spacingStyle }}>
-            <div style={{ color: effectiveSourceColor, fontSize: effectiveFontSize, fontWeight: 600 }}>
-              {caption.speakerLabel && <strong>{caption.speakerLabel}{' '}</strong>}
-              {caption.sourceText}
-            </div>
-            <div style={{ color: effectiveTranslatedColor, fontSize: translatedFontSize, fontWeight: 600 }}>
-              {caption.translatedText}
-            </div>
-          </div>
+        <div ref={captionScrollRef} style={{ minHeight: 0, overflowY: 'auto', scrollbarWidth: 'thin', ...(supportsCaptionModes && { flex: '1 1 auto' }) }}>
+        {/* Transcript layout: the lines sit at the bottom and older ones scroll up. */}
+        <div style={supportsCaptionModes ? { minHeight: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' } : undefined}>
+        {supportsCaptionModes && transcriptHistory(completedCaptions, liveLine, recordMode ? Infinity : FLOATING_HISTORY_PAIRS).map(pair => (
+          <BilingualPair
+            key={pair.key}
+            source={pair.source}
+            translation={pair.translation}
+            speakerLabel={pair.speakerLabel}
+            showSource={!config.translationOnly}
+            sourceStyle={{ color: effectiveSourceColor, fontSize: effectiveFontSize, fontWeight: 600, lineHeight: 1.5, ...outlineStyle, ...spacingStyle }}
+            translationStyle={{ color: effectiveTranslatedColor, fontSize: translatedFontSize, fontWeight: 600, lineHeight: 1.5, ...outlineStyle, ...spacingStyle }}
+          />
         ))}
+        {/* The newest sentence, live or just finished: original above, translation below. */}
+        <div key="current-pair" data-pair="current" style={{ display: 'flex', flexDirection: 'column' }}>
         {/* Speaker label from diarization (#549) */}
         {speakerLabel && (
           <div
@@ -772,10 +834,11 @@ function SubtitleOverlay(): React.JSX.Element {
           </div>
         )}
 
-        {/* Source text: confirmed (stable) + interim (dimmed, still changing) */}
-        <div
+        {/* Source text: confirmed (stable) + interim (dimmed, still changing). Hidden in translation only. */}
+        {!config.translationOnly && <div
           aria-live="polite"
           style={{
+            display: 'block',
             fontSize: `${effectiveFontSize}px`,
             fontWeight: 600,
             lineHeight: 1.5,
@@ -789,7 +852,7 @@ function SubtitleOverlay(): React.JSX.Element {
           {interimText && (
             <span style={{ color: a11y.highContrast ? 'rgba(255,255,255,0.7)' : INTERIM_TEXT_COLOR }}>{interimText}</span>
           )}
-        </div>
+        </div>}
 
         {/* Translation: only updates on finalized results — assertive for screen readers */}
         {translatedText && !isEditing && (
@@ -810,6 +873,9 @@ function SubtitleOverlay(): React.JSX.Element {
               fontWeight: 600,
               lineHeight: 1.5,
               marginTop: '0.25rem',
+              display: 'block',
+              // A live draft is softer until the finished translation replaces it.
+              opacity: liveLine ? LIVE_DRAFT_OPACITY : 1,
               ...outlineStyle,
               wordBreak: 'break-word',
               cursor: isEditMode ? 'text' : 'inherit',
@@ -894,6 +960,8 @@ function SubtitleOverlay(): React.JSX.Element {
             </button>
           </div>
         )}
+        </div>
+        </div>
         </div>
       </div>
     </div>

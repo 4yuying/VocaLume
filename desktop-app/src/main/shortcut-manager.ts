@@ -99,13 +99,23 @@ export function registerGlobalShortcuts(ctx: AppContext): () => void {
 
   // Toggle overlay visibility
   tryRegister('toggle-overlay', shortcuts['toggle-overlay'], () => {
+    // System audio started from Chrome keeps this window hidden; showing it
+    // moves the captions back here and ends Chrome's share of them.
+    if (ctx.showDesktopCaptions?.()) {
+      if (!ctx.subtitleWindow || ctx.subtitleWindow.isDestroyed()) ctx.openDesktopSubtitleWindow?.()
+      log.info('Captions moved from the browser to the floating window via shortcut')
+      return
+    }
     const win = ctx.subtitleWindow
     if (!win) return
 
+    // Remembered, so state changes during this session do not bring it back.
     if (win.isVisible()) {
+      ctx.floatingWindowHiddenByUser = true
       win.hide()
       log.info('Overlay hidden via shortcut')
     } else {
+      ctx.floatingWindowHiddenByUser = false
       win.show()
       log.info('Overlay shown via shortcut')
     }

@@ -17,6 +17,24 @@ export interface AppContext {
   openSettings?: () => BrowserWindow | null
   /** Prevent the desktop capture controls from interrupting an extension session. */
   extensionConnected?: boolean
+  /** Create the desktop renderer without showing it, for capture started by the extension. */
+  openDesktopRenderer?: () => BrowserWindow | null
+  /** System-audio capture started by the extension: keep the floating caption window hidden. */
+  extensionSystemCapture?: boolean
+  /** Moves a browser-started system-audio capture to the App's floating window. True when it did. */
+  showDesktopCaptions?: () => boolean
+  /** A browser is displaying the live captions; the floating window stays hidden. */
+  browserShowsCaptions?: boolean
+  /** The browser showing the captions sends its video player's own sound, so the App listens to only that. */
+  browserPlayerAudio?: boolean
+  /** The viewer hid the floating window (toggle-overlay shortcut) for this session. */
+  floatingWindowHiddenByUser?: boolean
+  /** The floating window is being moved or edited (drag or edit mode), so it stays shown. */
+  floatingWindowPositioning?: boolean
+  /** The master subtitle-translation switch; resolves to whether the App is capturing. */
+  setTranslation?: (on: boolean) => Promise<boolean>
+  /** Creates the floating caption window when it does not exist yet. */
+  openDesktopSubtitleWindow?: () => void
   /** Shared with the Windows native host to prevent a second live decoder. */
   liveCaptureClaimPath?: string
   pipelineStarting?: boolean

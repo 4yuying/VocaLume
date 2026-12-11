@@ -5,6 +5,7 @@ export const UI_KO = {
   "Official website": "공식 웹사이트",
   "License": "라이선스",
   "Caption source": "자막 소스",
+  "Desktop system audio": "데스크톱 시스템 오디오",
   "Applies the next time captions start": "다음에 자막을 시작할 때 적용",
   "Single pair": "한 쌍",
   "Four entries": "네 쌍",
@@ -272,3 +273,32 @@ export const UI_KO = {
   "Translation incomplete": "번역을 완료하지 못했습니다",
   "The test sends one sample sentence and uses your API quota.": "연결 테스트에서 예문 한 문장을 보내며 API 사용량이 차감됩니다."
 };
+
+// Caption preset (Original / Enhanced live).
+Object.assign(UI_KO, {
+  "Caption preset": "자막 프리셋",
+  "Enhanced live": "향상된 실시간",
+  "Original": "원본",
+  "Original: upstream VocaLume single captions, without automatic stream names.": "원본: 기존 VocaLume의 한 문장 자막이며 방송 이름을 자동으로 추가하지 않습니다.",
+  "Enhanced: two rolling sentences, automatic stream names, live translations, continues on the next stream.": "향상: 두 문장 롤링 자막, 방송 이름 자동 인식, 실시간 번역, 다음 방송에서도 계속.",
+  "Enhanced: two rolling sentences, automatic stream names, live translations, continues on the next stream. Original: upstream VocaLume single captions.": "향상: 두 문장 롤링 자막, 방송 이름 자동 인식, 실시간 번역, 다음 방송에서도 계속. 원본: 기존 VocaLume의 한 문장 자막."
+});
+
+// Captions handed to the App's floating window.
+Object.assign(UI_KO, {
+  "Captions moved to the desktop App's floating window": "자막이 데스크톱 앱의 플로팅 창으로 이동했습니다"
+});
+
+// YouTube CC and subtitle translation switches.
+Object.assign(UI_KO, {
+  "When on, the YouTube video or stream you are watching shows captions in the player; when off or away from YouTube, the desktop App's floating window shows them.": "켜면 보고 있는 YouTube 동영상과 라이브의 플레이어에 자막이 표시됩니다. 끄거나 YouTube를 벗어나면 데스크톱 앱 플로팅 창에 표시됩니다.",
+  "Could not switch YouTube CC": "YouTube CC를 전환할 수 없습니다",
+  "Could not start YouTube CC": "YouTube CC를 시작할 수 없습니다",
+  "Turn on subtitle translation": "자막 번역 켜기",
+  "Turn off subtitle translation": "자막 번역 끄기",
+  "Turning on subtitle translation…": "자막 번역을 켜는 중…",
+  "Turning off subtitle translation…": "자막 번역을 끄는 중…",
+  "The desktop App is busy with other captions": "데스크톱 앱이 다른 자막 작업 중입니다",
+  "Subtitle translation turns back on with the next YouTube video": "다음 YouTube 동영상에서 자막 번역이 자동으로 다시 켜집니다",
+  "Cancel": "취소"
+});

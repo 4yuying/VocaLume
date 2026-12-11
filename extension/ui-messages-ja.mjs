@@ -5,6 +5,7 @@ export const UI_JA = {
   "Official website": "公式サイト",
   "License": "ライセンス",
   "Caption source": "字幕ソース",
+  "Desktop system audio": "デスクトップのシステム音声",
   "Applies the next time captions start": "次に字幕を開始したときに適用",
   "Single pair": "1 組表示",
   "Four entries": "4 組表示",
@@ -272,3 +273,32 @@ export const UI_JA = {
   "Translation incomplete": "翻訳が完了していません",
   "The test sends one sample sentence and uses your API quota.": "接続テストはサンプル文を1つ送信し、API の利用枠を消費します。"
 };
+
+// Caption preset (Original / Enhanced live).
+Object.assign(UI_JA, {
+  "Caption preset": "字幕プリセット",
+  "Enhanced live": "強化リアルタイム",
+  "Original": "オリジナル",
+  "Original: upstream VocaLume single captions, without automatic stream names.": "オリジナル：元の VocaLume の 1 文字幕。配信者名などは自動で追加しません。",
+  "Enhanced: two rolling sentences, automatic stream names, live translations, continues on the next stream.": "強化：2 文のローリング字幕、配信名の自動認識、ライブ翻訳、次の配信でも継続。",
+  "Enhanced: two rolling sentences, automatic stream names, live translations, continues on the next stream. Original: upstream VocaLume single captions.": "強化：2 文のローリング字幕、配信名の自動認識、ライブ翻訳、次の配信でも継続。オリジナル：元の VocaLume の 1 文字幕。"
+});
+
+// Captions handed to the App's floating window.
+Object.assign(UI_JA, {
+  "Captions moved to the desktop App's floating window": "字幕はデスクトップアプリのフローティングウィンドウに移動しました"
+});
+
+// YouTube CC and subtitle translation switches.
+Object.assign(UI_JA, {
+  "When on, the YouTube video or stream you are watching shows captions in the player; when off or away from YouTube, the desktop App's floating window shows them.": "オンにすると、見ている YouTube 動画や配信のプレーヤーに字幕を表示します。オフのときや YouTube 以外では、デスクトップアプリのフローティングウィンドウに表示します。",
+  "Could not switch YouTube CC": "YouTube CC を切り替えられませんでした",
+  "Could not start YouTube CC": "YouTube CC を開始できませんでした",
+  "Turn on subtitle translation": "字幕翻訳をオンにする",
+  "Turn off subtitle translation": "字幕翻訳をオフにする",
+  "Turning on subtitle translation…": "字幕翻訳をオンにしています…",
+  "Turning off subtitle translation…": "字幕翻訳をオフにしています…",
+  "The desktop App is busy with other captions": "デスクトップアプリは別の字幕処理中です",
+  "Subtitle translation turns back on with the next YouTube video": "次の YouTube 動画で字幕翻訳が自動的に再開します",
+  "Cancel": "キャンセル"
+});

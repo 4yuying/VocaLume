@@ -119,8 +119,11 @@
           <label for="speechTarget">翻譯成<select id="speechTarget"></select></label>
         </div>
         <div class="field-row">
-          <label for="captionInput" title="下次開始收音時套用">字幕來源<select id="captionInput"><option value="auto">自動</option><option value="audio">語音辨識</option><option value="youtube">YouTube CC</option></select></label>
+          <label for="captionInput" title="下次開始收音時套用">字幕來源<select id="captionInput"><option value="auto">自動</option><option value="audio">語音辨識</option><option value="youtube">YouTube CC</option><option value="system">桌面系統聲音</option></select></label>
           <label for="captionMode">字幕顯示<select id="captionMode"><option value="realtime" title="單組字幕 · 等待完整譯文">單組字幕</option><option value="record" title="四組字幕 · 保留完整記錄">四組字幕</option></select></label>
+        </div>
+        <div class="field-row">
+          <label for="captionPreset" title="增強：兩句滾動字幕、自動直播名稱、即時譯文、換直播自動延續。原創：上游 VocaLume 的單句字幕。">字幕模式<select id="captionPreset"><option value="enhanced">增強即時模式</option><option value="original">原創模式</option></select></label>
         </div>
         <div class="field-row">
           <label for="position">顯示位置<select id="position"><option value="6">靠近底部</option><option value="12">稍微提高</option><option value="20">畫面中下方</option></select></label>
@@ -143,7 +146,7 @@
         <div class="panel-heading"><h2>字幕外觀</h2></div>
         <section id="appearance" class="caption-settings" aria-label="字幕外觀">
           <div id="captionPreviewStage"><div id="captionPreview" aria-label="字幕外觀預覽"><span id="previewJa">原文字幕</span><span id="previewZh">翻譯字幕</span></div></div>
-          <label for="fontSize" class="range-field"><span class="range-head">文字大小 <output id="fontSizeValue">22 px</output></span><input id="fontSize" type="range" min="14" max="42" step="1" value="22"></label>
+          <label for="fontSize" class="range-field"><span class="range-head">文字大小 <output id="fontSizeValue">22 px</output></span><input id="fontSize" type="range" min="14" max="48" step="1" value="22"></label>
           <div class="swatch-row"><label for="japaneseColor">原文顏色<input id="japaneseColor" type="color" value="#ffffff"></label><label for="chineseColor">譯文顏色<input id="chineseColor" type="color" value="#ffffff"></label><label for="outlineColor">描邊顏色<input id="outlineColor" type="color" value="#000000"></label></div>
           <div class="field-row align-center"><label class="switch" for="showOutline"><span><strong>文字描邊</strong></span><input id="showOutline" type="checkbox" role="switch" checked><span class="switch-track" aria-hidden="true"></span></label><label for="outlineWidth" class="range-field"><span class="range-head">粗細 <output id="outlineWidthValue">1 px</output></span><input id="outlineWidth" type="range" min="0" max="4" step="0.5" value="1"></label></div>
           <details class="nested"><summary>背景與透明度</summary>
@@ -183,8 +186,9 @@
     </fieldset>
   </div>
   <section id="speechDock" class="speech-dock" aria-label="語音字幕控制" hidden>
-    <div class="speech-status"><span id="captureDot" class="status-dot" aria-hidden="true"></span><p id="status" role="status" aria-live="polite">正在確認字幕狀態…</p></div>
-    <div class="actions"><button id="start" class="primary" type="button" disabled>開始語音字幕</button><button id="stop" class="stop" type="button" disabled hidden>停止收音</button></div>
+    <div class="speech-status"><span id="captureDot" class="status-dot" aria-hidden="true"></span><p id="status" role="status" aria-live="polite">正在確認字幕狀態…</p><button id="cancelResume" class="text-button" type="button" hidden>取消</button></div>
+    <div class="actions"><button id="translation" class="primary" type="button" aria-pressed="false" disabled>開啟字幕翻譯</button></div>
+    <label class="cc-switch" title="開啟時，正在看的 YouTube 影片與直播會在播放器顯示字幕；關閉或離開 YouTube 時，字幕改由桌面 App 懸浮窗顯示。"><input id="youtubeCc" type="checkbox"><span>YouTube CC</span></label>
   </section>
   <footer><span class="save-dot" aria-hidden="true"></span><p id="languageStatus" role="status" aria-live="polite">正在讀取設定…</p><a id="officialWebsite" href="https://vocalume.4yuying.tech/" target="_blank" rel="noopener noreferrer">官方網站</a></footer>
 </main>

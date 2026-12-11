@@ -135,3 +135,16 @@ test('site choices reach the extension and only the official page can change the
   await new Promise(setImmediate);
   assert.equal(store.settings[key], 'auto');
 });
+
+test('the Original preset\'s listening/translating indicator is localized in all five languages', async () => {
+  const store = storage('zh-TW');
+  const text = {nodeType: 3, nodeValue: ''};
+  const line = {children: [text], firstChild: text, setAttribute() {}, getAttribute() {}};
+  const context = {chrome: store.chrome, navigator: {languages: ['zh-TW']}, document: {querySelectorAll: () => [line]}, window: {addEventListener() {}}};
+  run('page-language.js', context);
+  context.VocaLumePageLanguage.bind(line, '正在聆聽／翻譯…');
+  await Promise.resolve();
+  const shown = {};
+  for (const language of ['zh-TW', 'zh-CN', 'en', 'ja', 'ko']) {store.change(language); shown[language] = text.nodeValue;}
+  assert.deepEqual(shown, {'zh-TW': '正在聆聽／翻譯…', 'zh-CN': '正在聆听或翻译…', en: 'Listening or translating…', ja: '聞き取り・翻訳中…', ko: '듣는 중 또는 번역 중…'});
+});

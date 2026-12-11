@@ -25,6 +25,7 @@ import { isSpeechToneMode, type SpeechToneMode } from './SpeechTone'
 import { GERProcessor } from './GERProcessor'
 import { MemoryMonitor } from './MemoryMonitor'
 import { AdaptiveRouter } from './AdaptiveRouter'
+import { mergeGlossaries } from '../engines/translator/glossary-manager'
 import { plamoHistory } from '../main/plamo-3-prompt'
 import type { AdaptiveRoutingConfig } from './AdaptiveRouter'
 import { createLogger } from '../main/logger'
@@ -135,8 +136,11 @@ export class TranslationPipeline extends EventEmitter {
   private sessionAbort: AbortController | null = null
   private sessionStartPromise: Promise<E2EStreamingSession | null> | null = null
 
-  // Glossary terms for context-aware translation
+  // Glossary terms for context-aware translation: the saved glossary plus the
+  // current session's names (see setSessionGlossary).
   private glossary: GlossaryEntry[] = []
+  private savedGlossary: GlossaryEntry[] = []
+  private sessionGlossary: GlossaryEntry[] = []
 
   // Adaptive quality routing (#547)
   private adaptiveRouter = new AdaptiveRouter()
@@ -261,15 +265,38 @@ export class TranslationPipeline extends EventEmitter {
     }
   }
 
-  /** Set glossary terms for context-aware translation */
+  /** Set the saved glossary terms for context-aware translation */
   setGlossary(glossary: GlossaryEntry[]): void {
+    this.savedGlossary = glossary.map(entry => ({ ...entry }))
+    this.applyGlossary()
+  }
+
+  /**
+   * Names for the current live session only, such as a YouTube stream's
+   * title and channel names from the browser extension. They join recognition
+   * hints and translation but are never saved; a saved term with the same
+   * source wins. An empty list clears them.
+   */
+  setSessionGlossary(entries: GlossaryEntry[]): void {
+    const next = entries.map(entry => ({ ...entry }))
+    if (JSON.stringify(next) === JSON.stringify(this.sessionGlossary)) return
+    this.sessionGlossary = next
+    this.applyGlossary()
+  }
+
+  /** The session names currently applied (for diagnostics and tests). */
+  getSessionGlossary(): GlossaryEntry[] {
+    return this.sessionGlossary.map(entry => ({ ...entry }))
+  }
+
+  private applyGlossary(): void {
     this.configurationRevision++
     this.translationCache.clear()
     this.streaming.resetSourceContext()
-    this.glossary = glossary.map(entry => ({ ...entry }))
+    this.glossary = mergeGlossaries(this.sessionGlossary, this.savedGlossary).map(entry => ({ ...entry }))
     this.engineManager.sttEngine?.setVocabularyHints?.(this.glossary.map(entry => entry.source))
     this.engineManager.sttEngine?.setGlossary?.(this.glossary)
-    this.adaptiveRouter.setGlossary(glossary)
+    this.adaptiveRouter.setGlossary(this.glossary)
   }
 
   /** Configure source and target languages */
@@ -540,8 +567,9 @@ export class TranslationPipeline extends EventEmitter {
     if (contextual !== undefined && !this.glossary.some(entry => entry.source && text.includes(entry.source))) return contextual
     const translator = this.engineManager.translator
     if (!translator) throw new Error('Translator engine not initialized')
+    const streamTerms = from === 'ja' ? this.sessionGlossary.map(entry => entry.source) : []
     const context = { ...this.contextBuffer.forCaption(from, to, this.glossary.length ? this.glossary : undefined, sourceContext, translator.id),
-      ...(signal && { signal }) }
+      ...(streamTerms.length && { streamTerms }), ...(signal && { signal }) }
     // For other directions some engines still consume generated history. Avoid
     // carrying an answer from a different previous segment over to this cue.
     const allowCache = !this.adaptiveRouter.getConfig().enabled && ((from === 'ja' && to === 'zh') ||

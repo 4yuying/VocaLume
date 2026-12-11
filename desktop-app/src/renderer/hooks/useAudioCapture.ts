@@ -7,15 +7,16 @@ import {
 import { firstCloudFollowUpRetry, getAdaptiveStreamingDelay } from './adaptiveStreamingCadence'
 import { CapturePreviewAdmission } from './CapturePreviewAdmission'
 import { CascadeCaptureBuffer, CAPTURE_CUT_SAMPLES, PRE_SPEECH_PAD_MS } from './cascadeCaptureBuffer'
-import { GuidedCapture } from './guidedCapture'
+import { GuidedCapture, guidedPreviewSeconds } from './guidedCapture'
 import { releaseAcceptedVadAudio } from './vadAcceptedAudio'
 import { createInputLevel, type InputLevel } from './input-level'
 import {
-  CascadeCapture, CLOUD_PREVIEW_PAUSE_MS, CLOUD_SPEECH_END_MS,
+  CascadeCapture, CLOUD_PREVIEW_PAUSE_MS, CLOUD_SPEECH_END_MS, LOCAL_SPEECH_END_MS,
   SPEECH_ONSET_PROBABILITY, SPEECH_END_PROBABILITY
 } from './captureSegmentation'
 import type { SpeechEvidence } from '../../engines/types'
 import { openLiveStream } from './liveStreamSource'
+import { createSystemCaptureInput } from './systemCaptureInput'
 
 type PreviewDelivery = (buffer: Float32Array, evidence?: SpeechEvidence) => Promise<number>
 type FinalDelivery = (buffer: Float32Array, evidence?: SpeechEvidence) => void
@@ -120,6 +121,7 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
   const audioContextRef = useRef<AudioContext | null>(null)
   const refreshDevicesRef = useRef<(() => Promise<void>) | null>(null)
   const liveStreamRef = useRef<{ start: () => void; close: () => void } | null>(null)
+  const systemInputRef = useRef<{ close: () => void } | null>(null)
   const sourceEndedCallbackRef = useRef<((reason: string) => void) | null>(null)
 
   // Windows and cloud translation retain the pause-aware capture path.
@@ -250,6 +252,8 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
     }
     liveStreamRef.current?.close()
     liveStreamRef.current = null
+    systemInputRef.current?.close()
+    systemInputRef.current = null
     const vadContext = vadAudioContextRef.current
     vadAudioContextRef.current = null
     if (vadContext && vadContext.state !== 'closed') {
@@ -314,7 +318,7 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
         final: (audio, evidence) => {
           if (vadAudioContextRef.current === vadContext) speechEndCallbackRef.current?.(audio, evidence)
         }
-      }, effectiveInterval / 1000) : null
+      }, guidedPreviewSeconds(effectiveInterval)) : null
       const cascadeBuffer = captureMode === 'cascade' && boundedCapture && !preferPauses && !guided ? new CascadeCaptureBuffer() : null
       cascadeBufferRef.current = cascadeBuffer
       // #721: build the 100ms chunker only for realtime mode
@@ -343,8 +347,13 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
             // System audio only — no microphone
             const loopback = await getLoopbackStream()
             loopbackStreamRef.current = loopback
-            console.log('[audio-capture] Using system audio loopback')
-            return loopback
+            // While a browser's video player shows the captions, the App hears
+            // only that player's sound (the browser sends it), else the whole Mac.
+            const initial = await window.api.getCaptureInput().catch(() => 'system' as const)
+            const input = createSystemCaptureInput(vadContext, loopback, initial, window.api)
+            systemInputRef.current = input
+            console.log('[audio-capture] Using system audio loopback, listening to', initial)
+            return input.stream
           }
 
           // Get microphone stream (used for 'microphone' and 'both' modes)
@@ -373,7 +382,7 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
         positiveSpeechThreshold: SPEECH_ONSET_PROBABILITY,
         negativeSpeechThreshold: SPEECH_END_PROBABILITY,
         ...(cascadeBuffer && { preSpeechPadMs: PRE_SPEECH_PAD_MS }),
-        redemptionMs: preferPauses ? CLOUD_SPEECH_END_MS : 1400,
+        redemptionMs: preferPauses ? CLOUD_SPEECH_END_MS : LOCAL_SPEECH_END_MS,
         minSpeechMs: 250,
         // AudioWorklet runs audio processing off the main thread (replaces deprecated ScriptProcessor)
         processorType: 'AudioWorklet',

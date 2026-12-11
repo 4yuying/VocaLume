@@ -679,3 +679,13 @@ export const UI_DESKTOP_JA = {
   "Speak a translated reply": "話して翻訳を読み上げる",
   "Offline voices: Kokoro-82M for English (about 80MB on first use) and your system voices for other languages.": "オフライン読み上げ：英語は Kokoro-82M（初回に約80MB 取得）、その他の言語はシステムの音声を使います。"
 };
+
+// Floating window toolbar.
+Object.assign(UI_DESKTOP_JA, {
+  "Show bilingual captions": "二か国語字幕を表示",
+  "Show translation only": "訳文のみ表示",
+  "Quick appearance settings": "表示のクイック設定",
+  "Floating window font size": "フローティングウィンドウの文字サイズ",
+  "Floating window background opacity": "フローティングウィンドウの背景の不透明度",
+  "Turn off subtitle translation": "字幕翻訳をオフにする"
+});

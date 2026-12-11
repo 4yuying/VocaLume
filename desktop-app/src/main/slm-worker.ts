@@ -24,7 +24,7 @@ import { buildPlamo3Prompt, normalizeWrittenCantonese } from './plamo-3-prompt'
 import type { Llama, LlamaCompletion, LlamaModel, LlamaContext, LlamaContextSequence, Token } from 'node-llama-cpp'
 import { realpath } from 'node:fs/promises'
 import { LANG_NAMES_EN, LANG_NAMES_ZH } from '../engines/language-names'
-import { formatGlossaryPrompt, selectApplicableGlossary } from '../engines/translator/glossary-utils'
+import { formatGlossaryPrompt, formatStreamTermsPrompt, selectApplicableGlossary } from '../engines/translator/glossary-utils'
 import { buildJaZhFidelityGuidance, finishJaZhTranslation } from '../engines/translator/ja-zh-fidelity'
 import { applyTaiwanLivestreamTerminology, normalizeHongKongChinese, normalizeTaiwanChinese } from '../../../extension/taiwan-chinese.mjs'
 import { finishZhJaTranslation } from '../engines/translator/zh-ja-fidelity'
@@ -77,6 +77,7 @@ interface TranslateContextPayload {
   writingStyle?: WritingStyle
   previousSegments?: Array<{ source: string; translated: string }>
   glossary?: Array<{ source: string; target: string }>
+  streamTerms?: string[]
 }
 
 /**
@@ -265,13 +266,18 @@ async function handleInit(
 }
 
 /** Build context sections for the translation prompt */
-function buildContextPrompt(text: string, ctx?: {
+function buildContextPrompt(text: string, to: string, ctx?: {
   previousSegments?: Array<{ source: string; translated: string }>
   glossary?: Array<{ source: string; target: string }>
+  streamTerms?: string[]
 }): string {
   if (!ctx) return ''
 
   const parts: string[] = []
+
+  // The live stream's names, to repair names speech recognition misheard
+  const streamPrompt = formatStreamTermsPrompt(text, ctx.streamTerms, to)
+  if (streamPrompt) parts.push(streamPrompt)
 
   // Glossary terms that the sentence can actually use
   const glossaryPrompt = formatGlossaryPrompt(selectApplicableGlossary(text, ctx.glossary))
@@ -299,7 +305,7 @@ function buildTranslationPrompt(
 ): string {
   const fromLang = LANG_NAMES_EN[from] ?? from
   const toLang = LANG_NAMES_EN[to] ?? to
-  const contextSection = buildContextPrompt(text, translationContextForModel(translateContext, activeModelType))
+  const contextSection = buildContextPrompt(text, to, translationContextForModel(translateContext, activeModelType))
 
   if (activeModelType === 'plamo') {
     // PLaMo-2-Translate uses structured tags for translation.
@@ -964,7 +970,7 @@ async function handleTranslateSimulMt(
       log.debug(`SimulMT session created for ${langPair}`)
     }
 
-    const contextSection = buildContextPrompt(text, translationContextForModel(translateContext, activeModelType))
+    const contextSection = buildContextPrompt(text, to, translationContextForModel(translateContext, activeModelType))
     const prompt = contextSection + buildSimulMtPrompt(text, from, to, isRevision)
     const inferenceParams = getInferenceParams()
 

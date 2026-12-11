@@ -10,7 +10,7 @@ export function resetTranslationHistory(
 
 /** Small translation models can translate reference history instead of the input.
  * Keep terminology but do not prepend earlier utterances to these models. */
-export function translationContextForModel<T extends { previousSegments?: unknown[]; sourceContext?: string }>(
+export function translationContextForModel<T extends { previousSegments?: unknown[]; sourceContext?: string; streamTerms?: string[] }>(
   context: T | undefined, modelType: string
 ): T | undefined {
   if (!context || !['hunyuan-mt-15', 'hunyuan-mt-2', 'hunyuan-mt-3'].includes(modelType)) return context
@@ -18,5 +18,8 @@ export function translationContextForModel<T extends { previousSegments?: unknow
   // Passing it into this small model caused question/answer leakage in A/B tests.
   const safe = { ...context, previousSegments: [] }
   delete safe.sourceContext
+  // Stream names reach these models through the glossary; the extra name-list
+  // instruction is translated or echoed by them, like reference history is.
+  delete safe.streamTerms
   return safe
 }

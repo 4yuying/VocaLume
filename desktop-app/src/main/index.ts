@@ -53,7 +53,9 @@ import {
   type MigratableKey
 } from './store-migrations'
 import { sanitizeErrorMessage, getErrorHint } from './error-utils'
-import { ensureDesktopWindows, registerDisplayHandlers } from './window-manager'
+import { ensureDesktopWindows, registerDisplayHandlers, syncDesktopSubtitleWindow } from './window-manager'
+import { syncFloatingWindow } from './floating-window'
+import { createTranslationSwitch } from './translation-switch'
 import { clearOverlayCaptions, sendOverlayCaption } from './subtitle-delivery'
 import { registerAudioHandlers } from './audio-handlers'
 import { registerIpcHandlers } from './ipc-handlers'
@@ -290,6 +292,8 @@ async function initPipeline(): Promise<void> {
   const liveRevisions = new LiveCaptionRevisions()
   ctx.pipeline.on('state-change', state => {
     if (state === PipelineState.RUNNING) setMobileCaptioning(true)
+    // The floating window follows capture: shown while translating, hidden when off.
+    syncFloatingWindow(ctx)
     if (state !== PipelineState.RUNNING) {
       liveRevisions.clear()
       if (ctx.ttsManager?.isEnabled()) ctx.ttsManager.stopPlayback()
@@ -519,6 +523,10 @@ app.whenReady().then(async () => {
     backgroundCompanion = false
     return ensureDesktopWindows(ctx)
   }
+  // Extension-started system audio: a hidden renderer, no Dock icon, no focus change.
+  ctx.openDesktopRenderer = () => ensureDesktopWindows(ctx, false)
+  ctx.openDesktopSubtitleWindow = () => syncDesktopSubtitleWindow(ctx)
+  ctx.setTranslation = createTranslationSwitch(ctx)
   const companion = process.argv.includes('--jtl-companion')
   // TTS playback needs a renderer; browser-only text/audio translation does not.
   if (!companion || ttsEnabled || vmEnabled) ensureDesktopWindows(ctx, !companion)

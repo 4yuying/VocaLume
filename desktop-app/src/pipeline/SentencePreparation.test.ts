@@ -151,15 +151,18 @@ it('hanging clauses and thermal pressure never start optional preparation',async
  } finally {f.processor.reset()}
 })
 
-it('prepares unpunctuated Japanese for PLaMo desktop and confirms the final text independently', async () => {
+it('drafts PLaMo desktop live, prepares unpunctuated Japanese at the pause and confirms the final text independently', async () => {
  const f = fixture('ja', true, 'plamo-3')
  const checkpoint = { ...evidence, checkpointOnly:true as const, captureStartSample:0 }
  try {
   f.setSource('今日は遊びません')
   await f.processor.processStreaming(audio.subarray(0, 16000), 16000, { ...checkpoint, captureEndSample:16000 })
-  expect(f.translate).not.toHaveBeenCalled()
+  // A live draft of the words so far: display only, without caption history.
+  await vi.waitFor(() => expect(f.translate).toHaveBeenCalledOnce())
+  expect(f.translate.mock.calls[0][3]?.previousSegments).toEqual([])
   await f.processor.processStreaming(audio, 16000, { ...checkpoint, captureEndSample:audio.length, preparationOnly:true })
-  expect(f.translate).toHaveBeenCalledOnce()
+  // The pause still prepares the one translation the final reuses.
+  expect(f.translate).toHaveBeenCalledTimes(2)
   expect(f.events.every(result => !result.translatedText)).toBe(true)
   f.finish('今天不玩遊戲。')
   const result = await f.processor.finalizeStreaming(finalAudio, 16000, { ...checkpoint, captureEndSample:finalAudio.length })
@@ -213,5 +216,23 @@ it('discards a PLaMo desktop preparation when later speech changes the original'
   expect(f.translateFinal).toHaveBeenCalledWith('今日は遊びませんと言ったけど、少しだけ遊びます。','ja','zh',undefined,undefined,undefined)
   f.finish('過期的候選譯文')
   expect(f.events.some(result => result.translatedText === '過期的候選譯文')).toBe(false)
+ } finally { f.processor.reset() }
+})
+
+it('drafts PLaMo live for the App floating window too: Chinese appears while the sentence is still spoken', async () => {
+ // Arrange: no browser shows the captions; the floating window does.
+ const f = fixture('ja', true, 'plamo-3')
+ const checkpoint = { ...evidence, checkpointOnly:true as const, captureStartSample:0 }
+ try {
+  // Act: the first rolling recognition, mid-sentence.
+  f.setSource('今日は遊びません')
+  await f.processor.processStreaming(audio.subarray(0, 16000), 16000, { ...checkpoint, captureEndSample:16000 })
+  await new Promise(resolve => setTimeout(resolve, 50))
+  f.finish('今天不玩')
+  await new Promise(resolve => setTimeout(resolve, 0))
+  // Assert: one draft, without caption history, published live.
+  expect(f.translate).toHaveBeenCalledTimes(1)
+  expect(f.translate.mock.calls[0][3]?.previousSegments).toEqual([])
+  expect(f.events.filter(r => r.isInterim).map(r => r.translatedText)).toContain('今天不玩')
  } finally { f.processor.reset() }
 })

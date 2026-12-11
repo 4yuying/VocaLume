@@ -54,25 +54,28 @@
     },
     {
       "matches": ["https://vocalume.vercel.app/*", "https://vocalume.4yuying.tech/*"],
-      "js": ["website-language-content.js"],
+      "js": ["extension-context.js", "website-language-content.js"],
       "run_at": "document_idle"
     },
     {
       "matches": [
         "https://www.youtube.com/*"
       ],
-      "js": [
+      "js": ["extension-context.js", 
         "streamer-vocabulary.js",
         "translation-guards.js",
         "dom-changes.js",
         "page-language.js",
         "caption-window.js",
         "youtube-channel.js",
-        "content.js"
+        "content.js",
+        "player-audio.js",
+        "youtube-player-settings.js"
       ],
       "css": [
         "content.css",
-        "caption-window.css"
+        "caption-window.css",
+        "youtube-player-settings.css"
       ],
       "all_frames": true,
       "run_at": "document_idle"
@@ -84,7 +87,7 @@
         "https://twitter.com/*",
         "https://www.twitter.com/*"
       ],
-      "js": [
+      "js": ["extension-context.js", 
         "streamer-vocabulary.js",
         "translation-guards.js",
         "dom-changes.js",
@@ -108,7 +111,7 @@
         "https://www.twitch.tv/*",
         "https://m.twitch.tv/*"
       ],
-      "js": [
+      "js": ["extension-context.js", 
         "streamer-vocabulary.js",
         "translation-guards.js",
         "dom-changes.js",
@@ -144,7 +147,7 @@
         "https://www.twitch.tv/*",
         "https://m.twitch.tv/*"
       ],
-      "js": [
+      "js": ["extension-context.js", 
         "streamer-vocabulary.js",
         "translation-guards.js",
         "dom-changes.js",
@@ -169,7 +172,7 @@
         "https://vocalume.vercel.app/*",
         "https://vocalume.4yuying.tech/*"
       ],
-      "js": [
+      "js": ["extension-context.js", 
         "reader/text-tools.js",
         "reader/messages.js",
         "reader/content.js"
@@ -205,6 +208,13 @@
         "mac": "Alt+M"
       },
       "description": "Translate text on screen (manga and images)"
+    },
+    "toggle-captions": {
+      "suggested_key": {
+        "default": "Alt+Shift+V",
+        "mac": "Alt+Shift+V"
+      },
+      "description": "Start or stop live captions on this tab"
     }
   },
   "web_accessible_resources": [

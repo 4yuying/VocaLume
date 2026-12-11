@@ -1,0 +1,195 @@
+/* VocaLume's single control-bar button, sized like YouTube's own .ytp-button:
+   a centred 24px icon on a transparent background. */
+.ytp-button.vocalume-yt-gear {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: top;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #fff;
+}
+.ytp-button.vocalume-yt-gear .vocalume-yt-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  pointer-events: none;
+}
+/* Small green dot while captions run. */
+.ytp-button.vocalume-yt-gear::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 13px);
+  left: calc(50% + 6px);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2fd36b;
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .55);
+  opacity: 0;
+  pointer-events: none;
+}
+.ytp-button.vocalume-yt-gear.vocalume-yt-gear-active::after { opacity: 1; }
+
+/* Tooltip above the control bar (positioned by script), as YouTube does. */
+.vocalume-yt-tooltip {
+  position: absolute;
+  z-index: 71;
+  transform: translateX(-50%);
+  padding: 5px 9px;
+  border-radius: 4px;
+  background: rgba(28, 28, 28, .9);
+  color: #eee;
+  font: 500 13px/15px "YouTube Noto", Roboto, -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif;
+  white-space: nowrap;
+  text-shadow: none;
+  pointer-events: none;
+}
+.vocalume-yt-tooltip[hidden] { display: none !important; }
+
+/* Above the in-player captions (45) and YouTube's control bar (59), and
+   clear of the bar itself so its buttons stay reachable. */
+.vocalume-yt-panel {
+  position: absolute;
+  right: 12px;
+  bottom: 60px;
+  z-index: 70;
+  box-sizing: border-box;
+  width: 292px;
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 80px);
+  overflow: auto;
+  padding: 10px 12px 12px;
+  border-radius: 12px;
+  background: rgba(28, 28, 28, .94);
+  color: #eee;
+  font: 400 13px/1.4 "YouTube Noto", Roboto, -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif;
+  text-align: left;
+  text-shadow: none;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, .45);
+  cursor: default;
+  pointer-events: auto;
+}
+.vocalume-yt-panel[hidden] { display: none !important; }
+/* Fullscreen ("big mode") has a taller control bar. */
+.ytp-big-mode > .vocalume-yt-panel { bottom: 84px; max-height: calc(100% - 104px); }
+.vocalume-yt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.vocalume-yt-title { font-weight: 600; font-size: 14px; }
+.vocalume-yt-close {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #ccc;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px 6px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.vocalume-yt-close:hover { color: #fff; background: rgba(255, 255, 255, .1); }
+.vocalume-yt-status {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .06);
+}
+.vocalume-yt-status-text { font-weight: 600; color: #54d38a; }
+.vocalume-yt-status-detail { color: #bbb; font-size: 12px; overflow-wrap: anywhere; }
+.vocalume-yt-status-detail[hidden] { display: none; }
+.vocalume-yt-hint { color: #ddd; }
+.vocalume-yt-shortcut { margin: -2px 0 8px; color: #bbb; font-size: 12px; }
+.vocalume-yt-row {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 2px;
+  margin: 6px 0;
+}
+.vocalume-yt-row-check { grid-template-columns: 92px auto; justify-content: start; }
+.vocalume-yt-label { color: #ddd; }
+/* CC appearance group: tighter rows keep the panel within fullscreen height. */
+.vocalume-yt-section {
+  margin: 10px 0 2px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, .12);
+  color: #9a9a9a;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+.vocalume-yt-section ~ .vocalume-yt-row { margin: 4px 0; }
+.vocalume-yt-note {
+  grid-column: 2;
+  color: #9a9a9a;
+  font-size: 11px;
+}
+.vocalume-yt-inline { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.vocalume-yt-range { flex: 1; min-width: 0; accent-color: #54d38a; }
+.vocalume-yt-value { min-width: 40px; color: #ccc; font-size: 12px; text-align: right; }
+.vocalume-yt-check, .vocalume-yt-cc { width: 16px; height: 16px; margin: 0; accent-color: #54d38a; }
+.vocalume-yt-select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid #555;
+  border-radius: 6px;
+  background: #222;
+  color: #eee;
+  font: inherit;
+}
+.vocalume-yt-panel :focus-visible { outline: 2px solid #54d38a; outline-offset: 1px; }
+
+/* Start/Stop at the top of the panel. */
+.vocalume-yt-start {
+  appearance: none;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 2px 0 8px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #2c8c5b;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.vocalume-yt-start:hover { background: #33a169; }
+.vocalume-yt-start.vocalume-yt-start-on { background: #3a3a3a; box-shadow: inset 0 0 0 1px #5a5a5a; }
+.vocalume-yt-start.vocalume-yt-start-on:hover { background: #474747; }
+.vocalume-yt-start.vocalume-yt-start-busy,
+.vocalume-yt-start:disabled { opacity: .6; cursor: progress; }
+
+/* Start/Stop errors, shown inside the player so they are visible in fullscreen. */
+.vocalume-yt-toast {
+  position: absolute;
+  left: 12px;
+  bottom: 64px;
+  z-index: 70;
+  box-sizing: border-box;
+  max-width: min(520px, calc(100% - 24px));
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(28, 28, 28, .94);
+  color: #fff;
+  font: 400 13px/1.4 "YouTube Noto", Roboto, -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif;
+  text-shadow: none;
+  pointer-events: none;
+}
+.vocalume-yt-toast[hidden] { display: none !important; }
+.ytp-big-mode > .vocalume-yt-toast { bottom: 88px; font-size: 15px; }

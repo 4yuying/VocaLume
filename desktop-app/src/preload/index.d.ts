@@ -66,6 +66,10 @@ export interface ElectronAPI {
   generateSummary: (transcriptPath: string) => Promise<{ summary?: string; error?: string }>
   detectGpu: () => Promise<{ hasGpu: boolean; gpuNames: string[] }>
   saveSubtitleSettings: (settings: Record<string, unknown>) => Promise<void>
+  /** Quick changes from the floating window's toolbar. */
+  adjustFloatingWindow: (change: { fontSize?: number; backgroundOpacity?: number; translationOnly?: boolean }) => void
+  /** The floating window's close button: turns subtitle translation off. */
+  closeFloatingWindow: () => void
   setSubtitleHoverRegion: (region: Electron.Rectangle | null) => void
   onSubtitlePointerNear: (callback: (near: boolean) => void) => (() => void)
   onSubtitleSettingsChanged: (callback: (settings: unknown) => void) => (() => void)
@@ -108,6 +112,11 @@ export interface ElectronAPI {
   closeLiveStream: () => void
   onLiveStreamAudio: (callback: (samples: Uint8Array) => void) => (() => void)
   onLiveStreamEnded: (callback: (reason: string) => void) => (() => void)
+  /** Whether system-audio capture listens to the whole Mac or only a browser's video player. */
+  getCaptureInput: () => Promise<'system' | 'player'>
+  onCaptureInput: (callback: (input: 'system' | 'player') => void) => (() => void)
+  /** Sound of the browser video player showing the captions: 16 kHz mono float samples. */
+  onPlayerAudio: (callback: (samples: Uint8Array) => void) => (() => void)
   // System audio loopback (#501)
   enableLoopbackAudio: () => Promise<void>
   disableLoopbackAudio: () => Promise<void>

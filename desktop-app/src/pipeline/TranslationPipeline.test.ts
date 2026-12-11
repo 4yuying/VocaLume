@@ -9,7 +9,9 @@ import type {
   E2EStreamingSink,
   E2EStreamingStartOptions,
   E2EStreamingStopOptions,
-  TranslationResult
+  TranslationResult,
+  TranslateContext,
+  Language
 } from '../engines/types'
 
 // GERProcessor transitively imports the Electron-backed worker pool; stub it so the
@@ -532,5 +534,37 @@ it('local Japanese/Chinese captions show source previews but translate the compl
     expect(translator.translateCalls).toHaveLength(0)
     await pipeline.finalizeStreaming(new Float32Array(24000), 16000)
     expect(translator.translateCalls).toEqual(['今日は行けません。'])
+  } finally { await pipeline.dispose() }
+})
+
+it('adds session stream names to recognition hints and translation without changing the saved glossary', async () => {
+  // Arrange
+  const pipeline = new TranslationPipeline()
+  const stt = new MockSTT('stt', {text:'千石ユノです',language:'ja',isFinal:true} as STTResult)
+  const hints = vi.fn()
+  Object.assign(stt, { setVocabularyHints: hints })
+  let context: TranslateContext | undefined
+  const translator = new MockTranslator('local')
+  Object.assign(translator, { translate: async (_text: string, _from: Language, _to: Language, ctx?: TranslateContext) => { context = ctx; return '我是千石ユノ' } })
+  pipeline.registerSTT('stt', () => stt)
+  pipeline.registerTranslator('local', () => translator)
+  await pipeline.switchEngine({mode:'cascade',sttEngineId:'stt',translatorEngineId:'local'})
+  pipeline.setLanguageConfig('ja','en')
+  pipeline.start()
+  try {
+    // Act
+    pipeline.setGlossary([{source:'ネオポルテ',target:'NeoPorte'}])
+    pipeline.setSessionGlossary([{source:'千石ユノ',target:'千石ユノ'},{source:'ネオポルテ',target:'ネオポルテ'}])
+    await pipeline.process(new Float32Array(16000),16000)
+    // Assert: names join recognition and translation; the saved spelling wins.
+    expect(hints).toHaveBeenLastCalledWith(['千石ユノ','ネオポルテ'])
+    expect(context?.glossary).toEqual(expect.arrayContaining([{source:'千石ユノ',target:'千石ユノ'},expect.objectContaining({source:'ネオポルテ',target:'NeoPorte'})]))
+    expect(context?.streamTerms).toEqual(['千石ユノ','ネオポルテ'],)
+    // A saved-glossary update keeps the session names; clearing them keeps the saved terms.
+    pipeline.setGlossary([{source:'配信',target:'stream'}])
+    expect(hints).toHaveBeenLastCalledWith(['千石ユノ','ネオポルテ','配信'])
+    pipeline.setSessionGlossary([])
+    expect(hints).toHaveBeenLastCalledWith(['配信'])
+    expect(pipeline.getSessionGlossary()).toEqual([])
   } finally { await pipeline.dispose() }
 })

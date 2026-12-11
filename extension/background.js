@@ -1,5 +1,6 @@
 import {applyTaiwanLivestreamTerminology,normalizeTaiwanChinese} from './taiwan-chinese.mjs';
 import {isYoutubeChannelId,matchingYoutubeGlossary,mergeYoutubeGlossary,youtubeGlossaryPrefix,youtubeGlossaryKey} from './youtube-glossary.mjs';
+import {streamGlossary} from './stream-names.mjs';
 import {selectedApi,apiProfile,apiCacheScope,requestApi,RetryableTranslationError,retryTranslationRequest,translationHttpError} from './cloud-api.mjs';
 import {RecordingQueue} from './recording-queue.mjs';
 import {NativeClient} from './native-client.mjs';
@@ -34,9 +35,57 @@ const publicTranslations=new Map();
 const PUBLIC_TRANSLATION_CACHE_SIZE=200;
 const PUBLIC_TRANSLATION_CACHE_MS=5*60_000;
 const OPENROUTER="https://openrouter.ai/api/v1",NVIDIA="https://integrate.api.nvidia.com/v1";
+// Caption preset (subtitleSettings.captionPreset). 'enhanced', the default,
+// rolls two sentences with a readable hold, names the stream automatically,
+// shows the App's live translations and follows the viewer to the next
+// stream. 'original' keeps upstream VocaLume's single caption and pacing.
+const ORIGINAL_PRESET='original',ENHANCED_PRESET='enhanced';
+let captionPreset=ENHANCED_PRESET;
+const captionPresetOf=prefs=>prefs?.captionPreset===ORIGINAL_PRESET?ORIGINAL_PRESET:ENHANCED_PRESET;
+const enhancedCaptions=()=>captionPreset===ENHANCED_PRESET;
+function setCaptionPreset(prefs){
+ const next=captionPresetOf(prefs);
+ if(next===captionPreset)return;
+ captionPreset=next;
+ if(enhancedCaptions())return;
+ // Original keeps no automatic names: the App forgets this session's too.
+ streamContext={key:'',terms:[]};
+ if(streamTermsSent&&running&&desktopClient&&['desktop','shared'].includes(captureRole))
+  desktop.request('stream-terms',{subscription:gate.session,terms:[],launch:false},4000).catch(()=>{});
+ streamTermsSent='';sharedLiveText='';
+}
+// Names from the captured video's title, channel and description (stream-names.mjs), kept
+// as written by translation. The page reports them with each caption poll.
+let streamContext={key:'',terms:[]};
+function noteStreamContext(title,channel,description){
+ if(!enhancedCaptions())return;
+ const page=JSON.stringify([title||'',channel||'',description||'',speechFrom,speechTo]);
+ if(page===streamContext.page)return;
+ const terms=typeof streamGlossary==='function'?streamGlossary(title,channel,speechFrom+'-'+speechTo,description):[];
+ // Keyed on the names found, not the page text: YouTube fills and expands the
+ // description later, and resending the same names would reset the App's translation state.
+ const key=JSON.stringify([terms,speechFrom,speechTo]);
+ streamContext=key===streamContext.key?{...streamContext,page}:{page,key,terms};
+}
+// The desktop App also uses the names, for recognition hints and its own
+// translation, while a desktop or shared (system audio) session is live. It
+// keeps them only for that session; this sends them once per session and change.
+let streamTermsSent='';
+function sendStreamTerms(){
+ if(!enhancedCaptions()||!running||!desktopClient||!['desktop','shared'].includes(captureRole))return;
+ const sent=gate.session+'|'+streamContext.key;
+ if(sent===streamTermsSent)return;
+ streamTermsSent=sent;
+ desktop.request('stream-terms',{subscription:gate.session,terms:streamContext.terms,launch:false},4000).catch(()=>{});
+}
+// The viewer's own glossary wins over an automatic name with the same source.
+const withStreamTerms=glossary=>!enhancedCaptions()?glossary:[...glossary,...streamContext.terms.filter(term=>!glossary.some(entry=>entry.source===term.source))];
+// Pause between consecutive desktop captions that are already translated.
+const DESKTOP_ADVANCE_MS=200;
 let captionMode='record',captionHold=3,speechFrom='ja',speechTo='zh';
 const setHold=value=>{captionHold=Math.max(1,Math.min(6,Number(value)||3));};
-chrome.storage.onChanged?.addListener((changes,area)=>{if(area==='local'&&changes.subtitleSettings)setHold(changes.subtitleSettings.newValue?.holdSeconds);});
+chrome.storage.onChanged?.addListener((changes,area)=>{if(area==='local'&&changes.subtitleSettings){setHold(changes.subtitleSettings.newValue?.holdSeconds);setCaptionPreset(changes.subtitleSettings.newValue);}});
+Promise.resolve(chrome.storage.local.get?.('subtitleSettings')).then(saved=>setCaptionPreset(saved?.subtitleSettings)).catch(()=>{});
 const fresh=item=>item&&!item.expired&&Date.now()/1000<(item.expiresAt??item.updatedAt+3);
 const items=[];let running=false,lastError="",captureTabId=null,drainingSession=null,stopPromise=null;
 const LANGUAGE_CODES=new Set(['ja','en','zh','ko','es','fr','de','pt','it','ru','th','vi','id','ar']);
@@ -356,9 +405,17 @@ function initRecording(){
   return Array.isArray(saved.recordedCaptions)?saved.recordedCaptions:[];
  }).catch(error=>{recordingReady=null;throw error;});
 }
-function recordingItem(){const rows=recording.rows(gate.session);if(recordingPreview?.session===gate.session){const existing=rows.find(r=>r.id===recordingPreview.group);if(existing)existing.original=recordingPreview.original;else rows.push({id:recordingPreview.group,original:recordingPreview.original,translated:'',pending:1});}return {id:'recording',recordingRows:rows.slice(-40),original:'',translated:'',updatedAt:Date.now()/1000};}
+// A partial preview whose final never arrives (rejected by the recognizer, or
+// superseded by YouTube captions) must not stay on screen as a pending row.
+const RECORDING_PREVIEW_MS=6000;
+function clearRecordingPreview(group){
+ if(!recordingPreview||(group!==undefined&&recordingPreview.group!==group))return;
+ recordingPreview=null;
+ if(captionMode==='record'&&running)pushSubtitle(recordingItem());
+}
+function recordingItem(){if(recordingPreview&&Date.now()-recordingPreview.at>RECORDING_PREVIEW_MS)recordingPreview=null;const rows=recording.rows(gate.session);if(recordingPreview?.session===gate.session){const existing=rows.find(r=>r.id===recordingPreview.group);if(existing)existing.original=recordingPreview.original;else rows.push({id:recordingPreview.group,original:recordingPreview.original,translated:recordingPreview.translated||'',pending:1});}return {id:'recording',recordingRows:rows.slice(-40),original:'',translated:'',updatedAt:Date.now()/1000};}
 function recordTranscript(m){
- if(m.source!=='native'&&!m.final){if(m.partial&&m.text){recordingPreview={session:gate.session,group:gate.session+':'+m.id,original:m.text};pushSubtitle(recordingItem());}return;}
+ if(m.source!=='native'&&!m.final){if(m.partial&&m.text){recordingPreview={session:gate.session,group:gate.session+':'+m.id,original:m.text,at:Date.now()};pushSubtitle(recordingItem());}return;}
  recordingPreview=null;
  const text=String(m.text||'').replace(/\s+/g,' ').trim();if(!text)return;
  const key=gate.session+':'+(m.source==='native'?'native-'+(++outputSequence):m.id);
@@ -371,6 +428,9 @@ let captionInput='auto';
 let nativeUntil=0, nativeText='', outputSequence=0, lastSpeechId=-1;
 let nativeRevision=0, nativeCaptionBuffer, nativeChannelId;
 let diagnostics={}, modelStatus='', controlBusy=false, controlAction='', translationPending=null, publishedId=-1;
+// Completed sentences waiting for a free translation slot, oldest first. Unlike
+// previews (latest wins), they are never dropped: the overlay keeps earlier lines.
+const finalQueue=[];
 // Bounded, in-memory timing only; never retain the spoken text in diagnostics.
 let deliverySamples={};
 function recordDeliveryTime(name,value){
@@ -385,32 +445,94 @@ const captionRequests=new Map();
 // Display order is independent of recognition arrival order.
 const desktopOrder=[],desktopDelivered=new Set();
 let desktopAdvanceTimer=null,desktopSettledAt=0;
+// The head segment gates single-caption display. If its translation stalls,
+// skip it after DESKTOP_HEAD_WAIT_MS when later speech is waiting (or when it
+// never produced any text), or after MAX_CAPTION_TRANSLATION_MS when alone.
+const DESKTOP_HEAD_WAIT_MS=8000;
+let desktopHeadTimer=null,desktopHeadSegment,desktopHeadSince=0,desktopHeadDelay=0;
+function clearDesktopHeadTimer(){
+ if(desktopHeadTimer!==null&&typeof clearTimeout==='function')clearTimeout(desktopHeadTimer);
+ desktopHeadTimer=null;desktopHeadSegment=undefined;desktopHeadSince=0;desktopHeadDelay=0;
+}
+function watchDesktopHead(){
+ const head=desktopOrder[0],caption=desktopSegments.get(head)?.caption;
+ if(head===undefined||caption?.final||!running||typeof setTimeout!=='function'){clearDesktopHeadTimer();return;}
+ const delay=desktopOrder.length>1||!caption?.original?DESKTOP_HEAD_WAIT_MS:MAX_CAPTION_TRANSLATION_MS;
+ if(desktopHeadSegment===head&&desktopHeadDelay===delay)return;
+ const since=desktopHeadSegment===head?desktopHeadSince:Date.now();
+ if(desktopHeadTimer!==null)clearTimeout(desktopHeadTimer);
+ desktopHeadSegment=head;desktopHeadSince=since;desktopHeadDelay=delay;
+ desktopHeadTimer=setTimeout(()=>{desktopHeadTimer=null;desktopHeadSegment=undefined;skipDesktopHead(head);},Math.max(0,delay-(Date.now()-since)));
+}
+function skipDesktopHead(segment){
+ if(!running||desktopOrder[0]!==segment)return;
+ const meta=desktopSegments.get(segment),caption=meta?.caption;
+ if(caption?.final)return;
+ diagnostics.desktopHeadSkips=(diagnostics.desktopHeadSkips||0)+1;
+ if(caption?.original){
+  // Settle as an untranslated final so the placeholder becomes 翻譯未完成.
+  // A late final translation is still accepted by desktopEvent.
+  meta.caption={...caption,translated:'',final:true,error:caption.error||'翻譯未完成'};
+  presentDesktopCaption(segment);
+  return;
+ }
+ desktopOrder.shift();desktopDelivered.add(segment);
+ if(desktopAdvanceTimer!==null)clearTimeout(desktopAdvanceTimer);
+ desktopAdvanceTimer=null;desktopSettledAt=0;
+ if(desktopOrder.length)presentDesktopCaption(desktopOrder[0]);
+ else{
+  watchDesktopHead();
+  // Nothing replaces the stale pending pair: clear it.
+  if(items[0]?.pending&&!items[0].translated){items.length=0;pushSubtitle(null);}
+ }
+}
+// Record mode keeps rows that never receive a final from showing a pending
+// placeholder forever; a late final can still complete them.
+const DESKTOP_RECORD_WAIT_MS=30000,desktopRecordTimers=new Map();
+function watchDesktopRecord(segment,meta){
+ if(typeof setTimeout!=='function')return;
+ if(meta.caption?.final){clearTimeout(desktopRecordTimers.get(segment));desktopRecordTimers.delete(segment);return;}
+ if(desktopRecordTimers.has(segment))return;
+ desktopRecordTimers.set(segment,setTimeout(()=>{
+  desktopRecordTimers.delete(segment);
+  const caption=meta.caption;
+  if(!caption||caption.final)return;
+  meta.caption={...caption,translated:'',final:true,error:'翻譯逾時，可重試'};
+  recording.updateExternal({key:segment,session:meta.session,group:meta.group,createdAt:meta.createdAt,original:caption.original,translated:'',state:'failed',error:meta.caption.error}).catch(()=>{});
+ },DESKTOP_RECORD_WAIT_MS));
+}
 function resetDesktopPresentation(){
+ clearDesktopHeadTimer();
  if(desktopAdvanceTimer!==null)clearTimeout(desktopAdvanceTimer);
  desktopAdvanceTimer=null;desktopSettledAt=0;desktopOrder.length=0;desktopDelivered.clear();
 }
 function presentDesktopCaption(segment){
  if(desktopDelivered.has(segment))return;
  if(!desktopOrder.includes(segment))desktopOrder.push(segment);
+ watchDesktopHead();
  const current=desktopOrder[0],meta=desktopSegments.get(current),caption=meta?.caption;
  if(!caption)return;
  if(segment===current){
   const translated=caption.final?caption.translated:'';
   const item={id:current,original:caption.original,translated,updatedAt:Date.now()/1000,
-   expiresAt:Date.now()/1000+(caption.final?captionHold:120),pending:!caption.final,error:caption.error||''};
+   expiresAt:Date.now()/1000+(caption.final?captionHold:MAX_CAPTION_TRANSLATION_MS/1000+5),pending:!caption.final,error:caption.error||''};
   items.length=0;items.push(item);pushSubtitle(item);
   if(caption.final&&!desktopSettledAt)desktopSettledAt=Date.now();
  }
  if(!caption.final||desktopOrder.length<2||desktopAdvanceTimer!==null)return;
- const hold=caption.translated?Math.min(captionHold*1000,Math.max(1000,caption.translated.length*60)):2000;
+ // The overlay holds each completed line (JtlCaptionBuffer), so the next
+ // ready caption follows at once. Waiting here added up to captionHold per
+ // caption and let the display fall further behind fast speech.
+ // Original paces each caption for upstream's reading time, as it shows one at a time.
+ const hold=!caption.translated?2000:enhancedCaptions()?DESKTOP_ADVANCE_MS:Math.min(captionHold*1000,Math.max(1000,caption.translated.length*60));
  desktopAdvanceTimer=setTimeout(()=>{
   desktopAdvanceTimer=null;
   if(!running)return;
   desktopDelivered.add(desktopOrder.shift());desktopSettledAt=0;
-  if(desktopOrder.length)presentDesktopCaption(desktopOrder[0]);
+  if(desktopOrder.length)presentDesktopCaption(desktopOrder[0]);else watchDesktopHead();
  },Math.max(0,hold-(Date.now()-desktopSettledAt)));
 }
-function cancelTranslations(){translationPending=null;publishedId=-1;for(const controller of captionRequests.values())controller.abort();captionRequests.clear();}
+function cancelTranslations(){translationPending=null;finalQueue.length=0;publishedId=-1;for(const controller of captionRequests.values())controller.abort();captionRequests.clear();}
 async function translateCaption(text,signal,direction=pair(speechFrom,speechTo),configured,glossary=[],liveCaption=true,reference,final=false){
  const terms=matchingYoutubeGlossary(text,glossary);
  const phrase=(fixedGlossaryTranslation(text,terms)??(!greetingTerm(terms)&&phraseTranslation(text,direction,glossaryNames(glossary),terms.length>0)));if(phrase)return phrase;
@@ -449,6 +571,8 @@ async function networkTranslation(text,direction,signal,configured,terms,liveCap
 }
 const translationCache=new Map();
 function desktopEvent(event){
+ // The App's own Start/Stop or its floating window's close button.
+ if(event.event==='translation-state'){translationOn=event.on===true;if(translationOn)setResumeOnVideo(false);void routeCaptions();return;}
  if(event.event==='shared-caption'||event.event==='shared-ended'){sharedEvent(event);return;}
  if(event.event==='performance'){
   if(captureRole!=='desktop'&&captureRole!=='negotiating'||typeof event.result?.previewsPaused!=='boolean')return;
@@ -467,6 +591,7 @@ function desktopEvent(event){
    desktopAdvanceTimer=null;desktopSettledAt=0;
    if(desktopOrder.length&&Date.now()>=nativeUntil)presentDesktopCaption(desktopOrder[0]);
   }
+  watchDesktopHead();
   return;
  }
  const result=event.result||{text:event.text};
@@ -478,6 +603,7 @@ function desktopEvent(event){
   if(result.final&&meta.mode==='realtime'){
    const index=desktopOrder.indexOf(event.segment);if(index>=0)desktopOrder.splice(index,1);
    if(index===0){if(desktopAdvanceTimer!==null)clearTimeout(desktopAdvanceTimer);desktopAdvanceTimer=null;desktopSettledAt=0;if(desktopOrder.length)presentDesktopCaption(desktopOrder[0]);}
+   watchDesktopHead();
   }
   return;
  }
@@ -514,17 +640,49 @@ function desktopEvent(event){
  if(translated)diagnostics.chineseLagMs=Date.now()-meta.audioEndAt;
  if(meta.mode==='record'){
   recording.updateExternal({key:event.segment,session:meta.session,group:meta.group,createdAt:meta.createdAt,original,translated,state:final?(translated?'done':'failed'):'streaming',error:meta.caption.error}).catch(()=>{lastError='字幕記錄無法儲存';});
+  watchDesktopRecord(event.segment,meta);
  }else{
   presentDesktopCaption(event.segment);
  }
 }
 function desktopDisconnected(){
+ // A restarted or updated App may support the player's sound.
+ playerAudioUnsupported=false;
+ // The App cleared this connection's stream names; send them again if it comes back.
+ streamTermsSent='';
  if(captureRole==='shared'||(captureRole==='browser'&&coordinatedCapture)){
   if(captureRole==='shared')captureRole=null;
   coordinatedCapture=false;
   lastError='桌面字幕連線已中斷，請重新開始';
   void stopCapture();
  }
+}
+// The App's live (interim) caption for shared system audio: one slot, after
+// every finished sentence, replaced by each update and cleared by its final.
+const SHARED_LIVE_ID=Number.MAX_SAFE_INTEGER,SHARED_LIVE_SECONDS=4,SAME_UTTERANCE_PREFIX=4;
+let sharedLiveText='',sharedFinalText='';
+const comparableText=text=>String(text||'').replace(/[\p{P}\s]/gu,'');
+function sameUtterance(live,final){
+ const a=comparableText(live),b=comparableText(final);
+ if(!a||!b)return false;
+ const length=Math.min(SAME_UTTERANCE_PREFIX,a.length,b.length);
+ return a.slice(0,length)===b.slice(0,length)||b.includes(a);
+}
+function sharedLive(text,translated){
+ // A late piece of a sentence already finished is not shown again.
+ if(!text.trim()||(sharedFinalText&&sameUtterance(text,sharedFinalText)&&comparableText(sharedFinalText).startsWith(comparableText(text))))return;
+ sharedLiveText=text;
+ const now=Date.now()/1000;
+ const item={id:SHARED_LIVE_ID,source:'shared-live',original:text,translated,final:false,provisional:true,pending:!translated,
+  updatedAt:now,expiresAt:now+SHARED_LIVE_SECONDS};
+ items.length=0;items.push(item);pushSubtitle(item);
+}
+const SHARED_RECORDING_LIVE_GROUP=()=>gate.session+':shared-live';
+function sharedRecordingLive(text,translated){
+ // A late piece of a sentence already recorded is not shown again.
+ if(!text.trim()||(sharedFinalText&&sameUtterance(text,sharedFinalText)&&comparableText(sharedFinalText).startsWith(comparableText(text))))return;
+ recordingPreview={session:gate.session,group:SHARED_RECORDING_LIVE_GROUP(),original:text,translated,at:Date.now()};
+ pushSubtitle(recordingItem());
 }
 function sharedEvent(event){
  if(event.subscription!==gate.session)return;
@@ -535,12 +693,29 @@ function sharedEvent(event){
  }
  if(captureRole!=='shared'||!running)return;
  if(event.event==='shared-ended'){
-  captureRole=null;void stopCapture();return;
+  captureRole=null;
+  // The viewer moved the captions to the App's floating window: say where they went.
+  const moved=event.reason==='desktop-window';
+  if(moved)handedToDesktop=true;
+  void stopCapture().then(()=>{if(moved)lastError='字幕已改由桌面 App 懸浮窗顯示';});return;
  }
  const {text,translated,timestamp,revision,correction,sourceLanguage,targetLanguage}=event.result||{};
+ // A live line is a rough preview; a noisy language label on one is skipped.
+ if(event.result?.interim===true&&(sourceLanguage!==speechFrom||targetLanguage!==speechTo))return;
  if(sourceLanguage!==speechFrom||targetLanguage!==speechTo){
   lastError='桌面字幕語言已變更，請選相同語言後重新開始';
   void stopCapture();return;
+ }
+ if(event.result?.interim===true){
+  // Enhanced shows the App's live translation. Original keeps upstream's
+  // indicator: the words heard so far under "正在聆聽／翻譯…" until the final.
+  if(typeof text!=='string')return;
+  // Caption records: the words being spoken show as the newest, pending row.
+  // Enhanced also shows the App's live translation draft; Original waits for the final.
+  const draft=enhancedCaptions()&&typeof translated==='string'?translated:'';
+  if(captionMode==='record')sharedRecordingLive(text,draft);
+  else sharedLive(text,draft);
+  return;
  }
  if(typeof text!=='string'||typeof translated!=='string'||!translated.trim()||
     !Number.isSafeInteger(timestamp)||timestamp<1||!Number.isSafeInteger(revision)||revision<0)return;
@@ -551,6 +726,9 @@ function sharedEvent(event){
  diagnostics.lastRecognition=Date.now();
  if(captionMode==='record'){
   const key=gate.session+':shared:'+timestamp;
+  sharedFinalText=text;
+  // The finished sentence replaces its live row.
+  if(recordingPreview?.group===SHARED_RECORDING_LIVE_GROUP())recordingPreview=null;
   recording.updateExternal({key,session:gate.session,group:key,createdAt:timestamp,original:text,translated,state:'done',error:''})
    .catch(()=>{lastError='字幕記錄無法儲存';});
   return;
@@ -559,6 +737,9 @@ function sharedEvent(event){
  sharedTimestamp=timestamp;
  const item={id:timestamp,source:'shared',original:text,translated,final:true,revision,
   updatedAt:Date.now()/1000,expiresAt:Date.now()/1000+captionHold};
+ sharedFinalText=text;
+ // The live line was this sentence: the final replaces it.
+ if(sharedLiveText&&sameUtterance(sharedLiveText,text)){sharedLiveText='';pushSubtitle({id:SHARED_LIVE_ID,source:'shared-live',expired:true});}
  items.length=0;items.push(item);pushSubtitle(item);
 }
 function markBrowserFinal(item,m){
@@ -579,7 +760,9 @@ function settleBrowserFinal(item,outcome){
  recordDeliveryTime('endToTranslationMs',completed-item.audioEndAt);
  recordDeliveryTime('speechEndToTranslationMs',completed-item.speechEndAt);
 }
-function pushSubtitle(item){if(captureTabId)chrome.tabs.sendMessage(captureTabId,{type:'subtitle-update',running,captionInput,nativeRevision,nativeCaptions:running&&captureRole!=='shared',item}).catch(()=>{});}
+// A stopped session sends no caption text: sentences drained after Stop would
+// otherwise be drawn on a page that no longer polls, and stay there.
+function pushSubtitle(item){if(captureTabId)chrome.tabs.sendMessage(captureTabId,{type:'subtitle-update',running,captionInput,nativeRevision,nativeCaptions:running&&captureRole!=='shared',item:running?item:null}).catch(()=>{});}
 function failCaptionTranslation(job,error){
  const {item,session}=job;
  if(gate.session!==session)return;
@@ -602,8 +785,8 @@ async function translateItem(job){
   }
  }else if([...captionRequests.keys()].some(active=>active.item.final))return;
  if(captionRequests.size>=2){
-  if(translationPending?.item.final&&!job.item.final)return;
-  if(translationPending)settleBrowserFinal(translationPending.item,'superseded');
+  if(job.item.final){if(!finalQueue.some(queued=>queued.item===job.item))finalQueue.push(job);return;}
+  if(finalQueue.length)return;
   translationPending=job;return;
  }
  job.item.translationAttempted=job.item.final?'final':'preview';
@@ -613,7 +796,7 @@ async function translateItem(job){
  captionRequests.set(job,controller);
  try {
   const configured=await settings();
-  const glossary=job.item.source==='native' ? await youtubeGlossaryFor(job.item.youtubeChannelId) : [];
+  const glossary=withStreamTerms(job.item.source==='native' ? await youtubeGlossaryFor(job.item.youtubeChannelId) : []);
   const terms=matchingYoutubeGlossary(job.item.original,glossary);
   if(controller.signal.aborted)return;
   const key=apiCacheScope(configured)+`:${speechFrom}-${speechTo}:`+JSON.stringify([terms,job.item.original,job.reference]);
@@ -636,7 +819,11 @@ async function translateItem(job){
    settleBrowserFinal(job.item,'translated');pushSubtitle(job.item);
   }else if(gate.session===job.session)settleBrowserFinal(job.item,'superseded');
  } catch(error){if(!controller.signal.aborted)failCaptionTranslation(job,error);}
- finally{captionRequests.delete(job);finish();if(translationPending&&captionRequests.size<2){const next=translationPending;translationPending=null;if(next.session===gate.session)translateItem(next);}}
+ finally{
+  captionRequests.delete(job);finish();
+  while(finalQueue.length&&captionRequests.size<2){const next=finalQueue.shift();if(next.session===gate.session)translateItem(next);}
+  if(translationPending&&captionRequests.size<2){const next=translationPending;translationPending=null;if(next.session===gate.session)translateItem(next);}
+ }
 }
 const cueReferences=new WeakMap();
 function captionReference(message){
@@ -651,7 +838,9 @@ function captionReference(message){
 }
 function addTranscript(m){
  m={...m,text:String(m.text||'').trim()};
- if(m.source!=='native'&&Date.now()<nativeUntil)return;
+ // The recognizer rejected this job's final: drop its partial preview.
+ if(m.rejected){clearRecordingPreview(gate.session+':'+m.id);return;}
+ if(m.source!=='native'&&Date.now()<nativeUntil){clearRecordingPreview();return;}
  if(captionMode==='record'){recordTranscript(m);return;}
  if(m.source!=='native'&&m.id<lastSpeechId)return;
  // Translate exactly the short source cue displayed, retaining the full ASR
@@ -671,6 +860,7 @@ function addTranscript(m){
  const schedule=item=>{
   if(!shouldTranslate||item.translated||item.finalOutcome||item.translationAttempted===(item.final?'final':'preview')||
      [...captionRequests.keys()].some(job=>job.item===item))return;
+  if(finalQueue.some(queued=>queued.item===item))return;
   if(translationPending?.item===item){
    if(!item.final)return;
    translationPending=null;
@@ -698,7 +888,9 @@ function addTranscript(m){
  item.source=m.source;item.speechId=m.id;item.final=Boolean(m.final);item.pending=item.final&&(m.source!=='native'||m.youtubeScope===true);item.expiresAt=Date.now()/1000+(item.pending?MAX_CAPTION_TRANSLATION_MS/1000:captionHold);item.provisional=Boolean(m.provisional);item.audioEndAt=m.audioEndAt;item.stableText=m.stableText||'';
  markBrowserFinal(item,m);
  if(m.youtubeScope){item.youtubeScope=true;item.youtubeChannelId=m.youtubeChannelId;}
- if(!items[0]?.translated||!fresh(items[0])){items.length=0;items.push(item);pushSubtitle(item);}
+ // The overlay keeps the earlier translated line above this one for its
+ // minimum hold, so the live line is shown at once instead of waiting.
+ items.length=0;items.push(item);pushSubtitle(item);
  diagnostics.lastRecognition=Date.now();diagnostics.decodeMs=m.decodeMs;modelStatus='已辨識語音';
  schedule(item);
 }
@@ -706,7 +898,8 @@ function scheduleNativeIdle(){
  if(!desktopClient?.port||running||captureRole||drainingSession||nativeRequests||nativeIdleTimer!==null||typeof setTimeout!=='function')return;
  nativeIdleTimer=setTimeout(()=>{
   nativeIdleTimer=null;
-  if(!running&&!captureRole&&!drainingSession&&!nativeRequests)desktopClient?.close();
+  // While translation is on, stay connected to hear the App turn it off.
+  if(!running&&!captureRole&&!drainingSession&&!nativeRequests&&!translationOn)desktopClient?.close();
  },15000);
 }
 function scheduleOffscreenIdle(){
@@ -758,8 +951,9 @@ function acceptRollingNativeCaption(text,youtubeChannelId) {
 function stopCapture(){
  if(stopPromise)return stopPromise;
  stopPromise=(async()=>{
-  const role=captureRole,subscription=gate.session,wasCoordinated=coordinatedCapture;
-  captureRole=null;coordinatedCapture=false;sharedTimestamp=0;sharedRevisions.clear();pendingSharedEvents=[];
+  const role=captureRole,subscription=gate.session,wasCoordinated=coordinatedCapture,wasRunning=running;
+  captureRole=null;coordinatedCapture=false;sharedTimestamp=0;sharedRevisions.clear();sharedLiveText='';sharedFinalText='';pendingSharedEvents=[];
+  syncPlayerAudio();cancelLeave();
   if(captionMode==='record'){
    if(nativeText){const text=nativeText;nativeText='';emitNativeCaption(text,nativeChannelId);}
    for(const text of nativeCaptionBuffer?.flush()||[])emitNativeCaption(text,nativeChannelId);
@@ -767,7 +961,9 @@ function stopCapture(){
   nativeCaptionBuffer?.reset();nativeChannelId=undefined;
   cueCursor.reset();cancelTranslations();resetDesktopPresentation();nativeUntil=0;nativeText='';lastSpeechId=-1;
   drainingSession=captionInput!=='youtube'&&running&&captionMode==='record'?gate.session:null;
-  running=false;items.length=0;translationPending=null;pushSubtitle(null);
+  running=false;items.length=0;translationPending=null;finalQueue.length=0;pushSubtitle(null);
+  // The App drops a session's names when it stops; the next one reads the page again.
+  streamContext={key:'',terms:[]};streamTermsSent='';
   try{
    await chrome.storage.local.set({captionsHidden:true});
    if(role==='desktop'||role==='browser'){
@@ -779,7 +975,12 @@ function stopCapture(){
      else if(wasCoordinated&&desktopClient)await desktop.request('release-capture',{subscription,launch:false},4000);
     }
    }else if((role==='shared'||role==='negotiating')&&desktopClient){
-    await desktop.request('release-capture',{subscription,launch:false},4000);
+    try{await desktop.request('release-capture',{subscription,launch:false},4000);}
+    finally{await releaseSystemCapture(subscription);}
+   }else if(!role&&!wasRunning){
+    // Stop with no session known (for example after the worker restarted):
+    // end any tab capture the offscreen document still holds.
+    await releaseOrphanTabCapture();
    }
   }catch(error){lastError='停止收音後的字幕未全部完成：'+error.message;}
   finally{drainingSession=null;gate.reset();modelStatus='已停止';scheduleOffscreenIdle();scheduleNativeIdle();}
@@ -798,22 +999,73 @@ async function resetCapture(revision){
  cancelTranslations();resetDesktopPresentation();
  nativeUntil=0;nativeText='';lastSpeechId=-1;nativeCaptionBuffer?.reset();nativeChannelId=undefined;
  if(Number.isSafeInteger(revision)&&revision>nativeRevision)nativeRevision=revision;
- gate.reset();items.length=0;translationPending=null;pushSubtitle(null);
+ gate.reset();items.length=0;translationPending=null;finalQueue.length=0;pushSubtitle(null);
  if(captionInput==='youtube')return {running,nativeRevision};
  const session=gate.session;
  const response=await chrome.runtime.sendMessage({type:'offscreen-reset',session});
  if(!response?.ok&&gate.session===session){await stopCapture();lastError='音訊連線已中斷，請重新開始';}
  return {running,nativeRevision};
 }
-async function negotiateCapture(op, fields, timeout) {
+async function negotiateCapture(op, fields, timeout, gen) {
  const started=Date.now();
  for(;;){
-  const result=await desktop.request(op,fields,timeout);
+  const request=desktop.request(op,fields,timeout);
+  // A superseded negotiation releases what the App granted it later. The
+  // release names this attempt's own subscription, so it touches nothing newer.
+  request.then(result=>{
+   if(isSuperseded(gen)&&result&&result.role!=='starting')desktop.request('release-capture',{subscription:fields.subscription,launch:false},4000).catch(()=>{});
+  },()=>{});
+  const result=await untilSuperseded(request,gen);
   if(result?.role!=='starting')return result;
   if(Date.now()-started>=120000)throw new Error('桌面 App 啟動較久，請等字幕開始後再重試');
   modelStatus='等待桌面 App 啟動字幕…';
-  await new Promise(resolve=>setTimeout(resolve,750));
+  await untilSuperseded(new Promise(resolve=>setTimeout(resolve,750)),gen);
  }
+}
+// Desktop system audio. Never falls back to tab capture: tab capture would put
+// Chrome's sharing bar back over YouTube's fullscreen. Each failure says why.
+const SYSTEM_CAPTURE_ERRORS=[
+ [/Unsupported operation/i,'這版 VocaLume 桌面 App 不支援「桌面系統聲音」。請更新桌面 App，或在字幕來源改選其他方式。'],
+ [/native messaging host not found|no such native application|access to specified native messaging host is forbidden/i,'找不到 VocaLume 桌面 App 的連線。請安裝並開啟桌面 App，完成擴充功能連線設定後再試。'],
+ [/did not start/i,'桌面 App 沒有開始系統聲音收音，請開啟 VocaLume 桌面 App 檢查後重試。'],
+ [/timed out|disconnected|exited|Desktop queue is full/i,'VocaLume 桌面 App 沒有回應。請確認桌面 App 已開啟後再試。']
+];
+function systemCaptureError(error){
+ const message=error?.message||'';
+ return new Error(SYSTEM_CAPTURE_ERRORS.find(([pattern])=>pattern.test(message))?.[1]??('無法啟動桌面系統聲音：'+(message||'未知錯誤')));
+}
+let systemCaptureOwned=false;
+async function startSystemCapture(fields,gen){
+ modelStatus='正在啟動桌面 App 系統聲音…';
+ const request=desktop.request('system-capture',{action:'start',...fields},60000);
+ // Superseded before the App answered: stop the capture it then started,
+ // unless a newer start already took it over.
+ request.then(result=>{
+  if(isSuperseded(gen)&&result?.started&&!systemCaptureOwned)desktop.request('system-capture',{action:'stop',subscription:fields.subscription,launch:false},15000).catch(()=>{});
+ },()=>{});
+ let started;
+ try{started=await untilSuperseded(request,gen);}
+ catch(error){throw error?.superseded?error:systemCaptureError(error);}
+ if(started?.role==='incompatible'){
+  throw new Error(started.reason==='audio-source'?'請在桌面 App 的音訊來源選「系統音訊」，再按開始。':'桌面 App 的字幕語言和 Chrome 設定不同。請選相同語言後再按開始。');
+ }
+ if(started?.role==='busy')throw new Error('另一個字幕工作已經開始。請先停止該工作，再啟動分頁字幕。');
+ systemCaptureOwned=started?.started===true;
+ let selected;
+ try{selected=await negotiateCapture('browser-claim',{...fields,launch:false,playerAudio:!playerAudioUnsupported},60000,gen);}
+ catch(error){await releaseSystemCapture(fields.subscription);throw error?.superseded?error:systemCaptureError(error);}
+ if(selected?.role!=='shared'||selected.subscription!==fields.subscription){
+  if(selected?.role==='browser')await desktop.request('release-capture',{subscription:fields.subscription,launch:false},4000).catch(()=>{});
+  await releaseSystemCapture(fields.subscription);
+  throw new Error(selected?.role==='incompatible'?'桌面 App 的字幕語言和 Chrome 設定不同。請選相同語言後再按開始。':'桌面 App 沒有開始系統聲音收音，請開啟 VocaLume 桌面 App 檢查後重試。');
+ }
+ return selected;
+}
+// Stops only a capture that startSystemCapture asked the App to start.
+async function releaseSystemCapture(subscription){
+ if(!systemCaptureOwned)return;
+ systemCaptureOwned=false;
+ await desktop.request('system-capture',{action:'stop',subscription,launch:false},15000).catch(()=>{});
 }
 async function browserCaptureClaim(fields){
  try{return await negotiateCapture('browser-claim',{...fields,launch:false},4000);}
@@ -829,10 +1081,55 @@ async function browserCaptureClaim(fields){
   throw error;
  }
 }
-async function startCapture(tabId){
+// Each Start/Stop supersedes any earlier request still waiting on the desktop
+// App or the offscreen document, so one stalled start never blocks every tab
+// until the extension is reloaded.
+const originOf=url=>/^[a-z][\w+.-]*:\/\/[^/?#]*/i.exec(String(url||''))?.[0]?.toLowerCase()??null;
+class Superseded extends Error{constructor(){super('已由較新的開始或停止要求取代');this.superseded=true;}}
+let controlGeneration=0,currentControl=Promise.resolve(),captureOrigin=null;
+const supersedeWaiters=new Set();
+const isSuperseded=gen=>gen!==undefined&&gen!==controlGeneration;
+function checkCurrent(gen){if(isSuperseded(gen))throw new Superseded();}
+function untilSuperseded(promise,gen){
+ if(gen===undefined)return promise;
+ if(isSuperseded(gen))return Promise.reject(new Superseded());
+ let cancel;
+ const cancelled=new Promise((_,reject)=>{cancel=()=>reject(new Superseded());supersedeWaiters.add(cancel);});
+ return Promise.race([promise,cancelled]).finally(()=>supersedeWaiters.delete(cancel));
+}
+function supersede(){controlGeneration++;for(const cancel of [...supersedeWaiters])cancel();}
+// Tab capture this worker no longer tracks (for example after the worker
+// restarted while the offscreen document kept its stream) holds the tab:
+// Chrome keeps its capture indicator and refuses a new capture.
+async function releaseOrphanTabCapture(){
+ if(!(await chrome.offscreen?.hasDocument?.()))return;
+ await chrome.runtime.sendMessage({type:'offscreen-stop'}).catch(()=>{});
+}
+async function tabStreamId(tabId,gen){
+ try{return await chrome.tabCapture.getMediaStreamId({targetTabId:tabId});}
+ catch(error){
+  if(!/active stream/i.test(error?.message||''))throw error;
+ }
+ checkCurrent(gen);
+ await releaseOrphanTabCapture();
+ try{return await chrome.tabCapture.getMediaStreamId({targetTabId:tabId});}
+ catch(error){
+  if(!/active stream/i.test(error?.message||''))throw error;
+ }
+ // Last resort: closing the offscreen document ends every stream it holds.
+ checkCurrent(gen);
+ await chrome.offscreen.closeDocument().catch(()=>{});
+ await ensureOffscreen();
+ return chrome.tabCapture.getMediaStreamId({targetTabId:tabId});
+}
+async function startCapture(tabId,gen,inputOverride){
  if(!Number.isInteger(tabId))throw new Error('請先選擇影片分頁');
  if(running||captureTabId!==null||stopPromise)await stopCapture();
- const prefs=(await settings()).subtitleSettings;captionInput=['audio','youtube'].includes(prefs?.captionInput)?prefs.captionInput:'auto';setHold(prefs?.holdSeconds);captionMode=prefs?.captionMode==='realtime'?'realtime':'record';if(captionMode==='record'){await initRecording();recording.beginSession(gate.session);}captureTabId=tabId;diagnostics={};deliverySamples={};desktopPerformance=undefined;lastError='';
+ checkCurrent(gen);
+ captureTabId=tabId;
+ captureOrigin=await Promise.resolve(chrome.tabs.get?.(tabId)).then(tab=>originOf(tab?.url),()=>null);
+ checkCurrent(gen);
+ const prefs=(await settings()).subtitleSettings;captionInput=inputOverride||(['audio','youtube','system'].includes(prefs?.captionInput)?prefs.captionInput:'auto');setHold(prefs?.holdSeconds);setCaptionPreset(prefs);captionMode=prefs?.captionMode==='realtime'?'realtime':'record';if(captionMode==='record'){await initRecording();recording.beginSession(gate.session);}captureTabId=tabId;diagnostics={};deliverySamples={};desktopPerformance=undefined;lastError='';
  nativeRevision++;
  const configured=await settings(),langs={...languageDefaults,...(configured.languageSettings||{})};speechFrom=langs.speechSource;speechTo=langs.speechTarget;parseDirection(pair(speechFrom,speechTo));engineMode=configured.speechMode==='desktop'?'desktop':'browser';
  try{
@@ -844,15 +1141,31 @@ async function startCapture(tabId){
   pushSubtitle(captionMode==='record'?recordingItem():null);
   return {running};
  }
+ if(captionInput==='system'){
+  // The desktop App captures Mac system audio itself: no tab capture, so
+  // YouTube's own fullscreen keeps no browser bars.
+  captureRole='negotiating';
+  // Chrome only shows the App's own capture: translation turns on first.
+  await ensureTranslation(gen);
+  checkCurrent(gen);
+  await startSystemCapture({subscription:gate.session,sourceLanguage:speechFrom,targetLanguage:speechTo},gen);
+  captureRole='shared';engineMode='desktop';running=true;modelStatus='正在顯示桌面 App 系統聲音字幕';
+  syncPlayerAudio();
+  pushSubtitle(null);
+  const queued=pendingSharedEvents;pendingSharedEvents=[];
+  queued.forEach(sharedEvent);
+  await chrome.storage.local.set({captionsHidden:false});
+  return {running,role:'shared',source:'system'};
+ }
  if(!chrome.tabCapture?.getMediaStreamId||!chrome.offscreen?.hasDocument)throw new Error('這個瀏覽器（例如 Firefox）不支援擷取分頁聲音。網頁、聊天室與選取文字翻譯仍可使用；分頁字幕請改用 Chrome、Edge 或 Opera。');
  captureRole='negotiating';
  const fields={subscription:gate.session,sourceLanguage:speechFrom,targetLanguage:speechTo};
  let selected;
  if(engineMode==='desktop'){
   modelStatus='正在載入桌面模型，首次可能需要下載…';
-  selected=await negotiateCapture('init',{...fields,speechToneMode:['off','natural','ww','笑','草'].includes(prefs?.speechToneMode)?prefs.speechToneMode:'off'},600000);
+  selected=await negotiateCapture('init',{...fields,speechToneMode:['off','natural','ww','笑','草'].includes(prefs?.speechToneMode)?prefs.speechToneMode:'off'},600000,gen);
   desktopPerformance=selected?.performance??desktopPerformance;
- }else selected=await browserCaptureClaim(fields);
+ }else selected=await untilSuperseded(browserCaptureClaim(fields),gen);
  if(selected?.role==='incompatible'){
   throw new Error(selected.reason==='audio-source'?'桌面 App 正在使用其他音訊來源。請在 App 選系統音訊，或先停止桌面字幕。':'桌面 App 的字幕語言和 Chrome 設定不同。請選相同語言，或先停止桌面字幕。');
  }
@@ -869,22 +1182,336 @@ async function startCapture(tabId){
  captureRole=engineMode;coordinatedCapture=engineMode==='browser'&&selected?.coordinated===true;
  pendingSharedEvents=[];
  await ensureOffscreen();
- const streamId=await chrome.tabCapture.getMediaStreamId({targetTabId:tabId});
+ checkCurrent(gen);
+ const streamId=await tabStreamId(tabId,gen);
+ checkCurrent(gen);
  running=true;modelStatus='正在擷取分頁聲音';
  pushSubtitle(null);
- const reply=await chrome.runtime.sendMessage({type:'offscreen-start',streamId,mode:engineMode,sourceLanguage:speechFrom,
-  speechProfile:configured.browserSpeechProfile==='small-fp16'?'small-fp16':'default',recording:captionMode==='record',session:gate.session,performance:desktopPerformance});
+ const session=gate.session;
+ const starting=chrome.runtime.sendMessage({type:'offscreen-start',streamId,mode:engineMode,sourceLanguage:speechFrom,
+  speechProfile:configured.browserSpeechProfile==='small-fp16'?'small-fp16':'default',recording:captionMode==='record',session,performance:desktopPerformance});
+ // A start superseded while the offscreen document was still opening the stream ends that stream when it arrives.
+ starting.then(()=>{if(isSuperseded(gen))chrome.runtime.sendMessage({type:'offscreen-stop',session}).catch(()=>{});},()=>{});
+ const reply=await untilSuperseded(starting,gen);
  if(!reply?.ok){running=false;throw new Error(reply?.error||'無法擷取分頁聲音');}
  await chrome.storage.local.set({captionsHidden:false});
  pushSubtitle(captionMode==='record'?recordingItem():(items.at(-1)??null));
  return{running};
  }catch(error){
-  await stopCapture().catch(()=>{});captureTabId=null;
-  lastError=/not been invoked|activeTab/i.test(error.message||'')?'請先在影片分頁點一下翻譯助手圖示，再按開始語音。':(error.message||'無法開始語音');
+  // The newer request cleans up: it stops this capture before doing anything else.
+  if(error?.superseded)throw error;
+  await stopCapture().catch(()=>{});captureTabId=null;captureOrigin=null;
+  lastError=captionInput!=='system'&&/not been invoked|activeTab/i.test(error.message||'')?'請先在影片分頁點一下翻譯助手圖示，再按開始語音。':(error.message||'無法開始語音');
   modelStatus=lastError;throw new Error(lastError);
  }
 }
-chrome.tabs.onRemoved.addListener(id=>{if(id===captureTabId)stopCapture();});
+function controlCapture(action,tabId,documentId,inputOverride){
+ // A record-mode stop finishing its last lines is not cancelled: its speech is still being saved.
+ if(drainingSession&&action==='start')return Promise.reject(new Error('正在完成剩餘字幕，請稍候再開始'));
+ supersede();
+ const gen=controlGeneration,previous=currentControl;
+ const run=(async()=>{
+  // The earlier request unwinds at once (its waits were cancelled) and cleans up first.
+  await previous.catch(()=>{});
+  checkCurrent(gen);
+  controlBusy=true;controlAction=action;
+  try{
+   if(action==='stop')return await stopCapture();
+   const {extensionEnabled}=await chrome.storage.local.get('extensionEnabled');
+   if(extensionEnabled===false)throw new Error('VocaLume 已關閉');
+   captureDocumentId=documentId??null;
+   return await startCapture(tabId,gen,inputOverride);
+  }finally{if(currentControl===run){controlBusy=false;controlAction='';}}
+ })().catch(error=>{if(error?.superseded)return {running:false,superseded:true};throw error;});
+ currentControl=run;
+ return run;
+}
+// A closed tab, a page reload or leaving the site ends that tab's capture,
+// releasing tab capture, the desktop session and system audio. Sessions that
+// do not use the page's audio (system audio, YouTube CC) survive a new YouTube
+// page in the same tab, and system audio moves to another YouTube stream tab.
+const stopTabCapture=id=>{if(id===captureTabId&&(running||captureRole))void controlCapture('stop').catch(()=>{});};
+const isYoutubeUrl=url=>/^https:\/\/(?:www|m)\.youtube\.com\//.test(String(url||''));
+const isYoutubeStream=url=>/^https:\/\/(?:www|m)\.youtube\.com\/(?:watch\b|live\/)/.test(String(url||''));
+// Only system audio Chrome itself asked the App to capture follows the viewer.
+// A capture started in the App (radio, games…) that Chrome merely joined stays
+// the App's: Chrome shows it in the tab where Start was pressed, nowhere else.
+// Two switches, as in ViiTor. Subtitle translation (the master switch, in the
+// toolbar popup and the App's floating window) runs the App's own system-audio
+// capture; it never uses chrome.tabCapture. YouTube CC (ytCcEnabled, in the
+// player's gear) chooses where those captions show: in the YouTube player while
+// a YouTube video or stream is the focused tab, otherwise in the App's floating
+// window. Switching between them never restarts audio.
+const YT_CC_KEY='ytCcEnabled';
+let ytCcEnabled=false,translationOn=false,routeTried='',routing=Promise.resolve();
+// Captions handed to the App's floating window (its toggle-overlay shortcut) stay
+// there until the viewer switches YouTube CC or translation again.
+let handedToDesktop=false;
+// The popup's power switch (extensionEnabled): while off, nothing starts.
+let powerOn=true;
+// Translation turned off because the video went away, not by the viewer: the
+// next YouTube video or stream turns it back on. Kept in session storage, so it
+// outlives the service worker going idle, and is forgotten when Chrome quits.
+const RESUME_KEY='resumeOnVideo';
+let resumeOnVideo=false,resumeChanged=false,resumeTried='';
+const resumeReady=Promise.resolve(chrome.storage.session?.get?.(RESUME_KEY))
+ .then(saved=>{if(!resumeChanged)resumeOnVideo=saved?.[RESUME_KEY]===true;},()=>{});
+/** Whether the popup should say the next video turns translation back on. */
+const resumePending=()=>resumeOnVideo&&ytCcEnabled&&powerOn&&!translationOn&&!running;
+// After the captions' player goes away, translation stays on this long: a next
+// video opened meanwhile takes over at once, without the App restarting its
+// capture and missing the first words.
+const LEAVE_GRACE_MS=5000;
+let leaveTimer=null,leaveDue=false;
+function cancelLeave(){
+ if(leaveTimer!==null)clearTimeout(leaveTimer);
+ leaveTimer=null;leaveDue=false;
+}
+function setResumeOnVideo(on){
+ resumeChanged=true;resumeTried='';
+ if(resumeOnVideo===on)return;
+ resumeOnVideo=on;
+ Promise.resolve(chrome.storage.session?.set?.({[RESUME_KEY]:on})).catch(()=>{});
+}
+const ccReady=Promise.resolve(chrome.storage.local.get(YT_CC_KEY)).then(saved=>{ytCcEnabled=saved?.[YT_CC_KEY]===true;},()=>{});
+chrome.storage.onChanged?.addListener((changes,area)=>{
+ if(area==='local'&&changes[YT_CC_KEY]){ytCcEnabled=changes[YT_CC_KEY].newValue===true;void routeCaptions();}
+});
+const sharesSystemAudio=()=>running&&captureRole==='shared';
+// Captions of the App's own system audio, which follow the viewer between YouTube tabs.
+// A tab-audio Start that joined the App's capture stays in the tab where it was pressed.
+const appAudioCaptions=()=>sharesSystemAudio()&&captionInput==='system';
+// The video whose captions show in its player (YouTube CC with the App's
+// capture) sends a copy of its own sound, so the App translates only that
+// video: never other tabs, apps or notifications. Nothing is muted for the viewer.
+const PLAYER_AUDIO_MAX_CHARS=90000;
+let playerAudioTab=null,playerAudioUnsupported=false;
+const playerAudioTarget=()=>appAudioCaptions()&&!playerAudioUnsupported&&Number.isInteger(captureTabId)?captureTabId:null;
+/** Tells the tab whose player shows the captions to send its sound, and any other tab to stop. */
+function syncPlayerAudio(){
+ const target=playerAudioTarget();
+ if(target===playerAudioTab)return;
+ const previous=playerAudioTab;
+ playerAudioTab=target;
+ if(previous!==null)Promise.resolve(chrome.tabs.sendMessage(previous,{type:'player-audio',on:false},{frameId:0})).catch(()=>{});
+ if(target!==null)Promise.resolve(chrome.tabs.sendMessage(target,{type:'player-audio',on:true},{frameId:0})).catch(()=>{});
+}
+function forwardPlayerAudio(tabId,message){
+ if(tabId!==playerAudioTarget())return;
+ const subscription=gate.session;
+ if(message?.unavailable===true){
+  desktop.request('player-audio',{subscription,unavailable:true,launch:false},4000).catch(()=>{});
+  return;
+ }
+ if(typeof message?.audio!=='string'||!message.audio||message.audio.length>PLAYER_AUDIO_MAX_CHARS)return;
+ desktop.request('player-audio',{subscription,audio:message.audio,launch:false},4000).catch(error=>{
+  // An older App without this keeps hearing the whole Mac; stop sending.
+  if(/Unsupported operation/i.test(error?.message||'')){playerAudioUnsupported=true;syncPlayerAudio();}
+ });
+}
+chrome.runtime.onConnect?.addListener?.(port=>{
+ if(port.name!=='player-audio')return;
+ const tabId=port.sender?.tab?.id;
+ if(port.sender?.frameId!==0||!Number.isInteger(tabId)||tabId!==playerAudioTarget()){port.disconnect();return;}
+ port.onMessage.addListener(message=>forwardPlayerAudio(tabId,message));
+});
+const followsPages=()=>running&&(ytCcEnabled&&captureRole==='shared'||enhancedCaptions()&&(captionInput==='system'&&captureRole==='shared'&&systemCaptureOwned||captionInput==='youtube'&&captureRole==='youtube'));
+// Desktop system audio hears the whole Mac, so its captions can follow the viewer.
+const followsTabs=()=>running&&!controlBusy&&captureRole==='shared'&&captionInput==='system'&&(ytCcEnabled||enhancedCaptions()&&systemCaptureOwned);
+async function focusedTab(){
+ const [tab]=await Promise.resolve(chrome.tabs.query?.({active:true,lastFocusedWindow:true})).catch(()=>[])??[];
+ return tab||null;
+}
+async function refreshTranslation(){
+ try{translationOn=(await desktop.request('translation',{action:'status',launch:false},4000))?.on===true;}
+ catch(_){translationOn=false;}
+ return translationOn;
+}
+/** Turns the App's capture on for Chrome's captions. Older Apps without the switch start it per session. */
+async function ensureTranslation(gen){
+ if(translationOn)return;
+ let result;
+ // Chrome shows these captions in the player and sends that player's sound.
+ try{result=await untilSuperseded(desktop.request('translation',{action:'on',launch:true,browser:true,playerAudio:!playerAudioUnsupported},60000),gen);}
+ catch(error){if(error?.superseded)throw error;return;}
+ if(result?.busy)throw new Error('桌面 App 正在處理其他字幕工作');
+ translationOn=result?.on===true;
+}
+/**
+ * Shows the captions where they belong: in the focused YouTube video or stream
+ * with YouTube CC on, otherwise not in Chrome, so the App's floating window
+ * takes them. Calls run one at a time.
+ */
+/** Whether the tab showing Chrome's captions closed or left its video or site. */
+async function capturedPageGone(closedTabId){
+ if(!Number.isInteger(captureTabId)||captureTabId===closedTabId)return true;
+ const tab=await Promise.resolve(chrome.tabs.get?.(captureTabId)).catch(()=>null);
+ if(!tab)return true;
+ if(!tab.url)return false;
+ if(captureOrigin&&originOf(tab.url)!==captureOrigin)return true;
+ return /^https:\/\/(?:www|m)\.youtube\.com\//.test(tab.url)&&!isYoutubeStream(tab.url);
+}
+function routeCaptions(closedTabId){
+ routing=routing.catch(()=>{}).then(async()=>{
+  await ccReady;await resumeReady;
+  if(!powerOn)return;
+  const tab=await focusedTab();
+  const video=tab&&tab.id!==closedTabId&&isYoutubeStream(tab.url)?tab:null;
+  const appAudio=appAudioCaptions();
+  // Every video or stream opened after the last one closed turns translation
+  // back on. A refused attempt is not repeated on the same page, and the next
+  // video tries again.
+  const resumeAttempt=video?video.id+' '+video.url:'';
+  if(resumeOnVideo&&ytCcEnabled&&!handedToDesktop&&video&&!translationOn&&!running&&!controlBusy&&resumeTried!==resumeAttempt){
+   resumeTried=resumeAttempt;
+   try{
+    const result=await desktop.request('translation',{action:'on',launch:true,browser:true,playerAudio:!playerAudioUnsupported},60000);
+    if(result?.busy)throw new Error('桌面 App 正在處理其他字幕工作');
+    translationOn=result?.on===true;
+    if(translationOn)setResumeOnVideo(false);
+   }catch(error){lastError=error?.message||'無法開始 YouTube CC';}
+  }
+  if(ytCcEnabled&&!handedToDesktop&&video&&(translationOn||await refreshTranslation())){
+   // A video is in front: the captions stay on, in it.
+   cancelLeave();
+   if(appAudio){if(video.id!==captureTabId&&!controlBusy)moveCaptureTab(video.id,video.url);return;}
+   if(running||controlBusy||stopPromise||drainingSession)return;
+   // One attempt per page, so a refused start (languages, App busy) does not loop.
+   const attempt=video.id+' '+video.url;
+   if(routeTried===attempt)return;
+   routeTried=attempt;
+   try{if((await controlCapture('start',video.id,undefined,'system'))?.running)routeTried='';}
+   catch(error){lastError=error?.message||'無法開始 YouTube CC';}
+   return;
+  }
+  // Looking at another page or app leaves the captions in their player. When
+  // that player is gone (its tab closed, or it left the video or the site) and
+  // no video takes over within LEAVE_GRACE_MS, translation turns off: the App
+  // stops listening and nothing shows.
+  if(appAudio&&await capturedPageGone(closedTabId)){
+   // While another start or stop runs, check again after another grace period.
+   if(!leaveDue||controlBusy){
+    leaveTimer??=setTimeout(()=>{leaveTimer=null;leaveDue=true;void routeCaptions();},LEAVE_GRACE_MS);
+    return;
+   }
+   cancelLeave();
+   await setTranslation(false).catch(()=>{});
+   if(ytCcEnabled&&powerOn)setResumeOnVideo(true);
+   return;
+  }
+  cancelLeave();
+ });
+ return routing;
+}
+/**
+ * The toolbar's master switch. Off always ends Chrome's caption session, even
+ * when the App is busy with it or unreachable. Without a reachable App (none
+ * installed, or an older one without the switch), on starts captions in the
+ * focused tab the way the former Start button did.
+ */
+async function setTranslation(on,{fallback=true}={}){
+ if(on&&!powerOn)throw new Error('VocaLume 已關閉');
+ // The viewer chose: a pending return on the next video no longer applies.
+ setResumeOnVideo(false);
+ handedToDesktop=false;
+ let result,appError;
+ // YouTube CC on a video in front: the App keeps its floating window hidden
+ // until Chrome claims the captions, so nothing flashes up in between.
+ const browser=on&&ytCcEnabled&&isYoutubeStream((await focusedTab())?.url);
+ try{result=await desktop.request('translation',{action:on?'on':'off',launch:on,...(browser&&{browser:true,playerAudio:!playerAudioUnsupported})},60000);}
+ catch(error){appError=error;}
+ if(!on){
+  translationOn=appError||result?.busy?false:result?.on===true;
+  if(running||captureRole)await controlCapture('stop');
+  return {on:translationOn,ytCcEnabled};
+ }
+ if(appError){
+  if(!fallback)throw appError;
+  const tab=await focusedTab();
+  if(!Number.isInteger(tab?.id))throw appError;
+  await controlCapture('start',tab.id);
+  return {on:false,running,ytCcEnabled};
+ }
+ if(result?.busy)throw new Error('桌面 App 正在處理其他字幕工作');
+ translationOn=result?.on===true;
+ if(translationOn)await routeCaptions();
+ return {on:translationOn,ytCcEnabled};
+}
+/**
+ * Stop from the page (the gear's button or the keyboard shortcut). Captions
+ * from the App's system audio are the translation switch itself: stopping them
+ * turns translation off, so the floating window does not take over. A tab-audio
+ * session just stops, and so does Chrome's view of a capture the viewer started
+ * in the App itself. An older App without the switch stops Chrome's session.
+ */
+async function stopCaptionsFromPage(tabId,documentId){
+ if(appAudioCaptions()){
+  try{return await setTranslation(false);}
+  catch(error){if(/處理其他字幕工作/.test(error?.message||''))throw error;}
+ }
+ return controlCapture('stop',tabId,documentId);
+}
+/** The gear's YouTube CC switch. On while translation is off turns both on. */
+async function setYoutubeCc(enabled){
+ ytCcEnabled=enabled;routeTried='';handedToDesktop=false;
+ if(!enabled)setResumeOnVideo(false);
+ await chrome.storage.local.set({[YT_CC_KEY]:enabled});
+ // YouTube CC shows the App's system audio: no tab-audio fallback without the App.
+ if(enabled&&!translationOn&&!await refreshTranslation())return setTranslation(true,{fallback:false});
+ // Off: straight to the floating window; translation stays on.
+ if(!enabled&&appAudioCaptions())await controlCapture('stop');
+ else await routeCaptions();
+ return {on:translationOn,ytCcEnabled};
+}
+function moveCaptureTab(tabId,url){
+ const previous=captureTabId;
+ captureTabId=tabId;captureOrigin=originOf(url);captureDocumentId=null;
+ syncPlayerAudio();
+ // The new page reports its own title and names; the App gets them on its first poll.
+ streamContext={key:'',terms:[]};streamTermsSent='';
+ items.length=0;sharedLiveText='';
+ if(previous!==undefined&&previous!==null)chrome.tabs.sendMessage(previous,{type:'subtitle-update',running:false,item:null}).catch(()=>{});
+ chrome.tabs.sendMessage(tabId,{type:'subtitle-update',running:true,captionInput,nativeRevision,nativeCaptions:false,item:null}).catch(()=>{});
+}
+async function followActiveTab(tabId){
+ if(!followsTabs()||tabId===captureTabId)return false;
+ const tab=await Promise.resolve(chrome.tabs.get?.(tabId)).catch(()=>null);
+ if(!followsTabs()||tabId===captureTabId||!isYoutubeStream(tab?.url))return false;
+ moveCaptureTab(tabId,tab.url);
+ return true;
+}
+chrome.tabs.onActivated?.addListener?.(({tabId})=>{void followActiveTab(tabId).then(moved=>moved||routeCaptions());});
+chrome.windows?.onFocusChanged?.addListener?.(()=>{void routeCaptions();});
+chrome.tabs.onRemoved.addListener(id=>{
+ if(id!==captureTabId)return;
+ if(appAudioCaptions())void routeCaptions(id);
+ else stopTabCapture(id);
+});
+chrome.tabs.onUpdated?.addListener?.((id,change)=>{
+ if(id===captureTabId&&change.url&&captureOrigin&&originOf(change.url)!==captureOrigin&&!appAudioCaptions()){stopTabCapture(id);return;}
+ // A new video or stream, another site, or the YouTube home page, in this tab
+ // or a new one: captions go to the player or the floating window.
+ if(change.url||change.status==='complete')void routeCaptions();
+});
+
+// A keyboard command grants activeTab for the focused tab, so tab audio can be
+// captured without the toolbar icon, including inside YouTube fullscreen.
+const CAPTION_COMMAND='toggle-captions';
+async function captionShortcut(){
+ try{return {shortcut:(await chrome.commands?.getAll?.())?.find(command=>command.name===CAPTION_COMMAND)?.shortcut||''};}
+ catch(_){return {shortcut:''};}
+}
+chrome.commands?.onCommand?.addListener(async(command,tab)=>{
+ if(command!==CAPTION_COMMAND)return;
+ tab??=(await chrome.tabs.query({active:true,lastFocusedWindow:true}).catch(()=>[]))[0];
+ if(!Number.isInteger(tab?.id))return;
+ const action=running&&captureTabId===tab.id?'stop':'start';
+ let result;
+ try{const text=action==='stop'?await stopCaptionsFromPage(tab.id):await controlCapture(action,tab.id);if(text?.superseded)return;result={ok:true,running:action==='start'&&text?.running!==false};}
+ catch(error){result={ok:false,running,error:error?.message||'無法開始語音'};}
+ // Report back into the page: in fullscreen the popup and toolbar are hidden.
+ chrome.tabs.sendMessage(tab.id,{type:'caption-command-result',action,...result},{frameId:0}).catch(()=>{});
+});
 let regionLookup;
 function refreshUiRegion(){
  if(regionLookup)return regionLookup;
@@ -899,7 +1526,20 @@ function refreshUiRegion(){
  })().finally(()=>{regionLookup=undefined;});
  return regionLookup;
 }
+// The captured tab's top document. Chrome gives each reload or navigation a
+// new documentId, so a message from a new document means the old page is gone.
+let captureDocumentId=null;
+function noteCaptureDocument(s){
+ if(s.frameId!==0||!s.documentId||s.tab?.id!==captureTabId||!(running||captureRole))return;
+ if(!captureDocumentId){captureDocumentId=s.documentId;return;}
+ if(captureDocumentId===s.documentId)return;
+ // Desktop system audio and YouTube CC do not come from this page's audio:
+ // another YouTube page in the same tab (a reload, or a new stream) keeps them.
+ if(followsPages()&&isYoutubeUrl(s.url)){captureDocumentId=s.documentId;return;}
+ captureDocumentId=null;stopTabCapture(captureTabId);
+}
 chrome.runtime.onMessage.addListener((m,s,send)=>{
+ if(m.type!=='subtitle-control')noteCaptureDocument(s);
  if(m.type==='ui-language-sync'||m.type==='ui-language-choose'){
   const popup=s.url===chrome.runtime.getURL('popup.html');
   const website=s.frameId===0&&WEBSITE_ORIGINS.some(origin=>s.url?.startsWith(`${origin}/`));
@@ -952,7 +1592,7 @@ chrome.runtime.onMessage.addListener((m,s,send)=>{
  }
  let task;
  if(m.type==='native-caption'){
-  if(captionInput==='audio' || !running || s.tab?.id!==captureTabId || s.frameId!==0 || !/^https:\/\/www\.youtube\.com\//.test(s.url||'')){send({ok:false});return;}
+  if(captionInput==='audio' || captionInput==='system' || !running || s.tab?.id!==captureTabId || s.frameId!==0 || !/^https:\/\/www\.youtube\.com\//.test(s.url||'')){send({ok:false});return;}
   const caption=m.rolling?m.text:(m.cue?.text??m.text);
   const text=typeof caption==='string'?caption.trim().slice(0,500):'';
   if(m.rolling===true){
@@ -981,28 +1621,48 @@ chrome.runtime.onMessage.addListener((m,s,send)=>{
  else if(m.type==='recording-retry')task=initRecording().then(()=>recording.retry()).then(()=>({pending:recording.pending}));
  else if(m.type==='make-draft')task=youtubeGlossaryFromSender(s,m.direction).then(glossary=>makeDraft(m.text,m.direction,undefined,glossary));
  else if(m.type==='translate')task=youtubeGlossaryFromSender(s,m.direction).then(glossary=>translate(m.text,m.direction,Boolean(m.priority),m.livestreamChat===true,glossary));
- else if(m.type==='subtitles')task=Promise.resolve({running:running&&s.tab?.id===captureTabId,captionInput,nativeRevision,nativeCaptions:running&&captureRole!=='shared',items:s.tab?.id===captureTabId?(captionMode==='record'?[recordingItem()]:items.filter(fresh)):[]});
- else if(m.type==='health')task=Promise.resolve({running,draining:!!drainingSession,lastError,modelStatus,controlBusy,controlAction,diagnostics,captureTabId,captionMode,captureRole,recordingPending:recording.pending,recordingFailed:recording.failed});
+ else if(m.type==='subtitles'){
+  if(s.tab?.id===captureTabId&&s.frameId===0&&(m.title||m.channel)){
+   noteStreamContext(String(m.title||'').slice(0,300),String(m.channel||'').slice(0,120),String(m.description||'').slice(0,4000));
+   sendStreamTerms();
+  }
+  task=Promise.resolve({running:running&&s.tab?.id===captureTabId,captionInput,nativeRevision,nativeCaptions:running&&captureRole!=='shared',items:s.tab?.id===captureTabId?(captionMode==='record'?[recordingItem()]:items.filter(fresh)):[]});
+ }
+ else if(m.type==='player-audio-state')task=Promise.resolve({on:s.frameId===0&&Number.isInteger(s.tab?.id)&&s.tab.id===playerAudioTarget()});
+ else if(m.type==='resume-cancel'){
+  if(s.tab||s.url!==chrome.runtime.getURL('popup.html')){send({ok:false,error:'只能從 VocaLume 設定取消'});return;}
+  setResumeOnVideo(false);
+  task=Promise.resolve({resumeOnVideo:false});
+ }
+ else if(m.type==='health')task=resumeReady.then(()=>({resumeOnVideo:resumePending(),translationOn,ytCcEnabled,running,captureHere:running&&s.tab?.id===captureTabId,draining:!!drainingSession,lastError,modelStatus,controlBusy,controlAction,diagnostics,captureTabId,captionMode,captureRole,recordingPending:recording.pending,recordingFailed:recording.failed}));
  else if(m.type==='subtitle-reset'){
   if(s.tab?.id!==captureTabId)return;
   if(m.nativeRevision!==undefined&&(s.frameId!==0||!/^https:\/\/www\.youtube\.com\//.test(s.url||'')||!Number.isSafeInteger(m.nativeRevision)||m.nativeRevision<=nativeRevision)){
    send({ok:false});return;
   }
   task=resetCapture(m.nativeRevision);
+ } else if(m.type==='youtube-cc'){
+  task=typeof m.enabled==='boolean'?setYoutubeCc(m.enabled):ccReady.then(()=>({on:translationOn,ytCcEnabled}));
+ } else if(m.type==='translation'){
+  task=typeof m.on==='boolean'?setTranslation(m.on):ccReady.then(refreshTranslation).then(on=>({on,ytCcEnabled}));
  } else if(m.type==='subtitle-control'){
-  if(controlBusy||drainingSession){send({ok:false,error:'正在切換，請稍候'});return;}
-  controlBusy=true;controlAction=m.action==='stop'?'stop':'start';task=(m.action==='stop'?stopCapture():chrome.storage.local.get('extensionEnabled').then(v=>{if(v.extensionEnabled===false)throw new Error('VocaLume 已關閉');return startCapture(m.tabId||s.tab?.id);})).finally(()=>{controlBusy=false;controlAction='';});
+  const tabId=m.tabId||s.tab?.id;
+  const documentId=s.frameId===0&&s.tab?.id===tabId?s.documentId:undefined;
+  task=m.action==='stop'?stopCaptionsFromPage(tabId,documentId):controlCapture('start',tabId,documentId);
+ } else if(m.type==='caption-shortcut'){
+  task=captionShortcut();
  } else return;
  Promise.resolve(task).then(text=>send({ok:true,text}),e=>send({ok:false,error:e.message}));return true;
 });
 
-// The popup's master switch: off stops captions and shows OFF on the toolbar icon.
+// The popup's power switch: off ends everything, the player's captions and
+// the App's capture with its floating window, and shows OFF on the toolbar icon.
 function showPowerBadge(on){Promise.resolve(chrome.action?.setBadgeText?.({text:on?'':'OFF'})).catch(()=>{});if(!on)Promise.resolve(chrome.action?.setBadgeBackgroundColor?.({color:'#6b7280'})).catch(()=>{});}
-Promise.resolve(chrome.storage?.local?.get?.('extensionEnabled')).then(v=>showPowerBadge(v?.extensionEnabled!==false)).catch(()=>{});
+Promise.resolve(chrome.storage?.local?.get?.('extensionEnabled')).then(v=>{powerOn=v?.extensionEnabled!==false;showPowerBadge(powerOn);}).catch(()=>{});
 chrome.storage?.onChanged?.addListener((changes,area)=>{
  if(area!=='local'||!changes.extensionEnabled)return;
- const on=changes.extensionEnabled.newValue!==false;showPowerBadge(on);
- if(!on&&(running||captureRole))void stopCapture();
+ powerOn=changes.extensionEnabled.newValue!==false;showPowerBadge(powerOn);
+ if(!powerOn)void setTranslation(false).catch(()=>{});
 });
 
 // A restarted service worker no longer owns any previous capture.

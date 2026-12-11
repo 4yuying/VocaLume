@@ -22,7 +22,8 @@ export interface SpeechWindow {
 }
 
 export class SpeechWindows {
-  constructor(options?: { shortCues?: boolean })
+  /** upstreamPauses: the desktop App's quicker upstream clause and breath cuts. */
+  constructor(options?: { shortCues?: boolean; upstreamPauses?: boolean })
   push(frame: Float32Array, probability: number, interval?: number, previewAllowed?: boolean): SpeechWindow | null
   hint(text: string, utteranceId: number, id?: number, sampleCount?: number, guide?: { endSample?: number; pauseSamples: number }): SpeechWindow | undefined
 }

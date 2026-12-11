@@ -5,6 +5,8 @@ import {
   MIN_SUBTITLE_HEIGHT, MIN_SUBTITLE_WIDTH, getSavedSubtitleBounds, getSubtitleBounds, isRecordCaptionLayout, raiseSubtitleWindow, toScreenPixel
 } from '../window-manager'
 import { createLogger } from '../logger'
+import { adjustFloatingSettings, syncFloatingWindow } from '../floating-window'
+import { captureInput } from '../capture-input'
 import { isSubtitleHoverRegion, setSubtitleHoverRegion } from '../subtitle-hover'
 
 const log = createLogger('ipc:display')
@@ -116,11 +118,15 @@ export function setSubtitleInteractionMode(ctx: AppContext, mode: SubtitleIntera
   }
   interaction.mode = next
   interaction.hovered = false
+  // Moving or editing keeps the window on screen even before capture starts.
+  ctx.floatingWindowPositioning = next !== 'view'
   if (next === 'drag') window.showInactive()
+  else if (next === 'view') syncFloatingWindow(ctx)
   updateSubtitleInput(ctx, window, interaction)
   for (const target of [window, ctx.mainWindow]) {
-    target?.webContents.send('drag-mode-changed', next === 'drag')
-    target?.webContents.send('edit-mode-changed', next === 'edit')
+    if (!target || target.isDestroyed()) continue
+    target.webContents.send('drag-mode-changed', next === 'drag')
+    target.webContents.send('edit-mode-changed', next === 'edit')
   }
   return next === mode
 }
@@ -245,6 +251,26 @@ export function registerDisplayIpc(ctx: AppContext): void {
     const interaction = interactionFor(window)
     interaction.hovered = hovered
     updateSubtitleInput(ctx, window, interaction)
+  })
+
+  // The floating window's hover toolbar: quick appearance changes, and close,
+  // which turns subtitle translation off (capture stops, nothing shows).
+  // The App's capture asks whether to listen to the whole Mac or a browser's video player.
+  ipcMain.handle('capture-input', () => captureInput(ctx))
+  ipcMain.on('floating-window-adjust', (event, change: unknown) => {
+    const window = ctx.subtitleWindow
+    if (!window || event.sender !== window.webContents) return
+    const next = adjustFloatingSettings(store.get('subtitleSettings'), change)
+    if (!next) return
+    store.set('subtitleSettings', next)
+    for (const target of [window, ctx.mainWindow]) {
+      if (target && !target.isDestroyed()) target.webContents.send('subtitle-settings-changed', next)
+    }
+  })
+  ipcMain.on('floating-window-close', event => {
+    const window = ctx.subtitleWindow
+    if (!window || event.sender !== window.webContents) return
+    void ctx.setTranslation?.(false).catch(error => log.warn('Turning translation off failed', error))
   })
 
   ipcMain.on('subtitle-pointer-drag', (event, phase: 'start' | 'move' | 'end', x: number, y: number) => {
