@@ -134,7 +134,10 @@ h1 { font-size: 18px; }
 .workspace { padding: 14px; }
 .speech-dock { display: flex; align-items: center; gap: 10px; padding: 8px 14px; }
 .speech-status { flex: 1 1 auto; min-width: 0; margin: 0; }
+.speech-status .text-button { flex: 0 0 auto; padding: 0; }
 .speech-dock .actions { flex: 0 1 auto; }
+.cc-switch { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.cc-switch input { width: 16px; height: 16px; margin: 0; }
 .speech-dock .primary, .speech-dock .stop { min-height: 34px; padding: 6px 14px; white-space: nowrap; }
 footer { padding: 5px 14px; min-height: 30px; font-size: 12px; }
 @media (max-height: 520px) {

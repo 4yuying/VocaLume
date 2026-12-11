@@ -97,7 +97,8 @@ test('untranslated captions distinguish waiting from failure without inserting s
  t.panel.render([{original:'今から始めます',translated:'',pending:1}]);
  let pair=t.root.children[0].children[0];
  assert.equal(pair.children[1].children.length,0);
- assert.equal(pair.children[2].textContent,'正在聆聽／翻譯…');
+ assert.equal(pair.children.length,2,'no status line: earlier captions stay visible above');
+ assert.equal(pair.classList?.set?.has?.('jtl-awaiting')??true,true);
  t.panel.render([{original:'今から始めます',translated:'',failed:1,error:'timeout'}]);
  pair=t.root.children[0].children[0];
  assert.match(pair.children[2].textContent,/字幕記錄.*重試/);

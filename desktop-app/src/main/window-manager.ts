@@ -4,6 +4,7 @@ import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
 import { store } from './store'
 import { obsCaptionStatus } from './obs-captions'
+import { floatingWindowWanted } from './floating-window'
 import type { AppContext } from './app-context'
 
 /** Calculate subtitle window height based on display scale factor */
@@ -181,7 +182,7 @@ export function syncDesktopSubtitleWindow(ctx: AppContext, show = true): void {
     return
   }
   if (ctx.mainWindow && (!window || window.isDestroyed())) {
-    createSubtitleWindow(ctx, show && !ctx.extensionConnected)
+    createSubtitleWindow(ctx, show && floatingWindowWanted(ctx))
   }
 }
 

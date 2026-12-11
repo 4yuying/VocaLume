@@ -35,6 +35,12 @@ it('waits longer after words that expect more', () => {
   expect(pauseAfter('休みだから')).toBeLessThan(pauseAfter('今日は'))
 })
 
+it('ends a clause after 0.7 s of silence, but still waits longer after a trailing particle', () => {
+  expect(captionEnding('休みだから')).toBe('clause')
+  expect(pauseAfter('休みだから')).toBe(0.7)
+  expect(pauseAfter('今日は')).toBeGreaterThan(1)
+})
+
 it.each([
   ['公開·さ·れる·そう·なので|楽しみ'],
   ['分·か·り·ま·した|次に'],

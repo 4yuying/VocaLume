@@ -1,7 +1,7 @@
 import type { TranslatorEngine, Language, TranslateContext } from '../types'
 import { LANG_NAMES_EN } from '../language-names'
 import { apiFetch, DEFAULT_TIMEOUT_MS, translateProtectedCloudText } from './api-utils'
-import { formatGlossaryPrompt } from './glossary-utils'
+import { formatGlossaryPrompt, formatStreamTermsPrompt } from './glossary-utils'
 import { createLogger } from '../../main/logger'
 
 const log = createLogger('gemini')
@@ -65,6 +65,8 @@ export class GeminiTranslator implements TranslatorEngine {
     if (glossaryPrompt) {
       contextParts.push(glossaryPrompt)
     }
+    const streamPrompt = formatStreamTermsPrompt(text, context?.streamTerms, to)
+    if (streamPrompt) contextParts.push(streamPrompt)
     if (from === 'ja' && to === 'zh') {
       if (context?.sourceContext) contextParts.push(
         `Untranslated preceding utterance, for resolving explicit references only: ${JSON.stringify(context.sourceContext)}. Do not translate or repeat it.`)

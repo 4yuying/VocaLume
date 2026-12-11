@@ -22,6 +22,9 @@ import { cleanYoutubeGlossary } from '../../../extension/youtube-glossary.mjs'
 import type { GlossaryEntry } from '../engines/types'
 import { CompanionScheduler } from './companion-scheduler'
 import { claimLiveCapture } from './live-capture-claim'
+import { ExtensionSystemCapture } from './extension-system-capture'
+import { appCapturing, syncFloatingWindow } from './floating-window'
+import { forwardPlayerAudio, playerAudioBytes, syncCaptureInput } from './capture-input'
 import { resolveBridgeScript } from '../engines/SubprocessBridge'
 import { speechEvidenceFor } from '../engines/stt/transcript-guard'
 import type { SpeechEvidence } from '../engines/types'
@@ -34,10 +37,31 @@ const LITTLE_ENDIAN = endianness() === 'LE'
 /** How long a new browser connection waits for the current one to close before
  * it is treated as a second client and refused. */
 const OWNER_RELEASE_GRACE_MS = 2000
+/** How long the App keeps listening after the browser that turned translation on
+ * disconnects, so a restarting browser host can reconnect first. */
+const BROWSER_GONE_GRACE_MS = 10_000
+/** How long the floating window stays hidden for a browser that said it will
+ * show the captions (YouTube CC on a video) before it claims them. */
+const BROWSER_CLAIM_WAIT_MS = 3000
 /** How long a text model stays loaded after its last use. The browser closes an
  * idle native port after 15 s, and on a busy Mac reloading PLaMo 3 for the next
  * message took 5-66 s, while the loaded model answered in about 0.1 s. */
 const TRANSLATOR_IDLE_MS = 10 * 60_000
+// Live (interim) captions shared with a browser: at most one per this interval,
+// always the newest, so the browser follows speech without a message flood.
+const SHARED_INTERIM_MS = 150
+// Characters two texts must share at the start to be the same utterance.
+const SAME_UTTERANCE_PREFIX = 4
+const comparable = (text: string): string => text.replace(/[\p{P}\s]/gu, '')
+/** Whether a live caption and a final one are the same utterance. */
+export function sameUtterance(live: string, final: string): boolean {
+  const a = comparable(live), b = comparable(final)
+  if (!a || !b) return false
+  const length = Math.min(SAME_UTTERANCE_PREFIX, a.length, b.length)
+  return a.slice(0, length) === b.slice(0, length) || b.includes(a)
+}
+// Names a browser may send for one live session (stream title and channel).
+const MAX_STREAM_TERMS = 15
 
 /** Windows requires a named pipe; Unix systems use a protected domain socket. */
 export function companionEndpoint(directory: string, platform = process.platform, languageOnly = false): string {
@@ -111,7 +135,8 @@ async function startLanguageCompanion(directory: string, inferenceServer: Server
 }
 
 export async function startExtensionCompanion(
-  ctx: AppContext, directory?: string, translatorIdleMs = TRANSLATOR_IDLE_MS
+  ctx: AppContext, directory?: string, translatorIdleMs = TRANSLATOR_IDLE_MS,
+  browserGoneGraceMs = BROWSER_GONE_GRACE_MS
 ): Promise<Server> {
   const dir = directory || join(homedir(), 'Library/Application Support/JapaneseLiveCaption')
   mkdirSync(dir, { recursive: true, mode: 0o700 })
@@ -140,6 +165,11 @@ export async function startExtensionCompanion(
   let teardown: Promise<void> = Promise.resolve()
   /** Connections waiting for the current owner to close. */
   const waiting: Array<() => void> = []
+  /** The browser turned translation on with its switch. If it then goes away
+   * (VocaLume switched off or disabled, or Chrome quit) and does not come back,
+   * the App stops listening instead of captioning for nobody. */
+  let browserTurnedOn = false
+  let browserGoneTimer: ReturnType<typeof setTimeout> | undefined
   const server = createServer(socket => {
     if (!owned) { serve(socket); return }
     // The owner may be a connection whose close has not been processed yet, such
@@ -187,14 +217,26 @@ export async function startExtensionCompanion(
   const unsubscribeKeptText = subscribePerformanceState(state => {
     if (keptTextEscalated(state)) void releaseKeptText()
   })
-  server.once('close', () => { serverClosed = true; unsubscribeKeptText(); void releaseKeptText() })
+  server.once('close', () => { serverClosed = true; clearTimeout(browserGoneTimer); unsubscribeKeptText(); void releaseKeptText() })
   function serve(socket: Socket): void {
     owned = true
+    clearTimeout(browserGoneTimer)
+    browserGoneTimer = undefined
     const previousTeardown = teardown
     let ownsSession = false
     let ownerSubscription: string | undefined
     let sharedSubscription: string | undefined
+    // Stream names this browser applied to the pipeline for its live session.
+    // They are never saved and leave with the session or the connection.
+    let streamTermsApplied = false
+    const clearStreamTerms = (): void => {
+      if (!streamTermsApplied) return
+      streamTermsApplied = false
+      ctx.pipeline?.setSessionGlossary?.([])
+    }
     let browserCapture: { subscription: string; release: () => void } | undefined
+    /** App system-audio capture this connection started; stopped with it, never otherwise. */
+    const systemCapture = new ExtensionSystemCapture(ctx)
     socket.setEncoding('utf8')
     let buffer = '', pending = 0, closed = false
     const queue = new CompanionScheduler()
@@ -387,11 +429,103 @@ export async function startExtensionCompanion(
         timestamp: r.timestamp, revision: r.captionRevision ?? (revised ? 1 : 0), correction: revised
       } })
     }
-    const sharedFinal = (r: TranslationResult): void => sharedCaption(r)
+    const sharedFinal = (r: TranslationResult): void => {
+      // A live caption still waiting to be sent belongs to this sentence: it is finished.
+      if (pendingInterim && sameUtterance(pendingInterim.sourceText, r.sourceText)) pendingInterim = undefined
+      sharedCaption(r)
+    }
+    // Live captions while the streamer speaks (App system audio shared with a
+    // browser), newest first. The browser replaces its live line with each.
+    let pendingInterim: TranslationResult | undefined
+    let interimTimer: ReturnType<typeof setTimeout> | undefined
+    const flushInterim = (): void => {
+      interimTimer = undefined
+      const r = pendingInterim
+      pendingInterim = undefined
+      if (!r || !sharedSubscription || !ctx.pipeline?.active || ownsSession || ctx.pipelineInputOwner === 'file') return
+      send({ event: 'shared-caption', subscription: sharedSubscription, result: {
+        text: r.sourceText, translated: r.translatedText || '', sourceLanguage: r.sourceLanguage, targetLanguage: r.targetLanguage,
+        timestamp: r.timestamp, interim: true
+      } })
+    }
+    const sharedInterim = (r: TranslationResult): void => {
+      if (!sharedSubscription || ownsSession || !r.sourceText?.trim()) return
+      pendingInterim = r
+      interimTimer ??= setTimeout(flushInterim, SHARED_INTERIM_MS)
+    }
+    // The language pair a shared browser joined with (the App's own settings).
+    let sharedLanguages: { sourceLanguage: Language; targetLanguage: Language } | undefined
+    // A sentence's recognized source, before its translation. Every translator
+    // passes through this step, so the browser shows what was heard (and, in
+    // its Original preset, "listening/translating") even when a slower local
+    // model leaves no room for live previews, as PLaMo 3 and HY-MT do.
+    const sharedSource = (sourceText: string): void => {
+      if (!sharedLanguages || typeof sourceText !== 'string') return
+      sharedInterim({ sourceText, translatedText: '', ...sharedLanguages, timestamp: Date.now(), isInterim: true })
+    }
+    // Captions show in one place at a time: while a browser displays them, the
+    // App's floating window is hidden; when it stops, the window takes over if
+    // the App is still capturing.
+    // Translation turned on from a YouTube video with CC on: Chrome claims the
+    // captions right after, so the floating window does not flash up meanwhile.
+    let claimTimer: ReturnType<typeof setTimeout> | undefined
+    const clearClaimWait = (): void => { clearTimeout(claimTimer); claimTimer = undefined }
+    const awaitBrowserClaim = (): void => {
+      clearClaimWait()
+      claimTimer = setTimeout(() => {
+        claimTimer = undefined
+        if (sharedSubscription) return
+        ctx.browserShowsCaptions = false
+        ctx.browserPlayerAudio = false
+        syncFloatingWindow(ctx)
+        syncCaptureInput(ctx)
+      }, BROWSER_CLAIM_WAIT_MS)
+      claimTimer.unref?.()
+    }
+    // While a browser's video player shows the captions and sends that
+    // player's sound, the App listens to only that player.
+    const beginShare = (subscription: string, playerAudio = false): void => {
+      clearClaimWait()
+      sharedSubscription = subscription
+      ctx.browserShowsCaptions = true
+      ctx.browserPlayerAudio = playerAudio
+      syncFloatingWindow(ctx)
+      syncCaptureInput(ctx)
+    }
+    const endShare = (): void => {
+      clearClaimWait()
+      sharedSubscription = undefined
+      ctx.browserShowsCaptions = false
+      ctx.browserPlayerAudio = false
+      syncFloatingWindow(ctx)
+      syncCaptureInput(ctx)
+    }
+    // Switching to the App's floating window: the browser stops showing the
+    // captions (and following YouTube tabs with them), and a system-audio
+    // capture the browser started becomes the App's own.
+    const showDesktopCaptions = (): boolean => {
+      const handedBack = systemCapture.handBack()
+      if (!handedBack && !sharedSubscription) return false
+      clearStreamTerms()
+      if (sharedSubscription) send({ event: 'shared-ended', subscription: sharedSubscription, reason: 'desktop-window' })
+      endShare()
+      pendingInterim = undefined
+      return true
+    }
+    ctx.showDesktopCaptions = showDesktopCaptions
+    // The browser's master switch follows the App: its own Start/Stop and the
+    // floating window's close button turn translation on and off too.
+    let translationOn = appCapturing(ctx)
     const sharedState = (state: string): void => {
+      systemCapture.onState(state)
+      if (appCapturing(ctx) !== translationOn) {
+        translationOn = !translationOn
+        if (!translationOn) browserTurnedOn = false
+        send({ event: 'translation-state', on: translationOn })
+      }
       if (state !== 'idle' || !sharedSubscription || ctx.pipelineStarting || ctx.pipeline?.sessionStartTime !== null) return
       send({ event: 'shared-ended', subscription: sharedSubscription })
-      sharedSubscription = undefined
+      endShare()
     }
     const stopOwnedCapture = async (): Promise<void> => {
       const pipeline = ctx.pipeline
@@ -408,6 +542,9 @@ export async function startExtensionCompanion(
     ctx.pipeline?.on('draft-stt-result', caption)
     ctx.pipeline?.on('ger-corrected', correction)
     ctx.pipeline?.on('result', sharedFinal)
+    ctx.pipeline?.on('interim-result', sharedInterim)
+    ctx.pipeline?.on('draft-stt-result', sharedInterim)
+    ctx.pipeline?.on('source-result', sharedSource)
     ctx.pipeline?.on('state-change', sharedState)
     socket.on('data', chunk => {
       buffer += chunk.toString()
@@ -415,12 +552,12 @@ export async function startExtensionCompanion(
       for (;;) {
         const newline = buffer.indexOf('\n'); if (newline < 0) break
         const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1)
-        let m: { id?: number; op?: string; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; youtubeGlossary?: unknown }
+        let m: { id?: number; op?: string; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; youtubeGlossary?: unknown; terms?: unknown; action?: unknown; browser?: unknown; playerAudio?: unknown; unavailable?: unknown }
         try { m = JSON.parse(line) } catch { send({ ok: false, error: 'Invalid request' }); continue }
         if (!m || typeof m !== 'object') { send({ ok: false, error: 'Invalid request' }); continue }
         // Caption translations from the extension wait like audio, not like page text.
         const liveCaption = m.op === 'translate' && m.liveCaption === true
-        const audioPriority = liveCaption || ['decode', 'init', 'stop', 'browser-claim', 'release-capture'].includes(m.op || '')
+        const audioPriority = liveCaption || ['decode', 'init', 'stop', 'browser-claim', 'release-capture', 'system-capture', 'stream-terms', 'player-audio'].includes(m.op || '')
         const direction = m.direction || 'ja-zh'
         const [from, to] = typeof direction === 'string' ? direction.split('-') as [Language, Language] : []
         const writtenRequest = !liveCaption && ((from === 'zh' && to === 'ja') || (from === 'ja' && to === 'zh' && m.quality === 'quality'))
@@ -479,16 +616,86 @@ export async function startExtensionCompanion(
                 else { ctx.mainWindow?.show(); ctx.mainWindow?.focus() }
                 result = { opened: true }
               } else if (m.op === 'stop') {
+                clearStreamTerms()
                 await stopOwnedCapture()
                 result = { stopped: true }
+              } else if (m.op === 'stream-terms') {
+                // Names from the captioned stream, for recognition hints and the
+                // translation glossary of the live session this browser owns or shares.
+                const live = !!subscription && (subscription === ownerSubscription || subscription === sharedSubscription)
+                const terms = live ? cleanYoutubeGlossary(m.terms).slice(0, MAX_STREAM_TERMS) : []
+                if (live) {
+                  pipeline.setSessionGlossary?.(terms)
+                  streamTermsApplied = terms.length > 0
+                }
+                result = { applied: terms.length }
               } else if (m.op === 'release-capture') {
+                if (subscription && (ownerSubscription === subscription || sharedSubscription === subscription)) clearStreamTerms()
                 if (subscription && ownerSubscription === subscription) await stopOwnedCapture()
-                if (subscription && sharedSubscription === subscription) sharedSubscription = undefined
+                if (subscription && sharedSubscription === subscription) endShare()
                 if (subscription && browserCapture?.subscription === subscription) {
                   browserCapture.release()
                   browserCapture = undefined
                 }
                 result = { stopped: true }
+              } else if (m.op === 'translation') {
+                // The master switch: on runs the App's own system-audio capture,
+                // off stops it. Browsers only choose where captions show.
+                if (m.action === 'status') result = { on: appCapturing(ctx) }
+                else if (m.action !== 'on' && m.action !== 'off') throw new Error('Invalid translation action')
+                else if (ownsSession || ctx.pipelineInputOwner === 'file') result = { on: appCapturing(ctx), busy: true }
+                else if (!ctx.setTranslation) throw new Error('Translation switch unavailable')
+                else {
+                  const showInBrowser = m.action === 'on' && m.browser === true && !sharedSubscription
+                  if (showInBrowser) {
+                    // Listen to the player from the first moment, so no other sound slips in.
+                    ctx.browserShowsCaptions = true
+                    ctx.browserPlayerAudio = m.playerAudio === true
+                    syncCaptureInput(ctx)
+                  }
+                  const on = await ctx.setTranslation(m.action === 'on')
+                  browserTurnedOn = m.action === 'on' && on
+                  if (showInBrowser) awaitBrowserClaim()
+                  result = { on }
+                }
+              } else if (m.op === 'player-audio') {
+                // The sound of the video player showing the shared captions.
+                if (!subscription || subscription !== sharedSubscription) throw new Error('Invalid live caption subscription')
+                if (m.unavailable === true) {
+                  // The page could not reach its player's sound: listen to the whole Mac instead.
+                  ctx.browserPlayerAudio = false
+                  syncCaptureInput(ctx)
+                  result = { used: false }
+                } else {
+                  const bytes = playerAudioBytes(m.audio)
+                  if (!bytes) throw new Error('Invalid audio samples')
+                  result = { used: forwardPlayerAudio(ctx, bytes) }
+                }
+              } else if (m.op === 'system-capture') {
+                // Start or stop the App's own system-audio capture for the extension, which
+                // then shares its captions through browser-claim. No browser tab capture.
+                if (!subscription) throw new Error('Invalid live caption subscription')
+                if (m.action === 'stop') {
+                  clearStreamTerms()
+                  result = await systemCapture.stop()
+                } else if (m.action !== 'start') {
+                  throw new Error('Invalid system capture action')
+                } else if (ownsSession || ctx.pipelineInputOwner === 'file') {
+                  result = { role: 'busy' }
+                } else {
+                  const sourceLanguage = store.get('sourceLanguage'), targetLanguage = store.get('targetLanguage')
+                  const audioSource = store.get('audioSource')
+                  if (audioSource !== 'system' || sourceLanguage !== m.sourceLanguage || targetLanguage !== m.targetLanguage) {
+                    result = { role: 'incompatible', reason: audioSource !== 'system' ? 'audio-source' : 'language',
+                      audioSource, sourceLanguage, targetLanguage }
+                  } else if (ctx.pipelineStarting || pipeline.active) {
+                    // Already capturing: share it. Only a capture started here is ever stopped here.
+                    result = { role: 'system', started: systemCapture.active }
+                  } else {
+                    await systemCapture.start()
+                    result = { role: 'system', started: true }
+                  }
+                }
               } else if (m.op === 'browser-claim' || (m.op === 'init' && subscription &&
                 (ctx.pipelineStarting || (pipeline.active && !ownsSession)))) {
                 if (!subscription) throw new Error('Invalid live caption subscription')
@@ -501,7 +708,8 @@ export async function startExtensionCompanion(
                     result = { role: 'incompatible', reason: audioSource !== 'system' ? 'audio-source' : 'language',
                       audioSource, sourceLanguage, targetLanguage }
                   } else {
-                    sharedSubscription = subscription
+                    beginShare(subscription, m.op === 'browser-claim' && m.playerAudio === true)
+                    sharedLanguages = { sourceLanguage: sourceLanguage as Language, targetLanguage: targetLanguage as Language }
                     result = { role: 'shared', subscription, sourceLanguage, targetLanguage }
                   }
                 } else if (m.op === 'init' || ownsSession || (browserCapture && browserCapture.subscription !== subscription)) {
@@ -682,10 +890,22 @@ export async function startExtensionCompanion(
     socket.on('error', () => socket.destroy())
     socket.on('close', () => {
       closed = true
+      if (ctx.showDesktopCaptions === showDesktopCaptions) ctx.showDesktopCaptions = undefined
+      // Chrome is gone: its stream's names must not reach the next session.
+      clearStreamTerms()
       clearTranslatorTimer()
       browserCapture?.release()
       browserCapture = undefined
-      sharedSubscription = undefined
+      if (sharedSubscription) endShare()
+      else if (claimTimer) {
+        clearClaimWait()
+        ctx.browserShowsCaptions = false
+        ctx.browserPlayerAudio = false
+        syncFloatingWindow(ctx)
+        syncCaptureInput(ctx)
+      }
+      // The browser that asked for system audio is gone: end that capture.
+      if (systemCapture.active) void systemCapture.stop().catch(error => log.warn('System capture stop failed:', error))
       unsubscribePerformance()
       // Nobody is waiting for the active page-text work, and a reconnecting
       // client's captions wait for this queue to drain.
@@ -693,9 +913,25 @@ export async function startExtensionCompanion(
       ctx.pipeline?.off('draft-stt-result', caption)
       ctx.pipeline?.off('interim-result', caption); ctx.pipeline?.off('ger-corrected', correction)
       ctx.pipeline?.off('result', sharedFinal)
+      ctx.pipeline?.off('interim-result', sharedInterim)
+      ctx.pipeline?.off('draft-stt-result', sharedInterim)
+      ctx.pipeline?.off('source-result', sharedSource)
+      if (interimTimer) clearTimeout(interimTimer)
+      pendingInterim = undefined
       ctx.pipeline?.off('state-change', sharedState)
       // The socket is gone, so another client may connect now; its work waits for this.
       owned = false
+      if (browserTurnedOn) {
+        clearTimeout(browserGoneTimer)
+        browserGoneTimer = setTimeout(() => {
+          browserGoneTimer = undefined
+          if (owned || !browserTurnedOn) return
+          browserTurnedOn = false
+          log.info('Browser that turned translation on is gone: stopping capture')
+          void ctx.setTranslation?.(false).catch(error => log.warn('Turning translation off failed', error))
+        }, browserGoneGraceMs)
+        browserGoneTimer.unref?.()
+      }
       teardown = queue.idle().then(async () => { try { if (ownsSession) { adoptCaptionTranslator(await ctx.pipeline?.stop({ retainTranslator: 'plamo-3' })); ctx.logger?.endSession(); ctx.logger = null }; await drainFinals(); await handOverTranslator() } finally { ctx.extensionConnected = false } }).catch(() => {})
       waiting.shift()?.()
     })

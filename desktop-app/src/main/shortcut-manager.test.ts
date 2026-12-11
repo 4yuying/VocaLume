@@ -74,6 +74,32 @@ describe('shortcut-manager', () => {
       dispose()
     })
 
+    it('the overlay shortcut moves browser-started system audio back to the floating window, and otherwise toggles it', async () => {
+      const { globalShortcut } = await import('electron')
+      const { registerGlobalShortcuts } = await import('./shortcut-manager')
+      const ctx = createAppContext()
+      const overlay = { visible: false, isVisible: () => overlay.visible, isDestroyed: () => false,
+        show: vi.fn(() => { overlay.visible = true }), hide: vi.fn(() => { overlay.visible = false }) }
+      ctx.subtitleWindow = overlay as never
+      let browserOwnsCaptions = true
+      ctx.showDesktopCaptions = vi.fn(() => { if (!browserOwnsCaptions) return false; browserOwnsCaptions = false; overlay.visible = true; return true })
+      ctx.openDesktopSubtitleWindow = vi.fn()
+      const dispose = registerGlobalShortcuts(ctx)
+      const toggle = vi.mocked(globalShortcut.register).mock.calls.find(([key]) => key === 'CommandOrControl+Shift+O')![1]
+      // Chrome shows the captions: the shortcut brings them back here.
+      toggle()
+      expect(ctx.showDesktopCaptions).toHaveBeenCalledOnce()
+      expect(overlay.visible).toBe(true)
+      expect(overlay.hide).not.toHaveBeenCalled()
+      expect(ctx.openDesktopSubtitleWindow).not.toHaveBeenCalled()
+      // Afterwards it is the ordinary show/hide toggle.
+      toggle()
+      expect(overlay.hide).toHaveBeenCalledOnce()
+      toggle()
+      expect(overlay.show).toHaveBeenCalledOnce()
+      dispose()
+    })
+
     it('should register all 6 shortcuts and return dispose function', async () => {
       const { globalShortcut } = await import('electron')
       const { registerGlobalShortcuts } = await import('./shortcut-manager')

@@ -679,3 +679,13 @@ export const UI_DESKTOP_KO = {
   "Speak a translated reply": "말하고 번역해 읽기",
   "Offline voices: Kokoro-82M for English (about 80MB on first use) and your system voices for other languages.": "오프라인 읽어주기: 영어는 Kokoro-82M(처음에 약 80MB 다운로드), 다른 언어는 시스템 음성을 사용합니다."
 };
+
+// Floating window toolbar.
+Object.assign(UI_DESKTOP_KO, {
+  "Show bilingual captions": "이중 언어 자막 표시",
+  "Show translation only": "번역만 표시",
+  "Quick appearance settings": "빠른 모양 설정",
+  "Floating window font size": "플로팅 창 글꼴 크기",
+  "Floating window background opacity": "플로팅 창 배경 불투명도",
+  "Turn off subtitle translation": "자막 번역 끄기"
+});

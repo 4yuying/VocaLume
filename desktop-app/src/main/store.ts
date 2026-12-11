@@ -40,6 +40,8 @@ export interface SubtitleSettings {
   lowPowerRendering?: boolean
   hideOnHover?: boolean
   captionMode?: 'realtime' | 'record'
+  /** The floating window shows only the translation, without the source text. */
+  translationOnly?: boolean
   accessibility: AccessibilitySettings
 }
 

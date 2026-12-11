@@ -496,6 +496,15 @@ export const UI_ZH_TW = {
 };
 
 // Popup copy is authored in Traditional Chinese. English is an explicit option.
+// Floating window toolbar.
+Object.assign(UI_ZH_TW, {
+  "Show bilingual captions": "顯示雙語字幕",
+  "Show translation only": "僅顯示譯文",
+  "Quick appearance settings": "快速外觀設定",
+  "Floating window font size": "懸浮窗字體大小",
+  "Floating window background opacity": "懸浮窗背景不透明度",
+  "Turn off subtitle translation": "關閉字幕翻譯"
+});
 export const UI_EN = Object.fromEntries(Object.entries(UI_ZH_TW).map(([en, zh]) => [zh, en]));
 Object.assign(UI_EN, {
   '讀懂、回覆，也聽懂。': 'Read, reply, and understand what you hear.',
@@ -519,6 +528,7 @@ Object.assign(UI_EN, {
   '影片與直播字幕': 'Video & live captions', '播放影片後按「開始」。關閉此視窗仍會繼續。': 'Play a video, then start captions. Closing this popup does not stop them.',
   '字幕顯示': 'Caption mode', '單組字幕 · 等待完整譯文': 'Single pair · wait for translation',
   '字幕來源': 'Caption source',
+  '桌面系統聲音': 'Desktop system audio',
   "字幕預覽、文字大小與顏色": "Caption preview, size & colors",
   "開啟 App 調整模型": "Choose models in the App",
   "官方網站": "Official website",
@@ -741,4 +751,33 @@ Object.assign(UI_EN, {
   'VocaLume 字幕記錄.txt': 'VocaLume caption history.txt',
   '翻譯等待逾時': 'Translation timed out',
   '翻譯未完成': 'Translation incomplete'
+});
+
+// Caption preset (Original / Enhanced live).
+Object.assign(UI_EN, {
+  "字幕模式": "Caption preset",
+  "增強即時模式": "Enhanced live",
+  "原創模式": "Original",
+  "原創：上游 VocaLume 的單句字幕，不自動加入直播名稱。": "Original: upstream VocaLume single captions, without automatic stream names.",
+  "增強：兩句滾動字幕、自動直播名稱、即時譯文、換直播自動延續。": "Enhanced: two rolling sentences, automatic stream names, live translations, continues on the next stream.",
+  "增強：兩句滾動字幕、自動直播名稱、即時譯文、換直播自動延續。原創：上游 VocaLume 的單句字幕。": "Enhanced: two rolling sentences, automatic stream names, live translations, continues on the next stream. Original: upstream VocaLume single captions."
+});
+
+// Captions handed to the App's floating window.
+Object.assign(UI_EN, {
+  "字幕已改由桌面 App 懸浮窗顯示": "Captions moved to the desktop App's floating window"
+});
+
+// YouTube CC and subtitle translation switches.
+Object.assign(UI_EN, {
+  "開啟時，正在看的 YouTube 影片與直播會在播放器顯示字幕；關閉或離開 YouTube 時，字幕改由桌面 App 懸浮窗顯示。": "When on, the YouTube video or stream you are watching shows captions in the player; when off or away from YouTube, the desktop App's floating window shows them.",
+  "無法切換 YouTube CC": "Could not switch YouTube CC",
+  "無法開始 YouTube CC": "Could not start YouTube CC",
+  "開啟字幕翻譯": "Turn on subtitle translation",
+  "關閉字幕翻譯": "Turn off subtitle translation",
+  "正在開啟字幕翻譯…": "Turning on subtitle translation…",
+  "正在關閉字幕翻譯…": "Turning off subtitle translation…",
+  "桌面 App 正在處理其他字幕工作": "The desktop App is busy with other captions",
+  "下一部 YouTube 影片會自動開始字幕翻譯": "Subtitle translation turns back on with the next YouTube video",
+  "取消": "Cancel"
 });

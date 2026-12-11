@@ -53,9 +53,19 @@ export class SpeechGain {
 // A recognizer with word times tells where the open caption ends. Without its
 // replies for two seconds, the capture ends captions by its own rules again.
 const GUIDE_LIFETIME=32000,GUIDED_CEILING=192000,LONGEST_PAUSE=22400,SHORTEST_PAUSE=4800,PAUSE_TO_HEAR=3072;
+// Desktop short cues (samples at 16 kHz). A complete clause normally ends after
+// 480 ms of silence, but one under 1.2 s of speech (そう、ここだけ。/ だいぶね)
+// waits 800 ms, so a breath joins it to the next words instead of costing a
+// separate translation round trip. Breath cuts in long speech: 400 ms after
+// 2.5 s, 250 ms after 4 s (was 320 ms and 160 ms). The 8 s ceiling is unchanged.
+const CLAUSE_PAUSE=7680,SHORT_CLAUSE_SAMPLES=19200,SHORT_CLAUSE_PAUSE=12800;
+const BREATH_AFTER=40000,BREATH_PAUSE=6400,LONG_BREATH_AFTER=64000,LONG_BREATH_PAUSE=4000;
+// The desktop App's own floating window keeps upstream's quicker cuts: every
+// complete clause after 480 ms, breaths after 320 ms (2.5 s) and 160 ms (4 s).
+const UPSTREAM_BREATH_PAUSE=5120,UPSTREAM_LONG_BREATH_PAUSE=2560;
 export class SpeechWindows {
- constructor({shortCues=false}={}){
-  this.shortCues=shortCues;this.sentenceMode=shortCues;this.maxSamples=shortCues?128000:80000;this.overlapFrames=shortCues?0:32;
+ constructor({shortCues=false,upstreamPauses=false}={}){
+  this.shortCues=shortCues;this.upstreamPauses=upstreamPauses;this.sentenceMode=shortCues;this.maxSamples=shortCues?128000:80000;this.overlapFrames=shortCues?0:32;
   this.pcm=new PcmRing(this.maxSamples+(shortCues?64000:0)+512);
   this.frameLengths=new Uint32Array(32);
   this.reset();
@@ -149,7 +159,8 @@ export class SpeechWindows {
   this.silent=speech?0:this.silent+n;
   const freshHint=this.hintSample>=this.lastSpeechSample;
   const guided=this.guidedPause>0&&this.clock-Math.max(this.guideClock,this.speechStart)<GUIDE_LIFETIME;
-  const pause=guided?(freshHint?this.guidedPause:LONGEST_PAUSE):this.sentenceMode?(this.sentenceComplete&&freshHint?7680:22400):9216;
+  const clausePause=!this.upstreamPauses&&this.voiced<SHORT_CLAUSE_SAMPLES?SHORT_CLAUSE_PAUSE:CLAUSE_PAUSE;
+  const pause=guided?(freshHint?this.guidedPause:LONGEST_PAUSE):this.sentenceMode?(this.sentenceComplete&&freshHint?clausePause:22400):9216;
   // A hanging ending only describes audio the recognizer has actually heard.
   // Do not let an old "今日は一緒に" veto a later breath after the speaker has
   // already said its predicate. Protect up to 384ms of newly voiced tail while
@@ -159,7 +170,8 @@ export class SpeechWindows {
   // Keep very short phrases together; use 320ms after 2.5s of context, or the
   // existing 160ms boundary after 4s. Capture/preview cadence is unchanged.
   const cuePause=this.shortCues&&!guided&&!hangingHere&&(
-   this.samples>=40000&&this.silent>=5120||this.samples>=64000&&this.silent>=2560);
+   this.samples>=BREATH_AFTER&&this.silent>=(this.upstreamPauses?UPSTREAM_BREATH_PAUSE:BREATH_PAUSE)||
+   this.samples>=LONG_BREATH_AFTER&&this.silent>=(this.upstreamPauses?UPSTREAM_LONG_BREATH_PAUSE:LONG_BREATH_PAUSE));
   // Keep the existing 8s ceiling and bounded 12s protection for a recently
   // recognized hanging clause. No future audio or extra inference is awaited.
   const recentUnfinished=this.shortCues&&this.sentenceUnfinished&&this.hintSample>=this.clock-24000;

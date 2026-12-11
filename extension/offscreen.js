@@ -150,7 +150,11 @@ function initializeWorker(s){
     if(s.lastId!==job.id){s.metrics.add('firstJapaneseMs',Date.now()-job.speechAt);s.lastId=job.id;}
     s.metrics.add('audioLagMs',Date.now()-job.audioEndAt);
     await send(s,'speech-result',{...result,id:s.epoch*1000000+job.id,final:job.final,utteranceId:s.epoch*1000000+job.utteranceId,utteranceEnd:job.utteranceEnd,decodeMs:Math.round(s.decodeMs),speechAt:job.speechAt,speechEndAt:job.speechEndAt,audioEndAt:job.audioEndAt});
-   }else if(!s.desktop)s.rejected++;
+   }else if(!s.desktop){
+    s.rejected++;
+    // Let the background drop this job's partial preview instead of leaving it pending.
+    if(job.final&&s.previewId===job.id)void send(s,'speech-result',{id:s.epoch*1000000+job.id,rejected:true,text:''});
+   }
   }
   if(active!==s||s.worker!==worker)return;
   s.busy=null;const next=s.queue.takeFresh(Date.now(),s.epoch);if(next)decode(s,next);else finishDrain(s);
@@ -207,5 +211,9 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
  }
  if(m.type==='offscreen-start'){start(m).then(()=>reply({ok:true}),e=>reply({ok:false,error:e.message}));return true;}
  if(m.type==='offscreen-reset'){if(active){active.session=m.session;resetAudio(active);}reply({ok:Boolean(active)});return;}
- if(m.type==='offscreen-stop'){stopCapture(m.drain).then(reply,e=>reply({ok:false,error:e.message}));return true;}
+ if(m.type==='offscreen-stop'){
+  // A session-scoped stop ends only that capture (a superseded start), never a newer one.
+  if(m.session!==undefined&&active?.session!==m.session){reply({ok:true});return;}
+  stopCapture(m.drain).then(reply,e=>reply({ok:false,error:e.message}));return true;
+ }
 });

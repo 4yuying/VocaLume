@@ -204,15 +204,16 @@ test('manifest, package list and popup wire up every reading tool file', () => {
   const manifest = JSON.parse(readFileSync(new URL('manifest.json', root), 'utf8'));
   assert.ok(manifest.permissions.includes('contextMenus'));
   const entry = manifest.content_scripts.find(script => script.js.includes('reader/content.js'));
-  assert.deepEqual(entry.js, ['reader/text-tools.js', 'reader/messages.js', 'reader/content.js']);
+  assert.deepEqual(entry.js, ['extension-context.js', 'reader/text-tools.js', 'reader/messages.js', 'reader/content.js']);
   assert.equal(entry.all_frames, true);
   for (const file of [...entry.js, ...entry.css, 'reader/ocr.html', 'reader/pdf.html', 'reader/ocr-frame.mjs', 'reader/pdf-reader.mjs', 'reader/ocr-engine.mjs',
     'reader/vendor/ocr/sakutto-ocr.mjs', 'reader/vendor/ocr/pp-ocrv6-chars.txt', 'reader/vendor/ort/ort.wasm.min.mjs', 'reader/vendor/ort/ort-wasm-simd-threaded.wasm',
     'reader/vendor/pdfjs/pdf.min.mjs', 'reader/vendor/pdfjs/pdf.worker.min.mjs']) assert.ok(existsSync(new URL(file, root)), file);
   assert.deepEqual(manifest.web_accessible_resources, [{resources: ['reader/ocr.html'], matches: ['http://*/*', 'https://*/*', 'file:///*']}]);
-  assert.deepEqual(Object.keys(manifest.commands), ['reader-page', 'reader-selection', 'reader-manga']);
+  assert.deepEqual(Object.keys(manifest.commands), ['reader-page', 'reader-selection', 'reader-manga', 'toggle-captions']);
   const workflow = readFileSync(new URL('../.github/workflows/beta.yml', root), 'utf8');
   assert.match(workflow, / reader reader-background\.mjs /);
+  assert.match(workflow, / extension-context\.js /);
   const popup = readFileSync(new URL('popup.html', root), 'utf8');
   const script = readFileSync(new URL('reader/popup.mjs', root), 'utf8');
   for (const [, id] of script.matchAll(/\$\('(\w+)'\)/g)) assert.match(popup, new RegExp(`id="${id}"`), id);

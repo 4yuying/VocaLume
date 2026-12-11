@@ -16,6 +16,7 @@
     "src/engines/types.ts",
     "src/engines/translator/glossary-manager.ts",
     "src/engine-selection.ts",
+    "src/floating-window-limits.ts",
     "src/media-formats.ts",
     "src/media-playback.ts",
     "src/media-transcript.ts",

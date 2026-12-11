@@ -420,10 +420,14 @@
     updatePagePill();
   }
   async function saveAutoSite(enabled) {
-    const {readerAutoSites = {}} = await chrome.storage.local.get('readerAutoSites');
-    const next = {...readerAutoSites};
-    if (enabled) next[host] = true; else delete next[host];
-    await chrome.storage.local.set({readerAutoSites: next});
+    // A reader left on the page after the extension reloads saves nothing.
+    if (!window.__vocalumeReader.alive()) return;
+    try {
+      const {readerAutoSites = {}} = await chrome.storage.local.get('readerAutoSites');
+      const next = {...readerAutoSites};
+      if (enabled) next[host] = true; else delete next[host];
+      await chrome.storage.local.set({readerAutoSites: next});
+    } catch {}
   }
   async function startPage(mode) {
     await ready;

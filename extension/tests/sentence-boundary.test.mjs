@@ -83,10 +83,11 @@ test('an old hanging hypothesis cannot block a later breath after new speech',()
  for(let i=0;i<90;i++)w.push(frame,.9,Infinity);
  w.hint('今日は一緒に',w.utterance,w.id,w.clock);
  for(let i=0;i<60;i++)w.push(frame,.9,Infinity);
- let final;for(let i=0;i<5;i++)final=w.push(frame,0,Infinity)||final;
+ // A 250 ms breath (8 frames of 32 ms) after 4 s of speech closes the caption.
+ let final;for(let i=0;i<8;i++)final=w.push(frame,0,Infinity)||final;
  assert.equal(final?.final,true);
  assert.equal(final?.utteranceEnd,false,'breath closes a caption, not necessarily the thought');
- assert.equal(final?.endSample,155*512);
+ assert.equal(final?.endSample,158*512);
 });
 
 test('a fresh hanging clause stays protected while silence alone does not age its evidence',()=>{
@@ -99,10 +100,11 @@ test('a fresh hanging clause stays protected while silence alone does not age it
 test('a substantial breath closes a short useful fragment with lossless continuation',()=>{
  const w=new SpeechWindows({shortCues:true}),jobs=[],input=[];
  const feed=(count,p)=>{for(let i=0;i<count;i++){const frame=new Float32Array(512).fill(input.length+1);input.push(frame);const job=w.push(frame,p,Infinity);if(job?.final)jobs.push(job);}};
- feed(85,.9);feed(10,0);feed(45,.9);
+ // A 400 ms breath (13 frames) after 2.5 s of speech closes the fragment.
+ feed(85,.9);feed(13,0);feed(45,.9);
  const tail=w.finish();if(tail)jobs.push(tail);
  assert.equal(jobs.length,2);
- assert.equal(jobs[0].endSample,95*512);
+ assert.equal(jobs[0].endSample,98*512);
  assert.equal(jobs[1].startSample,jobs[0].endSample);
  assert.equal(jobs[0].utteranceId,jobs[1].utteranceId);
  assert.equal(jobs[1].id,jobs[0].id+1);
@@ -116,4 +118,19 @@ test('older feedback cannot replace a newer hanging-clause safeguard',()=>{
  w.hint('今日は行きます',w.utterance,w.id,w.clock-512);
  assert.equal(w.sentenceUnfinished,true);
  for(let i=0;i<20;i++)assert.equal(w.push(frame,0,Infinity),null);
+});
+
+test('a short complete clause waits for a real pause before it becomes its own caption',()=>{
+ const run=(speechFrames,silentFrames)=>{
+  const w=new SpeechWindows({shortCues:true}),frame=new Float32Array(512);let final;
+  for(let i=0;i<speechFrames;i++)w.push(frame,.9,Infinity);
+  w.hint('今日はいい天気でした。',w.utterance,w.id,w.clock);
+  for(let i=0;i<silentFrames;i++)final=w.push(frame,0,Infinity)||final;
+  return final;
+ };
+ // 0.8 s of speech: a 512 ms gap keeps it open for the next words; 800 ms ends it.
+ assert.equal(run(25,16)?.final,undefined,'a quick breath does not cut a short clause off');
+ assert.equal(run(25,26)?.final,true);
+ // 1.6 s of speech: the usual 480 ms clause pause still ends it.
+ assert.equal(run(50,16)?.final,true);
 });

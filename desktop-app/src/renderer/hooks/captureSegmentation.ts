@@ -5,6 +5,10 @@ import { trimSilence } from './trimCaptureSilence'
 // cloud utterances one frame sooner than the previous 500 ms configuration.
 export const CLOUD_SPEECH_END_MS = 384
 export const CLOUD_PREVIEW_PAUSE_MS = 192
+// Local engines without word timing end a caption after this much silence.
+// It was 1400 ms, which held every fast-speech sentence back that long before
+// its final translation; live interim translations cover the wait meanwhile.
+export const LOCAL_SPEECH_END_MS = 900
 export const SPEECH_ONSET_PROBABILITY = 0.25
 export const SPEECH_END_PROBABILITY = 0.1
 const SHORT_REPLY_PROBABILITY = 0.65

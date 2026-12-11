@@ -43,15 +43,15 @@ test('packaged content scripts load the same catalogue before scanning and both 
   for(const script of group.js)assert.ok(fs.existsSync(new URL('../'+script,import.meta.url)));
   if(group.js.includes('website-language-content.js')){
    assert.deepEqual(group.matches,['https://vocalume.vercel.app/*','https://vocalume.4yuying.tech/*']);
-   assert.deepEqual(group.js,['website-language-content.js']);
+   assert.deepEqual(group.js,['extension-context.js','website-language-content.js']);
   }else if(group.world==='MAIN'){
    assert.deepEqual(group.matches,['https://www.youtube.com/*']);
    assert.deepEqual(group.js,['youtube-source.js']);
   }else if(group.js.includes('reader/content.js')){
    // Reading tools (page, novel, manga, subtitles) carry their own helpers and no chat scanning.
-   assert.deepEqual(group.js,['reader/text-tools.js','reader/messages.js','reader/content.js']);
+   assert.deepEqual(group.js,['extension-context.js','reader/text-tools.js','reader/messages.js','reader/content.js']);
   }else{
-   assert.equal(group.js[0],'streamer-vocabulary.js');
+   assert.deepEqual(group.js.slice(0,2),['extension-context.js','streamer-vocabulary.js']);
    assert.ok(group.js.indexOf('page-language.js') < group.js.indexOf('caption-window.js'));
    assert.ok(group.js.includes('page-language.js'));
   }

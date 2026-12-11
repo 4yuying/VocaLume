@@ -29,3 +29,9 @@ it('keeps source-question rules local and omits all history from the small model
  const context={previousSegments:[{source:'unrelated history',translated:'old Chinese'}],sourceContext:'準備はできましたか？'}
  expect(translationContextForModel(context,'hunyuan-mt-15')).toEqual({previousSegments:[]})
 })
+
+it('keeps stream names out of the small HY-MT prompt but passes them to other models', () => {
+  const context = { previousSegments: [], streamTerms: ['千石ユノ'] }
+  expect(translationContextForModel(context, 'hunyuan-mt-15')).not.toHaveProperty('streamTerms')
+  expect(translationContextForModel(context, 'plamo-3')?.streamTerms).toEqual(['千石ユノ'])
+})

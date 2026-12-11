@@ -132,7 +132,8 @@ test('a short phrase-boundary pause in sustained speech does not force a mid-wor
  const w=new SpeechWindows({shortCues:true}),frame=new Float32Array(512);
  for(let i=0;i<146;i++)w.push(frame,.9);
  const finals=[];
- for(let i=0;i<6;i++){const job=w.push(frame,0);if(job?.final)finals.push(job);}
+ // 9 frames of 32 ms: past the 250 ms breath that closes a cue after 4 s.
+ for(let i=0;i<9;i++){const job=w.push(frame,0);if(job?.final)finals.push(job);}
  assert.equal(finals.length,1);
  assert.ok(finals[0].endSample/16000<5);
  assert.equal(finals[0].utteranceEnd,false,'a short cue boundary is not a claim that the whole utterance ended');

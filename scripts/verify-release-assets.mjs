@@ -22,7 +22,7 @@ const commonInstallerFiles = [
   'cloud-api.mjs', 'ui-language-sync.mjs', 'ui-language.mjs', 'ui-messages.mjs',
   'ui-messages-zh-cn.mjs', 'ui-messages-ja.mjs', 'ui-messages-ko.mjs',
   'ui-messages-desktop-ja.mjs', 'ui-messages-desktop-ko.mjs', 'website-language.mjs',
-  'website-language-content.js', 'page-language.js', 'popup-locale.mjs',
+  'website-language-content.js', 'page-language.js', 'popup-locale.mjs', 'extension-context.js', 'player-audio.js',
   'desktop/install-windows.ps1', 'desktop/windows-host.cjs', 'desktop/LIVE_TRANSLATE_LICENSE',
   'INSTALL.md', 'PRIVACY.md', 'THIRD_PARTY_NOTICES.md', 'LICENSE',
 ];

@@ -16,7 +16,7 @@ const languageOptions = [
 const languageLabel = value => languageOptions.find(([code]) => code === value)?.[1] || value;
 const languageDefaults = {readSource: 'ja', readTarget: 'zh', typeSource: 'zh', typeTarget: 'ja', speechSource: 'ja', speechTarget: 'zh', syncTextLanguages: true};
 const languageIds = Object.keys(languageDefaults);
-const defaults = {japaneseColor: '#ffffff', chineseColor: '#ffffff', fontSize: 22, showOutline: true, outlineColor: '#000000', outlineWidth: 1, captionOpacity: 100, backgroundColor: '#000000', backgroundOpacity: 60, position: 6, hideOnHover: false, holdSeconds: 3, captionMode: 'realtime', captionInput: 'auto', speechToneMode: 'off'};
+const defaults = {japaneseColor: '#ffffff', chineseColor: '#ffffff', fontSize: 22, showOutline: true, outlineColor: '#000000', outlineWidth: 1, captionOpacity: 100, backgroundColor: '#000000', backgroundOpacity: 60, position: 6, hideOnHover: false, holdSeconds: 3, captionMode: 'realtime', captionPreset: 'enhanced', captionInput: 'auto', speechToneMode: 'off'};
 const controls = Object.keys(defaults);
 const appearanceControls = ['japaneseColor', 'chineseColor', 'fontSize', 'showOutline', 'outlineColor', 'outlineWidth', 'captionOpacity', 'backgroundColor', 'backgroundOpacity', 'position', 'hideOnHover'];
 const checkControls = new Set(['showOutline', 'hideOnHover']);
@@ -25,6 +25,7 @@ const dedicatedHosts = ['youtube.com', 'x.com', 'twitter.com', 'bilibili.com', '
 const isDedicatedHost = host => dedicatedHosts.some(domain => host === domain || host.endsWith('.' + domain));
 let currentSiteHost = '';
 let supportedTab = false;
+let ccPending = false;
 let initialized = false;
 let navigated = false;
 let healthReady = false;
@@ -263,7 +264,16 @@ function paintLabels() {
 }
 async function saveSettings() {
   paintLabels();
-  await savePreferences({subtitleSettings: subtitleValues()});
+  // Keep settings the popup has no control for (the YouTube player panel's text display and line count).
+  const {subtitleSettings} = await chrome.storage.local.get('subtitleSettings');
+  await savePreferences({subtitleSettings: {...(subtitleSettings || {}), ...subtitleValues()}});
+}
+// The YouTube player panel sets any height from 4% to 40%; show it among the presets.
+function positionOption(value) {
+  const select = $('#position');
+  if (![...select.options].some(item => item.value === String(value))) {
+    select.add(new Option(value + '%', String(value)));
+  }
 }
 for (const id of controls) listen('#' + id, 'input', saveSettings);
 listen('#reset', 'click', async () => {
@@ -291,22 +301,32 @@ listen('#browserSpeechProfile','change',()=>savePreferences({browserSpeechProfil
 function renderSpeech() {
   const d = lastHealth;
   const busy = Boolean(pendingAction || d.controlBusy || d.draining);
-  $('#speechDock').hidden = activePanel !== 'speech' && !d.running && !busy && !actionError;
+  // Translation turned off because the video closed: the next YouTube video turns it back on.
+  const resume = d.resumeOnVideo === true && !pendingAction && !busy;
+  $('#speechDock').hidden = activePanel !== 'speech' && !d.running && !busy && !actionError && !resume;
   const error = actionError || connectionError || d.lastError;
   const starting = pendingAction === 'start' && d.controlBusy && d.controlAction === 'start'
     ? captureStatus(d).replace(/^●\s*/, '') : '正在啟動字幕…';
   const message = pendingAction ? (pendingAction === 'start' ? starting : '正在停止收音…')
     : error ? `提示：${error}`
-    : !supportedTab && !d.running && !d.draining ? '請回到影片或直播分頁，再開啟 VocaLume。'
     : !healthReady ? '正在確認字幕狀態…'
+    : resume ? '下一部 YouTube 影片會自動開始字幕翻譯'
     : captureStatus(d).replace(/^●\s*/, '');
+  $('#cancelResume').hidden = !resume || Boolean(error);
   $('#status').textContent = message;
   $('#captureDot').dataset.state = error ? 'error' : d.running || busy ? 'active' : 'idle';
-  $('#start').disabled = !initialized || !healthReady || !supportedTab || Boolean(d.running) || busy;
-  $('#start').textContent = pendingAction === 'start' || (d.controlBusy && d.controlAction === 'start') ? '正在啟動…' : d.running ? '語音字幕運行中' : d.draining ? '正在完成剩餘字幕…' : '開始語音字幕';
-  $('#stop').hidden = !d.running && !busy;
-  $('#start').hidden = Boolean(d.running) && !busy;
-  $('#stop').disabled = !d.running || busy;
+  // The master switch: subtitle translation on (the App captures system audio,
+  // shown in YouTube CC or its floating window) or off (nothing captures or shows).
+  const on = translationActive(d);
+  const button = $('#translation');
+  button.disabled = !initialized || !healthReady || busy;
+  button.setAttribute('aria-pressed', String(on));
+  button.className = on ? 'stop' : 'primary';
+  // YouTube CC: on, the YouTube player shows captions; off, the App's floating window does.
+  if (!ccPending) $('#youtubeCc').checked = d.ytCcEnabled === true;
+  $('#youtubeCc').disabled = !initialized || !healthReady || ccPending;
+  button.textContent = pendingAction === 'start' ? '正在開啟字幕翻譯…' : pendingAction === 'stop' ? '正在關閉字幕翻譯…'
+    : d.draining ? '正在完成剩餘字幕…' : on ? '關閉字幕翻譯' : '開啟字幕翻譯';
   $('#retryRecording').disabled = !(d.recordingFailed > 0) || Boolean(d.controlBusy);
   $('#recordingStatus').textContent = `等待翻譯 ${d.recordingPending || 0} 句 · 失敗 ${d.recordingFailed || 0} 句`;
 }
@@ -328,22 +348,34 @@ async function refresh() {
   } catch (error) { connectionError = error.message; }
   finally { refreshing = false; renderSpeech(); }
 }
-async function controlSpeech(action) {
+const translationActive = d => d.translationOn === true || Boolean(d.running);
+async function toggleTranslation() {
   if (pendingAction) return;
-  pendingAction = action;
+  const on = !translationActive(lastHealth);
+  pendingAction = on ? 'start' : 'stop';
   actionError = '';
   renderSpeech();
-  try {
-    if (action === 'start') {
-      const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
-      if (!tab?.id || !/^https?:\/\//.test(tab.url || '')) throw new Error('請先回到影片或直播分頁');
-      await send({type: 'subtitle-control', action, tabId: tab.id});
-    } else await send({type: 'subtitle-control', action});
-  } catch (error) { actionError = error.message; }
+  try { await send({type: 'translation', on}); }
+  catch (error) { actionError = error.message; }
   finally { pendingAction = ''; await refresh(); renderSpeech(); }
 }
-listen('#start', 'click', () => controlSpeech('start'));
-listen('#stop', 'click', () => controlSpeech('stop'));
+listen('#translation', 'click', toggleTranslation);
+listen('#cancelResume', 'click', async () => {
+  try { await send({type: 'resume-cancel'}); }
+  catch (error) { actionError = error.message; }
+  finally { await refresh(); }
+});
+listen('#youtubeCc', 'change', async () => {
+  const enabled = $('#youtubeCc').checked;
+  ccPending = true;
+  actionError = '';
+  renderSpeech();
+  try { await send({type: 'youtube-cc', enabled}); }
+  catch (error) { actionError = error.message; $('#youtubeCc').checked = !enabled; }
+  finally { ccPending = false; await refresh(); renderSpeech(); }
+});
+// Match the App's state on opening: its own Start/Stop or the floating window's close.
+void send({type: 'translation'}).then(refresh, () => {});
 listen('#desktopSettings', 'click', async () => {
   actionError = '';
   try { await send({type: 'desktop-settings'}); feedback('已開啟桌面設定'); }
@@ -467,10 +499,13 @@ async function initialize() {
     await chrome.storage.local.set({subtitleSettings, captionStyleV34: true});
   }
   const subtitles = {...defaults, ...subtitleSettings};
+  positionOption(subtitles.position);
   for (const id of controls) {
     if (checkControls.has(id)) $('#' + id).checked = subtitles[id] === true;
     else $('#' + id).value = subtitles[id];
   }
+  // An unknown saved preset reads as the default, Enhanced.
+  if ($('#captionPreset').value !== 'original') $('#captionPreset').value = 'enhanced';
   paintLabels();
   $('#streamerChatMode').checked = saved.streamerChatMode === true;
   $('#websiteText').checked = saved.websiteTextOptInEnabled === true;

@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import type { SpeechEvidence } from '../../engines/types'
-import { GuidedCapture, type GuidedDelivery } from './guidedCapture'
+import { GUIDED_PREVIEW_INTERVAL_MS, GuidedCapture, guidedPreviewSeconds, type GuidedDelivery } from './guidedCapture'
 
 const RATE = 16000
 /** MicVAD's legacy model reports one probability per 96 ms. */
@@ -79,4 +79,9 @@ it('still delivers speech when previews fail', async () => {
   await hear(2, QUIET)
   expect(preview.mock.calls.length).toBeGreaterThan(1)
   expect(finals).toHaveLength(1)
+})
+
+it('refreshes the spoken words every 300 ms however slow the update interval setting is', () => {
+  expect(guidedPreviewSeconds(800)).toBe(GUIDED_PREVIEW_INTERVAL_MS / 1000)
+  expect(guidedPreviewSeconds(3000)).toBe(0.3)
 })

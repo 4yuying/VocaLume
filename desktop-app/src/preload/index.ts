@@ -134,6 +134,9 @@ contextBridge.exposeInMainWorld('api', {
   // Subtitle settings (#118)
   saveSubtitleSettings: (settings: Record<string, unknown>) =>
     ipcRenderer.invoke('save-subtitle-settings', settings),
+  adjustFloatingWindow: (change: { fontSize?: number; backgroundOpacity?: number; translationOnly?: boolean }) =>
+    ipcRenderer.send('floating-window-adjust', change),
+  closeFloatingWindow: () => ipcRenderer.send('floating-window-close'),
   setSubtitleHoverRegion: (region: Electron.Rectangle | null) =>
     ipcRenderer.send('subtitle-hover-region', region),
   onSubtitlePointerNear: (callback: (near: boolean) => void) => {
@@ -198,6 +201,17 @@ contextBridge.exposeInMainWorld('api', {
     const handler = (_event: Electron.IpcRendererEvent, samples: Uint8Array): void => callback(samples)
     ipcRenderer.on('live-stream-audio', handler)
     return () => ipcRenderer.off('live-stream-audio', handler)
+  },
+  getCaptureInput: () => ipcRenderer.invoke('capture-input'),
+  onCaptureInput: (callback: (input: 'system' | 'player') => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, input: 'system' | 'player'): void => callback(input)
+    ipcRenderer.on('capture-input', handler)
+    return () => ipcRenderer.off('capture-input', handler)
+  },
+  onPlayerAudio: (callback: (samples: Uint8Array) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, samples: Uint8Array): void => callback(samples)
+    ipcRenderer.on('player-audio', handler)
+    return () => ipcRenderer.off('player-audio', handler)
   },
   onLiveStreamEnded: (callback: (reason: string) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, reason: string): void => callback(reason)

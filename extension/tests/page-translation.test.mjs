@@ -22,8 +22,12 @@ function setup(semanticOnly=false,titleConfig=null){
   return node;
  };
  const title=titleConfig?makeNode(titleConfig.text):null;
- const overlay={...makeLine(),captionWindow:{render:rows=>rendered.push(rows)}};
- const player={classList:{toggle(){},remove(){}}};
+ const overlayClasses=new Set(),frames=[];
+ const overlayStyle={};
+ const overlay={...makeLine(),style:{setProperty:(name,value)=>{overlayStyle[name]=value;}},overlayStyle,classList:{add(){},remove(){},toggle:(name,on)=>on?overlayClasses.add(name):overlayClasses.delete(name),contains:name=>overlayClasses.has(name)},captionWindow:{apply(){},render:rows=>rendered.push(rows),useFrame:(key,relative,fixed)=>frames.push([key,relative,fixed])},overlayClasses,frames};
+ const playerClasses=new Set();
+ const player={classList:{toggle(name,force){if(force??!playerClasses.has(name))playerClasses.add(name);else playerClasses.delete(name);},remove(name){playerClasses.delete(name);},contains:name=>playerClasses.has(name)},append(child){child.parentElement=player;},contains:()=>true,
+  getBoundingClientRect:()=>({left:0,right:1600,width:1600}),video:null,querySelector(selector){return selector==='video'?player.video:null;}};
  const document={documentElement:{},
   querySelector:selector=>selector==='#jtl-subtitles'?overlay:selector==='#movie_player'?player:selector==='#movie_player video'?video:selector===titleConfig?.selector?title:null,
   // Match the live-chat message selector only; the composer selector also
@@ -47,10 +51,11 @@ function setup(semanticOnly=false,titleConfig=null){
   runtime:{onMessage:{addListener:f=>listeners.push(f)},sendMessage:(message,reply)=>(message.type==='subtitles'?statusRequests:requests).push({message,reply})}};
  let scan;
  const root={nodeType:1,isConnected:true,closest:()=>null,matches:()=>false,querySelectorAll:document.querySelectorAll};
- vm.runInNewContext(['translation-guards.js','dom-changes.js','content.js'].map(file=>fs.readFileSync(new URL(`../${file}`,import.meta.url),'utf8')).join('\n'),
+ vm.runInNewContext(['caption-window.js','translation-guards.js','dom-changes.js','content.js'].map(file=>fs.readFileSync(new URL(`../${file}`,import.meta.url),'utf8')).join('\n'),
   {chrome,window,location,document,Date:{now:()=>now},MutationObserver:class{constructor(fn){scan=fn;}observe(){}disconnect(){}},
    setInterval(fn,delay){intervals.set(delay,fn);return delay;},clearInterval(id){intervals.delete(id);},setTimeout(fn,delay){if(delay===250)fn();return 0;},clearTimeout(){},console});
- return {chat,title,requests,statusRequests,makeNode,selectors,intervals,mutate:records=>scan(records),
+ return {chat,title,requests,statusRequests,makeNode,selectors,intervals,overlay,player,playerClasses,location,events,setBody:body=>{document.body=body;},setFullscreen:element=>{document.fullscreenElement=element;},
+  mutate:records=>scan(records),
   scan:()=>scan([{type:'childList',target:root,addedNodes:[root],removedNodes:[]}]),navigate:href=>{if(href)window.location.href=href;navigate?.();},runtime:chrome.runtime,
   rendered,poll:()=>events.visibilitychange(),
   changeVideo(id){location.searchParams.set('v',id);},
@@ -58,7 +63,8 @@ function setup(semanticOnly=false,titleConfig=null){
    ...(typeof revisionOrNative==='boolean'?{nativeCaptions:revisionOrNative}:{nativeRevision:revisionOrNative})},{})),
   seek(seeking){video.seeking=seeking;events[seeking?'seeking':'seeked']?.({target:video});},
   native(text,time,isPaused=false){nativeText=text;now+=time;video.paused=isPaused;intervals.get(350)?.();},
-  toggle:v=>change({websiteTextOptInEnabled:{newValue:v}},'local')};
+  toggle:v=>change({websiteTextOptInEnabled:{newValue:v}},'local'),
+  toggleSettings:settings=>change({subtitleSettings:{newValue:settings}},'local')};
 }
 
 const settle=async()=>{for(let i=0;i<4;i++)await Promise.resolve();};
@@ -411,4 +417,98 @@ test('repeated chat on another YouTube video is translated in its channel contex
  assert.notEqual(latest,t.requests[0],'the first channel’s cached translation does not cross video navigation');
  latest.reply({ok:true,text:'晚安，我是鹿乃'});await settle();
  assert.equal(next.lines[0].textContent,'中：晚安，我是鹿乃');
+});
+
+test('on watch pages the caption overlay mounts inside the YouTube player and leaves it elsewhere',async()=>{
+ const t=setup();await settle();
+ t.push({id:1,original:'今',translated:'現在',expiresAt:Date.now()/1000+30},true);
+ assert.equal(t.overlay.parentElement,t.player);
+ assert.ok(t.overlay.overlayClasses.has('jtl-in-player'));
+ assert.deepEqual(t.overlay.frames.at(-1),['youtubePlayerCaptionRect',true,true]);
+ // SPA navigation to a non-watch page falls back to a viewport-fixed overlay on <body>.
+ const body={append(child){child.parentElement=body;}};
+ t.setBody(body);
+ t.location.pathname='/feed/subscriptions';
+ t.events['yt-navigate-finish']();
+ assert.equal(t.overlay.parentElement,body);
+ assert.ok(!t.overlay.overlayClasses.has('jtl-in-player'));
+ assert.deepEqual(t.overlay.frames.at(-1),['youtubeCaptionRect',false,false]);
+ // Returning to a live page re-attaches it to the player.
+ t.location.pathname='/live/abc';
+ t.events['yt-navigate-finish']();
+ assert.equal(t.overlay.parentElement,t.player);
+});
+
+test('in YouTube fullscreen the overlay stays in the player inside the fullscreen container',async()=>{
+ const t=setup();await settle();
+ // YouTube makes an ancestor of #movie_player (ytd-app) the fullscreen element.
+ const app={contains:node=>node===t.player,append(child){child.parentElement=app;}};
+ t.setFullscreen(app);
+ t.push({id:1,original:'今',translated:'現在',expiresAt:Date.now()/1000+30},true);
+ t.events.fullscreenchange();
+ assert.equal(t.overlay.parentElement,t.player);
+ assert.ok(t.overlay.overlayClasses.has('jtl-in-player'));
+ // Another element in fullscreen (not containing the player) hosts the overlay instead.
+ const other={contains:()=>false,append(child){child.parentElement=other;}};
+ t.setFullscreen(other);
+ t.events.fullscreenchange();
+ assert.equal(t.overlay.parentElement,other);
+ assert.ok(!t.overlay.overlayClasses.has('jtl-in-player'));
+});
+
+test('in the player the captions centre on the video picture, which live chat in fullscreen can narrow',async()=>{
+ const t=setup();await settle();
+ // Fullscreen with live chat: the picture fills only the left 1200px of a 1600px player.
+ t.player.video={getBoundingClientRect:()=>({left:0,right:1200,width:1200})};
+ t.push({id:1,original:'今',translated:'現在',expiresAt:Date.now()/1000+30},true);
+ t.setFullscreen?.(null);t.events['yt-navigate-finish']();
+ assert.equal(t.overlay.overlayStyle['--vocalume-video-center'],'600px');
+ assert.equal(t.overlay.overlayStyle['--vocalume-video-width'],'1200px');
+ // Without a measurable picture the stylesheet falls back to the player centre.
+ t.player.video=null;t.events['yt-navigate-finish']();
+ assert.equal(t.overlay.overlayStyle['--vocalume-video-center'],'');
+});
+
+test('the Original preset shows one caption at a time and clears it; Enhanced rolls two sentences',async()=>{
+ const t=setup();await settle();
+ const at=Date.now()/1000;
+ const caption=(id,original,translated,extra={})=>({id,original,translated,updatedAt:at,expiresAt:at+5,final:true,...extra});
+ const texts=()=>Array.from(t.rendered.at(-1)||[],row=>row.original);
+ // Enhanced, the default: the completed sentence stays above the next one.
+ t.push(caption(1,'今日は','今天'),true);t.push(caption(2,'雨です','下雨'),true);
+ assert.deepEqual(texts(),['今日は','雨です']);
+ // Original: upstream's single caption, replaced by the next and cleared by an empty update.
+ t.toggleSettings({captionPreset:'original'});
+ assert.deepEqual(texts(),[],'switching starts clean');
+ t.push(caption(3,'明日は','明天'),true);
+ assert.deepEqual(texts(),['明日は']);
+ t.push(caption(4,'晴れ','',{pending:true,final:false}),true);
+ assert.deepEqual(texts(),['晴れ'],'the next caption replaces it at once');
+ t.push(null,true);
+ assert.deepEqual(texts(),[]);
+ // Back to Enhanced: two sentences again.
+ t.toggleSettings({captionPreset:'enhanced'});
+ t.push(caption(5,'また','再'),true);t.push(caption(6,'ね','見'),true);
+ assert.deepEqual(texts(),['また','ね']);
+});
+
+test('App captions in the player hide YouTube\'s own CC line so the two never paint on one line',async()=>{
+ const t=setup();await settle();
+ // Shared App audio (nativeCaptions off): our two-line captions show.
+ const now=Date.now()/1000;
+ t.push({id:1,source:'shared',original:'エブリンだね',translated:'是艾芙琳啊',final:true,updatedAt:now,expiresAt:now+30},true,false);
+ assert.equal(t.playerClasses.has('jtl-native-active'),true,'YouTube\'s caption line is hidden under ours');
+ // Captions stop: YouTube's own CC comes back.
+ t.push(null,false);
+ assert.equal(t.playerClasses.has('jtl-native-active'),false);
+});
+
+test('a stopped session clears the player captions, even when a late finished line still arrives',async()=>{
+ const t=setup();await settle();
+ t.push({recordingRows:[{original:'何ですか',translated:'是什麼？'}]},true);
+ assert.equal(t.rendered.at(-1).length,1);
+ // Stop: the last drained sentence arrives after capture ended.
+ t.push({recordingRows:[{original:'何ですか',translated:'是什麼？'}]},false);
+ assert.deepEqual(Array.from(t.rendered.at(-1)),[]);
+ assert.equal(t.intervals.has(700),false,'no more polling once ready');
 });

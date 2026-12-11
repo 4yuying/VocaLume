@@ -10,7 +10,10 @@ import type { TimedWord } from '../engines/types'
 export type CaptionEnding = 'sentence' | 'statement' | 'clause' | 'predicate' | 'word' | 'particle'
 
 /** Quiet that ends a caption, in seconds. */
-const PAUSE: Record<CaptionEnding, number> = { sentence: 0.45, statement: 0.5, predicate: 0.65, word: 0.8, clause: 0.9, particle: 1.2 }
+// A clause or a bare word ends its caption after 0.7 s, so the floating window
+// moves on promptly; a trailing particle still waits, since cutting there
+// splits one sentence into two halves that translate badly.
+const PAUSE: Record<CaptionEnding, number> = { sentence: 0.45, statement: 0.5, predicate: 0.65, word: 0.7, clause: 0.7, particle: 1.2 }
 /** Time without a new word that ends a caption while music or laughter goes on. */
 const WORDLESS: Record<CaptionEnding, number> = { sentence: 0.9, statement: 1, predicate: 1.1, clause: 1.4, word: 1.5, particle: 1.8 }
 /** Cost of ending a caption while the speaker goes on: how much worse the two halves translate than the whole. */

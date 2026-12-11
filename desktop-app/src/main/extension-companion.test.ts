@@ -1,11 +1,14 @@
-import { it, expect, vi } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { EventEmitter } from 'events'
 import { connect } from 'net'
 import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { companionEndpoint, startExtensionCompanion } from './extension-companion'
+import { captureInput } from './capture-input'
+import { companionEndpoint, sameUtterance, startExtensionCompanion } from './extension-companion'
 import type { AppContext } from './app-context'
+import { createTranslationSwitch } from './translation-switch'
+import { ExtensionSystemCapture } from './extension-system-capture'
 import { store } from './store'
 import { startPipeline } from './ipc/pipeline-ipc'
 
@@ -579,4 +582,656 @@ it('uses the draft model only while no caption session is running', async () => 
     vi.mocked(store.get).mockReset()
     rmSync(directory, { recursive: true, force: true })
   }
+})
+
+it('starts App system audio for the extension, shares its captions, and stops only that capture', async () => {
+  // Arrange
+  const directory = mkdtempSync(join(tmpdir(), 'jtl-system-'))
+  const pipeline = Object.assign(new EventEmitter(), { active: false, running: false, sessionStartTime: null as number | null,
+    stop: vi.fn(async () => {}), process: vi.fn() })
+  const contents = Object.assign(new EventEmitter(), {
+    isLoading: () => false, isDestroyed: () => false, setBackgroundThrottling: vi.fn(),
+    send: vi.fn((channel: string, action: string) => {
+      if (channel !== 'shortcut-action') return
+      // The App renderer starts and stops its own system capture.
+      pipeline.active = pipeline.running = action === 'toggle-capture-start'
+      pipeline.sessionStartTime = pipeline.active ? 100 : null
+      if (!pipeline.active) pipeline.emit('state-change', 'idle')
+    })
+  })
+  const window = { webContents: contents, isDestroyed: () => false }
+  const overlay = { visible: true, isDestroyed: () => false, isVisible: () => overlay.visible,
+    hide: vi.fn(() => { overlay.visible = false }), showInactive: vi.fn(() => { overlay.visible = true }) }
+  const ctx = { pipeline, mainWindow: null, subtitleWindow: overlay, pipelineInputOwner: 'app' } as unknown as AppContext
+  ctx.openDesktopRenderer = vi.fn(() => { ctx.mainWindow = window as never; return window as never })
+  const preferences: Record<string, string> = { audioSource: 'microphone', sourceLanguage: 'ja', targetLanguage: 'zh' }
+  vi.mocked(store.get).mockImplementation(key => preferences[String(key)] as never)
+  const server = await startExtensionCompanion(ctx, directory)
+  const socket = connect(companionEndpoint(directory))
+  let buffer = ''
+  const messages: Array<Record<string, unknown>> = []
+  socket.setEncoding('utf8')
+  socket.on('data', data => {
+    buffer += data
+    let end: number
+    while ((end = buffer.indexOf('\n')) >= 0) { messages.push(JSON.parse(buffer.slice(0, end))); buffer = buffer.slice(end + 1) }
+  })
+  const request = (message: object): void => { socket.write(JSON.stringify(message) + '\n') }
+  const fields = { subscription: 'yt-tab', sourceLanguage: 'ja', targetLanguage: 'zh' }
+  try {
+    // Act + Assert: the App must be set to system audio first.
+    request({ id: 1, op: 'system-capture', action: 'start', ...fields })
+    await vi.waitFor(() => expect(messages[0]).toMatchObject({ id: 1, ok: true, result: { role: 'incompatible', reason: 'audio-source' } }))
+    expect(contents.send).not.toHaveBeenCalled()
+    preferences.audioSource = 'system'
+    request({ id: 2, op: 'system-capture', action: 'start', ...fields, targetLanguage: 'en' })
+    await vi.waitFor(() => expect(messages[1]).toMatchObject({ id: 2, result: { role: 'incompatible', reason: 'language' } }))
+    request({ id: 3, op: 'system-capture', action: 'start', ...fields })
+    await vi.waitFor(() => expect(messages[2]).toMatchObject({ id: 3, ok: true, result: { role: 'system', started: true } }))
+    expect(contents.send).toHaveBeenCalledWith('shortcut-action', 'toggle-capture-start')
+    expect(overlay.visible).toBe(false)
+    expect(ctx.extensionSystemCapture).toBe(true)
+    // The extension then joins through the existing shared-caption path.
+    request({ id: 4, op: 'browser-claim', ...fields })
+    await vi.waitFor(() => expect(messages[3]).toMatchObject({ id: 4, result: { role: 'shared', subscription: 'yt-tab' } }))
+    pipeline.emit('result', { sourceText: 'こんにちは', translatedText: '你好。', sourceLanguage: 'ja', targetLanguage: 'zh', timestamp: 5 })
+    await vi.waitFor(() => expect(messages[4]).toMatchObject({ event: 'shared-caption', subscription: 'yt-tab', result: { translated: '你好。' } }))
+    request({ id: 5, op: 'release-capture', subscription: 'yt-tab' })
+    request({ id: 6, op: 'system-capture', action: 'stop', subscription: 'yt-tab' })
+    await vi.waitFor(() => expect(messages.find(m => m.id === 6)).toMatchObject({ ok: true, result: { stopped: true } }))
+    expect(contents.send).toHaveBeenLastCalledWith('shortcut-action', 'toggle-capture-stop')
+    expect(overlay.visible).toBe(false)  // Nothing captures any more: translation is off.
+    expect(ctx.extensionSystemCapture).toBe(false)
+    // A capture the user started in the App is shared but never stopped by the extension.
+    contents.send('shortcut-action', 'toggle-capture-start')
+    contents.send.mockClear()
+    request({ id: 7, op: 'system-capture', action: 'start', ...fields })
+    await vi.waitFor(() => expect(messages.find(m => m.id === 7)).toMatchObject({ result: { role: 'system', started: false } }))
+    request({ id: 8, op: 'system-capture', action: 'stop', subscription: 'yt-tab' })
+    await vi.waitFor(() => expect(messages.find(m => m.id === 8)).toMatchObject({ result: { stopped: false } }))
+    expect(contents.send).not.toHaveBeenCalled()
+    expect(pipeline.active).toBe(true)
+    expect(pipeline.stop).not.toHaveBeenCalled()
+  } finally {
+    vi.mocked(store.get).mockReset()
+    socket.destroy()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+it('stops App system audio it started when the browser disconnects', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'jtl-system-close-'))
+  const pipeline = Object.assign(new EventEmitter(), { active: false, running: false, stop: vi.fn(async () => {}) })
+  const contents = Object.assign(new EventEmitter(), {
+    isLoading: () => false, isDestroyed: () => false, setBackgroundThrottling: vi.fn(),
+    send: vi.fn((channel: string, action: string) => {
+      if (channel !== 'shortcut-action') return
+      pipeline.active = action === 'toggle-capture-start'
+    })
+  })
+  const window = { webContents: contents, isDestroyed: () => false }
+  const ctx = { pipeline, mainWindow: null, subtitleWindow: null } as unknown as AppContext
+  ctx.openDesktopRenderer = vi.fn(() => { ctx.mainWindow = window as never; return window as never })
+  vi.mocked(store.get).mockImplementation(key => ({ audioSource: 'system', sourceLanguage: 'ja', targetLanguage: 'zh' } as Record<string, string>)[String(key)] as never)
+  const server = await startExtensionCompanion(ctx, directory)
+  const socket = connect(companionEndpoint(directory))
+  socket.setEncoding('utf8')
+  let replies = ''
+  socket.on('data', data => { replies += data })
+  try {
+    socket.write(JSON.stringify({ id: 1, op: 'system-capture', action: 'start', subscription: 'yt-tab', sourceLanguage: 'ja', targetLanguage: 'zh' }) + '\n')
+    await vi.waitFor(() => expect(replies).toContain('"started":true'))
+    socket.destroy()
+    await vi.waitFor(() => expect(contents.send).toHaveBeenLastCalledWith('shortcut-action', 'toggle-capture-stop'))
+    expect(pipeline.active).toBe(false)
+  } finally {
+    vi.mocked(store.get).mockReset()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+it('applies stream names only to the browser\'s live session and clears them on release, stop and disconnect', async () => {
+  // Arrange: the extension shares App system audio, as in fullscreen mode.
+  const directory = mkdtempSync(join(tmpdir(), 'jtl-stream-terms-'))
+  const sessionGlossary = vi.fn()
+  const pipeline = Object.assign(new EventEmitter(), { active: false, running: false, sessionStartTime: null as number | null,
+    stop: vi.fn(async () => {}), process: vi.fn(), setSessionGlossary: sessionGlossary })
+  const contents = Object.assign(new EventEmitter(), {
+    isLoading: () => false, isDestroyed: () => false, setBackgroundThrottling: vi.fn(),
+    send: vi.fn((channel: string, action: string) => {
+      if (channel !== 'shortcut-action') return
+      pipeline.active = pipeline.running = action === 'toggle-capture-start'
+      pipeline.sessionStartTime = pipeline.active ? 100 : null
+      if (!pipeline.active) pipeline.emit('state-change', 'idle')
+    })
+  })
+  const window = { webContents: contents, isDestroyed: () => false }
+  const ctx = { pipeline, mainWindow: null, subtitleWindow: null, pipelineInputOwner: 'app' } as unknown as AppContext
+  ctx.openDesktopRenderer = vi.fn(() => { ctx.mainWindow = window as never; return window as never })
+  vi.mocked(store.get).mockImplementation(key => ({ audioSource: 'system', sourceLanguage: 'ja', targetLanguage: 'zh' } as Record<string, string>)[String(key)] as never)
+  const server = await startExtensionCompanion(ctx, directory)
+  const socket = connect(companionEndpoint(directory))
+  let buffer = ''
+  const messages: Array<Record<string, unknown>> = []
+  socket.setEncoding('utf8')
+  socket.on('data', data => {
+    buffer += data
+    let end: number
+    while ((end = buffer.indexOf('\n')) >= 0) { messages.push(JSON.parse(buffer.slice(0, end))); buffer = buffer.slice(end + 1) }
+  })
+  const request = (message: object): void => { socket.write(JSON.stringify(message) + '\n') }
+  const reply = async (id: number): Promise<Record<string, unknown>> => {
+    await vi.waitFor(() => expect(messages.find(m => m.id === id)).toBeDefined())
+    return messages.find(m => m.id === id)!
+  }
+  const fields = { subscription: 'yt-tab', sourceLanguage: 'ja', targetLanguage: 'zh' }
+  const yuno = [{ source: '千石ユノ', target: '千石ユノ' }, { source: 'ネオポルテ', target: 'ネオポルテ' }]
+  try {
+    // Act + Assert: names before the browser joins a session are ignored.
+    request({ id: 1, op: 'stream-terms', subscription: 'yt-tab', terms: yuno })
+    expect(await reply(1)).toMatchObject({ ok: true, result: { applied: 0 } })
+    expect(sessionGlossary).not.toHaveBeenCalled()
+    request({ id: 2, op: 'system-capture', action: 'start', ...fields })
+    await reply(2)
+    request({ id: 3, op: 'browser-claim', ...fields })
+    expect(await reply(3)).toMatchObject({ result: { role: 'shared' } })
+    request({ id: 4, op: 'stream-terms', subscription: 'other-tab', terms: yuno })
+    expect(await reply(4)).toMatchObject({ result: { applied: 0 } })
+    request({ id: 5, op: 'stream-terms', subscription: 'yt-tab', terms: [...yuno, { source: 'bad\nname', target: 'x' }] })
+    expect(await reply(5)).toMatchObject({ result: { applied: 2 } })
+    expect(sessionGlossary).toHaveBeenLastCalledWith(yuno)
+    // Releasing the session clears them.
+    request({ id: 6, op: 'release-capture', subscription: 'yt-tab' })
+    await reply(6)
+    expect(sessionGlossary).toHaveBeenLastCalledWith([])
+    // A new stream in a new session, then system audio stops.
+    request({ id: 7, op: 'browser-claim', ...fields })
+    await reply(7)
+    request({ id: 8, op: 'stream-terms', subscription: 'yt-tab', terms: [{ source: '宝鐘マリン', target: '宝鐘マリン' }] })
+    await reply(8)
+    expect(sessionGlossary).toHaveBeenLastCalledWith([{ source: '宝鐘マリン', target: '宝鐘マリン' }])
+    request({ id: 9, op: 'system-capture', action: 'stop', subscription: 'yt-tab' })
+    await reply(9)
+    expect(sessionGlossary).toHaveBeenLastCalledWith([])
+    // Names applied, then Chrome disconnects.
+    request({ id: 10, op: 'system-capture', action: 'start', ...fields })
+    await reply(10)
+    request({ id: 11, op: 'browser-claim', ...fields })
+    await reply(11)
+    request({ id: 12, op: 'stream-terms', subscription: 'yt-tab', terms: yuno })
+    await reply(12)
+    const calls = sessionGlossary.mock.calls.length
+    socket.destroy()
+    await vi.waitFor(() => expect(sessionGlossary.mock.calls.length).toBe(calls + 1))
+    expect(sessionGlossary).toHaveBeenLastCalledWith([])
+  } finally {
+    vi.mocked(store.get).mockReset()
+    socket.destroy()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+it('recognizes a live caption and its final as one utterance', () => {
+  expect(sameUtterance('今日はね、みんなと', '今日はね、みんなとゲームします。')).toBe(true)
+  expect(sameUtterance('次はマリオカート', '今日はゲームします。')).toBe(false)
+  expect(sameUtterance('', '今日は')).toBe(false)
+})
+
+it('forwards the App\'s live captions to a browser sharing system audio, newest only, and drops one its final finished', async () => {
+  // Arrange
+  const directory = mkdtempSync(join(tmpdir(), 'jtl-shared-interim-'))
+  const pipeline = Object.assign(new EventEmitter(), { active: false, running: false, sessionStartTime: null as number | null,
+    stop: vi.fn(async () => {}), process: vi.fn(), setSessionGlossary: vi.fn() })
+  const contents = Object.assign(new EventEmitter(), {
+    isLoading: () => false, isDestroyed: () => false, setBackgroundThrottling: vi.fn(),
+    send: vi.fn((channel: string, action: string) => {
+      if (channel !== 'shortcut-action') return
+      pipeline.active = pipeline.running = action === 'toggle-capture-start'
+      pipeline.sessionStartTime = pipeline.active ? 100 : null
+    })
+  })
+  const window = { webContents: contents, isDestroyed: () => false }
+  const ctx = { pipeline, mainWindow: null, subtitleWindow: null, pipelineInputOwner: 'app' } as unknown as AppContext
+  ctx.openDesktopRenderer = vi.fn(() => { ctx.mainWindow = window as never; return window as never })
+  vi.mocked(store.get).mockImplementation(key => ({ audioSource: 'system', sourceLanguage: 'ja', targetLanguage: 'zh' } as Record<string, string>)[String(key)] as never)
+  const server = await startExtensionCompanion(ctx, directory)
+  const socket = connect(companionEndpoint(directory))
+  let buffer = ''
+  const messages: Array<Record<string, any>> = []
+  socket.setEncoding('utf8')
+  socket.on('data', data => {
+    buffer += data
+    let end: number
+    while ((end = buffer.indexOf('\n')) >= 0) { messages.push(JSON.parse(buffer.slice(0, end))); buffer = buffer.slice(end + 1) }
+  })
+  const request = (message: object): void => { socket.write(JSON.stringify(message) + '\n') }
+  const fields = { subscription: 'yt-tab', sourceLanguage: 'ja', targetLanguage: 'zh' }
+  const interim = (sourceText: string, translatedText: string): void => {
+    pipeline.emit('interim-result', { sourceText, translatedText, sourceLanguage: 'ja', targetLanguage: 'zh', timestamp: Date.now(), isInterim: true })
+  }
+  const live = (): Array<Record<string, any>> => messages.filter(m => m.event === 'shared-caption' && m.result.interim)
+  try {
+    request({ id: 1, op: 'system-capture', action: 'start', ...fields })
+    request({ id: 2, op: 'browser-claim', ...fields })
+    await vi.waitFor(() => expect(messages.find(m => m.id === 2)).toMatchObject({ result: { role: 'shared' } }))
+    // Act: three quick updates become one message with the newest text.
+    interim('今日は', '')
+    interim('今日はね', '今天')
+    interim('今日はね、みんなと', '今天和大家')
+    await vi.waitFor(() => expect(live()).toHaveLength(1))
+    expect(live()[0]).toMatchObject({ subscription: 'yt-tab', result: { text: '今日はね、みんなと', translated: '今天和大家', interim: true } })
+    // A pending live caption of a sentence that just finished is not sent after its final.
+    interim('今日はね、みんなとゲーム', '今天和大家玩')
+    pipeline.emit('result', { sourceText: '今日はね、みんなとゲームします。', translatedText: '今天要和大家玩遊戲。', sourceLanguage: 'ja', targetLanguage: 'zh', timestamp: 5 })
+    await vi.waitFor(() => expect(messages.some(m => m.event === 'shared-caption' && !m.result.interim)).toBe(true))
+    await new Promise(resolve => setTimeout(resolve, 300))
+    expect(live()).toHaveLength(1)
+    // The next sentence's live caption still goes through.
+    interim('次はマリオカート', '接下來是瑪利歐賽車')
+    await vi.waitFor(() => expect(live()).toHaveLength(2))
+  } finally {
+    vi.mocked(store.get).mockReset()
+    socket.destroy()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+it.each(['plamo-3', 'hunyuan-mt-2', 'hunyuan-mt-15'])('sends a shared browser each recognized sentence before its translation, with any translator (%s)', async translatorEngineId => {
+  // Arrange: system audio shared with a browser; the translator only matters for the App.
+  const directory = mkdtempSync(join(tmpdir(), 'jtl-shared-source-'))
+  const pipeline = Object.assign(new EventEmitter(), { active: false, running: false, sessionStartTime: null as number | null,
+    stop: vi.fn(async () => {}), process: vi.fn(), setSessionGlossary: vi.fn() })
+  const contents = Object.assign(new EventEmitter(), {
+    isLoading: () => false, isDestroyed: () => false, setBackgroundThrottling: vi.fn(),
+    send: vi.fn((channel: string, action: string) => {
+      if (channel !== 'shortcut-action') return
+      pipeline.active = pipeline.running = action === 'toggle-capture-start'
+      pipeline.sessionStartTime = pipeline.active ? 100 : null
+    })
+  })
+  const window = { webContents: contents, isDestroyed: () => false }
+  const ctx = { pipeline, mainWindow: null, subtitleWindow: null, pipelineInputOwner: 'app' } as unknown as AppContext
+  ctx.openDesktopRenderer = vi.fn(() => { ctx.mainWindow = window as never; return window as never })
+  vi.mocked(store.get).mockImplementation(key => ({ audioSource: 'system', sourceLanguage: 'ja', targetLanguage: 'zh', translatorEngineId } as Record<string, string>)[String(key)] as never)
+  const server = await startExtensionCompanion(ctx, directory)
+  const socket = connect(companionEndpoint(directory))
+  let buffer = ''
+  const messages: Array<Record<string, any>> = []
+  socket.setEncoding('utf8')
+  socket.on('data', data => {
+    buffer += data
+    let end: number
+    while ((end = buffer.indexOf('\n')) >= 0) { messages.push(JSON.parse(buffer.slice(0, end))); buffer = buffer.slice(end + 1) }
+  })
+  const request = (message: object): void => { socket.write(JSON.stringify(message) + '\n') }
+  const fields = { subscription: 'yt-tab', sourceLanguage: 'ja', targetLanguage: 'zh' }
+  const live = (): Array<Record<string, any>> => messages.filter(m => m.event === 'shared-caption' && m.result.interim)
+  try {
+    request({ id: 1, op: 'system-capture', action: 'start', ...fields })
+    request({ id: 2, op: 'browser-claim', ...fields })
+    await vi.waitFor(() => expect(messages.find(m => m.id === 2)).toMatchObject({ result: { role: 'shared' } }))
+    // Act: a slow local model is still translating the recognized sentence.
+    pipeline.emit('source-result', '今日はみんなとゲームします。')
+    // Assert: the browser hears the source at once, in the session's languages.
+    await vi.waitFor(() => expect(live()).toHaveLength(1))
+    expect(live()[0]).toMatchObject({ subscription: 'yt-tab',
+      result: { text: '今日はみんなとゲームします。', translated: '', interim: true, sourceLanguage: 'ja', targetLanguage: 'zh' } })
+    // A fast translator's final arrives first: the source line is not sent after it.
+    pipeline.emit('source-result', '次はマリオカート。')
+    pipeline.emit('result', { sourceText: '次はマリオカート。', translatedText: '接下來是瑪利歐賽車。', sourceLanguage: 'ja', targetLanguage: 'zh', timestamp: 5 })
+    await new Promise(resolve => setTimeout(resolve, 300))
+    expect(live()).toHaveLength(1)
+  } finally {
+    vi.mocked(store.get).mockReset()
+    socket.destroy()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+async function companionWithBrowser(appStarted: boolean, browserGoneGraceMs?: number) {
+  const directory = mkdtempSync(join(tmpdir(), 'jtl-floating-'))
+  const pipeline = Object.assign(new EventEmitter(), { active: appStarted, running: appStarted, sessionStartTime: appStarted ? 100 as number | null : null,
+    stop: vi.fn(async () => {}), process: vi.fn(), setSessionGlossary: vi.fn() })
+  const rendererSent: Array<[string, unknown]> = []
+  const actions: string[] = []
+  const contents = Object.assign(new EventEmitter(), {
+    isLoading: () => false, isDestroyed: () => false, setBackgroundThrottling: vi.fn(),
+    send: vi.fn((channel: string, action: string) => {
+      if (channel !== 'shortcut-action') { rendererSent.push([channel, action]); return }
+      actions.push(action)
+      pipeline.active = pipeline.running = action === 'toggle-capture-start'
+      pipeline.sessionStartTime = pipeline.active ? 100 : null
+      pipeline.emit('state-change', pipeline.active ? 'running' : 'idle')
+    })
+  })
+  const window = { webContents: contents, isDestroyed: () => false }
+  const overlay = { visible: true, isVisible: () => overlay.visible, isDestroyed: () => false,
+    hide: vi.fn(() => { overlay.visible = false }), showInactive: vi.fn(() => { overlay.visible = true }) }
+  const ctx = { pipeline, mainWindow: appStarted ? window : null, subtitleWindow: overlay, pipelineInputOwner: 'app' } as unknown as AppContext
+  ctx.openDesktopRenderer = vi.fn(() => { ctx.mainWindow = window as never; return window as never })
+  ctx.setTranslation = createTranslationSwitch(ctx, new ExtensionSystemCapture(ctx, async () => {}, () => 0))
+  vi.mocked(store.get).mockImplementation(key => ({ audioSource: 'system', sourceLanguage: 'ja', targetLanguage: 'zh' } as Record<string, string>)[String(key)] as never)
+  const server = await startExtensionCompanion(ctx, directory, undefined, browserGoneGraceMs)
+  const socket = connect(companionEndpoint(directory))
+  let buffer = ''
+  const messages: Array<Record<string, any>> = []
+  socket.setEncoding('utf8')
+  socket.on('data', data => {
+    buffer += data
+    let end: number
+    while ((end = buffer.indexOf('\n')) >= 0) { messages.push(JSON.parse(buffer.slice(0, end))); buffer = buffer.slice(end + 1) }
+  })
+  const request = (message: object): void => { socket.write(JSON.stringify(message) + '\n') }
+  const speak = (sourceText: string, translatedText: string): void => {
+    pipeline.emit('source-result', sourceText)
+    pipeline.emit('interim-result', { sourceText, translatedText: '', sourceLanguage: 'ja', targetLanguage: 'zh', timestamp: Date.now(), isInterim: true })
+    pipeline.emit('result', { sourceText, translatedText, sourceLanguage: 'ja', targetLanguage: 'zh', timestamp: Date.now() })
+  }
+  const close = async (): Promise<void> => {
+    vi.mocked(store.get).mockReset()
+    socket.destroy()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    rmSync(directory, { recursive: true, force: true })
+  }
+  return { ctx, pipeline, overlay, actions, messages, rendererSent, request, speak, close, socketDestroy: (): void => { socket.destroy() },
+    shared: () => messages.filter(m => m.event === 'shared-caption') }
+}
+
+it('keeps a capture started in the App on its floating window while Chrome with YouTube is merely connected', async () => {
+  // Arrange: radio captions started in the App; the extension on a YouTube page talks to the App but never claims captions.
+  const app = await companionWithBrowser(true)
+  try {
+    app.request({ id: 1, op: 'status', launch: false })
+    app.request({ id: 2, op: 'stream-terms', subscription: 'yt-tab', terms: [{ source: '千石ユノ', target: '千石ユノ' }], launch: false })
+    await vi.waitFor(() => expect(app.messages.find(m => m.id === 2)).toBeTruthy())
+    // Act
+    app.speak('今日はいい天気ですね。', '今天天氣真好。')
+    await new Promise(resolve => setTimeout(resolve, 300))
+    // Assert: nothing reaches the browser; the floating window keeps the captions.
+    expect(app.shared()).toEqual([])
+    expect(app.messages.find(m => m.id === 2)?.result).toEqual({ applied: 0 })
+    expect(app.pipeline.setSessionGlossary).not.toHaveBeenCalled()
+    expect(app.ctx.extensionConnected).toBeFalsy()
+    expect(app.overlay.hide).not.toHaveBeenCalled()
+    expect(app.ctx.showDesktopCaptions?.()).toBe(false)
+    expect(app.actions).toEqual([])
+  } finally { await app.close() }
+})
+
+it('shows captions in Chrome only for capture started there, and hands them back to the floating window on request', async () => {
+  // Arrange: Desktop System Audio started from the YouTube gear.
+  const app = await companionWithBrowser(false)
+  const fields = { subscription: 'yt-tab', sourceLanguage: 'ja', targetLanguage: 'zh' }
+  try {
+    app.request({ id: 1, op: 'system-capture', action: 'start', ...fields })
+    app.request({ id: 2, op: 'browser-claim', ...fields })
+    await vi.waitFor(() => expect(app.messages.find(m => m.id === 2)).toMatchObject({ result: { role: 'shared' } }))
+    expect(app.overlay.visible).toBe(false)
+    app.speak('一つ目です。', '第一句。')
+    await vi.waitFor(() => expect(app.shared().some(m => !m.result.interim)).toBe(true))
+    // Act: the viewer switches to the App's floating window.
+    expect(app.ctx.showDesktopCaptions?.()).toBe(true)
+    // Assert: Chrome is told why its share ended, and no longer receives captions.
+    await vi.waitFor(() => expect(app.messages.find(m => m.event === 'shared-ended')).toMatchObject({ subscription: 'yt-tab', reason: 'desktop-window' }))
+    const forwarded = app.shared().length
+    app.speak('二つ目です。', '第二句。')
+    await new Promise(resolve => setTimeout(resolve, 300))
+    expect(app.shared()).toHaveLength(forwarded)
+    expect(app.overlay.visible).toBe(true)
+    // Chrome's own stop afterwards leaves the App capturing.
+    app.request({ id: 3, op: 'system-capture', action: 'stop', subscription: 'yt-tab' })
+    await vi.waitFor(() => expect(app.messages.find(m => m.id === 3)?.result).toEqual({ stopped: false }))
+    expect(app.pipeline.active).toBe(true)
+    expect(app.actions).toEqual(['toggle-capture-start'])
+  } finally { await app.close() }
+})
+
+it.each(['shortcut', 'chrome-stop', 'disconnect'] as const)('hides the floating window while Chrome shows an App-started capture, and brings it back (%s)', async ending => {
+  // Arrange: radio captions in the App's floating window, then Start pressed on YouTube.
+  const app = await companionWithBrowser(true)
+  const fields = { subscription: 'yt-tab', sourceLanguage: 'ja', targetLanguage: 'zh' }
+  try {
+    app.request({ id: 1, op: 'system-capture', action: 'start', ...fields })
+    app.request({ id: 2, op: 'browser-claim', ...fields })
+    await vi.waitFor(() => expect(app.messages.find(m => m.id === 2)).toMatchObject({ result: { role: 'shared' } }))
+    // Assert: one overlay on screen, Chrome's.
+    expect(app.messages.find(m => m.id === 1)?.result).toEqual({ role: 'system', started: false })
+    expect(app.overlay.visible).toBe(false)
+    expect(app.ctx.browserShowsCaptions).toBe(true)
+    // Act
+    if (ending === 'shortcut') expect(app.ctx.showDesktopCaptions?.()).toBe(true)
+    else if (ending === 'chrome-stop') app.request({ id: 3, op: 'release-capture', subscription: 'yt-tab', launch: false })
+    else app.socketDestroy()
+    // Assert: the floating window is back and capture never stopped.
+    await vi.waitFor(() => expect(app.overlay.visible).toBe(true))
+    expect(app.ctx.browserShowsCaptions).toBe(false)
+    expect(app.pipeline.active).toBe(true)
+    expect(app.actions).toEqual([])
+    if (ending === 'shortcut') await vi.waitFor(() => expect(app.messages.find(m => m.event === 'shared-ended')).toMatchObject({ reason: 'desktop-window' }))
+  } finally { await app.close() }
+})
+
+it('shows the floating window when Chrome stops showing captions while the App keeps capturing', async () => {
+  // Arrange: translation on, floating window not shown yet, YouTube CC showing.
+  const app = await companionWithBrowser(true)
+  app.overlay.visible = false
+  const fields = { subscription: 'yt-tab', sourceLanguage: 'ja', targetLanguage: 'zh' }
+  try {
+    app.request({ id: 1, op: 'browser-claim', ...fields })
+    await vi.waitFor(() => expect(app.messages.find(m => m.id === 1)).toMatchObject({ result: { role: 'shared' } }))
+    expect(app.overlay.visible).toBe(false)
+    // Act: the viewer leaves YouTube.
+    app.request({ id: 2, op: 'release-capture', subscription: 'yt-tab', launch: false })
+    // Assert
+    await vi.waitFor(() => expect(app.messages.find(m => m.id === 2)).toBeTruthy())
+    expect(app.overlay.visible).toBe(true)
+    expect(app.ctx.browserShowsCaptions).toBe(false)
+    expect(app.actions).toEqual([])
+  } finally { await app.close() }
+})
+it('a radio capture started in the App survives the YouTube video closing, and returns to its floating window', async () => {
+  // Arrange: radio in the App; YouTube CC joins it on a video.
+  const app = await companionWithBrowser(true)
+  const fields = { subscription: 'yt-tab', sourceLanguage: 'ja', targetLanguage: 'zh' }
+  try {
+    app.request({ id: 1, op: 'system-capture', action: 'start', ...fields })
+    app.request({ id: 2, op: 'browser-claim', ...fields })
+    await vi.waitFor(() => expect(app.messages.find(m => m.id === 2)).toMatchObject({ result: { role: 'shared' } }))
+    expect(app.overlay.visible).toBe(false)
+    // Act: the video tab closes, so Chrome releases and asks to stop.
+    app.request({ id: 3, op: 'release-capture', subscription: 'yt-tab', launch: false })
+    app.request({ id: 4, op: 'system-capture', action: 'stop', subscription: 'yt-tab' })
+    // Assert: the App keeps capturing in its floating window.
+    await vi.waitFor(() => expect(app.messages.find(m => m.id === 4)?.result).toEqual({ stopped: false }))
+    expect(app.pipeline.active).toBe(true)
+    expect(app.overlay.visible).toBe(true)
+    expect(app.actions).toEqual([])
+  } finally { await app.close() }
+})
+
+it('a capture started for YouTube CC stops when its video closes, without popping up the floating window', async () => {
+  const app = await companionWithBrowser(false)
+  const fields = { subscription: 'yt-tab', sourceLanguage: 'ja', targetLanguage: 'zh' }
+  try {
+    app.request({ id: 1, op: 'system-capture', action: 'start', ...fields })
+    app.request({ id: 2, op: 'browser-claim', ...fields })
+    await vi.waitFor(() => expect(app.messages.find(m => m.id === 2)).toMatchObject({ result: { role: 'shared' } }))
+    app.request({ id: 3, op: 'release-capture', subscription: 'yt-tab', launch: false })
+    app.request({ id: 4, op: 'system-capture', action: 'stop', subscription: 'yt-tab' })
+    await vi.waitFor(() => expect(app.messages.find(m => m.id === 4)?.result).toEqual({ stopped: true }))
+    expect(app.pipeline.active).toBe(false)
+    expect(app.actions).toEqual(['toggle-capture-start', 'toggle-capture-stop'])
+    expect(app.overlay.visible).toBe(false)
+  } finally { await app.close() }
+})
+
+describe('subtitle translation and YouTube CC', () => {
+  const fields = { subscription: 'yt-tab', sourceLanguage: 'ja', targetLanguage: 'zh' }
+
+  it('translation on + YouTube CC on a video: Chrome shows captions and the floating window stays closed; CC off or leaving YouTube reopens it with no audio restart', async () => {
+    const app = await companionWithBrowser(false)
+    try {
+      // Translation on from the toolbar: the App captures, the floating window shows.
+      app.request({ id: 1, op: 'translation', action: 'on' })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 1)?.result).toEqual({ on: true }))
+      expect(app.overlay.visible).toBe(true)
+      expect(app.messages.find(m => m.event === 'translation-state')).toMatchObject({ on: true })
+      // YouTube CC on a video: Chrome joins and claims, the floating window closes.
+      app.request({ id: 2, op: 'system-capture', action: 'start', ...fields })
+      app.request({ id: 3, op: 'browser-claim', ...fields })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 3)).toMatchObject({ result: { role: 'shared' } }))
+      expect(app.messages.find(m => m.id === 2)?.result).toEqual({ role: 'system', started: false })
+      expect(app.overlay.visible).toBe(false)
+      app.speak('一つ目です。', '第一句。')
+      await vi.waitFor(() => expect(app.shared().length).toBeGreaterThan(0))
+      // CC off, a radio tab, or the YouTube tab closed: Chrome releases, the window returns.
+      app.request({ id: 4, op: 'release-capture', subscription: 'yt-tab', launch: false })
+      app.request({ id: 5, op: 'system-capture', action: 'stop', subscription: 'yt-tab' })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 5)?.result).toEqual({ stopped: false }))
+      expect(app.overlay.visible).toBe(true)
+      expect(app.pipeline.active).toBe(true)
+      // CC on again: the floating window hides once more.
+      app.request({ id: 6, op: 'browser-claim', ...fields })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 6)).toMatchObject({ result: { role: 'shared' } }))
+      expect(app.overlay.visible).toBe(false)
+      expect(app.actions).toEqual(['toggle-capture-start'])
+    } finally { await app.close() }
+  })
+
+  it('Chrome turned translation on and then went away (VocaLume off, disabled, or Chrome quit): the App stops listening', async () => {
+    const app = await companionWithBrowser(false, 20)
+    try {
+      app.request({ id: 1, op: 'translation', action: 'on' })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 1)?.result).toEqual({ on: true }))
+      app.request({ id: 2, op: 'browser-claim', ...fields })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 2)).toMatchObject({ result: { role: 'shared' } }))
+      app.socketDestroy()
+      await vi.waitFor(() => expect(app.pipeline.active).toBe(false))
+      expect(app.overlay.visible).toBe(false)
+    } finally { await app.close() }
+  })
+
+  it('translation on from a YouTube video with CC on: the floating window never flashes up before Chrome claims the captions', async () => {
+    const app = await companionWithBrowser(false)
+    try {
+      app.request({ id: 1, op: 'translation', action: 'on', browser: true })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 1)?.result).toEqual({ on: true }))
+      expect(app.overlay.showInactive).not.toHaveBeenCalled()
+      app.request({ id: 2, op: 'browser-claim', ...fields })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 2)).toMatchObject({ result: { role: 'shared' } }))
+      expect(app.overlay.showInactive).not.toHaveBeenCalled()
+      expect(app.overlay.visible).toBe(false)
+    } finally { await app.close() }
+  })
+
+  it('a browser that said it would show the captions but never claims them: the floating window shows after a short wait', async () => {
+    const app = await companionWithBrowser(false)
+    try {
+      app.request({ id: 1, op: 'translation', action: 'on', browser: true })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 1)?.result).toEqual({ on: true }))
+      expect(app.overlay.visible).toBe(false)
+      await vi.waitFor(() => expect(app.overlay.visible).toBe(true), { timeout: 4500 })
+    } finally { await app.close() }
+  }, 8000)
+
+  it('YouTube CC in the player: the App hears only that video\'s sound, from the first moment until the player stops showing the captions', async () => {
+    const app = await companionWithBrowser(false)
+    const sound = Buffer.from(new Float32Array([0.1, -0.1]).buffer).toString('base64')
+    const inputs = (): unknown[] => app.rendererSent.filter(([channel]) => channel === 'capture-input').map(([, input]) => input)
+    try {
+      // Translation on from a video: the player is selected before capture starts.
+      app.request({ id: 1, op: 'translation', action: 'on', browser: true, playerAudio: true })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 1)?.result).toEqual({ on: true }))
+      // What the starting capture asks for.
+      expect(captureInput(app.ctx)).toBe('player')
+      app.request({ id: 2, op: 'browser-claim', ...fields, playerAudio: true })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 2)).toMatchObject({ result: { role: 'shared' } }))
+      expect(inputs()).toEqual(['player'])
+      expect(inputs()).not.toContain('system')
+      // The player's sound reaches the capture.
+      app.request({ id: 3, op: 'player-audio', subscription: 'yt-tab', audio: sound })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 3)?.result).toEqual({ used: true }))
+      expect(app.rendererSent.filter(([channel]) => channel === 'player-audio')).toHaveLength(1)
+      // Another page's sound, or nonsense, is refused.
+      app.request({ id: 4, op: 'player-audio', subscription: 'other-tab', audio: sound })
+      app.request({ id: 5, op: 'player-audio', subscription: 'yt-tab', audio: 'AAAA' + '!' })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 5)).toBeDefined())
+      expect(app.messages.find(m => m.id === 4)?.error).toBeTruthy()
+      expect(app.messages.find(m => m.id === 5)?.error).toBeTruthy()
+      // YouTube CC off: the floating window takes over and hears the whole Mac again.
+      app.request({ id: 6, op: 'release-capture', subscription: 'yt-tab', launch: false })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 6)).toBeDefined())
+      expect(inputs()).toEqual(['player', 'system'])
+      expect(app.pipeline.active).toBe(true)
+      expect(app.actions).toEqual(['toggle-capture-start'])
+    } finally { await app.close() }
+  })
+
+  it('a page that cannot reach its player\'s sound falls back to the whole Mac', async () => {
+    const app = await companionWithBrowser(false)
+    try {
+      app.request({ id: 1, op: 'translation', action: 'on', browser: true, playerAudio: true })
+      app.request({ id: 2, op: 'browser-claim', ...fields, playerAudio: true })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 2)).toMatchObject({ result: { role: 'shared' } }))
+      app.request({ id: 3, op: 'player-audio', subscription: 'yt-tab', unavailable: true })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 3)?.result).toEqual({ used: false }))
+      expect(app.rendererSent.filter(([channel]) => channel === 'capture-input').at(-1)).toEqual(['capture-input', 'system'])
+      expect(app.overlay.visible).toBe(false)
+    } finally { await app.close() }
+  })
+
+  it('an older extension that does not send its player\'s sound keeps the whole Mac', async () => {
+    const app = await companionWithBrowser(false)
+    try {
+      app.request({ id: 1, op: 'translation', action: 'on', browser: true })
+      app.request({ id: 2, op: 'browser-claim', ...fields })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 2)).toMatchObject({ result: { role: 'shared' } }))
+      expect(app.rendererSent.filter(([channel]) => channel === 'capture-input').map(([, input]) => input)).not.toContain('player')
+    } finally { await app.close() }
+  })
+
+  it('capture started in the App itself keeps running when Chrome goes away', async () => {
+    const app = await companionWithBrowser(true, 20)
+    try {
+      app.request({ id: 1, op: 'translation', action: 'status' })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 1)?.result).toEqual({ on: true }))
+      app.socketDestroy()
+      await new Promise(resolve => setTimeout(resolve, 100))
+      expect(app.pipeline.active).toBe(true)
+    } finally { await app.close() }
+  })
+
+  it('translation off (toolbar or the floating window close button): capture stops, Chrome is told, neither shows', async () => {
+    const app = await companionWithBrowser(false)
+    try {
+      app.request({ id: 1, op: 'translation', action: 'on' })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 1)?.result).toEqual({ on: true }))
+      app.request({ id: 2, op: 'browser-claim', ...fields })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 2)).toMatchObject({ result: { role: 'shared' } }))
+      // The close button calls the same switch.
+      expect(await app.ctx.setTranslation?.(false)).toBe(false)
+      await vi.waitFor(() => expect(app.messages.find(m => m.event === 'shared-ended')).toMatchObject({ subscription: 'yt-tab' }))
+      expect(app.messages.filter(m => m.event === 'translation-state').map(m => m.on)).toEqual([true, false])
+      expect(app.overlay.visible).toBe(false)
+      expect(app.pipeline.active).toBe(false)
+      expect(app.actions).toEqual(['toggle-capture-start', 'toggle-capture-stop'])
+      app.request({ id: 3, op: 'translation', action: 'status' })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 3)?.result).toEqual({ on: false }))
+    } finally { await app.close() }
+  })
+
+  it('a capture started in the App itself counts as translation on and shows in the floating window by default', async () => {
+    const app = await companionWithBrowser(true)
+    try {
+      app.request({ id: 1, op: 'translation', action: 'status' })
+      await vi.waitFor(() => expect(app.messages.find(m => m.id === 1)?.result).toEqual({ on: true }))
+      expect(app.overlay.visible).toBe(true)
+      expect(app.shared()).toEqual([])
+    } finally { await app.close() }
+  })
 })
