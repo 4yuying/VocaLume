@@ -416,7 +416,7 @@ it('recovers an untranslated scoring term without history and still validates th
   const {pool}=fakePool(), engine=new PLaMo3Translator({pool:pool as unknown as WorkerPool})
   await engine.initialize()
   const input='結構早いよな。やっぱキレボ取ってるなみんな。'
-  pool.sendRequest.mockResolvedValueOnce('還挺快的，大家都拿了キレボ。').mockResolvedValueOnce('還挺快的，大家都拿了[NAME0]。')
+  pool.sendRequest.mockResolvedValueOnce('還挺快的，大家都拿了キレボ。').mockResolvedValueOnce('還挺快的，大家都拿了 [NAME0]。')
   await expect(engine.translate(input,'ja','zh')).resolves.toBe('還挺快的，大家都拿了擊殺分。')
   expect(pool.sendRequest.mock.calls[1][0]).toMatchObject({text:'結構早いよな。やっぱ[NAME0]取ってるなみんな。'})
   pool.sendRequest.mockResolvedValueOnce('大家都拿了キレポ。').mockResolvedValueOnce('大家都拿了[NAME0]ですね。')

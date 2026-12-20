@@ -213,7 +213,7 @@ it('checks score homophones against audio and limits the fallback to scoring con
   expect(recoverScoreTerm('キレボ取ってる', [])).toBeUndefined()
   expect(recoverScoreTerm('みんなの録音でキレボ取ってる', [])).toBeUndefined()
   expect(gameCaptionTerms('キルポ取ってるなみんな', [])).toContainEqual({source:'キルポ',target:'擊殺分'})
-  expect(gameModelInput('今11部隊だから',[],[])).toBe('今11部隊いるから')
+  expect(gameModelInput('今11部隊だから',[],[])).toBe('今部隊の数は11だから')
   for (const s of ['今第11部隊だから','今11部隊じゃない','今11部隊だった']) expect(gameModelInput(s,[],[])).toBe(s)
   expect(gameCaptionTerms('キングダムが残ってる',[])).toContainEqual({source:'キングダム',target:'Kingdom'})
   expect(gameCaptionTerms('漫画のキングダムが残ってる',[])).toEqual([])
@@ -239,4 +239,16 @@ it('respects personal squad names and avoids matching a compound', () => {
   expect(localizeSquad('このチーム', '這支球隊', recent, [])).toBe('這支隊伍')
   expect(localizeSquad('このチーム', '這支球隊', recent, [{ source: 'チーム', target: '球隊' }])).toBe('這支球隊')
   expect(localizeSquad('スチーム', '球隊', recent, [])).toBe('球隊')
+})
+
+it('keeps squad counts distinct from numbered units, digit mismatches and negation', () => {
+  const ordinal = '現在有第11部隊在'
+  expect(localizeSquad('今11部隊だから', ordinal, [], [])).toBe('現在有11支隊伍在')
+  expect(localizeSquad('今は３部隊だよ', '還有第 3 部隊', [], [])).toBe('還有3支隊伍')
+  for (const line of ['今第11部隊だから', '今11部隊じゃない', '今12部隊だから', '今11部隊だった']) {
+    expect(localizeSquad(line, ordinal, [], [])).toBe(ordinal)
+  }
+  expect(unreliableSpeakerCue('そこにいるリングは近いぞ')).toBe(true)
+  expect(unreliableSpeakerCue('捜索しましょう。')).toBe(true)
+  expect(unreliableSpeakerCue('捜索しましょうって言ったよ')).toBe(false)
 })

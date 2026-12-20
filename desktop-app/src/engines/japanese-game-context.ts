@@ -107,6 +107,7 @@ export function unreliableSpeakerCue(source: string): boolean {
   const line = source.normalize('NFKC').trim()
   return /^(?:攻撃|接敵|敵だ|撃たれてる|リロード|移動するぞ)[。!]+$/u.test(line) ||
     stockMove.test(line) || ringCountdown.test(line) || itemScope.test(line) ||
+    /(?:リングは近いぞ|捜索しましょう|まさに移動しましょう)[。!]*$/u.test(line) ||
     gameAnnouncement(line) || playerDialogue(line) !== line
 }
 
@@ -404,6 +405,8 @@ export function gameCaptionTerms(text: string, history: readonly { source: strin
   return terms
 }
 
+const squadCount = /^(今(?:は)?)([0-9０-９]{1,2})部隊だ(?=(?:から|ね|よ)?[。！!、\s]*$)/u
+
 /** Keep the original caption and all validation inputs unchanged. For verbs
  * with missing particles, marking just the noun can invert agent and patient.
  * Expand the Japanese idiom before local translation, never the target text. */
@@ -412,7 +415,7 @@ export function gameModelInput(text: string, terms: readonly GlossaryEntry[], pe
   let input = text
   // Prevent interpreting an unnumbered squad count as the speaker's own
   // unit. Keep all digits and the original conjunction and polarity.
-  input = input.replace(/^(今(?:は)?)([0-9０-９]{1,2})部隊だ(?=(?:から|ね|よ)?[。！!、\s]*$)/u, '$1$2部隊いる')
+  input = input.replace(squadCount, '$1部隊の数は$2だ')
   if (/^矢は作れる.{0,10}弓作へん/u.test(input)) input = input.replace('弓作へん', '弓は作れへん')
   for (const term of terms) {
     if (term.target === '圍毆') {
@@ -453,8 +456,15 @@ export function localizeSquad(
   text: string, translation: string, history: readonly { source: string; translated?: string }[],
   personal: readonly GlossaryEntry[]
 ): string {
-  if (!translation.includes('球隊') || !/(?<![ァ-ヶー])チーム(?![ァ-ヶー])/u.test(text) ||
-      personal.some(entry => entry.source && text.includes(entry.source))) return translation
+  if (personal.some(entry => entry.source && text.includes(entry.source))) return translation
+  // The local model may still introduce an ordinal. Only fix the same
+  // digits as the unnumbered count in the source, never 第N部隊.
+  const count = squadCount.exec(text)?.[2]
+  if (count && /第\s*[0-9０-９]{1,2}\s*部隊/u.test(translation)) {
+    return translation.replace(/第\s*([0-9０-９]{1,2})\s*部隊/u, (original, digits: string) =>
+      digits.normalize('NFKC') === count.normalize('NFKC') ? digits + '支隊伍' : original)
+  }
+  if (!translation.includes('球隊') || !/(?<![ァ-ヶー])チーム(?![ァ-ヶー])/u.test(text)) return translation
   const recent = history.slice(-2)
   const context = [...recent.map(line => line.source), text].join(' ')
   if (/野球|サッカー|バスケ|球団|球場|バレー|フットボール|ゴール|ホームラン|球隊/u.test(context)) return translation
