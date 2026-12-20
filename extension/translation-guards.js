@@ -79,6 +79,10 @@
         if (!suffix && /[\p{Script=Han}].*(?:ない|ません|かった|らしい)$/u.test(name)) continue;
         if (chineseIntroduction === '我叫' && (chineseCausativeObject.test(name) || chineseCausativeAction.test(name))) continue;
         if (japaneseIntroduction && japaneseNamePredicates.has(name)) continue;
+        // A time expression + topic particle followed by the adverb
+        // ちゃんと is not a person's name. Keep いろはちゃんと and explicit names.
+        if (suffix === 'ちゃん' && /^(?:今度|今回|前回|次回|最初|最後|今度こそ|今日|明日|昨日)(?:は|も|こそ)?$/u.test(name) &&
+            text.startsWith('ちゃんと',nameEnd)) continue;
         // Compound common nouns such as お客さん and ご近所さん are not names.
         if (suffix && /^(?:お|ご|御)\p{Script=Han}/u.test(text.slice(Math.max(0,start-1),nameEnd))) continue;
         spans.push({start, nameEnd, end:nameEnd + suffix.length});

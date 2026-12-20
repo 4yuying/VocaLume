@@ -65,8 +65,14 @@ export function captionEnding(text: string): CaptionEnding {
 // quoted speech, an inflection, or a continuous "yes, but..." construction.
 const REPLY = /^(?:そっか|そうか|なるほど|了解|わかった|分かった|わかりました|分かりました|そうですね|そうですか|やった|ありがとう|大丈夫)[。！？!?、,]*$/u
 
+// The predicate (including a possible negation) can govern the entire
+// enumeration. Give it up to the existing capture guide's maximum pause.
+const openPredicate = /(?:(?:ここ){2,}こっちに何があるか|ことも|ことは|わけでは|わけじゃ|しか|できなくは)[、,。\s]*$/u
+const PREDICATE_PAUSE = 1.4
+
 /** Seconds of quiet that end a caption with this text. */
-export function pauseAfter(text: string): number {
+export function pauseAfter(text: string, dialogue = false): number {
+  if (dialogue && openPredicate.test(text)) return PREDICATE_PAUSE
   // Require a complete polite predicate as well as the recognizer's
   // endpoint. A punctuation guess after a connective is not enough.
   if (/(?:でした|ます|ました|ません|ください|下さい|です)[。！？!?]?$/u.test(text.trim())) return 0.32
@@ -153,6 +159,8 @@ export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpe
     }
   }
   if (dialogue && /ことも[、,\s]*$/u.test(text) && now - lastSpeech < .85) return null
+  const protectPredicate = dialogue && now - spoken[0].start < 10
+  if (protectPredicate && openPredicate.test(text) && now - lastWord < PREDICATE_PAUSE) return null
   const ending = captionEnding(text)
   // Long causal clauses can be translated independently after a real
   // breath. Do not detach a short modifier, a quote or an unfinished noun.
@@ -189,6 +197,9 @@ export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpe
     // negative) verb. Do not split at a comma after 〜することも.
     if (dialogue && /ことも[、,\s]*$/u.test(before) &&
         /^.{1,16}こと(?:も|が|は)/u.test(text.slice(offset)) && next.start - previousEnd < .7) continue
+    if (protectPredicate && (openPredicate.test(before) ||
+        /^(?:こと[もがは]|わけ(?:では|じゃ)|しか|なかった|ません|ない)/u.test(text.slice(offset)) ||
+        /ことも[、,]?[^。！？!?]{0,24}$/u.test(before) && /^(?:[^。！？!?]{0,16})こと[がもは]/u.test(text.slice(offset)))) continue
     const ending = captionEnding(before)
     const gap = next.start - previousEnd
     if (dialogue && gap >= .20 && letters(before).length >= 12 &&
@@ -224,5 +235,5 @@ export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpe
 // A changed source, glossary, or caption history discards the preparation.
 export function prepareLongTurn(text: string, quietSeconds: number): boolean {
   if (quietSeconds < .128 || letters(text).length < 15) return false
-  return /(?:ました|ません|です|ください|だよね|ますか|でしょうか|てほしい|お願いします)[。！？!?]*$/u.test(text.trim())
+  return /(?:ました|ません|です|ください|だよね|ますか|でしょうか|てほしい|お願いします|ましょう|だったよ|だったね|なかったよ|できたよ|てるよ)[。！？!?]*$/u.test(text.trim())
 }

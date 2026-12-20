@@ -158,3 +158,10 @@ test('typed drafts preserve laughter without treating a web address as laughter'
  assert.deepEqual(draft.entries.filter(entry=>/^w+$/i.test(entry.source)).map(entry=>entry.source),['ww']);
  assert.equal(draft.restore(draft.text),'好好笑ww，網址是 www.example.com');
 });
+
+test('time-topic plus ちゃんと stays translatable, and a real name before と stays protected',()=>{
+ for(const sentence of ['今度はちゃんと全員見つけてね','今回はちゃんと守って','最後もちゃんと聞いて']){
+  assert.equal(protectNames(sentence).text,sentence);
+ }
+ assert.equal(protectNames('いろはちゃんと遊んだ',[{source:'いろは',target:'伊呂波'}]).restore('[NAME0]'),'伊呂波ちゃん');
+});

@@ -333,7 +333,7 @@ it('requires a complete, independently confirmed reply including question and po
   }
 })
 
-it.each(['split','mono','reset','late echo','busy'])('checks speech cuts before publishing (%s)', async mode => {
+it.each(['split','mono','reset','late echo','busy','pending acknowledgement','solo acknowledgement'])('checks speech cuts before publishing (%s)', async mode => {
   vi.useFakeTimers()
   const pcm = new Float32Array(64000)
   const cut = {start:28000,stop:40000,voiced:23}
@@ -342,12 +342,14 @@ it.each(['split','mono','reset','late echo','busy'])('checks speech cuts before 
     split ? {tracks:[pcm,pcm], cuts:[[],[cut]],original:[]} : {tracks:null,cuts:[],original:[cut]})
   const processor = new OverlappingSpeech()
   const cue = {guided:true as const, segment:'stream:2', speechSeconds:3, captureStartSample:0, captureEndSample:64000}
-  const readings = split ? [main,'頼む！','頼む'] : ['頼む']
+  const acknowledgement = mode.endsWith('acknowledgement')
+  const readings = split ? [main,'頼む！','頼む'] : [acknowledgement ? '了解!' : '頼む']
   const publish = vi.fn()
   const stt = {recognizeWords:vi.fn(async () => [{text:readings.shift(),start:.1,end:.55}]),
-    processAudio:vi.fn(async () => ({text:'頼むでい'}))}
+    processAudio:vi.fn(async () => ({text:acknowledgement ? '了解' : '頼むでい'}))}
   const translator = {translate:vi.fn(async () => {
     if (mode==='late echo') processor.remember('頼む',cue)
+    if (mode==='pending acknowledgement') setTimeout(() => processor.remember('了解まだそこにいるよ',cue), 160)
     return '拜託了'
   })}
   try {
@@ -357,7 +359,8 @@ it.each(['split','mono','reset','late echo','busy'])('checks speech cuts before 
     processor.remember(main,cue)
     if (mode==='reset') processor.reset()
     await vi.advanceTimersByTimeAsync(3900)
-    expect(publish).toHaveBeenCalledTimes(split || mode==='mono' ? 1 : 0)
+    expect(publish).toHaveBeenCalledTimes(split || mode==='mono' || mode==='solo acknowledgement' ? 1 : 0)
+    if (acknowledgement) expect(translator.translate).toHaveBeenCalledOnce()
     if (mode==='busy') expect(stt.recognizeWords).not.toHaveBeenCalled()
     if (split || mode==='mono') expect(translator.translate).toHaveBeenCalledWith(expect.any(String),'ja','zh',expect.objectContaining({previousSegments:[]}))
   } finally { processor.reset();worker.mockRestore();vi.useRealTimers() }
@@ -442,4 +445,16 @@ it('checks a new technical noun on a wider track before promoting a short cut',(
   expect(supportedCut('なるほど！OK！','うん','ここから行こう',[])).toBe(true)
   expect(corroboratedTurn('OK、見てるよ','オッケー見てるよ','そっち見てて')).toBe(true)
   expect(corroboratedTurn('OK、見てるよ','オッケー見てないよ','そっち見てて')).toBe(false)
+})
+
+it('requires agreement on the answer even when the two tracks share a long question', () => {
+  const call = 'ちょっとここ飛んできてゴールはokかい'
+  const mixed = call + 'はーい行きます'
+  expect(additionalSpeech(call, mixed, call, '')).toBe(mixed)
+  expect(confirmedReply(mixed, 'はい、いきます。')).toBe('はーい行きます')
+  expect(confirmedReply(mixed, call + 'はい行きます')).toBe('はーい行きます')
+  for (const check of [call + 'はい行けます', 'はい行きません', 'はい行きます？', call, '「はい行きます」']) {
+    expect(confirmedReply(mixed, check)).toBeUndefined()
+  }
+  expect(additionalSpeech(call, mixed, call, 'はい行きます')).toBeUndefined()
 })

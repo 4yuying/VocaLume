@@ -38,7 +38,7 @@ export function possibleTurn(text: string, nearby: string): boolean {
   // Acknowledgement immediately followed by a tactical response. Do
   // not accept just its prefix or complete a cut-off instruction.
   if (/^(?:オッケー|了解|うん|はい)(?:見てるよ?|見てます|行くよ|行きます|こっち見る|下がるよ|待ってるよ)$/u.test(key)) return true
-  if (concise.test(key)) return true
+  if (concise.test(key) || /^(?:はー*い|オッケー|了解)(?:行きます|いきます|行けます|向かいます|行くよ|わかった|わかりました|任せて)$/u.test(key)) return true
   return key.length >= 5 && key.length <= 27 && /[ぁ-ん]/u.test(key) && ending.test(key) &&
     !/(.{1,4})\1{2,}|[0-9]|ご視聴|登録|字幕|配信|リーダー|秒後|リング|展開|発見|表示|発射|輸送|召喚|シールドを|お見せ|リチャージ|リロード|アナウンス|さん|ちゃん|くん/u.test(key)
 }

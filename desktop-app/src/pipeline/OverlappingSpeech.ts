@@ -155,6 +155,11 @@ export function confirmedReply(source: string, check: string, adjacent: readonly
   // Separation artefacts can decode into the same stock courtesy
   // phrase twice. Require a different window for that narrow class.
   if (needsAdjacent(source) && !adjacent.some(line => sameReply(line, source))) return
+  if (mixedAnswer.test(source)) {
+    const answer = distinctAnswer(source, check)
+    // A long matching question cannot override disagreement on the verb.
+    return answer !== source ? answer : undefined
+  }
   const agree = sameReply(source, check)
   const question = (s: string) => replyClause(s).trim().match(
     /^([ぁ-んァ-ヶー一-龥]{2,7})(?:さん|ちゃん|くん)[、,\s]*((?:どこ|いつ|何|どう|誰|どっち|なぜ).{3,32}(?:ます|ました|です|ません|だ|た)か?[？?。]?)$/u)
@@ -171,19 +176,22 @@ export function confirmedReply(source: string, check: string, adjacent: readonly
   if (form(first[2]) === form(second[2])) return first[2]
 }
 
+// A question on the foreground mic can mask a complete reply. The
+// focused decode can contain just that answer. Never infer a missing verb.
+const mixedAnswer = /^.{5,}(?:ですか|ますか|かい|[?？])[?？、。\s]*((?:はー+い|はい|了解|オッケー)[、。\s]*(?:行きます|いきます|行くよ|行けます|向かいます|わかりました|分かりました|任せて)[。！!]*)$/u
+const unsafeSplit = /[「」『』"“”]|ない|なかった|ません|禁止|ダメ|だめ|って言|[0-9０-９一二三四五六七八九十百千万]/u
+const answerKey = (s: string) => replyKey(s).replace(/はー+い/gu, 'はい').replace(/いきます/gu, '行きます')
+
+export function distinctAnswer(source: string, check: string): string {
+  const answer = source.match(mixedAnswer)?.[1]
+  if (!answer || unsafeSplit.test(source + check) || /[?？]$/u.test(check.trim())) return source
+  const second = check.match(mixedAnswer)?.[1] ?? check
+  return answerKey(answer) === answerKey(second) ? answer : source
+}
+
 // The same isolated name can be misheard twice by the same model.
 // For a stand-alone vocative, require a separate window or a glossary
 // match. Show only the confirmed question if the name is unverified.
-// A separated track may contain the end of a question and an answer
-// from another mic. Keep just the answer when both decodes contain that
-// exact turn. Never infer an answer from a question or drop a negation.
-export function distinctAnswer(source: string, check: string): string {
-  const answer = (s: string) => s.match(/^.{5,}(?:ですか|ますか|かい|[?？])[?？、。\s]*((?:はー+い|はい|了解|オッケー)[、。\s]*(?:行きます|行くよ|行けます|向かいます|わかりました|分かりました|任せて)[。！!]*)$/u)?.[1]
-  if (/[「」『』"“”]|ない|なかった|ません|禁止|ダメ|だめ|って言|[0-9０-９一二三四五六七八九十百千万]/u.test(source + check)) return source
-  const first = answer(source), second = answer(check)
-  return first && second && clean(first) === clean(second) ? first : source
-}
-
 export function safeAddress(reply: string, adjacent: readonly string[], glossary: readonly GlossaryEntry[]): string {
   const m = reply.match(/^([ぁ-んァ-ヶー一-龥]{2,7})(?:さん|ちゃん|くん)[、,\s]*((?:どこ|いつ|何|どう|誰|どっち|なぜ).{3,32}(?:ます|ました|です|ません|だ|た)か?[？?。]?)$/u)
   if (!m || /[一二三四五六七八九十百千万]|ない|だめ|禁止/u.test(m[1])) return reply
@@ -217,6 +225,10 @@ export function additionalSpeech(a: string, b: string, main: string, previous: s
     for (let i = 0; i + n <= line.length; i++) if (primary.includes(line.slice(i, i + n))) return true
     return false
   }
+  const suffix = other.source.match(mixedAnswer)?.[1]
+  if (suffix && !unsafeSplit.test(other.source) && known.match >= .78 && run(known.value, 6) &&
+      run(other.value, 5) && ![main, previous, known.source].some(s => answerKey(s).includes(answerKey(suffix))) &&
+      coverage(clean(suffix), primary) < .5) return other.source
   // A short answer does not necessarily end with a full predicate. Require
   // a continuous foreground match and no echoes. Recheck as captions arrive.
   const answer = responseKey(other.value)
@@ -567,19 +579,28 @@ export class OverlappingSpeech {
         check = (await work.stt.processAudio(padded,16000,undefined,signal))?.text ?? ''
       }
       if (!ready()) return
-      const missing = () => corroboratedTurn(heard,check,background()) &&
-        !this.last.some(x => x.end >= end - windowSize && repeatsPublished(heard,x.source))
+      const reply = distinctAnswer(heard, check)
+      if (mixedAnswer.test(heard) && reply === heard) continue
+      const missing = () => (reply === heard ? corroboratedTurn(heard, check, background()) :
+        possibleTurn(reply, background()) && !answerKey(background()).includes(answerKey(reply))) &&
+        !this.last.some(x => x.end >= end - windowSize && repeatsPublished(reply,x.source))
       if (!missing()) continue
       if (timing) log.info('Cut confirmed', end, original ? 'original' : 'split')
-      const hints = gameCaptionTerms(heard,[{ source: nearby() }]).filter(h => !work.glossary.some(t =>
+      const hints = gameCaptionTerms(reply,[{ source: nearby() }]).filter(h => !work.glossary.some(t =>
         t.source && (h.source.includes(t.source) || t.source.includes(h.source))))
-      const translation = await work.translator.translate(heard,'ja','zh',{
+      const translation = await work.translator.translate(reply,'ja','zh',{
         previousSegments:[], glossary:[...work.glossary,...hints], signal
       }).catch(() => '')
-      if (!active() || !translation.trim() || !missing() || translation.trim() === heard.trim() ||
+      // A short acknowledgement from a cut can win the race against
+      // the full foreground phrase by a few frames. Give only these
+      // non-urgent words a brief chance to be absorbed by the main cue.
+      if (active() && translation.trim() && /^(?:了解|なるほど|オッケー|わかった)$/u.test(replyKey(reply))) {
+        await new Promise(resolve => setTimeout(resolve, 240))
+      }
+      if (!active() || !translation.trim() || !missing() || translation.trim() === reply.trim() ||
           !/[一-鿿]/u.test(translation) || /[ぁ-ん]/u.test(translation)) return
-      this.last = [...this.last.slice(-3), {source:heard,end}]
-      work.publish(heard,translation)
+      this.last = [...this.last.slice(-3), {source:reply,end}]
+      work.publish(reply,translation)
       if (timing) log.info('Published', end, original ? 'original' : 'split', 'cutEnd', end - windowSize + part.stop)
       return
     }

@@ -31,6 +31,7 @@ export class GuidedCapture {
   private primaryEnd = 0
   private confirmedEnd = -Infinity
   private waitingForTail = false
+  private predicateUntil = 0
   private lastSecondary = -Infinity
   private lastVoice = -Infinity
   private position = 0
@@ -126,7 +127,7 @@ export class GuidedCapture {
       let window = this.windows.push(frame.subarray(start, start + STEP_SAMPLES), probability, interval, ready)
       // A short first reply followed by a real pause needs no second speaker
       // to close it. Never cut through an unfinished guide or ongoing speech.
-      if (this.first && this.filterEffects && !window && !this.waitingForTail &&
+      if (this.first && this.filterEffects && !window && !this.waitingForTail && this.position >= this.predicateUntil &&
           this.position - this.confirmedEnd < 16000 && !paired) {
         const pause = (this.position - this.primaryEnd) / STEP_SAMPLES
         // During initial catch-up a short exclamation can arrive before
@@ -141,7 +142,7 @@ export class GuidedCapture {
       }
       // With no preview available, a quiet turn can run into the next
       // player. Close it after a sustained pause in BOTH detectors.
-      if (!window && this.filterEffects && !this.first && speechProbability < .15 &&
+      if (!window && this.filterEffects && !this.first && this.position >= this.predicateUntil && speechProbability < .15 &&
           this.position - Math.max(this.primaryEnd, this.lastSecondary) === STEP_SAMPLES * 20 &&
           this.frames.slice(-16).every(f => f.p < .20)) {
         window = this.windows.finish()
@@ -214,6 +215,12 @@ export class GuidedCapture {
     this.previewing = true
     try {
       const result = await this.delivery.preview(window.audio, this.evidence(window))
+      // The dual-detector shortcut must not outrun an explicit long
+      // pause from STT. Late previews cannot extend a subsequent turn.
+      if (result && window.lastSpeechSample > this.lastVoice) {
+        const pause = result.guide?.pauseSamples ?? 0
+        this.predicateUntil = pause >= 1.4 * 16000 ? window.lastSpeechSample + pause : 0
+      }
       if (this.first && result) this.waitingForTail = /(?:から|でも|とか|という|ので|けど|を|に|が|は)[。、！？!?\s]*$/u.test(result.sourceText.trim())
       const ended = result && this.windows.hint(result.sourceText, window.utteranceId, window.id, window.sampleCount, result.guide)
       if (ended) this.finish(ended)
@@ -227,6 +234,7 @@ export class GuidedCapture {
 
   private finish(window: SpeechWindow): void {
     this.first = false
+    this.predicateUntil = 0
     this.lastVoice = window.lastSpeechSample
     const evidence = this.evidence(window)
     if (this.filterEffects) {

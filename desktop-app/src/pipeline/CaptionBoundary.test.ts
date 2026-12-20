@@ -180,3 +180,23 @@ it('keeps parallel clauses together until their shared negative is available',()
   const last=whole.at(-1)!.end
   expect(findCaptionEnd(whole,last+.38,last,true)?.count).toBe(whole.length)
 })
+
+it('waits for the shared negative predicate of a live enumeration, with a bounded pause', () => {
+  const list = speak('やっぱり', 'お話する', 'ことも、')
+  const end = list.at(-1)!.end
+  expect(findCaptionEnd(list, end + 1.25, end, true)).toBeNull()
+  expect(findCaptionEnd(list, end + 1.45, end, true)?.count).toBe(list.length)
+  expect(pauseAfter('話すことも。', true)).toBe(1.4)
+  expect(pauseAfter('話すことも。')).toBeLessThan(1.4)
+  const full = speak('お話する', 'ことも、', .65, '交流する', 'ことが', 'なかったから')
+  const stop = full.at(-1)!.end
+  expect(findCaptionEnd(full, stop + .4, stop, true)?.count).toBe(full.length)
+  expect(pauseAfter('それしかないです。', true)).toBe(.32)
+})
+
+it('prepares complete conversational turns without cutting off a continuation', () => {
+  const turn = 'さっきのところは俺が指示できてなかったよ。'
+  expect(prepareLongTurn(turn, .14)).toBe(true)
+  expect(prepareLongTurn(turn + 'でも', .14)).toBe(false)
+  expect(prepareLongTurn(turn, .10)).toBe(false)
+})

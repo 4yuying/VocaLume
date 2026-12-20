@@ -252,3 +252,34 @@ it('keeps squad counts distinct from numbered units, digit mismatches and negati
   expect(unreliableSpeakerCue('捜索しましょう。')).toBe(true)
   expect(unreliableSpeakerCue('捜索しましょうって言ったよ')).toBe(false)
 })
+
+it('keeps quoted and interrogative item calls while suppressing isolated character lines', () => {
+  for (const line of ['ヘビーアモンを発見', 'ハッハッハ、追跡されているとも知らずに']) {
+    expect(gameAnnouncement(line)).toBe(true)
+    for (const phrase of [line + '？', '「' + line + '」って言った', line + 'じゃないよ']) {
+      expect(gameAnnouncement(phrase)).toBe(false)
+      expect(playerDialogue(phrase)).toBe(phrase)
+    }
+  }
+  expect(gameAnnouncement('アモンを発見')).toBe(false)
+  expect(playerDialogue('ヘビーアモンを発見。これ取って')).toBe('これ取って')
+})
+
+it('only interprets similar sounding supplies and placements in combat context', () => {
+  const battle = [{source:'アーマー割れたよ'}]
+  for (const [line, target] of [['パイルも中置いちゃいますか', '攔截塔'], ['バッテトイレを1個ずつ開けれるよこれ', '護盾電池和醫療箱']]) {
+    expect(gameCaptionTerms(line, battle).map(t => t.target)).toContain(target)
+    expect(gameCaptionTerms(line, []).map(t => t.target)).not.toContain(target)
+  }
+  expect(gameCaptionTerms('工事でパイルも中置いちゃいますか', battle).map(t => t.target)).not.toContain('攔截塔')
+  expect(gameCaptionTerms('トイレに行く', battle).map(t => t.target)).not.toContain('護盾電池和醫療箱')
+})
+
+it('preserves a location call before a map ping and protects normal scope questions', () => {
+  expect(playerDialogue('こここここっちに何があるか見てみよう')).toBe('ここここ')
+  expect(playerDialogue('こっちに何があるか見てみよう')).toBe('こっちに何があるか見てみよう')
+  expect(gameAnnouncement('発見。中距離用だ')).toBe(true)
+  expect(gameAnnouncement('スコープを発見。中距離用だ。')).toBe(true)
+  expect(gameAnnouncement('発見。中距離用だ？')).toBe(false)
+  expect(gameAnnouncement('中距離用だ')).toBe(false)
+})

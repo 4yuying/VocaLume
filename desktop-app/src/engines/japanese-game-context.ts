@@ -95,7 +95,7 @@ export function gameRecognitionHints(text: string, recent: string): GlossaryEntr
 
 // Short ammunition pings also occur with a clipped onset or a fused
 // consonant. Only suppress the formula in isolation or at a clear restart.
-const ammoPing = /(?:(?:ライト|ヘビー?|エネルギー|スナイパー|ショットガン)?アモを?|ヘビ[ヤャ]ンモン?を?)発見(?:した|しました)?/u
+const ammoPing = /(?:(?:ライト|ヘビー?|エネルギー|スナイパー|ショットガン)?アモを?|ヘビー?アモンを?|ヘビ[ヤャ]ンモン?を?)発見(?:した|しました)?/u
 
 const ringCountdown = /リング(?:は|が)近い(?:ぞ|よ|わ)?[。、,！!\s]*まだ[0-9０-９一二三四五六七八九十]+(?:分|秒)もある(?:ぞ|よ|わ)?/u
 const itemScope = /スコープを発見[、。！!\s]*(?:近|中|遠)距離(?:用)?/u
@@ -120,6 +120,8 @@ export function gameAnnouncement(text: string): boolean {
   if (line.match(ringCountdown)?.[0] === line || line.match(itemScope)?.[0] === line ||
       /^(?:ヴァルキリー飛行(?:体勢|態勢)オールグリーン|アーセナルが利用可能になりました|に移動しましょう)$/u.test(line)) return true
   if (line.match(ammoPing)?.[0] === line) return true
+  if (/^(?:スコープを?)?発見(?:近|中|遠)距離用だ$/u.test(line)) return true
+  if (/^(?:ハッ){2,}ハッ?追跡されているとも知らずに$/u.test(line)) return true
   // The first syllables of a voiced item ping can be clipped by
   // stream startup. Match the entire stock call, never a quotation.
   if (/^(?:(?:ケア)?パッケージ|ヤッケージ|ケアパケ)があるわ$/u.test(line) ||
@@ -161,7 +163,7 @@ export function playerDialogue(text: string): string {
   if (left && !/(?:ここ|こっち|行こう|待って|了解|オッケー|[！!?？])$/u.test(left)) return text
   if (right && !/^(?:これ|それ|あれ|また|次は|味方|敵が|待って|こっち|ここ|大丈夫|了解).+/u.test(right)) return text
   // Looking around can itself be an ordinary player suggestion.
-  if (match[0].startsWith('こっち') && !(left && right)) return text
+  if (match[0].startsWith('こっち') && !(left && right) && !/^(?:ここ){2,}$/u.test(left)) return text
   return left && right ? left + (/[！!?？]$/u.test(left) ? '' : '。') + right : left || right
 }
 
@@ -223,6 +225,16 @@ export function gameCaptionTerms(text: string, history: readonly { source: strin
   if (!/工事|路上|道路|駐車場|駐車料金|車庫|運転|工場|病院|採血|ワクチン|ウルトラ/u.test(context)) {
     if (/ピーク(?:し|する|して|した|すん)/u.test(text) && (team.test(context) || combat || /右前|左前|射線|敵が|味方が/u.test(text)) &&
         !/混雑|渋滞|山頂|登山|人口|需要|時間帯|ピーク時/u.test(context)) add('ピーク','探頭')
+    // A second acoustic pass can still return パイル. Only lock a
+    // tactical placement with nearby evidence of a squad or an ability.
+    if (team.test(context) && /(?<![ァ-ヶー])パイル(?:を|も|は)?中に?置いちゃ/u.test(text) &&
+        !/杭|生地|タオル|布|建設|工事|ファイル/u.test(context)) add('パイル', '攔截塔')
+    // The model sometimes joins バッテと医療 into a homophone. Require
+    // a matched pair of counted items and a transfer in combat context.
+    const supplies = text.match(/バッテ(?:トイレ|と医療)(?=を?[0-9０-９一二三四五]+個ずつ(?:あげ|上げ|開け|渡|取|持))/u)
+    if (supplies && team.test(context) && !/便所|お手洗い|トイレに|トイレ行/u.test(context)) {
+      add(supplies[0], '護盾電池和醫療箱')
+    }
     if (/パイロン/u.test(text) && /壊さ|割れ|中置|置いちゃ|炊い|破壊|防い|シールド|ワットソン/u.test(context)) add('パイロン','攔截塔')
     if (/ウルト(?!ラ)/u.test(text) && /溜ま|たま|使|吐|もら|出して|お願い|撃|上が|押|貯ま|切っ|置い/u.test(text)) add('ウルト','大招')
     if (/ウル促/u.test(text) && /個|本|巻|持って|拾|使|ある/u.test(text)) add('ウル促','絕招促進劑')

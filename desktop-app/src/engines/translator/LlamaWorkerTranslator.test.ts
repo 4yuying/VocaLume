@@ -447,3 +447,18 @@ it('uses a confirmed combat cue for team terminology without touching a change o
   await expect(engine.translate(team, 'ja', 'zh')).resolves.toBe('有些球隊只能這樣做。')
   await engine.dispose()
 })
+
+it('retries an abnormally short comma-terminated first clause just once', async () => {
+  const { pool } = fakePool()
+  const engine = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  const previousSegments = [{source:'前に出るよ。', translated:'要往前了。'}]
+  pool.sendRequest.mockResolvedValueOnce('右側，').mockResolvedValueOnce('右邊嗎？我先從左邊繞過去。')
+  await expect(engine.translate('右側ですか？俺は先に左から回り込みます。', 'ja', 'zh', {previousSegments}))
+    .resolves.toBe('右邊嗎？我先從左邊繞過去。')
+  expect(pool.sendRequest).toHaveBeenCalledTimes(2)
+  pool.sendRequest.mockResolvedValueOnce('往右走。')
+  await engine.translate('右側ですか？俺は先に右から回り込みます。', 'ja', 'zh', {previousSegments})
+  expect(pool.sendRequest).toHaveBeenCalledTimes(3)
+  await engine.dispose()
+})
