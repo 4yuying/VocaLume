@@ -82,6 +82,8 @@ export const UI_ZH_CN = {
   "Download OBS browser scene": "下载 OBS 浏览器场景",
   "In OBS, import and select the downloaded scene collection, then quit and reopen OBS.": "在 OBS 导入并切换到下载的场景集合，再完全退出并重新打开 OBS。",
   'In OBS, add a Browser source from the Sources panel and paste this URL.': '在 OBS 的「来源」面板中添加「浏览器」来源，再粘贴此网址。',
+  'Clear OBS captions after': 'OBS 字幕自动清除时间',
+  'Keep until the next caption': '保留到下一句',
   'Hide desktop subtitles while using OBS': '使用 OBS 时隐藏桌面字幕',
   "In OBS, unlock and select the caption source, then drag it or use its red resize handles in the preview.": "在 OBS 中解锁并选择字幕来源，然后在预览中拖动来源，或拖动红色控制点调整大小。",
   'Could not configure OBS caption output.': '无法设置 OBS 字幕输出。',

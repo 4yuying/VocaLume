@@ -118,13 +118,7 @@
   /** Terms from a glossary that appear in the text, longest first. */
   function matchingTerms(text, glossary) {
     if (!Array.isArray(glossary)) return [];
-    // Site entries follow global ones. Keep one translation per source before
-    // applying the prompt limit so an override never competes with its default.
-    const matches = new Map();
-    for (const term of glossary) {
-      if (term?.source && term.target && text.includes(term.source)) matches.set(term.source, term);
-    }
-    return [...matches.values()]
+    return glossary.filter(term => term?.source && text.includes(term.source))
       .sort((left, right) => right.source.length - left.source.length).slice(0, 12);
   }
 
@@ -162,8 +156,7 @@
       .map(region => {
         const box = quadBox(region.quad);
         const vertical = region.vertical === true || box.h > box.w * 1.5;
-        return {text: String(region.text).trim(), box, vertical, glyph: Math.max(4, vertical ? box.w : box.h),
-          confidence: region.recognitionConfidence ?? region.confidence ?? 1};
+        return {text: String(region.text).trim(), box, vertical, glyph: Math.max(4, vertical ? box.w : box.h)};
       });
     const parent = items.map((_, index) => index);
     const find = index => parent[index] === index ? index : (parent[index] = find(parent[index]));
@@ -173,17 +166,6 @@
       const gapY = Math.max(0, Math.max(a.box.y, b.box.y) - Math.min(a.box.y + a.box.h, b.box.y + b.box.h));
       const overlapX = Math.min(a.box.x + a.box.w, b.box.x + b.box.w) - Math.max(a.box.x, b.box.x);
       const overlapY = Math.min(a.box.y + a.box.h, b.box.y + b.box.h) - Math.max(a.box.y, b.box.y);
-      // Suppress a second recognition of the same line in the existing spatial
-      // pass. Repeated words on adjacent lines or in other bubbles must survive.
-      if (overlapX > 0 && overlapY > 0 && a.vertical === b.vertical && a.text === b.text) {
-        const intersection = overlapX * overlapY;
-        const union = a.box.w * a.box.h + b.box.w * b.box.h - intersection;
-        if (intersection >= 0.8 * union) {
-          const duplicate = a.confidence < b.confidence ? a : b;
-          duplicate.repeated = true;
-          return true;
-        }
-      }
       const sameSize = Math.abs(a.glyph - b.glyph) <= Math.max(a.glyph, b.glyph) * 0.5;
       if (a.vertical && b.vertical) {
         // Neighbouring columns of one bubble share most of their height; pieces of one column stack.
@@ -199,13 +181,10 @@
       return gapX <= reach && gapY <= reach;
     };
     for (let i = 0; i < items.length; i++) {
-      for (let j = i + 1; j < items.length && !items[i].repeated; j++) {
-        if (!items[j].repeated && near(items[i], items[j])) parent[find(i)] = find(j);
-      }
+      for (let j = i + 1; j < items.length; j++) if (near(items[i], items[j])) parent[find(i)] = find(j);
     }
     const groups = new Map();
     items.forEach((item, index) => {
-      if (item.repeated) return;
       const key = find(index);
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(item);

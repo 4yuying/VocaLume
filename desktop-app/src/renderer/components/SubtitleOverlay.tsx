@@ -312,13 +312,16 @@ function SubtitleOverlay(): React.JSX.Element {
     if (supportsCaptionModes) {
       // The opening draft is display-only and expires even if a source
       // never settles. History, corrections and editing use final cues.
-      if ((result.finalPreview || result.openingPreview) && result.isInterim && result.translatedText?.trim()) {
+      // A failed final can show its original in realtime mode without
+      // attaching the previous translation or changing completed history.
+      if (result.translationFailed ||
+          ((result.finalPreview || result.openingPreview) && result.isInterim && result.translatedText?.trim())) {
         setProvisional(result)
         setVisible(true)
         resetSilenceTimer()
         return
       }
-      if (result.translationFailed || (!result.isInterim && !result.captionRevision)) setProvisional(null)
+      if (!result.isInterim && !result.captionRevision) setProvisional(null)
       if (result.isInterim || !result.translatedText?.trim()) return
       if (result.captionRevision) {
         setCompletedCaptions(previous => previous.map(caption =>
@@ -593,6 +596,8 @@ function SubtitleOverlay(): React.JSX.Element {
       setIsEditing(false)
       setEditValue('')
     }) : undefined
+
+    window.api.subtitleReady()
 
     return () => {
       unsubResult?.()
@@ -892,7 +897,7 @@ function SubtitleOverlay(): React.JSX.Element {
         </div>
 
         {/* Translation: only updates on finalized results — assertive for screen readers */}
-        {preview && <div data-opening-preview={preview.openingPreview || undefined} aria-live="off" aria-busy="true" style={{
+        {preview && !preview.translationFailed && <div data-opening-preview={preview.openingPreview || undefined} aria-live="off" aria-busy="true" style={{
           color: effectiveTranslatedColor, fontSize: translatedFontSize, fontWeight: 600,
           lineHeight: 1.5, marginTop: '0.25rem', wordBreak: 'break-word', ...outlineStyle, ...spacingStyle
         }}>{preview.translatedText}…</div>}

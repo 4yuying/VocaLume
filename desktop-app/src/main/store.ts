@@ -66,6 +66,7 @@ export interface CorrectionEntry {
 
 export interface AppSettings {
   obsCaptionMode: ObsCaptionMode
+  obsCaptionTimeout: number
   obsCaptionTransport: 'file' | 'push'
   obsCaptionSource: string
   uiLanguageChoice?: UiLanguageChoice
@@ -193,6 +194,7 @@ export const store = new Store<AppSettings>({
   encryptionKey: 'live-translate-v1',
   defaults: {
     obsCaptionMode: 'off',
+    obsCaptionTimeout: 0,
     obsCaptionTransport: 'file',
     obsCaptionSource: '',
     speechToneMode: 'off',

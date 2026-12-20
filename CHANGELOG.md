@@ -8,7 +8,11 @@ This file records user-facing changes. Public previews use `beta-vX.Y.Z` tags. S
 - Give personal terms priority in Hy-MT3 prompts and filter repeated instructions from model output.
 - Match YouTube glossary entries across Latin case, character widths and half-width katakana. Channel entries take priority over global entries. Skip protected text such as URLs.
 - Show only the source in OBS or export a source SRT from a file transcript, including recognized lines that have no translation.
-- Prefer site-specific reader terms and merge duplicate OCR boxes without dropping text in different places.
+- Optionally clear OBS captions 3, 5 or 10 seconds after the last completed cue. By default they stay until the next cue or session stop.
+- Keep the first caption while the desktop overlay reopens after OBS-only mode.
+- Preserve the original on translation failure in the realtime overlay and in OBS original-only mode.
+- Normalize kana spellings of Japanese volume checks for PLaMo 3 without editing the displayed source.
+- Filter unprompted phrase loops in Japanese-to-Chinese PLaMo 3 captions. Retry once without prior examples when time and worker availability allow.
 - Clear cached browser translations when the desktop engine changes.
 
 ## 4.7.1 - 2026-12-20

@@ -312,6 +312,15 @@ export function plamoHistory(segments?: readonly Plamo3HistorySegment[], current
   return selected
 }
 
+/** Apply the same Japanese municipality rule when deciding whether a
+ * history-free retry would actually change the caption examples. */
+export function jaZhCaptionExamples(recent: Plamo3HistorySegment[], text: string): Plamo3HistorySegment[] {
+  const place = text.match(/^([\p{Script=Han}ヶケ]{2,7}[市区町村郡])(?=など|で|の|を|や|と|に|、|。|$)/u)?.[1]
+  const splitList = place &&
+    recent.some(({ source }) => /[\p{Script=Han}ヶケ]{2,7}[市区町村郡][、，,]$/u.test(source) && !source.includes(place))
+  return splitList ? [] : recent
+}
+
 /** Typed Chinese replies to a streamer should come out in polite Korean (해요체/합쇼체). The model
  * picks its own register and often wrote 했다 or 힘내라. Two example pairs ahead of the input fixed
  * that on 15 held-out sentences: 9 → 15 polite endings (scripts/benchmark-ko-reply-style.ts). */
@@ -378,14 +387,10 @@ export function buildPlamo3Parts(
     }
   }
   for (const { source, target } of plamoTraditionalCaptionTerms(text, from, to)) terms.set(source, target)
-  // A split list of municipalities can make the model repeat the previous
-  // place instead of translating the new one. Keep the original evidence
-  // for vocabulary selection but omit competing examples in this case.
+  // Keep all recent terms even if a new place starts a split list.
   const recent = plamoHistory(options.history, text)
-  const place = text.match(/^([\p{Script=Han}ヶケ]{2,7}[市区町村郡])(?=など|で|の|を|や|と|に|、|。|$)/u)?.[1]
-  const splitList = sourceLanguage === 'ja' && targetLanguage === 'zh-hant' && place &&
-    recent.some(({ source }) => /[\p{Script=Han}ヶケ]{2,7}[市区町村郡][、，,]$/u.test(source) && !source.includes(place))
-  const history = splitList ? [] : recent
+  const history = sourceLanguage === 'ja' && targetLanguage === 'zh-hant'
+    ? jaZhCaptionExamples(recent, text) : recent
   if (sourceLanguage === 'ja' && targetLanguage === 'zh-hant') {
     for (const { source, target } of gameCaptionTerms(text, recent)) terms.set(source, target)
   }

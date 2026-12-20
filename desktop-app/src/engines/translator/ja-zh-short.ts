@@ -39,6 +39,22 @@ const timeTopics: Readonly<Record<string, string>> = {
   '今年': '今年', '来年': '明年', '去年': '去年'
 }
 
+// Kana-only ASR output can make a volume check inherit the previous topic.
+// Change spelling only at a clause boundary and keep the inflection intact.
+export function normalizeAudioCheck(text: string): string {
+  if (/[「」『』“”"]/u.test(text)) return text
+  return text.replace(
+    /(^|[、，。！？!?\s]|マイクの|配信の|ぼくの|僕の|私の)(おと|こえ|おんりょう|音|声|音量)(が|は)(ちいさ|おおき|小さ|大き)(?=い|く|かっ|けれ|すぎ|過ぎ|そう|め)/gu,
+    (match, prefix, noun, particle, adjective) => {
+      // おんりょう can also mean 怨霊. Require an audio or adjustment cue.
+      if (noun === 'おんりょう' && !/マイク|配信|BGM|音声|上げ|下げ|あげて|さげて|調整/u.test(text)) return match
+      const subject = noun === 'おと' ? '音' : noun === 'こえ' ? '声' : noun === 'おんりょう' ? '音量' : noun
+      const size = adjective === 'ちいさ' ? '小さ' : adjective === 'おおき' ? '大き' : adjective
+      return prefix + subject + particle + size
+    }
+  )
+}
+
 /** Expand explicit written contractions without guessing their kanji or subject.
  * Hiragana とっといて stays ambiguous; 取る and 撮る remain different verbs. */
 export function expandJapaneseContractions(text: string): string {

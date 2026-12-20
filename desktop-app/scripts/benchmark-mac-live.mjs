@@ -31,15 +31,22 @@ if (!Array.isArray(textTimes) || textTimes.some(value => !Number.isFinite(value)
 }
 
 const runtime = join(homedir(), 'Library', 'Application Support', 'VocaLume', 'haas-ja')
-const plamo = process.env.JTL_BENCH_PLAMO === '1'
-const ggufName = plamo ? 'plamo-3-translate-0.8b-Q4_K_M.gguf' : 'HY-MT1.5-1.8B-Q4_K_M.gguf'
-const model = join(homedir(), 'Library', 'Application Support', 'live-translate', 'models', 'gguf', ggufName)
+// Use the same model selector and optional directory as benchmark-text-ui.
+const translationEngine = process.env.VL_TRANSLATOR || (process.env.JTL_BENCH_PLAMO === '1' ? 'offline-plamo3' : 'offline-hymt15')
+const models = new Map([
+  ['offline-plamo3', 'plamo-3-translate-0.8b-Q4_K_M.gguf'],
+  ['offline-hymt3', 'Hy-MT3-1.8B-Q4_K_M.gguf'],
+  ['offline-hymt15', 'HY-MT1.5-1.8B-Q4_K_M.gguf']
+])
+const ggufName = models.get(translationEngine)
+if (!ggufName) throw Error('Unsupported local benchmark translator.')
+const model = resolve(process.env.VL_GGUF_DIR || join(homedir(), 'Library', 'Application Support', 'live-translate', 'models', 'gguf'), ggufName)
 await Promise.all([access(join(runtime, 'speech')), access(join(runtime, 'haas-q8.gguf')), access(model), access(main)])
 const profile = await mkdtemp(join(tmpdir(), 'vocalume-mac-live-profile-'))
 await mkdir(join(profile, 'models', 'gguf'), { recursive: true })
 await symlink(model, join(profile, 'models', 'gguf', ggufName))
 const settings = {
-  uiLanguageChoice: 'en', isFirstRun: false, hasCompletedSetup: true, translationEngine: plamo ? 'offline-plamo3' : 'offline-hymt15',
+  uiLanguageChoice: 'en', isFirstRun: false, hasCompletedSetup: true, translationEngine,
   sttEngine: 'haas-ja-fast', sourceLanguage: 'ja', targetLanguage: 'zh', streamingIntervalMs: 800,
   audioSource: 'microphone', noiseSuppressionEnabled: process.env.JTL_BENCH_DENOISE === '1',
   slmKvCacheQuant: true, slmSpeculativeDecoding: false,
@@ -258,7 +265,9 @@ try {
   await subtitlePage.waitForLoadState('domcontentloaded')
   // Production forwards previews only to a visible window. Avoid covering
   // the user's screen while exercising the actual subscription and DOM.
-  if (plamo) await app.evaluate(({ BrowserWindow }) => {
+  const selected = await settingsPage.evaluate(async () => (await window.api.getSettings()).translationEngine)
+  if (selected !== translationEngine) throw Error('The requested translator was not selected.')
+  if (translationEngine !== 'offline-hymt15') await app.evaluate(({ BrowserWindow }) => {
     const overlay = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().endsWith('#/subtitle'))
     overlay.setOpacity(0)
     overlay.setIgnoreMouseEvents(true)

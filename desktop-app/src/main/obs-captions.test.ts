@@ -5,9 +5,9 @@ import { createHash } from 'node:crypto'
 import { expect, it, vi } from 'vitest'
 import { WebSocketServer } from 'ws'
 import { pushObsBrowserCaption } from './obs-browser-caption'
-import { clearObsCaption, configureObsCaptions, configureObsCaptionTransport, obsCaptionStatus, publishObsCaption, setObsCaptionRecordMode } from './obs-captions'
+import { clearObsCaption, configureObsCaptions, configureObsCaptionTransport, obsCaptionStatus, publishObsCaption, setObsCaptionRecordMode, setObsCaptionTimeout } from './obs-captions'
 
-const profile = vi.hoisted(() => ({ path: '', mode: 'bilingual', hideDesktopOverlay: true }))
+const profile = vi.hoisted(() => ({ path: '', mode: 'bilingual', hideDesktopOverlay: true, timeout: 0 }))
 vi.mock('electron', () => ({ app: { getPath: () => profile.path } }))
 vi.mock('./obs-browser-caption', () => ({ startObsBrowserCaption: async () => '', pushObsBrowserCaption: vi.fn() }))
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -18,18 +18,20 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 vi.mock('./store', () => ({
   store: {
     get: (key: string) => {
+      if (key === 'obsCaptionTimeout') return profile.timeout
       if (key === 'obsCaptionMode') return profile.mode
       if (key === 'obsHideDesktopOverlay') return profile.hideDesktopOverlay
       return undefined
     },
-    set: (key: string, value: string) => {
-      if (key === 'obsCaptionMode') profile.mode = value
+    set: (key: string, value: unknown) => {
+      if (key === 'obsCaptionMode' && typeof value === 'string') profile.mode = value
+      if (key === 'obsCaptionTimeout' && typeof value === 'number') profile.timeout = value
     }
   }
 }))
 
 it('restores the selected OBS output mode on application startup', () => {
-  expect(obsCaptionStatus()).toMatchObject({ mode: 'bilingual', hideDesktopOverlay: true })
+  expect(obsCaptionStatus()).toMatchObject({ mode: 'bilingual', hideDesktopOverlay: true, timeoutSeconds: 0 })
 })
 
 it('restores the original-only choice and rejects unknown modes', async () => {
@@ -54,6 +56,9 @@ it('keeps only completed original lines in browser and file output, including re
   const browser = vi.mocked(pushObsBrowserCaption)
   try {
     const { path } = await configureObsCaptions('bilingual')
+    browser.mockClear()
+    publishObsCaption({ sourceText: '失敗時の原文', translatedText: '' })
+    expect(browser).not.toHaveBeenCalled()
     publishObsCaption({ sourceText: '前回', translatedText: '上次' })
     await vi.waitFor(async () => expect(await readFile(path, 'utf8')).toBe('前回\n上次'))
     await configureObsCaptions('source')
@@ -169,6 +174,17 @@ it.skipIf(process.platform !== 'win32' && process.platform !== 'darwin')('pushes
     expect(captions.at(-1)).toBe('')
     publishObsCaption({ sourceText: ' ただいま ', translatedText: '我回來了' })
     await vi.waitFor(() => expect(captions.at(-1)).toBe('ただいま'))
+    vi.useFakeTimers()
+    try {
+      setObsCaptionTimeout(3)
+      publishObsCaption({ sourceText: '次の字幕', translatedText: '下一句' })
+      await vi.waitFor(() => expect(captions.at(-1)).toBe('次の字幕'))
+      vi.advanceTimersByTime(3000)
+      await vi.waitFor(() => expect(captions.at(-1)).toBe(''))
+    } finally {
+      setObsCaptionTimeout(0)
+      vi.useRealTimers()
+    }
     await configureObsCaptionTransport('file', '')
     expect(captions.at(-1)).toBe('')
     await configureObsCaptions('bilingual')
@@ -272,6 +288,91 @@ it('wraps only the latest queued caption before writing the file', async () => {
     expect(segment.mock.calls.filter(([text]) => text === latest)).toHaveLength(1)
   } finally {
     segment.mockRestore()
+    await configureObsCaptions('off')
+    await rm(profile.path, { recursive: true, force: true })
+  }
+})
+
+it('persists supported delays, rejecting invalid requests and falling back safely on startup', async () => {
+  try {
+    for (const seconds of [0, 3, 5, 10]) {
+      expect(setObsCaptionTimeout(seconds).timeoutSeconds).toBe(seconds)
+      expect(profile.timeout).toBe(seconds)
+    }
+    for (const invalid of [-1, 1, 3.5, '3', null, NaN, Infinity]) {
+      expect(() => setObsCaptionTimeout(invalid)).toThrow('Invalid OBS caption timeout')
+    }
+    vi.resetModules()
+    expect((await import('./obs-captions')).obsCaptionStatus().timeoutSeconds).toBe(10)
+    profile.timeout = -1
+    vi.resetModules()
+    expect((await import('./obs-captions')).obsCaptionStatus().timeoutSeconds).toBe(0)
+  } finally {
+    setObsCaptionTimeout(0)
+  }
+})
+
+it('clears the browser, file and history together without letting drafts or revisions extend a cue', async () => {
+  profile.path = await mkdtemp(join(tmpdir(), 'vocalume-obs-timeout-'))
+  const browser = vi.mocked(pushObsBrowserCaption)
+  try {
+    const { path } = await configureObsCaptions('source')
+    setObsCaptionRecordMode(true)
+    setObsCaptionTimeout(3)
+    vi.useFakeTimers()
+    publishObsCaption({ sourceText: '一', translatedText: '', timestamp: 1 })
+    vi.advanceTimersByTime(2500)
+    publishObsCaption({ sourceText: '二', translatedText: '', timestamp: 2 })
+    vi.advanceTimersByTime(2000)
+    publishObsCaption({ sourceText: '修訂', translatedText: '', timestamp: 2, captionRevision: 1 })
+    publishObsCaption({ sourceText: '草稿', translatedText: '', isInterim: true })
+    vi.advanceTimersByTime(999)
+    expect(browser).toHaveBeenLastCalledWith('一\n修訂')
+    vi.advanceTimersByTime(1)
+    expect(browser).toHaveBeenLastCalledWith('')
+    vi.useRealTimers()
+    await vi.waitFor(async () => expect(await readFile(path, 'utf8')).toBe(''))
+    browser.mockClear()
+    publishObsCaption({ sourceText: '遲到', translatedText: '', timestamp: 2, captionRevision: 2 })
+    expect(browser).not.toHaveBeenCalled()
+    publishObsCaption({ sourceText: '三', translatedText: '', timestamp: 3 })
+    expect(browser).toHaveBeenLastCalledWith('三')
+    await vi.waitFor(async () => expect(await readFile(path, 'utf8')).toBe('三'))
+  } finally {
+    vi.useRealTimers()
+    setObsCaptionTimeout(0)
+    setObsCaptionRecordMode(false)
+    await configureObsCaptions('off')
+    await rm(profile.path, { recursive: true, force: true })
+  }
+})
+
+it('keeps the original behavior by default and cancels pending expiry on mode or delay changes', async () => {
+  profile.path = await mkdtemp(join(tmpdir(), 'vocalume-obs-delay-'))
+  const browser = vi.mocked(pushObsBrowserCaption)
+  try {
+    await configureObsCaptions('translation')
+    vi.useFakeTimers()
+    const cue = { sourceText: 'こんばんは', translatedText: '晚安' }
+    publishObsCaption(cue)
+    vi.advanceTimersByTime(30_000)
+    expect(browser).toHaveBeenLastCalledWith('晚安')
+    setObsCaptionTimeout(5)
+    vi.advanceTimersByTime(1)
+    expect(browser).toHaveBeenLastCalledWith('')
+    publishObsCaption(cue)
+    vi.advanceTimersByTime(4000)
+    setObsCaptionTimeout(0)
+    vi.advanceTimersByTime(6000)
+    expect(browser).toHaveBeenLastCalledWith('晚安')
+    setObsCaptionTimeout(3)
+    await configureObsCaptions('source')
+    browser.mockClear()
+    vi.advanceTimersByTime(10_000)
+    expect(browser).not.toHaveBeenCalled()
+  } finally {
+    vi.useRealTimers()
+    setObsCaptionTimeout(0)
     await configureObsCaptions('off')
     await rm(profile.path, { recursive: true, force: true })
   }

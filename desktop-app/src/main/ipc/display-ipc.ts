@@ -4,6 +4,7 @@ import { store } from '../store'
 import {
   MIN_SUBTITLE_HEIGHT, MIN_SUBTITLE_WIDTH, getSavedSubtitleBounds, getSubtitleBounds, isRecordCaptionLayout, raiseSubtitleWindow, toScreenPixel
 } from '../window-manager'
+import { overlayReady, sendOverlayCaption } from '../subtitle-delivery'
 import { createLogger } from '../logger'
 import { isSubtitleHoverRegion, setSubtitleHoverRegion } from '../subtitle-hover'
 
@@ -311,8 +312,12 @@ export function registerDisplayIpc(ctx: AppContext): void {
     if (typeof enabled === 'boolean') setSubtitleInteractionMode(ctx, 'edit', enabled)
   })
 
+  ipcMain.on('subtitle-ready', event => overlayReady(ctx, event, isRecordCaptionLayout()))
+
   // Forward translation result to subtitle window (from renderer)
-  ipcMain.on('translation-result', (_event, data) => {
-    ctx.subtitleWindow?.webContents.send('translation-result', data)
+  ipcMain.on('translation-result', (event, data) => {
+    if (event.sender !== ctx.mainWindow?.webContents || typeof data?.sourceText !== 'string' ||
+        typeof data.translatedText !== 'string' || !Number.isFinite(data.timestamp)) return
+    sendOverlayCaption(ctx, 'translation-result', data)
   })
 }

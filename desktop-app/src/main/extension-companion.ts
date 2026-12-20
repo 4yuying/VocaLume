@@ -1,5 +1,6 @@
 import { performanceState, pressureEscalation, subscribePerformanceState } from './performance-state'
 import { prepareTextModel } from './prepare-text-model'
+import { discardPendingOverlay } from './subtitle-delivery'
 import { liveWork } from './live-work'
 import { isSpeechToneMode } from '../pipeline/SpeechTone'
 /** Private local adapter for the existing browser UI; uses the production pipeline. */
@@ -552,6 +553,7 @@ export async function startExtensionCompanion(
                   store.set('sttEngine', 'whisper-local')
                 }
                 ownsSession = true; ctx.extensionConnected = true
+                discardPendingOverlay(ctx)
                 if (subscription) ownerSubscription = subscription
                 if (!pipeline.active) {
                   const keys = { apiKey: store.get('googleApiKey'), deeplApiKey: store.get('deeplApiKey'),

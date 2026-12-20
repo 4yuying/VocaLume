@@ -57,7 +57,7 @@ import {
 } from './store-migrations'
 import { sanitizeErrorMessage, getErrorHint } from './error-utils'
 import { ensureDesktopWindows, registerDisplayHandlers } from './window-manager'
-import { clearOverlayCaptions, sendOverlayCaption } from './subtitle-delivery'
+import { clearOverlayCaptions, discardPendingOverlay, sendOverlayCaption } from './subtitle-delivery'
 import { registerAudioHandlers } from './audio-handlers'
 import { registerIpcHandlers } from './ipc-handlers'
 import { createLogger } from './logger'
@@ -311,7 +311,10 @@ async function initPipeline(): Promise<void> {
       void clearObsCaption()
       setMobileCaptioning(false)
       // Recovery briefly enters idle without ending the current session.
-      if (process.platform === 'darwin' && ctx.pipeline?.sessionStartTime === null) clearOverlayCaptions(ctx)
+      if (ctx.pipeline?.sessionStartTime === null) {
+        if (process.platform === 'darwin') clearOverlayCaptions(ctx)
+        else discardPendingOverlay(ctx)
+      }
     }
   })
 
@@ -359,9 +362,11 @@ async function initPipeline(): Promise<void> {
   })
 
   // Keep the recognized source visible when both final translation attempts fail.
-  // This goes to the local overlay only, without entering OBS or the transcript.
+  // Only original-only OBS accepts a final with no translation. Keep the
+  // source out of translated outputs, speech and the completed transcript.
   ctx.pipeline.on('translation-failed', (result: TranslationResult) => {
     liveRevisions.provisional(result)
+    if (ctx.pipelineInputOwner !== 'file') publishObsCaption({ ...result, translatedText: '' })
     sendOverlayPreview('interim-result', { ...result, translationFailed: true })
   })
 

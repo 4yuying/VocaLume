@@ -343,6 +343,8 @@ export const UI_DESKTOP_JA = {
   "Download OBS browser scene": "OBS ブラウザーシーンをダウンロード",
   "In OBS, import and select the downloaded scene collection, then quit and reopen OBS.": "OBS でダウンロードしたシーンコレクションをインポートして選択し、OBS を完全に終了してから再起動してください。",
   "In OBS, add a Browser source from the Sources panel and paste this URL.": "OBS の「ソース」で「ブラウザ」を追加し、この URL を貼り付けてください。",
+  "Clear OBS captions after": "OBS 字幕の自動消去時間",
+  "Keep until the next caption": "次の字幕まで表示",
   "Hide desktop subtitles while using OBS": "OBS 使用中はデスクトップ字幕を非表示にする",
   "OBS live captions": "OBS ライブ字幕",
   "Off": "オフ",

@@ -42,8 +42,7 @@ separately and checks its SHA-256. The desktop and extension packages omit these
 [Yisheng](https://github.com/kayson-39/yisheng-releases),
 [stream-translator-gpt-floatwindow-ui](https://github.com/SakurajimaMai-1202/stream-translator-gpt-floatwindow-ui),
 [stream-translator-gpt](https://github.com/ionic-bond/stream-translator-gpt),
-[TranslatorX](https://github.com/baoxin1100/TranslatorX),
-[WuPage](https://github.com/mr-wuliu/wupage),
+[OBS LocalVocal](https://github.com/royshil/obs-localvocal),
 [Nonoka Sub X](https://github.com/Ricori/nonoka-sub-x) and
 [NowSub](https://nowsub.magiconch.com/updates/) informed the design of 4.7.2.
 The changes use original code and include no assets from those projects.

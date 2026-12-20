@@ -257,6 +257,11 @@ test.describe('Window management', () => {
     const path = await settingsWindow.getByLabel('OBS caption file path').inputValue()
     expect(readFileSync(path, 'utf8')).toBe('')
 
+    const timeout = settingsWindow.getByRole('combobox', { name: 'Clear OBS captions after' })
+    await expect(timeout).toHaveValue('0')
+    await timeout.selectOption('5')
+    await expect.poll(() => settingsWindow.evaluate(async () => (await window.api.obsCaptionStatus()).timeoutSeconds)).toBe(5)
+    await expect(timeout).toHaveValue('5')
     const hide = settingsWindow.getByRole('checkbox', { name: 'Hide desktop subtitles while using OBS' })
     await hide.check()
     await expect.poll(hasOverlay).toBe(false)
@@ -265,12 +270,26 @@ test.describe('Window management', () => {
 
     await output.selectOption({ label: 'Original only' })
     await expect(output).toHaveValue('source')
+    await expect(timeout).toHaveValue('5')
     await expect.poll(() => settingsWindow.evaluate(async () => (await window.api.obsCaptionStatus()).mode)).toBe('source')
     await expect.poll(hasOverlay).toBe(false)
     expect(readFileSync(path, 'utf8')).toBe('')
 
+    // Deliver a real IPC cue before the new window has loaded its preload or React.
+    await app.evaluate(({ app, ipcMain, BrowserWindow }) => {
+      const sender = BrowserWindow.getAllWindows()[0].webContents
+      app.once('browser-window-created', (_event, window) => {
+        window.webContents.once('did-start-loading', () => {
+          ipcMain.emit('translation-result', { sender }, {
+            sourceText: '最初の字幕', translatedText: 'First caption after OBS', timestamp: 1000
+          })
+        })
+      })
+    })
     await output.selectOption('off')
-    await expect.poll(hasOverlay).toBe(true)
+    await expect.poll(hasOverlay, { timeout: 20_000 }).toBe(true)
+    const overlay = app.windows().find(window => window.url().endsWith('#/subtitle'))!
+    await expect(overlay.getByText('First caption after OBS', { exact: true })).toBeAttached({ timeout: 20_000 })
   })
 
   test('caption modes hold one or rotate four completed translations', async () => {
@@ -323,6 +342,19 @@ test.describe('Window management', () => {
     await expect.poll(overlayHeight).toBeLessThan(recordHeight)
     await expect(card.getByText(/^Translation [1-5]$/)).toHaveCount(1)
     await expect(card.getByText('Translation 5', { exact: true })).toBeAttached()
+
+    await app.evaluate(({ BrowserWindow }) => {
+      const overlay = BrowserWindow.getAllWindows().find(window => window.webContents.getURL().endsWith('#/subtitle'))!
+      overlay.webContents.send('interim-result', {
+        sourceText: '失敗時の原文', translatedText: '', timestamp: 6, translationFailed: true
+      })
+    })
+    await expect(card.getByText('失敗時の原文', { exact: true })).toBeAttached()
+    await expect(card.getByText('Translation 5', { exact: true })).toHaveCount(0)
+    await expect(card.locator('[aria-busy="true"]')).toHaveCount(0)
+    await send(7)
+    await expect(card.getByText('Translation 7', { exact: true })).toBeAttached()
+    await expect(card.getByText('失敗時の原文', { exact: true })).toHaveCount(0)
   })
 
   test('optionally hides floating captions near the pointer and restores the latest text', async () => {

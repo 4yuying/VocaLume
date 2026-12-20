@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { store } from './store'
 import { ObsCaptionPush } from './obs-caption-push'
+import { isObsCaptionTimeout } from '../obs-caption-timeout'
 import { SerialTaskQueue } from './serial-task-queue'
 import type { ObsCaptionMode } from '../preload/obs-captions'
 
@@ -16,6 +17,10 @@ type Transport = 'file' | 'push'
 type Caption = { sourceText: string; translatedText: string; timestamp?: number; captionRevision?: number; isInterim?: boolean }
 let recordMode = (process.platform === 'win32' || process.platform === 'darwin') && store.get('subtitleSettings')?.captionMode === 'record'
 let captions: Array<{ text: string; timestamp?: number }> = []
+const savedTimeout = store.get('obsCaptionTimeout')
+let timeoutSeconds = isObsCaptionTimeout(savedTimeout) ? savedTimeout : 0
+let lastFinalAt: number | undefined
+let expiry: ReturnType<typeof setTimeout> | undefined
 const savedMode = store.get('obsCaptionMode')
 let mode: ObsCaptionMode = isCaptionMode(savedMode) ? savedMode : 'off'
 const pushAvailable = process.platform === 'win32' || process.platform === 'darwin'
@@ -110,13 +115,38 @@ function write(text: string, queuedAt?: number): Promise<void> {
 }
 
 export function obsCaptionStatus() {
-  return { mode, transport, source, pushAvailable, path: outputPath(), error, browserUrl,
+  return { mode, transport, source, pushAvailable, path: outputPath(), error, browserUrl, timeoutSeconds,
     hideDesktopOverlay: Boolean(store.get('obsHideDesktopOverlay')) }
 }
 
-export function clearObsCaption(): Promise<void> {
+function resetDisplay(): void {
+  clearTimeout(expiry)
+  expiry = undefined
+  lastFinalAt = undefined
   captions = []
   pushObsBrowserCaption('')
+}
+
+// A correction or layout change is not new speech. Keep one deadline for
+// the browser, text file and WebSocket, based on the last completed cue.
+function scheduleExpiry(): void {
+  clearTimeout(expiry)
+  expiry = undefined
+  if (!timeoutSeconds || lastFinalAt === undefined) return
+  const remaining = timeoutSeconds * 1000 - (performance.now() - lastFinalAt)
+  expiry = setTimeout(() => { void clearObsCaption() }, Math.max(0, remaining))
+}
+
+export function setObsCaptionTimeout(value: unknown) {
+  if (!isObsCaptionTimeout(value)) throw new Error('Invalid OBS caption timeout')
+  store.set('obsCaptionTimeout', value)
+  timeoutSeconds = value
+  scheduleExpiry()
+  return obsCaptionStatus()
+}
+
+export function clearObsCaption(): Promise<void> {
+  resetDisplay()
   if (mode === 'off') return fileDrain ?? Promise.resolve()
   if (transport === 'push' && !pushedCaption && !pushDrain) return Promise.resolve()
   return write('')
@@ -136,8 +166,7 @@ export function configureObsCaptions(value: unknown) {
     changingTransport = true
     try {
       mode = value
-      captions = []
-      pushObsBrowserCaption('')
+      resetDisplay()
       await startBrowserSource()
       if (transport === 'file' && (wasEnabled || mode !== 'off')) await writeFileCaption('', undefined, true)
       if (transport === 'push' && wasEnabled && (pushedCaption || pushDrain)) await write('')
@@ -243,9 +272,12 @@ export function publishObsCaption(result: Caption): void {
   if (!text) return
   const next = { text, timestamp: result.timestamp }
   if (result.captionRevision) {
+    if (result.timestamp === undefined || !captions.some(caption => caption.timestamp === result.timestamp)) return
     captions = captions.map(caption => caption.timestamp === result.timestamp ? next : caption)
   } else {
     captions = [...captions.slice(-3), next]
+    lastFinalAt = performance.now()
+    scheduleExpiry()
   }
   writeCompletedCaptions()
 }

@@ -18,6 +18,10 @@ Complete **Quick Start** and wait for the model download. Reserve several GB for
 
 To switch back, stop capture, select **PLaMo 3 Translate 0.8B (Offline)** and save. PLaMo 3 remains the offline default. Spoken Cantonese captions still use Hy-MT3.
 
+### OBS caption output (4.7.2 or later)
+
+In **Subtitles & OBS → OBS live captions**, select **Original only**, **Translation only** or **Original and translation**. Under **Clear OBS captions after**, choose 3, 5 or 10 seconds to clear the last line during a pause. The default keeps it until the next caption or the end of capture. The browser source, text file and direct push use the same setting. Clearing the display leaves the transcript intact.
+
 ## Browser extension
 
 For Firefox 140+, see the [Firefox guide](firefox-extension-install.md). The following steps apply to Chromium browsers.

@@ -42,6 +42,7 @@ export interface ElectronAPI {
   onTranslationResult: (callback: (data: unknown) => void) => (() => void)
   onInterimResult: (callback: (data: unknown) => void) => (() => void)
   onSubtitleActivity: (callback: (at: number) => void) => (() => void)
+  subtitleReady: () => void
   onSubtitleClear: (callback: () => void) => (() => void)
   onDraftResult: (callback: (data: unknown) => void) => (() => void)
   onStatusUpdate: (callback: (message: string) => void) => (() => void)
@@ -261,12 +262,13 @@ export interface ElectronAPI {
   updateSetChannel: (channel: 'stable' | 'beta') => Promise<{ success?: boolean; error?: string }>
   updateGetStatus: () => Promise<{ state: string; version?: string; progress?: number; error?: string; currentVersion?: string; channel?: 'stable' | 'beta'; installMode?: 'automatic' | 'browser'; releaseUrl?: string; managedDisabled?: boolean }>
   obsCaptionStatus: () => Promise<{ mode: ObsCaptionMode; transport: 'file' | 'push';
-    source: string; pushAvailable: boolean; path: string; error: string; browserUrl: string; hideDesktopOverlay: boolean }>
+    source: string; pushAvailable: boolean; path: string; error: string; browserUrl: string; timeoutSeconds: number; hideDesktopOverlay: boolean }>
   mobileCompanionStatus: () => Promise<{ url: string; pairingCode: string; wifi: boolean; wifiUrls: string[] } | null>
   setMobileCompanion: (enabled: boolean, wifi: boolean) => ReturnType<ElectronAPI['mobileCompanionStatus']>
   openMobileCompanion: () => Promise<void>
   configureObsCaptions: (mode: ObsCaptionMode) => ReturnType<ElectronAPI['obsCaptionStatus']>
   configureObsCaptionTransport: (transport: 'file' | 'push', source: string) => ReturnType<ElectronAPI['obsCaptionStatus']>
+  setObsCaptionTimeout: (seconds: number) => ReturnType<ElectronAPI['obsCaptionStatus']>
   setObsOnly: (enabled: boolean) => ReturnType<ElectronAPI['obsCaptionStatus']>
   exportDiagnostics: () => Promise<{ success?: boolean; canceled?: boolean; path?: string; error?: string }>
   openSupportUrl: (url: string) => Promise<{ success?: boolean; error?: string }>

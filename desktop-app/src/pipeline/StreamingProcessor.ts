@@ -1,3 +1,4 @@
+import { CaptionLoopError } from '../engines/translator/caption-loop'
 import { openingPhrase, dialogueDraft, gameCaptionTerms, unreliableSpeakerCue } from '../engines/japanese-game-context'
 import { prepareLongTurn } from './CaptionBoundary'
 import { OverlappingSpeech } from './OverlappingSpeech'
@@ -102,7 +103,7 @@ export class StreamingProcessor {
     text: string; from: Language; to: Language; translator: TranslatorEngine; glossary: string
     /** Caption pairs the candidate was translated with, as the final would send them. */
     history: string
-    controller: AbortController; completion: Promise<string | null>
+    controller: AbortController; completion: Promise<string | CaptionLoopError | null>
     progress: { last?: string; publish?: (text: string) => void }
   }
   private readonly preparations = new Set<AbortController>()
@@ -1000,6 +1001,7 @@ export class StreamingProcessor {
           }
           const candidate = sameLanguage ? '' : reused || (prepared ? await prepared : '')
           if (!valid()) return null
+          if (candidate instanceof CaptionLoopError) throw candidate
           if (candidate && !reused && this.measureWork) this.workStats.usedPreparations++
           const ready = pretranslated ? await pretranslated : undefined
           if (ready && !ready.ok) throw ready.error
@@ -1104,7 +1106,16 @@ export class StreamingProcessor {
       if (preparationPaused()) return ''
       return this.deps.getCachedTranslation?.(text, from, to) ?? translator.translate(text, from, to,
         { previousSegments, glossary, signal: controller.signal, ...(isLocalCaptionTranslator(translator.id) && { onPartial }) })
-    }).then(value => value.trim() || null).catch(() => null).finally(() => {
+    }).then(value => value.trim() || null).catch(error => {
+      // A promoted preparation has the exact final text, history and glossary.
+      // Preserve an exhausted retry budget only for that match. A changed
+      // sentence still starts independently and ordinary misses still fall back.
+      if (error instanceof CaptionLoopError) {
+        progress.last = undefined
+        return error
+      }
+      return null
+    }).finally(() => {
       this.preparations.delete(controller)
     })
     this.preparation = {
@@ -1257,6 +1268,7 @@ export class StreamingProcessor {
         }
         const candidate = matches ? await preparation.completion : ''
         if (!this.isCurrentGeneration(gen, utterance, contextRevision)) return null
+        if (candidate instanceof CaptionLoopError) throw candidate
         if (candidate && this.measureWork) this.workStats.usedPreparations++
         translatedText = candidate || ((!sourceContext && this.deps.canReuseInterimTranslation?.() !== false && this.lastTranslatedSource === agreement.confirmedText && this.lastTranslatedConfirmed.trim())
           ? this.lastTranslatedConfirmed

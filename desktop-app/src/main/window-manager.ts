@@ -3,6 +3,7 @@ import { BrowserWindow, screen } from 'electron'
 import { join } from 'path'
 import { is } from '@electron-toolkit/utils'
 import { store } from './store'
+import { beginOverlayStartup } from './subtitle-delivery'
 import { obsCaptionStatus } from './obs-captions'
 import type { AppContext } from './app-context'
 
@@ -151,6 +152,7 @@ export function createSubtitleWindow(ctx: AppContext, show = true): void {
     }
   })
   ctx.subtitleWindow = window
+  beginOverlayStartup(window)
 
   window.setIgnoreMouseEvents(true, { forward: process.platform === 'darwin' })
   // Windows can lose the constructor's topmost style when click-through is set.

@@ -85,6 +85,7 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.on('subtitle-activity', handler)
     return () => ipcRenderer.off('subtitle-activity', handler)
   },
+  subtitleReady: () => ipcRenderer.send('subtitle-ready'),
   onSubtitleClear: (callback: () => void) => {
     const handler = (): void => callback()
     ipcRenderer.on('subtitle-clear', handler)
@@ -361,6 +362,7 @@ contextBridge.exposeInMainWorld('api', {
   configureObsCaptions: (mode: ObsCaptionMode) => ipcRenderer.invoke('configure-obs-captions', mode),
   configureObsCaptionTransport: (transport: 'file' | 'push', source: string) =>
     ipcRenderer.invoke('configure-obs-caption-transport', transport, source),
+  setObsCaptionTimeout: (seconds: number) => ipcRenderer.invoke('set-obs-caption-timeout', seconds),
   setObsOnly: (enabled: boolean) => ipcRenderer.invoke('set-obs-only', enabled),
   exportDiagnostics: () => ipcRenderer.invoke('export-diagnostics'),
   openSupportUrl: (url: string) => ipcRenderer.invoke('open-support-url', url),

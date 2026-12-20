@@ -296,6 +296,11 @@ export class WorkerPool {
     return this.currentModelPath
   }
 
+  /** Includes queued and active requests, excluding the caller's settled request. */
+  get hasPendingRequests(): boolean {
+    return this.queuedRequests > 0
+  }
+
   /** Current number of active references */
   get references(): number {
     return this.refCount

@@ -1,4 +1,4 @@
-import { configureObsCaptions, configureObsCaptionTransport, obsCaptionStatus, setObsCaptionRecordMode } from '../obs-captions'
+import { configureObsCaptions, configureObsCaptionTransport, obsCaptionStatus, setObsCaptionRecordMode, setObsCaptionTimeout } from '../obs-captions'
 import { app, ipcMain, dialog, shell } from 'electron'
 import { arch, platform, release, totalmem } from 'os'
 import { readdir, readFile, writeFile } from 'fs/promises'
@@ -67,6 +67,7 @@ export function registerSettingsIpc(ctx: AppContext): void {
     syncDesktopSubtitleWindow(ctx)
     return obsCaptionStatus()
   })
+  ipcMain.handle('set-obs-caption-timeout', (_event, seconds: unknown) => setObsCaptionTimeout(seconds))
   ipcMain.handle('set-obs-only', (_event, enabled: unknown) => {
     if (typeof enabled !== 'boolean') throw new Error('Invalid OBS overlay preference')
     store.set('obsHideDesktopOverlay', enabled)

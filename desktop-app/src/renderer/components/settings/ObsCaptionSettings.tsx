@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { obsCaptionTimeouts } from '../../../obs-caption-timeout'
 import { t } from '../../ui-language'
 
 type Status = Awaited<ReturnType<Window['api']['obsCaptionStatus']>>
@@ -71,6 +72,19 @@ export function ObsCaptionSettings() {
       </label>
       {status && status.mode !== 'off' && (
         <>
+          <label className="settings-field">
+            {t('Clear OBS captions after')}
+            <select disabled={busy} value={status.timeoutSeconds}
+              onChange={event => {
+                const seconds = Number(event.target.value)
+                void update(() => window.api.setObsCaptionTimeout(seconds))
+              }}>
+              <option value="0">{t('Keep until the next caption')}</option>
+              {obsCaptionTimeouts.map(seconds =>
+                <option key={seconds} value={seconds}>{t('{0} 秒', [seconds])}</option>
+              )}
+            </select>
+          </label>
           <label>
             <input type="checkbox" checked={status.hideDesktopOverlay} disabled={busy}
               onChange={event => {

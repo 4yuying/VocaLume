@@ -32,6 +32,7 @@ it('finishes an active request before switching models and restores each caller 
   worker.hold = true
   const first = pool.sendRequest({ type: 'translate' }, 'translate', a)
   await vi.waitFor(() => expect(worker.messages.filter(m => m.type === 'translate')).toHaveLength(1))
+  expect(pool.hasPendingRequests).toBe(true)
   const acquiring = pool.acquire(b)
   await Promise.resolve()
   expect(worker.model).toBe('a')
@@ -39,6 +40,7 @@ it('finishes an active request before switching models and restores each caller 
   worker.hold = false
   worker.emit('message', { type: 'result', id: message.id, text: 'a' })
   expect(await first).toBe('a')
+  expect(pool.hasPendingRequests).toBe(false)
   await acquiring
   expect(await pool.sendRequest({ type: 'translate' }, 'translate', a)).toBe('a')
   expect(await pool.sendRequest({ type: 'translate' }, 'translate', b)).toBe('b')

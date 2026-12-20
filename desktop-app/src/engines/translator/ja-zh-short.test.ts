@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { shortJaZhTranslation, expandJapaneseContractions } from './ja-zh-short'
+import { shortJaZhTranslation, expandJapaneseContractions, normalizeAudioCheck } from './ja-zh-short'
 
 it.each([
   ['それ取っといて。まだ使わないから。','それ取っておいて。まだ使わないから。'],
@@ -53,4 +53,23 @@ it.each([
   'ありがとうございます\nでも待って。', 'constructor', 'toString', '__proto__', ''
 ])('keeps names, ambiguous replies and longer/quoted input on the model path: %s', source => {
   expect(shortJaZhTranslation(source)).toBeUndefined()
+})
+
+it.each([
+  ['おとがちいさかったら教えてください。', '音が小さかったら教えてください。'],
+  ['ちょっと、おとがちいさくない？', 'ちょっと、音が小さくない？'],
+  ['マイクのおとがおおきすぎます。', 'マイクの音が大きすぎます。'],
+  ['ぼくのこえはちいさいですか？', 'ぼくの声は小さいですか？'],
+  ['おんりょうがちいさいので、もう少し上げます。', '音量が小さいので、もう少し上げます。'],
+  ['こえがちいさい、音がおおきい。', '声が小さい、音が大きい。']
+])('preserves the polarity and ending of an ASR volume check in %s', (source, expected) => {
+  expect(normalizeAudioCheck(source)).toBe(expected)
+})
+
+it.each([
+  'おとうとがちいさい頃', '妹がちいさく見えます。', 'おとさんがちいさいです。',
+  '「おとがちいさい」と書いて。', 'おんりょうがおおきかった。', 'おとがする。',
+  'おとがちいさな島に着いた。', 'おとがちいさ'
+])('leaves names, quotations, unrelated and unfinished phrases intact in %s', source => {
+  expect(normalizeAudioCheck(source)).toBe(source)
 })
