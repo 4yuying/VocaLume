@@ -41,3 +41,20 @@ it('keeps a dropped caption where it was dropped when getBounds still reports th
   drag(event, 'move', 364.7, 566.7)
   expect(window.setPosition).toHaveBeenLastCalledWith(0, 0)
 })
+
+it('saves the new dimensions when getBounds has not caught up with setBounds', () => {
+  const start = { x: 100, y: 100, width: 600, height: 200 }
+  const window = {
+    webContents: {}, getBounds: () => ({ ...start }),
+    setBounds: vi.fn(), setIgnoreMouseEvents: vi.fn(), setShape: vi.fn(),
+    on: vi.fn(), once: vi.fn(), isVisible: () => true
+  }
+  registerDisplayIpc({ subtitleWindow: window } as never)
+  const resize = handlers.get('subtitle-pointer-resize')!
+  const event = { sender: window.webContents }
+  resize(event, 'start', 'nw', 105, 105)
+  resize(event, 'end', 'nw', 140, 130)
+  const expected = { x: 135, y: 125, width: 565, height: 175 }
+  expect(window.setBounds).toHaveBeenLastCalledWith(expected)
+  expect(saved.subtitlePositions).toMatchObject({ '1': expected })
+})

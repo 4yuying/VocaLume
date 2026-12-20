@@ -75,6 +75,7 @@ export const UI_ZH_TW = {
   "In OBS, import and select the downloaded scene collection, then quit and reopen OBS.": "在 OBS 匯入並切換到下載的場景集合，再完全退出並重新開啟 OBS。",
   'In OBS, add a Browser source from the Sources panel and paste this URL.': '在 OBS 的「來源」面板新增「瀏覽器」來源，再貼上這個網址。',
   'Hide desktop subtitles while using OBS': '使用 OBS 時隱藏桌面字幕',
+  "In OBS, unlock and select the caption source, then drag it or use its red resize handles in the preview.": "在 OBS 解鎖並選取字幕來源，然後在預覽中拖曳來源，或拖曳紅色控制點調整大小。",
   'Could not configure OBS caption output.': '無法設定 OBS 字幕輸出。',
 
   'Copyright & use': '版權與使用',

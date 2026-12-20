@@ -79,10 +79,15 @@ export function SubtitleSettings({
 }: SubtitleSettingsProps): React.JSX.Element {
   const [isDragMode, setIsDragMode] = useState(false)
   useEffect(() => {
-    let active = true
-    const unsubscribe = window.api.onDragModeChanged?.(setIsDragMode)
-    void window.api.getSubtitleInteractionMode?.().then(mode => { if (active) setIsDragMode(mode === 'drag') })
-    return () => { active = false; unsubscribe?.() }
+    let useInitialMode = true
+    const unsubscribe = window.api.onDragModeChanged?.(enabled => {
+      useInitialMode = false
+      setIsDragMode(enabled)
+    })
+    void window.api.getSubtitleInteractionMode?.().then(mode => {
+      if (useInitialMode) setIsDragMode(mode === 'drag')
+    })
+    return () => { useInitialMode = false; unsubscribe?.() }
   }, [])
 
   const handleToggleDragMode = useCallback(() => {

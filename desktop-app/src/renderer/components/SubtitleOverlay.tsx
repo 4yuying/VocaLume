@@ -376,7 +376,7 @@ function SubtitleOverlay(): React.JSX.Element {
   }, [resetSilenceTimer, supportsCaptionModes])
 
   const startDrag = (event: React.PointerEvent<HTMLDivElement>): void => {
-    if (isEditMode || event.button !== 0 || !event.isPrimary || dragRef.current) return
+    if (isEditMode || event.button !== 0 || !event.isPrimary || dragRef.current || resizeRef.current) return
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
     dragRef.current = { id: event.pointerId, x: event.screenX, y: event.screenY }
@@ -431,8 +431,8 @@ function SubtitleOverlay(): React.JSX.Element {
     event.stopPropagation()
     resizeRef.current = null
     if (resize.frame !== undefined) cancelAnimationFrame(resize.frame)
-    const useEventPoint = event.type === 'pointerup'
-    window.api.subtitlePointerResize('end', resize.side, useEventPoint ? event.screenX : resize.x, useEventPoint ? event.screenY : resize.y)
+    // Like a move, resizing can shift the window under the captured pointer.
+    window.api.subtitlePointerResize('end', resize.side, resize.x, resize.y)
     resetSilenceTimer()
   }
 
@@ -447,7 +447,18 @@ function SubtitleOverlay(): React.JSX.Element {
       onPointerCancel={endResize}
       onLostPointerCapture={endResize}
       style={resizeHandleStyle(side)}
-    />
+    >
+      {isDragMode && side.length === 2 && (
+        <span style={{
+          position: 'absolute',
+          inset: 3,
+          border: '1px solid #dbeafe',
+          borderRadius: 2,
+          background: '#2563eb',
+          pointerEvents: 'none'
+        }} />
+      )}
+    </div>
   ))
 
   const dragHandlers = {
@@ -502,11 +513,14 @@ function SubtitleOverlay(): React.JSX.Element {
       }))
     })
 
+    let useInitialMode = true
     const unsubDrag = window.api.onDragModeChanged?.((enabled: boolean) => {
+      useInitialMode = false
       setIsDragMode(enabled)
     })
 
     const unsubEdit = window.api.onEditModeChanged?.((enabled: boolean) => {
+      useInitialMode = false
       setIsEditMode(enabled)
       if (!enabled) {
         setIsEditing(false)
@@ -516,13 +530,12 @@ function SubtitleOverlay(): React.JSX.Element {
     const unsubHover = windows
       ? window.api.onSubtitleHoverHidden?.(setHoverHidden)
       : window.api.onSubtitlePointerNear?.(setHoverHidden)
-    let active = true
     void window.api.getSubtitleInteractionMode?.().then(mode => {
-      if (active) { setIsDragMode(mode === 'drag'); setIsEditMode(mode === 'edit') }
+      if (useInitialMode) { setIsDragMode(mode === 'drag'); setIsEditMode(mode === 'edit') }
     })
 
     return () => {
-      active = false
+      useInitialMode = false
       unsubscribe?.()
       unsubDrag?.()
       unsubEdit?.()
@@ -775,6 +788,24 @@ function SubtitleOverlay(): React.JSX.Element {
           }}>
             {t("Drag to reposition")}
           </span>
+          <button
+            type="button"
+            onPointerDown={event => event.stopPropagation()}
+            onClick={() => void window.api.toggleSubtitleDragMode(false)}
+            style={{
+              position: 'absolute',
+              top: 16,
+              right: 16,
+              padding: '5px 10px',
+              border: '1px solid #93c5fd',
+              borderRadius: 6,
+              background: '#172554',
+              color: '#eff6ff',
+              cursor: 'pointer'
+            }}
+          >
+            {t("Done Repositioning")}
+          </button>
           {resizeHandles(ALL_RESIZE_SIDES)}
         </div>
       )}

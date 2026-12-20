@@ -11,7 +11,7 @@
         "is_local_file": false,
         "url": "http://127.0.0.1:17648/",
         "width": 1280,
-        "height": 480,
+        "height": 320,
         "shutdown": false,
         "restart_when_active": false
       },
@@ -72,12 +72,12 @@
             "id": 1,
             "group_item_backup": false,
             "pos": {
-              "x": 0.0,
-              "y": 0.0
+              "x": 320.0,
+              "y": 710.0
             },
             "pos_rel": {
-              "x": -1.7777777910232544,
-              "y": -1.0
+              "x": -1.1851851851851851,
+              "y": 0.3148148148148148
             },
             "scale": {
               "x": 1.0,

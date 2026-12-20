@@ -118,6 +118,7 @@ export const UI_DESKTOP_KO = {
   "Correct translation": "번역문 수정",
   "Correct uncertain recognition (experimental; uses extra processing)": "불확실한 인식 결과 보정(실험 기능, 추가 처리 필요)",
   "Correction setting saved. Restart captions to apply.": "보정 설정을 저장했습니다. 자막을 다시 시작하면 적용됩니다.",
+  "In OBS, unlock and select the caption source, then drag it or use its red resize handles in the preview.": "OBS에서 자막 소스의 잠금을 해제하고 선택한 뒤, 미리보기에서 끌어 옮기거나 빨간 핸들로 크기를 조절하세요.",
   "Could not configure OBS caption output.": "OBS 자막 출력을 설정할 수 없습니다.",
   "Could not export the transcript.": "기록을 내보낼 수 없습니다.",
   "Review uncertain file segments": "확실하지 않은 파일 구간 다시 확인",
