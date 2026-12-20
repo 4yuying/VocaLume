@@ -1,4 +1,4 @@
-import { gameCaptionTerms, gameModelInput, recoverScoreTerm } from '../japanese-game-context'
+import { gameCaptionTerms, gameModelInput, localizeSquad, recoverScoreTerm } from '../japanese-game-context'
 import { plamoTraditionalCaptionTerms } from '../../main/plamo-3-prompt'
 import { join } from 'path'
 import { TranslationRequestCache } from './translation-request-cache'
@@ -233,8 +233,13 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
         { type: 'translate', text: protectedText.text, from: rewriteCantonese ? 'yue' : from, to, context: requestContext },
         'translate', this.workerOptions, signal, context?.onPartial ? onPartial : undefined
       )
-      const accept = (output: string): string =>
-        validateTranslation(protectedText.restore(output), `${from}-${to}`, text, serialContext?.glossary)
+      const accept = (output: string): string => {
+        const restored = protectedText.restore(output)
+        const localized = this.id === 'plamo-3' && from === 'ja' && to === 'zh'
+          ? localizeSquad(text, restored, serialContext?.previousSegments ?? [], personalGlossary)
+          : restored
+        return validateTranslation(localized, `${from}-${to}`, text, serialContext?.glossary)
+      }
       const output = await request(serialContext)
       try {
         // A short repeated chant in the source is legitimate. An unprompted
@@ -267,7 +272,9 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
                 { type:'translate', text:marked.text, from, to, context:{ ...serialContext, previousSegments:[] } },
                 'translate', this.workerOptions, signal
               )
-              return validateTranslation(marked.restore(corrected), 'ja-zh', text, serialContext?.glossary)
+              const restored = marked.restore(corrected)
+                .replace(/(?<=\p{Script=Han}) +(?=擊殺分)|(?<=擊殺分) +(?=\p{Script=Han})/gu, '')
+              return validateTranslation(restored, 'ja-zh', text, serialContext?.glossary)
             }
           }
         }

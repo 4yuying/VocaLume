@@ -446,3 +446,19 @@ export function recoverScoreTerm(text: string, personal: readonly GlossaryEntry[
       personal.some(term => term.source && (text.includes(term.source) || term.source === 'キルポ'))) return
   return { source: match[1], target: '擊殺分' }
 }
+
+// チーム can mean a sports team. Only correct that reading after a
+// recent combat cue. A personal spelling or a switch to sports wins.
+export function localizeSquad(
+  text: string, translation: string, history: readonly { source: string; translated?: string }[],
+  personal: readonly GlossaryEntry[]
+): string {
+  if (!translation.includes('球隊') || !/(?<![ァ-ヶー])チーム(?![ァ-ヶー])/u.test(text) ||
+      personal.some(entry => entry.source && text.includes(entry.source))) return translation
+  const recent = history.slice(-2)
+  const context = [...recent.map(line => line.source), text].join(' ')
+  if (/野球|サッカー|バスケ|球団|球場|バレー|フットボール|ゴール|ホームラン|球隊/u.test(context)) return translation
+  if (!/キルポ|撃破|敵部隊|[0-9０-９]部隊|撃ち合い|リスポーン|エーペックス|ランクマ|APEX|VALORANT/iu.test(context) &&
+      !recent.some(line => line.translated?.includes('擊殺分') && scoreAlias.test(line.source))) return translation
+  return translation.replace(/球隊/gu, '隊伍')
+}

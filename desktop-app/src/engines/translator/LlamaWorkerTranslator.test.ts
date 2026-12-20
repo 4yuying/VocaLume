@@ -434,3 +434,16 @@ it('rechecks an unrelated question that copied the previous answer',async()=>{
   expect(pool.sendRequest.mock.calls[1][0]).toMatchObject({context:{previousSegments:[]}})
   await engine.dispose()
 })
+
+it('uses a confirmed combat cue for team terminology without touching a change of subject', async () => {
+  const { pool } = fakePool()
+  const engine = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  const previousSegments = [{ source: 'みんなキレボ取ってる', translated: '大家都拿了擊殺分' }]
+  const team = 'やるしかないチームもいるから'
+  pool.sendRequest.mockResolvedValue('有些球隊只能這樣做。')
+  await expect(engine.translate(team, 'ja', 'zh', { previousSegments })).resolves.toBe('有些隊伍只能這樣做。')
+  await expect(engine.translate('サッカーのチームもそうだ', 'ja', 'zh', { previousSegments })).resolves.toBe('有些球隊只能這樣做。')
+  await expect(engine.translate(team, 'ja', 'zh')).resolves.toBe('有些球隊只能這樣做。')
+  await engine.dispose()
+})

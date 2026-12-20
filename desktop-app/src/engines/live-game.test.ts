@@ -203,7 +203,7 @@ it('uses recent combat context for squad abbreviations and excludes unrelated se
   }
 })
 
-import { recoverScoreTerm, unreliableSpeakerCue } from './japanese-game-context'
+import { localizeSquad, recoverScoreTerm, unreliableSpeakerCue } from './japanese-game-context'
 
 it('checks score homophones against audio and limits the fallback to scoring contexts', () => {
   const call = '結構早いよな。やっぱキレボ取ってるなみんな。'
@@ -232,4 +232,11 @@ it('preserves players around announcements without learning character voices', (
     expect(gameAnnouncement(s)).toBe(false)
     expect(playerDialogue(s)).toBe(s)
   }
+})
+
+it('respects personal squad names and avoids matching a compound', () => {
+  const recent = [{ source: '敵部隊を撃破' }]
+  expect(localizeSquad('このチーム', '這支球隊', recent, [])).toBe('這支隊伍')
+  expect(localizeSquad('このチーム', '這支球隊', recent, [{ source: 'チーム', target: '球隊' }])).toBe('這支球隊')
+  expect(localizeSquad('スチーム', '球隊', recent, [])).toBe('球隊')
 })
