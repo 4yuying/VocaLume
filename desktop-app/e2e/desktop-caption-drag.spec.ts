@@ -15,7 +15,8 @@ test('the desktop caption window keeps its new position and size', async () => {
   })
   try {
     const overlayPage = () => app.windows().find(page => page.url().endsWith('#/subtitle'))
-    await expect.poll(() => Boolean(overlayPage())).toBe(true)
+    // Match the packaged OBS startup budget on cold Mac runners.
+    await expect.poll(() => Boolean(overlayPage()), { timeout: 30_000 }).toBe(true)
     const overlay = overlayPage()!
     const window = await app.browserWindow(overlay)
     await expect(overlay.locator('[data-caption-box]')).toBeAttached({ timeout: 15_000 })

@@ -1,0 +1,122 @@
+name: Stage unsigned release draft
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Successful Build public beta run ID from main
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: stage-unsigned-release
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check the source workflow and commit
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.build_run }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > run.json
+          jq -e --arg repo "$GITHUB_REPOSITORY" '
+            .path == ".github/workflows/beta.yml" and .event == "workflow_dispatch"
+            and .head_repository.full_name == $repo and .head_branch == "main"
+            and .conclusion == "success" and (.head_sha | test("^[a-f0-9]{40}$"))
+          ' run.json
+          sha=$(jq -r .head_sha run.json)
+          gh api "repos/$GITHUB_REPOSITORY/compare/$sha...$GITHUB_SHA" |
+            jq -e '(.status == "ahead" or .status == "identical") and
+              all(.files[]; .filename | startswith(".github/workflows/"))'
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.build.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify archives from this build and prepare checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.build_run }}
+          COMMIT: ${{ steps.build.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+          version=$(node -p "require('./extension/manifest.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          node scripts/check-release-version.mjs "$version"
+          test -s "docs/releases/$version.md"
+          mkdir packages
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" > artifacts.json
+          jq -e --arg sha "$COMMIT" '
+            .total_count == 7 and all(.artifacts[]; .workflow_run.head_sha == $sha and (.expired | not))
+            and ([.artifacts[].name] | sort) == (["browser-extension", "browser-extension-Firefox",
+              "browser-extension-Windows", "desktop-Linux", "desktop-Windows",
+              "desktop-macOS-Apple-Silicon", "desktop-macOS-Intel"] | sort)
+          ' artifacts.json
+          while read -r id digest; do
+            [[ "$id" =~ ^[0-9]+$ && "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$id.zip"
+            echo "${digest#sha256:}  $id.zip" | sha256sum -c -
+            unzip -n -j "$id.zip" -d packages
+          done < <(jq -r '.artifacts[] | [.id,.digest] | @tsv' artifacts.json)
+          for path in packages/*" "*; do
+            if [[ -f "$path" ]]; then mv -n "$path" "${path// /.}"; fi
+          done
+          cp desktop-app/src/renderer/components/settings/obs-browser-scene.json "packages/VocaLume-OBS-Browser-Scene-$version.json"
+          python3 - "$version" <<'PY'
+          import pathlib, plistlib, sys, zipfile
+          root = pathlib.Path('packages')
+          version = sys.argv[1]
+          for suffix, cpu in [('-arm64', 0x100000c), ('', 0x1000007)]:
+              with zipfile.ZipFile(root / f'VocaLume-{version}{suffix}-mac.zip') as archive:
+                  info = plistlib.loads(archive.read('VocaLume.app/Contents/Info.plist'))
+                  assert info['CFBundleShortVersionString'] == version
+                  with archive.open('VocaLume.app/Contents/MacOS/' + info['CFBundleExecutable']) as f:
+                      assert f.read(8) == bytes.fromhex('cffaedfe') + cpu.to_bytes(4, 'little')
+                  assert archive.testzip() is None
+              with (root / f'VocaLume-{version}{suffix}.dmg').open('rb') as f:
+                  f.seek(-512, 2)
+                  assert f.read(4) == b'koly'
+          with (root / f'VocaLume.Setup.{version}.exe').open('rb') as f:
+              assert f.read(2) == b'MZ'
+          with (root / f'VocaLume-{version}.AppImage').open('rb') as f:
+              data = f.read(20)
+              assert data[:4] == b'\x7fELF' and data[8:11] == b'AI\x02' and data[18:] == b'>\x00'
+          PY
+          node scripts/verify-release-assets.mjs packages "$version" "$COMMIT" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"
+          (cd packages && sha256sum -c SHA256SUMS.txt)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Create a new draft and compare GitHub asset digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ steps.build.outputs.sha }}
+        run: |
+          set -euo pipefail
+          cd packages
+          mapfile -t files < <(jq -r '.assets[]' release-manifest.json)
+          test "${#files[@]}" = 10
+          files+=(release-manifest.json SHA256SUMS.txt)
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --draft --target "$COMMIT" \
+            --title "VocaLume $VERSION" --notes-file "../docs/releases/$VERSION.md" "${files[@]}"
+          gh api "repos/$GITHUB_REPOSITORY/releases" |
+            jq -e --arg v "$VERSION" 'first(.[] | select(.tag_name == $v and .draft))' > ../draft.json
+          jq -e --arg sha "$COMMIT" '.draft and .target_commitish == $sha and (.assets | length) == 12' ../draft.json
+          jq -r '.assets[] | [.digest,.name] | @tsv' ../draft.json | sort > ../uploaded
+          sha256sum "${files[@]}" | awk '{print "sha256:"$1"\t"$2}' | sort > ../local
+          diff -u ../local ../uploaded
