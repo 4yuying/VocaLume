@@ -86,7 +86,7 @@ it('waits for the current subtitle main frame and sends its first final exactly 
 it('keeps four final cues in order with corrections and only the most recent preview', () => {
   const { send, ctx, event } = startingOverlay()
   for (let timestamp = 1; timestamp <= 6; timestamp++) {
-    sendOverlayCaption(ctx, 'translation-result', { ...caption, timestamp })
+    sendOverlayCaption(ctx, 'translation-result', { ...caption, sourceText: '字幕 ' + timestamp, timestamp })
   }
   sendOverlayCaption(ctx, 'translation-result', { ...caption, timestamp: 4, captionRevision: 1, translatedText: '修訂' })
   sendOverlayCaption(ctx, 'translation-result', { ...caption, timestamp: 1, captionRevision: 1 })
@@ -117,6 +117,22 @@ it('does not replay expired, stopped, cleared or browser-owned speech after star
       overlayReady(ctx, event, true)
       expect(send.mock.calls).toEqual(reason === 'cleared' ? [['subtitle-clear']] : [])
     }
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it.skipIf(process.platform !== 'linux')('coalesces repeated Linux finals into activity after the overlay opens', () => {
+  vi.useFakeTimers()
+  try {
+    const { send, ctx, event } = startingOverlay()
+    sendOverlayCaption(ctx, 'translation-result', caption)
+    overlayReady(ctx, event, false)
+    vi.advanceTimersByTime(50)
+    const at = Date.now()
+    sendOverlayCaption(ctx, 'translation-result', { ...caption, timestamp: 2 })
+    vi.advanceTimersByTime(100)
+    expect(send.mock.calls).toEqual([['translation-result', caption], ['subtitle-activity', at]])
   } finally {
     vi.useRealTimers()
   }
