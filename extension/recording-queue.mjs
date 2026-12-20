@@ -100,7 +100,8 @@ export class RecordingQueue {
  beginSession(session){
   if(!this.history)return;
   this.visibleSession=session;
-  for(const [key,entry] of this.byKey)if(!needsTranslation(entry.state)&&entry.session!==session)this.byKey.delete(key);
+  // An insert still in flight must be available to pump() after it commits.
+  for(const [key,entry] of this.byKey)if(entry.state!=='saving'&&!needsTranslation(entry.state)&&entry.session!==session)this.byKey.delete(key);
   for(const key of this.views.keys())if(key!==session)this.views.delete(key);
  }
  updateView(entry){

@@ -35,5 +35,5 @@ export function registerIpcHandlers(ctx: AppContext): void {
   registerTextTranslationIpc(ctx)
   registerMobileCompanionIpc(ctx)
   registerVoiceReplyIpc(ctx)
-  registerLiveStreamIpc()
+  registerLiveStreamIpc(ctx)
 }

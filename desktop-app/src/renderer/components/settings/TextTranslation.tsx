@@ -1,21 +1,53 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { t } from '../../ui-language'
 import { ALL_LANGUAGES, LANGUAGE_LABELS, type Language } from './shared'
 
 const MAX_MESSAGE_LENGTH = 3000
 
-export function TextTranslation(): React.JSX.Element {
+export function TextTranslation({ active = true }: { active?: boolean }): React.JSX.Element {
   const [source, setSource] = useState<Language>('ja')
   const [target, setTarget] = useState<Language>('zh')
   const [message, setMessage] = useState('')
   const [translation, setTranslation] = useState<string | null>(null)
+  const [modelState, setModelState] = useState<'loading' | 'ready' | ''>('')
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
+  const [preview, setPreview] = useState('')
+  const pending = useRef<number | undefined>(undefined)
   const revision = useRef(0)
   const input = useRef<HTMLTextAreaElement>(null)
   const output = useRef<HTMLTextAreaElement>(null)
 
+  const cancel = (): void => {
+    if (pending.current === undefined) return
+    void window.api.cancelText(pending.current).catch(() => {})
+    pending.current = undefined
+    revision.current++
+    setPreview('')
+  }
+  useEffect(() => {
+    setModelState('')
+    if (!active) {
+      cancel()
+      return
+    }
+    let closed = false
+    let timer = setTimeout(() => setModelState('loading'), 120)
+    void window.api.prepareText().catch(() => false).then(ready => {
+      if (closed) return
+      clearTimeout(timer)
+      setModelState(ready ? 'ready' : '')
+      // Readiness is a point-in-time acknowledgement, not a permanent lease.
+      if (ready) timer = setTimeout(() => setModelState(''), 5000)
+    })
+    return () => {
+      closed = true
+      clearTimeout(timer)
+    }
+  }, [active])
+  useEffect(() => () => cancel(), [])
   const clearResult = (): void => {
+    cancel()
     revision.current++
     setTranslation(null)
     setStatus('')
@@ -48,15 +80,20 @@ export function TextTranslation(): React.JSX.Element {
     event.preventDefault()
     if (busy || !message.trim() || message.length > MAX_MESSAGE_LENGTH || source === target) return
     const current = ++revision.current
+    pending.current = current
     setBusy(true)
     setStatus('')
     setTranslation(null)
     try {
-      const result = await window.api.translateText(message, source, target)
+      const result = await window.api.translateText(message, source, target, current, value => {
+        if (pending.current === current) setPreview(value)
+      })
       if (revision.current === current) setTranslation(result)
     } catch {
       if (revision.current === current) setStatus('Could not translate. Please try again.')
     } finally {
+      pending.current = undefined
+      setPreview('')
       setBusy(false)
     }
   }
@@ -77,7 +114,11 @@ export function TextTranslation(): React.JSX.Element {
 
   const options = ALL_LANGUAGES.map(language => <option key={language} value={language}>{t(LANGUAGE_LABELS[language])}</option>)
   return <>
-    <h2>{t('Text translation')}</h2>
+    <h2>{t('Text translation')}
+      <small aria-live="polite" data-model-state={modelState} style={{ fontSize: '0.7em', fontWeight: 400 }}>
+        {modelState && ` · PLaMo 3 · ${t(modelState === 'loading' ? 'Loading models...' : 'Engine ready')}`}
+      </small>
+    </h2>
     <form className="text-translation" onSubmit={translate}>
       <div className="text-translation-languages">
         <label className="settings-field">
@@ -105,9 +146,10 @@ export function TextTranslation(): React.JSX.Element {
       <div className="text-translation-message">
         <label htmlFor="text-translation-result">{t('Translated message')}</label>
         <button type="button" disabled={!translation?.trim()} onClick={copy}>{t('Copy translation')}</button>
-        <textarea id="text-translation-result" className="settings-input" ref={output} value={translation ?? ''}
+        <textarea id="text-translation-result" className="settings-input" ref={output} value={translation ?? preview} aria-busy={busy}
           readOnly={translation === null} onChange={event => { revision.current++; setTranslation(event.target.value); setStatus('') }} />
       </div>
+      {busy && <button type="button" onClick={cancel}>{t('Cancel')}</button>}
       <div role="status">
         {message.length > MAX_MESSAGE_LENGTH ? t('Messages must be 3000 characters or fewer.')
           : source === target ? t('Choose two different languages.') : status && t(status)}

@@ -335,7 +335,30 @@ function currentNativeVideoKey(){
  const url=window.location;
  return url ? url.pathname+(url.search.match(/(?:^|[?&])v=([^&]+)/)?.[1]||'') : '';
 }
+// Watch only the CC subtree during capture. Keep the slow poll for replacing
+// players, pause detection and lease renewal when the caption stays unchanged.
+let nativeObserver, nativeContainer, nativeReadTimer;
+function detachNativeObserver(){
+ nativeObserver?.disconnect();nativeObserver=undefined;nativeContainer=undefined;
+ clearTimeout(nativeReadTimer);nativeReadTimer=undefined;
+}
+function observeNativeContainer(){
+ const container=document.querySelector('#movie_player .ytp-caption-window-container');
+ if(nativeContainer===container)return;
+ detachNativeObserver();
+ nativeContainer=container;
+ if(!container)return;
+ nativeObserver=new MutationObserver(()=>{
+  if(nativeReadTimer!==undefined||nativeContainer!==container)return;
+  nativeReadTimer=setTimeout(()=>{
+   nativeReadTimer=undefined;
+   if(nativeContainer===container&&container.isConnected)readNativeCaption();
+  },50);
+ });
+ nativeObserver.observe(container,{subtree:true,childList:true,characterData:true});
+}
 function resetCaptionTimeline(){
+ detachNativeObserver();
  pollEpoch++;
  blockedNativeCaption=lastNativeCaption||blockedNativeCaption;
  lastNativeCaption='';nativeNotifiedAt=0;
@@ -364,6 +387,7 @@ function readNativeCaption(){
  }
  nativePlayerVideo=video;nativeVideoKey=videoKey;
  if(activeCaptionInput==='audio'||video?.seeking){document.querySelector('#movie_player')?.classList.remove('jtl-native-active');return;}
+ observeNativeContainer();
  const text=video&&!video.paused ? [...document.querySelectorAll('#movie_player .ytp-caption-window-container .ytp-caption-segment')].map(el=>el.textContent).join(' ').replace(/\s+/g,' ').trim() : '';
  if(text&&text===blockedNativeCaption)return;
  blockedNativeCaption='';
@@ -397,14 +421,14 @@ function setCaptionRunning(running,readImmediately=true){
   pollTimer=setInterval(pollSubtitles,700);
   syncNativeCaptionPolling(readImmediately);
  }else{
-  clearInterval(pollTimer);clearInterval(nativeTimer);nativeTimer=undefined;
+  clearInterval(pollTimer);clearInterval(nativeTimer);nativeTimer=undefined;detachNativeObserver();
   lastNativeCaption='';nativeNotifiedAt=0;nativePlayerVideo=null;nativeVideoKey='';blockedNativeCaption='';nativeResetPending=false;nativeChannelAttempted=false;
   document.querySelector('#movie_player')?.classList.remove('jtl-native-active');
  }
 }
 function syncNativeCaptionPolling(readImmediately){
  if(!nativeCaptionsAllowed||activeCaptionInput==='audio'){
-  clearInterval(nativeTimer);nativeTimer=undefined;
+  clearInterval(nativeTimer);nativeTimer=undefined;detachNativeObserver();
   updateNativeVisibility();
   return;
  }

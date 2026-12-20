@@ -86,6 +86,19 @@ function captureEvidence(value: unknown, chunk: Float32Array, checkpointOnly = f
   if (evidence?.speechEndSample !== undefined && evidence.speechSeconds * SAMPLE_RATE > evidence.speechEndSample + 1e-6) {
     return undefined
   }
+  if (evidence?.guided && window.liveDialogue === true) {
+    evidence.liveDialogue = true
+    if (window.opening === true) evidence.opening = true
+  }
+  if (evidence?.guided && window.recoveryOnly === true && chunk.length <= SAMPLE_RATE * 4) evidence.recoveryOnly = true
+  if (evidence?.guided && window.speakerRegion !== undefined) {
+    const bounds = window.speakerRegion
+    if (bounds === null) evidence.speakerRegion = null
+    else if (Array.isArray(bounds) && bounds.length === 2 && bounds.every(Number.isSafeInteger) &&
+        bounds[0] >= 0 && bounds[0] < bounds[1] && bounds[1] <= chunk.length) {
+      evidence.speakerRegion = [bounds[0], bounds[1]]
+    }
+  }
   return checkpointOnly && evidence?.captureStartSample !== undefined && evidence.captureEndSample !== undefined
     ? { ...evidence, checkpointOnly: true, ...(window.preparationOnly === true && { preparationOnly: true as const }) } : evidence
 }
@@ -169,13 +182,25 @@ export function registerAudioHandlers(ctx: AppContext): void {
     // Drop if another streaming call is in-flight — the next interval
     // will resend accumulated audio via the rolling buffer (#363)
     const finals = finalsFor(pipeline)
-    if (processingStreaming || finals.queue.pending || finals.cloudCompletions.size >= 2 || performanceState().previewsPaused) return null
+    const recovery = (evidenceData as SpeechEvidence | null)?.recoveryOnly === true
+    if ((!recovery && (processingStreaming || finals.queue.pending)) || finals.cloudCompletions.size >= 2 || performanceState().previewsPaused) return null
 
     const chunk = toFloat32Array(audioData)
     if (!chunk) return null
     const evidence = captureEvidence(evidenceData, chunk, checkpointOnly)
     if (!isAudible(chunk, evidence?.guided && evidence)) return null
 
+    if (recovery) {
+      if (!evidence?.recoveryOnly) return null
+      const epoch = pipeline.sessionStartTime
+      // A rejected short turn will not be sent again in a rolling preview.
+      // Admit it behind finals without holding the foreground preview lock.
+      await work.run('preview', async () => {
+        if (ctx.pipeline === pipeline && pipeline.running && pipeline.sessionStartTime === epoch &&
+            !ctx.extensionConnected && !work.mediaSession) await pipeline.processStreaming(chunk, SAMPLE_RATE, evidence)
+      })
+      return null
+    }
     processingStreaming = true
     const t0 = performance.now()
     try {

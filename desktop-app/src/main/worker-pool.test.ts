@@ -324,3 +324,18 @@ it('sends no cancellation and schedules no forced kill for a request already fai
     expect(kill).toHaveBeenCalledTimes(1)
   } finally { vi.useRealTimers() }
 })
+
+it('shares one speculative load, never swaps an active model and releases the warm lease', async () => {
+  const pool = new WorkerPool()
+  const a = { modelPath: 'a' }
+  await pool.warmIfIdle(a, () => false)
+  expect(mocks.fork).not.toHaveBeenCalled()
+  await Promise.all([pool.warmIfIdle(a, () => true, 90), pool.acquire(a)])
+  await pool.warmIfIdle({ modelPath: 'b' }, () => true)
+  expect(worker.model).toBe('a')
+  expect(worker.messages.filter(m => m.type === 'init')).toHaveLength(1)
+  await vi.waitFor(() => expect(pool.references).toBe(1))
+  expect(await pool.sendRequest({ type: 'translate' }, 'translate', a)).toBe('a')
+  await pool.release()
+  expect(pool.references).toBe(0)
+})

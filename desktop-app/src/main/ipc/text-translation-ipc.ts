@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { prepareTextModel } from '../prepare-text-model'
 import { ALL_LANGUAGES, type Language } from '../../engines/types'
 import { PLaMo3Translator } from '../../engines/translator/PLaMo3Translator'
 import { mergeGlossaries } from '../../engines/translator/glossary-manager'
@@ -42,7 +43,7 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
     await translator?.dispose()
   }
 
-  return async (input: unknown, from: unknown, to: unknown, requestSignal?: AbortSignal): Promise<string> => {
+  return async (input: unknown, from: unknown, to: unknown, requestSignal?: AbortSignal, onPreview?: (text: string) => void): Promise<string> => {
     requestSignal?.throwIfAborted()
     if (typeof input !== 'string' || !input.trim() || input.length > MAX_INPUT_LENGTH) throw new Error('Invalid text length')
     if (!isLanguage(from) || !isLanguage(to) || from === to) throw new Error('Invalid translation languages')
@@ -59,7 +60,12 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
 
     translating = true
     clearTimeout(idleTimer)
-    let succeeded = false
+    // Only the text tab opts into provisional output. Replies and phones
+    // resolve through the same final-only promise as before.
+    let prefix = ''
+    const preview = (text: string): void => {
+      if (!requestSignal?.aborted && text.trim()) onPreview?.(prefix + text)
+    }
     let remainingRetries = MAX_LIVE_PREEMPTION_RETRIES
     try {
       const work = liveWork(ctx)
@@ -80,7 +86,8 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
           }
           signal.throwIfAborted()
           if (direction !== 'zh-ja') {
-            return translator.translate(chunk, from, to, { previousSegments: [], glossary: customTerms, signal })
+            return translator.translate(chunk, from, to, { previousSegments: [], glossary: customTerms, signal,
+              ...(onPreview && { onPartial: (value: string) => { if (!signal.aborted) preview(value) } }) })
           }
           const glossary = mergeGlossaries(selectDraftTerminology(chunk), customTerms)
           const result = await translateWrittenDraft(chunk, (text, draftSignal) =>
@@ -106,23 +113,25 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
           await ownedTranslator.downloadModel()
         }
       }
-      if (source.length <= MAX_CHUNK_LENGTH) {
-        const result = await translateChunk(source)
-        succeeded = true
-        return result
+      // Shorter units release the live slot sooner and reduce wasted work
+      // when an incoming caption interrupts a long document.
+      const limit = ctx.pipeline?.active ? 96 : MAX_CHUNK_LENGTH
+      const joiner = to === 'ja' || to === 'zh' ? '' : ' '
+      const lines = source.split(/\r\n|\r|\n/)
+      for (const [index, line] of lines.entries()) {
+        if (index) prefix += '\n'
+        const chunks = splitTranslationText(line, limit)
+        for (const [part, chunk] of chunks.entries()) {
+          if (part) prefix += joiner
+          const value = await translateChunk(chunk)
+          if (index + 1 < lines.length || part + 1 < chunks.length) preview(value)
+          prefix += value
+        }
       }
-
-      const lines = []
-      for (const line of source.split(/\r\n|\r|\n/)) {
-        const chunks = []
-        for (const chunk of splitTranslationText(line, MAX_CHUNK_LENGTH)) chunks.push(await translateChunk(chunk))
-        lines.push(chunks.join(to === 'ja' || to === 'zh' ? '' : ' '))
-      }
-      succeeded = true
-      return lines.join('\n')
+      return prefix
     } finally {
       try {
-        if (succeeded && keepLoadedMs > 0 && ownedTranslator) {
+        if (ownedTranslatorReady && keepLoadedMs > 0 && ownedTranslator) {
           idleTimer = setTimeout(() => { if (!translating) void releaseOwned().catch(() => undefined) }, keepLoadedMs)
           idleTimer.unref?.()
         } else {
@@ -138,5 +147,31 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
 export function registerTextTranslationIpc(ctx: AppContext): void {
   // Messages arrive in bursts; reloading PLaMo 3 for each one took seconds.
   const translate = createTextTranslator(ctx, undefined, { keepLoadedMs: 3 * 60_000 })
-  ipcMain.handle('translate-text', (_event, input: unknown, from: unknown, to: unknown) => translate(input, from, to))
+  let active: { sender: Electron.WebContents; id: number; controller: AbortController } | undefined
+  ipcMain.handle('translate-text', async (event, input: unknown, from: unknown, to: unknown, id?: number) => {
+    if (id === undefined) return translate(input, from, to)
+    if (!Number.isSafeInteger(id) || active) throw new Error('Invalid or busy text request')
+    const sender = event.sender
+    const controller = new AbortController()
+    const cancel = (): void => controller.abort()
+    active = { sender, id, controller }
+    sender.once('destroyed', cancel)
+    sender.once('did-start-navigation', cancel)
+    try {
+      return await translate(input, from, to, controller.signal, value => {
+        if (!controller.signal.aborted && !sender.isDestroyed()) sender.send('text-preview', id, value)
+      })
+    } finally {
+      sender.off('destroyed', cancel)
+      sender.off('did-start-navigation', cancel)
+      active = undefined
+    }
+  })
+  ipcMain.handle('prepare-text', () => {
+    if (process.env.VOCALUME_CAPTION_TIMING === '1') console.info('Model phase panel request')
+    return prepareTextModel(ctx, () => !active)
+  })
+  ipcMain.handle('cancel-text', (event, id: number) => {
+    if (active && active.sender === event.sender && active.id === id) active.controller.abort()
+  })
 }

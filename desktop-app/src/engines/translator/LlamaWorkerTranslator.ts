@@ -1,3 +1,4 @@
+import { gameCaptionTerms, gameModelInput } from '../japanese-game-context'
 import { plamoTraditionalCaptionTerms } from '../../main/plamo-3-prompt'
 import { join } from 'path'
 import { TranslationRequestCache } from './translation-request-cache'
@@ -36,6 +37,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
   private readonly translationRequests = new TranslationRequestCache()
   protected initialized = false
   private initPromise: Promise<void> | null = null
+  protected captureLoad?: Promise<void>
   protected onProgress?: (message: string) => void
   protected variant: string
   protected kvCacheQuant: boolean
@@ -185,6 +187,11 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
       if (short !== undefined) return short
       text = expandJapaneseContractions(normalizeGreetingSource(text))
     }
+    if (!this.initialized && this.captureLoad) {
+      await this.captureLoad
+      context?.signal?.throwIfAborted()
+      this.interruption.signal.throwIfAborted()
+    }
     if (!this.initialized) {
       throw new Error(`[${this.id}-worker] Not initialized`)
     }
@@ -197,7 +204,25 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     // were already excluded by selectGameTerminology. Keep display source intact.
     const lockedTerms = [...selectGameTerminology(text, from, to, context?.glossary), ...(context?.glossary || [])]
       .filter(entry => from === 'ja' && to === 'zh' && ['ポケカ', 'ポケモンカード', 'ポケモン'].includes(entry.source))
-    const protectedText = protectNames(text, namingGlossary, lockedTerms)
+    let modelInput = text
+    if (this.id === 'plamo-3' && from === 'ja' && to === 'zh') {
+      const contextual = gameCaptionTerms(text, serialContext?.previousSegments ?? [])
+      modelInput = gameModelInput(text, contextual, personalGlossary)
+      const precise = [...plamoTerms, ...contextual].filter(entry =>
+        ['サーマルシャツ', 'サーマルグリス', 'サーマルペースト', 'ペース', 'フェース', 'スペース',
+          'オルト', 'ボルト', 'ボイチャ', 'インパウンド', 'オイルリーグ', 'オイルリグ', 'シーフ',
+          '風ルーン', '星ルーン', 'カゼルーン', 'ホシルーン', 'ルーン', 'クラフトテーブル', 'パリィ', 'パリ', 'ゆみ', '泳ぎボンベ', '泳ぎコンベ', '泳ぎのボンベ', '泳ぎのコンベ',
+          'ポート', 'ボート', 'ゼロスト', '探検', '探険', 'ヘイト',
+          'スタミナ', 'リング', 'アンチ', 'リンコン', 'リコン', 'オブザーバー視点', 'オブザー視点',
+          'ヘビカク', 'ヘビ拡', 'ヘビ拡マガ', 'エネルギー格魔が', 'エネルギー拡マガ', 'スナイパー拡マガ',
+          '医療キッター', 'ワンチャン', '射線', '車線', '2パ', '２パ',
+          'モブ', '漁ってる', '漁っている', '漁ってた', '漁っていた', '漁る', 'ファーム', 'ノーヒット',
+          'キル', 'ピーキー', 'ヘムロック', 'プラウラー', 'パイロン', 'ウルト', 'ウル促', '蘇生', 'チュニック', 'チュニッシュ', 'ワンちゃん'].includes(entry.source) &&
+        !personalGlossary.some(user => user.source && text.includes(user.source) &&
+          (user.source.includes(entry.source) || entry.source.includes(user.source))))
+      lockedTerms.push(...precise)
+    }
+    const protectedText = protectNames(modelInput, namingGlossary, lockedTerms)
     // Exact text, direction, model options, register and terminology all belong
     // to the key. Nothing is normalized away from what the model sees.
     const key = JSON.stringify([this.workerOptions, text, from, to, serialContext])
@@ -212,6 +237,12 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
         validateTranslation(protectedText.restore(output), `${from}-${to}`, text, serialContext?.glossary)
       const output = await request(serialContext)
       try {
+        // A short repeated chant in the source is legitimate. An unprompted
+        // multi-word loop with caption history gets one clean decode.
+        if (this.id === 'plamo-3' && from === 'ja' && to === 'zh' && serialContext?.previousSegments?.length &&
+            /(\p{Script=Han}{2,6})\1{3,}/u.test(output) && !/(.{1,8})\1{2,}/u.test(text)) {
+          throw new Error('Repeated caption history')
+        }
         return accept(output)
       } catch (invalid) {
         // Greedy decoding repeats the same output for the same prompt. When
@@ -238,6 +269,9 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     context?: TranslateContext
   ): Promise<string> {
     if (!text.trim()) return previousOutput || ''
+    // PFML3 always translates the complete input. Reuse the validated path
+    // across interim, incremental and final requests, including cancellation.
+    if (this.id === 'plamo-3') return this.translate(text, from, to, context)
     if (from === to) return text
     if (isNonLinguisticText(text) || protectNames(text, context?.glossary).entries.length || alreadyTargetLanguage(text, from, to)) return this.translate(text, from, to, context)
     if (!this.initialized) {
@@ -273,6 +307,9 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     context?: TranslateContext
   ): Promise<string> {
     if (!text.trim()) return previousOutput || ''
+    // PFML3 always translates the complete input. Reuse the validated path
+    // across interim, incremental and final requests, including cancellation.
+    if (this.id === 'plamo-3') return this.translate(text, from, to, context)
     if (from === to) return text
     if (isNonLinguisticText(text) || protectNames(text, context?.glossary).entries.length || alreadyTargetLanguage(text, from, to)) return this.translate(text, from, to, context)
     if (!this.initialized) {
@@ -311,6 +348,9 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     context?: TranslateContext
   ): Promise<string> {
     if (!text.trim()) return previousOutput || ''
+    // PFML3 always translates the complete input. Reuse the validated path
+    // across interim, incremental and final requests, including cancellation.
+    if (this.id === 'plamo-3') return this.translate(text, from, to, context)
     if (from === to) return text
     if (isNonLinguisticText(text) || protectNames(text, context?.glossary).entries.length || alreadyTargetLanguage(text, from, to)) return this.translate(text, from, to, context)
     if (!this.initialized) {
@@ -330,7 +370,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
 
   /** Reset the persistent SimulMT session (e.g. on speech segment boundary) */
   resetSimulMtSession(): void {
-    if (this.initialized) {
+    if (this.initialized && this.id !== 'plamo-3') {
       this.pool.sendFireAndForget({ type: 'simulmt-reset' }, this.modelPath)
     }
   }
@@ -353,6 +393,13 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
 
   async dispose(): Promise<void> {
     this.translationRequests.clear()
+    const pending = this.captureLoad
+    this.captureLoad = undefined
+    if (pending && !this.initialized) {
+      // Cancel a queued acquire without killing a worker owned by another client.
+      this.interruption.abort()
+      await pending.catch(() => {})
+    }
     if (this.initialized) {
       await this.pool.release()
       this.initialized = false

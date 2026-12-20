@@ -11,7 +11,7 @@ const bindings = Object.fromEntries((await Promise.all(imports.map(async ([, nam
  return names.split(',').map(name => name.trim()).map(name => [name,module[name]]);
 }))).flat());
 
-function captureFixture({desktop = false} = {}) {
+function captureFixture({desktop = false, history} = {}) {
  let listener, now = Date.now();
  const requests = [], updates = [], nativeOps = [];
  class Clock extends Date {
@@ -19,7 +19,7 @@ function captureFixture({desktop = false} = {}) {
  }
  const chrome = {
   storage:{local:{get:async()=>({
-   subtitleSettings:{captionMode:'realtime',captionInput:'youtube'},
+   subtitleSettings:{captionMode:history?'record':'realtime',captionInput:'youtube'},
    speechMode:desktop?'desktop':'browser'
   }),set:async()=>{}}},
   tabs:{
@@ -40,7 +40,9 @@ function captureFixture({desktop = false} = {}) {
   }
  }
  vm.runInNewContext(source.replace(/^import .*;\n/gm,''),{
-  ...bindings,NativeClient,chrome,URLSearchParams,AbortSignal,AbortController,Date:Clock,
+  ...bindings,RecordingQueue:class extends bindings.RecordingQueue {
+   constructor(options) { super({...options,history}); }
+  },NativeClient,chrome,URLSearchParams,AbortSignal,AbortController,Date:Clock,
   setTimeout,clearTimeout,performance,console,
   fetch:(url,{signal})=>new Promise(resolve=>requests.push({
    source:new URL(url).searchParams.get('q'), signal,
@@ -97,4 +99,31 @@ test('desktop YouTube CC translates text without starting or stopping a desktop 
  await call({type:'subtitle-control',action:'stop'});
  assert.deepEqual(nativeOps.map(call=>call.op),['translate']);
  assert.equal(nativeOps[0].params.liveCaption,true);
+});
+
+test('record mode follows a YouTube seek while late translations stay in the export only',async()=>{
+ const saved=new Map();
+ const history={
+  restore:async()=>({entries:[],failed:0}),
+  write:async rows=>{for(const row of rows)saved.set(row.key,{...row});return rows.length;},
+  export:async()=>[...saved.values()]
+ };
+ const {call,native,updates,requests,settle}=captureFixture({history});
+ assert.equal((await call({type:'subtitle-control',action:'start',tabId:7})).ok,true);
+ const first=updates.at(-1).nativeRevision;
+ const rows=async()=> (await call({type:'subtitles'})).text.items[0].recordingRows;
+ await native('前の動画です。',first);
+ assert.equal((await rows())[0].original,'前の動画です。');
+ assert.equal((await call({type:'subtitle-reset',nativeRevision:first+1})).ok,true);
+ assert.equal((await rows()).length,0);
+ assert.equal((await native('古い動画です。',first)).ok,false);
+ await native('新しい動画です。',first+1);
+ requests[0].respond('這是上一部影片。');
+ await settle();
+ requests[1].respond('這是新影片。');
+ await settle();
+ const visible=await rows();
+ assert.deepEqual(Array.from(visible,r=>r.translated),['這是新影片。']);
+ assert.deepEqual((await call({type:'recording-export'})).text.map(r=>r.translated),['這是上一部影片。','這是新影片。']);
+ await call({type:'subtitle-control',action:'stop'});
 });

@@ -61,6 +61,11 @@ export function selectDraftTerminology(source: string): GlossaryEntry[] {
   const streamContext = /直播|主播|開台|頻道|配信|YouTube|VTuber|實況/i.test(source)
   const terms: GlossaryEntry[] = DRAFT_ZH_JA_GLOSSARY.filter(term => !['訂閱', '剪輯'].includes(term.source) || streamContext)
 
+  // Preserve inflection and negation in the original text. An affirmative
+  // expression such as 配信中 can incorrectly attract a second negation.
+  for (const term of ['下播', '關台']) {
+    if (source.includes(term)) terms.push({ source: term, target: '配信を終える' })
+  }
   if (source.includes('存檔')) {
     const archive = score(source, ARCHIVE_EVIDENCE), save = score(source, SAVE_EVIDENCE)
     if (archive > save) terms.push({ source: '存檔', target: 'アーカイブ' })

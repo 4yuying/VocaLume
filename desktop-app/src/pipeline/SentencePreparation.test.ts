@@ -99,7 +99,7 @@ it('a continued negation cancels preparation and translates the entire final sou
   const pending=await f.processor.prepareFinalStreaming(finalAudio,16000,{...evidence,speechSeconds:1.3,speechEndSample:28000})
   expect(f.signal()?.aborted).toBe(true)
   expect((await pending?.completion)?.translatedText).toBe('今天不玩遊戲。')
-  expect(f.translateFinal).toHaveBeenCalledWith('今日は遊びませんと言ったけど、少しだけ遊びます。','ja','zh',undefined,undefined,undefined)
+  expect(f.translateFinal).toHaveBeenCalledWith('今日は遊びませんと言ったけど、少しだけ遊びます。','ja','zh',undefined,undefined,undefined,undefined)
   f.finish('過期的候選譯文');await Promise.resolve();await Promise.resolve()
   expect(f.events.some(r=>r.translatedText==='過期的候選譯文')).toBe(false)
  } finally {f.processor.reset()}
@@ -210,8 +210,25 @@ it('discards a PLaMo desktop preparation when later speech changes the original'
   f.setSource('今日は遊びませんと言ったけど、少しだけ遊びます。')
   await f.processor.finalizeStreaming(finalAudio, 16000, { ...checkpoint, captureEndSample:finalAudio.length })
   expect(f.signal()?.aborted).toBe(true)
-  expect(f.translateFinal).toHaveBeenCalledWith('今日は遊びませんと言ったけど、少しだけ遊びます。','ja','zh',undefined,undefined,undefined)
+  expect(f.translateFinal).toHaveBeenCalledWith('今日は遊びませんと言ったけど、少しだけ遊びます。','ja','zh',undefined,undefined,expect.any(AbortSignal),expect.any(Function))
   f.finish('過期的候選譯文')
   expect(f.events.some(result => result.translatedText === '過期的候選譯文')).toBe(false)
  } finally { f.processor.reset() }
+})
+
+for (const serial of [false, true]) it('isolates confirmed PLaMo speaker turns, pauses and streams, serial='+serial, async () => {
+ const f=fixture('ja',serial,'plamo-3')
+ const speaker=vi.spyOn(f.processor as unknown as {currentSpeaker():{speakerIndex:number}|null},'currentSpeaker')
+ async function cue(label:number|null,stream:string,start:number) {
+  speaker.mockReturnValue(label===null?null:{speakerIndex:label})
+  await f.processor.finalizeStreaming(finalAudio,16000,{...evidence,segment:stream+':'+start,captureStartSample:start*16000,captureEndSample:(start+2)*16000})
+  return f.contextBuffer.getContext().previousSegments.length
+ }
+ try {
+  expect(await cue(0,'one',0)).toBe(1)
+  expect(await cue(null,'one',2)).toBe(2)
+  expect(await cue(1,'one',4)).toBe(1)
+  expect(await cue(1,'one',14)).toBe(1)
+  expect(await cue(1,'two',0)).toBe(1)
+ } finally {f.processor.reset()}
 })

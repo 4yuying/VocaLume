@@ -270,7 +270,7 @@ export function useSettingsState(): SettingsState {
       await saveCurrentSettings()
 
       if (options?.captureAudio !== false && session.audio.audioSource === 'stream') {
-        // Report a wrong link before spending time on loading the models.
+        // Validate the link before capture. Local prewarming can run during resolution.
         session.setStatus('Opening the livestream...')
         const { error } = await window.api.checkLiveStream(session.audio.liveStreamUrl)
         if (error) throw new AudioCaptureStartError(error)

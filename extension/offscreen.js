@@ -95,7 +95,7 @@ function restartWorker(s,reason){
  const attempt=++s.restarts,delay=restartDelay(attempt);
  clearTimeout(s.timeout);
  if(!s.ready&&s.profile==='small-fp16'){s.profile='default';s.profileFallback=true;}
- if(s.busy&&(s.recording||s.desktop))s.queue.retry(s.busy);
+ if(s.busy?.epoch===s.epoch&&(s.recording||s.desktop))s.queue.retry(s.busy);
  const failed=s.worker;s.worker=null;failed?.terminate();s.ready=false;s.busy=null;
  if(!s.recording&&!s.desktop){s.receiving=false;resetAudio(s);}
  send(s,'model-status',{text:`${reason}，${delay} 毫秒後進行第 ${attempt}/${MAX_WORKER_RESTARTS} 次復原…`});
@@ -136,12 +136,13 @@ function initializeWorker(s){
   s.previewBudget.complete(s.decodeMs,performance.now());
   // Reconcile with decode replies, except when a pushed update arrived in the meantime.
   if(data.performance&&s.decodePerformanceRevision===s.performanceRevision)s.performance=data.performance;
-  const job=s.busy;
+  // A seek reuses segment IDs. Release the old decode without guiding the new timeline.
+  const job=s.busy?.epoch===s.epoch?s.busy:null;
   if(job?.final&&!s.desktop)s.metrics.add('finalDecodeMs',s.decodeMs);
   // Guided captions end where the words do, so a repeated hypothesis still matters.
   if(job)s.previewBudget.observeSource(data.guide?'':data.text||'',job.final);
-  if(job&&(data.text||data.guide))s.vad?.postMessage({type:'transcript',epoch:s.epoch,id:job.id,utteranceId:job.utteranceId,sampleCount:job.sampleCount,text:data.text,guide:data.guide});
-  if(job&&job.epoch===s.epoch&&(s.recording||Date.now()-job.audioEndAt<5000)){
+  if(job&&(data.text||data.guide))s.vad?.postMessage({type:'transcript',epoch:job.epoch,id:job.id,utteranceId:job.utteranceId,sampleCount:job.sampleCount,text:data.text,guide:data.guide});
+  if(job&&(s.recording||Date.now()-job.audioEndAt<5000)){
    if(s.desktop&&data.text&&s.lastId!==job.id){s.lastId=job.id;s.metrics.add('firstJapaneseMs',Date.now()-job.speechAt);s.metrics.add('audioLagMs',Date.now()-job.audioEndAt);}
    const text=s.desktop?null:s.filter.accept(data.text,job);
    const result=text?s.agreement.accept(text,job):null;

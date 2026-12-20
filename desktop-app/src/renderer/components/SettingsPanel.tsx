@@ -402,7 +402,7 @@ function SettingsPanel(): React.JSX.Element {
           </>}
         </section>
         <section id="settings-panel-text" role="tabpanel" aria-labelledby="settings-tab-text" tabIndex={0} hidden={selectedTab !== 'text'}>
-          {visited.text && <><VoiceReply shortcutPresses={voiceReplyPresses} /><TextTranslation /></>}
+          {visited.text && <><VoiceReply shortcutPresses={voiceReplyPresses} /><TextTranslation active={selectedTab === 'text'} /></>}
         </section>
       </main>
       <footer className="settings-footer" hidden={selectedTab === 'text' && !disabled}>

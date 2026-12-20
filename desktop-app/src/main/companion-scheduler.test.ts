@@ -34,3 +34,16 @@ it('does not starve text under sustained audio, and recovers from failed work', 
   expect(order.at(-1)).toBe('recovered')
   expect(idle).toBe(true)
 })
+
+it('reserves audio, promotes selected text, and gives documents a turn after three interactions', async () => {
+  const queue = new CompanionScheduler()
+  const order: string[] = []
+  let release!: () => void
+  const active = queue.run(false, () => new Promise<void>(resolve => { release = resolve }))
+  const batch = queue.run(false, async () => order.push('page'))
+  const selections = [1,2,3,4].map(i => queue.run(false, async () => order.push('selection' + i), undefined, true))
+  const audio = queue.run(true, async () => order.push('audio'))
+  release()
+  await Promise.all([active, batch, audio, ...selections, queue.idle()])
+  expect(order).toEqual(['audio', 'selection1', 'selection2', 'selection3', 'page', 'selection4'])
+})

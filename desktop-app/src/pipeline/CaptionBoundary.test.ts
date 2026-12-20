@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TimedWord } from '../engines/types'
-import { captionEnding, findCaptionEnd, letters, pauseAfter, wordBreaks, type CaptionEnding } from './CaptionBoundary'
+import { prepareLongTurn, captionEnding, findCaptionEnd, letters, pauseAfter, wordBreaks, type CaptionEnding } from './CaptionBoundary'
 
 /** Words said one after another. A number is a silence in seconds. */
 function speak(...parts: Array<string | number>): TimedWord[] {
@@ -68,7 +68,8 @@ describe('findCaptionEnd', () => {
   it('ends a finished sentence after a short pause', () => {
     const words = speak('今日は', '買い物に', '行きました')
     const spokenUntil = words[2].end
-    expect(findCaptionEnd(words, spokenUntil + 0.4, spokenUntil)).toBeNull()
+    expect(findCaptionEnd(words, spokenUntil + 0.30, spokenUntil)).toBeNull()
+    expect(findCaptionEnd(words, spokenUntil + 0.34, spokenUntil)).toMatchObject({ count: 3 })
     const end = findCaptionEnd(words, spokenUntil + 0.6, spokenUntil)
     expect(end).toMatchObject({ count: 3 })
     expect(end!.at).toBeGreaterThan(spokenUntil)
@@ -106,4 +107,57 @@ describe('findCaptionEnd', () => {
     const words = speak('昨日は', '本当に', '楽しかった', 'です', 'よ', 'また', '遊び', 'ましょう')
     expect(findCaptionEnd(words, words[7].end, words[7].end)).toMatchObject({ count: 5 })
   })
+})
+
+it('keeps short replies separate only after a pause and a complete predicate', () => {
+  const split = (first: string, gap: number) => {
+    const words = speak(first, gap, 'いやでも', '違うよ')
+    const end = words[words.length - 1].end
+    return findCaptionEnd(words, end, end)?.count
+  }
+  expect(split('分かった', .28)).toBe(1)
+  expect(split('分かった', .02)).not.toBe(1)
+  expect(split('今のは', .28)).not.toBe(1)
+})
+
+it('keeps a short reply separate after a real pause but protects a quote and a continuation', () => {
+  const words = speak('そっか', .23, 'ほぼ', '全員')
+  expect(findCaptionEnd(words, 1.4, 1.4)?.count).toBe(1)
+  expect(findCaptionEnd(speak('そっか', .23, 'って', '言った'), 1.5, 1.5)).toBeNull()
+  expect(findCaptionEnd(speak('大丈夫', .23, 'じゃ', 'ない'), 1.4, 1.4)).toBeNull()
+  expect(findCaptionEnd(speak('そっか','ほぼ','全員'), 1.25, 1.25)).toBeNull()
+  expect(pauseAfter('なるほど')).toBeLessThan(.4)
+})
+
+it('uses real trailing silence to commit long live statements but not their unfinished subjects', () => {
+  const words = [{text:'あの建物の上からずっと見ていたんだよね。',start:0,end:2.2}]
+  expect(findCaptionEnd(words,2.52,2.20,true)?.count).toBe(1)
+  expect(findCaptionEnd(words,2.52,2.20)).toBeNull()
+  expect(findCaptionEnd(words,2.52,2.47,true)).toBeNull()
+  expect(findCaptionEnd([{...words[0],text:'あの建物の上からずっと見ていたので'}],2.52,2.20,true)).toBeNull()
+})
+
+it('keeps a separately timed answer when the packet already contains trailing silence', () => {
+  const words = speak('この家に入ってください', '。', .4, 'うん、分かった')
+  const now = words.at(-1)!.end + 1
+  expect(findCaptionEnd(words, now, now-1, true)?.count).toBe(2)
+  expect(findCaptionEnd(words, now, now-1)?.count).toBe(3)
+  for (const parts of [
+    ['この家に入ってください', .1, 'うん、分かった'],
+    ['まだ家にいるけど', .5, 'うん、分かった'],
+    ['この家に入ってください', .4, 'はいって言ったら'],
+    ['「この家に入ってください', .5, 'うん、分かった」']
+  ]) {
+    const line = speak(...parts)
+    const end = line.at(-1)!.end
+    expect(findCaptionEnd(line,end+2,end,true)?.count).toBe(line.length)
+  }
+})
+
+it('only prepares a long live turn at a measured pause and a stable predicate', () => {
+  const source = '今のところあの家に入るつもりはありません。'
+  expect(prepareLongTurn(source,.128)).toBe(true)
+  expect(prepareLongTurn(source,.12)).toBe(false)
+  expect(prepareLongTurn(source+'でも',.16)).toBe(false)
+  expect(prepareLongTurn('お願いします',.16)).toBe(false)
 })

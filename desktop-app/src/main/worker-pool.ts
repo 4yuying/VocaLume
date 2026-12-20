@@ -105,6 +105,23 @@ export class WorkerPool {
     this.currentOptionsKey = key
   }
 
+  /** Short, bounded lease for a panel the user just opened. Recheck
+   * ownership inside the queue so an optional load never swaps a model. */
+  async warmIfIdle(options: WorkerInitOptions, eligible: () => boolean, leaseMs = 60_000): Promise<void> {
+    await this.exclusive(async () => {
+      if (this.worker || this.refCount || !eligible()) return
+      try {
+        await this.ensureModel(options)
+        this.refCount++
+      } catch (error) {
+        await this.killWorker()
+        throw error
+      }
+      const timer = setTimeout(() => { void this.release().catch(() => {}) }, leaseMs)
+      timer.unref?.()
+    })
+  }
+
   /**
    * Acquire a reference to the shared worker, initializing it with the given model.
    * If the worker is already running with a different model, it will hot-swap.
@@ -290,7 +307,10 @@ export class WorkerPool {
 
   private async spawnAndInit(options: WorkerInitOptions): Promise<void> {
     const workerPath = join(__dirname, 'slm-worker.js')
+    const timing = process.env.VOCALUME_CAPTION_TIMING === '1'
+    if (timing) log.info('Model phase fork')
     const worker = utilityProcess.fork(workerPath)
+    if (timing) worker.once('spawn', () => log.info('Model phase spawned'))
     this.worker = worker
 
     worker.on('exit', (code) => {
@@ -375,6 +395,7 @@ export class WorkerPool {
           // Remove stale one-off listeners before attaching new handler
           this.worker?.removeAllListeners('message')
           this.worker!.on('message', initHandler)
+          if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Model phase post-init')
           this.worker!.postMessage({
             type: 'init',
             modelPath: options.modelPath,

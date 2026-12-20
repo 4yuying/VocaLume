@@ -107,6 +107,45 @@ test('two separated desktop deaths recover with backoff, a third stops, and manu
  assert.equal(stopped.ok,true);
 });
 
+async function seekDuringDecode(final){
+ const h=harness();
+ await h.call({type:'offscreen-start',session:'before',streamId:'test',recording:true,mode:'desktop'});
+ const vad=h.workers.find(w=>w.url.startsWith('vad')),worker=h.speech[0];
+ vad.onmessage({data:{type:'ready'}});
+ await worker.onmessage({data:{type:'ready'}});
+ // The detector restarts both counters at 1 after a timeline reset.
+ const segment=(epoch,final)=>vad.onmessage({data:{type:'segment',job:{
+  epoch,id:1,utteranceId:1,final,utteranceEnd:final,audio:new Float32Array(16000),
+  sampleCount:16000,audioEndAt:Date.now(),speechAt:Date.now()-1000
+ }}});
+ segment(0,final);
+ assert.equal(worker.posts.at(-1).segment,'0:1');
+ await h.call({type:'offscreen-reset',session:'after'});
+ segment(1,true);
+ return {h,vad,worker};
+}
+
+test('a late preview cannot cut new speech after a seek and the next final still runs',async()=>{
+ const {h,vad,worker}=await seekDuringDecode(false);
+ await worker.onmessage({data:{type:'result',id:1,text:'前の文',guide:{pauseSamples:4800,endSample:6144}}});
+ assert.equal(vad.posts.some(m=>m.type==='transcript'),false);
+ assert.equal(worker.posts.at(-1).segment,'1:1');
+ await worker.onmessage({data:{type:'result',id:1,text:'次の文'}});
+ const hints=vad.posts.filter(m=>m.type==='transcript');
+ assert.deepEqual(hints.map(m=>[m.epoch,m.text]),[[1,'次の文']]);
+ await h.call({type:'offscreen-stop'});
+});
+
+test('restarting after a seek keeps the new final with the same segment id',async()=>{
+ const {h,worker}=await seekDuringDecode(true);
+ await worker.onmessage({data:{type:'error',error:'辨識中斷'}});
+ h.fire(250);
+ const recovered=h.speech[1];
+ await recovered.onmessage({data:{type:'ready'}});
+ assert.deepEqual(recovered.posts.filter(m=>m.type==='decode').map(m=>m.segment),['1:1']);
+ await h.call({type:'offscreen-stop'});
+});
+
 test('desktop recovery runs accepted finals and the newest preview before an interrupted stale preview',async()=>{
  const h=harness();
  await h.call({type:'offscreen-start',session:'ordering',streamId:'test',recording:true,mode:'desktop'});

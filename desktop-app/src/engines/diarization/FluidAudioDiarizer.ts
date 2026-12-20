@@ -1,5 +1,6 @@
 import { writeFileSync, unlinkSync, existsSync } from 'fs'
-import { tmpdir } from 'os'
+import { homedir, tmpdir } from 'os'
+import { resampleLinear } from '../e2e/audioEncoding'
 import { join } from 'path'
 import { app } from 'electron'
 import type { SpeakerDiarizer, DiarizationResult } from '../types'
@@ -8,6 +9,7 @@ import {
   FLUID_AUDIO_INIT_TIMEOUT_MS
 } from '../constants'
 import { SubprocessBridge } from '../SubprocessBridge'
+import { performanceState } from '../../main/performance-state'
 import type { SpawnConfig, InitResult } from '../SubprocessBridge'
 
 /**
@@ -48,6 +50,30 @@ export class FluidAudioDiarizer extends SubprocessBridge implements SpeakerDiari
 
   private onProgress?: (message: string) => void
   private threshold: number
+  private fast = false
+  private fallback = false
+  private retired = false
+  get finalOnly(): boolean { return this.fast }
+
+  override async initialize(): Promise<void> {
+    if (this.retired) throw new Error('Speaker session has ended')
+    try {
+      await super.initialize()
+    } catch (error) {
+      // A pressure transition or Stop can retire the engine during Core ML
+      // startup. Do not spawn an offline bridge for a discarded session.
+      if (this.retired || !this.fast) throw error
+      this.fallback = true
+      this.fast = false
+      this.log.warn('Live speaker model unavailable, using the installed offline bridge')
+      await super.initialize()
+    }
+  }
+
+  override async dispose(): Promise<void> {
+    this.retired = true
+    await super.dispose()
+  }
 
   constructor(options?: {
     /** Speaker clustering threshold (default: 0.6) */
@@ -72,6 +98,14 @@ export class FluidAudioDiarizer extends SubprocessBridge implements SpeakerDiari
   }
 
   protected getSpawnConfig(): SpawnConfig {
+    const modelRoot = join(homedir(), 'Library/Application Support/FluidAudio/Models/speaker-diarization')
+    const helper = app.isPackaged && join(process.resourcesPath, 'bridge-scripts/bin/live-speaker')
+    if (!this.fallback && helper && existsSync(helper) &&
+        ['FBank', 'Embedding'].every(name => existsSync(join(modelRoot, name + '.mlmodelc')))) {
+      this.fast = true
+      return { command: helper, args: [], initMessage: { action: 'init', modelRoot, threshold: this.threshold } }
+    }
+    if (performanceState().speculativeTranslationPaused) throw new Error('Offline speaker bridge paused under pressure')
     const binaryPath = findFluidAudioBinary()
     if (!binaryPath) {
       throw new Error(
@@ -90,14 +124,15 @@ export class FluidAudioDiarizer extends SubprocessBridge implements SpeakerDiari
   }
 
   protected onStatusMessage(status: string): void {
-    this.onProgress?.(status)
+    if (!this.retired && status !== 'disposed') this.onProgress?.(status)
   }
 
   protected onInitComplete(result: InitResult): void {
+    if (this.retired) return
     if (result.status !== 'ready') {
       throw new Error(`FluidAudio init returned unexpected status: ${result.status}`)
     }
-    this.log.info('FluidAudio diarizer ready')
+    this.log.info(this.fast ? 'FluidAudio live embeddings ready' : 'FluidAudio diarizer ready')
     this.onProgress?.('Speaker diarization ready (FluidAudio)')
   }
 
@@ -111,8 +146,22 @@ export class FluidAudioDiarizer extends SubprocessBridge implements SpeakerDiari
     audioChunk: Float32Array,
     sampleRate: number
   ): Promise<DiarizationResult | null> {
-    if (!this.process) return null
+    if (this.retired || !this.process) return null
 
+    if (this.fast) {
+      if (sampleRate <= 0 || audioChunk.length < sampleRate * .9 || audioChunk.length > 10 * sampleRate ||
+          !audioChunk.every(Number.isFinite)) return null
+      const samples = resampleLinear(audioChunk, sampleRate, 16000)
+      const pcm = Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength).toString('base64')
+      const result = await this.sendCommand({ action: 'diarize', pcm })
+      const index = result.speakerIndex
+      if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= 8 ||
+          result.speakerLabel !== 'Speaker ' + (index + 1)) return null
+      return {
+        speakerLabel: String(result.speakerLabel), speakerIndex: index,
+        confidence: typeof result.similarity === 'number' ? Math.max(0, Math.min(result.similarity, 1)) : 0
+      }
+    }
     const tempPath = join(tmpdir(), `fluid-audio-${Date.now()}.wav`)
     try {
       writeWav(tempPath, audioChunk, sampleRate)

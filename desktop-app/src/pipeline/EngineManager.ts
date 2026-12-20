@@ -130,11 +130,25 @@ export class EngineManager {
         emitter.emit('engine-loading', 'Loading STT model...')
         this.sttEngine = await Promise.resolve(sttFactory())
         this.sttEngine.setLanguage?.(sourceLanguage)
-        await this.withTimeout(this.sttEngine.initialize(), ENGINE_INIT_TIMEOUT_MS, 'STT initialization')
+        const stt = this.sttEngine
+        const capturing = config.separateLiveVoices && stt.id === 'haas-ja-fast' && stt.isOffline &&
+          stt.startDuringCapture?.(error => {
+            if (this.sttEngine === stt) emitter.emit('error', error)
+          })
+        if (!capturing) {
+          await this.withTimeout(stt.initialize(), ENGINE_INIT_TIMEOUT_MS, 'STT initialization')
+        }
 
         emitter.emit('engine-loading', 'Initializing translator...')
         this.translator = await Promise.resolve(translatorFactory())
-        await this.withTimeout(this.translator.initialize(), ENGINE_INIT_TIMEOUT_MS, 'Translator initialization')
+        const translator = this.translator
+        const overlapping = config.overlapLocalStream && translator.id === 'plamo-3' && translator.isOffline &&
+          translator.startDuringCapture?.(error => {
+            if (this.translator === translator) emitter.emit('error', error)
+          })
+        if (!overlapping) {
+          await this.withTimeout(translator.initialize(), ENGINE_INIT_TIMEOUT_MS, 'Translator initialization')
+        }
 
         // Wire up draft callback for hybrid translator (#235)
         if (this.translator instanceof HybridTranslator) {
@@ -191,8 +205,8 @@ export class EngineManager {
     error => log.warn('Speaker diarization initialization failed (non-fatal):', error))
   }
 
-  async releaseOptionalEngines(afterUse = Promise.resolve()): Promise<void> {
-    await Promise.all([this.draftStt.release(afterUse), this.diarizer.release(afterUse)])
+  async releaseOptionalEngines(afterUse = Promise.resolve(), keepLiveSpeaker = false): Promise<void> {
+    await Promise.all([this.draftStt.release(afterUse), keepLiveSpeaker ? undefined : this.diarizer.release(afterUse)])
   }
 
   /** Hand the loaded caption translator to another owner instead of disposing it. */

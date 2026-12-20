@@ -67,3 +67,53 @@ test('YouTube CC buffers unpunctuated captions, preserves a revised ending, and 
  assert.deepEqual(buffer.update('',1200,'ja'),['これは最後の字幕']);
  assert.deepEqual(buffer.update('',1600,'ja'),[]);
 });
+
+test('a sliding live window keeps the unheard head and translates its overlap only once',()=>{
+ const b=new RollingCaptionBuffer();
+ const snapshots=['明日の朝から東京では','東京では雪が降る','雪が降る見込み','雪が降る見込みです。'];
+ assert.deepEqual(snapshots.flatMap((s,i)=>b.update(s,150*i,'ja')),['明日の朝から東京では雪が降る見込みです。']);
+ assert.deepEqual(b.update(snapshots.at(-1),1100,'ja'),[]);
+ assert.deepEqual(b.update('雪が降る見込みです。 気をつけてください。',1200,'ja'),['気をつけてください。']);
+});
+
+test('overlap retains a corrected negative and respects word edges, gaps and resets',()=>{
+ const b=new RollingCaptionBuffer();
+ b.update('今日の夜は東京では',0,'ja');
+ b.update('東京では配信し',150,'ja');
+ assert.deepEqual(b.update('東京では配信しません。',350,'ja'),['今日の夜は東京では配信しません。']);
+ b.reset();
+ b.update('We painted the wall',0,'en');
+ assert.deepEqual(b.update('the wall blue.',200,'en'),['We painted the wall blue.']);
+ b.reset();
+ b.update('Try something',0,'en');
+ assert.deepEqual(b.update('thing two.',100,'en'),['Try something','thing two.']);
+ b.reset();
+ b.update('まもなく東京では',0,'ja');
+ b.update('東京では雪が',100,'ja');
+ assert.deepEqual(b.update('',200,'ja'),['まもなく東京では雪が']);
+ assert.deepEqual(b.update('新しい動画です。',240,'ja'),['新しい動画です。']);
+});
+
+test('do not merge a coincidental short overlap or lose the wait bound during a roll',()=>{
+ const b=new RollingCaptionBuffer();
+ b.update('歌を聴いて',0,'ja');
+ assert.deepEqual(b.update('てっきり明日です。',100,'ja'),['歌を聴いて','てっきり明日です。']);
+ b.reset();
+ b.update('お昼頃から関東では',0,'ja');
+ b.update('関東では強い雨が',450,'ja');
+ b.update('強い雨が予想され',920,'ja');
+ assert.deepEqual(b.update('予想されていますが',1420,'ja'),['お昼頃から関東では強い雨が予想されていますが']);
+});
+
+test('a player restoring the full line after a roll does not repeat its pending or committed prefix',()=>{
+ const b=new RollingCaptionBuffer();
+ b.update('明日の朝から東京では',0,'ja');
+ b.update('東京では雪が降る',120,'ja');
+ assert.deepEqual(b.update('明日の朝から東京では雪が降る見込みです。',250,'ja'),['明日の朝から東京では雪が降る見込みです。']);
+ b.reset();
+ b.update('明日の朝から東京では',0,'ja');
+ const full='明日の朝から東京では雪が降ります。';
+ assert.deepEqual(b.update('東京では雪が降ります。',100,'ja'),[full]);
+ assert.deepEqual(b.update(full,210,'ja'),[]);
+ assert.deepEqual(b.update(full+' 気をつけてください。',300,'ja'),['気をつけてください。']);
+});

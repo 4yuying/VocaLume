@@ -61,8 +61,16 @@ export function captionEnding(text: string): CaptionEnding {
   return PREDICATE.test(words) ? 'predicate' : 'word'
 }
 
+// These can form a whole turn. Require an actual pause and never detach
+// quoted speech, an inflection, or a continuous "yes, but..." construction.
+const REPLY = /^(?:そっか|そうか|なるほど|了解|わかった|分かった|わかりました|分かりました|そうですね|そうですか|やった|ありがとう|大丈夫)[。！？!?、,]*$/u
+
 /** Seconds of quiet that end a caption with this text. */
 export function pauseAfter(text: string): number {
+  // Require a complete polite predicate as well as the recognizer's
+  // endpoint. A punctuation guess after a connective is not enough.
+  if (/(?:でした|ます|ました|ません|ください|下さい|です)[。！？!?]?$/u.test(text.trim())) return 0.32
+  if (REPLY.test(text.trim())) return 0.37
   return PAUSE[captionEnding(text)]
 }
 
@@ -118,13 +126,40 @@ export interface CaptionEnd {
  * Find where the open caption can end. `now` is the end of the recognized
  * sound and `lastSpeech` the last voice the detector heard in it.
  */
-export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpeech: number): CaptionEnd | null {
+export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpeech: number, dialogue = false): CaptionEnd | null {
   const spoken = words.filter(word => letters(word.text))
   if (!spoken.length) return null
   const text = wordsText(words)
   const lastWord = spoken[spoken.length - 1].end
-  const pauses = now - lastSpeech >= HEARD_QUIET ? PAUSE : WORDLESS
-  if (now - lastWord >= pauses[captionEnding(text)]) return { at: Math.min(now, lastWord + TAIL_SECONDS), count: words.length }
+  // A packet can already contain the end of a command AND its answer.
+  // Look for the hand-off before returning the entire trailing silence.
+  // Only cut at a timed gap, never on punctuation alone or inside a quote.
+  if (dialogue && spoken.length > 1) {
+    let offset = 0
+    for (let i = 1; i < words.length; i++) {
+      offset += words[i - 1].text.length
+      const next = words[i]
+      if (!letters(next.text) || lastWord - next.start < .24) continue
+      let j = i - 1
+      while (j >= 0 && !letters(words[j].text)) j--
+      if (j < 0 || next.start - words[j].end < .32) continue
+      const before = text.slice(0, offset).trim()
+      const after = text.slice(offset).trim()
+      if (!/^(?:はい|了解|うん|わかった|分かった|オッケー|なるほど|いや[、。!！]|そうだね|待って)(?![っんたでか]|じゃ|とは|わけ)/u.test(after) ||
+          /[「『“"]|(?:けど|から|ので|って|とか)[。、！？!?]*$/u.test(before) ||
+          /^(?:はい|了解|うん|わかった|分かった|オッケー|なるほど|そうだね|待って)[。、！？!?]*(?:って|と[言い思]|じゃな|ではな|しな|する)/u.test(after)) continue
+      if (letters(before).length < 5 || !/(?:[?？!！]|です|ます|だよ|よね|てね|てくれ|して|ください|いける|行こう|行くよ|いるよ|待って|お願い)[。、！？!?]*$/u.test(before)) continue
+      return { at: Math.min(words[j].end + TAIL_SECONDS, (words[j].end + next.start) / 2), count:i }
+    }
+  }
+  const ending = captionEnding(text)
+  const completeTurn = dialogue && letters(text).length >= 14 &&
+    (ending === 'sentence' || ending === 'statement') && now - lastSpeech >= .28
+  // The next HLS batch can be two seconds away. Honour a real pause
+  // already present in this packet, never use network idle as silence.
+  const delay = completeTurn ? Math.min(.30, pauseAfter(text))
+    : now - lastSpeech >= HEARD_QUIET ? pauseAfter(text) : WORDLESS[ending]
+  if (now - lastWord >= delay) return { at: Math.min(now, lastWord + TAIL_SECONDS), count: words.length }
 
   const accepted = acceptedCost(now - spoken[0].start)
   if (accepted < 0) return null
@@ -139,11 +174,30 @@ export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpe
     const next = words[i + 1]
     const free = breaks.get(offset)
     // Punctuation stays with the words before it.
-    if (free === undefined || !letters(next.text)) continue
+    if (!letters(next.text)) continue
     if (lastWord - next.start < UNSETTLED_SECONDS && words.length - i < 3) continue
     const before = text.slice(0, offset)
     const ending = captionEnding(before)
     const gap = next.start - previousEnd
+    if (dialogue && gap >= .20 && letters(before).length >= 12 &&
+        (ending === 'sentence' || ending === 'statement') &&
+        !/^(?:けど|から|ので|なら|って|と[言い思]|わけ|かも|じゃ|では|よ|ね|の|が|し|です|ます|った|ない)/u.test(text.slice(offset)) &&
+        /^(?:いや|うん|はい|そう|あっ|えっ|なるほど|大丈夫|了解|わかった|オッケー|ちょっと|待って|これ|それ|じゃあ)/u.test(text.slice(offset))) {
+      return { at: (previousEnd + next.start) / 2, count: i + 1 }
+    }
+    if (gap >= 0.20 && REPLY.test(before.trim()) && !/^(?:[とっがなでをのに]|って|です|だろ|じゃ|そう|けど|から|か[なも]|ね|よ)/u.test(text.slice(offset))) {
+      return { at: (previousEnd + next.start) / 2, count: i + 1 }
+    }
+    // A complete answer followed by a pause and a conversational reply
+    // can stand alone even when the first speaker used very few words.
+    // A segmenter given the joined text can read 分かった + いやでも
+    // as the single inflection たい. Trust the timed reply in that case.
+    if (gap >= 0.22 && letters(before).length >= 3 &&
+        (ending === 'sentence' || ending === 'statement' || ending === 'predicate') &&
+        /^(?:いや[、，]|いやでも|そっか|なるほど|はい[、。]|でも(?:俺|僕|私)|えっ[？?])/u.test(text.slice(offset))) {
+      return { at: (previousEnd + next.start) / 2, count: i + 1 }
+    }
+    if (free === undefined) continue
     const short = previousEnd - spoken[0].start < SHORT_SECONDS || letters(before).length < SHORT_LETTERS
     const cost = (TOPIC.test(before) ? TOPIC_COST : BREAK_COST[ending]) - (COMMA.test(before) ? COMMA_VALUE : 0) -
       GAP_VALUE * Math.min(MAX_GAP, Math.max(0, gap)) + (free || ending === 'sentence' ? 0 : LEANING_COST) + (short ? SHORT_COST : 0)
@@ -152,4 +206,11 @@ export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpe
     bestCost = Math.min(cost, bestCost)
   }
   return best
+}
+
+// This only starts cancellable local work. It never closes the cue.
+// A changed source, glossary, or caption history discards the preparation.
+export function prepareLongTurn(text: string, quietSeconds: number): boolean {
+  if (quietSeconds < .128 || letters(text).length < 15) return false
+  return /(?:ました|ません|です|ください|だよね|ますか|でしょうか|てほしい|お願いします)[。！？!?]*$/u.test(text.trim())
 }

@@ -1,5 +1,8 @@
+import { openingPhrase, dialogueDraft, gameCaptionTerms } from '../engines/japanese-game-context'
+import { prepareLongTurn } from './CaptionBoundary'
+import { OverlappingSpeech } from './OverlappingSpeech'
 import { FinalCaptionQueue } from './FinalCaptionQueue'
-import { performanceState } from '../main/performance-state'
+import { dialogueBudget, performanceState } from '../main/performance-state'
 import { completeSentence, unfinishedSentence } from '../../../extension/sentence-boundary.mjs'
 import { RecognitionCheckpoint } from './RecognitionCheckpoint'
 import { StreamingRecognition } from './StreamingRecognition'
@@ -61,7 +64,7 @@ export interface StreamingDeps {
   canReuseInterimTranslation?(): boolean
   rewritesCantonese?(): boolean
   previewMinIntervalMs?: number
-  translateFinal?(text: string, from: Language, to: Language, recognitionConfidence?: number, sourceContext?: string, signal?: AbortSignal): Promise<string>
+  translateFinal?(text: string, from: Language, to: Language, recognitionConfidence?: number, sourceContext?: string, signal?: AbortSignal, onPartial?: (text: string) => void): Promise<string>
   getSimulMtConfig(): { enabled: boolean; waitK: number }
   resolveTargetLanguage(detectedLang: Language): Language
   /** Notify that processing count changed */
@@ -72,6 +75,7 @@ export interface StreamingDeps {
   /** Draft STT engine for fast interim results (#536) */
   getDraftSTTEngine?(): STTEngine | null
   /** Speaker diarizer for multi-speaker identification (#549) */
+  useOverlap?(): boolean
   getDiarizer?(): SpeakerDiarizer | null
   /** Current pipeline session generation — used to drop stale async emits (#719) */
   getGeneration?(): number
@@ -89,6 +93,7 @@ export class StreamingProcessor {
   private readonly recognitionCheckpoint = new RecognitionCheckpoint()
   private readonly recognition = new StreamingRecognition(() => this.deps.getSourceLanguage?.() || 'auto')
   private recognitionSource = ''
+  private captionTurn?: { speaker?: number; stream?: string; end?: number; rate: number }
   private recognitionContextRevision = 0
   private readonly japaneseContext = new JapaneseCaptionContext()
   private readonly toneAnalyzer = new SpeechToneAnalyzer()
@@ -97,6 +102,7 @@ export class StreamingProcessor {
     /** Caption pairs the candidate was translated with, as the final would send them. */
     history: string
     controller: AbortController; completion: Promise<string | null>
+    progress: { last?: string; publish?: (text: string) => void }
   }
   private readonly preparations = new Set<AbortController>()
   private preparedThisCue = false
@@ -104,6 +110,8 @@ export class StreamingProcessor {
   private readonly finalRequests = new Set<AbortController>()
   private independentFinals = 0
   private finalGeneration = 0
+  private readonly overlap = new OverlappingSpeech()
+  private checkedOverlap = false
   private lastFinalTimestamp = 0
   private lastPreviewStartedAt = -Infinity
   private streamingLock = false
@@ -119,6 +127,7 @@ export class StreamingProcessor {
   private debouncedTranslationInFlight = false
   private pendingTranslation: (() => void) | null = null
   private interimAbort = new AbortController()
+  private draftSegment?: string
   private activeDraftSource = ''
   private supersededDrafts = 0
   private readonly measureWork = process.env.VOCALUME_CAPTION_TIMING === '1'
@@ -126,6 +135,7 @@ export class StreamingProcessor {
   private previewRecognition?: { controller: AbortController; evidence?: SpeechEvidence }
   private draftSttInFlight?: Promise<void>
   private diarizationInFlight?: Promise<void>
+  private nextSpeakerAt = 0
   private recognitionRevision = 0
   private primaryRevision = 0
   private lastSourceTextForTranslate = ''
@@ -272,7 +282,39 @@ export class StreamingProcessor {
     await Promise.all([this.draftSttInFlight, this.diarizationInFlight])
   }
 
+  stopOverlap(): void {
+    this.checkedOverlap = false
+    this.overlap.reset()
+  }
+
+  private feedOverlap(audio: Float32Array, rate: number, cue?: SpeechEvidence, final = false): void {
+    if (process.env.VOCALUME_CAPTION_TIMING === '1' && !this.checkedOverlap) {
+      this.checkedOverlap = true
+      log.info('[overlap] Capture', this.deps.useOverlap?.(), rate, !!cue?.guided, this.deps.getSTTEngine()?.id,
+        this.deps.getTranslator()?.id, this.deps.getSourceLanguage?.(), this.deps.resolveTargetLanguage('ja'))
+    }
+    if (process.platform !== 'darwin' || process.arch !== 'arm64' || rate !== 16000 ||
+        !this.deps.useOverlap?.() || !cue?.guided || this.deps.getSourceLanguage?.() !== 'ja' ||
+        this.deps.resolveTargetLanguage('ja') !== 'zh') return
+    const stt = this.deps.getSTTEngine()
+    const translator = this.deps.getTranslator()
+    if (stt?.id !== 'haas-ja-fast' || translator?.id !== 'plamo-3' || !translator.isOffline) return
+    const gen = this.finalGeneration
+    const session = this.deps.getGeneration?.()
+    this.overlap.push(audio, cue, {
+      foregroundBusy: () => this.finalQueue.pending > 0,
+      stt, translator, glossary: this.deps.getGlossary().map(term => ({ ...term })),
+      current: () => gen === this.finalGeneration && session === this.deps.getGeneration?.() &&
+        !!this.deps.useOverlap?.() && stt === this.deps.getSTTEngine() && translator === this.deps.getTranslator() &&
+        this.deps.getSourceLanguage?.() === 'ja' && this.deps.resolveTargetLanguage('ja') === 'zh',
+      publish: (sourceText, translatedText) => this.deps.emitter.emit('overlap-caption', { sourceText, translatedText })
+    }, final)
+  }
+
   resetSourceContext(): void {
+    this.draftSegment = undefined
+    this.stopOverlap()
+    this.nextSpeakerAt = 0
     // Invalidate settings-bound work without releasing a busy recognition lock.
     this.finalGeneration++
     this.lastPreviewStartedAt = -Infinity
@@ -300,6 +342,7 @@ export class StreamingProcessor {
     if (this.translateDebounceTimer) { clearTimeout(this.translateDebounceTimer); this.translateDebounceTimer = null }
     this.japaneseContext.reset()
     this.lastDiarizationResult = null
+    this.captionTurn = undefined
     this.recognitionSource = ''
     this.recognitionContextRevision++
     this.translationDirectionKey = ''
@@ -340,6 +383,9 @@ export class StreamingProcessor {
     this.recognition.clearPreviews()
     this.recognition.budget.resetSource()
     this.recognitionCheckpoint.clear()
+    // Rolling diarization belongs to this cue only. A delayed or missing
+    // estimate on the next cue must not inherit the last person's label.
+    this.lastDiarizationResult = null
     this.recognitionSource = ''
     this.preparation?.controller.abort()
     this.preparation = undefined
@@ -396,23 +442,127 @@ export class StreamingProcessor {
     return JSON.stringify([stt.id, language, vocabulary, this.recognitionContextRevision])
   }
 
+  /** Stop carrying a subject or game sense across a known speaker change,
+   * a new capture, or a long break. Missing labels do not imply a new voice. */
+  private beginCaptionTurn(engine: string | undefined, speaker: number | undefined, evidence: SpeechEvidence | undefined, rate: number): boolean {
+    if (engine !== 'plamo-3') {
+      this.captionTurn = undefined
+      return false
+    }
+    const prior = this.captionTurn
+    const stream = evidence?.segment?.slice(0, evidence.segment.lastIndexOf(':') + 1)
+    const start = evidence?.captureStartSample
+    const changed = !!prior && (prior.rate !== rate ||
+      (speaker !== undefined && prior.speaker !== undefined && speaker !== prior.speaker) ||
+      (stream !== undefined && prior.stream !== undefined && stream !== prior.stream) ||
+      (start !== undefined && prior.end !== undefined && (start < prior.end - rate || start - prior.end >= 8 * rate)))
+    this.captionTurn = { speaker: speaker ?? (changed ? undefined : prior?.speaker), stream, end: evidence?.captureEndSample, rate }
+    if (changed) {
+      this.japaneseContext.reset()
+      this.preparation?.controller.abort()
+      this.preparation = undefined
+      this.lastTranslatedSource = ''
+      this.lastTranslatedConfirmed = ''
+    }
+    return changed
+  }
+
   private currentSpeaker(): DiarizationResult | null {
     // Paused speaker analysis must not present a previous speaker as current.
     if (performanceState().auxiliaryWorkPaused) this.lastDiarizationResult = null
     return this.lastDiarizationResult
   }
 
-  private beginFinalSpeaker(audio: Float32Array, sampleRate: number): (() => DiarizationResult | null) | undefined {
+  private beginFinalSpeaker(audio: Float32Array, sampleRate: number, evidence?: SpeechEvidence) {
+    const pressure = performanceState()
+    const budget = dialogueBudget(pressure, !!this.deps.useOverlap?.())
+    if (budget === 'off') return
     const diarizer = this.deps.getDiarizer?.()
-    if (!diarizer?.finalOnly) return undefined
-    let speaker: DiarizationResult | null = null
-    if (performanceState().optionalAnalysisAllowed) {
-      void diarizer.processAudio(audio, sampleRate).then(result => { speaker = result }).catch(() => {})
+    if (!diarizer?.finalOnly) return
+    const live = diarizer.id === 'fluid-audio'
+    if (budget === 'limited' && (!live || !evidence?.guided)) return
+    // Do not train a live speaker profile on the background after a pause.
+    // Leave recognition and source separation on the original samples.
+    if (live && evidence?.guided && evidence.speechEndSample !== undefined) {
+      if (evidence.speechSeconds < (evidence.speakerRegion ? .44 : .64) || evidence.speakerRegion === null) return
+      if (evidence.speakerRegion) audio = audio.subarray(...evidence.speakerRegion)
+      else audio = audio.subarray(0, Math.min(audio.length, evidence.speechEndSample + Math.round(sampleRate * .08)))
     }
-    return () => this.deps.getDiarizer?.() === diarizer ? speaker : null
+    if (budget === 'limited') audio = audio.subarray(0, Math.round(sampleRate * 2.5))
+    const generation = this.finalGeneration
+    const session = this.deps.getGeneration?.()
+    const current = (): boolean => {
+      const state = performanceState()
+      return generation === this.finalGeneration && session === this.deps.getGeneration?.() &&
+        dialogueBudget(state, !!this.deps.useOverlap?.()) !== 'off' &&
+        this.deps.getDiarizer?.() === diarizer
+    }
+    let speaker: DiarizationResult | null = null
+    let timestamp: number | undefined
+    // One final per cue at most. Never queue audio behind an overloaded helper.
+    if (live ? !this.diarizationInFlight && audio.length >= sampleRate * (evidence?.speakerRegion ? .9 : 1) && performance.now() >= this.nextSpeakerAt
+      : pressure.optionalAnalysisAllowed) {
+      if (live) this.nextSpeakerAt = performance.now() + (budget === 'limited' ? 1200 : pressure.auxiliaryWorkPaused ? 900 : 240)
+      const done = diarizer.processAudio(audio, sampleRate).then(result => {
+        if (!result || !current()) return
+        speaker = result
+        if (live && timestamp !== undefined) this.deps.emitter.emit('caption-speaker', {
+          timestamp, speakerIndex: speaker.speakerIndex, speakerLabel: speaker.speakerLabel
+        })
+      }).catch(() => {})
+      if (live) this.diarizationInFlight = done.finally(() => { this.diarizationInFlight = undefined })
+    }
+    return (publishedAt?: number): DiarizationResult | null => {
+      if (publishedAt !== undefined) timestamp = publishedAt
+      return current() ? speaker : null
+    }
   }
 
   /** Advisory only. The final path never takes a preview admission hint. */
+  // One cancellable, local draft during the packet gap. A shifted second
+  // reading must agree. It never commits a caption, history or a speaker.
+  private previewOpening(source: string, pcm: Float32Array, stt: STTEngine, translator: TranslatorEngine, cue: SpeechEvidence): void {
+    const text = cue.opening && openingPhrase(source) ? source : dialogueDraft(source)
+    if (!text || !cue.segment || this.draftSegment === cue.segment ||
+        dialogueBudget(performanceState()) === 'off' || (!cue.opening && performanceState().speculativeTranslationPaused)) return
+    this.draftSegment = cue.segment
+    this.activeDraftSource = text
+    const signal = AbortSignal.any([this.interimAbort.signal, AbortSignal.timeout(1500)])
+    const current = () => !signal.aborted && !this.finalQueue.pending && this.deps.useOverlap?.() &&
+      this.deps.getTranslator() === translator && this.deps.getSTTEngine() === stt &&
+      this.deps.resolveTargetLanguage('ja') === 'zh' && dialogueBudget(performanceState()) !== 'off'
+    const shifted = new Float32Array(pcm.length + 3200)
+    shifted.set(pcm, 1280)
+    const clean = (s: string) => s.normalize('NFKC').replace(/[\s、,。!…]/gu, '')
+    void stt.processAudio(shifted, 16000, undefined, signal).then(async check => {
+      if (!check || !current()) return
+      const agrees = (reading: string) => clean(reading) === clean(text) ||
+        (text !== source && dialogueDraft(reading) === text)
+      if (!agrees(check.text)) {
+        // A plosive at the beginning of a packet can change its first
+        // syllable. Keep the real leading PCM, shift only the trailing edge,
+        // and still require two exact readings of the original phrase.
+        if (clean(check.text).slice(-6) !== clean(source).slice(-6)) return
+        const tail = new Float32Array(pcm.length + 2560)
+        tail.set(pcm)
+        const third = await stt.processAudio(tail, 16000, undefined, signal)
+        if (!third || !agrees(third.text) || !current()) return
+      }
+      const glossary = this.deps.getGlossary().map(entry => ({ ...entry }))
+      const hints = gameCaptionTerms(text, []).filter(h => !glossary.some(g =>
+        g.source && (h.source.includes(g.source) || g.source.includes(h.source))))
+      // A clipped onset can turn これって into 俺って. They are both
+      // topic markers here. Leave the subject to the full-sentence read.
+      const phrase = text.replace(/^(?:俺|これ)って(?=.{4,}最中に$)/u, '')
+      const translatedText = (await translator.translate(phrase, 'ja', 'zh', { previousSegments: [], glossary: [...glossary, ...hints], signal })).trim()
+      if (!current() || !translatedText || /[ぁ-ん]/u.test(translatedText) || translatedText === text) return
+      this.deps.emitter.emit('interim-result', {
+        sourceText: phrase, translatedText, timestamp: Date.now(), sourceLanguage: 'ja',
+        targetLanguage: 'zh', isInterim: true, openingPreview: true
+      })
+    }).catch(() => { /* A confirmed final always has priority. */ })
+  }
+
   previewDelayMs(): number {
     if (this.streamingLock || this.finalQueue.pending) return 250
     const now = performance.now()
@@ -428,12 +578,17 @@ export class StreamingProcessor {
   ): Promise<TranslationResult | null> {
     const sttEngine = this.deps.getSTTEngine()
     if (!sttEngine) return null
+    if (evidence?.recoveryOnly) {
+      this.feedOverlap(audioBuffer, sampleRate, evidence)
+      return null
+    }
     this.deps.getGER?.()?.preempt()
     // Drop chunk if another streaming call is in-flight — acceptable because
     // the rolling buffer re-sends accumulated audio on the next interval (#103)
     if (this.streamingLock) return null
     const recognitionKey = this.recognitionKey(sttEngine)
     const recognitionContextRevision = this.recognitionContextRevision
+    this.feedOverlap(audioBuffer, sampleRate, evidence)
     const guided = this.recognition.guides(sttEngine, evidence)
     const checkpoint = guided ? null : this.recognitionCheckpoint.reuse(audioBuffer, sampleRate, evidence, recognitionKey)
     const captureEvidence = evidence
@@ -542,10 +697,20 @@ export class StreamingProcessor {
           // Rolling desktop text can look complete halfway through a longer
           // utterance. Use captured silence to avoid translating it twice.
           const ended = sttResult.guide?.endSample !== undefined
-          const ready = guided ? ended || acousticPause
+          const prepareLong = guided && !ended && !acousticPause && captureEvidence?.liveDialogue &&
+            captureEvidence.speechEndSample !== undefined && translator?.isOffline &&
+            isPlamoJaToZh(translator.id, sttResult.language, targetLang) &&
+            prepareLongTurn(fullSourceText, (audioBuffer.length - captureEvidence.speechEndSample) / sampleRate)
+          const ready = guided ? ended || acousticPause || !!prepareLong
             : captureEvidence?.checkpointOnly && isPlamoJaToZh(translator?.id, sttResult.language, targetLang)
               ? plamoDesktopPause === true
               : acousticPause || (!captureEvidence?.checkpointOnly && fullSourceText === agreement.confirmedText)
+          if (!ready && guided && captureEvidence?.liveDialogue && (captureEvidence.opening || captureEvidence.speechSeconds >= 1.35) &&
+              captureEvidence.speechSeconds >= .8 && sampleRate === 16000 && this.deps.useOverlap?.() &&
+              sttEngine.id === 'haas-ja-fast' && sttEngine.isOffline && translator?.isOffline &&
+              isPlamoJaToZh(translator.id, sttResult.language, targetLang) && !sttEngine.warming) {
+            this.previewOpening(fullSourceText, audioBuffer, sttEngine, translator, captureEvidence)
+          }
           this.prepareSentence(fullSourceText, sttResult.language, targetLang, ready, guided || plamoDesktopPause === true, ended)
         }
       } else if (this.supersededDrafts >= MAX_SUPERSEDED_DRAFTS) {
@@ -730,9 +895,10 @@ export class StreamingProcessor {
     if (this.translateDebounceTimer) { clearTimeout(this.translateDebounceTimer); this.translateDebounceTimer = null }
     let handedOff = false
     const captureEvidence = evidence
+    this.feedOverlap(audioChunk, sampleRate, captureEvidence, true)
     if (evidence?.checkpointOnly) evidence = undefined
     const tone = this.beginTone(audioChunk, sampleRate)
-    const finalSpeaker = this.beginFinalSpeaker(audioChunk, sampleRate)
+    let finalSpeaker = captureEvidence?.liveDialogue ? undefined : this.beginFinalSpeaker(audioChunk, sampleRate, captureEvidence)
     try {
       const recognitionKey = this.recognitionKey(stt)
       const checkpoint = this.recognition.guides(stt, captureEvidence) ? null
@@ -750,12 +916,15 @@ export class StreamingProcessor {
       const agreedText = this.deps.agreement.finalize(sttResult.text).confirmedText
       const targetLanguage = this.deps.resolveTargetLanguage(sttResult.language)
       const recognizedText = sttResult.language === 'ja' && targetLanguage === 'zh' ? addJapaneseCaptionBoundaries(agreedText) : agreedText
+      if (captureEvidence?.liveDialogue && !nonverbal) finalSpeaker = this.beginFinalSpeaker(audioChunk, sampleRate, captureEvidence)
+      this.overlap.remember(recognizedText, captureEvidence)
       this.recognition.boundary.remember(audioChunk, sampleRate, evidence, recognizedText, sttResult.language)
       this.updateTranslationDirection(sttResult.language, targetLanguage)
       const rewriteCantonese = sttResult.language === 'zh' && targetLanguage === 'zh' && this.deps.rewritesCantonese?.()
       const sameLanguage = sttResult.language === targetLanguage && !rewriteCantonese
       const translator = this.deps.getTranslator()
       const speaker = finalSpeaker ? finalSpeaker() : this.currentSpeaker()
+      const turnChanged = this.beginCaptionTurn(translator?.id, speaker?.speakerIndex, captureEvidence, sampleRate)
       const sourceText = nonverbal ? recognizedText : this.japaneseContext.resolve(recognizedText,
         sttResult.language, targetLanguage, evidence, speaker?.speakerIndex)
       const sourceContext = !nonverbal && sourceText===recognizedText ? this.japaneseContext.referenceFor(recognizedText,
@@ -784,7 +953,15 @@ export class StreamingProcessor {
       const independent = network && sttResult.language === 'ja' && targetLanguage === 'zh' && !sourceContext &&
         ['google-public-translate', 'google-translate', 'microsoft-translate', 'gemini-translate', 'deepl-translate'].includes(translator.id) &&
         this.deps.canReuseInterimTranslation?.() !== false
-      const request = network ? new AbortController() : undefined
+      const localStream = translator?.id === 'plamo-3' && this.deps.canReuseInterimTranslation?.() !== false
+      const request = network || localStream ? new AbortController() : undefined
+      const onPartial = localStream ? (value: string): void => {
+        if (!valid() || request?.signal.aborted || !value.trim()) return
+        this.deps.emitter.emit('interim-result', {
+          sourceText, translatedText: value, sourceLanguage: sttResult.language, targetLanguage,
+          timestamp: Date.now(), isInterim: true, finalPreview: true
+        })
+      } : undefined
       if (request) this.finalRequests.add(request)
       const translate = (): Promise<string> => {
         const signal = request && (independent
@@ -792,10 +969,10 @@ export class StreamingProcessor {
           : request.signal)
         signal?.throwIfAborted()
         if (this.deps.translateFinal) return this.deps.translateFinal(
-          sourceText, sttResult.language, targetLanguage, sttResult.confidence, sourceContext, signal)
+          sourceText, sttResult.language, targetLanguage, sttResult.confidence, sourceContext, signal, onPartial)
         return recoverFinalTranslation(() => translator!.translate(sourceText, sttResult.language, targetLanguage, {
           ...this.deps.contextBuffer.forCaption(sttResult.language, targetLanguage, glossary.length ? glossary : undefined, sourceContext, translator!.id),
-          signal
+          signal, ...(onPartial && { onPartial })
         }), () => valid() && !signal?.aborted)
       }
       // Only context-independent cloud calls can start before publication of
@@ -808,8 +985,15 @@ export class StreamingProcessor {
         : undefined
       const completion = this.finalQueue.enqueue(async (): Promise<TranslationResult | null> => {
         if (!valid()) return null
+        // Ordered publication can still add an earlier speaker's sentence
+        // after recognition. Flush history here, immediately before decoding.
+        if (turnChanged) this.deps.contextBuffer.reset()
         const translationStartedAt = performance.now()
         try {
+          if (prepared && preparation && onPartial) {
+            preparation.progress.publish = onPartial
+            if (preparation.progress.last) onPartial(preparation.progress.last)
+          }
           const candidate = sameLanguage ? '' : reused || (prepared ? await prepared : '')
           if (!valid()) return null
           if (candidate && !reused && this.measureWork) this.workStats.usedPreparations++
@@ -830,6 +1014,7 @@ export class StreamingProcessor {
             log.info(`Caption timing: final audio to source ${Math.round(sourceReadyAt - finalStartedAt)}ms, queue ${Math.round(translationStartedAt - sourceReadyAt)}ms, translation ${Math.round(performance.now() - translationStartedAt)}ms`)
           }
           this.deps.emitter.emit('result', result)
+          if (!publishedSpeaker) finalSpeaker?.(result.timestamp)
           if (!nonverbal && this.finalQueue.pending <= 1 && performanceState().previewDutyCycle >= .85) this.deps.getGER?.()?.maybeCorrect(sourceText, sttResult.confidence, sttResult.language,
             targetLanguage, result.timestamp, translatedText || undefined)
           return result
@@ -840,6 +1025,7 @@ export class StreamingProcessor {
           return null
         }
       }, () => {
+        if (prepared && preparation) preparation.progress.publish = undefined
         if (request) this.finalRequests.delete(request)
         if (eager) this.independentFinals--
         this.deps.decrementProcessing()
@@ -903,16 +1089,22 @@ export class StreamingProcessor {
     // same translation the final would produce; others ignore the history.
     const previousSegments = this.deps.contextBuffer.forCaption(from, to, undefined, undefined, translator.id).previousSegments ?? []
     this.preparations.add(controller)
+    const progress: { last?: string; publish?: (text: string) => void } = {}
+    const onPartial = (value: string): void => {
+      if (controller.signal.aborted) return
+      progress.last = value
+      progress.publish?.(value)
+    }
     const completion = Promise.resolve().then(() => {
       controller.signal.throwIfAborted()
       if (preparationPaused()) return ''
       return this.deps.getCachedTranslation?.(text, from, to) ?? translator.translate(text, from, to,
-        { previousSegments, glossary, signal: controller.signal })
+        { previousSegments, glossary, signal: controller.signal, ...(translator.id === 'plamo-3' && { onPartial }) })
     }).then(value => value.trim() || null).catch(() => null).finally(() => {
       this.preparations.delete(controller)
     })
     this.preparation = {
-      text, from, to, translator, glossary: JSON.stringify(glossary), history: JSON.stringify(previousSegments), controller, completion
+      text, from, to, translator, glossary: JSON.stringify(glossary), history: JSON.stringify(previousSegments), controller, completion, progress
     }
   }
 
@@ -945,9 +1137,11 @@ export class StreamingProcessor {
     if (this.translateDebounceTimer) { clearTimeout(this.translateDebounceTimer); this.translateDebounceTimer = null }
 
     const captureEvidence = evidence
+    this.feedOverlap(audioChunk, sampleRate, captureEvidence, true)
     if (evidence?.checkpointOnly) evidence = undefined
     const tone = this.beginTone(audioChunk, sampleRate)
-    const finalSpeaker = this.beginFinalSpeaker(audioChunk, sampleRate)
+    let finalSpeaker = captureEvidence?.liveDialogue ? undefined : this.beginFinalSpeaker(audioChunk, sampleRate, captureEvidence)
+    let localRequest: AbortController | undefined
     let sourceForFailure: { text: string; from: Language; to: Language } | undefined
     try {
       const finalStartedAt = performance.now()
@@ -972,9 +1166,14 @@ export class StreamingProcessor {
       const sameLanguage = sttResult.language === targetLang && !rewriteCantonese
       const recognizedText = sttResult.language === 'ja' && targetLang === 'zh'
         ? addJapaneseCaptionBoundaries(agreement.confirmedText) : agreement.confirmedText
+      if (captureEvidence?.liveDialogue && !nonverbal) finalSpeaker = this.beginFinalSpeaker(audioChunk, sampleRate, captureEvidence)
+      this.overlap.remember(recognizedText, captureEvidence)
       this.recognition.boundary.remember(audioChunk, sampleRate, evidence, recognizedText, sttResult.language)
       const translator = this.deps.getTranslator()
       const speakerAtRecognition = finalSpeaker ? finalSpeaker() : this.currentSpeaker()
+      if (this.beginCaptionTurn(translator?.id, speakerAtRecognition?.speakerIndex, captureEvidence, sampleRate)) {
+        this.deps.contextBuffer.reset()
+      }
       let sourceContext: string | undefined
       if (nonverbal) this.japaneseContext.reset()
       else {
@@ -1034,16 +1233,32 @@ export class StreamingProcessor {
           preparation.translator === translator && preparation.glossary === JSON.stringify(glossaryEntries) &&
           preparation.history === this.captionHistoryKey(sttResult.language, targetLang, translator) && this.deps.canReuseInterimTranslation?.() !== false
         if (!matches) { preparation?.controller.abort(); this.preparation = undefined }
+        if (translator.id === 'plamo-3' && this.deps.canReuseInterimTranslation?.() !== false) {
+          localRequest = new AbortController()
+          this.finalRequests.add(localRequest)
+        }
+        const onPartial = localRequest ? (value: string): void => {
+          if (!this.isCurrentGeneration(gen, utterance, contextRevision) || localRequest?.signal.aborted || !value.trim()) return
+          this.deps.emitter.emit('interim-result', {
+            sourceText: agreement.confirmedText, translatedText: value, sourceLanguage: sttResult.language,
+            targetLanguage: targetLang, timestamp: Date.now(), isInterim: true, finalPreview: true
+          })
+        } : undefined
+        if (matches && onPartial) {
+          preparation.progress.publish = onPartial
+          if (preparation.progress.last) onPartial(preparation.progress.last)
+        }
         const candidate = matches ? await preparation.completion : ''
         if (!this.isCurrentGeneration(gen, utterance, contextRevision)) return null
         if (candidate && this.measureWork) this.workStats.usedPreparations++
         translatedText = candidate || ((!sourceContext && this.deps.canReuseInterimTranslation?.() !== false && this.lastTranslatedSource === agreement.confirmedText && this.lastTranslatedConfirmed.trim())
           ? this.lastTranslatedConfirmed
-          : this.deps.translateFinal ? await this.deps.translateFinal(agreement.confirmedText, sttResult.language, targetLang, sttResult.confidence, sourceContext) : await translator.translate(
+          : this.deps.translateFinal ? await this.deps.translateFinal(agreement.confirmedText, sttResult.language, targetLang, sttResult.confidence, sourceContext, localRequest?.signal, onPartial) : await translator.translate(
           agreement.confirmedText,
           sttResult.language,
           targetLang,
-          this.deps.contextBuffer.forCaption(sttResult.language, targetLang, glossary, sourceContext, translator.id)
+          { ...this.deps.contextBuffer.forCaption(sttResult.language, targetLang, glossary, sourceContext, translator.id),
+            ...(onPartial && { onPartial, signal: localRequest?.signal }) }
         ))
         if (!this.isCurrentGeneration(gen, utterance, contextRevision)) return null
         this.deps.contextBuffer.add(agreement.confirmedText, translatedText)
@@ -1080,6 +1295,7 @@ export class StreamingProcessor {
         log.info(`Caption timing: final audio to source ${Math.round(sourceReadyAt - finalStartedAt)}ms, source to translation ${Math.round(performance.now() - sourceReadyAt)}ms`)
       }
       this.deps.emitter.emit('result', result)
+      if (!speaker) finalSpeaker?.(result.timestamp)
 
       // Fire-and-forget GER correction on finalized result (async, non-blocking)
       const ger = nonverbal ? null : this.deps.getGER?.()
@@ -1105,6 +1321,7 @@ export class StreamingProcessor {
       }
       return null
     } finally {
+      if (localRequest) this.finalRequests.delete(localRequest)
       this.streamingLock = false
       this.deps.decrementProcessing()
       for (const r of this.streamingLockResolvers) r()
@@ -1275,7 +1492,8 @@ export class StreamingProcessor {
       .then((result) => {
         if (performanceState().auxiliaryWorkPaused || !this.isCurrentGeneration(gen, utterance, contextRevision)) return
         const diarizeMs = (performance.now() - t0).toFixed(0)
-        if (!result) {
+        if (!result || result.confidence < 0.6) {
+          this.lastDiarizationResult = null
           log.debug(`Diarization: ${diarizeMs}ms → (no speaker)`)
           return
         }

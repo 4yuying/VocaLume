@@ -242,3 +242,28 @@ describe('desktop text translation', () => {
     expect(mocks.dispose).toHaveBeenCalledTimes(2)
   })
 })
+
+it('preserves blank lines across provisional chunks and returns the full text', async () => {
+  const previews: string[] = []
+  mocks.translate.mockImplementation(async (input, _from, _to, ctx) => {
+    ctx.onPartial(input.slice(0, 3))
+    return input + '!'
+  })
+  const result = await createTextTranslator(ctx)('第一行です。\r\n\r\n第二行です。', 'ja', 'zh', undefined, value => previews.push(value))
+  expect(previews).toEqual(['第一行', '第一行です。!', '第一行です。!\n\n第二行'])
+  expect(result).toBe('第一行です。!\n\n第二行です。!')
+})
+
+it('rejects a cancelled response and drops later preview events even if inference resolves', async () => {
+  const controller = new AbortController()
+  const preview = vi.fn()
+  mocks.translate.mockImplementation(async (_input, _from, _to, ctx) => {
+    ctx.onPartial('前面的文字')
+    controller.abort()
+    ctx.onPartial('過期的文字')
+    return '過期結果'
+  })
+  await expect(createTextTranslator(ctx)('話を続けましょう。', 'ja', 'zh', controller.signal, preview)).rejects.toMatchObject({name:'AbortError'})
+  expect(preview).toHaveBeenCalledOnce()
+  expect(preview).toHaveBeenCalledWith('前面的文字')
+})

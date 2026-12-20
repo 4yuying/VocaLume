@@ -80,3 +80,155 @@ it('still delivers speech when previews fail', async () => {
   expect(preview.mock.calls.length).toBeGreaterThan(1)
   expect(finals).toHaveLength(1)
 })
+
+it('rejects a brief isolated effect and retains a sustained voice with its original clock', () => {
+  const final = vi.fn()
+  const guided = new GuidedCapture({
+    preview: async () => null, canPreview: () => false, previewDelay: async () => 0, final
+  }, .8, true)
+  const feed = (frames: number, p: number) => {
+    for (let i = 0; i < frames; i++) guided.push(new Float32Array(512), p)
+  }
+  feed(6, .94)
+  feed(50, .01)
+  expect(final).not.toHaveBeenCalled()
+  feed(29, .84)
+  feed(52, .01)
+  expect(final).toHaveBeenCalledOnce()
+  expect(final.mock.calls[0][1].captureStartSample).toBeGreaterThan(6 * 512)
+})
+
+it('does not let the radio detector open a game sound, then closes the first clear pause', () => {
+  const final = vi.fn()
+  const guided = new GuidedCapture({
+    preview: async () => null, canPreview: () => false, previewDelay: async () => 0, final
+  }, .8, true)
+  const feed = (n: number, primary: number) => {
+    for (let i = 0; i < n; i++) guided.push(new Float32Array(512), Math.max(.32, primary), primary)
+  }
+  feed(9, .88)
+  feed(57, .05)
+  expect(final).not.toHaveBeenCalled()
+  feed(16, .85)
+  feed(18, .01)
+  expect(final).not.toHaveBeenCalled()
+  feed(1, .01)
+  expect(final).toHaveBeenCalledOnce()
+  expect(final.mock.calls[0][1].captureEndSample).toBe(101 * 512)
+  feed(12, .8)
+  feed(60, .01)
+  expect(final).toHaveBeenCalledOnce() // Still reporting ongoing radio speech.
+})
+
+it('retains alternating low and high bursts in a real conversation', () => {
+  const final = vi.fn()
+  const guided = new GuidedCapture({
+    preview: async () => null, canPreview: () => false, previewDelay: async () => 0, final
+  }, .8, true)
+  for (let i=0; i<32; i++) guided.push(new Float32Array(512), i%3 ? .87 : .21)
+  for (let i=0; i<55; i++) guided.push(new Float32Array(512), .01)
+  expect(final).toHaveBeenCalledOnce()
+})
+
+it('uses the independent detector only for a recent high-confidence short reply', () => {
+  for (const accepted of [false,true]) {
+    const final = vi.fn()
+    const capture = new GuidedCapture({
+      preview: async () => null, canPreview: () => false, previewDelay: async () => 0, final
+    }, .8, true)
+    const frames = [...Array(30).fill(.01),.71,.91,.95,.89,.61,.56,.56,.57,.38,...Array(48).fill(.01)]
+    frames.forEach((p,i) => capture.push(new Float32Array(512),p,p,accepted && i >= 38 && i <= 41))
+    expect(final).toHaveBeenCalledTimes(accepted ? 1 : 0)
+  }
+})
+
+it('rechecks a distant short turn only with both detectors after a real conversation', () => {
+  for (const supported of [false, true]) {
+    const recover = vi.fn(), final = vi.fn()
+    const capture = new GuidedCapture({
+      preview: async () => null, canPreview: () => false, previewDelay: async () => 0, final, recover
+    }, .8, true)
+    const send = (n: number, p: number, radio = false) => {
+      for (let i=0;i<n;i++) capture.push(new Float32Array(512), p, p, radio)
+    }
+    send(40, .98)
+    send(165, .02)
+    send(7, .76, supported)
+    send(55, .02)
+    expect(final).toHaveBeenCalledOnce()
+    expect(recover).toHaveBeenCalledTimes(supported ? 1 : 0)
+    if (supported) expect(recover.mock.calls[0][1].recoveryOnly).toBe(true)
+  }
+})
+
+it('keeps a new exclamation out of a sustained first cue after a clear pause', () => {
+  const final = vi.fn()
+  const capture = new GuidedCapture({
+    preview: async () => null, canPreview: () => false, previewDelay: async () => 0, final
+  }, .8, true)
+  const feed = (n: number, p: number) => {
+    for (let i=0;i<n;i++) capture.push(new Float32Array(512),p,p)
+  }
+  feed(32,.92)
+  feed(9,.02)
+  expect(final).not.toHaveBeenCalled()
+  feed(1,.02)
+  expect(final).toHaveBeenCalledOnce()
+  expect(final.mock.calls[0][1].captureEndSample).toBe(42*512)
+})
+
+it('allows delayed confirmation of sustained distant speech after an intro but not music alone', () => {
+  for (const support of [true,false]) {
+    const final = vi.fn()
+    const capture = new GuidedCapture({
+      preview: async () => null, canPreview: () => false, previewDelay: async () => 0, final
+    }, .8, true)
+    const send = (frames: number, p: number, secondary = false) => {
+      for(let i=0;i<frames;i++) capture.push(new Float32Array(512),p,p,secondary)
+    }
+    send(81,.1)
+    send(4,.68)
+    send(26,.54)
+    send(12,.06)
+    send(4,.06,support)
+    send(50,.03)
+    expect(final).toHaveBeenCalledTimes(support ? 1 : 0)
+  }
+})
+
+it('can request bounded verification of sustained dual-detector remote speech, but never for background alone', () => {
+  for (const supported of [true,false]) {
+    const recover=vi.fn(),final=vi.fn()
+    const c=new GuidedCapture({preview:async()=>null,canPreview:()=>false,previewDelay:async()=>0,final,recover},.8,true)
+    const frame = new Float32Array(512).fill(.04)
+    for(let i=0;i<35;i++)c.push(frame,.9,.9,true)
+    for(let i=0;i<180;i++)c.push(frame,0,0,false)
+    expect(final).toHaveBeenCalledOnce()
+    for(let i=0;i<44;i++)c.push(frame,.21,.21,supported)
+    for(let i=0;i<12;i++)c.push(frame,0,0,false)
+    expect(final).toHaveBeenCalledOnce()
+    expect(recover).toHaveBeenCalledTimes(supported?1:0)
+    if (supported) {
+      expect(recover.mock.calls[0][1].recoveryOnly).toBe(true)
+      expect(recover.mock.calls[0][0].length).toBeLessThan(48000)
+    }
+  }
+})
+
+it('opens speech before the first final only after sustained agreement under game noise', () => {
+  for(const type of ['both','background','weak','noRadio']) {
+    const final=vi.fn()
+    const c=new GuidedCapture({preview:async()=>null,canPreview:()=>false,previewDelay:async()=>0,final},.8,true)
+    const frame=new Float32Array(512).fill(.05)
+    for (let i=0;i<42;i++) {
+      const p=type==='background'?.025:type==='weak'?.15:i%6===1?.46:i%4===0?.34:.18
+      c.push(frame,p,p,type!=='noRadio')
+    }
+    for (let i=0;i<50;i++) c.push(frame,.01,.01,false)
+    expect(final).toHaveBeenCalledTimes(type==='both'?1:0)
+    if (type==='both') {
+      expect(final.mock.calls[0][1].speakerRegion).toBeNull()
+      expect(final.mock.calls[0][1].speechSeconds).toBeGreaterThan(1)
+    }
+  }
+})

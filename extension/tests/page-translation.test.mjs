@@ -7,7 +7,7 @@ import fs from 'node:fs';
  * list gives us: the same element object is reused for a different message. */
 function setup(semanticOnly=false,titleConfig=null){
  const chat=[], requests=[], statusRequests=[], rendered=[], intervals=new Map(), selectors=[], events={}, listeners=[]; let change, navigate;
- let now=Date.now(), nativeText='';
+ let now=Date.now(), nativeText='', nativeContainer, fastRead, nativeMutation;
  const video={tagName:'VIDEO',paused:false,seeking:false};
  const makeLine=()=>({className:'',textContent:'',dataset:{},children:[],isConnected:false,
   classList:{add(){},remove(){},toggle(){}},style:{setProperty(){}},
@@ -25,7 +25,7 @@ function setup(semanticOnly=false,titleConfig=null){
  const overlay={...makeLine(),captionWindow:{render:rows=>rendered.push(rows)}};
  const player={classList:{toggle(){},remove(){}}};
  const document={documentElement:{},
-  querySelector:selector=>selector==='#jtl-subtitles'?overlay:selector==='#movie_player'?player:selector==='#movie_player video'?video:selector===titleConfig?.selector?title:null,
+  querySelector:selector=>selector==='#movie_player .ytp-caption-window-container'?nativeContainer:selector==='#jtl-subtitles'?overlay:selector==='#movie_player'?player:selector==='#movie_player video'?video:selector===titleConfig?.selector?title:null,
   // Match the live-chat message selector only; the composer selector also
   // mentions yt-live-chat and must not receive these nodes.
   querySelectorAll:selector=>{
@@ -48,14 +48,18 @@ function setup(semanticOnly=false,titleConfig=null){
  let scan;
  const root={nodeType:1,isConnected:true,closest:()=>null,matches:()=>false,querySelectorAll:document.querySelectorAll};
  vm.runInNewContext(['translation-guards.js','dom-changes.js','content.js'].map(file=>fs.readFileSync(new URL(`../${file}`,import.meta.url),'utf8')).join('\n'),
-  {chrome,window,location,document,Date:{now:()=>now},MutationObserver:class{constructor(fn){scan=fn;}observe(){}disconnect(){}},
-   setInterval(fn,delay){intervals.set(delay,fn);return delay;},clearInterval(id){intervals.delete(id);},setTimeout(fn,delay){if(delay===250)fn();return 0;},clearTimeout(){},console});
+  {chrome,window,location,document,Date:{now:()=>now},MutationObserver:class{constructor(fn){this.fn=fn;}observe(target){if(target===document.documentElement)scan=this.fn;else if(target===nativeContainer)nativeMutation=this.fn;}disconnect(){if(this.fn===nativeMutation)nativeMutation=undefined;}},
+   setInterval(fn,delay){intervals.set(delay,fn);return delay;},clearInterval(id){intervals.delete(id);},setTimeout(fn,delay){if(delay===250)fn();if(delay===50)fastRead=fn;return delay;},clearTimeout(id){if(id===50)fastRead=undefined;},console});
  return {chat,title,requests,statusRequests,makeNode,selectors,intervals,mutate:records=>scan(records),
   scan:()=>scan([{type:'childList',target:root,addedNodes:[root],removedNodes:[]}]),navigate:href=>{if(href)window.location.href=href;navigate?.();},runtime:chrome.runtime,
   rendered,poll:()=>events.visibilitychange(),
   changeVideo(id){location.searchParams.set('v',id);},
   push:(item,running,revisionOrNative)=>listeners.forEach(receive=>receive({type:'subtitle-update',item,running,
    ...(typeof revisionOrNative==='boolean'?{nativeCaptions:revisionOrNative}:{nativeRevision:revisionOrNative})},{})),
+  mountCC(){nativeContainer={isConnected:true};},
+  redraw(text){nativeText=text;nativeMutation?.();},
+  frame(){now+=50;const fn=fastRead;fastRead=undefined;fn?.();},
+  observing:()=>Boolean(nativeMutation),
   seek(seeking){video.seeking=seeking;events[seeking?'seeking':'seeked']?.({target:video});},
   native(text,time,isPaused=false){nativeText=text;now+=time;video.paused=isPaused;intervals.get(350)?.();},
   toggle:v=>change({websiteTextOptInEnabled:{newValue:v}},'local')};
@@ -411,4 +415,25 @@ test('repeated chat on another YouTube video is translated in its channel contex
  assert.notEqual(latest,t.requests[0],'the first channel’s cached translation does not cross video navigation');
  latest.reply({ok:true,text:'晚安，我是鹿乃'});await settle();
  assert.equal(next.lines[0].textContent,'中：晚安，我是鹿乃');
+});
+
+test('native CC redraws share one quick read, detach on stop and never leak across a seek',async()=>{
+ const t=setup();await settle();
+ t.mountCC();t.push(null,true,0);
+ assert.equal(t.observing(),true);
+ t.redraw('今夜');t.redraw('今夜は雪です。');
+ assert.equal(t.requests.length,0);
+ t.frame();
+ assert.deepEqual(t.requests.map(r=>r.message.text),['今夜は雪です。']);
+ t.native('今夜は雪です。',300);
+ assert.equal(t.requests.length,1,'the fallback poll must not duplicate the new caption');
+ t.redraw('古い未確定字幕');t.seek(true);t.frame();
+ assert.equal(t.observing(),false);
+ assert.deepEqual(t.requests.map(r=>r.message.type),['native-caption','subtitle-reset']);
+ t.requests.at(-1).reply({ok:true,text:{running:true,nativeRevision:1}});
+ await settle();t.redraw('新しい動画です。');t.seek(false);
+ assert.equal(t.observing(),true);
+ t.redraw('停止後は送らない');t.push(null,false,1);t.frame();
+ assert.equal(t.observing(),false);
+ assert.equal(t.requests.at(-1).message.text,'新しい動画です。');
 });

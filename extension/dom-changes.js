@@ -27,7 +27,7 @@
     });
   }
 
-  function observe(scan, { active = () => true, delay = 250, attributeFilter = ['contenteditable'] } = {}) {
+  function observe(scan, { active = () => true, delay = 250, onOwnedRemoved, attributeFilter = ['contenteditable'] } = {}) {
     let timer, scheduled = false, observing = false, disconnected = false;
     const shouldObserve = () => !disconnected && !document.hidden && active();
     let added = new Set(), changed = new Set(), removed = false;
@@ -48,7 +48,7 @@
           pageChanged = true;
         }
         for (const node of record.removedNodes) {
-          if (owned(node)) continue;
+          if (owned(node)) { onOwnedRemoved?.(node, target); continue; }
           removed = pageChanged = true;
         }
         if (pageChanged) changed.add(target);

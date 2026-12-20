@@ -55,6 +55,11 @@ function setup(hostname,japaneseOverride,composerDistractor,semanticOnly=false,g
  vm.runInNewContext(source,{Date:{now:()=>now},VocaLumeStreamerVocabulary:{isStandaloneGreeting},window,document,location:{hostname},chrome,MutationObserver:class{constructor(fn){scan=fn;}observe(){}disconnect(){disconnected=true;}},setTimeout(fn,delay){if(delay===250||delay===350||delay===0)fn();else expiry=fn;return delay;},clearTimeout(){},setInterval(){intervalCount++;},Event:class{},InputEvent:class{}});
  return {requests,statusRequests,translationLines,controls,box,shell,selectors,rendered,node:japanese,
   scan:()=>scan([{type:'childList',target:root,addedNodes:[root],removedNodes:[]}]),
+  removeLine(line){
+   line.remove();
+   line.nodeType=1;line.closest=selector=>selector.includes('jtl-')?line:null;
+   scan([{type:'childList',target:Object.assign(japanese.parentElement,{nodeType:1}),addedNodes:[],removedNodes:[line]}]);
+  },
   poll:()=>documentEvents.visibilitychange(), runtime:chrome.runtime,stopped:()=>disconnected,
   intervalCount:()=>intervalCount,expire:()=>expiry(),
   edit(value){box.value=value;documentEvents.input({composedPath:()=>[box]});},
@@ -502,4 +507,52 @@ test('Twitch: after a remount, retyping the same text still counts as a change t
  draft.reply({ok:true,text:{draft:'다음에는 언제 방송하나요?'}});await settle();
  assert.equal(t.box.value,'下次什麼時候開台？');
  assert.equal(replyStatus(t),'原文已修改，請重新翻譯');
+});
+
+test('Twitch reads the full message once across fragments, row metadata and semantic matches',async()=>{
+ const lines=[];
+ const bodyMatch=selector=>selector.includes('chat-line-message-body');
+ const leaf=text=>({innerText:text,children:[],isConnected:true,querySelectorAll:()=>[],
+  closest:selector=>bodyMatch(selector)?body:selector==='.chat-line__message'?row:null,
+  parentElement:{querySelector:()=>null},insertAdjacentElement(){}});
+ const pieces=[leaf('今日は配信を見られて'),leaf('嬉しい！')];
+ const body={...leaf('今日は配信を見られて嬉しい！'),children:pieces,matches:bodyMatch,
+  querySelectorAll:()=>pieces,insertAdjacentElement(_,line){line.isConnected=true;lines.push(line);}};
+ const name={...leaf('あかりさん'),closest:selector=>selector==='.chat-line__message'?row:null};
+ const row={...name,innerText:'あかりさん：今日は配信を見られて嬉しい！',
+  querySelector:selector=>bodyMatch(selector)?body:null,
+  querySelectorAll:selector=>selector.includes('jtl-social')?lines:[name,body,...pieces]};
+ body.parentElement=row;
+ const t=setup('www.twitch.tv',[row,body,...pieces,name]);await settle();
+ assert.deepEqual(t.requests.map(r=>r.message.text),['今日は配信を見られて嬉しい！']);
+ t.requests[0].reply({ok:true,text:'今天能看到直播好開心！'});await settle();
+ assert.deepEqual(lines.map(line=>line.textContent),['中：今天能看到直播好開心！']);
+});
+
+for(const phase of ['pending','complete'])test('Twitch restores a '+phase+' translation after a redraw without another request',async()=>{
+ const t=setup('www.twitch.tv');await settle();
+ const line=t.translationLines[0];
+ if(phase==='complete'){t.requests[0].reply({ok:true,text:'謝謝直播'});await settle();}
+ t.removeLine(line);await settle();
+ if(phase==='pending'){t.requests[0].reply({ok:true,text:'謝謝直播'});await settle();}
+ assert.equal(t.requests.length,1);
+ assert.equal(line.isConnected,true);
+ assert.equal(line.textContent,'中：謝謝直播');
+ t.removeLine(line);await settle();
+ assert.equal(line.isConnected,false,'do not fight a page repeatedly removing the same line');
+ t.scan();await settle();
+ assert.equal(t.requests.length,1);
+ assert.equal(t.translationLines.find(row=>row.isConnected).textContent,'中：謝謝直播');
+});
+
+test('Twitch never restores a translation under a recycled message',async()=>{
+ const t=setup('www.twitch.tv');await settle();
+ const line=t.translationLines[0];
+ t.node.textContent=t.node.innerText='新しいメッセージです。';
+ t.removeLine(line);await settle();
+ assert.equal(line.isConnected,false);
+ t.scan();await settle();
+ t.requests[1].reply({ok:true,text:'新的一則留言。'});
+ t.requests[0].reply({ok:true,text:'謝謝直播'});await settle();
+ assert.equal(t.translationLines.find(row=>row.isConnected).textContent,'中：新的一則留言。');
 });

@@ -35,6 +35,33 @@ const ccMaxChars = 120;
 const ccEndPunctuation = /[。！？.!?]+[」』”"）)]*$/u;
 const ccKey = text => text.replace(ccEndPunctuation, '').trimEnd();
 
+// Sliding window overlap adapted from jammaru/sakutto src/captions/asr-stream.ts
+// f7ee8bc6d0f6d61a779ec4033042a9d3ad2ea141, Copyright (c) 2026 jammaru.
+// MIT license included at reader/vendor/ocr/SAKUTTO-LICENSE.txt.
+const SPACELESS_SCRIPT =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+function rollingCaptionDelta(previous, next) {
+  if (previous.length === 0) return { delta: next, continued: false };
+  if (next === previous || previous.startsWith(next)) return { delta: '', continued: true };
+  if (next.startsWith(previous)) return { delta: next.slice(previous.length), continued: true };
+  const max = Math.min(previous.length, next.length);
+  for (let length = max; length >= 1; length -= 1) {
+    const overlap = previous.slice(previous.length - length);
+    if (!next.startsWith(overlap)) continue;
+    const before = previous[previous.length - length - 1] ?? '';
+    const after = next[length] ?? '';
+    if (wholeWordEdge(before, after)) return { delta: next.slice(length), continued: true };
+  }
+  return { delta: next, continued: false };
+}
+
+function wholeWordEdge(before, after) {
+  // Scripts without spaces delimit words per character, so their boundaries stay valid.
+  if (SPACELESS_SCRIPT.test(before) || SPACELESS_SCRIPT.test(after)) return true;
+  const edge = /[\s,.;:!?()[\]'"\u3000\u3001\u3002\uff0c\uff0e\uff01\uff1f]/u;
+  return (before.length === 0 || edge.test(before)) && (after.length === 0 || edge.test(after));
+}
+
 function extendsCue(previous, next) {
  if (next.startsWith(previous)) return true;
  // Rolling CC can revise the last word, or remove words before inserting a
@@ -78,11 +105,25 @@ export class RollingCaptionBuffer {
    const previous = this.lastSnapshot;
    const continuing = extendsCue(previous, visible);
    const tail = this.lastOutput;
-   const shiftedPastCommitted = tail && previous.endsWith(tail) &&
+   // A reflow can restore the full line after the player showed only its tail.
+   const restored = tail && previous === this.lastCommitted && tail.endsWith(previous);
+   const shiftedPastCommitted = tail && (previous.endsWith(tail) || restored) &&
      (ccKey(visible) === ccKey(tail) || (completeSentence(tail, language) && visible.startsWith(tail)));
    const pendingText = this.pending?.text;
-   const shiftedToPending = pendingText && previous.endsWith(pendingText) && visible.startsWith(pendingText);
-   if (!continuing && shiftedPastCommitted) {
+   const shiftedToPending = pendingText && (previous.endsWith(pendingText) || this.pending.head) && visible.startsWith(pendingText);
+   // Keep a rolled-off head only while its sentence is still pending.
+   // Require substantial overlap so common single kana cannot join unrelated lines.
+   let head = continuing ? this.pending?.head || '' : '';
+   if (!continuing && pendingText && !shiftedToPending && !shiftedPastCommitted) {
+    const {delta, continued} = rollingCaptionDelta(pendingText, visible);
+    const overlap = visible.length - delta.length;
+    if (continued && overlap >= 4 && pendingText.endsWith(visible.slice(0, overlap))) {
+     head = pendingText.slice(0, -overlap);
+    }
+   }
+   if (!continuing && head) {
+    this.lastCommitted = '';
+   } else if (!continuing && shiftedPastCommitted) {
     // Two-line CC windows discard the older line as a new one arrives.
     this.lastCommitted = tail;
    } else if (!continuing && shiftedToPending) {
@@ -96,18 +137,18 @@ export class RollingCaptionBuffer {
    // Drop a translated prefix only if the latest snapshot preserves its
    // sentence terminator. A rewritten ending can change the whole meaning.
    const prefix = this.lastCommitted;
-   const text = prefix && completeSentence(prefix, language) && visible.startsWith(prefix)
+   const text = head ? head + visible : prefix && completeSentence(prefix, language) && visible.startsWith(prefix)
     ? visible.slice(prefix.length).trimStart()
     : visible;
    if (text && ccKey(visible) !== ccKey(this.lastCommitted)) {
-    this.pending = {text, startedAt: this.pending?.startedAt ?? now, changedAt: now};
+    this.pending = {text, head, startedAt: this.pending?.startedAt ?? now, changedAt: now};
    } else {
     this.pending = null;
    }
   }
 
   const cue = this.pending;
-  if (cue && (completeSentence(cue.text, language) || visible.length - this.lastCommitted.length >= ccMaxChars ||
+  if (cue && (completeSentence(cue.text, language) || cue.text.length >= ccMaxChars ||
       now - cue.changedAt >= ccQuietMs || now - cue.startedAt >= ccMaxWaitMs)) {
    finished.push(...this.flush());
   }

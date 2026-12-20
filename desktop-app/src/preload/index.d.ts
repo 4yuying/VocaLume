@@ -22,7 +22,9 @@ export interface ElectronAPI {
   decodeMediaFile: (path: string) => Promise<Uint8Array>
   exportFileTranscript: (contents: string) => Promise<void>
   exportFileSubtitles: (contents: string) => Promise<boolean>
-  translateText: (text: string, sourceLanguage: string, targetLanguage: string) => Promise<string>
+  translateText: (text: string, sourceLanguage: string, targetLanguage: string, id?: number, preview?: (value: string) => void) => Promise<string>
+  prepareText: () => Promise<boolean>
+  cancelText: (id: number) => Promise<void>
   voiceReply: (audio: Float32Array, sourceLanguage: string, targetLanguage: string) => Promise<VoiceReplyResult>
   chooseMediaFolder: () => Promise<string | null>
   scanMediaFolder: () => Promise<{ files: { path: string; name: string; revision: string }[]; eventDriven: boolean } | null>
@@ -34,6 +36,8 @@ export interface ElectronAPI {
   onMediaFileCue: (callback: (cue: MediaFileCue) => void) => (() => void)
   pushRealtimeAudio: (audioData: Float32Array | number[]) => Promise<unknown>
   speechBoundary: (boundary: 'start' | 'end') => Promise<unknown>
+  onOverlapCaption: (callback: (data: { sourceText: string; translatedText: string }) => void) => (() => void)
+  onCaptionSpeaker: (callback: (data: { timestamp: number; speakerLabel: string; speakerIndex: number }) => void) => (() => void)
   onTranslationResult: (callback: (data: unknown) => void) => (() => void)
   onInterimResult: (callback: (data: unknown) => void) => (() => void)
   onSubtitleActivity: (callback: (at: number) => void) => (() => void)

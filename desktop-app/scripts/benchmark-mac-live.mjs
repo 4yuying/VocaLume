@@ -31,14 +31,15 @@ if (!Array.isArray(textTimes) || textTimes.some(value => !Number.isFinite(value)
 }
 
 const runtime = join(homedir(), 'Library', 'Application Support', 'VocaLume', 'haas-ja')
-const ggufName = 'HY-MT1.5-1.8B-Q4_K_M.gguf'
+const plamo = process.env.JTL_BENCH_PLAMO === '1'
+const ggufName = plamo ? 'plamo-3-translate-0.8b-Q4_K_M.gguf' : 'HY-MT1.5-1.8B-Q4_K_M.gguf'
 const model = join(homedir(), 'Library', 'Application Support', 'live-translate', 'models', 'gguf', ggufName)
 await Promise.all([access(join(runtime, 'speech')), access(join(runtime, 'haas-q8.gguf')), access(model), access(main)])
 const profile = await mkdtemp(join(tmpdir(), 'vocalume-mac-live-profile-'))
 await mkdir(join(profile, 'models', 'gguf'), { recursive: true })
 await symlink(model, join(profile, 'models', 'gguf', ggufName))
 const settings = {
-  uiLanguageChoice: 'en', isFirstRun: false, hasCompletedSetup: true, translationEngine: 'offline-hymt15',
+  uiLanguageChoice: 'en', isFirstRun: false, hasCompletedSetup: true, translationEngine: plamo ? 'offline-plamo3' : 'offline-hymt15',
   sttEngine: 'haas-ja-fast', sourceLanguage: 'ja', targetLanguage: 'zh', streamingIntervalMs: 800,
   audioSource: 'microphone', noiseSuppressionEnabled: process.env.JTL_BENCH_DENOISE === '1',
   slmKvCacheQuant: true, slmSpeculativeDecoding: false,
@@ -189,7 +190,7 @@ try {
     args: [fileURLToPath(new URL('../e2e/isolated-bootstrap.cjs', import.meta.url)),
       '--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
     env: { ...process.env, JTL_UI_PROFILE: profile, JTL_UI_BUILD: main, SKIP_ONBOARDING: '1' },
-    timeout: 20_000
+    timeout: 60_000
   })
   app.process().stderr?.on('data', value => recordDiagnostic(value.toString()))
   let stdoutTail = ''
@@ -255,6 +256,14 @@ try {
   settingsPage.on('pageerror', error => recordDiagnostic(error.message))
   if (!subtitlePage) throw Error('Subtitle renderer did not open.')
   await subtitlePage.waitForLoadState('domcontentloaded')
+  // Production forwards previews only to a visible window. Avoid covering
+  // the user's screen while exercising the actual subscription and DOM.
+  if (plamo) await app.evaluate(({ BrowserWindow }) => {
+    const overlay = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().endsWith('#/subtitle'))
+    overlay.setOpacity(0)
+    overlay.setIgnoreMouseEvents(true)
+    overlay.showInactive()
+  })
   await Promise.all([settingsPage.evaluate(rendererTiming), subtitlePage.evaluate(rendererTiming)])
   await settingsPage.evaluate(async ({ wavBase64, textTimes, sampleRate }) => {
     const marks = { mic: 0, finals: [], interim: [], status: [] }
@@ -342,7 +351,7 @@ try {
       if (pressure.memoryPressure === 'critical') throw Error('Stopped due to critical memory pressure.')
     }
     if (captureStarted && now >= captureStarted + fixture.durationMs + 1500) break
-    if (!captureStarted && now >= startedAt + 30_000) {
+    if (!captureStarted && now >= startedAt + 120_000) {
       const status = await settingsPage.evaluate(() => document.body.innerText.slice(-600))
       throw Error(`Capture did not start. ${status}`)
     }
@@ -377,6 +386,7 @@ try {
       longTasksMs: summarize(sessionGaps(render.longTasks)), timerGapsMs: summarize(sessionGaps(render.timer))
     }]
   }))
+  report.overlay = overlay.entries.map(({ at, text }) => ({ ms: at - captureStarted, text }))
   report.interimEvents = timing.interim.length
   report.runtimeLogCounts = runtimeLogCounts
   report.sourceInterim = timing.interim.map(({ at, source }) => ({ at: at - captureStarted, source }))

@@ -253,3 +253,37 @@ it('preserves the source when the Cantonese rewrite contains a truncated charact
   expect(normalizeWrittenCantonese('明天我會去\uFFFD', '聽日我哋去直播。')).toBe('明天我們去直播。')
   expect(normalizeWrittenCantonese('明天我們會去直播。', '聽日我哋去直播。')).toBe('明天我們會去直播。')
 })
+
+it('handles regional Chinese labels and limits live vocabulary to the right sense', async () => {
+  const tw = (await buildPlamo3Prompt('今夜は配信します。', 'ja', 'zh_TW')).toString()
+  expect(tw).toContain('zh-hant<|plamo:msg|>')
+  expect(tw).toContain('配信<|plamo:item|>直播')
+  const cn = (await buildPlamo3Prompt('今夜は配信します。', 'ja', 'zh-CN')).toString()
+  expect(cn).toContain('zh-hans<|plamo:msg|>')
+  expect(cn).not.toContain('配信<|plamo:item|>直播')
+  expect(plamoTraditionalCaptionTerms('明日は新作アルバムを配信します。', 'ja', 'zh')).not.toContainEqual({source:'配信',target:'直播'})
+  expect(plamoLiveTerms('新聞の切り抜きを公開します。', 'ja', 'zh')).not.toContainEqual({source:'切り抜き',target:'精華剪輯'})
+  const personal = (await buildPlamo3Prompt('今夜は配信します。', 'ja', 'zh', [{ source:'配信します', target:'開台' }])).toString()
+  expect(personal).toContain('配信します<|plamo:item|>開台')
+  expect(personal).not.toContain('配信<|plamo:item|>直播')
+})
+
+it('uses a matched Japanese game sense only in Traditional Chinese and defers to personal terms', async () => {
+  const text = '夜にサーマルで見た。'
+  expect((await buildPlamo3Prompt(text,'ja','zh')).toString()).toContain('熱顯像')
+  expect((await buildPlamo3Prompt(text,'ja','en')).toString()).not.toContain('熱顯像')
+  const custom = (await buildPlamo3Prompt(text,'ja','zh',[{source:'サーマル',target:'熱成像儀'}])).toString()
+  expect(custom).toContain('熱成像儀')
+  expect(custom).not.toContain('熱顯像')
+})
+
+it('does not copy the previous municipality into the next Japanese list item', async () => {
+  const history = [{ source: '根室市や浜中町、', translated: '根室市與濱中町，' }]
+  const current = '中標津町などで震度5弱の強い揺れを観測しました。'
+  const prompt = (await buildPlamo3Prompt(current, 'ja', 'zh', undefined, { history })).toString()
+  expect(prompt).toContain(current)
+  expect(prompt).not.toContain('根室市')
+  for (const line of ['浜中町で観測しました。','続報をお伝えします。']) {
+    expect((await buildPlamo3Prompt(line, 'ja', 'zh', undefined, { history })).toString()).toContain('根室市')
+  }
+})

@@ -1,0 +1,68 @@
+// Offsets are 16 kHz sample positions within one four-second analysis.
+// No phrase, profile, VAD state or audio crosses a stream boundary.
+export type VoiceCut = { start: number; stop: number; voiced: number }
+export type SeparatedAudio = {
+  tracks: [Float32Array, Float32Array] | null
+  cuts: VoiceCut[][]
+  original: VoiceCut[]
+}
+
+export function speechCuts(vad: readonly number[]): VoiceCut[] {
+  const runs: (VoiceCut & { peak: number })[] = []
+  for (let i = 0; i < vad.length; i++) {
+    if (!(vad[i] >= .43)) continue
+    const start = i * 512
+    let run = runs.at(-1)
+    if (!run || start - run.stop >= 3072) {
+      run = { start, stop:start, voiced:0, peak:0 }
+      runs.push(run)
+    }
+    run.stop = start + 512
+    run.voiced++
+    run.peak = Math.max(run.peak, vad[i])
+  }
+  return runs.filter(r => r.voiced >= 8 && r.peak >= .75)
+    .map(({start,stop,voiced}) => ({start,stop,voiced}))
+}
+
+// Preserve consonants next to the VAD edge without including a second
+// turn. The original, unmodified mixture is kept for independent checking.
+export function cutSpeech(samples: Float32Array, run: VoiceCut): Float32Array {
+  return samples.subarray(Math.max(0, run.start - 2944), Math.min(samples.length, run.stop + 1728))
+}
+
+// Fade separated noise only outside all voiced regions. This can remove
+// bleed from the dominant microphone without moving any word timestamps.
+export function maskSpill(samples: Float32Array, cuts: VoiceCut[]): void {
+  if (!cuts.length) return
+  let k = 0
+  for (let i = 0; i < samples.length; i++) {
+    while (k < cuts.length && i > cuts[k].stop) k++
+    const lead = k < cuts.length ? cuts[k].start - i - 3200 : Infinity
+    const tail = k ? i - cuts[k-1].stop - 2048 : Infinity
+    const distance = Math.min(lead, tail)
+    if (distance > 0) samples[i] *= Math.max(.04, 1 - distance / 768)
+  }
+}
+
+// A brief radio reply can have very little total energy relative to four
+// seconds of commentary. Test the simultaneous portion on its own. Ignore
+// frames that are nearly scaled copies (leakage, including inverted phase).
+export function hasLocalOverlap(a: Float32Array, b: Float32Array): boolean {
+  if (a.length !== b.length) return false
+  let run = 0
+  for (let i = 0; i + 320 <= a.length; i += 320) {
+    let x = 0, y = 0, xy = 0
+    for (let j = i; j < i + 320; j++) {
+      x += a[j] * a[j]
+      y += b[j] * b[j]
+      xy += a[j] * b[j]
+    }
+    if (Math.min(x,y) > Math.max(.001,Math.max(x,y) * .016) && xy * xy < .81 * x * y) {
+      if (++run >= 12) return true
+    } else {
+      run = Math.max(0, run - 2)
+    }
+  }
+  return false
+}

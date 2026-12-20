@@ -21,8 +21,16 @@ contextBridge.exposeInMainWorld('api', {
   decodeMediaFile: (path: string) => ipcRenderer.invoke('decode-media-file', path),
   exportFileTranscript: (contents: string) => ipcRenderer.invoke('export-file-transcript', contents),
   exportFileSubtitles: (contents: string): Promise<boolean> => ipcRenderer.invoke('export-file-subtitles', contents),
-  translateText: (text: string, sourceLanguage: string, targetLanguage: string) =>
-    ipcRenderer.invoke('translate-text', text, sourceLanguage, targetLanguage) as Promise<string>,
+  translateText: async (text: string, sourceLanguage: string, targetLanguage: string, id?: number, preview?: (value: string) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, request: number, value: string): void => {
+      if (request === id) preview?.(value)
+    }
+    if (preview) ipcRenderer.on('text-preview', listener)
+    try { return await ipcRenderer.invoke('translate-text', text, sourceLanguage, targetLanguage, id) as string }
+    finally { if (preview) ipcRenderer.off('text-preview', listener) }
+  },
+  prepareText: () => ipcRenderer.invoke('prepare-text') as Promise<boolean>,
+  cancelText: (id: number) => ipcRenderer.invoke('cancel-text', id) as Promise<void>,
   voiceReply: (audio: Float32Array, sourceLanguage: string, targetLanguage: string) =>
     ipcRenderer.invoke('voice-reply', audio, sourceLanguage, targetLanguage),
   chooseMediaFolder: () => ipcRenderer.invoke('choose-media-folder'),
@@ -51,6 +59,16 @@ contextBridge.exposeInMainWorld('api', {
   speechBoundary: (boundary: 'start' | 'end') => ipcRenderer.invoke('speech-boundary', boundary),
 
   // Translation results
+  onOverlapCaption: (callback: (data: { sourceText: string; translatedText: string }) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, data: Parameters<typeof callback>[0]): void => callback(data)
+    ipcRenderer.on('overlap-caption', handler)
+    return () => ipcRenderer.off('overlap-caption', handler)
+  },
+  onCaptionSpeaker: (callback: (data: { timestamp: number; speakerLabel: string; speakerIndex: number }) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, data: Parameters<typeof callback>[0]): void => callback(data)
+    ipcRenderer.on('caption-speaker', handler)
+    return () => ipcRenderer.off('caption-speaker', handler)
+  },
   onTranslationResult: (callback: (data: unknown) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, data: unknown): void => callback(data)
     ipcRenderer.on('translation-result', handler)

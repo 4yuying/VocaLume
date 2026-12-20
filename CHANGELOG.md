@@ -2,6 +2,53 @@
 
 This file records user-facing changes. Public preview builds use `beta-vX.Y.Z` tags; stable builds use `vX.Y.Z` tags.
 
+## 4.7.1 - 2026-12-20 (local build)
+
+- Split a live instruction from a separately timed response. Start cancellable translation for long Japanese turns during short measured pauses.
+- Check brief, quiet overlaps locally. Recheck separate speech intervals when a full-window read fails and reject repeated acknowledgements.
+- Compare the ends of a short radio turn against known voices before assigning a speaker. Filter additional game equipment announcements.
+- Clear speech detector history at the silent break after a loud intro. Leave the audio and session clock untouched.
+- Check short tactical commands on both passes and match brief remote replies across separate cues. Release the separation model’s scratch space between calls.
+- Interpret weapon attachments, lines of fire and zone calls using nearby Japanese game context.
+- Catch sustained low-volume openings when both speech detectors agree with a short offset. Preserve the pause before a new exclamation.
+- Recheck short Japanese verbs in overlap and require separate acoustic evidence for ambiguous courtesy phrases.
+- Use battle royale terminology for closing rings, rotations and observer views.
+- Process decoded live audio batches directly on supported Macs. Keep a bounded queue and release detection on stop.
+- Inspect the last part of each exchange and recheck quiet replies after a pause. Show confirmed second lines even after the first caption fades.
+- Keep a previous translation briefly when two finished live cues arrive together. Use shorter clean voice regions to match remote players.
+- Disambiguate Japanese combat, movement and crafting terms with recent source evidence and respect personal vocabulary.
+
+- Start local guided Japanese captions and separate overlapping voices on YouTube live pages as well as Twitch channels. Close the first caption at a clear pause.
+- Check sustained speech before an isolated game sound can start a caption. Preserve short turns in an active conversation.
+- Analyze the end of short exchanges. Recover independently confirmed replies and reject conflicting names, numbers and negatives.
+- Keep a stable reference for returning speakers and match quiet replies without updating their voice profiles.
+
+- Prepare a new local Haas-ja Fast recognizer for a selected Twitch session. Use temporary CPU recognition when Metal startup stalls on supported Macs.
+- Keep short radio replies near recently confirmed speech. Compare overlapping speakers with independent speech detection and a second recognition pass before translating.
+- Use a dominant speech interval for speaker matching. A short, strong match may reuse an existing speaker number without changing its voice profile.
+- Recognize rune crafting and parrying in Japanese captions. Respect custom vocabulary and scope a channel pronunciation to its live session.
+
+- On supported Macs, capture Twitch audio while Haas-ja Fast loads for local PLaMo 3. Retry an empty fast playlist probe with the normal decoder settings.
+- Use Silero v5 on guided Twitch streams. Reject isolated short effects and keep a lower speech threshold during conversation.
+- Trim background tails before speaker matching. Confirm a new speaker after the first one with a second matching cue. Keep uncertain matches out of the voice profiles.
+- Check overlapping Twitch speech every two seconds when resources permit. Recover short, complete Japanese replies beside a strong foreground match. Limit repeat suppression to overlapping audio windows.
+
+- Use a native greedy Metal decoder for the bundled Apple Silicon PLaMo 3 Q4_K_M configuration. Keep the local fallback for large requests and unsupported systems.
+- With speaker identification enabled, check overlapping Japanese speech in the background on supported Twitch streams. Show a distinct second translation on its own line. Stop extra processing under memory or thermal pressure.
+- Keep kana names in short greetings and questions. Isolate new place names in split Japanese lists. Check recent game terms before interpreting ambiguous item names. Distinguish key presses, voice chat, vehicle impound and thermal clothing or paste from similar game terms.
+
+- Start the local livestream recognizer while an installed PLaMo 3 model loads. Separate short Japanese replies after a pause. Keep PLaMo 3 failures local.
+- Limit CPU work when Metal handles the entire PLaMo 3 0.8B model and reuse model-specific stop tokens. Preserve the context length and cancellation checks.
+- On supported Macs, the optional speaker setting uses the installed FluidAudio feature and embedding models for live cues. A late label can update only its own caption. Skip ambiguous voices and throttle under thermal load.
+- Stop the optional speaker helper cleanly under memory pressure. A cancelled startup no longer launches the fallback helper.
+- Overlap local PLaMo 3 startup with livestream link checks on eligible devices. Use a checked Metal load for the 0.8B Q4_K_M model on Apple Silicon.
+- Preserve replies after pauses, isolate identified speaker changes and match Japanese game terms from nearby speech. Keep personal terms first and reject unrelated changes in an optional Haas keyword pass.
+- Warm an installed PLaMo 3 model on demand, keep one shared worker and show provisional text in eligible caption, reader and desktop translation views.
+- Give live audio and interactive translations priority over queued page work. Keep visible paragraphs ahead of off-screen ones and preserve blank lines in pasted text.
+- Respect personal glossary entries and language changes. Refine Japanese livestream terminology and distinguish regional Chinese tags in PFML3 prompts.
+- Keep automatic desktop page and draft requests local on failure. A manually selected provider or browser mode can still use the network.
+- Restore captions after YouTube seeks, track changing caption windows and native video cues, and read multipart Twitch messages in order.
+
 ## 4.7.0 - 2026-12-07
 
 - Add a master on/off switch to the extension popup header. Turning it off pauses page, chat and typing translation, captions, reader tools and shortcuts on every site, and the toolbar icon shows OFF.

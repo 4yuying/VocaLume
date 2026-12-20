@@ -6,7 +6,7 @@ for (const [source, target] of [['LICENSE','LICENSE'],['docs/installation.md','I
   const markdown = readFileSync(source, 'utf8').replace(/\]\(([^\s)]+)\)/g, (match, link) => {
     if (/^(?:[a-z]+:|#|\/)/i.test(link)) return match;
     const path = posix.normalize(posix.join(dirname(source), link));
-    return `](https://github.com/clark970417-eng/VocaLume/blob/main/${path})`;
+    return `](https://github.com/4yuying/VocaLume/blob/main/${path})`;
   });
   writeFileSync(join(output, target), markdown);
 }

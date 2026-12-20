@@ -478,6 +478,8 @@ async function initialize() {
   $('#browserSpeechProfile').value = saved.browserSpeechProfile==='small-fp16'?'small-fp16':'default';
   $('#writingStyle').value = ['general', 'viewer', 'polite'].includes(saved.writingStyle) ? saved.writingStyle : 'general';
   renderEngine();
+  if (saved.speechMode === 'desktop' && $('#extensionEnabled').checked)
+    void send({type:'prepare-text'}).catch(() => {});
   if (!navigated) showPanel(saved.popupPanel, {remember: false});
   await Promise.all([loadCurrentSiteAccess(), loadTranslationStatus(), refresh()]);
   initialized = true;

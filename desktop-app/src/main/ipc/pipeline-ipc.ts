@@ -1,3 +1,5 @@
+import { liveDialoguePage } from '../../engines/live-dialogue'
+import { channelTerms } from '../../engines/japanese-game-context'
 import { availableParallelism, totalmem } from 'node:os'
 import { resolveMacSpeechEngine, resolveSpeechEngine, resolveWindowsJapaneseFallback } from '../../engine-selection'
 import { isHaasAvailable } from '../../engines/stt/HaasJaEngine'
@@ -93,7 +95,7 @@ export async function startPipeline(ctx: AppContext, config: PipelineStartConfig
         }
       })
     }
-    const result = await configurePipeline(ctx, config)
+    const result = await configurePipeline(ctx, config, owner)
     if (result.success) {
       ctx.pipelineInputOwner = owner
       if (owner === 'file') releaseCaptureClaim(ctx)
@@ -110,7 +112,7 @@ export async function startPipeline(ctx: AppContext, config: PipelineStartConfig
   }
 }
 
-async function configurePipeline(ctx: AppContext, config: PipelineStartConfig) {
+async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, owner: NonNullable<AppContext['pipelineInputOwner']>) {
     if (!ctx.pipeline) return { error: 'Pipeline not initialized' }
     if (ctx.pipeline.active) {
       await ctx.pipeline.stop() // Auto-stop before restart
@@ -300,7 +302,14 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig) {
       const personal = store.get('glossaryTerms') || []
       const org = store.get('orgGlossaryTerms') || []
       const { mergeGlossaries } = await import('../../engines/translator/glossary-manager')
-      ctx.pipeline!.setGlossary(mergeGlossaries(personal, org))
+      const glossary = mergeGlossaries(personal, org)
+      if (owner === 'app' && !config.mediaFileSession && store.get('audioSource') === 'stream' &&
+          config.translatorEngineId === 'plamo-3' && config.sttEngineId === 'haas-ja-fast' &&
+          store.get('sourceLanguage') === 'ja' && store.get('targetLanguage') === 'zh' &&
+          !store.get('adaptiveRoutingEnabled')) {
+        glossary.push(...channelTerms(store.get('liveStreamUrl') || '', glossary))
+      }
+      ctx.pipeline!.setGlossary(glossary)
 
       // Configure language settings (#263)
       ctx.pipeline!.setLanguageConfig(store.get('sourceLanguage'), store.get('targetLanguage'))
@@ -329,7 +338,10 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig) {
 
 
       try {
-        await ctx.pipeline.switchEngine(config)
+        const overlapLocalStream = !config.mediaFileSession && store.get('audioSource') === 'stream' &&
+          config.translatorEngineId === 'plamo-3' && !cantoneseTarget && !store.get('adaptiveRoutingEnabled')
+        const separateLiveVoices = overlapLocalStream && liveDialoguePage(store.get('liveStreamUrl') || '')
+        await ctx.pipeline.switchEngine({ ...config, overlapLocalStream, separateLiveVoices })
       } catch (err) {
         // Dispose leaked rotation provider instances on switchEngine failure
         if (rotationProviders) {
@@ -340,7 +352,7 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig) {
 
         // #575: Auto-fallback to cloud engine if local engine fails on fresh install
         const isLocalEngine = config.translatorEngineId && !['google-translate', 'google-public-translate', 'deepl-translate', 'gemini-translate', 'microsoft-translate', 'rotation-controller'].includes(config.translatorEngineId)
-        if (!cantoneseTarget && isLocalEngine && config.apiKey) {
+        if (!cantoneseTarget && isLocalEngine && config.apiKey && config.translatorEngineId !== 'plamo-3') {
           log.warn(`Local engine ${config.translatorEngineId} failed, falling back to Google Translate`)
           ctx.mainWindow?.webContents.send('status-update', `Local engine failed — falling back to cloud translation`)
 

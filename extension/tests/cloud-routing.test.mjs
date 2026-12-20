@@ -128,19 +128,17 @@ test('a slow on-device model is waited for instead of sending reading text elsew
  assert.equal(t.native.length,2);
 });
 
-test('desktop speech mode still translates page text when the desktop app cannot answer',async()=>{
+test('desktop local mode reports failure without sending page text or drafts to a public service',async()=>{
  // Arrange
  const t=setup('desktop');
  delete t.saved.cloudTranslation;
  t.state.nativeDown=true;t.state.outputs=['明天有會議。'];
 
  // Act
- const page=await t.readerTranslation('明日は会議があります。','ja-zh',[],false);
-
- // Assert
- assert.equal(page,'明天有會議。');
- assert.equal(t.calls.length,1);
- assert.equal(new URL(t.calls[0].url).hostname,'translate.googleapis.com');
+ await assert.rejects(t.readerTranslation('明日は会議があります。','ja-zh',[],false),/disconnected/);
+ const draft=await t.call({type:'make-draft',text:'明天我不會直播。',direction:'zh-ja'});
+ assert.equal(draft.ok,false);
+ assert.equal(t.calls.length,0);
 });
 
 test('changing the chosen model invalidates reading and draft caches; API failure stays visible',async()=>{

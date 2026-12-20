@@ -1,3 +1,6 @@
+import { prepareRecognizer } from '../stream-recognizer'
+import type { AppContext } from '../app-context'
+import { prepareStreamModel } from '../prepare-text-model'
 import { app, ipcMain } from 'electron'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -24,7 +27,7 @@ function reportedError(error: unknown): { error: string } {
 }
 
 /** Caption a livestream from its page link, without playing the page. */
-export function registerLiveStreamIpc(): void {
+export function registerLiveStreamIpc(ctx: AppContext): void {
   const toolRoot = join(app.getPath('userData'), 'yt-dlp')
   let checked: { page: string; stream: LiveStream; at: number } | undefined
   let current: AbortController | undefined
@@ -34,6 +37,11 @@ export function registerLiveStreamIpc(): void {
     if (!page) throw new LiveStreamError('Paste a livestream link first.')
     const tool = await installedStreamTool(toolRoot)
     if (!tool) throw new LiveStreamError('Download yt-dlp under Sound source first.')
+    // Overlap local startup with link resolution. Reconnects never prewarm.
+    if (!signal) {
+      prepareRecognizer(ctx, () => true)
+      prepareStreamModel(ctx, () => true)
+    }
     return { page, stream: await resolveLiveStream(tool.path, page, signal), at: Date.now() }
   }
 

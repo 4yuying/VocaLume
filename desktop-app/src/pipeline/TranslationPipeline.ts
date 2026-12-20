@@ -30,7 +30,7 @@ import type { AdaptiveRoutingConfig } from './AdaptiveRouter'
 import { createLogger } from '../main/logger'
 import { isNetworkCascadeTranslator } from '../engine-selection'
 import { contextualShortReply } from '../engines/translator/contextual-short-reply'
-import { subscribePerformanceState } from '../main/performance-state'
+import { dialogueBudget, performanceState, subscribePerformanceState } from '../main/performance-state'
 
 const log = createLogger('pipeline')
 
@@ -184,6 +184,7 @@ export class TranslationPipeline extends EventEmitter {
       },
       getGER: () => this.ger,
       getDraftSTTEngine: () => this.draftSttEnabled ? this.engineManager.getDraftStt(this.draftSttEngineId) : null,
+      useOverlap: () => this.diarizationEnabled && !!this.engineManager.config?.separateLiveVoices,
       getDiarizer: () => this.diarizationEnabled
         ? process.platform === 'win32' ? this.engineManager.getDiarizer('sherpa-speaker')
           : process.platform === 'darwin' && process.arch === 'arm64' ? this.engineManager.getDiarizer('fluid-audio') : null
@@ -266,6 +267,7 @@ export class TranslationPipeline extends EventEmitter {
     this.configurationRevision++
     this.translationCache.clear()
     this.streaming.resetSourceContext()
+    this.contextBuffer.reset()
     this.glossary = glossary.map(entry => ({ ...entry }))
     this.engineManager.sttEngine?.setVocabularyHints?.(this.glossary.map(entry => entry.source))
     this.engineManager.sttEngine?.setGlossary?.(this.glossary)
@@ -312,6 +314,7 @@ export class TranslationPipeline extends EventEmitter {
   /** Enable or disable speaker diarization (#549) */
   setDiarizationEnabled(enabled: boolean): void {
     this.diarizationEnabled = enabled
+    if (!enabled) this.streaming.stopOverlap()
   }
 
   /** Configure adaptive quality routing (#547) */
@@ -384,6 +387,10 @@ export class TranslationPipeline extends EventEmitter {
       this.ger.reset()
       this.translationCache.clear()
       await this.engineManager.disposeEngines()
+      // Start the opt-in helper concurrently. It never owns the caption startup barrier.
+      const pressure = performanceState()
+      if (this.diarizationEnabled && config.mode === 'cascade' && process.platform === 'darwin' &&
+          process.arch === 'arm64' && dialogueBudget(pressure, !!config.separateLiveVoices) !== 'off') this.engineManager.getDiarizer('fluid-audio')
       await this.engineManager.initializeEngines(config, this, this.sourceLanguage)
       this.engineManager.sttEngine?.setLanguage?.(this.sourceLanguage)
       this.engineManager.sttEngine?.setVocabularyHints?.(this.glossary.map(entry => entry.source))
@@ -441,12 +448,17 @@ export class TranslationPipeline extends EventEmitter {
     this.setState(PipelineState.RUNNING)
     this.consecutiveErrors = 0
     this.memoryMonitor.start()
-    this.unsubscribePerformance ??= subscribePerformanceState(state => {
+    // Pressure may have changed during speech engine startup, before subscription.
+    const applyBudget = (state: ReturnType<typeof performanceState>) => {
       if (state.auxiliaryWorkPaused) this.streaming.pauseAuxiliaryWork()
-      if (state.speculativeTranslationPaused) {
-        void this.engineManager.releaseOptionalEngines(this.streaming.waitForOptionalWork())
+      const mode = dialogueBudget(state, this.liveDialogueActive)
+      if (mode === 'off') this.streaming.stopOverlap()
+      if (state.speculativeTranslationPaused || state.lowPowerMode) {
+        void this.engineManager.releaseOptionalEngines(this.streaming.waitForOptionalWork(), mode === 'limited')
       }
-    })
+    }
+    applyBudget(performanceState())
+    this.unsubscribePerformance ??= subscribePerformanceState(applyBudget)
   }
 
   /** Stop the session. With `retainTranslator`, a loaded translator of that id is
@@ -526,7 +538,8 @@ export class TranslationPipeline extends EventEmitter {
   }
 
   private async translateFinal(
-    text: string, from: Language, to: Language, recognitionConfidence?: number, sourceContext?: string, signal?: AbortSignal
+    text: string, from: Language, to: Language, recognitionConfidence?: number, sourceContext?: string, signal?: AbortSignal,
+    onPartial?: (text: string) => void
   ): Promise<string> {
     signal?.throwIfAborted()
     if (from === to) {
@@ -541,7 +554,7 @@ export class TranslationPipeline extends EventEmitter {
     const translator = this.engineManager.translator
     if (!translator) throw new Error('Translator engine not initialized')
     const context = { ...this.contextBuffer.forCaption(from, to, this.glossary.length ? this.glossary : undefined, sourceContext, translator.id),
-      ...(signal && { signal }) }
+      ...(signal && { signal }), ...(onPartial && { onPartial }) }
     // For other directions some engines still consume generated history. Avoid
     // carrying an answer from a different previous segment over to this cue.
     const allowCache = !this.adaptiveRouter.getConfig().enabled && ((from === 'ja' && to === 'zh') ||
@@ -681,6 +694,10 @@ export class TranslationPipeline extends EventEmitter {
       this.setState(PipelineState.IDLE)
       this.emit('error', new Error('Auto-recovery failed. Please restart manually.'))
     }
+  }
+
+  get liveDialogueActive(): boolean {
+    return this.diarizationEnabled && !!this.engineManager.config?.separateLiveVoices
   }
 
   // --- Streaming (delegated to StreamingProcessor) ---

@@ -1,4 +1,5 @@
 import { performanceState, pressureEscalation, subscribePerformanceState } from './performance-state'
+import { prepareTextModel } from './prepare-text-model'
 import { liveWork } from './live-work'
 import { isSpeechToneMode } from '../pipeline/SpeechTone'
 /** Private local adapter for the existing browser UI; uses the production pipeline. */
@@ -220,7 +221,7 @@ export async function startExtensionCompanion(
         // Another model replaces PLaMo 3 in the shared worker, leaving a kept copy nothing to keep.
         if (mode !== 'offline-plamo3') await releaseKeptText()
         translator = (mode === 'offline-plamo3' ? adoptKeptText() : undefined)
-          ?? (mode === 'offline-hymt2' ? new HunyuanMT2Translator({ variant: '7B-Q4_K_M' }) : new PLaMo3Translator())
+          ?? (mode === 'offline-hymt2' ? new HunyuanMT2Translator({ variant: '7B-Q4_K_M' }) : new PLaMo3Translator({kvCacheQuant: store.get('slmKvCacheQuant') ?? true}))
         translatorMode = mode
       }
       return translator
@@ -347,7 +348,7 @@ export async function startExtensionCompanion(
       // Recorded before the repeat check: a later correction may name this timestamp.
       revisions.set(r.timestamp, segment)
       if (revisions.size > 100) revisions.delete(revisions.keys().next().value!)
-      const result = { text: r.sourceText, translated: r.translatedText, targetLanguage: r.targetLanguage, speakerLabel: r.speakerLabel, speakerIndex: r.speakerIndex, interim: !!r.isInterim, final: !r.isInterim }
+      const result = { text: r.sourceText, translated: r.translatedText, targetLanguage: r.targetLanguage, speakerLabel: r.speakerLabel, speakerIndex: r.speakerIndex, interim: !!r.isInterim, ...(r.finalPreview && { finalPreview: true }), final: !r.isInterim }
       const shown = JSON.stringify(result)
       if (lastShown.get(segment) === shown) return
       lastShown.delete(segment)
@@ -415,7 +416,7 @@ export async function startExtensionCompanion(
       for (;;) {
         const newline = buffer.indexOf('\n'); if (newline < 0) break
         const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1)
-        let m: { id?: number; op?: string; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; youtubeGlossary?: unknown }
+        let m: { id?: number; op?: string; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
         try { m = JSON.parse(line) } catch { send({ ok: false, error: 'Invalid request' }); continue }
         if (!m || typeof m !== 'object') { send({ ok: false, error: 'Invalid request' }); continue }
         // Caption translations from the extension wait like audio, not like page text.
@@ -425,9 +426,15 @@ export async function startExtensionCompanion(
         const [from, to] = typeof direction === 'string' ? direction.split('-') as [Language, Language] : []
         const writtenRequest = !liveCaption && ((from === 'zh' && to === 'ja') || (from === 'ja' && to === 'zh' && m.quality === 'quality'))
         const youtubeTerms = m.op === 'translate' ? cleanYoutubeGlossary(m.youtubeGlossary) : []
+        // Snapshot only terms that affect this request, before coalescing.
+        const requestTerms = m.op === 'translate' && typeof m.text === 'string' && m.text.length <= 3000
+          ? mergeGlossaries(mergeGlossaries(store.get('glossaryTerms') || [], store.get('orgGlossaryTerms') || []), youtubeTerms)
+            .filter(term => term.source && m.text!.includes(term.source))
+          : []
         const key = m.op === 'translate' && !writtenRequest && typeof m.text === 'string' && m.text.length <= 3000
-          ? JSON.stringify([m.text, from, to, store.get('translationEngine'), youtubeTerms])
+          ? JSON.stringify([m.text, from, to, store.get('translationEngine'), requestTerms])
           : undefined
+        const interactive = m.op === 'translate' && m.interactive === true
         const existing = key === undefined ? undefined : pendingReads.get(key)
         if (existing && existing.ids.length < 16) {
           existing.ids.push(m.id)
@@ -474,6 +481,11 @@ export async function startExtensionCompanion(
                 // Read-only health information: do not create a renderer just to
                 // inspect whether background translation owns desktop windows.
                 result = { desktopUI: !!ctx.mainWindow, desktopOverlay: !!ctx.subtitleWindow, captureActive: pipeline.active }
+              } else if (m.op === 'prepare-text') {
+                // Do not hold the companion command queue while warming up.
+                void prepareTextModel(ctx, () => !closed && !textRequests && !pipeline.running &&
+                  store.get('translationEngine') === 'offline-plamo3').catch(() => {})
+                result = { accepted: true }
               } else if (m.op === 'settings') {
                 if (ctx.openSettings) ctx.openSettings()
                 else { ctx.mainWindow?.show(); ctx.mainWindow?.focus() }
@@ -587,10 +599,7 @@ export async function startExtensionCompanion(
                 // one model to load another, and measuring that swap against live
                 // audio put caption round trips above 20 s.
                 const writingStyle = m.writingStyle === 'viewer' || m.writingStyle === 'polite' ? m.writingStyle : 'general'
-                const youtubeGlossary = youtubeTerms.length > 0 ? mergeGlossaries(
-                  mergeGlossaries(store.get('glossaryTerms') || [], store.get('orgGlossaryTerms') || []),
-                  youtubeTerms
-                ) : []
+                const youtubeGlossary = requestTerms
                 const japaneseQualityDraft = from === 'ja' && to === 'zh' && m.quality === 'quality'
                 const isDraft = (from === 'zh' && to === 'ja') || japaneseQualityDraft
                 const captionMode = modeOf(store.get('translationEngine'))
@@ -630,7 +639,16 @@ export async function startExtensionCompanion(
                   if (isDraft) {
                     const draft = await writtenDraft(active, m.text, writingStyle, preempt, japaneseQualityDraft, youtubeGlossary)
                     result = { ...draft, ...(japaneseQualityDraft && { quality: captureBusy || preempt.aborted ? 'fast' : 'quality' }) }
-                  } else result = { text: await active.translate(m.text, from, to, { signal: preempt, previousSegments: [], ...(youtubeGlossary.length && { glossary: youtubeGlossary }) }) }
+                  } else {
+                    const onPartial = (value: string): void => {
+                      if (preempt.aborted || closed) return
+                      for (const id of read?.ids ?? [m.id]) send({ id, event: 'text-preview', text: value })
+                    }
+                    result = { text: await active.translate(m.text, from, to, {
+                      signal: preempt, previousSegments: [], ...(youtubeGlossary.length && { glossary: youtubeGlossary }),
+                      ...(m.streamOutput === true && { onPartial })
+                    }) }
+                  }
                 }
               } else throw new Error('Unsupported operation')
               if (!deferred) reply({ ok: true, result: m.op === 'decode' ? { ...(result as object), performance: performanceState() } : result })
@@ -665,7 +683,7 @@ export async function startExtensionCompanion(
           return retryRead
         }
         const schedule = (): void => {
-          void queue.run(audioPriority, run, read?.promote.signal).then(retryRead => {
+          void queue.run(audioPriority, run, read?.promote.signal, interactive).then(retryRead => {
             // A caption may interrupt an unrelated read. Give its waiters one
             // chance to finish after the caption, without reserving a second slot.
             if (retryRead) {

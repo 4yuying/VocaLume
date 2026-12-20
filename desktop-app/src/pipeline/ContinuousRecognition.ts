@@ -1,6 +1,19 @@
 import type { CaptionGuide, Language, SpeechEvidence, STTEngine, STTResult, TimedWord } from '../engines/types'
+import { gameAnnouncement, gameRecognitionHints, openingPhrase } from '../engines/japanese-game-context'
 import { isUnspokenOutro } from '../engines/stt/transcript-guard'
 import { findCaptionEnd, letters, pauseAfter, wordsText } from './CaptionBoundary'
+
+// Non-lexical exertion in a game mix can be consistently transcribed
+// as a word even in two decodes of the very same grunt. Keep short
+// answers, questions and any syllable with surrounding lexical speech.
+export function isolatedExertion(text: string, evidence: SpeechEvidence): boolean {
+  // A dense katakana loop in a very short game burst is not a reliable
+  // name. Do not invent a command or assign the effect a speaker.
+  if (evidence.liveDialogue && evidence.speechSeconds <= 2.2 &&
+      /^(?=[ァ-ヶー]{10,24}[ぁ-ん]{0,2}[。!！?？]*$)[ァ-ヶー]*([ァ-ヶー]{4,})\1[ァ-ヶー]*[ぁ-ん]{0,2}[。!！?？]*$/u.test(text.trim())) return true
+  return evidence.guided === true && evidence.speakerRegion === null &&
+    /^[くぐクグ][っッ]{1,2}[!！。…]*$/u.test(text.trim())
+}
 
 /** Earlier sound the recognizer hears again, so a caption need not start cold. */
 const LEAD_SECONDS = 4
@@ -70,6 +83,9 @@ export function firstNewWord(words: readonly TimedWord[], cut: number, shown: st
   let best = at
   let bestScore = -1
   for (let i = Math.max(0, at - DRIFT_WORDS); i <= Math.min(words.length, at + DRIFT_WORDS); i++) {
+    // A second person can repeat a word after a pause. It belongs to
+    // the new cue even if the text also matches the preceding speaker.
+    if (i > at && words[at].start >= cut + 0.16) break
     const before = i ? words[i - 1].end : cut
     const after = i < words.length ? words[i].start : cut
     if (after < cut - DRIFT_SECONDS || before > cut + DRIFT_SECONDS) continue
@@ -114,7 +130,7 @@ export class ContinuousRecognition {
     const { words } = heard
     const { segment, captureStartSample: start, captureEndSample: end } = evidence
     const source: Reading = { ...heard, segment, speechEnd: start + evidence.speechEndSample, end }
-    const found = findCaptionEnd(words, end / rate, source.speechEnd / rate)
+    const found = findCaptionEnd(words, end / rate, source.speechEnd / rate, evidence.liveDialogue)
     const caption = found ? words.slice(0, found.count) : words
     const text = wordsText(caption).trim()
     const guide: CaptionGuide = { pauseSamples: Math.round((letters(text) ? pauseAfter(text) : UNHEARD_PAUSE_SECONDS) * rate) }
@@ -122,7 +138,8 @@ export class ContinuousRecognition {
       guide.endSample = Math.min(end, Math.max(start + MIN_CAPTION_SECONDS * rate, Math.round(found.at * rate)))
       this.settled = { end: guide.endSample, words: caption, source }
     }
-    const spoken = this.heardBefore(text, start / rate, end / rate)
+    const spoken = this.heardBefore(text, start / rate, end / rate) ||
+      (evidence.opening && evidence.liveDialogue && evidence.speechSeconds >= .8 && openingPhrase(text))
     this.readings.push(source)
     return { text: spoken ? text : '', language: 'ja', isFinal: false, timestamp: Date.now(), guide }
   }
@@ -143,15 +160,41 @@ export class ContinuousRecognition {
     this.settled = undefined
     // These readings also heard the beginning of the next caption.
     this.readings = this.readings.filter(reading => reading.end > end)
-    if (!heard || !spoken) {
+    if (!heard || !spoken || isolatedExertion(text, evidence) || (evidence.liveDialogue && gameAnnouncement(text))) {
       this.previous = undefined
       return null
     }
     const joined = this.withLead(audio, evidence)
     const corrected = engine.correctsNames ? await engine.processAudio(joined, rate) : null
-    const result = corrected ? matchingEnd(corrected.text, heard.before, text) : text
-    this.previous = { end, text, audio: joined.slice(-LEAD_SECONDS * rate) }
-    return isUnspokenOutro(result, evidence) ? null : { text: result, language: 'ja', isFinal: true, timestamp: Date.now() }
+    let result = corrected ? matchingEnd(corrected.text, heard.before, text) || text : text
+    if (!engine.correctsNames && engine.recognizeWithHints) {
+      const hints = gameRecognitionHints(text, heard.before)
+      if (hints.length) {
+        const second = await engine.recognizeWithHints(audio, rate, hints).catch(() => null)
+        // Reject changes outside the proposed spelling, including omitted
+        // numbers, negatives and an adjacent speaker's reply.
+        const alias = hints[0].misheard?.[0]
+        const comparable = (s: string) => letters(s).replace(/取っとけ/u, '取っておけ')
+        if (second && alias && comparable(second.text) === comparable(text.replace(alias, hints[0].source))) result = second.text
+        else if (alias && evidence.liveDialogue && ['矢は','オオカミの子','パイロン'].includes(hints[0].source)) {
+          // In a mixture the alternate decoder may include a second voice
+          // after the object. Only accept the exact correction on a tight cut.
+          const begin = heard.words[0]?.start * rate - start
+          const finish = heard.words.at(-1)!.end * rate - start
+          if (Number.isFinite(begin + finish) && finish > begin) {
+            const piece = audio.subarray(Math.max(0,Math.floor(begin - rate * .2)), Math.ceil(finish + rate * .18))
+            const shifted = new Float32Array(piece.length + 4800)
+            shifted.set(piece,1600)
+            const attempt = await engine.recognizeWithHints(shifted, rate, hints).catch(() => null)
+            if (attempt && comparable(attempt.text) === comparable(text.replace(alias,hints[0].source))) result = attempt.text
+          }
+        }
+      }
+    }
+    const trailingQuiet = end - start - evidence.speechEndSample
+    this.previous = trailingQuiet >= rate * 0.45 && pauseAfter(text) <= 0.65
+      ? undefined : { end, text, audio: joined.slice(-LEAD_SECONDS * rate) }
+    return isUnspokenOutro(result, evidence) || (evidence.liveDialogue && gameAnnouncement(result)) ? null : { text: result, language: 'ja', isFinal: true, timestamp: Date.now() }
   }
 
   /** Positions compare only within one stream, which captures name before the caption number. */

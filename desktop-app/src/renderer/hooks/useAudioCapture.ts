@@ -1,3 +1,8 @@
+import { liveDialoguePage } from '../../engines/live-dialogue'
+import { dialogueInput, openDialogue } from './liveDialogueInput'
+import { SileroLegacy, SileroV5 } from '@ricky0123/vad-web/dist/models'
+import { ort } from '@ricky0123/vad-web/dist/real-time-vad'
+import { TwitchVoices } from './twitchVoices'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MicVAD } from '@ricky0123/vad-web'
 import { RealtimeChunker } from './realtimeChunker'
@@ -103,6 +108,7 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
   const [permissionError, setPermissionError] = useState<string | null>(null) // #48
   const [hasVirtualAudioDevice, setHasVirtualAudioDevice] = useState(false) // #125
 
+  const radioRef = useRef<TwitchVoices | null>(null)
   const vadRef = useRef<MicVAD | null>(null)
   const streamingCallbackRef = useRef<{ send: PreviewDelivery; canSend: () => boolean } | null>(null)
   const speechEndCallbackRef = useRef<FinalDelivery | null>(null)
@@ -248,6 +254,8 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
       loopbackStreamRef.current.getTracks().forEach((t) => t.stop())
       loopbackStreamRef.current = null
     }
+    radioRef.current?.stop()
+    radioRef.current = null
     liveStreamRef.current?.close()
     liveStreamRef.current = null
     const vadContext = vadAudioContextRef.current
@@ -307,14 +315,18 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
       const boundedCapture = /Macintosh/i.test(navigator.userAgent)
       const vadContext = new AudioContext()
       vadAudioContextRef.current = vadContext
+      const dialogue = boundedCapture && currentAudioSource === 'stream' && liveDialoguePage(liveStreamUrl)
       const guided = captureMode === 'cascade' && options?.guidedCaptions && !preferPauses ? new GuidedCapture({
         preview: (audio, evidence) => window.api.processAudioStreaming(audio, evidence),
+        recover: (audio, evidence) => {
+          if (vadAudioContextRef.current === vadContext) void window.api.processAudioStreaming(audio, evidence).catch(() => {})
+        },
         canPreview: () => streamingCallbackRef.current?.canSend() ?? false,
         previewDelay: () => window.api.getAudioPreviewDelay(),
         final: (audio, evidence) => {
           if (vadAudioContextRef.current === vadContext) speechEndCallbackRef.current?.(audio, evidence)
         }
-      }, effectiveInterval / 1000) : null
+      }, effectiveInterval / 1000, dialogue) : null
       const cascadeBuffer = captureMode === 'cascade' && boundedCapture && !preferPauses && !guided ? new CascadeCaptureBuffer() : null
       cascadeBufferRef.current = cascadeBuffer
       // #721: build the 100ms chunker only for realtime mode
@@ -329,8 +341,47 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
       const ownsAudio = captureMode === 'realtime' || !!guided
       let acceptedSamples = 0
       let nextMeterUpdate = 0
+      if (dialogue && guided && vadContext.sampleRate >= SAMPLE_RATE) {
+        const base = window.location.protocol === 'file:' ? 'vad-asset://host/' : '/vad/'
+        ort.env.wasm.wasmPaths = base
+        const load = async (name: string) => {
+          const response = await fetch(base + name)
+          if (!response.ok) throw new Error('Local VAD unavailable')
+          return response.arrayBuffer()
+        }
+        const primary = await SileroV5.new(ort, () => load('silero_vad_v5.onnx'))
+          .catch(() => null)
+        if (primary) {
+          if (vadAudioContextRef.current !== vadContext) { await primary.release(); return }
+          void SileroLegacy.new(ort, () => load('silero_vad_legacy.onnx')).then(model => {
+            if (vadAudioContextRef.current !== vadContext) return model.release()
+            radioRef.current = new TwitchVoices(model)
+            console.info('Live startup: local secondary VAD ready')
+          }).catch(() => console.warn('Secondary speech detector unavailable'))
+          const input = dialogueInput(vadContext.sampleRate, primary, (frame, p, packetEnd) => {
+            if (vadAudioContextRef.current !== vadContext) return
+            const radio = radioRef.current
+            const score = radio?.score(frame, p) ?? p
+            guided.push(frame, score, p, radio?.supported, packetEnd)
+            const now = performance.now()
+            if (inputLevel.needsSample && now >= nextMeterUpdate) {
+              nextMeterUpdate = now + 100
+              inputLevel.measure(frame)
+            }
+          }, reason => {
+            if (vadAudioContextRef.current === vadContext) sourceEndedCallbackRef.current?.(reason)
+          }, () => guided.started)
+          const live = await openDialogue(liveStreamUrl, vadContext.sampleRate, input)
+          if (vadAudioContextRef.current !== vadContext) { live.close(); return }
+          liveStreamRef.current = live
+          setIsCapturing(true)
+          live.start()
+          console.info('Live startup: direct dialogue PCM')
+          return
+        }
+      }
       const vad = await MicVAD.new({
-        model: 'legacy',
+        model: dialogue && guided ? 'v5' : 'legacy',
         audioContext: vadContext,
         getStream: async () => {
           if (currentAudioSource === 'stream') {
@@ -397,7 +448,10 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
           // storage. VAD only supplies turn-boundary hints or probabilities.
           if (ownsAudio) {
             realtimeChunkerRef.current?.push(frame)
-            guided?.push(frame, probabilities.isSpeech)
+            if (guided) {
+              const score = radioRef.current?.score(frame, probabilities.isSpeech) ?? probabilities.isSpeech
+              guided.push(frame, score, probabilities.isSpeech, radioRef.current?.supported)
+            }
             if (boundedCapture && isSpeakingRef.current) {
               acceptedSamples += frame.length
               if (acceptedSamples >= CAPTURE_CUT_SAMPLES) {
@@ -471,6 +525,18 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
       })
 
       vadRef.current = vad
+      if (dialogue && guided) {
+        const base = window.location.protocol === 'file:' ? 'vad-asset://host/' : '/vad/'
+        void SileroLegacy.new(ort, async () => {
+          const response = await fetch(base + 'silero_vad_legacy.onnx')
+          if (!response.ok) throw new Error('Local VAD unavailable')
+          return response.arrayBuffer()
+        }).then(model => {
+          if (vadAudioContextRef.current !== vadContext) return model.release()
+          radioRef.current = new TwitchVoices(model)
+          console.info('Live startup: local secondary VAD ready')
+        }).catch(() => console.warn('Secondary speech detector unavailable'))
+      }
       await vad.start()
       let frameTimeout: ReturnType<typeof setTimeout> | undefined
       try {

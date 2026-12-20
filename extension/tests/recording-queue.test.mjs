@@ -39,3 +39,21 @@ test('soft speech at 35 percent probability triggers while zero probability stay
  for(let i=0;i<45;i++){if(voice.push(new Float32Array(512),.35))captured=true;assert.equal(quiet.push(new Float32Array(512),0),null);}
  assert.equal(captured,true);
 });
+
+test('a seek during the initial write does not strand a pending recording',async()=>{
+ const saved=new Map();
+ const history={
+  write:async rows=>{for(const row of rows)saved.set(row.key,{...row});return rows.length;},
+  export:async()=>[...saved.values()]
+ };
+ const q=new RecordingQueue({history,translate:async text=>'譯文'+text});
+ q.beginSession('before');
+ const writing=q.add({key:'1',group:'1',session:'before',original:'甲'});
+ q.beginSession('after');
+ await writing;
+ await q.add({key:'2',group:'2',session:'after',original:'乙'});
+ await tick();
+ assert.equal(q.pending,0);
+ assert.deepEqual(q.rows('after').map(row=>row.translated),['譯文乙']);
+ assert.deepEqual((await q.export()).map(row=>row.translated),['譯文甲','譯文乙']);
+});

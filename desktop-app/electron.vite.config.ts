@@ -37,12 +37,13 @@ export default defineConfig({
           'whisper-worker': resolve(__dirname, 'src/main/whisper-worker.ts'),
           'sensevoice-worker': resolve(__dirname, 'src/main/sensevoice-worker.ts'),
           'korean-zipformer-worker': resolve(__dirname, 'src/main/korean-zipformer-worker.ts'),
+          'overlap-worker': resolve(__dirname, 'src/main/overlap-worker.ts'),
           'audio-analysis-worker': resolve(__dirname, 'src/main/audio-analysis-worker.ts'),
           'slm-worker': resolve(__dirname, 'src/main/slm-worker.ts')
         }
       },
       rollupOptions: {
-        external: ['node-llama-cpp', 'electron-audio-loopback', 'naudiodon', 'sherpa-onnx-node']
+        external: ['onnxruntime-node', 'node-llama-cpp', 'electron-audio-loopback', 'naudiodon', 'sherpa-onnx-node']
       }
     }
   },

@@ -56,3 +56,20 @@ When the user presses the download button, the desktop app fetches [yt-dlp](http
 ## VocaLume original material
 
 Clark-owned VocaLume contributions are covered by the root [VocaLume Noncommercial License](../../LICENSE). The MIT file in `desktop-app/LICENSE` is a retained upstream notice, not a license replacement for all VocaLume contributions. All third-party permissions below remain unchanged. Prior grants are not revoked.
+
+## Rolling YouTube captions
+
+The sliding-window overlap logic in `extension/cue-cursor.mjs` adapts
+[asr-stream.ts from Sakutto](https://github.com/jammaru/sakutto/blob/f7ee8bc6d0f6d61a779ec4033042a9d3ad2ea141/src/captions/asr-stream.ts),
+Copyright (c) 2026 jammaru, under the MIT license. The full notice is bundled
+in `reader/vendor/ocr/SAKUTTO-LICENSE.txt` in the extension. VocaLume retains
+pending text through a window shift and translates it at a sentence boundary.
+
+## Optional speech separation on Apple Silicon
+
+The Apple Silicon package includes the unmodified ConvTasNet Libri2Mix
+16 kHz noisy-speech separation model by JorisCos (Asteroid), exported to
+ONNX by iamdgarcia. The weights are licensed separately under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+See the [model notice](../../desktop-app/resources/overlap/NOTICE.txt) for
+the source revision and checksum.

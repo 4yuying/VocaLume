@@ -1,0 +1,164 @@
+import { expect, it } from 'vitest'
+import { gameAnnouncement, gameCaptionTerms, openingPhrase } from './japanese-game-context'
+import { dialogueBudget, PerformanceMonitor } from '../main/performance-state'
+
+it('only relaxes a memory-only warning for opted-in dialogue', () => {
+  const m = new PerformanceMonitor()
+  const warning = m.update({ memoryPressure:'warning', thermalState:'fair' }, 0)
+  expect(dialogueBudget(warning)).toBe('limited')
+  expect(dialogueBudget(warning, false)).toBe('off')
+  expect(dialogueBudget(m.update({ memoryPressure:'nominal' }, 1))).toBe('limited')
+  expect(dialogueBudget(m.snapshot(32000))).toBe('full')
+  expect(dialogueBudget(m.update({ thermalState:'serious' }, 33000))).toBe('off')
+  expect(dialogueBudget(m.update({ thermalState:'nominal' }, 33100))).toBe('off')
+  expect(dialogueBudget(m.update({ memoryPressure:'critical' }, 34000))).toBe('off')
+  expect(dialogueBudget(m.update({ memoryPressure:'warning' }, 34100))).toBe('off')
+  expect(dialogueBudget(m.update({ speedLimit:65 }, 66000))).toBe('off')
+  expect(dialogueBudget(m.update({ speedLimit:100, lowPowerMode:true }, 67000))).toBe('off')
+})
+it('does not erase players quoting an announcement or asking about the ring', () => {
+  expect(gameAnnouncement('垂直発射装置が活性化されるわよ。')).toBe(true)
+  expect(gameAnnouncement('新しいキルリーダーが誕生しました')).toBe(true)
+  for (const line of ['垂直発射装置が活性化されるわよって言った？','リングが閉じるよ','チャンピオンが倒されました？','先に逃げて！リングの縮小を開始します']) {
+    expect(gameAnnouncement(line)).toBe(false)
+  }
+})
+it('recognizes loot only when the surrounding mechanics support it', () => {
+  const line = 'これって漁ってる最中にこのモブに触られたら'
+  expect(gameCaptionTerms(line, []).map(t => t.target)).toEqual(expect.arrayContaining(['小怪','搜物資']))
+  expect(gameCaptionTerms('この辺のファーム', [{source:line}])).toContainEqual({source:'ファーム', target:'刷資源'})
+  for (const text of ['漁船で漁ってる最中に','牧場のファーム','映画のモブに触った']) {
+    expect(gameCaptionTerms(text, [{source:line}])).toEqual([])
+  }
+})
+it('does not show an unfinished object or a repeated filler as an opening clause', () => {
+  expect(openingPhrase('これって漁ってる最中に')).toBe(true)
+  expect(openingPhrase('これって漁ってる最中にこのモブに')).toBe(false)
+  expect(openingPhrase('そうそうそうそうそうです')).toBe(false)
+  expect(openingPhrase('垂直発射装置が活性化されます')).toBe(false)
+})
+
+import { gameRecognitionHints } from './japanese-game-context'
+it('allows an arrow recheck only with a bow and crafting evidence', () => {
+  expect(gameRecognitionHints('量は作れるのに、なんで弓作へんの?', '')[0]?.source).toBe('矢は')
+  expect(gameRecognitionHints('量は作れるのに値段が高い', '')).toEqual([])
+  expect(gameAnnouncement('舞台が自然に戻ったよ。')).toBe(true)
+  expect(gameAnnouncement('舞台が自然に戻ったよって聞こえた')).toBe(false)
+})
+
+it('keeps questions about loot but filters an isolated game item announcement', () => {
+  expect(gameAnnouncement('拡張エネルギーマガジンを発見。レベル３だ。')).toBe(true)
+  expect(gameAnnouncement('拡張エネルギーマガジンを発見した？')).toBe(false)
+  expect(gameAnnouncement('拡張エネルギーマガジンを発見したら教えて')).toBe(false)
+})
+
+it('bounds an isolated game battle cry without erasing player quotes', () => {
+  expect(gameAnnouncement('ドリルで切り裂いてやる！')).toBe(true)
+  expect(gameAnnouncement('切り裂いてやる!')).toBe(true)
+  for (const text of ['切り裂いてやるって言った？', '切り裂いてやる', '今から切り裂いてやる！', '切り裂いてやる！逃げよう']) {
+    expect(gameAnnouncement(text)).toBe(false)
+  }
+})
+
+import { dialogueDraft } from './japanese-game-context'
+it('limits a long draft to a real contiguous clause, excluding unfinished topics and denials', () => {
+  expect(dialogueDraft('さっき味方と相談してから、次に行こう')).toBe('さっき味方と相談してから')
+  expect(dialogueDraft('さっき味方と相談してからではない')).toBeUndefined()
+  expect(dialogueDraft('さっき味方と相談してから、というわけではない')).toBeUndefined()
+  expect(dialogueDraft('右にいたのは田中さんと')).toBeUndefined()
+})
+it('distinguishes complete automated notices from similar player questions and reports', () => {
+  for (const line of ['ケアパッケージを輸送中です。','警告、リングの縮小まで残り３０秒です','レプリケーターが降下中です','チャンピオンが脱落しました！']) {
+    expect(gameAnnouncement(line)).toBe(true)
+    expect(dialogueDraft(line)).toBeUndefined()
+    expect(gameAnnouncement(line + 'って聞こえた')).toBe(false)
+  }
+  expect(gameAnnouncement('ケアパッケージを輸送中ですか？')).toBe(false)
+  expect(gameAnnouncement('リングの縮小まで残り30秒、行こう')).toBe(false)
+})
+
+import { radioAnnouncement } from './japanese-game-context'
+it('keeps first-person reloads, requests and quotes while removing only formal game radio responses', () => {
+  expect(gameAnnouncement('次のリングに入っています。')).toBe(true)
+  expect(gameAnnouncement('次のリングに入っていますか？')).toBe(false)
+  expect(gameAnnouncement('リロード中です')).toBe(false)
+  expect(radioAnnouncement('リロード中です。')).toBe(true)
+  for (const s of ['まだリロード中です','リロード中ですか？','リロードして！','俺今リロード中です','リロード中ですって言ったよ','次のリングに入っています、今行こう']) {
+    expect(radioAnnouncement(s)).toBe(false)
+  }
+})
+it('supports confirmed words in a longer packet and respects non-game contexts', () => {
+  expect(dialogueDraft('その後はいろんなゲームやりある意味だから')).toBe('その後はいろんなゲームやり')
+  expect(gameCaptionTerms('ファイト来る', [])).toContainEqual({source:'ファイト', target:'交戰'})
+  expect(gameCaptionTerms('ボクシングのファイト来るよ', [])).toEqual([])
+  expect(gameCaptionTerms('リブート使う', [{source:'パソコンの調子が悪い'}])).toEqual([])
+})
+
+import { gameModelInput } from './japanese-game-context'
+it('retains the original verb and polarity of a fight prediction', () => {
+  for (const source of ['これ絶対ファイト来るな','ここでファイト来ないよ','絶対にファイトするな']) {
+    const terms = gameCaptionTerms(source, [])
+    expect(terms.some(t => t.source === 'ファイト')).toBe(false)
+    expect(gameModelInput(source,terms,[])).toBe(source)
+  }
+})
+it('isolates clipped formal ring broadcasts without erasing player questions or sentences', () => {
+  for (const s of ['リングに入っています。','のリングの中に入っております','すでにリングに入っています']) {
+    expect(radioAnnouncement(s)).toBe(true)
+    expect(radioAnnouncement(s + 'って言ってた')).toBe(false)
+  }
+  expect(radioAnnouncement('リングに入っていますか？')).toBe(false)
+  expect(radioAnnouncement('俺らリングに入ってるよ')).toBe(false)
+  expect(radioAnnouncement('リングに入っています、こっち来て')).toBe(false)
+  expect(gameAnnouncement('リングに入っています。')).toBe(false)
+})
+
+it('distinguishes clipped item audio from quotes, questions and real equipment requests', () => {
+  for (const s of ['ケアパッケージがあるわ','ヤッケージがあるわ','フェンスを設置します。']) expect(gameAnnouncement(s)).toBe(true)
+  for (const s of ['ケアパッケージがあるわけじゃない','ケアパッケージがあるわって言った','ケアパッケージがあるわ？','パイロン置いて']) expect(gameAnnouncement(s)).toBe(false)
+})
+it('uses surrounding player actions for abilities and excludes traffic', () => {
+  expect(gameCaptionTerms('パイロンも中置いちゃいますか',[])).toContainEqual({source:'パイロン',target:'攔截塔'})
+  expect(gameCaptionTerms('ウルトをここにもらおうかな',[])).toContainEqual({source:'ウルト',target:'大招'})
+  for (const s of ['道路工事でパイロンを置いちゃった','ウルトラマンを使って','農場のファーム']) expect(gameCaptionTerms(s,[])).toEqual([])
+})
+it('only asks the engine to recheck a plausible pylon call, without changing an ordinary file', () => {
+  expect(gameRecognitionHints('パイルも中置いちゃいますか','')[0]).toMatchObject({source:'パイロン',misheard:['パイル']})
+  expect(gameRecognitionHints('ファイルを中に置いちゃった','そのフォルダの中で')).toEqual([])
+  expect(gameRecognitionHints('パイロットを見た','')).toEqual([])
+})
+
+it('rejects standalone item pings and preserves player quotes, questions and herbs', () => {
+  for (const call of ['こっちにハーベスターを発見！','できるときにアップグレードしないとね。']) {
+    expect(gameAnnouncement(call)).toBe(true)
+    expect(gameAnnouncement(call+'って言った')).toBe(false)
+  }
+  for (const ping of ['そっちにハーブした!', 'こっちにハーベスター', 'ここに進化ハーベスタ']) {
+    expect(radioAnnouncement(ping)).toBe(true)
+    expect(gameAnnouncement(ping)).toBe(false)
+    expect(radioAnnouncement(ping+'？')).toBe(false)
+  }
+  for (const s of ['あっちにハーブ植えた', 'そこにハーベスターある？','こっちにハーベスターを発見、拾いに行って']) {
+    expect(radioAnnouncement(s)).toBe(false)
+  }
+})
+
+it('only locks counted kills and weapon names in context', () => {
+  for (const s of ['15キル取ってチャンピオン取ったら','３キルだ','五キル']) {
+    expect(gameCaptionTerms(s,[])).toContainEqual({source:'キル',target:'擊殺'})
+  }
+  for (const s of ['15キロ','３キルト','スキルを使って3キルした','ピーキーな操作']) {
+    expect(gameCaptionTerms(s,[])).toEqual([])
+  }
+  expect(gameCaptionTerms('ピーキーを拾う',[{source:'APEX'}])).toContainEqual({source:'ピーキー',target:'和平使者'})
+})
+
+it('filters clipped equipment announcements but keeps discussion of them', () => {
+  for (const line of ['グレードできるときにアップグレードしないとね！','脱出タワーを設置します','注射器を使用しています','敵と交戦中です']) {
+    expect(gameAnnouncement(line)).toBe(true)
+    expect(gameAnnouncement(line+'？')).toBe(false)
+    expect(gameAnnouncement(line+'って聞こえた')).toBe(false)
+  }
+  expect(gameCaptionTerms('注射もう一つある？',[{source:'シールド割れた'}])).toContainEqual({source:'注射',target:'注射器'})
+  expect(gameCaptionTerms('病院で注射する',[{source:'シールド割れた'}])).not.toContainEqual({source:'注射',target:'注射器'})
+})

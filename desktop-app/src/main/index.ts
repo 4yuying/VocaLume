@@ -1,3 +1,5 @@
+import { prepareRecognizer, takeRecognizer, cancelStandby } from './stream-recognizer'
+import { prepareStreamModel } from './prepare-text-model'
 import { HaasJaEngine } from '../engines/stt/HaasJaEngine'
 import { clearObsCaption, publishObsCaption, shutdownObsCaptions } from './obs-captions'
 import { LiveCaptionRevisions } from './live-caption-revisions'
@@ -110,7 +112,7 @@ async function initPipeline(): Promise<void> {
   if ((process.platform === 'darwin' && process.arch === 'arm64') ||
       (process.platform === 'win32' && process.arch === 'x64')) {
     ctx.pipeline.registerSTT('haas-ja-recommended', () => new HaasJaEngine(true))
-    ctx.pipeline.registerSTT('haas-ja-fast', () => new HaasJaEngine(false))
+    ctx.pipeline.registerSTT('haas-ja-fast', takeRecognizer)
   }
   // mlx-whisper is Apple Silicon only — skip registration on other platforms
   if (process.platform === 'darwin' && process.arch === 'arm64') {
@@ -300,6 +302,16 @@ async function initPipeline(): Promise<void> {
       // Recovery briefly enters idle without ending the current session.
       if (process.platform === 'darwin' && ctx.pipeline?.sessionStartTime === null) clearOverlayCaptions(ctx)
     }
+  })
+
+  // Late speaker metadata never replaces a translation, appends history or triggers speech.
+  ctx.pipeline.on('overlap-caption', data => {
+    const window = ctx.subtitleWindow
+    if (window && !window.isDestroyed()) window.webContents.send('overlap-caption', data)
+  })
+  ctx.pipeline.on('caption-speaker', data => {
+    const window = ctx.subtitleWindow
+    if (window && !window.isDestroyed()) window.webContents.send('caption-speaker', data)
   })
 
   // Forward results to subtitle window and logger
@@ -529,6 +541,15 @@ app.whenReady().then(async () => {
   if (!isUiTest) initAutoUpdater(ctx)
   if (companion || isUiTest) return
 
+  // Start after rendering the control window. A hidden browser companion
+  // must not load a model simply because the last desktop session used it.
+  const controls = ctx.mainWindow
+  controls?.webContents.once('did-finish-load', () => {
+    const visible = () => !controls.isDestroyed() && controls.isVisible()
+    prepareRecognizer(ctx, visible)
+    prepareStreamModel(ctx, visible)
+  })
+
   // #694: Start progressive model download for instant offline start
   // Tier 1 (fast-start ~371MB) downloads first, Tier 2 (full-quality) follows
   if (store.get('isFirstRun') && !isTier1Ready()) {
@@ -558,6 +579,7 @@ let isQuitting = false
 app.on('before-quit', (event) => {
   if (isQuitting) return
   isQuitting = true
+  cancelStandby()
   event.preventDefault()
 
   // Async cleanup before quit — timeout after 5s to prevent hanging (#222)

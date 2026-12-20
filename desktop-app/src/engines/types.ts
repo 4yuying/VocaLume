@@ -75,6 +75,9 @@ export interface TranslationResult {
   timestamp: number
   /** Whether this is an interim (unconfirmed) result from streaming mode */
   isInterim?: boolean
+  /** Provisional translation of a finalized source. Display only. */
+  finalPreview?: boolean
+  openingPreview?: boolean
   /** A correction keeps the final cue timestamp and increments its revision. */
   captionRevision?: number
   /** Stable confirmed portion of source text (for stable subtitle display) */
@@ -102,6 +105,10 @@ export interface TranslationResult {
 /** What the capture side measured about one audio chunk. It travels with that
  * chunk as an argument and is never stored, so it cannot describe other audio. */
 export interface SpeechEvidence {
+  /** Relative bounds for a single dominant voice. Null means skip mixed or weak cues. */
+  speakerRegion?: [number, number] | null
+  /** Only recheck this quiet turn. Never use it as a foreground preview. */
+  recoveryOnly?: true
   /** Seconds of the chunk that the browser's voice activity detector scored at
    * or above its speech-onset probability. */
   speechSeconds: number
@@ -119,6 +126,9 @@ export interface SpeechEvidence {
   continuationExpected?: boolean
   /** The capture ends captions where a recognition result's guide says. */
   guided?: true
+  /** Opt-in live gaming dialogue only. */
+  liveDialogue?: true
+  opening?: true
 }
 
 /**
@@ -126,6 +136,9 @@ export interface SpeechEvidence {
  * Implementations: WhisperLocalEngine
  */
 export interface STTEngine {
+  readonly warming?: boolean
+  /** Start loading while capturing. The engine must hold early audio until ready. */
+  startDuringCapture?(failed: (error: unknown) => void): boolean
   /** Apply a known source language, or restore automatic detection. */
   setLanguage?(language: SourceLanguage): void
   /** Short source-language terms, not generated translations or instructions. */
@@ -153,6 +166,8 @@ export interface STTEngine {
   recognizeWords?(audioChunk: Float32Array, sampleRate: number, signal?: AbortSignal): Promise<TimedWord[] | null>
   /** True when `processAudio` corrects names that `recognizeWords` leaves as heard. */
   readonly correctsNames?: boolean
+  /** Optional single-cue keyword pass. Never modifies the saved glossary. */
+  recognizeWithHints?(audio: Float32Array, sampleRate: number, hints: readonly GlossaryEntry[]): Promise<STTResult | null>
 
   /** Release resources */
   dispose(): Promise<void>
@@ -171,6 +186,9 @@ export interface TranslatorEngine {
 
   /** Initialize (e.g. validate API key) */
   initialize(): Promise<void>
+
+  /** An installed local engine may load while the stream starts. */
+  startDuringCapture?(failed: (error: unknown) => void): boolean
 
   /** Translate text from one language to another */
   translate(text: string, from: Language, to: Language, context?: TranslateContext): Promise<string>
@@ -431,6 +449,8 @@ export type PipelineMode = 'cascade' | 'e2e'
 
 /** Engine configuration for the pipeline */
 export interface EngineConfig {
+  overlapLocalStream?: boolean
+  separateLiveVoices?: boolean
   /** cascade: STT + Translator separately. e2e: single engine does both */
   mode: PipelineMode
   /** STT engine ID (cascade mode only) */

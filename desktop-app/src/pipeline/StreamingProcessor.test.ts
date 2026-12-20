@@ -740,3 +740,114 @@ it('aborts an obsolete native translation when recognition revises the spoken pr
     expect(translate).toHaveBeenCalledTimes(2)
   } finally { p.reset(); vi.useRealTimers() }
 })
+
+it('does not attribute later audio to a previous or ambiguous rolling speaker', async () => {
+  const people = {processAudio:vi.fn().mockResolvedValueOnce({speakerIndex:1,speakerLabel:'Speaker 2',confidence:.94})
+    .mockResolvedValueOnce({speakerIndex:0,speakerLabel:'Speaker 1',confidence:.51})}
+  const processor = new StreamingProcessor({
+    emitter:new EventEmitter(),agreement:new LocalAgreement(),contextBuffer:new ContextBuffer(),
+    getSTTEngine:()=>({processAudio:async()=>({text:'次のステージに行こう。',language:'ja'})}),
+    getTranslator:()=>({id:'plamo-3',translate:async()=> '前往下一關。'}),
+    getDiarizer:()=>people,getGlossary:()=>[],resolveTargetLanguage:()=> 'zh',
+    getSimulMtConfig:()=>({enabled:false,waitK:3}),incrementProcessing(){},decrementProcessing(){}
+  } as unknown as StreamingDeps)
+  const pcm = new Float32Array(32000)
+  try {
+    await processor.processStreaming(pcm,16000)
+    await processor.waitForOptionalWork()
+    expect((await processor.finalizeStreaming(pcm,16000))?.speakerIndex).toBe(1)
+    expect((await processor.finalizeStreaming(pcm,16000))?.speakerIndex).toBeUndefined()
+    await processor.processStreaming(pcm,16000)
+    await processor.waitForOptionalWork()
+    expect((await processor.finalizeStreaming(pcm,16000))?.speakerIndex).toBeUndefined()
+  } finally { processor.reset() }
+})
+
+it.each(['late','reset','serious','lowPower','cooldown'])('limits final-only Mac speaker work and binds late metadata to the same cue (%s)', async mode => {
+  const state = {...pressure.performanceState(), thermalState:'fair', previewDutyCycle:.65,
+    optionalAnalysisAllowed:false, auxiliaryWorkPaused:true, speculativeTranslationPaused:false, lowPowerMode:false, coolingDown:false}
+  const monitor = vi.spyOn(pressure,'performanceState').mockReturnValue(state)
+  const emitter = new EventEmitter(), late = vi.fn(), publish = vi.fn()
+  emitter.on('caption-speaker',late); emitter.on('result',publish)
+  let release!: (value:DiarizationResult) => void
+  const diarizer = {id:'fluid-audio',finalOnly:true,processAudio:vi.fn(() => new Promise<DiarizationResult>(resolve => { release = resolve }))}
+  const p = new StreamingProcessor({
+    emitter,agreement:new LocalAgreement(),contextBuffer:new ContextBuffer(),
+    getSTTEngine:()=>({processAudio:async()=>({text:'次のステージに行こう。',language:'ja'})}),
+    getTranslator:()=>({id:'plamo-3',translate:async()=> '前往下一關。'}),
+    getDiarizer:()=>diarizer,getGlossary:()=>[],resolveTargetLanguage:()=> 'zh',
+    getSimulMtConfig:()=>({enabled:false,waitK:3}),incrementProcessing(){},decrementProcessing(){}
+  } as unknown as StreamingDeps)
+  try {
+    if (mode==='lowPower') state.lowPowerMode=true
+    if (mode==='cooldown') state.coolingDown=true
+    const pcm = new Float32Array(32000)
+    const first = await p.finalizeStreaming(pcm,16000)
+    expect(first?.speakerLabel).toBeUndefined()
+    if (mode==='lowPower'||mode==='cooldown') {
+      expect(diarizer.processAudio).not.toHaveBeenCalled()
+      return
+    }
+    expect((await p.finalizeStreaming(pcm,16000))?.speakerIndex).toBeUndefined()
+    expect(diarizer.processAudio).toHaveBeenCalledOnce()
+    if (mode==='reset') p.resetSourceContext()
+    if (mode==='serious') state.speculativeTranslationPaused=true
+    release({speakerIndex:1,speakerLabel:'Speaker 2',confidence:.8})
+    await p.waitForOptionalWork()
+    if (mode==='late') expect(late).toHaveBeenCalledWith({speakerIndex:1,speakerLabel:'Speaker 2',timestamp:first!.timestamp})
+    else expect(late).not.toHaveBeenCalled()
+    expect(publish).toHaveBeenCalledTimes(2)
+  } finally { p.reset();monitor.mockRestore() }
+})
+
+it.each([false, true])('indexes the final caption at its capture time for overlap detection (serial=%s)', async serial => {
+  const { OverlappingSpeech } = await import('./OverlappingSpeech')
+  const indexed = vi.spyOn(OverlappingSpeech.prototype, 'remember')
+  const main = '警察がめっちゃ遊べるんだここ'
+  const stt = { id: 'haas-ja-fast', processAudio: async () => ({ text: main, language: 'ja' }) }
+  const translator = { id: 'plamo-3', isOffline: true, translate: async () => '警察在這裡玩得很開心', translateSimulMt: async () => '警察在這裡玩得很開心' }
+  const processor = new StreamingProcessor({
+    emitter: new EventEmitter(), agreement: new LocalAgreement(), contextBuffer: new ContextBuffer(),
+    getSTTEngine: () => stt, getTranslator: () => translator, getSourceLanguage: () => 'ja',
+    useOverlap: () => true, getGlossary: () => [], resolveTargetLanguage: () => 'zh',
+    getSimulMtConfig: () => ({ enabled: serial, waitK: 3 }), incrementProcessing() {}, decrementProcessing() {}
+  } as unknown as StreamingDeps)
+  const cue = { segment: 'guided-test:1', speechSeconds: 1, speechEndSample: 16000,
+    captureStartSample: 0, captureEndSample: 24000, guided: true as const }
+  try {
+    await processor.finalizeStreaming(new Float32Array(24000), 16000, cue)
+    expect(indexed).toHaveBeenCalledWith(main, cue)
+  } finally {
+    indexed.mockRestore()
+    processor.reset()
+  }
+})
+
+it.each(['warning', 'critical', 'lowPower', 'optOut'])('bounds live final speaker work under %s', async mode => {
+  const state = new pressure.PerformanceMonitor().update({
+    memoryPressure: mode === 'critical' ? 'critical' : 'warning', lowPowerMode: mode === 'lowPower'
+  })
+  const monitor = vi.spyOn(pressure, 'performanceState').mockReturnValue(state)
+  const processAudio = vi.fn(async (_pcm: Float32Array) => ({ speakerIndex: 1, speakerLabel: 'Speaker 2', confidence: .85 }))
+  const diarizer = { id: 'fluid-audio', finalOnly: true, processAudio }
+  const processor = new StreamingProcessor({
+    emitter: new EventEmitter(), agreement: new LocalAgreement(), contextBuffer: new ContextBuffer(),
+    getSTTEngine: () => ({ processAudio: async () => ({ text: '次のステージに行こう。', language: 'ja' }) }),
+    getTranslator: () => ({ id: 'plamo-3', translate: async () => '前往下一關。' }),
+    getDiarizer: () => diarizer, useOverlap: () => mode !== 'optOut', getGlossary: () => [],
+    resolveTargetLanguage: () => 'zh', getSimulMtConfig: () => ({ enabled: false, waitK: 3 }),
+    incrementProcessing() {}, decrementProcessing() {}
+  } as unknown as StreamingDeps)
+  try {
+    const pcm = new Float32Array(64000)
+    const result = await processor.finalizeStreaming(pcm, 16000, {
+      guided:true, liveDialogue:true, speechSeconds:3.5, speechEndSample:60000, speakerRegion:[2000,60000]
+    })
+    await processor.waitForOptionalWork()
+    expect(result?.translatedText).toBe('前往下一關。')
+    if (mode === 'warning') {
+      expect(processAudio).toHaveBeenCalledOnce()
+      expect(processAudio.mock.calls[0][0]).toHaveLength(40000)
+    } else expect(processAudio).not.toHaveBeenCalled()
+  } finally { processor.reset(); monitor.mockRestore() }
+})

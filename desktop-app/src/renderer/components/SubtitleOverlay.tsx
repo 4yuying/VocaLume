@@ -236,6 +236,7 @@ const ConfidenceText = React.memo(function ConfidenceText({
 })
 
 interface ResultData {
+  liveDialogue?: boolean
   timestamp: number
   sourceText: string
   translatedText: string
@@ -243,6 +244,8 @@ interface ResultData {
   confirmedText?: string
   interimText?: string
   isInterim?: boolean
+  finalPreview?: boolean
+  openingPreview?: boolean
   captionRevision?: number
   speakerLabel?: string
   speakerIndex?: number
@@ -269,7 +272,17 @@ function SubtitleOverlay(): React.JSX.Element {
   const windows = /Windows/i.test(navigator.userAgent)
   const mac = /Macintosh/i.test(navigator.userAgent)
   const linux = !windows && !mac && /Linux/i.test(navigator.userAgent)
+  const [provisional, setProvisional] = useState<ResultData | null>(null)
+  useEffect(() => {
+    if (!provisional?.openingPreview) return
+    const timer = setTimeout(() => setProvisional(current => current === provisional ? null : current), 4800)
+    return () => clearTimeout(timer)
+  }, [provisional])
+  const [retained, setRetained] = useState<number>()
+  const lastArrival = useRef(0)
+  const retainTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [completedCaptions, setCompletedCaptions] = useState<ResultData[]>([])
+  const [overlap, setOverlap] = useState<{ sourceText: string; translatedText: string } | null>(null)
   const latestCaption = useRef<number | undefined>(undefined)
   const supportsCaptionModes = windows || mac
   const recordMode = supportsCaptionModes && config.captionMode === 'record'
@@ -296,6 +309,15 @@ function SubtitleOverlay(): React.JSX.Element {
     const result = data as ResultData
     if (!result.sourceText?.trim()) return
     if (supportsCaptionModes) {
+      // The opening draft is display-only and expires even if a source
+      // never settles. History, corrections and editing use final cues.
+      if ((result.finalPreview || result.openingPreview) && result.isInterim && result.translatedText?.trim()) {
+        setProvisional(result)
+        setVisible(true)
+        resetSilenceTimer()
+        return
+      }
+      if (result.translationFailed || (!result.isInterim && !result.captionRevision)) setProvisional(null)
       if (result.isInterim || !result.translatedText?.trim()) return
       if (result.captionRevision) {
         setCompletedCaptions(previous => previous.map(caption =>
@@ -303,6 +325,16 @@ function SubtitleOverlay(): React.JSX.Element {
         ))
         if (latestCaption.current !== result.timestamp) return
       } else {
+        // A burst can deliver completed cues faster than a viewer can
+        // read them. Keep the actual previous translation, subject to
+        // revisions and late speaker metadata. Recovery has priority.
+        const now = performance.now()
+        clearTimeout(retainTimer.current)
+        const keep = result.liveDialogue && now - lastArrival.current < 1650 &&
+          result.timestamp !== latestCaption.current
+        setRetained(keep ? latestCaption.current : undefined)
+        if (keep) retainTimer.current = setTimeout(() => setRetained(undefined), 2200)
+        lastArrival.current = now
         latestCaption.current = result.timestamp
         setCompletedCaptions(previous => [
           ...previous.filter(caption => caption.timestamp !== result.timestamp).slice(-3),
@@ -436,7 +468,7 @@ function SubtitleOverlay(): React.JSX.Element {
     const observer = new ResizeObserver(toEnd)
     for (const child of Array.from(scroller.children)) observer.observe(child)
     return () => observer.disconnect()
-  }, [confirmedText, interimText, translatedText, completedCaptions, isEditing, speakerLabel])
+  }, [confirmedText, interimText, translatedText, provisional, completedCaptions, isEditing, speakerLabel, overlap, retained])
 
   // Load initial settings and listen for changes
   useEffect(() => {
@@ -500,7 +532,21 @@ function SubtitleOverlay(): React.JSX.Element {
   // Subscribe to the result types used by the current platform
   useEffect(() => {
     const unsubResult = window.api.onTranslationResult(handleResult)
-    const unsubInterim = supportsCaptionModes ? undefined : window.api.onInterimResult(handleResult)
+    let overlapTimer: ReturnType<typeof setTimeout> | undefined
+    const unsubOverlap = window.api.onOverlapCaption?.(line => {
+      clearTimeout(overlapTimer)
+      setVisible(true)
+      resetSilenceTimer()
+      setOverlap(line)
+      overlapTimer = setTimeout(() => setOverlap(null), 4500)
+    })
+    const unsubSpeaker = window.api.onCaptionSpeaker?.(label => {
+      setCompletedCaptions(items => items.map(item => item.timestamp === label.timestamp ? { ...item, ...label } : item))
+      if (latestCaption.current !== label.timestamp) return
+      setSpeakerLabel(label.speakerLabel)
+      setSpeakerIndex(label.speakerIndex)
+    })
+    const unsubInterim = window.api.onInterimResult(handleResult)
     const unsubDraft = supportsCaptionModes ? undefined : window.api.onDraftResult(handleResult)
     const unsubActivity = supportsCaptionModes ? undefined : window.api.onSubtitleActivity?.(at => {
       setVisible(true)
@@ -509,8 +555,13 @@ function SubtitleOverlay(): React.JSX.Element {
     const unsubClear = mac ? window.api.onSubtitleClear(() => {
       if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
       silenceTimerRef.current = null
+      clearTimeout(overlapTimer)
+      setOverlap(null)
+      clearTimeout(retainTimer.current)
+      setRetained(undefined)
       latestCaption.current = undefined
       setCompletedCaptions([])
+      setProvisional(null)
       setConfirmedText('')
       setInterimText('')
       setTranslatedText('')
@@ -522,6 +573,10 @@ function SubtitleOverlay(): React.JSX.Element {
 
     return () => {
       unsubResult?.()
+      clearTimeout(retainTimer.current)
+      clearTimeout(overlapTimer)
+      unsubOverlap?.()
+      unsubSpeaker?.()
       unsubInterim?.()
       unsubDraft?.()
       unsubActivity?.()
@@ -583,8 +638,12 @@ function SubtitleOverlay(): React.JSX.Element {
   // Resolve display values based on accessibility settings
   const effectiveFontSize = a11y.highContrast ? Math.max(config.fontSize + 4, 34) : config.fontSize
   const translatedFontSize = Math.max(effectiveFontSize - 2, 16)
-  const hasContent = confirmedText || interimText
-  const captionVisible = (visible || recordMode) && Boolean(hasContent)
+  const preview = !recordMode && !isEditing && !isEditMode ? provisional : null
+  const hasContent = preview || confirmedText || interimText
+  const previous = !isEditing && !recordMode && !overlap && retained !== undefined
+    ? completedCaptions.find(c => c.timestamp === retained && !c.translationFailed &&
+      c.translatedText && !translatedText.includes(c.translatedText) && !confirmedText.includes(c.sourceText)) : undefined
+  const captionVisible = ((visible || recordMode) && Boolean(hasContent)) || Boolean(overlap && !isEditing)
   const captionHoverHidden = config.hideOnHover && hoverHidden && !isDragMode && !isEditMode
   // macOS and Linux poll the pointer against this region; Windows clips the window to it.
   const pointerHoverActive = (mac || linux) && config.hideOnHover && captionVisible && !isDragMode && !isEditMode
@@ -757,8 +816,8 @@ function SubtitleOverlay(): React.JSX.Element {
           </div>
         ))}
         {/* Speaker label from diarization (#549) */}
-        {speakerLabel && (
-          <div
+        {!preview && speakerLabel && (
+          <div data-caption-speaker={speakerIndex} data-caption-time={latestCaption.current}
             style={{
               fontSize: `${Math.max(effectiveFontSize - 8, 12)}px`,
               fontWeight: 700,
@@ -785,14 +844,18 @@ function SubtitleOverlay(): React.JSX.Element {
             ...spacingStyle
           }}
         >
-          <span style={{ color: speakerLabel ? SPEAKER_COLORS[speakerIndex % SPEAKER_COLORS.length] : effectiveSourceColor }}>{confirmedText}</span>
-          {interimText && (
+          <span style={{ color: speakerLabel ? SPEAKER_COLORS[speakerIndex % SPEAKER_COLORS.length] : effectiveSourceColor }}>{preview?.sourceText ?? confirmedText}</span>
+          {!preview && interimText && (
             <span style={{ color: a11y.highContrast ? 'rgba(255,255,255,0.7)' : INTERIM_TEXT_COLOR }}>{interimText}</span>
           )}
         </div>
 
         {/* Translation: only updates on finalized results — assertive for screen readers */}
-        {translatedText && !isEditing && (
+        {preview && <div data-opening-preview={preview.openingPreview || undefined} aria-live="off" aria-busy="true" style={{
+          color: effectiveTranslatedColor, fontSize: translatedFontSize, fontWeight: 600,
+          lineHeight: 1.5, marginTop: '0.25rem', wordBreak: 'break-word', ...outlineStyle, ...spacingStyle
+        }}>{preview.translatedText}…</div>}
+        {!preview && translatedText && !isEditing && (
           <div
             aria-live="assertive"
             role={isEditMode ? 'button' : undefined}
@@ -832,6 +895,21 @@ function SubtitleOverlay(): React.JSX.Element {
           </div>
         )}
 
+        {previous && (
+          <div data-previous-caption={previous.timestamp}
+            style={{ color: effectiveTranslatedColor, opacity: .88, fontSize: Math.max(14, translatedFontSize * .74),
+              fontWeight: 600, lineHeight: 1.4, ...outlineStyle, ...spacingStyle }}>
+            {previous.speakerLabel && <strong>{previous.speakerLabel}{' '}</strong>}
+            {previous.translatedText}
+          </div>
+        )}
+        {overlap && !isEditing && !recordMode && (
+          <div data-overlap-caption={overlap.sourceText} aria-live="polite"
+            style={{ color: effectiveTranslatedColor, fontSize: Math.max(14, translatedFontSize * .78),
+              fontWeight: 600, lineHeight: 1.4, ...outlineStyle, ...spacingStyle }}>
+            ↳ {overlap.translatedText}
+          </div>
+        )}
         {/* Inline edit input (#590) */}
         {isEditing && (
           <div style={{ marginTop: '0.25rem', display: 'flex', gap: '4px', alignItems: 'center' }}>

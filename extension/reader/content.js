@@ -36,39 +36,51 @@
   let contextLost = false;
   const memo = new Map();
   const queue = [];
+  const previews = new Map();
+  let nextPreview = 0, epoch = 0;
+  // Interactive requests get one reserved slot even during a full-page job.
+  const urgent = [];
   let running = 0;
   function pump() {
-    while (running < 3 && queue.length) {
-      const job = queue.shift();
+    while ((running < 4 && urgent.length) || (running < 3 && queue.length)) {
+      const job = urgent.shift() || queue.shift();
       running++;
       job.run().then(job.resolve, job.reject).finally(() => { running--; pump(); });
     }
   }
   const schedule = (run, priority = false) => new Promise((resolve, reject) => {
     const job = {run, resolve, reject};
-    if (priority) queue.unshift(job); else queue.push(job);
+    (priority ? urgent : queue).push(job);
     pump();
   });
-  async function request(text, direction, priority, local) {
+  async function request(text, direction, priority, local, onPreview) {
     if (contextLost) throw new Error('reload');
+    const previewId = onPreview ? ++nextPreview : undefined;
+    if (onPreview) previews.set(previewId, onPreview);
     try {
-      const response = await T.requestTranslation(chrome.runtime, {text, direction, priority, local, glossary: T.matchingTerms(text, settings.glossary)});
+      const response = await T.requestTranslation(chrome.runtime, {text, direction, priority, local, ...(previewId && {previewId}), glossary: T.matchingTerms(text, settings.glossary)});
       if (!response?.ok) throw new Error(response?.error || 'failed');
       return String(response.text || '').trim();
     } catch (error) {
       if (/context invalidated/iu.test(error?.message || '')) contextLost = true;
       throw error;
-    }
+    } finally { previews.delete(previewId); }
   }
   /** Translates one block of text into the reading language. Resolves '' when nothing to do. */
-  function translate(text, {priority = false, local = false, lang = pageLang(), plain = text} = {}) {
+  function translate(text, {priority = false, local = false, lang = pageLang(), plain = text, onPreview} = {}) {
     const source = String(text || '').trim();
     const direction = T.directionFor(plain, settings.target, lang);
     if (!direction || !T.isTranslatable(plain)) return Promise.resolve('');
-    const key = direction + (local ? '\u0001' : '\u0000') + source;
+    const generation = epoch;
+    const key = JSON.stringify([direction, local, source, T.matchingTerms(source, settings.glossary)]);
     if (!memo.has(key)) {
       const parts = T.splitLongText(source, 1500);
-      const task = Promise.all(parts.map(part => schedule(() => request(part, direction, priority, local), priority)))
+      const task = Promise.all(parts.map((part, index) => schedule(() => {
+        if (generation !== epoch || !extensionOn) return Promise.reject(new Error('cancelled'));
+        return request(part, direction, priority, local, !index && onPreview ? value => {
+          if (generation === epoch && extensionOn) onPreview(value);
+        } : undefined);
+      }, priority)))
         .then(results => results.join(/-(?:zh|ja)$/u.test(direction) ? '' : ' ').trim());
       task.catch(() => { if (memo.get(key) === task) memo.delete(key); });
       memo.set(key, task);
@@ -371,14 +383,24 @@
         if (page.blocks.get(element) !== entry) return;
         entry.swaps = swaps.filter(Boolean);
       } else {
-        const translated = await translate(source);
+        const current = () => page.blocks.get(element) === entry && page.mode !== 'replace' &&
+          element.isConnected && T.elementText(element) === source;
+        const translated = await translate(source, {onPreview: value => {
+          if (current()) renderBlock(element, value + '…');
+        }});
         if (page.blocks.get(element) !== entry || page.mode === 'replace') return;
+        if (!current()) {
+          element.querySelector(':scope > .vlr-tr')?.remove();
+          entry.state = 'waiting';
+          if (element.isConnected) void translateBlock(element);
+          return;
+        }
         if (translated && translated !== source) renderBlock(element, translated);
-        else page.skipped++;
+        else { element.querySelector(':scope > .vlr-tr')?.remove(); page.skipped++; }
       }
       entry.state = 'done'; page.done++;
     } catch (error) {
-      if (page.blocks.get(element) === entry) { entry.state = 'failed'; page.failed++; page.error = String(error?.message || error || ''); }
+      if (page.blocks.get(element) === entry) { element.querySelector(':scope > .vlr-tr')?.remove(); entry.state = 'failed'; page.failed++; page.error = String(error?.message || error || ''); }
     } finally {
       if (page.blocks.get(element) === entry) { page.pending--; throttledPill(); }
     }
@@ -436,7 +458,15 @@
     setPageMode(mode || settings.pageMode);
     document.documentElement.classList.add('vlr-on');
     page.observer = new IntersectionObserver(entries => {
-      for (const entry of entries) if (entry.isIntersecting) translateBlock(entry.target);
+      // The observer's margin includes two off-screen pages. Feed visible
+      // prose to the model before nearby margins and navigation labels.
+      const rank = entry => {
+        const rect = entry.boundingClientRect;
+        if (!rect) return 0;
+        const visible = rect.bottom > 0 && rect.top < innerHeight;
+        return (visible ? 0 : 2) + (entry.target.closest?.('nav,aside,footer,[role=navigation]') ? 1 : 0);
+      };
+      for (const entry of entries.filter(e => e.isIntersecting).sort((a,b) => rank(a)-rank(b))) translateBlock(entry.target);
     }, {rootMargin: '800px 0px 1200px 0px'});
     page.mutations = new MutationObserver(records => {
       if (records.every(record => [...record.addedNodes].every(node => node.nodeType === 1 && node.hasAttribute?.('data-vlr')))) return;
@@ -447,6 +477,7 @@
     scanPage();
   }
   function clearPage() {
+    for (const job of queue.splice(0)) job.reject(new Error('cancelled'));
     for (const [element, entry] of page.blocks) {
       page.observer?.unobserve(element);
       element.removeAttribute('data-vlr-block');
@@ -499,6 +530,8 @@
       await navigator.clipboard.writeText(body.textContent).catch(() => {});
       copy.textContent = t('已複製');
     });
+    const owner = bubble;
+    copy.disabled = true;
     bar.append(copy, button(t('關閉'), closeBubble));
     bubble.append(source, body, bar);
     shadow.append(bubble);
@@ -508,8 +541,11 @@
     if (below + 160 < innerHeight) bubble.style.top = below + 'px';
     else bubble.style.bottom = Math.max(12, innerHeight - (rect?.top ?? innerHeight) + 8) + 'px';
     try {
-      const translated = await translate(text, {priority: true, local: true});
-      if (!bubble?.isConnected) return;
+      const translated = await translate(text, {priority: true, local: true, onPreview: value => {
+        if (owner === bubble && owner.isConnected) body.textContent = value + '…';
+      }});
+      if (owner !== bubble || !bubble?.isConnected) return;
+      copy.disabled = !translated;
       body.textContent = translated || t('已經是目標語言。');
     } catch (_error) {
       body.textContent = t('翻譯失敗，請再試一次。');
@@ -714,35 +750,71 @@
     if (subs.overlay) subs.overlay.hidden = true;
     setOriginalHidden(null);
     if (!text) return;
-    try {
-      const translated = await translate(text, {priority: true});
-      if (!translated || requestId !== subs.request) return;
+    const show = (value, pending) => {
+      if (!value || requestId !== subs.request || document.hidden) return;
       const latest = currentSubtitle();
       if (latest?.text !== text) { subs.last = ''; return; }
       const overlay = subtitleOverlay();
       const line = document.createElement('span');
       line.className = 'vlr-subtitle-line';
-      line.textContent = translated;
+      line.textContent = value + (pending ? '…' : '');
+      overlay.setAttribute('aria-live', pending ? 'off' : 'polite');
       overlay.replaceChildren(line);
       subs.shown = text;
       showSubtitle(latest);
+    };
+    try {
+      // Replacement mode must keep the original visible until success.
+      const onPreview = settings.subtitles.mode === 'replace' ? undefined : value => show(value, true);
+      const translated = await translate(text, {priority: true, onPreview});
+      if (translated && !document.hidden) { show(translated, false); return; }
     } catch (_error) { /* the next cue will try again */ }
+    if (requestId === subs.request) {
+      if (document.hidden) subs.last = '';
+      subs.shown = '';
+      if (subs.overlay) subs.overlay.hidden = true;
+      setOriginalHidden(null);
+    }
+  }
+  // Listen for native TextTrack transitions as soon as the browser has
+  // them. Retain polling for custom players, inserted tracks and fallback.
+  const watchedTracks = new Set();
+  function watchTextTracks() {
+    const tracks = new Set();
+    for (const video of document.querySelectorAll('video')) {
+      for (const track of video.textTracks || []) if (track.addEventListener) tracks.add(track);
+    }
+    for (const track of watchedTracks) if (!tracks.has(track)) {
+      track.removeEventListener('cuechange', tickSubtitles);
+      watchedTracks.delete(track);
+    }
+    for (const track of tracks) if (!watchedTracks.has(track)) {
+      track.addEventListener('cuechange', tickSubtitles);
+      watchedTracks.add(track);
+    }
   }
   function applySubtitleSettings() {
     // YouTube has VocaLume's own caption mode; leave it alone here.
     clearInterval(subs.timer);
+    for (const track of watchedTracks) track.removeEventListener('cuechange', tickSubtitles);
+    watchedTracks.clear();
     subs.request++;
     subs.last = ''; subs.shown = '';
     subs.overlay?.remove(); subs.overlay = null;
     setOriginalHidden(null);
     if (extensionOn && supportsReaderSubtitles && settings.subtitles.enabled) {
+      watchTextTracks();
       tickSubtitles();
-      subs.timer = setInterval(tickSubtitles, 250);
+      let ticks = 0;
+      subs.timer = setInterval(() => {
+        if (++ticks % 8 === 0 && !document.hidden) watchTextTracks();
+        return tickSubtitles();
+      }, 250);
     }
   }
 
   // ---------- manga and other text in images: on-screen OCR ----------
-  const manga = {layer: null, shadow: null, items: [], frame: null, port: null, framePromise: null, requests: new Map(), frameQueued: 0, nextId: 1};
+  const manga = {revision: 0, layer: null, shadow: null, items: [], frame: null, port: null, framePromise: null, requests: new Map(), frameQueued: 0, nextId: 1};
   function mangaLayer() {
     if (manga.layer?.isConnected) return manga.shadow;
     const layer = document.createElement('vocalume-reader-layer');
@@ -791,6 +863,16 @@
     });
   }
   function clearManga() {
+    // Late OCR messages must not re-create boxes after a language change,
+    // a glossary change, clearing the image or switching the extension off.
+    manga.revision++;
+    for (const finish of manga.requests.values()) finish({type:'cancel'});
+    manga.requests.clear();
+    if (!extensionOn) {
+      manga.port?.close();
+      manga.frame?.remove();
+      manga.port = manga.frame = manga.framePromise = null;
+    }
     for (const item of manga.items) item.element.remove();
     manga.items = [];
     hidePill('manga');
@@ -868,6 +950,9 @@
   }
   async function runManga({srcUrl} = {}) {
     await ready;
+    const revision = manga.revision;
+    const current = () => extensionOn && revision === manga.revision;
+    if (!current()) return;
     let crop = {x: 0, y: 0, w: innerWidth, h: innerHeight};
     if (srcUrl) {
       const image = [...document.images].filter(img => (img.currentSrc || img.src) === srcUrl && isVisible(img))
@@ -884,8 +969,9 @@
     hidden.forEach(element => { element.style.visibility = 'hidden'; });
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     let capture;
-    try { capture = await chrome.runtime.sendMessage({type: 'reader-capture'}); } catch (error) { capture = {ok: false, error: error.message}; }
+    try { if (current()) capture = await chrome.runtime.sendMessage({type: 'reader-capture'}); } catch (error) { capture = {ok: false, error: error.message}; }
     hidden.forEach(element => { element.style.visibility = ''; });
+    if (!current()) return;
     if (!capture?.ok) { showPill('manga', () => [message(t('無法擷取畫面。請在這個分頁按 VocaLume 圖示、右鍵選單或快捷鍵再試一次。'))]); return; }
     // Drop earlier boxes that overlap the area being read again.
     manga.items = manga.items.filter(item => {
@@ -895,10 +981,12 @@
       return !inside;
     });
     const port = await ocrFrame();
+    if (!current()) return;
     const id = manga.nextId++;
     const placed = new Map();
     const finished = new Promise(resolve => {
       manga.requests.set(id, data => {
+        if (!current() || data.type === 'cancel') { resolve({type:'cancel'}); return; }
         if (data.type === 'progress') {
           const percent = Math.round(100 * data.loaded / Math.max(1, data.total));
           showPill('manga', () => [message(t('第一次使用要下載文字辨識模型（23 MB）… {percent}%', {percent}))]);
@@ -923,6 +1011,7 @@
     });
     port.postMessage({id, type: 'ocr', dataUrl: capture.text, crop, viewport: {w: innerWidth, h: innerHeight}, target: settings.target, lang: pageLang(), glossary: settings.glossary});
     const result = await finished;
+    if (!current()) return;
     if (result.type === 'error') showPill('manga', () => [message(t('翻譯失敗，請再試一次。')), button(t('清除漫畫譯文'), clearManga)]);
     else if (placed.size) showPill('manga', () => [message(t('漫畫翻譯完成：{count} 個對話框。點一下譯文可看原文。', {count: placed.size})), button(t('清除漫畫譯文'), clearManga)]);
   }
@@ -931,6 +1020,9 @@
   chrome.runtime.onMessage.addListener((payload, _sender, reply) => {
     if (!extensionOn && payload?.type?.startsWith?.('reader-') && payload.type !== 'reader-state') { reply?.({ok: false, off: true}); return; }
     switch (payload?.type) {
+      case 'reader-preview':
+        if (typeof payload.value === 'string') previews.get(payload.id)?.(payload.value);
+        return;
       case 'reader-page': {
         const respond = () => { if (top) reply?.({ok: true, active: page.active, mode: page.mode}); };
         if (payload.action === 'restore' || (payload.action === 'toggle' && page.active)) { stopPage(true); respond(); return; }
@@ -961,11 +1053,14 @@
     const targetChanged = changes.languageSettings && changes.languageSettings.newValue?.readTarget !== changes.languageSettings.oldValue?.readTarget;
     applySettings(values);
     if (changes.extensionEnabled) {
-      if (!extensionOn) { removeSelectionUi(); closeBubble(); if (page.active) stopPage(true); clearManga(); }
+      if (!extensionOn) { removeSelectionUi(); closeBubble(); if (page.active) stopPage(true); }
       applySubtitleSettings();
       if (extensionOn && settings.autoSites[host] && !page.active && (top || document.body?.innerText?.length > 200)) startPage();
     }
-    if (changes.readerGlossary) memo.clear();
+    if (targetChanged || changes.readerGlossary || changes.extensionEnabled) {
+      epoch++; memo.clear(); previews.clear(); closeBubble(); clearManga();
+      for (const job of urgent.splice(0)) job.reject(new Error('cancelled'));
+    }
     if (changes.readerSubtitles || targetChanged || changes.readerGlossary) applySubtitleSettings();
     if ((targetChanged || changes.readerGlossary) && page.active) { stopPage(); startPage(); }
   });

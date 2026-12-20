@@ -312,7 +312,7 @@ async function readerContent({host = 'watch.example', mode = 'replace', fetchTra
   };
   const window = {addEventListener() {}};
   window.top = window;
-  let timer, change;
+  let timer, change, receive;
   const calls = [];
   const chrome = {
     storage: {
@@ -321,7 +321,7 @@ async function readerContent({host = 'watch.example', mode = 'replace', fetchTra
     },
     runtime: {
       id: 'reader',
-      onMessage: {addListener() {}},
+      onMessage: {addListener(fn) { receive = fn; }},
       async sendMessage(request) {
         calls.push(request);
         return fetchTranslation?.(request) ?? {ok: true, text: '大家好'};
@@ -345,6 +345,7 @@ async function readerContent({host = 'watch.example', mode = 'replace', fetchTra
       return node;
     },
     tick: () => timer?.(),
+    preview: (id, value) => receive({type:'reader-preview',id,value}),
     change: changes => change(changes, 'local'),
     overlay: parent => (parent || document.documentElement).childNodes.find(node => node.className === 'vlr-subtitle')
   };
@@ -512,4 +513,40 @@ test('subtitle cleanup drops sound tags, decodes entities and keeps real speech'
   assert.equal(T.cleanSubtitle('Tom &amp; Jerry&nbsp;&#39;s &#x41;'), "Tom & Jerry 's A");
   assert.equal(T.cleanSubtitle('Music is life'), 'Music is life');
   assert.equal(T.cleanSubtitle('&unknown; ok'), '&unknown; ok');
+});
+
+test('bilingual previews follow the active video cue and disappear on failure', async () => {
+  const replies = [];
+  const reader = await readerContent({mode:'bilingual',fetchTranslation:()=>new Promise(resolve=>replies.push(resolve))});
+  const cue = reader.caption('最初の字幕です。');
+  const first = reader.tick();
+  reader.preview(reader.calls[0].previewId, '第一行字幕');
+  assert.equal(reader.overlay().childNodes[0].textContent, '第一行字幕…');
+  cue.childNodes[0].nodeValue = '二番目の字幕です。';
+  const second = reader.tick();
+  reader.preview(reader.calls[0].previewId, '過期預覽');
+  assert.equal(reader.overlay().hidden, true);
+  reader.preview(reader.calls[1].previewId, '新的預覽');
+  replies[0]({ok:true,text:'過期譯文'});
+  await first;
+  assert.equal(reader.overlay().childNodes[0].textContent, '新的預覽…');
+  replies[1]({ok:false,error:'unavailable'});
+  await second;
+  assert.equal(reader.overlay().hidden, true);
+});
+
+test('a TextTrack cuechange translates immediately and stops listening when disabled', async () => {
+  const reader = await readerContent();
+  const video = reader.makeNode('VIDEO');
+  let listener;
+  const track = {mode:'showing',activeCues:[], addEventListener:(type,fn)=>{ if(type==='cuechange') listener=fn; },
+    removeEventListener:(_type,fn)=>{ if (listener===fn) listener=undefined; }};
+  video.textTracks = [track];
+  reader.videos.push(video);
+  reader.change({readerSubtitles:{newValue:{enabled:true,mode:'bilingual'}}});
+  track.activeCues=[{text:'今日も一緒に行こう。'}];
+  await listener();
+  assert.equal(reader.calls.length,1);
+  reader.change({readerSubtitles:{newValue:{enabled:false}}});
+  assert.equal(listener,undefined);
 });

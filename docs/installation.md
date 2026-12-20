@@ -1,22 +1,20 @@
 # Install and use VocaLume
 
-[Download 4.6.6 Beta](https://github.com/clark970417-eng/VocaLume/releases/tag/beta-v4.6.6) · [Home](../README.md) · [完整中文手冊](user-guide.md)
+[Public releases](https://github.com/4yuying/VocaLume/releases) · [Home](../README.md) · [完整中文手冊](user-guide.md)
 
 [Chinese installation video (~2 minutes)](https://github.com/clark970417-eng/VocaLume/releases/download/beta-v4.6.2/VocaLume-Chrome-Setup-Guide-Final-ZH.mp4). The video uses the 4.6.0 interface. Follow the written steps below for the current App connection, model download and first capture.
 
 ## Desktop App
 
-Choose the installer for your computer from the release's **Assets** list. The automatically generated “Source code” ZIP is for development, not an App installer.
+The local 4.7.1 build includes an Apple Silicon disk image, `VocaLume-4.7.1-arm64.dmg`, and `VocaLume-Extension-4.7.1.zip`. Verify SHA-256 first. This test build has an ad hoc signature and no Apple notarization. Keep the App in a separate folder and quit other VocaLume versions before opening it. A normal launch reuses the local settings, models and browser companion registration.
 
-- **Mac:** choose `VocaLume-4.6.6-arm64.dmg` for Apple M-series or `VocaLume-4.6.6.dmg` for Intel. Drag VocaLume into Applications and launch it there. This beta is unsigned; verify the download, then review its prompt in System Settings → Privacy & Security if macOS blocks the first launch. Do not disable system-wide security checks.
-- **Windows x64:** run `VocaLume.Setup.4.6.6.exe`. SmartScreen may identify this unsigned preview as an unrecognized App. Check the repository and checksum before deciding whether to continue.
-- **Linux x64:** `VocaLume-4.6.6.AppImage` is experimental. Give the file permission to execute, then launch it. Audio support varies by desktop environment.
+If you use a different platform, choose an appropriate installer from a published release. No Intel Mac, Windows or Linux installer accompanies this local build.
 
 Complete **Quick Start** and wait for the model download. Reserve several GB for models. Quality upgrades and cloud services are optional. In **Live translation**, choose the audio source and languages, then press **Start**. Stop capture before changing models. Allow microphone or system-audio permission only when using that source.
 
 ## Browser extension
 
-1. Download `vocalume-extension-windows.zip` for Windows Chrome or Edge, or the universal `vocalume-extension.zip` for Chrome, Edge or Opera GX. Both ZIPs include Windows connection tools. Extract one ZIP into a permanent folder, such as Documents/VocaLume Extension.
+1. Extract `VocaLume-Extension-4.7.1.zip` to a separate, permanent folder. Disable any earlier extension while testing. Do not overwrite an earlier unpacked extension.
 2. Open `chrome://extensions` in Chrome, `edge://extensions` in Edge or `opera://extensions` in Opera GX.
 3. Enable **Developer mode**, click **Load unpacked**, and select the folder containing `manifest.json`.
 4. Pin VocaLume to the toolbar and refresh the video or website.
@@ -27,7 +25,7 @@ Keep the extracted folder: it is the installed extension. Do not delete it after
 
 Local browser captions require a one-time registration. Use the matching Mac App and universal extension ZIP.
 
-1. Install VocaLume in Applications and open it once.
+1. Open the matching App from a stable location. Adjust the executable path below if it is in a separate folder.
 2. Copy VocaLume's 32-character ID from Chrome, Edge or Opera GX's extension page.
 3. Open Terminal in the extracted extension folder and replace `YOUR_EXTENSION_ID` with the copied ID.
 
@@ -35,7 +33,7 @@ Local browser captions require a one-time registration. Use the matching Mac App
    ELECTRON_RUN_AS_NODE=1 '/Applications/VocaLume.app/Contents/MacOS/VocaLume' desktop/install-mac.cjs YOUR_EXTENSION_ID
    ```
 
-4. Reload the extension and the video page. In VocaLume's speech tab, select the desktop engine and start captions.
+4. Reload the extension and the video page. Select the desktop engine in the speech tab. Keep the App open and open its Text translation panel before translating to let the installed model load. An enabled desktop popup also requests a short warm-up if the App is running. The first request may still have to wait. There is no separate ready badge. If the host is missing, check the extension ID, App path and registration, then reload the extension and page. With desktop mode and automatic provider selection, an unavailable model reports a failure. Browser mode and manually selected providers can send text over the network.
 
 The connection uses the App's bundled runtime. If your earlier download only contains `desktop/install.py`, use Python 3 with `python3 desktop/install.py --extension-id YOUR_EXTENSION_ID --app '/Applications/VocaLume.app/Contents/MacOS/VocaLume'` for that matching older App and extension. Run the new installer once when updating an older Python connection. Registration sends no audio.
 

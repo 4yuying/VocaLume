@@ -14,6 +14,7 @@ export interface PerformanceState {
   auxiliaryWorkPaused: boolean
   speculativeTranslationPaused: boolean
   coolingDown: boolean
+  recoveringMemoryWarning?: boolean
 }
 
 /** OS pressure is independent from decoding speed; unsupported platforms stay unknown. */
@@ -23,6 +24,7 @@ export class PerformanceMonitor {
   private memoryPressure: MemoryPressure = 'unknown'
   private lowPowerMode: boolean | null = null
   private level = 0
+  private memoryOnly = false
   private targetLevel = 0
   private recoverAt = 0
   private analysisHealthySince = -Infinity
@@ -57,6 +59,9 @@ export class PerformanceMonitor {
       this.level = Math.max(target, this.level - steps)
       this.recoverAt += steps * RECOVERY_STEP_MS
     }
+    if (this.level === 0 || this.level === 3 || this.speedLimit < 80 ||
+        this.thermalState === 'serious' || this.thermalState === 'critical' || this.lowPowerMode) this.memoryOnly = false
+    else if (target === 2 && this.memoryPressure === 'warning') this.memoryOnly = true
     this.targetLevel = target
     return {
       thermalState: this.thermalState, speedLimit: this.speedLimit,
@@ -67,12 +72,22 @@ export class PerformanceMonitor {
       auxiliaryWorkPaused: this.level >= 1,
       speculativeTranslationPaused: this.level >= 2,
       coolingDown: this.level > target,
+      recoveringMemoryWarning: this.memoryOnly && this.level > target,
       // Explicit cue analysis is occasional. Wait for stable recovery without
       // lifting the longer cadence cooldown for rolling previews.
       optionalAnalysisAllowed: now - this.analysisHealthySince >= 4000
     }
   }
 }
+/** Only opt-in, bounded dialogue work may continue during a memory warning.
+ * Thermal and critical pressure keep the normal stop and recovery barriers. */
+export function dialogueBudget(state: PerformanceState, optedIn = true): 'full' | 'limited' | 'off' {
+  if (state.lowPowerMode || state.previewsPaused || state.memoryPressure === 'critical' ||
+      state.thermalState === 'serious' || state.thermalState === 'critical' || state.speedLimit < 80) return 'off'
+  if (optedIn && (state.memoryPressure === 'warning' || state.recoveringMemoryWarning)) return 'limited'
+  return state.speculativeTranslationPaused || state.coolingDown ? 'off' : 'full'
+}
+
 const monitor = new PerformanceMonitor()
 const optionalAnalysisStops = new Set<() => void>()
 export function onOptionalAnalysisPause(stop: () => void): () => void {

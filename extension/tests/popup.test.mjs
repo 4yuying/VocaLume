@@ -423,3 +423,10 @@ test('active speech controls stay reachable when navigating to text or appearanc
   assert.equal(h.get('#speechDock').hidden, false);
   assert.equal(h.get('#start').disabled, false);
 });
+
+test('only an enabled desktop popup asks to warm the installed local model', async () => {
+  for (const [speechMode, extensionEnabled] of [['desktop',true],['desktop',false],['browser',true]]) {
+    const h = await harness({saved:{speechMode,extensionEnabled}});
+    assert.equal(h.requests.some(m => m.type === 'prepare-text'), extensionEnabled && speechMode === 'desktop');
+  }
+});

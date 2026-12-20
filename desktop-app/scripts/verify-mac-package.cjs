@@ -35,7 +35,6 @@ for (const entry of entries) {
   assert(!/\/node_modules\/kokoro-js\/(?:types(?:\/|$)|dist\/kokoro\.web\.js$)/.test(entry), `Unused Kokoro file in Mac package: ${entry}`)
   assert(!entry.endsWith('/node-llama-cpp/llama/gitRelease.bundle'), `llama.cpp source bundle in Mac package: ${entry}`)
   assert(!/\/node_modules\/naudiodon\/(?:src|scratch|portaudio|binding\.gyp)(?:\/|$)/.test(entry), `Unused PortAudio file in Mac package: ${entry}`)
-  assert(!entry.endsWith('/renderer/vad/silero_vad_v5.onnx'), `Unused desktop VAD model in Mac package: ${entry}`)
   assert(!/^\/out\/renderer\/vad\/ort-wasm-simd-threaded\.(?:jsep|jspi|asyncify)\.(?:wasm|mjs)$/.test(entry), `Unused VAD backend in package: ${entry}`)
   const ort = entry.match(/\/node_modules\/onnxruntime-node\/bin\/napi-v3\/([^/]+)(?:\/([^/]+))?/)
   if (ort) assert(ort[1] === 'darwin' && (!ort[2] || ort[2] === arch), `Foreign ONNX Runtime file in package: ${entry}`)
@@ -53,7 +52,7 @@ const version = JSON.parse(asar.extractFile(archive, 'package.json')).version
 assert.equal(version, JSON.parse(fs.readFileSync('package.json')).version)
 assert.deepEqual(fs.readFileSync(path.join(resources, 'bridge-scripts/mlx-whisper-bridge.py')), fs.readFileSync('resources/mlx-whisper-bridge.py'), 'Recognition bridge mismatch')
 const vadDir = path.join(resources, 'app.asar.unpacked/out/renderer/vad')
-for (const file of ['silero_vad_legacy.onnx', 'vad.worklet.bundle.min.js', 'ort-wasm-simd-threaded.mjs',
+for (const file of ['silero_vad_legacy.onnx', 'silero_vad_v5.onnx', 'vad.worklet.bundle.min.js', 'ort-wasm-simd-threaded.mjs',
   'ort-wasm-simd-threaded.wasm', 'deepfilter/v2/models/DeepFilterNet3_onnx.tar.gz', 'deepfilter/v2/pkg/df_bg.wasm']) {
   const asset = path.join(vadDir, file)
   assert(fs.existsSync(asset) && fs.statSync(asset).size > 1024, `Missing packaged VAD asset: ${file}`)
@@ -66,9 +65,17 @@ const addonAlias = path.join(whisperDir, `darwin-${arch}/whisper.node`)
 assert.equal(fs.realpathSync(addonAlias), fs.realpathSync(addon), 'Whisper loader alias points to a different binding')
 const ffmpeg = path.join(nodeModules, 'ffmpeg-static/ffmpeg')
 const bridgeBin = path.join(resources, 'bridge-scripts/bin')
+if (arch === 'arm64') {
+  const worker = asar.extractFile(archive, 'out/main/overlap-worker.js').toString()
+  assert(worker.includes('onnxruntime-node') && !worker.includes('commonjsRequire'), 'Use the native ONNX package at runtime')
+  const weights = fs.readFileSync(path.join(resources, 'overlap/convtasnet_sepnoisy_16k.onnx'))
+  const hash = require('node:crypto').createHash('sha256').update(weights).digest('hex')
+  assert.equal(hash, '3fa85c7bb2537ced4bb7acb2ea91255c7d6b222fd3d0fae5088e8a3999a963fd')
+  assert(fs.readFileSync(path.join(resources, 'overlap/NOTICE.txt'), 'utf8').includes(hash))
+}
 const diarizer = path.join(bridgeBin, 'fluid-audio-bridge')
 assert.equal(fs.existsSync(diarizer), arch === 'arm64', 'FluidAudio must only ship with the Apple Silicon package')
-for (const binary of [ortBinding, addon, ffmpeg, ...(arch === 'arm64' ? [diarizer] : [])]) {
+for (const binary of [ortBinding, addon, ffmpeg, ...(arch === 'arm64' ? [diarizer, path.join(bridgeBin, 'live-speaker'), path.join(bridgeBin, 'plamo-metal')] : [])]) {
   const architectures = execFileSync('lipo', ['-archs', binary], { encoding: 'utf8' }).trim().split(/\s+/)
   assert(architectures.includes(appArchitectures), `Native architecture mismatch: ${binary} (${architectures.join(', ')})`)
 }
@@ -76,7 +83,7 @@ const dylibs = execFileSync('otool', ['-L', addon], {encoding:'utf8'})
 assert(!/\/(?:Users|home)\//.test(dylibs.split('\n').slice(1).join('\n')), 'Developer library path in native addon')
 const commands = execFileSync('otool', ['-l', addon], {encoding:'utf8'})
 const rpaths = [...commands.matchAll(/cmd LC_RPATH\n[\s\S]*?\n\s*path (.+?) \(offset /g)].map(m => m[1])
-assert(rpaths.includes('@loader_path') && rpaths.every(p => !/^\/(Users|home)\//.test(p)), 'Non-portable addon search path')
+assert(rpaths.includes('@loader_path') && rpaths.every(p => !/^\/(Users|home|Volumes)\//.test(p)), 'Non-portable addon search path')
 execFileSync('codesign', ['--verify', '--deep', '--strict', app], {stdio:'pipe'})
 const nativeLoadTested = process.arch === arch
 if (nativeLoadTested) {

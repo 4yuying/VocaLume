@@ -33,6 +33,8 @@ test('pending desktop acknowledgements keep Japanese open for late Chinese and r
  assert.equal(entries.length,5);
  assert.equal(new Set(entries.map(e=>e.group)).size,5,'continuous speech stays in separate short caption rows');
  assert.equal(entries.filter(e=>e.state==='streaming').length,5);
+ client.onEvent({event:'caption',segment:segments[0],result:{text:'日本語1',translated:'不能匯出的暫譯',interim:true,finalPreview:true,targetLanguage:'zh'}});
+ assert.ok(!JSON.stringify((await call({type:'recording-export'})).text).includes('不能匯出的暫譯'));
  client.onEvent({event:'caption',segment:segments[0],result:{text:'日本語1',translated:'',final:true,error:'timeout'}});
  entries=(await call({type:'recording-export'})).text;
  assert.equal(entries[0].state,'failed');assert.equal(entries[0].error,'timeout');
@@ -70,9 +72,16 @@ test('single-pair mode waits for Chinese even when the next sentence has already
  await call({type:'subtitle-control',action:'start',tabId:7});
  for(let i=0;i<2;i++)await call({type:'desktop-request',op:'decode',segment:String(i),utterance:String(i),audio:'test',speechAt:Date.now()+i,audioEndAt:Date.now(),final:true},{url:'chrome-extension://test/offscreen.html'});
  assert.equal(updates.at(-1).item.original,'日本語1');
+ const partial=targetLanguage=>client.onEvent({event:'caption',segment:segments[0],result:{text:'日本語1',translated:'預覽文字',interim:true,finalPreview:true,targetLanguage}});
+ partial('en');
+ assert.notEqual(updates.at(-1).item.translated,'預覽文字…');
+ partial('zh');
+ assert.equal(updates.at(-1).item.translated,'預覽文字…');
+ assert.equal(updates.at(-1).item.pending,true);
  client.onEvent({event:'caption',segment:segments[1],result:{text:'日本語2',translated:'第二句中文',final:true}});
  assert.equal(updates.at(-1).item.original,'日本語1');
  client.onEvent({event:'caption',segment:segments[0],result:{text:'日本語1',translated:'第一句中文',final:true}});
+ partial('zh');
  assert.equal(updates.at(-1).item.translated,'第一句中文');
  const [id,advance]=[...timers.entries()][0];timers.delete(id);advance();
  assert.equal(updates.at(-1).item.translated,'第二句中文');

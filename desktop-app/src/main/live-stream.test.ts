@@ -149,6 +149,13 @@ describe('decodeLiveStream', () => {
     expect(args()).not.toContain('-live_start_index')
   })
 
+  it('limits probing only for the first confirmed Twitch playlist', () => {
+    decoder()
+    void decodeLiveStream('/ffmpeg', { ...stream, twitch: true }, 48000, false, () => {}, new AbortController().signal)
+    expect(args()).toContain('-analyzeduration')
+    expect(args()[args().indexOf('-live_start_index') + 1]).toBe('-2')
+  })
+
   it('rejoins at the newest audio after a reconnection', () => {
     decoder()
 
@@ -193,6 +200,13 @@ describe('playLiveStream', () => {
     state: vi.fn(async () => states.shift() ?? 'unknown'),
     resolve,
     signal: new AbortController().signal
+  })
+
+  it('retries an empty fast probe once with ordinary decoding', async () => {
+    const playback = steps([false, true], ['ended'])
+    await expect(playLiveStream({ ...stream, twitch: true }, playback)).resolves.toBe(LIVESTREAM_ENDED)
+    expect(playback.decode).toHaveBeenCalledTimes(2)
+    expect(playback.decode).toHaveBeenLastCalledWith({ ...stream, twitch: undefined }, false)
   })
 
   it('reports that the broadcast ended', async () => {

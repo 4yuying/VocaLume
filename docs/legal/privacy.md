@@ -10,6 +10,8 @@ Local recognition and local translation engines process audio and text on the us
 
 Browser translation and any cloud engine the user enables may send captured audio, recognized speech, page text, chat text, or a writing draft to the selected provider. That provider's privacy terms apply. API credentials are stored in the browser's local extension storage or the desktop application's local settings store. They are not intentionally included in project telemetry or GitHub reports.
 
+With desktop mode and automatic provider selection, a failed local page or writing request does not switch to a network provider. An explicitly selected provider or browser mode may use a remote service. Opening the desktop text panel or opening an enabled desktop-mode extension popup while the App runs can load an installed local model. This action does not download weights or send page text. Provisional results are display-only. Exports and speech playback use completed results.
+
 ## Website access
 
 When website text translation is enabled, the extension can read pages you visit to find visible titles, comments, chat messages, and message editors. YouTube, Twitch, TikTok, Bilibili, X, Facebook, and Instagram use dedicated page rules; other websites use conservative semantic rules. It adds translations and draft controls to matching content. It does not submit a post automatically.

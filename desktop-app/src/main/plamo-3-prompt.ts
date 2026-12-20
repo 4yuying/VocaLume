@@ -1,4 +1,5 @@
-import type { LlamaText, LlamaTextInputValue } from 'node-llama-cpp'
+import { gameCaptionTerms } from '../engines/japanese-game-context'
+import type { LlamaText } from 'node-llama-cpp'
 import { selectApplicableGlossary } from '../engines/translator/glossary-utils'
 
 const JA_KO_LIVE_TERMS = [
@@ -18,6 +19,9 @@ const JA_KO_LIVE_TERMS = [
 // it names people online rather than viewers, in the Taiwan form 線上 that
 // normalizeTaiwanChinese would produce from 在線.
 const JA_ZH_LIVE_TERMS = [
+  { source: 'サーマルシャツ', target: '保暖衣' },
+  { source: 'サーマルグリス', target: '散熱膏' },
+  { source: 'サーマルペースト', target: '散熱膏' },
   { source: 'スパチャ', target: '超級留言' },
   { source: '赤スパ', target: '紅色超級留言' },
   { source: '初見さん', target: '第一次來的觀眾' },
@@ -123,6 +127,11 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
     { source: 'メン限', target: '멤버십 전용 방송' }
   ],
   'ja-zh': [
+    { source: '切り抜き', target: '精華剪輯', when: /配信|動画|チャンネル|アーカイブ|投稿|公開/u, unless: /新聞|雑誌|写真|画像|切り抜き方/u },
+    { source: 'メンバー登録', target: '加入會員', when: /初見|配信|チャンネル|スパチャ/u },
+    { source: '初見', target: '第一次來看', when: /メンバー登録|チャンネル登録/u, unless: /ゲーム|プレイ|ボス|攻略/u },
+    { source: '雑談枠を取', target: '開聊天直播', match: /雑談枠を取(?:る|ります|って|った)/u },
+    { source: 'コメント', target: '留言', when: /声|聞こえ|音量|マイク|配信/u, unless: JA_VIDEO_COMMENT },
     { source: 'にじさんじ', target: '彩虹社' },
     { source: 'ぶいすぽっ！', target: 'VSPO!', match: /ぶいすぽっ?[！!]?/u },
     { source: 'ママ', target: '繪師媽媽', when: JA_ARTIST_MAMA },
@@ -177,6 +186,7 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
     { source: '我推', target: 'oshi' }
   ],
   'en-zh': [
+    { source: 'patch', target: '修補程式', match: latin('patch'), when: /\b(?:bug|fix(?:es|ed)?|software|install|update|version|overlay)\b/iu, unless: /garden|fabric|clothes|skin|eye patch/iu },
     // Short chat lines alone once came back as 溪流 (a creek); 4.7.0 measured that.
     { source: 'stream', target: '溪流', match: EN_STREAM_HABITAT },
     { source: 'stream', target: '直播', match: latin('(?:live ?)?stream'), unless: /\b(?:river|creek|water|bank|mountain|fish\w*|forest|data|bytes?|file)\b/iu },
@@ -234,13 +244,25 @@ const msg = '<|plamo:msg|>'
 const lang = '<|plamo:key|>lang<|plamo:val|>'
 
 function plamoLanguage(code: string): string {
-  const normalized = code.toLowerCase()
+  const normalized = code.trim().toLowerCase().replaceAll('_', '-')
+  if (/^zh-(?:tw|hk|mo|hant)(?:-|$)/u.test(normalized)) return 'zh-hant'
+  if (/^zh-(?:cn|sg|hans)(?:-|$)/u.test(normalized)) return 'zh-hans'
   return normalized === 'zh' ? 'zh-hant' : normalized
 }
 
 export function plamoTraditionalCaptionTerms(text: string, from: string, to: string) {
-  if (from !== 'ja' || plamoLanguage(to) !== 'zh-hant') return []
+  if (pairLanguage(from) !== 'ja' || plamoLanguage(to) !== 'zh-hant') return []
   const terms = selectApplicableGlossary(text, JA_ZH_LIVE_TERMS) ?? []
+  // A scheduled stream can be mistranslated as a software release. Keep
+  // distribution, news and media releases out of this sense of 配信.
+  if (/(?:今日|明日|今夜|今週|来週|曜日|[0-9０-９]時|夜|朝).{0,12}配信(?:し|を|は|する|が|です)/u.test(text) &&
+      !/更新|アプリ|ソフト|データ|放送|動画|音楽|楽曲|アルバム|映画|ドラマ|アニメ|ニュース|通知|新作|商品|配信予定の|メール|ゲームを|リリース|パッチ|アップデート|配信され/u.test(text)) {
+    terms.push({ source: '配信', target: '直播' })
+  }
+  if (/雑談枠を取(?:る|ります|って|った)/u.test(text)) {
+    const index = terms.findIndex(term => term.source === '雑談枠')
+    if (index >= 0) terms.splice(index, 1)
+  }
   const restart = text.match(LIVE_RESTART)?.[0]
   if (restart && /配信|放送|すぐ戻る/u.test(text) && !NON_STREAM_FRAME.test(text)) {
     return [...terms, { source: restart, target: '重開直播' }]
@@ -320,6 +342,9 @@ export function normalizeWrittenCantonese(text: string, fallback = text): string
     word => YUE_ZH_WRITTEN_FORMS[word] ?? word)
 }
 
+// Avoid constructing and resolving a new module-import promise per cue.
+let llamaTextModule: Promise<typeof import('node-llama-cpp')> | undefined
+
 /** PFML3 keeps the matched terms separate from the text to translate. */
 export async function buildPlamo3Prompt(
   text: string,
@@ -328,8 +353,22 @@ export async function buildPlamo3Prompt(
   glossary?: Array<{ source: string; target: string }>,
   options: { history?: readonly Plamo3HistorySegment[] } = {}
 ): Promise<LlamaText> {
-  const { LlamaText, SpecialTokensText } = await import('node-llama-cpp')
-  const tokens = (text: string) => new SpecialTokensText(text)
+  const { LlamaText, SpecialTokensText } = await (llamaTextModule ??= import('node-llama-cpp'))
+  return new LlamaText(buildPlamo3Parts(text, from, to, glossary, options)
+    .map(part => typeof part === 'string' ? part : new SpecialTokensText(part.special)))
+}
+
+/** Only template-owned text may be parsed as special tokens. */
+export type PlamoPart = string | { special: string }
+
+export function buildPlamo3Parts(
+  text: string,
+  from: string,
+  to: string,
+  glossary?: Array<{ source: string; target: string }>,
+  options: { history?: readonly Plamo3HistorySegment[] } = {}
+): PlamoPart[] {
+  const tokens = (special: string): PlamoPart => ({ special })
   const terms = new Map<string, string>()
   const sourceLanguage = plamoLanguage(from)
   const targetLanguage = plamoLanguage(to)
@@ -339,20 +378,33 @@ export async function buildPlamo3Prompt(
     }
   }
   for (const { source, target } of plamoTraditionalCaptionTerms(text, from, to)) terms.set(source, target)
+  // A split list of municipalities can make the model repeat the previous
+  // place instead of translating the new one. Keep the original evidence
+  // for vocabulary selection but omit competing examples in this case.
+  const recent = plamoHistory(options.history, text)
+  const place = text.match(/^([\p{Script=Han}ヶケ]{2,7}[市区町村郡])(?=など|で|の|を|や|と|に|、|。|$)/u)?.[1]
+  const splitList = sourceLanguage === 'ja' && targetLanguage === 'zh-hant' && place &&
+    recent.some(({ source }) => /[\p{Script=Han}ヶケ]{2,7}[市区町村郡][、，,]$/u.test(source) && !source.includes(place))
+  const history = splitList ? [] : recent
+  if (sourceLanguage === 'ja' && targetLanguage === 'zh-hant') {
+    for (const { source, target } of gameCaptionTerms(text, recent)) terms.set(source, target)
+  }
   // A personal term that overlaps a built-in one (방송 and 오늘 방송) wins alone.
   const rewriteCantonese = sourceLanguage === 'yue' && targetLanguage === 'zh-hant'
   const personal = (selectApplicableGlossary(text, glossary) ?? []).filter(entry => entry.target?.trim())
   for (const { source, target } of plamoLiveTerms(text, from, to)) {
     if (!personal.some(entry => entry.source.includes(source) || source.includes(entry.source))) terms.set(source, target)
   }
+  for (const key of terms.keys()) {
+    if (personal.some(entry => entry.source.includes(key) || key.includes(entry.source))) terms.delete(key)
+  }
   for (const { source, target } of personal) terms.set(source, target)
 
   const sourceAttribute = !rewriteCantonese && /^[a-z]{2,3}(?:-[a-z]{2,8})?$/u.test(sourceLanguage) ? `${lang}${sourceLanguage}` : ''
-  const parts: LlamaTextInputValue[] = [tokens(`${tag}dataset${msg}translation`)]
+  const parts: PlamoPart[] = [tokens(`${tag}dataset${msg}translation`)]
   // Model card order: earlier input/output pairs, then the glossary right
   // before the current input. History text stays literal, like the input.
   // Written text carries no caption history; typed Chinese → Korean gets the polite examples instead.
-  const history = plamoHistory(options.history, text)
   const examples = !history.length && sourceLanguage === 'zh-hant' && targetLanguage === 'ko' ? ZH_KO_POLITE_EXAMPLES : history
   for (const segment of examples) {
     parts.push(
@@ -374,5 +426,5 @@ export async function buildPlamo3Prompt(
     targetLanguage,
     tokens(msg)
   )
-  return new LlamaText(parts)
+  return parts
 }

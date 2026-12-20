@@ -19,6 +19,8 @@
   const excludedPurpose = /search|搜尋|搜索|検索|검색|e-?mail|電子郵件|电子邮件|メールアドレス|이메일|password|密碼|密码|パスワード|비밀번호|電話|电话|phone|url|網址|网址|login|登入|登录|ログイン|로그인/iu;
   const chatContainer = '[role="log"], [data-testid*="composer" i], [data-testid*="chat-input" i], [data-testid*="message-input" i]';
 
+  const twitchBodies = ['[data-a-target="chat-line-message-body"]', '[data-test-selector="chat-line-message-body"]'];
+  const twitchBodySelector = twitchBodies.join(',');
   const configs = {
     discord: {
       // Channel headings, usernames, roles and live announcers are not messages.
@@ -50,7 +52,7 @@
 
     twitch: {
       title: ['h1[data-a-target="stream-title"]', '[data-a-target="stream-title"]', 'h1'],
-      text: ['[data-a-target="chat-line-message-body"]', '[data-test-selector="chat-line-message-body"]', '.chat-line__message'],
+      text: [...twitchBodies, '.chat-line__message'],
       composer: [
         '[data-a-target="chat-input"] textarea',
         '[data-a-target="chat-input"] [contenteditable="true"]',
@@ -192,8 +194,26 @@
   const OWN_UI = '.jtl-social-translation,.jtl-social-controls';
   const isOwnUi = element => Boolean(element?.closest?.(OWN_UI));
 
+  // A row, its body and its ARIA leaves all refer to the same message. Resolve
+  // them before limiting the batch so fragments don't crowd out other rows.
+  function twitchMessage(node) {
+    return node.closest?.(twitchBodySelector)
+      || node.closest?.('.chat-line__message')?.querySelector?.(twitchBodySelector)
+      || node;
+  }
+
+  function restoreTwitchLine(line, parent) {
+    const node = lineSources.get(line), owner = lineOwners.get(line);
+    if (!owner || owner.restored || line.isConnected || !node?.isConnected || node.parentElement !== parent) return;
+    if (translated.get(node) !== owner || String(node.innerText || node.textContent || '').trim() !== owner.source) return;
+    // Reattach the existing line once. Keep its pending request or retry button
+    // and avoid an observer loop if the site removes it repeatedly.
+    owner.restored = true;
+    node.insertAdjacentElement('afterend', line);
+  }
+
   function messageTextNode(node) {
-    if (!node?.querySelectorAll || site === 'discord') return node;
+    if (!node?.querySelectorAll || site === 'discord' || (site === 'twitch' && node.matches?.(twitchBodySelector))) return node;
     const explicit = node.querySelector?.([
       '[data-e2e="message-text"]', '[class*="CommentContent"]', '[class*="CommentText"]',
       '.danmaku-content', '.reply-content', '.sub-reply-content'
@@ -341,8 +361,7 @@
       }
       return;
     }
-    if (translated.get(node) === source) return;
-    translated.set(node, source);
+    if (translated.get(node)?.source === source && (site !== 'twitch' || line)) return;
     const currentEpoch = epoch;
     if (!line) {
       line = document.createElement('div');
@@ -354,12 +373,13 @@
       node.insertAdjacentElement('afterend', line);
       lineSources.set(line, node);
     }
-    const owner = {};
+    const owner = {source};
+    translated.set(node, owner);
     lineOwners.set(line, owner);
     const ownsLine = () => lineOwners.get(line) === owner;
     const valid = () => ownsLine() && enabled && currentEpoch === epoch && node.isConnected && readText() === source;
     const discard = () => {
-      if (currentEpoch === epoch && translated.get(node) === source) translated.delete(node);
+      if (currentEpoch === epoch && translated.get(node) === owner) translated.delete(node);
       if (ownsLine()) line.remove();
     };
     line.textContent = '';
@@ -785,10 +805,11 @@
         const text = clean(element.innerText || element.textContent);
         return text && matchesReadLanguage(text) && ![...element.children].some(child => matchesReadLanguage(clean(child.innerText || child.textContent)));
       });
-    const messages = [...new Set([
-      ...(site === 'twitch' && streamerChatMode ? config.text.slice(0, 2) : config.text).flatMap(selector => domChanges.select(scope, selector)),
+    const candidates = [
+      ...(site === 'twitch' && streamerChatMode ? twitchBodies : config.text).flatMap(selector => domChanges.select(scope, selector)),
       ...semanticMessages
-    ])].slice(-20);
+    ];
+    const messages = [...new Set(site === 'twitch' ? candidates.map(twitchMessage) : candidates)].slice(-20);
     const batch = ++translationOrder * 1000;
     for (let index = messages.length - 1; index >= 0; index--) translateNode(messages[index], false, batch + index);
     if (!isUsableComposer(activeComposer) || !activeControls?.isConnected) {
@@ -860,6 +881,7 @@
     }
   });
   pageObserver = domChanges.observe(scan, {
+    onOwnedRemoved: site === 'twitch' ? restoreTwitchLine : undefined,
     active: () => enabled && !contextInvalid && !document.hidden,
     attributeFilter: ['contenteditable', 'disabled', 'aria-disabled', 'data-testid', 'data-a-target', 'data-test-selector', 'data-e2e', 'role', 'aria-live']
   });

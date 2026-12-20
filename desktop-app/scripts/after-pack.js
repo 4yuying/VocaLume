@@ -19,6 +19,11 @@ exports.default = async function afterPack(context) {
       execFileSync('/usr/bin/xcrun', ['swiftc', '-O', '-target', target,
         path.join(__dirname, source), '-o', path.join(helperDir, name)], { stdio: 'inherit' })
     }
+    if (arm64) {
+      require('./build-plamo-metal.cjs')(path.resolve(helperDir, '../..'))
+      execFileSync('/usr/bin/xcrun', ['swiftc', '-O', '-target', target,
+        path.join(__dirname, 'live-speaker.swift'), '-o', path.join(helperDir, 'live-speaker')], { stdio: 'inherit' })
+    }
     // On-device recognizer for voice replies. SpeechTranscriber needs the macOS 26 SDK;
     // without it the package still builds and replies fall back to the caption recognizer.
     try {
@@ -78,7 +83,7 @@ async function fixMacOS(context) {
     const commands = execFileSync('/usr/bin/otool', ['-l', whisperNode], { encoding: 'utf8' })
     const rpaths = [...commands.matchAll(/cmd LC_RPATH\n[\s\S]*?\n\s*path (.+?) \(offset /g)].map(match => match[1])
     for (const rpath of rpaths) {
-      if (rpath.startsWith('/Users/') || rpath.startsWith('/home/')) {
+      if (rpath.startsWith('/Users/') || rpath.startsWith('/home/') || rpath.startsWith('/Volumes/')) {
         execFileSync('/usr/bin/install_name_tool', ['-delete_rpath', rpath, whisperNode])
       }
     }

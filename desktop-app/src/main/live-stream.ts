@@ -43,6 +43,7 @@ export interface LiveStream {
   live: boolean
   /** An HLS playlist, which says when the broadcast is over. */
   playlist: boolean
+  twitch?: true
 }
 
 /** A problem to show as is. */
@@ -79,6 +80,7 @@ export async function resolveLiveStream(tool: string, page: string, signal?: Abo
   if (!info.url) throw new LiveStreamError(CANNOT_OPEN, { cause: output })
   return {
     url: info.url,
+    ...(/^https?:\/\/(?:[a-z0-9-]+\.)*twitch\.tv\/[a-z0-9_]+\/?(?:[?#].*)?$/i.test(page) ? { twitch: true as const } : {}),
     headers: info.http_headers ?? {},
     live: info.is_live === true,
     playlist: info.protocol?.startsWith('m3u8') ?? false
@@ -97,6 +99,7 @@ export function decodeLiveStream(
   const headers = Object.entries(stream.headers)
     .filter(header => !/[\r\n]/.test(header.join('')))
     .map(([name, value]) => `${name}: ${value}\r\n`).join('')
+  const started = performance.now()
   const decoder = spawn(ffmpeg, [
     '-nostdin', '-hide_banner', '-loglevel', 'error',
     ...(stream.live ? [] : ['-re']),
@@ -104,6 +107,10 @@ export function decodeLiveStream(
     '-protocol_whitelist', 'http,https,tls,tcp,crypto,data',
     '-rw_timeout', String(NETWORK_TIMEOUT_MS * 1000),
     ...(stream.playlist ? ['-max_reload', String(MAX_IDLE_RELOADS)] : []),
+    // Start near the live edge with one segment of runway. Retain normal
+    // probing on retry if a playlist did not start with usable audio.
+    ...(stream.twitch && stream.live && stream.playlist && !reconnecting
+      ? ['-analyzeduration', '300000', '-probesize', '131072', '-live_start_index', '-2'] : []),
     // Listeners already heard the older segments before a reconnection.
     ...(stream.playlist && reconnecting ? ['-live_start_index', '-1'] : []),
     '-headers', headers, '-i', stream.url,
@@ -121,6 +128,9 @@ export function decodeLiveStream(
     const whole = data.length - data.length % 4
     partial = data.subarray(whole)
     if (!whole || signal.aborted) return
+    if (!heard && process.env.VOCALUME_CAPTION_TIMING === '1') {
+      log.info('Live startup: decoder first PCM ms', Math.round(performance.now() - started))
+    }
     heard = true
     watchdog?.refresh()
     onAudio(data.subarray(0, whole))
@@ -168,7 +178,10 @@ export async function playLiveStream(stream: LiveStream, steps: PlaybackSteps): 
   let silentAttempts = 0
   try {
     for (let reconnecting = false; ; reconnecting = true) {
-      const heard = await steps.decode(stream, reconnecting)
+      let heard = await steps.decode(stream, reconnecting)
+      if (!heard && !reconnecting && !steps.signal.aborted && stream.twitch && stream.live && stream.playlist) {
+        heard = await steps.decode({ ...stream, twitch: undefined }, false)
+      }
       if (steps.signal.aborted) return undefined
       if (!heard && !reconnecting) return CANNOT_OPEN
       silentAttempts = heard ? 0 : silentAttempts + 1

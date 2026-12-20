@@ -38,5 +38,6 @@ export function sendOverlayCaption(ctx: AppContext, channel: Channel, result: Tr
   }
   clearTimeout(last?.timer)
   deliveries.set(window, { key, activity })
-  window.webContents.send(channel, result)
+  window.webContents.send(channel, distinguishCompletedCues && ctx.pipeline?.liveDialogueActive
+    ? { ...result, liveDialogue: true } : result)
 }

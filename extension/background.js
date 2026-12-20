@@ -146,18 +146,23 @@ async function freeTranslate(text,direction,signal,protectedText=protectNames(te
 }
 const textMemo=new TranslationMemo();
 const localTranslationMemo=new TranslationMemo();
-async function localTranslation(text,direction,timeout=60000,glossary=[],liveCaption=false){
+async function localTranslation(text,direction,timeout=60000,glossary=[],liveCaption=false,interactive=false,onPreview){
  const configured=await settings(),style=configured.writingStyle||'general';
  const quality=!liveCaption&&['zh-ja','ja-zh'].includes(direction)&&configured.writingQuality==='quality'?'quality':'fast';
  const terms=matchingYoutubeGlossary(text,glossary);
  const key=JSON.stringify([direction,style,quality,text.trim(),terms,liveCaption]);
  return localTranslationMemo.run(key,async()=>{
   const protectedText=protectNames(text,terms);
-  const fields={text:protectedText.text,direction,writingStyle:style,quality,liveCaption,...(terms.length&&{youtubeGlossary:terms})};
+  const fields={text:protectedText.text,direction,writingStyle:style,quality,liveCaption,...(interactive&&{interactive:true}),...(onPreview&&{streamOutput:true}),...(terms.length&&{youtubeGlossary:terms})};
   const started=Date.now();
   let received=false;
   const request=async budget=>{
-   const result=await desktop.request('translate',fields,budget);
+   const progress=onPreview?message=>{
+    if(message.event!=='text-preview'||typeof message.text!=='string'||received)return;
+    const value=protectedText.restorePartial(message.text);
+    if(value.trim())onPreview(value);
+   }:undefined;
+   const result=await desktop.request('translate',fields,budget,progress);
    received=true;
    const translated=checkedTranslation(protectedText.restore(taiwanProviderOutput(text,direction,result?.text)),direction,text,terms);
    if(!translated)throw new Error('翻譯回應為空');
@@ -224,8 +229,8 @@ async function makeSingleDraft(text,direction,configured,glossary){
  return textMemo.run(key,async()=>{
   if(selectedApi(configured)!=='auto')return {draft:await styledTranslation(text,direction,undefined,configured,terms),mode:apiProfile(configured).label+' · 請確認譯文'};
   const protectedText=protectDraftText(text,from,to,terms);
-  const local=async timeout=>({draft:checkedTranslation(protectedText.restore(await localTranslation(protectedText.text,direction,timeout,terms)),direction,text,terms),mode:'本機翻譯草稿 · 請確認語氣'});
-  if(configured.speechMode==='desktop'){try{return await local(60000);}catch(_error){/* Continue through independent fallbacks. */}}
+  const local=async timeout=>({draft:checkedTranslation(protectedText.restore(await localTranslation(protectedText.text,direction,timeout,terms,false,true)),direction,text,terms),mode:'本機翻譯草稿 · 請確認語氣'});
+  if(configured.speechMode==='desktop')return local(LOCAL_LOAD_MS);
   else{const draft=await localFirst(local);if(draft)return draft;}
   const publicDraft=async signal=>({draft:await freeTranslate(text,direction,signal,protectedText,terms),mode:'一般機翻：請確認措辭'});
   const styledDraft=async signal=>({draft:await styledTranslation(text,direction,signal,configured,terms),mode:direction==='zh-ja'?(configured.writingStyle==='viewer'?'直播留言':configured.writingStyle==='polite'?'禮貌語氣':'自然語氣'):'自然語氣'});
@@ -272,17 +277,18 @@ async function styledTranslation(text,direction,signal,configured,glossary=[],re
  for(const run of providers){try{const d=await run();if(d.choices?.[0]?.finish_reason==='length')throw new Error('翻譯被截斷');const value=checkedTranslation(protectedText.restore(d.choices?.[0]?.message?.content),direction,text,glossary);if(value)return value;}catch(error){if(signal?.aborted)throw error;}}
  throw new Error('情境翻譯目前無法使用');
 }
-async function translateSingle(text,direction,priority=false,configured,glossary=[]){
+async function translateSingle(text,direction,priority=false,configured,glossary=[],onPreview){
  const terms=matchingYoutubeGlossary(text,glossary);
  const phrase=(fixedGlossaryTranslation(text,terms)??(!greetingTerm(terms)&&phraseTranslation(text,direction,glossaryNames(glossary),terms.length>0)));if(phrase)return phrase;
  if(direction.startsWith('ja-')&&!greetingTerm(terms))text=normalizeGreetingSource(text,glossaryNames(glossary));
  configured ||= await settings();
  if(selectedApi(configured)!=='auto')return styledTranslation(text,direction,undefined,configured,terms);
  if(direction==='zh-ja')return (await makeDraft(text,direction,configured,terms)).draft;
+ if(configured.speechMode==='desktop')return localTranslation(text,direction,LOCAL_LOAD_MS,terms,false,priority,onPreview);
  // Chat, titles, posts and pages all go to the on-device model, also beside live captions: the
  // desktop app answers captions first and fits text in between. Page text may wait longer.
  let asked=false;
- const local=await localFirst(timeout=>{asked=true;return localTranslation(text,direction,timeout,terms);});
+ const local=await localFirst(timeout=>{asked=true;return localTranslation(text,direction,timeout,terms,false,priority,onPreview);});
  if(local)return local;
  // A model that just failed is not asked again; one that was skipped may answer later.
  const localFallback=!asked;
@@ -301,7 +307,7 @@ async function translateSingle(text,direction,priority=false,configured,glossary
 // read 配信 as 交付 or スパチャ as 水療. Personal glossary entries come first.
 // typeof keeps the source runnable by tests that inject only older policy helpers.
 const protectChatTerms=(text,direction,terms)=>protectNames(text,terms,[...terms,...(typeof chatTerminology==='function'?chatTerminology(text,direction,terms):[])]);
-async function translate(text,direction,priority=false,livestreamChat=false,glossary=[]){
+async function translate(text,direction,priority=false,livestreamChat=false,glossary=[],onPreview){
  parseDirection(direction);if(typeof text!=='string'||!text.trim()||text.length>3000)throw new Error('請輸入 1–3000 字');
  text=text.trim();
  if(livestreamChat){
@@ -318,12 +324,18 @@ async function translate(text,direction,priority=false,livestreamChat=false,glos
  if(slang.phrase)return slang.phrase;
  if(!slang.text)return text;
  text=slang.text;
- return slang.finish(await translateText(text,direction,priority,glossary));
+ return slang.finish(await translateText(text,direction,priority,glossary,onPreview));
 }
-async function translateText(text,direction,priority,glossary){
+async function translateText(text,direction,priority,glossary,onPreview){
  const configured=await settings();
  return textMemo.run(JSON.stringify(matchingYoutubeGlossary(text,glossary))+':'+apiCacheScope(configured)+':'+direction+':'+priority+':'+(configured.speechMode||'browser')+':'+(configured.writingStyle||'general')+':'+(configured.writingQuality||'fast')+':'+text,async()=>{
-  return translateFormatted(text,parseDirection(direction).to,part=>translateSingle(part,direction,priority,configured,glossary));
+  // Only the leading part can preview. Later parts may finish out of order.
+  let first=true;
+  return translateFormatted(text,parseDirection(direction).to,part=>{
+   const show=first?onPreview:undefined;
+   first=false;
+   return translateSingle(part,direction,priority,configured,glossary,show);
+  });
  });
 }
 // A browser caption can spend 3 s on the network before its 15 s local fallback.
@@ -339,10 +351,10 @@ const recording=new RecordingQueue({
   const terms=entry?.youtubeScope?matchingYoutubeGlossary(text,await youtubeGlossaryFor(entry.youtubeChannelId,direction)):[];
   const liveCaption=running&&entry?.session===gate.session;
   if(terms.length)return translateCaption(text,undefined,direction,configured,terms,liveCaption);
-  return textMemo.run(`record:${apiCacheScope(configured)}:${engineMode}:${direction}:${liveCaption}:${text}`,async()=>{
+  return textMemo.run(`record:${apiCacheScope(configured)}:${configured.speechMode}:${engineMode}:${direction}:${liveCaption}:${text}`,async()=>{
    const phrase=phraseTranslation(text,direction);
    if(phrase)return phrase;
-   if(engineMode==='desktop')return translateCaption(text,undefined,direction,configured,[],liveCaption);
+   if(engineMode==='desktop'||configured.speechMode==='desktop')return translateCaption(text,undefined,direction,configured,[],liveCaption);
    if(selectedApi(configured)!=='auto')return styledTranslation(text,direction,undefined,configured);
    try{return await styledTranslation(text,direction);}catch(_){return translateCaption(text,undefined,direction,configured,[],liveCaption);}
   });
@@ -395,7 +407,7 @@ function presentDesktopCaption(segment){
  const current=desktopOrder[0],meta=desktopSegments.get(current),caption=meta?.caption;
  if(!caption)return;
  if(segment===current){
-  const translated=caption.final?caption.translated:'';
+  const translated=caption.final?caption.translated:caption.preview||'';
   const item={id:current,original:caption.original,translated,updatedAt:Date.now()/1000,
    expiresAt:Date.now()/1000+(caption.final?captionHold:120),pending:!caption.final,error:caption.error||''};
   items.length=0;items.push(item);pushSubtitle(item);
@@ -411,13 +423,13 @@ function presentDesktopCaption(segment){
  },Math.max(0,hold-(Date.now()-desktopSettledAt)));
 }
 function cancelTranslations(){translationPending=null;publishedId=-1;for(const controller of captionRequests.values())controller.abort();captionRequests.clear();}
-async function translateCaption(text,signal,direction=pair(speechFrom,speechTo),configured,glossary=[],liveCaption=true,reference,final=false){
+async function translateCaption(text,signal,direction=pair(speechFrom,speechTo),configured,glossary=[],liveCaption=true,reference,final=false,onPreview){
  const terms=matchingYoutubeGlossary(text,glossary);
  const phrase=(fixedGlossaryTranslation(text,terms)??(!greetingTerm(terms)&&phraseTranslation(text,direction,glossaryNames(glossary),terms.length>0)));if(phrase)return phrase;
  if(direction.startsWith('ja-')&&!greetingTerm(terms))text=normalizeGreetingSource(text,glossaryNames(glossary));
  parseDirection(direction);
  configured ||= await settings();
- if(engineMode==='desktop'||configured.speechMode==='desktop')return localTranslation(text,direction,12000,terms,liveCaption);
+ if(engineMode==='desktop'||configured.speechMode==='desktop')return localTranslation(text,direction,12000,terms,liveCaption,false,onPreview);
  if(selectedApi(configured)!=='auto')return styledTranslation(text,direction,signal,configured,terms,reference);
  return networkTranslation(text,direction,signal,configured,terms,liveCaption,reference,final);
 }
@@ -481,7 +493,10 @@ function desktopEvent(event){
   }
   return;
  }
- let translated=String(result.translated||'').trim(),error=result.error||'';
+ // A partial is for the current live row only. Never persist it as a recording or a final.
+ const draft=result.finalPreview===true&&result.interim===true&&!result.final&&!result.correction;
+ const preview=draft&&result.targetLanguage===meta.targetLanguage&&typeof result.translated==='string'&&result.translated.trim()?result.translated.trim()+'…':'';
+ let translated=draft?'':String(result.translated||'').trim(),error=result.error||'';
  const {sourceLanguage,targetLanguage}=meta;
  if(result.targetLanguage&&result.targetLanguage!==targetLanguage){translated='';error='翻譯語言不符';}
  if(translated){try{translated=checkedTranslation(translated,pair(sourceLanguage,targetLanguage),original,[],true);}catch(e){translated='';error=e.message;}}
@@ -504,7 +519,7 @@ function desktopEvent(event){
   if(desktopAdvanceTimer!==null)clearTimeout(desktopAdvanceTimer);
   desktopAdvanceTimer=null;desktopSettledAt=0;
  }
- meta.caption={original,translated,final,error:final&&!translated?(error||'翻譯未完成'):''};
+ meta.caption={original,translated,final,preview,error:final&&!translated?(error||'翻譯未完成'):''};
  if(revision!==null&&final)meta.revision=revision;
  diagnostics.lastRecognition=Date.now();modelStatus='已辨識語音';
  if(meta.session===gate.session&&meta.createdAt>=(diagnostics.captionPhaseAt||0)){
@@ -616,8 +631,12 @@ async function translateItem(job){
   const glossary=job.item.source==='native' ? await youtubeGlossaryFor(job.item.youtubeChannelId) : [];
   const terms=matchingYoutubeGlossary(job.item.original,glossary);
   if(controller.signal.aborted)return;
-  const key=apiCacheScope(configured)+`:${speechFrom}-${speechTo}:`+JSON.stringify([terms,job.item.original,job.reference]);
-  const result=translationCache.get(key)||await translateCaption(job.item.original,controller.signal,undefined,configured,terms,true,job.reference,job.item.final);
+  const key=apiCacheScope(configured)+`:${engineMode}:${configured.speechMode}:${speechFrom}-${speechTo}:`+JSON.stringify([terms,job.item.original,job.reference]);
+  const show=job.item.source==='native'&&captionMode!=='record'?value=>{
+   if(controller.signal.aborted||job.item.expired||gate.session!==job.session||gate.latest!==job.item||job.item.id<=publishedId)return;
+   pushSubtitle({...job.item,translated:value+'…',pending:true,final:false});
+  }:undefined;
+  const result=translationCache.get(key)||await translateCaption(job.item.original,controller.signal,undefined,configured,terms,true,job.reference,job.item.final,show);
   if(controller.signal.aborted)return;
   translationCache.set(key,result);if(translationCache.size>200)translationCache.delete(translationCache.keys().next().value);
   if(job.item.finalSourceAt){
@@ -798,7 +817,9 @@ async function resetCapture(revision){
  cancelTranslations();resetDesktopPresentation();
  nativeUntil=0;nativeText='';lastSpeechId=-1;nativeCaptionBuffer?.reset();nativeChannelId=undefined;
  if(Number.isSafeInteger(revision)&&revision>nativeRevision)nativeRevision=revision;
- gate.reset();items.length=0;translationPending=null;pushSubtitle(null);
+ gate.reset();
+ if(captionMode==='record')recording.beginSession(gate.session);
+ items.length=0;translationPending=null;pushSubtitle(null);
  if(captionInput==='youtube')return {running,nativeRevision};
  const session=gate.session;
  const response=await chrome.runtime.sendMessage({type:'offscreen-reset',session});
@@ -914,6 +935,13 @@ chrome.runtime.onMessage.addListener((m,s,send)=>{
   if(s.id!==chrome.runtime.id)return;
   refreshUiRegion().then(locale=>send({ok:true,locale}),()=>send({ok:false}));return true;
  }
+ if(m.type==='prepare-text' && s.id===chrome.runtime.id && s.url===chrome.runtime.getURL('popup.html')){
+  chrome.storage.local.get(['extensionEnabled','speechMode']).then(saved=>{
+   if(saved.extensionEnabled!==false&&saved.speechMode==='desktop'&&!running&&!drainingSession)
+    return desktop.request('prepare-text',{launch:false},4000);
+  }).catch(()=>{}); // Optional on 4.7.0 and when the desktop app is closed.
+  send({ok:true});return;
+ }
  if(m.type==='desktop-settings' && s.url===chrome.runtime.getURL('popup.html')){
   desktop.request('settings',{},30000).then(text=>send({ok:true,text}),e=>send({ok:false,error:e.message}));return true;
  }
@@ -1011,5 +1039,5 @@ if(chrome.offscreen?.closeDocument)chrome.offscreen.hasDocument().then(exists=>{
 // Reading tools (page and novel, selection, subtitles, manga OCR, PDF) use the same translator:
 // the on-device model (PLaMo 3) first unless the user chose an API. Page text may wait longer for it.
 // typeof keeps the source runnable by tests that strip imports.
-const readerTranslation=(text,direction,glossary,priority)=>translate(text,direction,priority,false,glossary);
+const readerTranslation=(text,direction,glossary,priority,_local,onPreview)=>translate(text,direction,priority,false,glossary,onPreview);
 if(typeof installReaderTools==='function')installReaderTools({chrome,translate:readerTranslation});

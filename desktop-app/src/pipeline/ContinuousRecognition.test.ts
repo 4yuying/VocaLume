@@ -181,3 +181,28 @@ it('cuts a corrected text where the words before the caption end', () => {
   expect(matchingEnd('鹿乃まほろさんの配信です', '狩野真穂さんの', '配信です')).toBe('配信です')
   expect(matchingEnd('同じ文', '', '同じ文')).toBe('同じ文')
 })
+
+it('keeps a reply repeated after a real silence', () => {
+  expect(firstNewWord([said('別の声', 0, .8), said('了解', 1.23, 1.55)], 1, '了解')).toBe(1)
+})
+
+it('does not prepend the last speaker after a complete sentence and a long pause', async () => {
+  const r = new ContinuousRecognition()
+  const { engine, recognizeWords } = listener(conversation)
+  for (const c of [caption(1, 0, 2.5, 2), caption(2, 2.5, 4)]) await r.final(engine, c.audio, RATE, c.evidence)
+  expect(recognizeWords.mock.calls[1][0][0]).toBe(2.5 * RATE)
+})
+
+it.each([
+  ['ヘリでオイルリグに2回行かない', true],
+  ['ヘリでオイルリグに行く', false],
+  ['ヘリでオイルリグに2回行く', false]
+])('accepts only the requested spelling in a second hearing of %s', async (candidate, valid) => {
+  const source = 'ヘリでオイルリーグに2回行かない'
+  const recognizeWithHints = vi.fn(async () => ({ text: candidate, language: 'ja' as const, isFinal: true, timestamp: 1 }))
+  const { engine } = listener([said(source, .1, 1.8)], { recognizeWithHints })
+  const { audio, evidence } = caption(1, 0, 2)
+  const result = await new ContinuousRecognition().final(engine, audio, RATE, evidence)
+  expect(recognizeWithHints).toHaveBeenCalledOnce()
+  expect(result?.text).toBe(valid ? candidate : source)
+})

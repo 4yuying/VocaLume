@@ -147,3 +147,17 @@ test('page status says when nothing was found, when the engine is slow, and why 
   assert.equal(at({total: 58, done: 27}).key, '已翻譯 {done}/{total} 段，其餘捲動到時翻譯', 'blocks below the fold are still to come');
   assert.equal(at({total: 2, done: 0, failed: 2, error: 'x'.repeat(300)}).values.error.length, 80, 'long errors are cut short');
 });
+
+test('provisional text only reaches the initiating document, never another page in the same tab', async () => {
+  const chrome = fakeChrome();
+  installReaderTools({chrome, translate: async (_text, _dir, _terms, _priority, _local, progress) => {
+    progress?.('顯示一段');
+    return '完整的翻譯';
+  }});
+  const ask = documentId => new Promise(reply => chrome.listeners.message[0](
+    {type:'reader-translate',text:'一部の文字です。',direction:'ja-zh',previewId:87},
+    {id:'self', tab:{id:91}, documentId}, reply));
+  assert.deepEqual(await ask('doc-A'), {ok:true,text:'完整的翻譯'});
+  assert.deepEqual(await ask(undefined), {ok:true,text:'完整的翻譯'});
+  assert.deepEqual(chrome.sent, [{tabId:91,message:{type:'reader-preview',id:87,value:'顯示一段'},options:{documentId:'doc-A'}}]);
+});

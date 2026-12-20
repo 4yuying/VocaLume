@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({ utilityProcess: { fork: vi.fn() } }))
 vi.mock('../model-downloader', () => ({
-  getGGUFDir: () => '/models', downloadGGUF: vi.fn(async () => ''),
+  getGGUFDir: () => '/models', isGGUFDownloaded: () => true, downloadGGUF: vi.fn(async () => ''),
   PLAMO_3_VARIANTS: { Q4_K_M: { filename: 'plamo-3.gguf', url: 'https://example.invalid/plamo-3.gguf' } }
 }))
 
@@ -351,4 +351,63 @@ it('answers こん + a known name as a time-neutral hello and normalizes it befo
   pool.sendRequest.mockResolvedValueOnce('昏睡')
   await engine.translate('こんすい', 'ja', 'zh')
   expect(pool.sendRequest.mock.calls[1][0]).toMatchObject({ text: 'こんすい' })
+})
+
+it('shares verified PFML3 results between caption modes while separating personal glossaries', async () => {
+  const {pool} = fakePool(), engine = new PLaMo3Translator({pool:pool as unknown as WorkerPool})
+  await engine.initialize()
+  const text = '明日は配信を休みます。'
+  pool.sendRequest.mockResolvedValue('明天沒有直播。')
+  await engine.translateIncremental(text, '', 'ja', 'zh')
+  await engine.translateSSBD(text, '', 'ja', 'zh')
+  await engine.translateSimulMt(text, '', 'ja', 'zh', true)
+  expect(await engine.translate(text, 'ja', 'zh')).toBe('明天沒有直播。')
+  expect(pool.sendRequest).toHaveBeenCalledOnce()
+  await engine.translate(text, 'ja', 'zh', {previousSegments:[], glossary:[{source:'配信',target:'實況'}]})
+  expect(pool.sendRequest).toHaveBeenCalledTimes(2)
+  await engine.dispose()
+})
+
+it('retries a PLaMo caption loop once without history', async () => {
+  const {pool}=fakePool(), engine=new PLaMo3Translator({pool:pool as unknown as WorkerPool})
+  await engine.initialize()
+  pool.sendRequest.mockResolvedValueOnce('緊追緊追緊追緊追').mockResolvedValueOnce('還在追。')
+  const history = [{ source: 'あそこにいる。', translated: '就在那裡。' }]
+  expect(await engine.translate('まだ追っている。', 'ja', 'zh', { previousSegments: history })).toBe('還在追。')
+  expect(pool.sendRequest).toHaveBeenCalledTimes(2)
+  await engine.dispose()
+})
+
+it('overlaps local capture, shares the load and respects a cancelled first cue', async () => {
+  const {pool}=fakePool(), engine=new PLaMo3Translator({pool:pool as unknown as WorkerPool})
+  let loaded!: () => void
+  pool.acquire.mockImplementationOnce(() => new Promise<void>(resolve => { loaded = resolve }))
+  pool.sendRequest.mockResolvedValue('明天不會下雨。')
+  const failed = vi.fn()
+  expect(engine.startDuringCapture(failed)).toBe(true)
+  const abort = new AbortController()
+  const stale = engine.translate('明日の午後は出かけます。','ja','zh',{signal:abort.signal,previousSegments:[]})
+  const next = engine.translate('明日は雨が降りません。','ja','zh')
+  await vi.waitFor(() => expect(pool.acquire).toHaveBeenCalledOnce())
+  expect(pool.sendRequest).not.toHaveBeenCalled()
+  abort.abort()
+  loaded()
+  await expect(stale).rejects.toThrow()
+  await expect(next).resolves.toBe('明天不會下雨。')
+  expect(pool.sendRequest).toHaveBeenCalledOnce()
+  expect(failed).not.toHaveBeenCalled()
+  await engine.dispose()
+  expect(pool.release).toHaveBeenCalledOnce()
+})
+
+it('reports an unsuccessful local load and never issues model requests on failure', async () => {
+  const {pool}=fakePool(), engine=new PLaMo3Translator({pool:pool as unknown as WorkerPool})
+  pool.acquire.mockRejectedValueOnce(new Error('busy'))
+  const failed = vi.fn()
+  engine.startDuringCapture(failed)
+  await expect(engine.translate('夜間の追跡は難しい。','ja','zh')).rejects.toThrow('busy')
+  expect(failed).toHaveBeenCalledOnce()
+  expect(pool.sendRequest).not.toHaveBeenCalled()
+  await engine.dispose()
+  expect(pool.release).not.toHaveBeenCalled()
 })

@@ -1,3 +1,4 @@
+import { performanceState } from '../../main/performance-state'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { access } from 'node:fs/promises'
@@ -11,11 +12,12 @@ import { createLogger } from '../../main/logger'
 const log = createLogger('haas-ja')
 const LITTLE_ENDIAN = endianness() === 'LE'
 
-export function haasPaths() {
+export function haasPaths(compact = false) {
   if (process.platform === 'darwin' && process.arch === 'arm64' && process.resourcesPath) {
     const directory = join(process.resourcesPath, 'haas-ja')
     const binary = join(directory, 'speech')
-    const model = join(directory, 'haas-q8.gguf')
+    const small = join(directory, 'haas-q5.gguf')
+    const model = compact && existsSync(small) ? small : join(directory, 'haas-q8.gguf')
     if (existsSync(binary) && existsSync(model)) return { directory, binary, model }
   }
   const windows=process.platform==='win32'
@@ -67,6 +69,12 @@ export class HaasJaEngine implements STTEngine {
   private initPromise?: Promise<void>
   private cancelStartup?: () => void
   private generation = 0
+  private captureStart?: number
+  private temporary?: HaasJaEngine
+  private temporaryUsers = 0
+  private triedCpu = false
+
+  get warming(): boolean { return !this.endpoint && !!this.initPromise }
   private requests = new Set<AbortController>()
   private glossaryKeywords: string[] = []
 
@@ -78,15 +86,39 @@ export class HaasJaEngine implements STTEngine {
     this.glossaryKeywords = haasKeywords(entries)
   }
 
+  private compact = false
+
+  /** Use the bundled lower-footprint recognizer only for live dialogue.
+   * Installed Q8-only packages and regular recognition are still supported. */
+  prepareLive(): Promise<void> {
+    if (!this.usePhrases && !this.initPromise) this.compact = true
+    return this.initialize()
+  }
+
+  startDuringCapture(failed: (error: unknown) => void): boolean {
+    if (process.platform !== 'darwin' || this.usePhrases) return false
+    const started = this.captureStart = performance.now()
+    void this.prepareLive().then(() => {
+      if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Live startup: Haas ready ms', Math.round(performance.now() - started))
+    }, failed)
+    return true
+  }
+
   async initialize(): Promise<void> {
     if (this.endpoint) return
-    if (!this.initPromise) this.initPromise=this.start().catch(error=>{this.initPromise=undefined;throw error})
+    if (!this.initPromise) {
+      const loading = this.start()
+      this.initPromise = loading
+      void loading.catch(() => {
+        if (this.initPromise === loading) this.initPromise = undefined
+      })
+    }
     return this.initPromise
   }
 
   private async start(): Promise<void> {
     const generation=this.generation
-    const {directory,binary,model}=haasPaths()
+    const {directory,binary,model}=haasPaths(this.compact)
     await Promise.all([access(binary),access(model)]).catch(()=>{
       throw new Error(`Haas-ja requires the speech.cpp runtime and haas-q8.gguf in ${directory}.`)
     })
@@ -95,8 +127,10 @@ export class HaasJaEngine implements STTEngine {
     const args=['serve',model,'--host','127.0.0.1','--port','0','--device',this.device || (windows?'auto':'gpu')]
     if(windows)args.push('--threads',String(windowsInferenceThreads().whisper))
     else if (process.platform === 'darwin') args.push('--threads', String(macInferenceThreads().speech))
+    if (process.platform === 'darwin' && this.device === 'cpu' && !this.usePhrases) args.push('--no-warmup')
     const child=spawn(binary,args,{windowsHide:true})
     this.process=child
+    if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Live startup: speech weights', model.endsWith('haas-q5.gguf') ? 'Q5_K' : 'Q8_0')
     child.once('spawn',()=>{if(windows&&child.pid)lowerInferencePriority(child.pid)})
     try {
       const endpoint=await new Promise<string>((resolve,reject)=>{
@@ -118,6 +152,7 @@ export class HaasJaEngine implements STTEngine {
       })
       if(this.process!==child||generation!==this.generation)throw new Error('Haas-ja initialization cancelled')
       this.endpoint=endpoint
+      this.releaseTemporary()
     } catch(error) {
       if(this.process===child)await this.dispose()
       throw error
@@ -131,7 +166,16 @@ export class HaasJaEngine implements STTEngine {
   get correctsNames(): boolean { return this.keywords.length > 0 }
 
   async processAudio(samples: Float32Array, sampleRate: number, evidence?: SpeechEvidence, signal?: AbortSignal): Promise<STTResult | null> {
-    const keywords = this.keywords
+    return this.decode(samples, sampleRate, this.keywords, evidence, signal)
+  }
+
+  async recognizeWithHints(samples: Float32Array, sampleRate: number, hints: readonly GlossaryEntry[]): Promise<STTResult | null> {
+    const keywords = haasKeywords(hints)
+    if (this.correctsNames || !keywords.length) return null
+    return this.decode(samples, sampleRate, keywords, undefined, AbortSignal.timeout(600))
+  }
+
+  private async decode(samples: Float32Array, sampleRate: number, keywords: string[], evidence?: SpeechEvidence, signal?: AbortSignal): Promise<STTResult | null> {
     const fields: Array<[string, string]> = keywords.length
       ? [...keywords.map((phrase): [string, string] => ['keywords[]', phrase]), ['keywords_alpha', '2'], ['keywords_guard', 'true']]
       : []
@@ -152,9 +196,66 @@ export class HaasJaEngine implements STTEngine {
     }
     : undefined
 
+  private releaseTemporary(): void {
+    if (!this.endpoint || this.temporaryUsers) return
+    void this.temporary?.dispose()
+    this.temporary = undefined
+  }
+
+  // Compilation of the Metal kernels can block ready for several seconds.
+  // Only real capture, never standby, may start a temporary CPU recognizer.
+  private async firstRecognizer(signal?: AbortSignal): Promise<HaasJaEngine> {
+    const pending = this.initPromise
+    const start = this.captureStart
+    if (!pending || this.endpoint || start === undefined || this.device || process.arch !== 'arm64') return this
+    const wait = Math.max(0, 950 - (performance.now() - start))
+    const ready = pending.catch(() => undefined)
+    if (wait) {
+      let timer: ReturnType<typeof setTimeout> | undefined
+      try {
+        await Promise.race([ready, new Promise<void>(resolve => { timer = setTimeout(resolve, wait) })])
+      } finally { clearTimeout(timer) }
+    }
+    if (this.initPromise !== pending || this.endpoint || signal?.aborted) return this
+    const state = performanceState()
+    if (state.lowPowerMode || state.thermalState === 'critical' || state.thermalState === 'serious' ||
+        state.memoryPressure === 'critical' || state.memoryPressure === 'warning' || state.coolingDown || state.previewsPaused) return this
+    if (!this.triedCpu) {
+      this.triedCpu = true
+      this.temporary = new HaasJaEngine(false, 'cpu')
+      this.temporary.compact = this.compact
+      if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Live startup: waiting for Metal, local CPU requested')
+    }
+    const cpu = this.temporary
+    if (!cpu) return this
+    await Promise.race([ready, cpu.initialize().catch(() => {
+      if (this.temporary === cpu) this.temporary = undefined
+    })])
+    return !this.endpoint && this.temporary === cpu && cpu.endpoint ? cpu : this
+  }
+
   private async transcribe(samples: Float32Array, sampleRate: number, fields: Array<[string, string]>, signal?: AbortSignal):
       Promise<{ text?: string; words?: Array<{ word: string; start: number; end: number }> } | null> {
-    if(!this.endpoint || signal?.aborted)return null
+    // Keep the first utterance local to this session, even on a cold Metal start.
+    const session = this.generation
+    if (!this.endpoint && !signal?.aborted && this.initPromise) {
+      const backend = await this.firstRecognizer(signal)
+      if (session !== this.generation || signal?.aborted) return null
+      if (backend !== this && !this.endpoint && this.temporary === backend) {
+        this.temporaryUsers++
+        try {
+          if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Live startup: CPU audio during Metal load')
+          const result = await backend.transcribe(samples, sampleRate, fields, signal)
+          if (session !== this.generation || signal?.aborted) return null
+          if (result) return result
+        } finally {
+          this.temporaryUsers--
+          this.releaseTemporary()
+        }
+      }
+      await this.initPromise?.catch(() => undefined)
+    }
+    if (session !== this.generation || !this.endpoint || signal?.aborted) return null
     const generation=this.generation,controller=new AbortController()
     const requestSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal
     this.requests.add(controller)
@@ -173,6 +274,10 @@ export class HaasJaEngine implements STTEngine {
 
   async dispose(): Promise<void> {
     this.generation++
+    this.captureStart = undefined
+    this.triedCpu = false
+    void this.temporary?.dispose()
+    this.temporary = undefined
     this.cancelStartup?.();this.cancelStartup=undefined
     this.initPromise=undefined
     for(const request of this.requests)request.abort()

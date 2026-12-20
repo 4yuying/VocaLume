@@ -1,0 +1,9 @@
+ConvTasNet_Libri2Mix_sepnoisy_16k
+Original model by JorisCos (Asteroid)
+https://huggingface.co/JorisCos/ConvTasNet_Libri2Mix_sepnoisy_16k
+ONNX export by iamdgarcia
+https://huggingface.co/iamdgarcia/ConvTasNet_Libri2Mix_sepnoisy_16k-onnx/tree/da34e6715813c8825f2b238977b35ebdf21e3c7e
+License for these model weights: Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+Redistributed without modification to the ONNX file. No endorsement implied.
+SHA-256 3fa85c7bb2537ced4bb7acb2ea91255c7d6b222fd3d0fae5088e8a3999a963fd

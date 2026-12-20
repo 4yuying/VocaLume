@@ -14,6 +14,8 @@ export class CompanionScheduler {
   private static readonly MAX_AUDIO_STREAK = 12
   private high: Array<(preempt: AbortSignal) => Promise<void>> = []
   private normal: Array<(preempt: AbortSignal) => Promise<void>> = []
+  private interactive: Array<(preempt: AbortSignal) => Promise<void>> = []
+  private interactiveStreak = 0
   private active = false
   private activeTask: ((preempt: AbortSignal) => Promise<void>) | null = null
   /** Preemption handle for the active page-text operation; null while audio runs. */
@@ -21,7 +23,7 @@ export class CompanionScheduler {
   private highStreak = 0
   private idleWaiters: Array<() => void> = []
 
-  run<T>(audioPriority: boolean, operation: (preempt: AbortSignal) => Promise<T>, promoteSignal?: AbortSignal): Promise<T> {
+  run<T>(audioPriority: boolean, operation: (preempt: AbortSignal) => Promise<T>, promoteSignal?: AbortSignal, interactive = false): Promise<T> {
     audioPriority ||= !!promoteSignal?.aborted
     const result = new Promise<T>((resolve, reject) => {
       const task = async (preempt: AbortSignal): Promise<void> => {
@@ -33,14 +35,15 @@ export class CompanionScheduler {
           this.activePreemption = null
           return
         }
-        const index = this.normal.indexOf(task)
+        const queue = interactive ? this.interactive : this.normal
+        const index = queue.indexOf(task)
         if (index < 0) return
-        this.normal.splice(index, 1)
+        queue.splice(index, 1)
         this.high.push(task)
         this.preemptActive(new Error('Preempted by live audio'))
       }
       if (!audioPriority) promoteSignal?.addEventListener('abort', promote, { once: true })
-      ;(audioPriority ? this.high : this.normal).push(task)
+      ;(audioPriority ? this.high : interactive ? this.interactive : this.normal).push(task)
     })
     if (audioPriority) this.activePreemption?.abort(new Error('Preempted by live audio'))
     void this.pump()
@@ -54,7 +57,7 @@ export class CompanionScheduler {
   }
 
   idle(): Promise<void> {
-    return !this.active && !this.high.length && !this.normal.length
+    return !this.active && !this.high.length && !this.normal.length && !this.interactive.length
       ? Promise.resolve() : new Promise(resolve => this.idleWaiters.push(resolve))
   }
 
@@ -62,9 +65,13 @@ export class CompanionScheduler {
     if (this.active) return
     this.active = true
     try {
-      while (this.high.length || this.normal.length) {
-        const useHigh = this.high.length > 0 && (this.highStreak < CompanionScheduler.MAX_AUDIO_STREAK || !this.normal.length)
-        const task = (useHigh ? this.high : this.normal).shift()!
+      while (this.high.length || this.normal.length || this.interactive.length) {
+        const useHigh = this.high.length > 0 && (this.highStreak < CompanionScheduler.MAX_AUDIO_STREAK || (!this.normal.length && !this.interactive.length))
+        // Selections, typed replies and current video cues overtake waiting
+        // page work. Bound the burst so long documents still advance.
+        const urgent = !useHigh && this.interactive.length && (this.interactiveStreak < 3 || !this.normal.length)
+        if (!useHigh) this.interactiveStreak = urgent ? this.interactiveStreak + 1 : 0
+        const task = (useHigh ? this.high : urgent ? this.interactive : this.normal).shift()!
         this.highStreak = useHigh ? this.highStreak + 1 : 0
         const preemption = new AbortController()
         this.activeTask = task

@@ -1,7 +1,8 @@
 import { japaneseChineseInstruction, type WritingStyle } from './japanese-chinese-prompt'
 import { multilingualTranslationInstruction } from './multilingual-prompt'
 import { boundedTranslation, TranslationCancelledError } from './bounded-translation'
-import { buildPlamo3Prompt, normalizeWrittenCantonese } from './plamo-3-prompt'
+import { PlamoMetal, StandardContextRequired, GenerationLimitReached } from './plamo-metal'
+import { buildPlamo3Parts, buildPlamo3Prompt, normalizeWrittenCantonese } from './plamo-3-prompt'
 /**
  * UtilityProcess worker for SLM inference via node-llama-cpp.
  * Supports TranslateGemma, Hunyuan-MT, LFM2, and PLaMo models.
@@ -155,15 +156,43 @@ let prefixCacheSession: import('node-llama-cpp').LlamaChatSession | null = null
 let prefixCacheSequence: LlamaContextSequence | null = null
 let prefixCacheSystemPrompt: string | undefined = undefined
 let plamo3Completion: LlamaCompletion | null = null
+let direct: PlamoMetal | null = null
+let standardOptions: { modelPath: string; kvCacheQuant?: boolean } | undefined
+let plamoStops: Token[][] | undefined
 
 async function handleInit(
   modelPath: string,
   kvCacheQuant?: boolean,
   modelType?: ModelType,
-  draftModelPath?: string
+  draftModelPath?: string,
+  resume = false
 ): Promise<void> {
+  const started = performance.now()
+  const stage = (name: string): void => {
+    if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Model phase', name, Math.round(performance.now() - started))
+  }
+  stage('init')
   activeModelType = modelType ?? 'translategemma'
+  if (activeModelType === 'plamo-3' && !draftModelPath && !resume) {
+    try {
+      direct = await PlamoMetal.open(modelPath, !!kvCacheQuant)
+      if (direct) {
+        standardOptions = { modelPath, kvCacheQuant }
+        await direct.exchange(buildPlamo3Parts('こんばんは。', 'ja', 'ko'), 64)
+        log.info('Model loaded (backend=metal, decoder=direct, PLaMo 3)')
+        stage('ready')
+        process.parentPort!.postMessage({ type: 'ready' })
+        return
+      }
+    } catch {
+      await direct?.close()
+      direct = null
+      standardOptions = undefined
+      log.warn('Direct decoder unavailable, using standard local PLaMo 3')
+    }
+  }
   const { getLlama } = await import('node-llama-cpp')
+  stage('import')
   const windows = process.platform === 'win32'
   // The native loader can fail on Windows model paths through a junction.
   const resolvedModelPath = windows ? await realpath(modelPath) : modelPath
@@ -200,8 +229,25 @@ async function handleInit(
         backend = llama = await getLlama({ gpu: false, ...options })
       }
     }
+    stage('backend')
     log.info('Loading model:', resolvedModelPath)
-    const loaded = model = await backend.loadModel({ modelPath: resolvedModelPath })
+    // This small translation model fits on Apple Silicon. Automatic layer
+    // selection estimates a much larger context than the 2K we actually use.
+    // Keep the backend's memory checks and fall back for constrained devices.
+    const metal = process.platform === 'darwin' && process.arch === 'arm64' && backend.gpu === 'metal' &&
+      activeModelType === 'plamo-3' && resolvedModelPath.endsWith('plamo-3-translate-0.8b-Q4_K_M.gguf')
+    const loadDefault = () => backend.loadModel({ modelPath: resolvedModelPath })
+    const loaded = model = metal
+      ? await backend.loadModel({ modelPath: resolvedModelPath, gpuLayers: 'max', useMmap: true }).catch(() => loadDefault())
+      : await loadDefault()
+    if (metal && loaded.gpuLayers >= 17) {
+      // This build of the 0.8B model offloads all 17 layers. Keep CPU
+      // capacity available for recognition and dispatch the single PFML
+      // sequence immediately. Partial offload retains the normal budget.
+      contextOptions.threads = 1
+      contextOptions.batching = { dispatchSchedule: (dispatch: () => void) => dispatch() }
+    }
+    stage('model')
     log.info(`Model loaded (backend=${backend.gpu}, GPU layers=${loaded.gpuLayers}), creating context...`)
     try {
       context = await loaded.createContext(contextOptions)
@@ -225,6 +271,8 @@ async function handleInit(
     backend = await loadContext(false)
   }
 
+  stage('context')
+  if (resume) return
   // Load draft model for speculative decoding if provided
   if (draftModelPath) {
     try {
@@ -261,6 +309,7 @@ async function handleInit(
   } else {
     await warmPrefixCache()
   }
+  stage('ready')
   process.parentPort!.postMessage({ type: 'ready' })
 }
 
@@ -475,26 +524,52 @@ async function warmPrefixCache(): Promise<void> {
   }
 }
 
-function createPartialEmitter(): ((chunk: string) => void) | undefined {
+function createPartialEmitter(target?: string, sourceSize = 0): ((chunk: string) => void) | undefined {
   const request = activeRequest
   if (!request?.streamOutput) return undefined
-  let partial = '', lastPartialAt = 0
+  let partial = '', lastPartialAt = -Infinity
   return (chunk: string) => {
     partial += chunk
-    if (!request.controller.signal.aborted && partial.trim().length >= 4 && performance.now() - lastPartialAt >= 80) {
+    if (!request.controller.signal.aborted && partial.trim().length >= 4 && performance.now() - lastPartialAt >= (activeModelType === 'plamo-3' && target === 'zh' && sourceSize >= 15 ? 42 : 65)) {
+      const value = partial.trim()
+      if (/\uFFFD|<\|plamo:|[\x5B［]\s*V*NA(?:M(?:E\d*)?)?$/iu.test(value)) return
+      if (target === 'zh' && !/\p{Script=Han}/u.test(value)) return
       lastPartialAt = performance.now()
-      process.parentPort!.postMessage({ type: 'partial', id: request.id, text: partial.trim() })
+      const text = target === 'zh' ? normalizeTaiwanChinese(value) : value
+      process.parentPort!.postMessage({ type: 'partial', id: request.id, text })
     }
   }
 }
 
 async function runPlamo3Inference(text: string, from: string, to: string, translateContext?: TranslateContextPayload): Promise<string> {
+  if (direct && standardOptions) {
+    const parts = buildPlamo3Parts(text, from, to, translateContext?.glossary, { history: translateContext?.previousSegments })
+    const signal = activeRequest?.controller.signal
+    try {
+      const response = await direct.exchange(parts, Math.min(512, Math.max(64, text.length * 4 + 32)), signal, createPartialEmitter(to, text.length))
+      return finishTranslationResult(text, from, to, response)
+    } catch (error) {
+      if (error instanceof TranslationCancelledError || error instanceof GenerationLimitReached) throw error
+      // A large document needs the standard context-shift implementation.
+      // Release the only model before switching. Never switch to a network provider.
+      const { modelPath, kvCacheQuant } = standardOptions
+      await direct.close()
+      direct = null
+      standardOptions = undefined
+      await handleInit(modelPath, kvCacheQuant, 'plamo-3', undefined, true)
+      if (!(error instanceof StandardContextRequired)) throw error
+      if (signal?.aborted) throw new TranslationCancelledError()
+    }
+  }
   if (!context || !model) throw new Error('Model not initialized')
-  const { LlamaCompletion } = await import('node-llama-cpp')
-  const completion = plamo3Completion ??= new LlamaCompletion({ contextSequence: context.getSequence(), autoDisposeSequence: true })
+  if (!plamo3Completion) {
+    const { LlamaCompletion } = await import('node-llama-cpp')
+    plamo3Completion = new LlamaCompletion({ contextSequence: context.getSequence(), autoDisposeSequence: true })
+  }
+  const completion = plamo3Completion
   // Live captions carry the latest caption pairs; written text sends none.
   const prompt = await buildPlamo3Prompt(text, from, to, translateContext?.glossary, { history: translateContext?.previousSegments })
-  const stop = [model.tokenize('<|plamo:tag|>', true), model.tokenize('<|plamo:bos|>', true)]
+  const stop = plamoStops ??= [model.tokenize('<|plamo:tag|>', true), model.tokenize('<|plamo:bos|>', true)]
 
   try {
     const response = await boundedTranslation({
@@ -502,7 +577,7 @@ async function runPlamo3Inference(text: string, from: string, to: string, transl
         const result = await completion.generateCompletionWithMeta(input, { ...options, customStopTriggers: stop })
         return { responseText: result.response, stopReason: result.metadata.stopReason }
       }
-    }, prompt, { temperature: 0, maxTokens: 512, onTextChunk: createPartialEmitter() }, text.length, 15_000, activeRequest?.controller.signal)
+    }, prompt, { temperature: 0, maxTokens: 512, onTextChunk: createPartialEmitter(to, text.length) }, text.length, 15_000, activeRequest?.controller.signal)
     return finishTranslationResult(text, from, to, response)
   } catch (err) {
     if (!(err instanceof TranslationCancelledError)) {
@@ -1126,6 +1201,10 @@ async function handleGERCorrect(
 async function handleDispose(): Promise<void> {
   try {
     flushInferenceTiming()
+    await direct?.close()
+    direct = null
+    standardOptions = undefined
+    plamoStops = undefined
     plamo3Completion?.dispose()
     plamo3Completion = null
     // Clean up prefix cache session
