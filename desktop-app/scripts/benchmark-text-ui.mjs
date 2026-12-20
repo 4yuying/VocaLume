@@ -70,7 +70,7 @@ try {
   assert.equal(identity.profile,profile)
   if (binary) {
     assert.equal(identity.packaged,true)
-    assert.equal(identity.version,'4.7.1')
+    assert.equal(identity.version,'6.7.1')
   }
   console.log('thermal:',identity.thermal,'packaged:',identity.packaged,'version:',identity.version)
   await instance.firstWindow()

@@ -1,6 +1,6 @@
 {
   "name": "live-translate",
-  "version": "4.7.1",
+  "version": "6.7.1",
   "description": "Local-first multilingual live captions and browser translation",
   "main": "./out/main/index.js",
   "scripts": {

@@ -2,6 +2,10 @@
 
 This file records user-facing changes. Public preview builds use `beta-vX.Y.Z` tags; stable builds use `vX.Y.Z` tags.
 
+## 6.7.1 (unreleased)
+
+- Carry forward the local 4.7.1 changes below. The existing installation packages and live test results are for 4.7.1.
+
 ## 4.7.1 - 2026-12-20 (local build)
 
 - Check quieter replies that only partly overlap. Filter standalone ammo announcements and disambiguate peeking in combat.
