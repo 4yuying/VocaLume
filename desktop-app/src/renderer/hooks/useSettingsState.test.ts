@@ -4,6 +4,7 @@ import { useSettingsState } from './useSettingsState'
 
 const session = vi.hoisted(() => ({
   audio: { start: vi.fn(), stop: vi.fn() },
+  noiseSuppression: { enabled: false },
   crashedSession: { config: { mode: 'e2e' } as Record<string, unknown> },
   isStarting: false,
   setIsStarting: vi.fn(),
@@ -18,15 +19,18 @@ vi.mock('react', async (importOriginal) => ({
   ...await importOriginal<typeof import('react')>(),
   useState: (initial: unknown) => [initial, vi.fn()]
 }))
-vi.mock('./useEngineSettings', () => ({ useEngineSettings: () => ({}) }))
+vi.mock('./useEngineSettings', () => ({ useEngineSettings: () => ({ engineMode: 'offline-hymt3' }) }))
 vi.mock('./useDisplaySettings', () => ({ useDisplaySettings: () => ({}) }))
 vi.mock('./useSubtitleSettings', () => ({ useSubtitleSettings: () => ({}) }))
-vi.mock('./useLanguageSettings', () => ({ useLanguageSettings: () => ({}) }))
+vi.mock('./useLanguageSettings', () => ({ useLanguageSettings: () => ({
+  sourceLanguage: 'ja', targetLanguage: 'zh', sttEngine: 'haas-ja-fast'
+}) }))
 vi.mock('./useSessionSettings', () => ({ useSessionSettings: () => session }))
 
-describe('resume desktop capture', () => {
+describe('start and resume desktop capture', () => {
   const pipelineStart = vi.fn()
   const pipelineStop = vi.fn()
+  const saveSettings = vi.fn().mockResolvedValue(undefined)
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -34,10 +38,29 @@ describe('resume desktop capture', () => {
     pipelineStart.mockResolvedValue({ success: true })
     pipelineStop.mockResolvedValue({})
     session.audio.start.mockResolvedValue(undefined)
-    vi.stubGlobal('window', { api: { pipelineStart, pipelineStop } })
+    vi.stubGlobal('window', { api: { pipelineStart, pipelineStop, saveSettings } })
   })
 
   afterEach(() => vi.unstubAllGlobals())
+
+  it('saves Hy-MT3 and allows the initial model download to exceed two minutes', async () => {
+    vi.useFakeTimers()
+    try {
+      pipelineStart.mockImplementationOnce(() => new Promise(resolve => {
+        setTimeout(() => resolve({ success: true }), 180_000)
+      }))
+      const started = useSettingsState().handleStart()
+      await vi.advanceTimersByTimeAsync(180_000)
+      expect(await started).toBe(true)
+      expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ translationEngine: 'offline-hymt3' }))
+      expect(pipelineStart).toHaveBeenCalledWith(expect.objectContaining({
+        mode: 'cascade', sttEngineId: 'haas-ja-fast', translatorEngineId: 'hunyuan-mt-3'
+      }), true)
+      expect(session.audio.start).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 
   it('stops the started pipeline when audio capture fails and keeps the session retryable', async () => {
     const error = new AudioCaptureStartError('No system audio was captured.')

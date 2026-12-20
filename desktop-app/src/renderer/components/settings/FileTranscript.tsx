@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { t } from '../../ui-language'
 import {
   exportMediaSubtitles, exportMediaTranscript, formatCueTime, mediaCueReviewReasons, pageMediaTranscript,
-  type MediaCueReviewReason, type MediaFileCue, type MediaTranscriptRow
+  type MediaCueReviewReason, type MediaFileCue, type MediaSubtitleMode, type MediaTranscriptRow
 } from '../../../media-transcript'
 import { FileMediaPlayer, type FilePlaybackRequest, type FilePlaybackSource } from './FileMediaPlayer'
 
@@ -12,7 +12,7 @@ const REVIEW_LABELS: Record<MediaCueReviewReason, string> = {
   overlong: 'Translation may be too long for this subtitle'
 }
 
-type ExportFormat = 'translation' | 'bilingual' | 'text'
+type ExportFormat = MediaSubtitleMode | 'text'
 type ExportState = 'idle' | 'saving' | 'saved' | 'empty' | 'srt-error' | 'text-error'
 
 export function FileTranscript({ active, translating, rows, onEditCue, playbackSource, isTraditionalChinese, isJapanese }: {
@@ -104,6 +104,9 @@ export function FileTranscript({ active, translating, rows, onEditCue, playbackS
           </button>
           <button type="button" disabled={translating || exportState === 'saving'} onClick={() => void saveExport('bilingual')}>
             {t(isTraditionalChinese && isJapanese ? 'Export Japanese–Chinese SRT' : 'Export bilingual SRT')}
+          </button>
+          <button type="button" disabled={translating || exportState === 'saving'} onClick={() => void saveExport('source')}>
+            {t('Export original SRT')}
           </button>
           <button type="button" disabled={exportState === 'saving'} onClick={() => void saveExport('text')}>{t('Export text file')}</button>
         </div>

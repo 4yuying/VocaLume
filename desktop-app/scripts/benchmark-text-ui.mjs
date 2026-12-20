@@ -1,20 +1,22 @@
 // Run from desktop-app after npm run build. No network or personal profile needed.
 import { _electron as electron } from 'playwright'
-import { readFile, mkdir, mkdtemp, symlink, writeFile, access } from 'node:fs/promises'
+import { readFile, mkdir, mkdtemp, realpath, symlink, writeFile, access } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { resolve, join } from 'node:path'
 import { homedir, tmpdir } from 'node:os'
 const report = process.argv[2]
 if (!report) throw Error('Pass an output JSON file')
-const profile = await mkdtemp(join(tmpdir(), 'vl-text-'))
-const file = 'plamo-3-translate-0.8b-Q4_K_M.gguf'
-const model = join(homedir(), 'Library/Application Support/live-translate/models/gguf', file)
+// Electron resolves the macOS /var alias and uses a length-limited socket path.
+const profile = await realpath(await mkdtemp(join(process.platform === 'darwin' ? '/private/tmp' : tmpdir(), 'vl-text-')))
+const useHy = process.env.VL_TRANSLATOR === 'offline-hymt3'
+const file = useHy ? 'Hy-MT3-1.8B-Q4_K_M.gguf' : 'plamo-3-translate-0.8b-Q4_K_M.gguf'
+const model = resolve(process.env.VL_GGUF_DIR || join(homedir(), 'Library/Application Support/live-translate/models/gguf'), file)
 await access(model)
 await mkdir(join(profile, 'models/gguf'), {recursive:true})
 await symlink(model, join(profile, 'models/gguf', file))
 await writeFile(join(profile,'config.json'), JSON.stringify({
-  isFirstRun:false, hasCompletedSetup:true, translationEngine:'offline-plamo3',
+  isFirstRun:false, hasCompletedSetup:true, translationEngine: useHy ? 'offline-hymt3' : 'offline-plamo3',
   uiLanguageChoice:'en', slmKvCacheQuant:true, adaptiveRoutingEnabled:false,
   ttsEnabled:false, virtualMicEnabled:false, cloudRealtimeEnabled:false,
   glossaryTerms:[{source:'月島ユナ',target:'月島優奈'}]
@@ -70,7 +72,7 @@ try {
   assert.equal(identity.profile,profile)
   if (binary) {
     assert.equal(identity.packaged,true)
-    assert.equal(identity.version,'4.7.1')
+    assert.equal(identity.version,JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version)
   }
   console.log('thermal:',identity.thermal,'packaged:',identity.packaged,'version:',identity.version)
   await instance.firstWindow()
@@ -84,7 +86,9 @@ try {
   }
   if (!page) throw Error('Settings window unavailable')
   await instance.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().forEach(w=>w.webContents.setBackgroundThrottling(false)))
-  console.log(Date.now(),'opening panel')
+  const selected = await page.evaluate(async () => (await window.api.getSettings()).translationEngine)
+  assert.equal(selected, useHy ? 'offline-hymt3' : 'offline-plamo3')
+  console.log(Date.now(),'opening panel', selected)
   await page.locator('#settings-tab-text').evaluate(button=>{
     window.panelTrace = {click: Date.now()}
     new MutationObserver(()=>{
@@ -128,6 +132,15 @@ try {
     rows.push({source,...result})
     console.log(rows.length, result.firstMs, result.finalMs, result.output)
     await writeFile(report,JSON.stringify(rows,null,2))
+  }
+  if (process.env.VL_TRANSLATOR) {
+    // Smoke check the local model and the rendered translations, not quality scores.
+    assert.ok(rows.length > 0)
+    for (const row of rows) {
+      assert.ok(row.output && /\p{Script=Han}/u.test(row.output), 'Missing Chinese output for ' + row.source)
+      assert.notEqual(row.output, row.source)
+      assert.doesNotMatch(row.output, /<.?hy_|參考下面的翻譯|参考下面的翻译|\[V*NAME\d+\]/iu)
+    }
   }
   if (process.env.TEST_CANCEL === '1') {
     const source = page.locator('#text-translation-source')

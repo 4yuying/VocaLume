@@ -9,6 +9,7 @@ vi.mock('./store', () => ({store:{get:mocks.get}}))
 vi.mock('./worker-pool', () => ({workerPool:{isAlive:false,warmIfIdle:mocks.warm}}))
 vi.mock('./performance-state', () => ({performanceState:mocks.pressure}))
 vi.mock('../engines/model-downloader', () => ({
+  HY_MT3_VARIANTS:{Q4_K_M:{filename:'hy.gguf'}},
   PLAMO_3_VARIANTS:{Q4_K_M:{filename:'test.gguf'}},isGGUFDownloaded:mocks.installed,getGGUFDir:()=>'/local'
 }))
 beforeEach(() => {
@@ -74,4 +75,19 @@ it('only overlaps a selected local stream with a visible launch or foreground ch
   expect(mocks.warm).toHaveBeenCalledOnce()
   settings.audioSource = 'microphone'
   expect(mocks.warm.mock.calls[0][1]()).toBe(false)
+})
+
+it('warms the selected Hy-MT3 file only while the saved choice still matches', async () => {
+  let mode = 'offline-hymt3'
+  mocks.get.mockImplementation(key => key === 'translationEngine' ? mode : undefined)
+  mocks.installed.mockReturnValue(false)
+  await prepareTextModel({} as AppContext, () => true)
+  expect(mocks.warm).not.toHaveBeenCalled()
+  mocks.installed.mockReturnValue(true)
+  await prepareTextModel({} as AppContext, () => true)
+  const [options, eligible] = mocks.warm.mock.calls[0]
+  expect(options).toMatchObject({ modelType: 'hunyuan-mt-3', modelPath: join('/local', 'hy.gguf') })
+  expect(eligible()).toBe(true)
+  mode = 'offline-plamo3'
+  expect(eligible()).toBe(false)
 })

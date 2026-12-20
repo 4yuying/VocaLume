@@ -28,3 +28,21 @@ test('failed local inference retries; direction, tone and selected model never s
  assert.equal(h.calls.length,4);
  const c=h.translate('今天無法參加。','zh-en');await new Promise(r=>setTimeout(r,0));assert.equal(h.calls.length,5);h.calls.at(-1).resolve({text:'Cannot attend today.'});await c;
 });
+
+test('a model switch isolates the new text and caption caches from late desktop replies',async()=>{
+ const reset=src.slice(src.indexOf('function resetDesktopTranslations()'),src.indexOf('function desktopDisconnected()'));
+ const state=vm.runInNewContext('let textMemo=new TranslationMemo(),localTranslationMemo=new TranslationMemo(),translationCache=new Map();'+reset+
+   ';({change:()=>desktopEvent({event:"translator-changed"}),current:()=>({textMemo,localTranslationMemo,translationCache})})',{TranslationMemo});
+ const old=state.current();
+ let finish;
+ const pending=old.localTranslationMemo.run('same',()=>new Promise(resolve=>{finish=resolve;}));
+ await Promise.resolve();
+ old.translationCache.set('same','舊字幕');
+ state.change();
+ const current=state.current();
+ assert.notEqual(current.textMemo,old.textMemo);
+ assert.equal(current.translationCache.size,0);
+ assert.equal(await current.localTranslationMemo.run('same',async()=>'新字幕'),'新字幕');
+ finish('舊字幕');await pending;
+ assert.equal(await current.localTranslationMemo.run('same',async()=>'不應重算'),'新字幕');
+});

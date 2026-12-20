@@ -267,3 +267,18 @@ it('rejects a cancelled response and drops later preview events even if inferenc
   expect(preview).toHaveBeenCalledOnce()
   expect(preview).toHaveBeenCalledWith('前面的文字')
 })
+
+it('switches a warm text panel to Hy-MT3 and releases the previous lease before use', async () => {
+  let mode = 'offline-plamo3'
+  mocks.settings.mockImplementation(key => key.endsWith('Terms') ? [] : key === 'translationEngine' ? mode : undefined)
+  const factory = vi.fn((id: string) => ({
+    downloadModel: async () => '', initialize: async () => {}, dispose: mocks.dispose, translate: async () => id
+  }))
+  const request = createTextTranslator(ctx, factory, { keepLoadedMs: 1000 })
+  for (const id of ['plamo-3','hunyuan-mt-3','hunyuan-mt-3','plamo-3']) {
+    mode = id === 'plamo-3' ? 'offline-plamo3' : 'offline-hymt3'
+    await expect(request('明日の配信は夜八時からです。', 'ja', 'zh')).resolves.toBe(id)
+  }
+  expect(factory.mock.calls.map(([id]) => id)).toEqual(['plamo-3','hunyuan-mt-3','plamo-3'])
+  expect(mocks.dispose).toHaveBeenCalledTimes(2)
+})

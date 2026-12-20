@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { SpeechEvidence, TTSPlaybackData } from '../engines/types'
 import type { MediaFileCue } from '../media-transcript'
 import type { UiLanguageState } from './ui-language'
+import type { ObsCaptionMode } from './obs-captions'
 
 let ttsPlaybackListeners = 0
 
@@ -357,7 +358,7 @@ contextBridge.exposeInMainWorld('api', {
   mobileCompanionStatus: () => ipcRenderer.invoke('mobile-companion-status'),
   setMobileCompanion: (enabled: boolean, wifi: boolean) => ipcRenderer.invoke('set-mobile-companion', enabled, wifi),
   openMobileCompanion: () => ipcRenderer.invoke('open-mobile-companion'),
-  configureObsCaptions: (mode: 'off' | 'translation' | 'bilingual') => ipcRenderer.invoke('configure-obs-captions', mode),
+  configureObsCaptions: (mode: ObsCaptionMode) => ipcRenderer.invoke('configure-obs-captions', mode),
   configureObsCaptionTransport: (transport: 'file' | 'push', source: string) =>
     ipcRenderer.invoke('configure-obs-caption-transport', transport, source),
   setObsOnly: (enabled: boolean) => ipcRenderer.invoke('set-obs-only', enabled),

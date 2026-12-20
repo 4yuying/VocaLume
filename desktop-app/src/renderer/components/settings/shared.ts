@@ -137,7 +137,13 @@ export const disclosureArrowStyle = (isOpen: boolean): React.CSSProperties => ({
 export const API_ENGINE_MODES: EngineMode[] = ['rotation', 'online', 'online-deepl', 'online-gemini', 'online-microsoft']
 
 /** LLM-based engine modes that support KV cache / SimulMT options */
-export const LLM_ENGINE_MODES: EngineMode[] = ['offline-plamo3', 'offline-hymt2', 'offline-hunyuan-mt']
+export const LLM_ENGINE_MODES: EngineMode[] = ['offline-plamo3', 'offline-hymt3', 'offline-hymt2', 'offline-hunyuan-mt']
+
+/** Only restore modes still selectable in the translation settings. */
+export function restoreEngineMode(value: unknown): EngineMode {
+  const modes: EngineMode[] = ['auto', 'online-public', 'offline-apple', ...LLM_ENGINE_MODES, ...API_ENGINE_MODES]
+  return modes.find(mode => mode === value) ?? 'auto'
+}
 
 /** Display name for each engine mode */
 export function getEngineDisplayName(mode: EngineMode): string {
@@ -145,6 +151,7 @@ export function getEngineDisplayName(mode: EngineMode): string {
     case 'offline-apple': return 'Apple Translate (Built-in)'
     case 'offline-hymt15': return 'PLaMo 3 Translate 0.8B (Recommended)'
     case 'offline-hymt2': return 'Hy-MT2 7B (Offline)'
+    case 'offline-hymt3': return 'Hy-MT3 1.8B (Offline)'
     case 'offline-plamo3': return 'PLaMo 3 Translate 0.8B (Offline)'
     case 'offline-hunyuan-mt': return 'Hunyuan-MT 7B (High Quality)'
     case 'rotation': return 'API Auto Rotation'

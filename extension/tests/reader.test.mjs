@@ -72,7 +72,52 @@ test('parses a novel glossary and reports bad lines', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(T.matchingTerms('リムルが来た', terms))), [{source: 'リムル', target: '利姆路'}]);
 });
 
+test('the site glossary overrides global terms before sorting and the twelve-term limit', () => {
+  const global = T.parseGlossary('リムル → 利姆路\nリムル様 → 利姆路大人').terms;
+  const site = T.parseGlossary('リムル → 萌王').terms;
+  const others = Array.from({length: 11}, (_, index) => ({source: String.fromCharCode(0x4e00 + index), target: '字'}));
+  const source = 'リムル様とリムル ' + others.map(entry => entry.source).join(' ');
+  const matches = T.matchingTerms(source, [...global, ...others, ...site]);
+  assert.equal(matches.length, 12);
+  assert.deepEqual(Array.from(matches.slice(0, 2), term => term.target), ['利姆路大人','萌王']);
+  assert.equal(matches.filter(term => term.source === 'リムル').length, 1);
+  assert.equal(T.matchingTerms('リムル', global)[0].target, '利姆路');
+});
+
 const quad = (x, y, w, h) => [{x, y}, {x: x + w, y}, {x: x + w, y: y + h}, {x, y: y + h}];
+
+test('scanned pages keep the best OCR box per location and retain genuine repeated lines', () => {
+  const line = (x, y, confidence) => ({text:'こんにちは', quad:quad(x, y, 110, 20), confidence});
+  const blocks = T.groupOcrRegions([
+    line(10, 10, 0.8), line(11, 10, 0.99), line(12, 10, 0.9),
+    line(11, 34, 0.95), line(240, 10, 0.96)
+  ], {minConfidence: 0.6});
+  assert.equal(blocks.length, 2);
+  const left = blocks.find(item => item.box.x < 100);
+  assert.equal(left.text, 'こんにちはこんにちは');
+  assert.equal(left.box.x, 11);
+  assert.equal(left.box.w, 110);
+  assert.equal(blocks.find(item => item.box.x === 240).text, 'こんにちは');
+});
+
+test('vertical OCR removes duplicate detections without losing other text or identical speech bubbles', () => {
+  const column = (text, x, recognitionConfidence) => ({text, quad:quad(x, 30, 24, 100), vertical:true, recognitionConfidence});
+  const blocks = T.groupOcrRegions([
+    column('いくぞ', 180, 0.98), column('いくぞ', 181, 0.9),
+    column('みんな', 207, 0.91), column('いくぞ', 32, 0.9), column('みんな', 59, 0.96)
+  ]);
+  assert.deepEqual(Array.from(blocks, block => block.text), ['みんないくぞ','みんないくぞ']);
+  assert.equal(blocks[0].box.x, 180);
+  const distinct = T.groupOcrRegions([column('おはよう', 180, 0.95), column('みんな', 181, 0.94)]);
+  assert.equal(distinct[0].text, 'みんなおはよう');
+});
+
+test('OCR keeps partially overlapping or differently oriented readings of the same text', () => {
+  const line = (x, vertical = false) => ({text:'待って', quad:quad(x, 10, 90, 20), vertical});
+  assert.equal(T.groupOcrRegions([line(0),line(10)])[0].text, '待って');
+  assert.equal(T.groupOcrRegions([line(0),line(11)])[0].text, '待って待って');
+  assert.equal(T.groupOcrRegions([line(0),line(0,true)])[0].text, '待って待って');
+});
 
 test('groups vertical manga columns into one bubble, read right to left', () => {
   const regions = [
@@ -350,6 +395,17 @@ async function readerContent({host = 'watch.example', mode = 'replace', fetchTra
     overlay: parent => (parent || document.documentElement).childNodes.find(node => node.className === 'vlr-subtitle')
   };
 }
+
+test('a web novel sends only its own override and falls back to the global term after clearing it', async () => {
+  const reader = await readerContent({host: 'novel.example'});
+  const global = [{source:'リムル', target:'利姆路'}];
+  const site = [{source:'リムル', target:'萌王'}];
+  reader.change({readerGlossary:{newValue:{global, 'novel.example':site}}});
+  await reader.api.translate('リムルが来た');
+  reader.change({readerGlossary:{newValue:{global, 'other.example':site}}});
+  await reader.api.translate('リムルが来た');
+  assert.deepEqual(reader.calls.map(call => Array.from(call.glossary, term => term.target)), [['萌王'],['利姆路']]);
+});
 
 test('reader subtitles scan once and preserve player-specific selector precedence', async () => {
   const reader = await readerContent();

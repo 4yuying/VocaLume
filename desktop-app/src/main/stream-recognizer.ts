@@ -1,3 +1,4 @@
+import { isLocalCaptionMode } from '../engine-selection'
 import { liveDialoguePage } from '../engines/live-dialogue'
 import { HaasJaEngine } from '../engines/stt/HaasJaEngine'
 import { performanceState, subscribePerformanceState } from './performance-state'
@@ -22,7 +23,7 @@ export function takeRecognizer(): HaasJaEngine {
 export function prepareRecognizer(ctx: AppContext, visible: () => boolean): void {
   if (process.platform !== 'darwin' || process.arch !== 'arm64' || waiting || !visible() ||
       ctx.pipelineStarting || ctx.pipeline?.active || !store.get('hasCompletedSetup') ||
-      store.get('audioSource') !== 'stream' || store.get('translationEngine') !== 'offline-plamo3' ||
+      store.get('audioSource') !== 'stream' || !isLocalCaptionMode(store.get('translationEngine')) ||
       store.get('sttEngine') !== 'haas-ja-fast' || store.get('cloudRealtimeEnabled') ||
       store.get('geminiLiveEnabled') || store.get('adaptiveRoutingEnabled') ||
       !liveDialoguePage(store.get('liveStreamUrl') || '')) return

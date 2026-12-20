@@ -1,4 +1,4 @@
-export type EngineMode = 'auto' | 'rotation' | 'online' | 'online-public' | 'online-deepl' | 'online-gemini' | 'online-microsoft' | 'offline-hymt15' | 'offline-hymt2' | 'offline-hunyuan-mt' | 'offline-apple' | 'offline-plamo3'
+export type EngineMode = 'auto' | 'rotation' | 'online' | 'online-public' | 'online-deepl' | 'online-gemini' | 'online-microsoft' | 'offline-hymt15' | 'offline-hymt2' | 'offline-hymt3' | 'offline-hunyuan-mt' | 'offline-apple' | 'offline-plamo3'
 export type SttEngineType = 'haas-ja-recommended' | 'haas-ja-fast' | 'whisper-local' | 'mlx-whisper' | 'kotoba-whisper' | 'qwen3-asr' | 'sensevoice-sherpa' | 'korean-zipformer' | 'apple-speech-transcriber'
 
 export interface MacEngineAvailability {
@@ -153,6 +153,8 @@ export function buildEngineConfig(
         microsoftApiKey: apiKeys.microsoftApiKey,
         microsoftRegion: apiKeys.microsoftRegion
       }
+    case 'offline-hymt3':
+      return { ...base, translatorEngineId: 'hunyuan-mt-3' }
     case 'offline-hymt2':
       return { ...base, translatorEngineId: 'hunyuan-mt-2' }
     case 'offline-plamo3':
@@ -170,4 +172,13 @@ export function buildEngineConfig(
 export function isNetworkCascadeTranslator(id: unknown): boolean {
   return id === 'google-translate' || id === 'google-public-translate' ||
     id === 'deepl-translate' || id === 'microsoft-translate' || id === 'gemini-translate'
+}
+
+/** Local caption engines that can share their worker with cancellable text requests. */
+export function isLocalCaptionTranslator(id: unknown): id is 'plamo-3' | 'hunyuan-mt-3' {
+  return id === 'plamo-3' || id === 'hunyuan-mt-3'
+}
+
+export function isLocalCaptionMode(mode: unknown): mode is 'offline-plamo3' | 'offline-hymt3' {
+  return mode === 'offline-plamo3' || mode === 'offline-hymt3'
 }

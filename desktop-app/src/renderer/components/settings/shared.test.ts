@@ -1,6 +1,6 @@
 import { resolveSpeechEngine, resolveWindowsJapaneseFallback } from '../../../engine-selection'
 import { describe, it, expect } from 'vitest'
-import { buildEngineConfig, resolveEngineMode, getEngineDisplayName, LEGACY_TRANSLATION_ENGINES, LLM_ENGINE_MODES, API_ENGINE_MODES } from './shared'
+import { buildEngineConfig, resolveEngineMode, restoreEngineMode, getEngineDisplayName, LEGACY_TRANSLATION_ENGINES, LLM_ENGINE_MODES, API_ENGINE_MODES } from './shared'
 import type { EngineMode, SttEngineType } from './shared'
 
 const STT: SttEngineType = 'mlx-whisper'
@@ -16,7 +16,16 @@ describe('EngineMode catalog (#702)', () => {
   })
 
   it('LLM_ENGINE_MODES lists the supported LLM engines', () => {
-    expect(LLM_ENGINE_MODES).toEqual(['offline-plamo3', 'offline-hymt2', 'offline-hunyuan-mt'])
+    expect(LLM_ENGINE_MODES).toEqual(['offline-plamo3', 'offline-hymt3', 'offline-hymt2', 'offline-hunyuan-mt'])
+  })
+
+  it('restores all selectable modes and rejects unknown or retired preferences', () => {
+    for (const mode of ['auto', 'online-public', 'offline-apple', ...LLM_ENGINE_MODES, ...API_ENGINE_MODES]) {
+      expect(restoreEngineMode(mode)).toBe(mode)
+    }
+    for (const value of [undefined, null, 123, 'offline-hymt15', 'unknown', ...LEGACY_TRANSLATION_ENGINES]) {
+      expect(restoreEngineMode(value)).toBe('auto')
+    }
   })
 
   it('API_ENGINE_MODES still lists every online provider mode', () => {
@@ -61,6 +70,14 @@ describe('buildEngineConfig (#702)', () => {
       mode: 'cascade',
       sttEngineId: STT,
       translatorEngineId: 'hunyuan-mt'
+    })
+  })
+
+  it.each(['darwin', 'win32', 'linux'])('keeps an explicit Hy-MT3 selection local on %s even with API keys', platform => {
+    const selected = resolveEngineMode(restoreEngineMode('offline-hymt3'), ALL_KEYS, { hasGpu: false }, platform)
+    expect(getEngineDisplayName(selected)).toBe('Hy-MT3 1.8B (Offline)')
+    expect(buildEngineConfig(selected, STT, ALL_KEYS)).toEqual({
+      mode: 'cascade', sttEngineId: STT, translatorEngineId: 'hunyuan-mt-3'
     })
   })
 

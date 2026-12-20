@@ -27,6 +27,7 @@ import type { ContextBuffer } from './ContextBuffer'
 import type { GERProcessor } from './GERProcessor'
 import { detectClauseBoundary, detectTranslationBoundary, countUnits } from './ClauseBoundaryDetector'
 import { createLogger } from '../main/logger'
+import { isLocalCaptionTranslator } from '../engine-selection'
 
 const log = createLogger('pipeline:stream')
 const logPreview = process.env.VOCALUME_CAPTION_TIMING === '1' ? log.info : log.debug
@@ -38,12 +39,12 @@ const TRANSLATE_DEBOUNCE_MS = 250
 const canReadSourceReference = (translator?: TranslatorEngine | null): boolean =>
   !!translator && ['deepl-translate', 'gemini-translate', 'rotation-controller'].includes(translator.id)
 const MAX_SUPERSEDED_DRAFTS = 2
-function isPlamoJaToZh(engineId: string | undefined, from: Language, to: Language): boolean {
-  return engineId === 'plamo-3' && from === 'ja' && to === 'zh'
+function isLocalJaToZh(engineId: string | undefined, from: Language, to: Language): boolean {
+  return isLocalCaptionTranslator(engineId) && from === 'ja' && to === 'zh'
 }
 
 function prefersCompleteSentence(engineId: string | undefined, from: Language, to: Language): boolean {
-  return ['hunyuan-mt', 'hunyuan-mt-15', 'hunyuan-mt-2', 'plamo-3'].includes(engineId ?? '') &&
+  return ['hunyuan-mt', 'hunyuan-mt-15', 'hunyuan-mt-2', 'hunyuan-mt-3', 'plamo-3'].includes(engineId ?? '') &&
     ['ja', 'zh'].includes(from) && ['ja', 'zh'].includes(to)
 }
 const emptyWorkStats = () => ({ previewDecodes: 0, previewCancellations: 0, reusedPreviews: 0, reusedFinals: 0, provisionalStarted: 0, provisionalPublished: 0, provisionalSuperseded: 0, sentencePreparations: 0, usedPreparations: 0 })
@@ -298,7 +299,7 @@ export class StreamingProcessor {
         this.deps.resolveTargetLanguage('ja') !== 'zh') return
     const stt = this.deps.getSTTEngine()
     const translator = this.deps.getTranslator()
-    if (stt?.id !== 'haas-ja-fast' || translator?.id !== 'plamo-3' || !translator.isOffline) return
+    if (stt?.id !== 'haas-ja-fast' || !translator || !isLocalCaptionTranslator(translator.id) || !translator.isOffline) return
     const gen = this.finalGeneration
     const session = this.deps.getGeneration?.()
     this.overlap.push(audio, cue, {
@@ -445,7 +446,7 @@ export class StreamingProcessor {
   /** Stop carrying a subject or game sense across a known speaker change,
    * a new capture, or a long break. Missing labels do not imply a new voice. */
   private beginCaptionTurn(engine: string | undefined, speaker: number | undefined, evidence: SpeechEvidence | undefined, rate: number): boolean {
-    if (engine !== 'plamo-3') {
+    if (!isLocalCaptionTranslator(engine)) {
       this.captionTurn = undefined
       return false
     }
@@ -594,17 +595,17 @@ export class StreamingProcessor {
     const captureEvidence = evidence
     const acousticPause = !!captureEvidence?.speechEndSample &&
       audioBuffer.length - captureEvidence.speechEndSample >= sampleRate * .192
-    const plamoDesktopPause = acousticPause && captureEvidence?.preparationOnly && captureEvidence.checkpointOnly &&
+    const localDesktopPause = acousticPause && captureEvidence?.preparationOnly && captureEvidence.checkpointOnly &&
       this.deps.getSourceLanguage?.() === 'ja' &&
-      isPlamoJaToZh(this.deps.getTranslator()?.id, 'ja', this.deps.resolveTargetLanguage('ja'))
-    if (captureEvidence?.preparationOnly && (!plamoDesktopPause || performanceState().speculativeTranslationPaused)) return null
+      isLocalJaToZh(this.deps.getTranslator()?.id, 'ja', this.deps.resolveTargetLanguage('ja'))
+    if (captureEvidence?.preparationOnly && (!localDesktopPause || performanceState().speculativeTranslationPaused)) return null
     if (evidence?.checkpointOnly) evidence = undefined
     // A complete sentence waiting for translation has priority over another
     // speculative decode of the rolling buffer. Accepted finals are retained.
-    // A captured pause is the one PLaMo desktop preparation; it is not a
+    // A captured pause is the one local desktop preparation; it is not a
     // rolling preview and neither waits for nor resets the preview interval.
-    if (this.finalQueue.pending || (!checkpoint && !plamoDesktopPause && this.previewDelayMs() > 0)) return null
-    if (!checkpoint && !plamoDesktopPause) this.lastPreviewStartedAt = performance.now()
+    if (this.finalQueue.pending || (!checkpoint && !localDesktopPause && this.previewDelayMs() > 0)) return null
+    if (!checkpoint && !localDesktopPause) this.lastPreviewStartedAt = performance.now()
 
     this.deps.incrementProcessing()
     const revision = ++this.recognitionRevision
@@ -649,7 +650,7 @@ export class StreamingProcessor {
         } : null
       }
       // Keep the new pause decode speculative. The final must still confirm its text.
-      if (recognitionContextRevision === this.recognitionContextRevision && !plamoDesktopPause) {
+      if (recognitionContextRevision === this.recognitionContextRevision && !localDesktopPause) {
         if (!checkpoint && !guided) {
           this.recognitionCheckpoint.remember(audioBuffer, sampleRate, captureEvidence, sttResult, recognitionKey)
         }
@@ -699,19 +700,19 @@ export class StreamingProcessor {
           const ended = sttResult.guide?.endSample !== undefined
           const prepareLong = guided && !ended && !acousticPause && captureEvidence?.liveDialogue &&
             captureEvidence.speechEndSample !== undefined && translator?.isOffline &&
-            isPlamoJaToZh(translator.id, sttResult.language, targetLang) &&
+            isLocalJaToZh(translator.id, sttResult.language, targetLang) &&
             prepareLongTurn(fullSourceText, (audioBuffer.length - captureEvidence.speechEndSample) / sampleRate)
           const ready = guided ? ended || acousticPause || !!prepareLong
-            : captureEvidence?.checkpointOnly && isPlamoJaToZh(translator?.id, sttResult.language, targetLang)
-              ? plamoDesktopPause === true
+            : captureEvidence?.checkpointOnly && isLocalJaToZh(translator?.id, sttResult.language, targetLang)
+              ? localDesktopPause === true
               : acousticPause || (!captureEvidence?.checkpointOnly && fullSourceText === agreement.confirmedText)
           if (!ready && guided && captureEvidence?.liveDialogue && (captureEvidence.opening || captureEvidence.speechSeconds >= 1.35) &&
               captureEvidence.speechSeconds >= .8 && sampleRate === 16000 && this.deps.useOverlap?.() &&
               sttEngine.id === 'haas-ja-fast' && sttEngine.isOffline && translator?.isOffline &&
-              isPlamoJaToZh(translator.id, sttResult.language, targetLang) && !sttEngine.warming) {
+              isLocalJaToZh(translator.id, sttResult.language, targetLang) && !sttEngine.warming) {
             this.previewOpening(fullSourceText, audioBuffer, sttEngine, translator, captureEvidence)
           }
-          this.prepareSentence(fullSourceText, sttResult.language, targetLang, ready, guided || plamoDesktopPause === true, ended)
+          this.prepareSentence(fullSourceText, sttResult.language, targetLang, ready, guided || localDesktopPause === true, ended)
         }
       } else if (this.supersededDrafts >= MAX_SUPERSEDED_DRAFTS) {
         // This cue keeps revising already translated words. Keep recognizing
@@ -956,7 +957,7 @@ export class StreamingProcessor {
       const independent = network && sttResult.language === 'ja' && targetLanguage === 'zh' && !sourceContext &&
         ['google-public-translate', 'google-translate', 'microsoft-translate', 'gemini-translate', 'deepl-translate'].includes(translator.id) &&
         this.deps.canReuseInterimTranslation?.() !== false
-      const localStream = translator?.id === 'plamo-3' && this.deps.canReuseInterimTranslation?.() !== false
+      const localStream = isLocalCaptionTranslator(translator?.id) && this.deps.canReuseInterimTranslation?.() !== false
       const request = network || localStream ? new AbortController() : undefined
       const onPartial = localStream ? (value: string): void => {
         if (!valid() || request?.signal.aborted || !value.trim()) return
@@ -1072,7 +1073,7 @@ export class StreamingProcessor {
     const translator = this.deps.getTranslator()
     if ((ended ? this.preparation : this.preparedThisCue) || this.finalQueue.pending || !translator || from === to ||
         this.deps.canReuseInterimTranslation?.() === false || !ready || text.length < 6) return
-    if (!['hunyuan-mt-15', 'hunyuan-mt-2', 'plamo-3'].includes(translator.id)) return
+    if (!['hunyuan-mt-15', 'hunyuan-mt-2', 'hunyuan-mt-3', 'plamo-3'].includes(translator.id)) return
     // On PLaMo this single call replaces ordinary speculative translation,
     // so apply the same pause policy that governed those calls.
     const preparationPaused = (): boolean => duringPause
@@ -1102,7 +1103,7 @@ export class StreamingProcessor {
       controller.signal.throwIfAborted()
       if (preparationPaused()) return ''
       return this.deps.getCachedTranslation?.(text, from, to) ?? translator.translate(text, from, to,
-        { previousSegments, glossary, signal: controller.signal, ...(translator.id === 'plamo-3' && { onPartial }) })
+        { previousSegments, glossary, signal: controller.signal, ...(isLocalCaptionTranslator(translator.id) && { onPartial }) })
     }).then(value => value.trim() || null).catch(() => null).finally(() => {
       this.preparations.delete(controller)
     })
@@ -1239,7 +1240,7 @@ export class StreamingProcessor {
           preparation.translator === translator && preparation.glossary === JSON.stringify(glossaryEntries) &&
           preparation.history === this.captionHistoryKey(sttResult.language, targetLang, translator) && this.deps.canReuseInterimTranslation?.() !== false
         if (!matches) { preparation?.controller.abort(); this.preparation = undefined }
-        if (translator.id === 'plamo-3' && this.deps.canReuseInterimTranslation?.() !== false) {
+        if (isLocalCaptionTranslator(translator.id) && this.deps.canReuseInterimTranslation?.() !== false) {
           localRequest = new AbortController()
           this.finalRequests.add(localRequest)
         }

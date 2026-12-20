@@ -11,9 +11,10 @@ import { createHash } from 'crypto'
 import { ALL_LANGUAGES, type Language, type TranslationResult, type TranslatorEngine } from '../engines/types'
 import { store } from './store'
 import { startPipeline, type PipelineStartConfig } from './ipc/pipeline-ipc'
-import { buildEngineConfig, resolveEngineMode } from '../engine-selection'
+import { buildEngineConfig, resolveEngineMode, isLocalCaptionMode, isLocalCaptionTranslator } from '../engine-selection'
 import type { EngineMode, SttEngineType } from '../engine-selection'
 import type { AppContext } from './app-context'
+import { HunyuanMT3Translator } from '../engines/translator/HunyuanMT3Translator'
 import { HunyuanMT2Translator } from '../engines/translator/HunyuanMT2Translator'
 import { PLaMo3Translator } from '../engines/translator/PLaMo3Translator'
 import { translateWrittenDraft } from './draft-fidelity'
@@ -202,26 +203,31 @@ export async function startExtensionCompanion(
     // Equivalent reads can share both a queue slot and a model result. Keep
     // written drafts separate because their fallback and repair are per request.
     const pendingReads = new Map<string, { ids: Array<number | undefined>; promote: AbortController }>()
-    let translator: HunyuanMT2Translator | PLaMo3Translator | undefined
+    type LocalTranslator = HunyuanMT2Translator | HunyuanMT3Translator | PLaMo3Translator
+    let translator: LocalTranslator | undefined
     let translatorMode: string | undefined
     let textRequests = 0
     let textRequestEpoch = 0
     let translatorIdleTimer: ReturnType<typeof setTimeout> | undefined
     const send = (value: unknown): void => { if (!closed) socket.write(JSON.stringify(value) + '\n') }
+    // Only invalidate browser caches. Do not send settings or model details.
+    const unsubscribeEngine = store.onDidChange?.('translationEngine', () => send({ event: 'translator-changed' }))
     const textEscalated = pressureEscalation()
     const unsubscribePerformance = subscribePerformanceState(state => {
       if (ownsSession) send({ event: 'performance', result: state })
       if (textEscalated(state) && translator) scheduleTranslatorRelease(0)
     })
-    type LocalMode = 'offline-hymt2' | 'offline-plamo3'
-    const modeOf = (value: unknown): LocalMode => value === 'offline-hymt2' ? 'offline-hymt2' : 'offline-plamo3'
-    const translatorFor = async (mode: LocalMode): Promise<HunyuanMT2Translator | PLaMo3Translator> => {
+    type LocalMode = 'offline-hymt2' | 'offline-hymt3' | 'offline-plamo3'
+    const modeOf = (value: unknown): LocalMode => value === 'offline-hymt2' || value === 'offline-hymt3' ? value : 'offline-plamo3'
+    const translatorFor = async (mode: LocalMode): Promise<LocalTranslator> => {
       if (!translator || translatorMode !== mode) {
         await translator?.dispose()
         // Another model replaces PLaMo 3 in the shared worker, leaving a kept copy nothing to keep.
         if (mode !== 'offline-plamo3') await releaseKeptText()
-        translator = (mode === 'offline-plamo3' ? adoptKeptText() : undefined)
-          ?? (mode === 'offline-hymt2' ? new HunyuanMT2Translator({ variant: '7B-Q4_K_M' }) : new PLaMo3Translator({kvCacheQuant: store.get('slmKvCacheQuant') ?? true}))
+        const kvCacheQuant = store.get('slmKvCacheQuant') ?? true
+        translator = mode === 'offline-hymt3' ? new HunyuanMT3Translator({ kvCacheQuant })
+          : mode === 'offline-hymt2' ? new HunyuanMT2Translator({ variant: '7B-Q4_K_M' })
+          : adoptKeptText() ?? new PLaMo3Translator({ kvCacheQuant })
         translatorMode = mode
       }
       return translator
@@ -238,7 +244,7 @@ export async function startExtensionCompanion(
       keepText(engine)
     }
     /** PLaMo 3 (0.8B) is cheaper to keep than to reload while macOS reports a
-     * memory warning; only the 7B model, or critical pressure or heat, frees it at once. */
+     * memory warning; release larger models sooner under pressure. */
     const mustFreeTextModel = (): boolean => {
       const state = performanceState()
       return state.previewsPaused || (state.speculativeTranslationPaused && !(translator instanceof PLaMo3Translator))
@@ -292,7 +298,7 @@ export async function startExtensionCompanion(
       const pipeline = ctx.pipeline
       const shared = mode !== 'offline-hymt2' ? pipeline?.getTranslatorForBackgroundText?.() : null
       if (shared) return shared
-      if (pipeline?.active && pipeline.currentConfig?.translatorEngineId === 'plamo-3' && mode === 'offline-plamo3') {
+      if (pipeline?.active && isLocalCaptionTranslator(pipeline.currentConfig?.translatorEngineId) && isLocalCaptionMode(mode)) {
         throw new Error('Pause live captions to translate text while simultaneous translation is enabled.')
       }
       const engine = await translatorFor(mode)
@@ -484,7 +490,7 @@ export async function startExtensionCompanion(
               } else if (m.op === 'prepare-text') {
                 // Do not hold the companion command queue while warming up.
                 void prepareTextModel(ctx, () => !closed && !textRequests && !pipeline.running &&
-                  store.get('translationEngine') === 'offline-plamo3').catch(() => {})
+                  isLocalCaptionMode(store.get('translationEngine'))).catch(() => {})
                 result = { accepted: true }
               } else if (m.op === 'settings') {
                 if (ctx.openSettings) ctx.openSettings()
@@ -606,7 +612,8 @@ export async function startExtensionCompanion(
                 const captureBusy = pipeline.running || pipeline.active
                 // Fast drafts reuse the caption model, avoiding a cold 7B load.
                 // Clients without the new option keep their saved model preference.
-                const requestedMode = isDraft && m.quality !== 'fast' && !captureBusy ? modeOf(store.get('draftTranslationEngine')) : captionMode
+                const requestedMode = isDraft && m.quality !== 'fast' && !captureBusy && captionMode !== 'offline-hymt3'
+                  ? modeOf(store.get('draftTranslationEngine')) : captionMode
                 // A draft on a model the captions do not use will occupy the shared
                 // worker with a load that captions would otherwise have to wait for.
                 const displacesCaptions = isDraft && requestedMode !== captionMode
@@ -704,6 +711,7 @@ export async function startExtensionCompanion(
       browserCapture?.release()
       browserCapture = undefined
       sharedSubscription = undefined
+      unsubscribeEngine?.()
       unsubscribePerformance()
       // Nobody is waiting for the active page-text work, and a reconnecting
       // client's captions wait for this queue to drain.

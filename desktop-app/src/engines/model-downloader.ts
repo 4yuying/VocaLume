@@ -186,6 +186,17 @@ export function getPLaMoVariants(): Record<string, GGUFVariant> {
   return PLAMO_VARIANTS
 }
 
+// Both Hy-MT3 routes share one pinned download, including existing Cantonese installs.
+export const HY_MT3_VARIANTS: Record<string, GGUFVariant> = {
+  Q4_K_M: {
+    filename: 'Hy-MT3-1.8B-Q4_K_M.gguf',
+    url: 'https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/02969629feae5b30a9c084179517a5de188f8862/Hy-MT3-1.8B-Q4_K_M.gguf',
+    sha256: 'bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942',
+    sizeMB: 1348,
+    label: 'Q4_K_M (~1.35 GB)'
+  }
+}
+
 /** Preferred Networks' official PLaMo 3 Translate 0.8B quantization. */
 export const PLAMO_3_VARIANTS: Record<string, GGUFVariant> = {
   Q4_K_M: {

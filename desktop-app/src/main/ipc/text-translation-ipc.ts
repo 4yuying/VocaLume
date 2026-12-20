@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import { prepareTextModel } from '../prepare-text-model'
 import { ALL_LANGUAGES, type Language } from '../../engines/types'
+import { HunyuanMT3Translator } from '../../engines/translator/HunyuanMT3Translator'
 import { PLaMo3Translator } from '../../engines/translator/PLaMo3Translator'
 import { mergeGlossaries } from '../../engines/translator/glossary-manager'
 import { phraseTranslation, splitTranslationText } from '../../../../extension/translation-policy.mjs'
@@ -26,12 +27,17 @@ export interface TextTranslatorOptions {
   keepLoadedMs?: number
 }
 
-export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () => TextModel = () =>
-  new PLaMo3Translator({
-    kvCacheQuant: store.get('slmKvCacheQuant')
-  }), { keepLoadedMs = 0 }: TextTranslatorOptions = {}) {
+type TextEngine = 'plamo-3' | 'hunyuan-mt-3'
+function createTextModel(id: TextEngine): TextModel {
+  const options = { kvCacheQuant: store.get('slmKvCacheQuant') }
+  return id === 'hunyuan-mt-3' ? new HunyuanMT3Translator(options) : new PLaMo3Translator(options)
+}
+
+export function createTextTranslator(ctx: AppContext, createOwnedTranslator: (id: TextEngine) => TextModel = createTextModel,
+  { keepLoadedMs = 0 }: TextTranslatorOptions = {}) {
   let translating = false
   let ownedTranslator: TextModel | undefined
+  let ownedEngine: TextEngine | undefined
   let ownedTranslatorReady = false
   let idleTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -39,6 +45,7 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
     clearTimeout(idleTimer)
     const translator = ownedTranslator
     ownedTranslator = undefined
+    ownedEngine = undefined
     ownedTranslatorReady = false
     await translator?.dispose()
   }
@@ -68,6 +75,10 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
     }
     let remainingRetries = MAX_LIVE_PREEMPTION_RETRIES
     try {
+      // Pin the saved mode for this whole request. Never reuse the previous
+      // engine's warm lease after the user has chosen a different one.
+      const engine = store.get('translationEngine') === 'offline-hymt3' ? 'hunyuan-mt-3' : 'plamo-3'
+      if (ownedTranslator && ownedEngine !== engine) await releaseOwned()
       const work = liveWork(ctx)
       const inferChunk = (chunk: string): Promise<string | null> => {
         return work.run('background', async workSignal => {
@@ -108,7 +119,8 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
             remainingRetries--
             continue // Rejoin at background priority so the waiting caption runs first.
           }
-          ownedTranslator = createOwnedTranslator()
+          ownedTranslator = createOwnedTranslator(engine)
+          ownedEngine = engine
           // A first-time download must not keep live capture waiting in this queue.
           await ownedTranslator.downloadModel()
         }
@@ -145,7 +157,7 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: () 
 }
 
 export function registerTextTranslationIpc(ctx: AppContext): void {
-  // Messages arrive in bursts; reloading PLaMo 3 for each one took seconds.
+  // Messages arrive in bursts; reloading the local model for each one took seconds.
   const translate = createTextTranslator(ctx, undefined, { keepLoadedMs: 3 * 60_000 })
   let active: { sender: Electron.WebContents; id: number; controller: AbortController } | undefined
   ipcMain.handle('translate-text', async (event, input: unknown, from: unknown, to: unknown, id?: number) => {

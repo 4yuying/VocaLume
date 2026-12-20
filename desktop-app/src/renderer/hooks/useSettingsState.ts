@@ -285,8 +285,8 @@ export function useSettingsState(): SettingsState {
         geminiLiveEnabled: !cantoneseTarget && options?.captureAudio !== false && engine.geminiLiveEnabled
       })
 
-      // The first Cantonese session may need to fetch the 1.35 GB model.
-      const startTimeout = cantoneseTarget ? 15 * 60_000 : 120_000
+      // The general and spoken Cantonese routes share the 1.35 GB Hy-MT3 download.
+      const startTimeout = cantoneseTarget || config.translatorEngineId === 'hunyuan-mt-3' ? 15 * 60_000 : 120_000
       const result = await withIpcTimeout(window.api.pipelineStart({ ...config, mediaFileSession: options?.captureAudio === false }, options?.captureAudio !== false), startTimeout, 'pipelineStart')
       if (result.error) {
         session.setStatus(`Error: ${result.error}`)

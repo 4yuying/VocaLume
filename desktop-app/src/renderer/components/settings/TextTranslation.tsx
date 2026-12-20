@@ -116,7 +116,7 @@ export function TextTranslation({ active = true }: { active?: boolean }): React.
   return <>
     <h2>{t('Text translation')}
       <small aria-live="polite" data-model-state={modelState} style={{ fontSize: '0.7em', fontWeight: 400 }}>
-        {modelState && ` · PLaMo 3 · ${t(modelState === 'loading' ? 'Loading models...' : 'Engine ready')}`}
+        {modelState && ` · ${t(modelState === 'loading' ? 'Loading models...' : 'Engine ready')}`}
       </small>
     </h2>
     <form className="text-translation" onSubmit={translate}>

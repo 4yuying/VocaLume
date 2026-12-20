@@ -263,6 +263,12 @@ test.describe('Window management', () => {
     await expect(output).toHaveValue('bilingual')
     expect(readFileSync(path, 'utf8')).toBe('')
 
+    await output.selectOption({ label: 'Original only' })
+    await expect(output).toHaveValue('source')
+    await expect.poll(() => settingsWindow.evaluate(async () => (await window.api.obsCaptionStatus()).mode)).toBe('source')
+    await expect.poll(hasOverlay).toBe(false)
+    expect(readFileSync(path, 'utf8')).toBe('')
+
     await output.selectOption('off')
     await expect.poll(hasOverlay).toBe(true)
   })

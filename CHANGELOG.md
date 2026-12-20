@@ -2,6 +2,15 @@
 
 This file records user-facing changes. Public previews use `beta-vX.Y.Z` tags. Stable releases use `X.Y.Z` or `vX.Y.Z` tags.
 
+## 4.7.2 - 2026-12-20
+
+- Choose local Hy-MT3 1.8B for desktop captions, text translation and connected browser requests. It shares the existing spoken Cantonese download. PLaMo 3 stays the offline default.
+- Give personal terms priority in Hy-MT3 prompts and filter repeated instructions from model output.
+- Match YouTube glossary entries across Latin case, character widths and half-width katakana. Channel entries take priority over global entries. Skip protected text such as URLs.
+- Show only the source in OBS or export a source SRT from a file transcript, including recognized lines that have no translation.
+- Prefer site-specific reader terms and merge duplicate OCR boxes without dropping text in different places.
+- Clear cached browser translations when the desktop engine changes.
+
 ## 4.7.1 - 2026-12-20
 
 - Point update checks and support links to 4yuying/VocaLume. Update Vite and semver and check Firefox and OBS files in the unsigned release manifest.

@@ -3,6 +3,7 @@ import type { GlossaryEntry, Language, SourceLanguage } from '../engines/types'
 import { DEFAULT_WS_PORT } from './constants'
 import type { SpeechToneMode } from '../pipeline/SpeechTone'
 import type { UiLanguageChoice } from './interface-language'
+import type { ObsCaptionMode } from '../preload/obs-captions'
 
 export interface QuotaRecord {
   monthKey: string
@@ -64,7 +65,7 @@ export interface CorrectionEntry {
 }
 
 export interface AppSettings {
-  obsCaptionMode: 'off' | 'translation' | 'bilingual'
+  obsCaptionMode: ObsCaptionMode
   obsCaptionTransport: 'file' | 'push'
   obsCaptionSource: string
   uiLanguageChoice?: UiLanguageChoice
@@ -113,10 +114,9 @@ export interface AppSettings {
   simulMtEnabled: boolean
   /** Wait-k value: start translating after k confirmed words (default 2) */
   simulMtWaitK: number
-  /** Local model for written Chinese-to-Japanese drafts when no caption session
-   * is running: 'offline-hymt2' (7B, more accurate) or 'offline-hymt15'. While
-   * captions are live the caption model is used instead, because swapping the
-   * shared worker's model costs more than the accuracy is worth. */
+  /** Legacy preference for quality drafts. An explicitly selected Hy-MT3
+   * model and an active caption session take precedence to avoid swapping
+   * the shared worker during live translation. */
   draftTranslationEngine: string
   /** Whisper model variant for local STT: kotoba-v2.0 (Japanese-optimized) or large-v3-turbo (multilingual) */
   whisperVariant: string

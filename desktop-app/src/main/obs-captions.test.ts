@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { expect, it, vi } from 'vitest'
 import { WebSocketServer } from 'ws'
+import { pushObsBrowserCaption } from './obs-browser-caption'
 import { clearObsCaption, configureObsCaptions, configureObsCaptionTransport, obsCaptionStatus, publishObsCaption, setObsCaptionRecordMode } from './obs-captions'
 
 const profile = vi.hoisted(() => ({ path: '', mode: 'bilingual', hideDesktopOverlay: true }))
@@ -29,6 +30,63 @@ vi.mock('./store', () => ({
 
 it('restores the selected OBS output mode on application startup', () => {
   expect(obsCaptionStatus()).toMatchObject({ mode: 'bilingual', hideDesktopOverlay: true })
+})
+
+it('restores the original-only choice and rejects unknown modes', async () => {
+  const previous = profile.mode
+  try {
+    profile.mode = 'source'
+    vi.resetModules()
+    const restored = await import('./obs-captions')
+    expect(restored.obsCaptionStatus().mode).toBe('source')
+    expect(() => restored.configureObsCaptions('other')).toThrow('Invalid OBS caption mode')
+    expect(profile.mode).toBe('source')
+    profile.mode = 'other'
+    vi.resetModules()
+    expect((await import('./obs-captions')).obsCaptionStatus().mode).toBe('off')
+  } finally {
+    profile.mode = previous
+  }
+})
+
+it('keeps only completed original lines in browser and file output, including revisions', async () => {
+  profile.path = await mkdtemp(join(tmpdir(), 'vocalume-obs-original-'))
+  const browser = vi.mocked(pushObsBrowserCaption)
+  try {
+    const { path } = await configureObsCaptions('bilingual')
+    publishObsCaption({ sourceText: '前回', translatedText: '上次' })
+    await vi.waitFor(async () => expect(await readFile(path, 'utf8')).toBe('前回\n上次'))
+    await configureObsCaptions('source')
+    expect(profile.mode).toBe('source')
+    expect(await readFile(path, 'utf8')).toBe('')
+    expect(browser).toHaveBeenLastCalledWith('')
+    browser.mockClear()
+    setObsCaptionRecordMode(true)
+    publishObsCaption({ sourceText: '未確定', translatedText: '草稿', isInterim: true })
+    publishObsCaption({ sourceText: ' \n\t', translatedText: '只有譯文' })
+    expect(browser).not.toHaveBeenCalled()
+    publishObsCaption({ timestamp: 1, sourceText: ' こんにちは \r\n \n みんな ', translatedText: '大家好' })
+    expect(browser).toHaveBeenLastCalledWith('こんにちは\nみんな')
+    publishObsCaption({ timestamp: 2, sourceText: '次の文', translatedText: '' })
+    publishObsCaption({ timestamp: 1, captionRevision: 1, sourceText: 'こんにちは、みんな', translatedText: '大家好！' })
+    expect(browser).toHaveBeenLastCalledWith('こんにちは、みんな\n次の文')
+    await vi.waitFor(async () => expect(await readFile(path, 'utf8')).toBe('こんにちは、みんな\n次の文'))
+    for (const sourceText of ['三', '四', '五']) publishObsCaption({ sourceText, translatedText: '譯文' })
+    expect(browser).toHaveBeenLastCalledWith('次の文\n三\n四\n五')
+    setObsCaptionRecordMode(false)
+    expect(browser).toHaveBeenLastCalledWith('五')
+    await vi.waitFor(async () => expect(await readFile(path, 'utf8')).toBe('五'))
+    await configureObsCaptions('translation')
+    expect(await readFile(path, 'utf8')).toBe('')
+    publishObsCaption({ sourceText: '次の文', translatedText: '' })
+    expect(browser).toHaveBeenLastCalledWith('')
+    publishObsCaption({ sourceText: 'ただいま', translatedText: '我回來了' })
+    expect(browser).toHaveBeenLastCalledWith('我回來了')
+  } finally {
+    setObsCaptionRecordMode(false)
+    await configureObsCaptions('off')
+    await rm(profile.path, { recursive: true, force: true })
+  }
 })
 
 it.skipIf(process.platform !== 'win32' && process.platform !== 'darwin')('pushes authenticated final captions to the chosen OBS source and keeps file mode selectable', async () => {
@@ -107,8 +165,13 @@ it.skipIf(process.platform !== 'win32' && process.platform !== 'darwin')('pushes
     await vi.waitFor(() => expect(captions.at(-1)).toBe('一\n第一筆\n二\n中間字幕\n三\n最新字幕\n四\n第四筆'))
     setObsCaptionRecordMode(false)
     await vi.waitFor(() => expect(captions.at(-1)).toBe('四\n第四筆'))
+    await configureObsCaptions('source')
+    expect(captions.at(-1)).toBe('')
+    publishObsCaption({ sourceText: ' ただいま ', translatedText: '我回來了' })
+    await vi.waitFor(() => expect(captions.at(-1)).toBe('ただいま'))
     await configureObsCaptionTransport('file', '')
     expect(captions.at(-1)).toBe('')
+    await configureObsCaptions('bilingual')
     publishObsCaption({ sourceText: 'さようなら', translatedText: '再會' })
     await vi.waitFor(async () => expect(await readFile(file.path, 'utf8')).toBe('さようなら\n再會'))
   } finally {

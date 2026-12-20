@@ -6,9 +6,17 @@
 
 ## Desktop App
 
-The [4.7.1 release](https://github.com/4yuying/VocaLume/releases/tag/4.7.1) provides a DMG or ZIP for Apple Silicon (arm64) and Intel Macs, an EXE for Windows x64 and an AppImage for Linux x64. Verify the file against `SHA256SUMS.txt`. These packages have no publisher signature. Mac builds are ad hoc signed and not notarized. Quit other VocaLume versions before opening the app. A normal launch reuses local settings, models and browser companion registration.
+The [4.7.1 release](https://github.com/4yuying/VocaLume/releases/tag/4.7.1) provides a DMG or ZIP for Apple Silicon (arm64) and Intel Macs, an EXE for Windows x64 and an AppImage for Linux x64. Version 4.7.2 supports the same platforms. Verify the file against `SHA256SUMS.txt`. These packages have no publisher signature. Mac builds are ad hoc signed and not notarized. Quit other VocaLume versions before opening the app. A normal launch reuses local settings, models and browser companion registration.
 
 Complete **Quick Start** and wait for the model download. Reserve several GB for models. Quality upgrades and cloud services are optional. In **Live translation**, choose the audio source and languages, then press **Start**. Stop capture before changing models. Allow microphone or system-audio permission only when using that source.
+
+### Optional local Hy-MT3 translation (4.7.2 or later)
+
+1. Stop capture. In **Models → Translation Engine**, select **Hy-MT3 1.8B (Offline)** and click **Save settings**. Turn off cloud realtime interpretation for local captions.
+2. Translate a full sentence in the desktop **Text translation** panel first. Allow about 1.35 GB for the initial download. The spoken Cantonese option uses the same model. Wait for the translation to finish before starting browser captions.
+3. On a connected Mac or Windows PC, select the desktop engine and automatic provider in the extension. Restart browser captions after changing models. Browser-only mode and explicitly selected online services can still send text over the network.
+
+To switch back, stop capture, select **PLaMo 3 Translate 0.8B (Offline)** and save. PLaMo 3 remains the offline default. Spoken Cantonese captions still use Hy-MT3.
 
 ## Browser extension
 

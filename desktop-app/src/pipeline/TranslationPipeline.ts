@@ -25,6 +25,7 @@ import { isSpeechToneMode, type SpeechToneMode } from './SpeechTone'
 import { GERProcessor } from './GERProcessor'
 import { MemoryMonitor } from './MemoryMonitor'
 import { AdaptiveRouter } from './AdaptiveRouter'
+import { isLocalCaptionTranslator } from '../engine-selection'
 import { plamoHistory } from '../main/plamo-3-prompt'
 import type { AdaptiveRoutingConfig } from './AdaptiveRouter'
 import { createLogger } from '../main/logger'
@@ -160,7 +161,7 @@ export class TranslationPipeline extends EventEmitter {
       getGlossary: () => this.glossary,
       getCachedTranslation: (text, from, to) => {
         // These local models intentionally ignore previous utterance context.
-        if (!['hunyuan-mt-15', 'hunyuan-mt-2'].includes(this.engineManager.translator?.id ?? '') || this.adaptiveRouter.getConfig().enabled) return undefined
+        if (!['hunyuan-mt-15', 'hunyuan-mt-2', 'hunyuan-mt-3'].includes(this.engineManager.translator?.id ?? '') || this.adaptiveRouter.getConfig().enabled) return undefined
         return this.translationCache.get(text, from, to)
       },
       canReuseInterimTranslation: () => !this.adaptiveRouter.getConfig().enabled,
@@ -234,7 +235,7 @@ export class TranslationPipeline extends EventEmitter {
   getTranslatorForBackgroundText(): TranslatorEngine | null {
     const translator = this.getTranslator()
     const completeSentencePair = ['ja', 'zh'].includes(this.sourceLanguage) && ['ja', 'zh'].includes(this.targetLanguage)
-    return this.running && translator && ['plamo-3'].includes(translator.id) && (!this.simulMtEnabled || completeSentencePair) ? translator : null
+    return this.running && translator && isLocalCaptionTranslator(translator.id) && (!this.simulMtEnabled || completeSentencePair) ? translator : null
   }
 
   get sessionStartTime(): number | null {
@@ -534,7 +535,7 @@ export class TranslationPipeline extends EventEmitter {
   }
 
   private rewritesCantonese(): boolean {
-    return this.sourceLanguage === 'yue' && this.engineManager.translator?.id === 'plamo-3'
+    return this.sourceLanguage === 'yue' && isLocalCaptionTranslator(this.engineManager.translator?.id)
   }
 
   private async translateFinal(

@@ -66,6 +66,7 @@ export function ObsCaptionSettings() {
           <option value="off">{t('Off')}</option>
           <option value="translation">{t('Translation only')}</option>
           <option value="bilingual">{t('Original and translation')}</option>
+          <option value="source">{t('Original only')}</option>
         </select>
       </label>
       {status && status.mode !== 'off' && (

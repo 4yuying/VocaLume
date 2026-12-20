@@ -6,14 +6,18 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { store } from './store'
 import { ObsCaptionPush } from './obs-caption-push'
 import { SerialTaskQueue } from './serial-task-queue'
+import type { ObsCaptionMode } from '../preload/obs-captions'
 
-type Mode = 'off' | 'translation' | 'bilingual'
+function isCaptionMode(value: unknown): value is ObsCaptionMode {
+  return value === 'off' || value === 'translation' || value === 'bilingual' || value === 'source'
+}
+
 type Transport = 'file' | 'push'
 type Caption = { sourceText: string; translatedText: string; timestamp?: number; captionRevision?: number; isInterim?: boolean }
 let recordMode = (process.platform === 'win32' || process.platform === 'darwin') && store.get('subtitleSettings')?.captionMode === 'record'
-let captions: Caption[] = []
+let captions: Array<{ text: string; timestamp?: number }> = []
 const savedMode = store.get('obsCaptionMode')
-let mode: Mode = savedMode === 'translation' || savedMode === 'bilingual' ? savedMode : 'off'
+let mode: ObsCaptionMode = isCaptionMode(savedMode) ? savedMode : 'off'
 const pushAvailable = process.platform === 'win32' || process.platform === 'darwin'
 let source = store.get('obsCaptionSource') || ''
 let transport: Transport = pushAvailable && source && store.get('obsCaptionTransport') === 'push' ? 'push' : 'file'
@@ -124,7 +128,7 @@ export async function shutdownObsCaptions(): Promise<void> {
 }
 
 export function configureObsCaptions(value: unknown) {
-  if (value !== 'off' && value !== 'translation' && value !== 'bilingual') {
+  if (!isCaptionMode(value)) {
     throw new Error('Invalid OBS caption mode')
   }
   return changes.run(async () => {
@@ -208,12 +212,21 @@ function wrapObsText(text: string): string {
   }).join('\n')
 }
 
+// Keep only the selected text in the four-caption history, shared by all OBS outputs.
+function captionText({ sourceText, translatedText }: Caption): string {
+  if (mode === 'source') {
+    return sourceText.split(/[\r\n\u2028\u2029]+/u).map(line => line.trim()).filter(Boolean).join('\n')
+  }
+  const translation = translatedText?.trim()
+  if (!translation) return ''
+  if (mode === 'bilingual') return [...new Set([sourceText.trim(), translation])].filter(Boolean).join('\n')
+  return translation
+}
+
 function writeCompletedCaptions(): void {
   if (mode === 'off' || changingTransport || !captions.length) return
   const selected = recordMode ? captions : captions.slice(-1)
-  const text = selected.map(({ sourceText, translatedText }) =>
-    mode === 'bilingual' ? [...new Set([sourceText.trim(), translatedText.trim()])].filter(Boolean).join('\n') : translatedText.trim()
-  ).join('\n')
+  const text = selected.map(caption => caption.text).join('\n')
   pushObsBrowserCaption(text)
   void write(text, process.env.VOCALUME_CAPTION_TIMING === '1' ? performance.now() : undefined)
 }
@@ -225,11 +238,14 @@ export function setObsCaptionRecordMode(value: boolean): void {
 }
 
 export function publishObsCaption(result: Caption): void {
-  if (mode === 'off' || changingTransport || result.isInterim || !result.translatedText?.trim()) return
+  if (mode === 'off' || changingTransport || result.isInterim) return
+  const text = captionText(result)
+  if (!text) return
+  const next = { text, timestamp: result.timestamp }
   if (result.captionRevision) {
-    captions = captions.map(caption => caption.timestamp === result.timestamp ? result : caption)
+    captions = captions.map(caption => caption.timestamp === result.timestamp ? next : caption)
   } else {
-    captions = [...captions.slice(-3), result]
+    captions = [...captions.slice(-3), next]
   }
   writeCompletedCaptions()
 }

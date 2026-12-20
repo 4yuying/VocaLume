@@ -10,7 +10,7 @@ export interface MediaFileCue {
 }
 
 export type MediaTranscriptRow = MediaFileCue & { editedText?: string }
-export type MediaSubtitleMode = 'translation' | 'bilingual'
+export type MediaSubtitleMode = 'translation' | 'bilingual' | 'source'
 export type MediaCueReviewReason = 'unrecognized' | 'translation-failed' | 'overlong'
 
 const FILE_TRANSCRIPT_PAGE_SIZE = 40
@@ -83,8 +83,8 @@ export function exportMediaSubtitles(rows: readonly MediaTranscriptRow[], mode: 
   const captions: string[] = []
   const orderedRows = rows.filter(row => hasSubtitleTimes(row)).sort((a, b) => a.startSeconds - b.startSeconds)
   for (const row of orderedRows) {
-    const lines = mode === 'bilingual' ? subtitleLines(row.sourceText) : []
-    lines.push(...subtitleLines(row.editedText ?? row.translatedText))
+    const lines = mode === 'translation' ? [] : subtitleLines(row.sourceText)
+    if (mode !== 'source') lines.push(...subtitleLines(row.editedText ?? row.translatedText))
     if (!lines.length) continue
     const start = formatCueTime(row.startSeconds).replace('.', ',')
     const end = formatCueTime(row.endSeconds).replace('.', ',')

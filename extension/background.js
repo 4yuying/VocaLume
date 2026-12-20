@@ -17,6 +17,7 @@ const desktop={request:async(...args)=>{
  try{return await desktopClient.request(...args);}
  finally{nativeRequests--;scheduleNativeIdle();}
 }};
+const DESKTOP_INIT_MS=15*60_000; // Match the desktop first-download deadline.
 const desktopSegments=new Map();
 let engineMode='browser';
 let captureRole=null, coordinatedCapture=false, sharedTimestamp=0;
@@ -144,8 +145,8 @@ async function freeTranslate(text,direction,signal,protectedText=protectNames(te
  if(publicTranslations.size>PUBLIC_TRANSLATION_CACHE_SIZE)publicTranslations.delete(publicTranslations.keys().next().value);
  return translated;
 }
-const textMemo=new TranslationMemo();
-const localTranslationMemo=new TranslationMemo();
+let textMemo=new TranslationMemo();
+let localTranslationMemo=new TranslationMemo();
 async function localTranslation(text,direction,timeout=60000,glossary=[],liveCaption=false,interactive=false,onPreview){
  const configured=await settings(),style=configured.writingStyle||'general';
  const quality=!liveCaption&&['zh-ja','ja-zh'].includes(direction)&&configured.writingQuality==='quality'?'quality':'fast';
@@ -459,8 +460,16 @@ async function networkTranslation(text,direction,signal,configured,terms,liveCap
   try{return await localTranslation(text,direction,15000,terms,liveCaption);}catch(_localError){throw networkError;}
  }
 }
-const translationCache=new Map();
+let translationCache=new Map();
+function resetDesktopTranslations(){
+ // Detach pending promises too. A late reply from the old worker must not
+ // repopulate the next engine's cache or replace its in-flight requests.
+ textMemo=new TranslationMemo();
+ localTranslationMemo=new TranslationMemo();
+ translationCache=new Map();
+}
 function desktopEvent(event){
+ if(event.event==='translator-changed'){resetDesktopTranslations();return;}
  if(event.event==='shared-caption'||event.event==='shared-ended'){sharedEvent(event);return;}
  if(event.event==='performance'){
   if(captureRole!=='desktop'&&captureRole!=='negotiating'||typeof event.result?.previewsPaused!=='boolean')return;
@@ -534,6 +543,7 @@ function desktopEvent(event){
  }
 }
 function desktopDisconnected(){
+ resetDesktopTranslations();
  if(captureRole==='shared'||(captureRole==='browser'&&coordinatedCapture)){
   if(captureRole==='shared')captureRole=null;
   coordinatedCapture=false;
@@ -636,9 +646,10 @@ async function translateItem(job){
    if(controller.signal.aborted||job.item.expired||gate.session!==job.session||gate.latest!==job.item||job.item.id<=publishedId)return;
    pushSubtitle({...job.item,translated:value+'…',pending:true,final:false});
   }:undefined;
-  const result=translationCache.get(key)||await translateCaption(job.item.original,controller.signal,undefined,configured,terms,true,job.reference,job.item.final,show);
+  const cache=translationCache;
+  const result=cache.get(key)||await translateCaption(job.item.original,controller.signal,undefined,configured,terms,true,job.reference,job.item.final,show);
   if(controller.signal.aborted)return;
-  translationCache.set(key,result);if(translationCache.size>200)translationCache.delete(translationCache.keys().next().value);
+  cache.set(key,result);if(cache.size>200)cache.delete(cache.keys().next().value);
   if(job.item.finalSourceAt){
    // Network requests can overlap, but a faster newer reply must not discard
    // an earlier final. No hold timer is added when the earlier cue is ready.
@@ -725,7 +736,7 @@ function scheduleNativeIdle(){
  if(!desktopClient?.port||running||captureRole||drainingSession||nativeRequests||nativeIdleTimer!==null||typeof setTimeout!=='function')return;
  nativeIdleTimer=setTimeout(()=>{
   nativeIdleTimer=null;
-  if(!running&&!captureRole&&!drainingSession&&!nativeRequests)desktopClient?.close();
+  if(!running&&!captureRole&&!drainingSession&&!nativeRequests){desktopClient?.close();resetDesktopTranslations();}
  },15000);
 }
 function scheduleOffscreenIdle(){
@@ -871,7 +882,7 @@ async function startCapture(tabId){
  let selected;
  if(engineMode==='desktop'){
   modelStatus='正在載入桌面模型，首次可能需要下載…';
-  selected=await negotiateCapture('init',{...fields,speechToneMode:['off','natural','ww','笑','草'].includes(prefs?.speechToneMode)?prefs.speechToneMode:'off'},600000);
+  selected=await negotiateCapture('init',{...fields,speechToneMode:['off','natural','ww','笑','草'].includes(prefs?.speechToneMode)?prefs.speechToneMode:'off'},DESKTOP_INIT_MS);
   desktopPerformance=selected?.performance??desktopPerformance;
  }else selected=await browserCaptureClaim(fields);
  if(selected?.role==='incompatible'){
@@ -965,7 +976,7 @@ chrome.runtime.onMessage.addListener((m,s,send)=>{
     }
    }
   }
-  desktop.request(m.op,m.op==='decode'?{audio:m.audio,segment,final:!!m.final,...(Number.isFinite(m.speechSeconds)&&m.speechSeconds>=0&&{speechSeconds:m.speechSeconds}),...(Number.isSafeInteger(m.speechEndSample)&&m.speechEndSample>0&&{speechEndSample:m.speechEndSample}),...(Number.isSafeInteger(m.captureStartSample)&&Number.isSafeInteger(m.captureEndSample)&&{captureStartSample:m.captureStartSample,captureEndSample:m.captureEndSample,continuationExpected:m.continuationExpected===true,...(m.guided===true&&{guided:true})})}:{},m.op==='init'?600000:60000).then(text=>{
+  desktop.request(m.op,m.op==='decode'?{audio:m.audio,segment,final:!!m.final,...(Number.isFinite(m.speechSeconds)&&m.speechSeconds>=0&&{speechSeconds:m.speechSeconds}),...(Number.isSafeInteger(m.speechEndSample)&&m.speechEndSample>0&&{speechEndSample:m.speechEndSample}),...(Number.isSafeInteger(m.captureStartSample)&&Number.isSafeInteger(m.captureEndSample)&&{captureStartSample:m.captureStartSample,captureEndSample:m.captureEndSample,continuationExpected:m.continuationExpected===true,...(m.guided===true&&{guided:true})})}:{},m.op==='init'?DESKTOP_INIT_MS:60000).then(text=>{
    if(m.op==='decode'&&m.final&&!text?.pending)desktopEvent({event:'caption',segment,result:{...text,final:true}});
    send({ok:true,text});
   },e=>{if(m.op==='decode')desktopEvent({event:'caption',segment,result:{final:true,error:e.message}});send({ok:false,error:e.message});});return true;

@@ -1,3 +1,5 @@
+import { isLocalCaptionTranslator } from '../../engine-selection'
+import { matchingYoutubeGlossary } from '../../../../extension/youtube-glossary.mjs'
 import { gameCaptionTerms, gameModelInput, localizeSquad, recoverScoreTerm } from '../japanese-game-context'
 import { plamoTraditionalCaptionTerms } from '../../main/plamo-3-prompt'
 import { join } from 'path'
@@ -141,10 +143,15 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
 
   async translate(text: string, from: Language, to: Language, context?: TranslateContext): Promise<string> {
     if (!text.trim()) return ''
-    const rewriteCantonese = this.id === 'plamo-3' && from === 'zh' && to === 'zh' && context?.cantoneseToWrittenChinese
+    const rewriteCantonese = isLocalCaptionTranslator(this.id) && from === 'zh' && to === 'zh' && context?.cantoneseToWrittenChinese
     if (from === to && !rewriteCantonese) return text
     context?.signal?.throwIfAborted()
     this.interruption.signal.throwIfAborted()
+    if (this.id === 'hunyuan-mt-3' && context?.glossary?.length) {
+      // Bind user terms to the spelling in this cue. In particular, an ASCII
+      // abbreviation inside another word must not become a model instruction.
+      context = { ...context, glossary: matchingYoutubeGlossary(text, context.glossary) }
+    }
     // こん + a name the viewer keeps (こんすい with 星街すいせい in the glossary) is a
     // time-neutral hello. A personal term for the greeting itself wins.
     const glossaryNames = (context?.glossary ?? []).map(entry => entry.source).filter(Boolean)
@@ -310,9 +317,9 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     context?: TranslateContext
   ): Promise<string> {
     if (!text.trim()) return previousOutput || ''
-    // PFML3 always translates the complete input. Reuse the validated path
+    // These models always translate the complete input. Reuse the validated path
     // across interim, incremental and final requests, including cancellation.
-    if (this.id === 'plamo-3') return this.translate(text, from, to, context)
+    if (isLocalCaptionTranslator(this.id)) return this.translate(text, from, to, context)
     if (from === to) return text
     if (isNonLinguisticText(text) || protectNames(text, context?.glossary).entries.length || alreadyTargetLanguage(text, from, to)) return this.translate(text, from, to, context)
     if (!this.initialized) {
@@ -348,9 +355,9 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     context?: TranslateContext
   ): Promise<string> {
     if (!text.trim()) return previousOutput || ''
-    // PFML3 always translates the complete input. Reuse the validated path
+    // These models always translate the complete input. Reuse the validated path
     // across interim, incremental and final requests, including cancellation.
-    if (this.id === 'plamo-3') return this.translate(text, from, to, context)
+    if (isLocalCaptionTranslator(this.id)) return this.translate(text, from, to, context)
     if (from === to) return text
     if (isNonLinguisticText(text) || protectNames(text, context?.glossary).entries.length || alreadyTargetLanguage(text, from, to)) return this.translate(text, from, to, context)
     if (!this.initialized) {
@@ -389,9 +396,9 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     context?: TranslateContext
   ): Promise<string> {
     if (!text.trim()) return previousOutput || ''
-    // PFML3 always translates the complete input. Reuse the validated path
+    // These models always translate the complete input. Reuse the validated path
     // across interim, incremental and final requests, including cancellation.
-    if (this.id === 'plamo-3') return this.translate(text, from, to, context)
+    if (isLocalCaptionTranslator(this.id)) return this.translate(text, from, to, context)
     if (from === to) return text
     if (isNonLinguisticText(text) || protectNames(text, context?.glossary).entries.length || alreadyTargetLanguage(text, from, to)) return this.translate(text, from, to, context)
     if (!this.initialized) {
@@ -411,7 +418,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
 
   /** Reset the persistent SimulMT session (e.g. on speech segment boundary) */
   resetSimulMtSession(): void {
-    if (this.initialized && this.id !== 'plamo-3') {
+    if (this.initialized && !isLocalCaptionTranslator(this.id)) {
       this.pool.sendFireAndForget({ type: 'simulmt-reset' }, this.modelPath)
     }
   }

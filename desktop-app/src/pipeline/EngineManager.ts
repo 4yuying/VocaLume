@@ -1,3 +1,4 @@
+import { isLocalCaptionTranslator } from '../engine-selection'
 import type {
   EngineConfig,
   STTEngine,
@@ -142,12 +143,15 @@ export class EngineManager {
         emitter.emit('engine-loading', 'Initializing translator...')
         this.translator = await Promise.resolve(translatorFactory())
         const translator = this.translator
-        const overlapping = config.overlapLocalStream && translator.id === 'plamo-3' && translator.isOffline &&
+        const overlapping = config.overlapLocalStream && isLocalCaptionTranslator(translator.id) && translator.isOffline &&
           translator.startDuringCapture?.(error => {
             if (this.translator === translator) emitter.emit('error', error)
           })
         if (!overlapping) {
-          await this.withTimeout(translator.initialize(), ENGINE_INIT_TIMEOUT_MS, 'Translator initialization')
+          // Allow time for the 1.35 GB first download before the UI deadline.
+          const timeout = translator.id === 'hunyuan-mt-3' || translator.id === 'hunyuan-mt-3-cantonese'
+            ? 14 * 60_000 : ENGINE_INIT_TIMEOUT_MS
+          await this.withTimeout(translator.initialize(), timeout, 'Translator initialization')
         }
 
         // Wire up draft callback for hybrid translator (#235)

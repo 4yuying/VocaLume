@@ -35,6 +35,7 @@ import { GooglePublicTranslator } from '../engines/translator/GooglePublicTransl
 import { SLMTranslator } from '../engines/translator/SLMTranslator'
 import { HunyuanMTTranslator } from '../engines/translator/HunyuanMTTranslator'
 import { CantoneseCaptionTranslator } from '../engines/translator/CantoneseCaptionTranslator'
+import { HunyuanMT3Translator } from '../engines/translator/HunyuanMT3Translator'
 import { HunyuanMT2Translator } from '../engines/translator/HunyuanMT2Translator'
 import { LFM2Translator } from '../engines/translator/LFM2Translator'
 import { PLaMoTranslator } from '../engines/translator/PLaMoTranslator'
@@ -221,6 +222,10 @@ async function initPipeline(): Promise<void> {
     kvCacheQuant: store.get('slmKvCacheQuant')
   }))
   ctx.pipeline.registerTranslator('plamo-3', () => new PLaMo3Translator({
+    onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg),
+    kvCacheQuant: store.get('slmKvCacheQuant')
+  }))
+  ctx.pipeline.registerTranslator('hunyuan-mt-3', () => new HunyuanMT3Translator({
     onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg),
     kvCacheQuant: store.get('slmKvCacheQuant')
   }))

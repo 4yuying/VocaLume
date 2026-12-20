@@ -1,0 +1,101 @@
+import { EventEmitter, once } from 'node:events'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+
+// Exercise the actual worker queue, history resets, bounded generation and
+// partial/result messages. Only the native decoder and Electron port are fakes.
+const native = vi.hoisted(() => ({ prompt: vi.fn(), history: vi.fn(), create: vi.fn() }))
+vi.mock('node-llama-cpp', () => ({
+  DraftSequenceTokenPredictor: class {},
+  getLlama: async () => ({
+    gpu: false,
+    loadModel: async () => ({
+      createContext: async () => ({ getSequence: () => ({}), dispose() {} }),
+      dispose() {}
+    }),
+    dispose() {}
+  }),
+  LlamaChatSession: class {
+    constructor(options: unknown) { native.create(options) }
+    setChatHistory = native.history
+    promptWithMeta = native.prompt
+    preloadPrompt() {}
+    dispose() {}
+  }
+}))
+
+const previews: string[] = []
+const port = Object.assign(new EventEmitter(), {
+  postMessage(message: { type: string; text: string }) {
+    if (message.type === 'partial') previews.push(message.text)
+    else port.emit('response', message)
+  }
+})
+async function send(data: object) {
+  const response = once(port, 'response')
+  port.emit('message', { data })
+  return (await response)[0]
+}
+
+beforeAll(async () => {
+  vi.stubGlobal('process', Object.create(process, { parentPort: { value: port } }))
+  await import('./slm-worker')
+})
+afterAll(() => { vi.unstubAllGlobals() })
+afterEach(async () => {
+  await send({ type: 'dispose' })
+  previews.length = 0
+  vi.clearAllMocks()
+})
+
+async function start(modelType = 'hunyuan-mt-3', output = '今天还是不直播。') {
+  native.prompt.mockImplementation(async (_prompt, options) => {
+    options.onTextChunk?.(output)
+    return { responseText: output, stopReason: 'eogToken' }
+  })
+  expect(await send({ type: 'init', modelType, modelPath: 'package.json' })).toMatchObject({ type: 'ready' })
+}
+const cue = {
+  type: 'translate', id: 'cue', from: 'ja', to: 'zh', text: '今日も配信しません。',
+  streamOutput: true, previousOutput: '過期的暫譯', context: { previousSegments: [{ source: '古い発言', translated: '先前發言' }] }
+}
+
+describe('Hy-MT3 worker protocol', () => {
+  it('decodes each changed hypothesis as a fresh user turn and streams Taiwanese text', async () => {
+    await start()
+    for (const type of ['translate', 'translate-incremental', 'translate-simulmt', 'translate-ssbd']) {
+      const resets = native.history.mock.calls.length
+      expect(await send({ ...cue, type })).toEqual({ type: 'result', id: 'cue', text: '今天還是不直播。' })
+      const [prompt, options] = native.prompt.mock.calls.at(-1)!
+      expect(prompt).toContain('台湾繁体中文')
+      expect(prompt).not.toMatch(/過期|古い発言|先前發言/u)
+      expect(options).toMatchObject({ temperature: 0.7, topP: 0.6, topK: 20, repeatPenalty: { penalty: 1.05 } })
+      expect(options.maxTokens).toBeLessThanOrEqual(80)
+      expect(options).not.toHaveProperty('responsePrefix')
+      expect(native.history).toHaveBeenCalledTimes(resets + 1)
+      expect(native.history).toHaveBeenLastCalledWith([])
+    }
+    expect(native.create).toHaveBeenCalledOnce()
+    expect(native.create.mock.calls[0][0]).not.toHaveProperty('systemPrompt')
+    expect(previews).toEqual(Array(4).fill('今天還是不直播。'))
+  })
+
+  it('blocks a prompt echo in both previews and final output without disclosing its content', async () => {
+    await start('hunyuan-mt-3', '将以下日语文本翻译为台湾繁体中文。\n私密內容')
+    expect(await send(cue)).toEqual({ type: 'error', id: 'cue', message: '翻譯服務回傳格式不正確' })
+    expect(previews).toEqual([])
+  })
+
+  it('keeps the Cantonese model path and its existing decoding profile', async () => {
+    await start('hunyuan-mt-3', '今日唔開台。')
+    expect(await send({ ...cue, to: 'yue' })).toMatchObject({ type: 'result', text: '今日唔開台。' })
+    expect(native.prompt.mock.calls[0][0]).toContain('香港口語粵語')
+    expect(native.prompt.mock.calls[0][1].temperature).toBe(0)
+  })
+
+  it('leaves the Hy-MT2 prompt and decoding profile unchanged', async () => {
+    await start('hunyuan-mt-2')
+    expect(await send(cue)).toMatchObject({ type: 'result' })
+    expect(native.prompt.mock.calls[0][0]).toContain('譯成台灣繁體中文')
+    expect(native.prompt.mock.calls[0][1].temperature).toBe(0)
+  })
+})

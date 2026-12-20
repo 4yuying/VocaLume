@@ -580,3 +580,38 @@ it('uses the draft model only while no caption session is running', async () => 
     rmSync(directory, { recursive: true, force: true })
   }
 })
+
+const hyText = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => '今天不開台。'))
+vi.mock('../engines/translator/HunyuanMT3Translator', () => ({
+  HunyuanMT3Translator: class {
+    async initialize() {}
+    async dispose() {}
+    translate = hyText
+  }
+}))
+it('uses the saved Hy-MT3 engine for browser reads and borrows active Hy-MT3 for captions', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'vl-hy-browser-'))
+  const live = { id: 'hunyuan-mt-3', translate: vi.fn(async () => '明天不開台。') }
+  const pipeline = Object.assign(new EventEmitter(), { running: false, active: false,
+    getTranslatorForBackgroundText: () => pipeline.active ? live : null })
+  const server = await startExtensionCompanion({ pipeline } as unknown as AppContext, directory)
+  const socket = connect(companionEndpoint(directory))
+  socket.setEncoding('utf8')
+  vi.mocked(store.get).mockImplementation(((key: string) => key === 'translationEngine' ? 'offline-hymt3' : undefined) as typeof store.get)
+  const request = (id: number, text: string) => new Promise(resolve => {
+    socket.once('data', chunk => resolve(JSON.parse(String(chunk).split('\n')[0])))
+    socket.write(JSON.stringify({ id, op: 'translate', direction: 'ja-zh', text }) + '\n')
+  })
+  try {
+    expect(await request(1, '今日は配信しません。')).toMatchObject({ ok: true, result: { text: '今天不開台。' } })
+    pipeline.running = pipeline.active = true
+    expect(await request(2, '明日は配信しません。')).toMatchObject({ ok: true, result: { text: '明天不開台。' } })
+    expect(hyText).toHaveBeenCalledOnce()
+    expect(live.translate).toHaveBeenCalledOnce()
+  } finally {
+    vi.mocked(store.get).mockReset()
+    socket.destroy()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    rmSync(directory, { recursive: true, force: true })
+  }
+})

@@ -62,7 +62,22 @@ describe('file transcript rows', () => {
 })
 
 describe('file subtitle export', () => {
-  it('keeps media timing, orders cues, and exports normalized manual edits in both modes', () => {
+  it('exports only timed source lines, including failed translations, without changing edited cues', () => {
+    const translated = { ...initial, cueId: 3, startSeconds: 3601.001, endSeconds: 3603.05,
+      sourceText: ' 後半です。\r\n\r\n 続きます。 ', status: 'translated' as const, translatedText: '機器翻譯', editedText: '手動修正' }
+    const missingSource = { ...initial, cueId: 1, startSeconds: 0, endSeconds: 1,
+      sourceText: ' \n ', status: 'unrecognized' as const, editedText: '手動補上' }
+    const rows = [translated, missingSource, initial]
+    expect(exportMediaSubtitles(rows, 'source')).toBe([
+      '1\n00:00:18,123 --> 00:00:24,125\n原文です',
+      '2\n01:00:01,001 --> 01:00:03,050\n後半です。\n続きます。\n'
+    ].join('\n\n'))
+    expect(exportMediaSubtitles([missingSource], 'source')).toBe('')
+    expect(rows[0]).toBe(translated)
+    expect(translated.editedText).toBe('手動修正')
+  })
+
+  it('keeps media timing, orders cues, and exports normalized manual edits in translation and bilingual modes', () => {
     const translated = { ...initial, status: 'translated' as const, translatedText: '機器翻譯' }
     const rows = [
       { ...translated, cueId: 4, startSeconds: 3601.001, endSeconds: 3603.05, sourceText: '後半' },
@@ -94,6 +109,7 @@ describe('file subtitle export', () => {
       { ...initial, editedText: '人工修復' }
     ]
     expect(exportMediaSubtitles(rows, 'translation')).toBe('1\n00:00:18,123 --> 00:00:24,125\n人工修復\n')
+    expect(exportMediaSubtitles(rows, 'source')).toBe('1\n00:00:18,123 --> 00:00:24,125\n原文です\n')
   })
 })
 

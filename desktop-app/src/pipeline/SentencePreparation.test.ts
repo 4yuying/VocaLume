@@ -151,8 +151,8 @@ it('hanging clauses and thermal pressure never start optional preparation',async
  } finally {f.processor.reset()}
 })
 
-it('prepares unpunctuated Japanese for PLaMo desktop and confirms the final text independently', async () => {
- const f = fixture('ja', true, 'plamo-3')
+it.each(['plamo-3', 'hunyuan-mt-3'])('prepares unpunctuated Japanese on %s and confirms the final text independently', async engine => {
+ const f = fixture('ja', true, engine)
  const checkpoint = { ...evidence, checkpointOnly:true as const, captureStartSample:0 }
  try {
   f.setSource('今日は遊びません')

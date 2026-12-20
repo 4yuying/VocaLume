@@ -1,7 +1,7 @@
 import { liveDialoguePage } from '../../engines/live-dialogue'
 import { channelTerms } from '../../engines/japanese-game-context'
 import { availableParallelism, totalmem } from 'node:os'
-import { resolveMacSpeechEngine, resolveSpeechEngine, resolveWindowsJapaneseFallback } from '../../engine-selection'
+import { isLocalCaptionTranslator, resolveMacSpeechEngine, resolveSpeechEngine, resolveWindowsJapaneseFallback } from '../../engine-selection'
 import { isHaasAvailable } from '../../engines/stt/HaasJaEngine'
 import { isSenseVoiceModelInstalled } from '../../engines/stt/SenseVoiceSherpaEngine'
 import type { SttEngineType } from '../../engine-selection'
@@ -304,7 +304,7 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
       const { mergeGlossaries } = await import('../../engines/translator/glossary-manager')
       const glossary = mergeGlossaries(personal, org)
       if (owner === 'app' && !config.mediaFileSession && store.get('audioSource') === 'stream' &&
-          config.translatorEngineId === 'plamo-3' && config.sttEngineId === 'haas-ja-fast' &&
+          isLocalCaptionTranslator(config.translatorEngineId) && config.sttEngineId === 'haas-ja-fast' &&
           store.get('sourceLanguage') === 'ja' && store.get('targetLanguage') === 'zh' &&
           !store.get('adaptiveRoutingEnabled')) {
         glossary.push(...channelTerms(store.get('liveStreamUrl') || '', glossary))
@@ -339,7 +339,7 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
 
       try {
         const overlapLocalStream = !config.mediaFileSession && store.get('audioSource') === 'stream' &&
-          config.translatorEngineId === 'plamo-3' && !cantoneseTarget && !store.get('adaptiveRoutingEnabled')
+          isLocalCaptionTranslator(config.translatorEngineId) && !cantoneseTarget && !store.get('adaptiveRoutingEnabled')
         const separateLiveVoices = overlapLocalStream && liveDialoguePage(store.get('liveStreamUrl') || '')
         await ctx.pipeline.switchEngine({ ...config, overlapLocalStream, separateLiveVoices })
       } catch (err) {
@@ -352,7 +352,7 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
 
         // #575: Auto-fallback to cloud engine if local engine fails on fresh install
         const isLocalEngine = config.translatorEngineId && !['google-translate', 'google-public-translate', 'deepl-translate', 'gemini-translate', 'microsoft-translate', 'rotation-controller'].includes(config.translatorEngineId)
-        if (!cantoneseTarget && isLocalEngine && config.apiKey && config.translatorEngineId !== 'plamo-3') {
+        if (!cantoneseTarget && isLocalEngine && config.apiKey && !isLocalCaptionTranslator(config.translatorEngineId)) {
           log.warn(`Local engine ${config.translatorEngineId} failed, falling back to Google Translate`)
           ctx.mainWindow?.webContents.send('status-update', `Local engine failed — falling back to cloud translation`)
 
@@ -398,7 +398,7 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
       return {
         success: true,
         guidedCaptions: ctx.pipeline.guidesCaptions,
-        prepareTranslation: config.mode !== 'e2e' && config.translatorEngineId === 'plamo-3' &&
+        prepareTranslation: config.mode !== 'e2e' && isLocalCaptionTranslator(config.translatorEngineId) &&
           store.get('sourceLanguage') === 'ja' && store.get('targetLanguage') === 'zh'
       }
     } catch (err) {

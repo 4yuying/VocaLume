@@ -140,6 +140,15 @@ export function TranslatorSettings({
           </div>
         </label>
         <label style={radioLabelStyle}>
+          <input type="radio" name="engine" checked={engineMode === 'offline-hymt3'}
+            onChange={() => onEngineModeChange('offline-hymt3')} disabled={disabled} />
+          <div>
+            <div style={{ fontWeight: 500 }}>{t(getEngineDisplayName('offline-hymt3'))}</div>
+            <div>{t("Downloads on first use (~1.35 GB)")}</div>
+            {engineMode === 'offline-hymt3' && <div>{t("Save settings to use Hy-MT3 for text translation.")}</div>}
+          </div>
+        </label>
+        <label style={radioLabelStyle}>
           <input type="radio" name="engine" checked={engineMode === 'offline-hymt2'}
             onChange={() => onEngineModeChange('offline-hymt2')} disabled={disabled} />
           <div>

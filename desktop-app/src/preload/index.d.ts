@@ -1,6 +1,7 @@
 import type { SpeechEvidence, TranslationResult, TTSPlaybackData, TtsVoiceOption } from '../engines/types'
 import type { MediaFileCue } from '../media-transcript'
 import type { UiLanguageChoice, UiLanguageState } from './ui-language'
+import type { ObsCaptionMode } from './obs-captions'
 
 export interface VoiceReplyResult {
   original: string
@@ -259,12 +260,12 @@ export interface ElectronAPI {
   updateInstall: () => Promise<{ success?: boolean; deferred?: boolean }>
   updateSetChannel: (channel: 'stable' | 'beta') => Promise<{ success?: boolean; error?: string }>
   updateGetStatus: () => Promise<{ state: string; version?: string; progress?: number; error?: string; currentVersion?: string; channel?: 'stable' | 'beta'; installMode?: 'automatic' | 'browser'; releaseUrl?: string; managedDisabled?: boolean }>
-  obsCaptionStatus: () => Promise<{ mode: 'off' | 'translation' | 'bilingual'; transport: 'file' | 'push';
+  obsCaptionStatus: () => Promise<{ mode: ObsCaptionMode; transport: 'file' | 'push';
     source: string; pushAvailable: boolean; path: string; error: string; browserUrl: string; hideDesktopOverlay: boolean }>
   mobileCompanionStatus: () => Promise<{ url: string; pairingCode: string; wifi: boolean; wifiUrls: string[] } | null>
   setMobileCompanion: (enabled: boolean, wifi: boolean) => ReturnType<ElectronAPI['mobileCompanionStatus']>
   openMobileCompanion: () => Promise<void>
-  configureObsCaptions: (mode: 'off' | 'translation' | 'bilingual') => ReturnType<ElectronAPI['obsCaptionStatus']>
+  configureObsCaptions: (mode: ObsCaptionMode) => ReturnType<ElectronAPI['obsCaptionStatus']>
   configureObsCaptionTransport: (transport: 'file' | 'push', source: string) => ReturnType<ElectronAPI['obsCaptionStatus']>
   setObsOnly: (enabled: boolean) => ReturnType<ElectronAPI['obsCaptionStatus']>
   exportDiagnostics: () => Promise<{ success?: boolean; canceled?: boolean; path?: string; error?: string }>

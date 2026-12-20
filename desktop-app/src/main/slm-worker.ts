@@ -1,4 +1,5 @@
 import { japaneseChineseInstruction, type WritingStyle } from './japanese-chinese-prompt'
+import { buildHyMt3Prompt, hyMt3PromptEcho, HY_MT3_CAPTION_PARAMS } from './hy-mt3-prompt'
 import { multilingualTranslationInstruction } from './multilingual-prompt'
 import { boundedTranslation, TranslationCancelledError } from './bounded-translation'
 import { PlamoMetal, StandardContextRequired, GenerationLimitReached } from './plamo-metal'
@@ -143,6 +144,11 @@ let draftContext: LlamaContext | null = null
 let speculativeEnabled = false
 let requestQueue: Promise<void> = Promise.resolve()
 let activeModelType: ModelType = 'translategemma'
+
+// The Cantonese caption engine shares the same GGUF and keeps its own prompt.
+function isGeneralHyMt3(target?: string): boolean {
+  return activeModelType === 'hunyuan-mt-3' && target !== undefined && target !== 'yue'
+}
 
 /**
  * Persistent prefix-cached session for standard translate/translate-incremental.
@@ -346,6 +352,7 @@ function buildTranslationPrompt(
   to: string,
   translateContext?: TranslateContextPayload
 ): string {
+  if (isGeneralHyMt3(to)) return buildHyMt3Prompt(text, from, to, translateContext)
   const fromLang = LANG_NAMES_EN[from] ?? from
   const toLang = LANG_NAMES_EN[to] ?? to
   const contextSection = buildContextPrompt(text, translationContextForModel(translateContext, activeModelType))
@@ -368,7 +375,7 @@ function buildTranslationPrompt(
     return `${contextSection}請將以下文字翻譯成香港口語粵語，使用繁體字。保留原意、否定、人名及數字，只輸出譯文。\n\n${text}`
   }
 
-  if (activeModelType === 'hunyuan-mt-15' || activeModelType === 'hunyuan-mt-2' || activeModelType === 'hunyuan-mt-3') {
+  if (activeModelType === 'hunyuan-mt-15' || activeModelType === 'hunyuan-mt-2') {
     const multilingual = multilingualTranslationInstruction(from, to, text)
     if (multilingual !== undefined) return contextSection + multilingual + text
     const isChinese = from === 'zh' || from === 'zh-Hant' || to === 'zh' || to === 'zh-Hant'
@@ -403,6 +410,7 @@ function buildTranslationPrompt(
 }
 
 function finishTranslationResult(source: string, from: string, to: string, response: string): string {
+  if (isGeneralHyMt3(to) && hyMt3PromptEcho(response)) throw new Error('翻譯服務回傳格式不正確')
   if (to === 'yue') return normalizeHongKongChinese(response).trim()
   if (to === 'zh') {
     const output = normalizeTaiwanChinese(response)
@@ -423,7 +431,8 @@ function getLFM2SystemPrompt(to: string): string {
 }
 
 /** Get inference parameters based on model type */
-function getInferenceParams(): { temperature: number; maxTokens: number; topK?: number; topP?: number; minP?: number; repeatPenalty?: { penalty: number } } {
+function getInferenceParams(target?: string): { temperature: number; maxTokens: number; topK?: number; topP?: number; minP?: number; repeatPenalty?: { penalty: number } } {
+  if (isGeneralHyMt3(target)) return HY_MT3_CAPTION_PARAMS
   if (activeModelType === 'plamo') {
     // PLaMo-2-Translate recommends greedy decoding (temperature=0) for translation
     return { temperature: 0, maxTokens: 1024 }
@@ -532,6 +541,7 @@ function createPartialEmitter(target?: string, sourceSize = 0): ((chunk: string)
     partial += chunk
     if (!request.controller.signal.aborted && partial.trim().length >= 4 && performance.now() - lastPartialAt >= (activeModelType === 'plamo-3' && target === 'zh' && sourceSize >= 15 ? 42 : 65)) {
       const value = partial.trim()
+      if (isGeneralHyMt3(target) && hyMt3PromptEcho(value, true)) return
       if (/\uFFFD|<\|plamo:|[\x5B［]\s*V*NA(?:M(?:E\d*)?)?$/iu.test(value)) return
       if (target === 'zh' && !/\p{Script=Han}/u.test(value)) return
       lastPartialAt = performance.now()
@@ -593,7 +603,8 @@ async function runInference(
   prompt: string,
   previousOutput?: string,
   systemPrompt?: string,
-  sourceLength?: number
+  sourceLength?: number,
+  target?: string
 ): Promise<{ response: string; inferenceMs: number; contextMs: number }> {
   const t0 = performance.now()
 
@@ -612,10 +623,10 @@ async function runInference(
 
     const contextMs = performance.now() - t0
 
-    const inferenceParams = getInferenceParams()
+    const inferenceParams = getInferenceParams(target)
     const t1 = performance.now()
     const response = await boundedTranslation(session, prompt, {
-      onTextChunk: createPartialEmitter(),
+      onTextChunk: createPartialEmitter(isGeneralHyMt3(target) ? target : undefined),
       ...inferenceParams,
       ...(previousOutput?.trim() && { responsePrefix: previousOutput })
     }, sourceLength, process.platform === 'win32' ? 45_000 : 15_000, activeRequest?.controller.signal)
@@ -677,7 +688,7 @@ async function handleTranslate(
     const promptMs = performance.now() - t0
 
     const systemPrompt = activeModelType === 'lfm2' ? getLFM2SystemPrompt(to) : undefined
-    const inference = await runInference(prompt, undefined, systemPrompt, text.length)
+    const inference = await runInference(prompt, undefined, systemPrompt, text.length, to)
     const { inferenceMs, contextMs } = inference
     const response = finishTranslationResult(text, from, to, inference.response)
     const totalMs = performance.now() - t0
@@ -1260,6 +1271,13 @@ process.parentPort!.on('message', (e: { data: WorkerInboundMessage }) => {
   const handleMessage = async (): Promise<void> => {
     activeRequest = 'id' in msg ? {id:msg.id,controller:new AbortController(),streamOutput:'streamOutput' in msg && Boolean(msg.streamOutput)} : null
     try {
+      if ((msg.type === 'translate-incremental' || msg.type === 'translate-ssbd' || msg.type === 'translate-simulmt') &&
+          isGeneralHyMt3(msg.to)) {
+        // A changed recognition hypothesis invalidates the previous translation.
+        // Decode the current cue as a single user turn, including interim cues.
+        await handleTranslate(msg.id, msg.text, msg.from, msg.to, msg.context)
+        return
+      }
       if (activeModelType === 'plamo-3') {
         if (msg.type === 'translate' || msg.type === 'translate-incremental' || msg.type === 'translate-ssbd' || msg.type === 'translate-simulmt') {
           // The translation-only template never forces a stale interim output as a prefix.

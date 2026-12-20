@@ -25,7 +25,17 @@
   const scripts = {ja:kana, zh:han, yue:han, ko:/\p{Script=Hangul}/u, ru:/\p{Script=Cyrillic}/u, ar:/\p{Script=Arabic}/u, th:/\p{Script=Thai}/u};
   const latinLanguages = new Set(['en','es','fr','de','pt','it','vi','id','nl','pl']);
   const latin = /\p{Script=Latin}/u;
-  const latinWord = /[\p{Script=Latin}\p{M}\p{N}_]/u;
+  const latinWord = /[\p{Script=Latin}\p{M}\p{N}_＿]/u;
+  const katakanaWord = /[\p{Script=Katakana}ーｰﾞﾟ\u3099\u309a]/u;
+  // Glossary selection and marker insertion must agree for every occurrence:
+  // an independent AI elsewhere in a sentence cannot authorize the AI in TRAIN.
+  function termBoundary(text, start, end) {
+    const before = text[start-1] || '', after = text[end] || '';
+    return !(latinWord.test(text[start]) && (latinWord.test(before) || /[@＠]/u.test(before))) &&
+      !(latinWord.test(text[end-1]) && latinWord.test(after)) &&
+      !(katakanaWord.test(text[start]) && katakanaWord.test(before)) &&
+      !(katakanaWord.test(text[end-1]) && katakanaWord.test(after));
+  }
   const knownNamePattern = new RegExp(names.sort((a,b) => b.length-a.length).map(escape).join('|'), 'giu');
   const ordinaryHonorifics = new Set([
     '皆', 'みな', 'みんな', 'みなさま', 'おかあ', 'おとう', 'おねえ', 'おにい', 'おきゃく', 'しょけん', 'たく', '沢山', 'たくさん', 'お母', 'お父', 'お姉', 'お兄', 'おじい', 'おばあ',
@@ -135,6 +145,7 @@
     const overridden = glossary.filter(entry => entry.source?.trim() && entry.target && entry.source !== entry.target);
     // A user term wins even if it is a longer compound containing a default name.
     const overrides = overridden.flatMap(entry => [...text.matchAll(new RegExp(escape(entry.source), 'gu'))]
+      .filter(match => termBoundary(text, match.index, match.index + entry.source.length))
       .map(match => ({start: match.index, end: match.index + entry.source.length, source: entry.source, target: entry.target})));
     const pattern = preserved.length ?
       new RegExp([...names,...preserved.map(entry => entry.source)].sort((a,b) => b.length-a.length).map(escape).join('|'), 'giu') : knownNamePattern;
@@ -151,6 +162,7 @@
     }
     for (const match of text.matchAll(pattern)) {
       const start = match.index, source = match[0], tail = text.slice(start + source.length);
+      if (preserved.length && !termBoundary(text, start, start + source.length) && !names.includes(source)) continue;
       if ((latin.test(source[0]) && latinWord.test(text[start-1] || '')) ||
           (latin.test(source.at(-1)) && latinWord.test(tail[0] || ''))) continue;
       const suffix = honorific.exec(tail)?.[0] || '';
@@ -177,12 +189,9 @@
       if (!entry.source || !entry.target) continue;
       for (let at=source.indexOf(entry.source);at>=0;at=source.indexOf(entry.source,at+1)) {
         const end=at+entry.source.length;
-        if (/^w{2,}$/i.test(entry.source) &&
-            (/[\p{Script=Latin}\d_]/u.test(source[at-1]||'') ||
-             /^(?:[\p{Script=Latin}\d_]|\.[a-z0-9])/iu.test(source.slice(end)))) continue;
+        if (!termBoundary(source, at, end)) continue;
+        if (/^w{2,}$/i.test(entry.source) && /^\.[a-z0-9]/iu.test(source.slice(end))) continue;
         if (spans.some(span=>at<span.end && end>span.start)) continue;
-        if (/^[\p{Script=Katakana}ー]/u.test(entry.source) && /[\p{Script=Katakana}ー]/u.test(source[at-1]||'')) continue;
-        if (/[\p{Script=Katakana}ー]$/u.test(entry.source) && /[\p{Script=Katakana}ー]/u.test(source[end]||'')) continue;
         spans.push({start:at,end,source:entry.source,target:entry.target});
       }
     }
@@ -315,5 +324,5 @@
     }
     return source && source !== target ? source + '-' + target : null;
   }
-  globalThis.VocaLumeTranslationGuards = Object.freeze({protectNames,alreadyTargetLanguage,shouldTranslateReading,shouldTranslateWriting,isNonLinguisticText,hasLanguageText,streamerChatDirection});
+  globalThis.VocaLumeTranslationGuards = Object.freeze({protectNames,alreadyTargetLanguage,shouldTranslateReading,shouldTranslateWriting,isNonLinguisticText,hasLanguageText,streamerChatDirection,termBoundary,literalSpans});
 })();
