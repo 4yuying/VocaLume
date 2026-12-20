@@ -67,7 +67,7 @@ const REPLY = /^(?:そっか|そうか|なるほど|了解|わかった|分か�
 
 // The predicate (including a possible negation) can govern the entire
 // enumeration. Give it up to the existing capture guide's maximum pause.
-const openPredicate = /(?:ことも|ことは|わけでは|わけじゃ|しか|できなくは)[、,。\s]*$/u
+const openPredicate = /(?:(?:ここ){2,}こっちに何があるか|ことも|ことは|わけでは|わけじゃ|しか|できなくは)[、,。\s]*$/u
 const PREDICATE_PAUSE = 1.4
 
 /** Seconds of quiet that end a caption with this text. */

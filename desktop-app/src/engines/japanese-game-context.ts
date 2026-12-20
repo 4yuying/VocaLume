@@ -95,6 +95,7 @@ export function gameAnnouncement(text: string): boolean {
   // Ammo pings can lose their prefix or the word boundary in a noisy
   // game mix. Accept only a complete stock ping, never a player request.
   if (line.match(ammoPing)?.[0] === line) return true
+  if (/^(?:スコープを?)?発見(?:近|中|遠)距離用だ$/u.test(line)) return true
   if (/^(?:ハッ){2,}ハッ?追跡されているとも知らずに$/u.test(line)) return true
   // The first syllables of a voiced item ping can be clipped by
   // stream startup. Match the entire stock call, never a quotation.
@@ -129,7 +130,7 @@ export function playerDialogue(text: string): string {
   if (left && !/(?:ここ|こっち|行こう|待って|了解|オッケー|[！!?？])$/u.test(left)) return text
   if (right && !/^(?:これ|それ|あれ|また|次は|味方|敵が|待って|こっち|ここ|大丈夫|了解).+/u.test(right)) return text
   // Looking around can itself be an ordinary player suggestion.
-  if (match[0].startsWith('こっち') && !(left && right)) return text
+  if (match[0].startsWith('こっち') && !(left && right) && !/^(?:ここ){2,}$/u.test(left)) return text
   return left && right ? left + (/[！!?？]$/u.test(left) ? '' : '。') + right : left || right
 }
 

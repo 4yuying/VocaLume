@@ -224,3 +224,12 @@ it('only interprets similar sounding supplies and placements in combat context',
   expect(gameCaptionTerms('工事でパイルも中置いちゃいますか', battle).map(t => t.target)).not.toContain('攔截塔')
   expect(gameCaptionTerms('トイレに行く', battle).map(t => t.target)).not.toContain('護盾電池和醫療箱')
 })
+
+it('preserves a location call before a map ping and protects normal scope questions', () => {
+  expect(playerDialogue('こここここっちに何があるか見てみよう')).toBe('ここここ')
+  expect(playerDialogue('こっちに何があるか見てみよう')).toBe('こっちに何があるか見てみよう')
+  expect(gameAnnouncement('発見。中距離用だ')).toBe(true)
+  expect(gameAnnouncement('スコープを発見。中距離用だ。')).toBe(true)
+  expect(gameAnnouncement('発見。中距離用だ？')).toBe(false)
+  expect(gameAnnouncement('中距離用だ')).toBe(false)
+})

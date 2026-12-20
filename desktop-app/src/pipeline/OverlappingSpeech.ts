@@ -587,6 +587,12 @@ export class OverlappingSpeech {
       const translation = await work.translator.translate(reply,'ja','zh',{
         previousSegments:[], glossary:[...work.glossary,...hints], signal
       }).catch(() => '')
+      // A short acknowledgement from a cut can win the race against
+      // the full foreground phrase by a few frames. Give only these
+      // non-urgent words a brief chance to be absorbed by the main cue.
+      if (active() && translation.trim() && /^(?:了解|なるほど|オッケー|わかった)$/u.test(replyKey(reply))) {
+        await new Promise(resolve => setTimeout(resolve, 240))
+      }
       if (!active() || !translation.trim() || !missing() || translation.trim() === reply.trim() ||
           !/[一-鿿]/u.test(translation) || /[ぁ-ん]/u.test(translation)) return
       this.last = [...this.last.slice(-3), {source:reply,end}]
