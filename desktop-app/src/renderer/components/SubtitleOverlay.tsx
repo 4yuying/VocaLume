@@ -1,5 +1,6 @@
 import { t, useUiLanguage } from '../ui-language'
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { absorbedAcknowledgement } from '../overlap-caption'
 import { captionBackground, captionOpacityFraction, captionOutlineStyle } from '../caption-style'
 
 type ResizeSide = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
@@ -528,6 +529,15 @@ function SubtitleOverlay(): React.JSX.Element {
       unsubHover?.()
     }
   }, [windows])
+
+  // The full foreground may settle after the overlap worker has already
+  // sent a short answer. Reconcile either arrival order before painting.
+  useLayoutEffect(() => {
+    if (overlap && translatedText && !interimText &&
+        absorbedAcknowledgement(overlap.sourceText, confirmedText)) {
+      setOverlap(null)
+    }
+  }, [overlap, confirmedText, interimText, translatedText])
 
   // Subscribe to the result types used by the current platform
   useEffect(() => {
