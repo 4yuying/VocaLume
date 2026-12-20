@@ -43,7 +43,7 @@ async function run() {
     await chrome.storage.local.set({'vocalume.uiLanguage':'zh-TW',speechMode:'browser',subtitleSettings:{captionMode:'record',captionInput:'youtube'},websiteTextOptInEnabled:true,streamerChatMode:false});
     return chrome.runtime.getManifest().version;
   });
-  assert.equal(manifest,process.argv[3] || '6.7.1');
+  assert.equal(manifest,process.argv[3] || '4.7.1');
   const control = await context.newPage();
   await control.goto('chrome-extension://'+id+'/offscreen.html');
   const call=async(data)=>control.evaluate(async m=>{

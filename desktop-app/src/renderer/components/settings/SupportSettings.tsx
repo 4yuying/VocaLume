@@ -4,9 +4,9 @@ import React, { useState } from 'react'
 import { Section } from './Section'
 
 const links = {
-  bug: 'https://github.com/clark970417-eng/VocaLume/issues/new?template=bug-report.yml',
-  translation: 'https://github.com/clark970417-eng/VocaLume/issues/new?template=translation-quality.yml',
-  privacy: 'https://github.com/clark970417-eng/VocaLume/blob/main/docs/legal/privacy.md'
+  bug: 'https://github.com/4yuying/VocaLume/issues/new?template=bug-report.yml',
+  translation: 'https://github.com/4yuying/VocaLume/issues/new?template=translation-quality.yml',
+  privacy: 'https://github.com/4yuying/VocaLume/blob/main/docs/legal/privacy.md'
 }
 
 const actionStyle: React.CSSProperties = {

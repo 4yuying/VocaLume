@@ -35,7 +35,7 @@ test('release gate verifies both extension packages and checksums their provenan
     makeArchive();
     const makeWindowsArchive = (from = zip) => execFileSync(python, ['-I', windowsPackager, from, windowsZip]);
     makeWindowsArchive();
-    const args = [script,assets,`beta-v${version}`,'a'.repeat(40),'https://github.com/clark970417-eng/VocaLume/actions/runs/1'];
+    const args = [script,assets,`beta-v${version}`,'a'.repeat(40),'https://github.com/4yuying/VocaLume/actions/runs/1'];
     const result = spawnSync(process.execPath,args,{cwd:root,encoding:'utf8'});
     assert.equal(result.status,0,result.stderr);
     const provenance = readFileSync(join(assets,'release-manifest.json'));
@@ -45,6 +45,31 @@ test('release gate verifies both extension packages and checksums their provenan
       const digest = createHash('sha256').update(readFileSync(join(assets, name))).digest('hex');
       assert.ok(checksums.includes(`${digest}  ${name}`));
     }
+    const stableArgs = [script, assets, version, ...args.slice(3)];
+    const verifyStable = () => spawnSync(process.execPath, stableArgs, {cwd:root, encoding:'utf8'});
+    const scene = join(assets, `VocaLume-OBS-Browser-Scene-${version}.json`);
+    const setScene = url => writeFileSync(scene, JSON.stringify({
+      sources:[{id:'browser_source',settings:{url}}], name:'x'.repeat(1024)
+    }));
+    setScene('https://example.invalid');
+    assert.match(verifyStable().stderr, /local VocaLume OBS/);
+    setScene('http://127.0.0.1:17648/');
+    const firefoxZip = join(assets, 'vocalume-extension-firefox.zip');
+    makeArchive([], firefoxZip);
+    assert.match(verifyStable().stderr, /Invalid Firefox/);
+    writeFileSync(join(source,'manifest.json'), JSON.stringify({
+      version, name:'VocaLume', browser_specific_settings:{gecko:{id:'fixture@example.invalid'}},
+      background:{scripts:['cloud-api.mjs']}
+    }));
+    const desktop = common => common.map(file => 'desktop/' + file);
+    makeArchive(desktop(['install.py','relay.py','host.py','translation_support.py','install-mac.cjs','capture-lease.mjs','requirements.txt','install-windows.ps1','windows-host.cjs','LIVE_TRANSLATE_LICENSE']), firefoxZip);
+    const stableResult = verifyStable();
+    assert.equal(stableResult.status, 0, stableResult.stderr);
+    const stable = JSON.parse(readFileSync(join(assets,'release-manifest.json')));
+    assert.equal(stable.channel, 'stable');
+    assert.equal(stable.signed, false);
+    assert.equal(stable.assets.length, 10);
+    writeFileSync(join(source,'manifest.json'), JSON.stringify({version,name:'VocaLume'}));
     makeArchive(['ui-messages-zh-cn.mjs']);
     const missingLocale = spawnSync(process.execPath,args,{cwd:root,encoding:'utf8'});
     assert.notEqual(missingLocale.status,0);

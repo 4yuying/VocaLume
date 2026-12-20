@@ -74,10 +74,10 @@ export function registerSettingsIpc(ctx: AppContext): void {
     return obsCaptionStatus()
   })
   const supportUrls = new Set([
-    'https://github.com/clark970417-eng/VocaLume/issues/new?template=bug-report.yml',
-    'https://github.com/clark970417-eng/VocaLume/issues/new?template=translation-quality.yml',
-    'https://github.com/clark970417-eng/VocaLume/blob/main/docs/legal/privacy.md',
-    'https://github.com/clark970417-eng/VocaLume/releases',
+    'https://github.com/4yuying/VocaLume/issues/new?template=bug-report.yml',
+    'https://github.com/4yuying/VocaLume/issues/new?template=translation-quality.yml',
+    'https://github.com/4yuying/VocaLume/blob/main/docs/legal/privacy.md',
+    'https://github.com/4yuying/VocaLume/releases',
     ...['auto', 'en', 'zh-TW', 'zh-CN', 'ja', 'ko'].map(localizedWebsiteUrl)
   ])
 

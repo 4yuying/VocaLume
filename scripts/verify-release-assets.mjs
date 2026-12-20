@@ -1,4 +1,4 @@
-/** Validate a complete unsigned beta asset set, then generate provenance/checksums.
+/** Validate a complete unsigned asset set, then generate provenance/checksums.
  * Run from the checked-out repository. No credentials or machine paths are saved. */
 import {readFileSync, writeFileSync, statSync, existsSync, createReadStream} from 'node:fs';
 import {join, resolve} from 'node:path';
@@ -7,13 +7,25 @@ import {execFileSync} from 'node:child_process';
 
 const [directory, tag, commit, workflow] = process.argv.slice(2);
 const version = JSON.parse(readFileSync('extension/manifest.json')).version;
-if (!directory || tag !== `beta-v${version}` || !/^[0-9a-f]{40}$/.test(commit || '') || !/^https:\/\/github\.com\/clark970417-eng\/VocaLume\/actions\/runs\/\d+$/.test(workflow || '')) throw new Error('Expected asset directory, matching beta tag, commit SHA and repository Actions URL');
+const stable = tag === version;
+if (!directory || (!stable && tag !== `beta-v${version}`) || !/^[0-9a-f]{40}$/.test(commit || '') || !/^https:\/\/github\.com\/4yuying\/VocaLume\/actions\/runs\/\d+$/.test(workflow || '')) throw new Error('Expected asset directory, matching unsigned release tag, commit SHA and repository Actions URL');
 const root = resolve(directory);
 const universalExtension = 'vocalume-extension.zip';
 const windowsExtension = 'vocalume-extension-windows.zip';
 const names = [`VocaLume-${version}-arm64.dmg`, `VocaLume-${version}.dmg`,
   `VocaLume-${version}-arm64-mac.zip`, `VocaLume-${version}-mac.zip`,
   `VocaLume.Setup.${version}.exe`, `VocaLume-${version}.AppImage`, universalExtension, windowsExtension];
+const firefoxExtension = 'vocalume-extension-firefox.zip';
+const obsScene = `VocaLume-OBS-Browser-Scene-${version}.json`;
+if (stable || existsSync(join(root, firefoxExtension))) names.push(firefoxExtension);
+if (stable || existsSync(join(root, obsScene))) {
+  const scene = JSON.parse(readFileSync(join(root, obsScene), 'utf8'));
+  const sources = scene.sources.filter(source => source.id === 'browser_source');
+  if (sources.length !== 1 || sources[0].settings?.url !== 'http://127.0.0.1:17648/') {
+    throw new Error('Expected the local VocaLume OBS browser source');
+  }
+  names.push(obsScene);
+}
 for (const name of names) if (statSync(join(root, name)).size < 1000) throw new Error(`Missing or empty package: ${name}`);
 const commonInstallerFiles = [
   'korean-zipformer-worker.js', 'korean-zipformer.mjs',
@@ -33,7 +45,7 @@ const macInstallerFiles = [
 const python = process.env.VOCALUME_TEST_PYTHON || process.env.VOCALUME_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 // Python's standard ZIP reader works on all release runners, including Windows
 // installations without the external zip/unzip command-line tools.
-for (const name of [universalExtension, windowsExtension]) {
+for (const name of names.filter(name => name.startsWith('vocalume-extension'))) {
   const archive = JSON.parse(execFileSync(python, ['-I', '-c', `
 import json, sys
 from zipfile import ZipFile
@@ -53,6 +65,16 @@ with ZipFile(sys.argv[1]) as archive:
       if (!entries.has(file)) throw new Error(`Extension content script dependency missing in ${name}: ${file}`);
     }
   }
+  if (name === firefoxExtension) {
+    const scripts = manifest.background?.scripts;
+    if (!manifest.browser_specific_settings?.gecko?.id || !Array.isArray(scripts) || !scripts.length ||
+        scripts.some(file => !entries.has(file)) || manifest.background.service_worker ||
+        manifest.permissions?.some(permission => ['tabCapture', 'offscreen'].includes(permission)) ||
+        archive.entries.some(file => file.startsWith('desktop/'))) {
+      throw new Error('Invalid Firefox extension package');
+    }
+    continue;
+  }
   for (const file of commonInstallerFiles) {
     if (!entries.has(file)) throw new Error(`Extension installer dependency missing in ${name}: ${file}`);
   }
@@ -67,7 +89,7 @@ with ZipFile(sys.argv[1]) as archive:
 }
 const lab = `vocalume-dual-live-lab-mac-${version}`;
 if (existsSync(join(root, lab + '.zip'))) names.push(lab + '.zip', lab + '.sha256');
-const provenance = {tag, commit, builtAt:new Date().toISOString(), workflow, signed:false, channel:'beta', version,
+const provenance = {tag, commit, builtAt:new Date().toISOString(), workflow, signed:false, channel:stable ? 'stable' : 'beta', version,
   assets:names, browserBridgeInstallers:['macOS','Windows'], physicalBrowserBridgeScope:'See platform-specific acceptance reports'};
 writeFileSync(join(root, 'release-manifest.json'), JSON.stringify(provenance, null, 2) + '\n');
 const checksums = [];

@@ -27,7 +27,7 @@ asarUnpack:
   - 'out/renderer/vad/**'
 publish:
   provider: github
-  owner: clark970417-eng
+  owner: 4yuying
   repo: VocaLume
 mac:
   icon: build/icon.icns

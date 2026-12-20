@@ -1,16 +1,14 @@
 # Changelog
 
-This file records user-facing changes. Public preview builds use `beta-vX.Y.Z` tags; stable builds use `vX.Y.Z` tags.
+This file records user-facing changes. Public previews use `beta-vX.Y.Z` tags. Stable releases use `X.Y.Z` or `vX.Y.Z` tags.
 
-## 6.7.1 (unreleased)
+## 4.7.1 - 2026-12-20
 
+- Point update checks and support links to 4yuying/VocaLume. Update Vite and semver and check Firefox and OBS files in the unsigned release manifest.
 - Recheck Japanese score calls on the original audio, retry rejected local PLaMo translations with a protected term, and limit repeated replies from caption history.
 - Keep player speech beside ring notices and prevent ambiguous game calls from training the speaker profiles. Compare two separate voice samples before introducing a new speaker.
 - Recheck short overlapping responses, suppress unsupported terms from isolated cuts, and use measured pauses at the end of live packets. Keep parallel Japanese clauses with their shared predicate.
-- Carry forward the local 4.7.1 changes below. Earlier installation packages and live test results are for 4.7.1.
-
-## 4.7.1 - 2026-12-20 (local build)
-
+- Reconcile a delayed main caption with a visible secondary reply. Keep ordinary Japanese adverbs translatable and distinguish squad counts from ranks.
 - Check quieter replies that only partly overlap. Filter standalone ammo announcements and disambiguate peeking in combat.
 - Keep player speech around specific in-game cues. Exclude those clips from speaker matching and check short replies after overlapping questions twice.
 - Split a live instruction from a separately timed response. Start cancellable translation for long Japanese turns during short measured pauses.

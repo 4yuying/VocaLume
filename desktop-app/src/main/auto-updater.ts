@@ -29,7 +29,7 @@ let currentStatus: UpdateStatus = { state: 'idle' }
 let checkTimer: ReturnType<typeof setInterval> | null = null
 let automaticUpdaterAvailable = false
 
-const RELEASES_API = 'https://api.github.com/repos/clark970417-eng/VocaLume/releases'
+const RELEASES_API = 'https://api.github.com/repos/4yuying/VocaLume/releases'
 const MANAGED_UPDATE_MESSAGE = 'Auto-updates managed by organization'
 
 interface GitHubRelease {
