@@ -916,7 +916,9 @@ export class StreamingProcessor {
       const agreedText = this.deps.agreement.finalize(sttResult.text).confirmedText
       const targetLanguage = this.deps.resolveTargetLanguage(sttResult.language)
       const recognizedText = sttResult.language === 'ja' && targetLanguage === 'zh' ? addJapaneseCaptionBoundaries(agreedText) : agreedText
-      if (captureEvidence?.liveDialogue && !nonverbal) finalSpeaker = this.beginFinalSpeaker(audioChunk, sampleRate, captureEvidence)
+      if (captureEvidence?.liveDialogue && !nonverbal) {
+        finalSpeaker = sttResult.mixedAnnouncement ? () => null : this.beginFinalSpeaker(audioChunk, sampleRate, captureEvidence)
+      }
       this.overlap.remember(recognizedText, captureEvidence)
       this.recognition.boundary.remember(audioChunk, sampleRate, evidence, recognizedText, sttResult.language)
       this.updateTranslationDirection(sttResult.language, targetLanguage)
@@ -1166,7 +1168,9 @@ export class StreamingProcessor {
       const sameLanguage = sttResult.language === targetLang && !rewriteCantonese
       const recognizedText = sttResult.language === 'ja' && targetLang === 'zh'
         ? addJapaneseCaptionBoundaries(agreement.confirmedText) : agreement.confirmedText
-      if (captureEvidence?.liveDialogue && !nonverbal) finalSpeaker = this.beginFinalSpeaker(audioChunk, sampleRate, captureEvidence)
+      if (captureEvidence?.liveDialogue && !nonverbal) {
+        finalSpeaker = sttResult.mixedAnnouncement ? () => null : this.beginFinalSpeaker(audioChunk, sampleRate, captureEvidence)
+      }
       this.overlap.remember(recognizedText, captureEvidence)
       this.recognition.boundary.remember(audioChunk, sampleRate, evidence, recognizedText, sttResult.language)
       const translator = this.deps.getTranslator()

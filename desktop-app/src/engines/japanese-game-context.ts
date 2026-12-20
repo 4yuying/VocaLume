@@ -110,10 +110,25 @@ export function gameAnnouncement(text: string): boolean {
   return /^(?:警告|お知らせ|アナウンス)?(?:(?:垂直発射装置|脱出用シャトル|転送装置)(?:が|を)(?:活性化|起動)(?:されるわよ|されます|しました|されました)|(?:(?:半分|軍)の)?(?:部隊|舞台)が自然に戻ったよ|(?:ラウンド[1-9一二三四五六七八九])?リングの(?:縮小|閉鎖)(?:を開始します|が始まります|が始まりました)|(?:新しい|新たな)キルリーダーが(?:誕生しました|確定しました|発生しました)|チャンピオンが(?:撃破されました|倒されました)|残り部隊(?:数)?は[0-9一二三四五六七八九十]+です)$/u.test(line)
 }
 
+// Live mixes can place a whole item or location ping between two calls.
+// Keep player speech verbatim. Require an independent restart on each
+// occupied side, and leave quotations and ambiguous continuations alone.
+export function playerDialogue(text: string): string {
+  const match = /強化された武器を手に入れた[、。！!,\s]*すぐに使えるよ|こっちに何があるか見てみよう/u.exec(text)
+  if (!match || /[「」『』"“”]|って言|と言|セリフ|台詞|アナウンス|[じぢ]ゃな|ではな/u.test(text)) return text
+  const left = text.slice(0, match.index).replace(/[、,。\s]+$/u, '')
+  const right = text.slice(match.index + match[0].length).replace(/^[、,。！!\s]+/u, '')
+  if (left && !/(?:ここ|こっち|行こう|待って|了解|オッケー|[！!?？])$/u.test(left)) return text
+  if (right && !/^(?:これ|それ|あれ|また|次は|味方|敵が|待って|こっち|ここ|大丈夫|了解).+/u.test(right)) return text
+  // Looking around can itself be an ordinary player suggestion.
+  if (match[0].startsWith('こっち') && !(left && right)) return text
+  return left && right ? left + (/[！!?？]$/u.test(left) ? '' : '。') + right : left || right
+}
+
 // The same words can legitimately be spoken by a player. Apply this
 // narrower filter only to an isolated response on a secondary track.
 export function radioAnnouncement(text: string): boolean {
-  if (gameAnnouncement(text)) return true
+  if (gameAnnouncement(text) || playerDialogue(text) !== text) return true
   const line = text.normalize('NFKC').replace(/[\s、,。!…]/gu, '')
   if (/^(?:シールドを(?:リチャージ|チャージ)して(?:います|ます)よ?|敵が負傷します|敵を発見|接敵した|フェンスを設置|ここに移動するのはどうだろう|こっちにいいものがあるかも|この位置を防衛する)$/u.test(line)) return true
   if (/^(?:みんな|皆)(?:あっち|向こう|こっち)(?:に|へ|で)?行ってみましょう$/u.test(line)) return true

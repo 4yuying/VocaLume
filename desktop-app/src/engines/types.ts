@@ -42,6 +42,8 @@ export interface STTResult {
   confidence?: number
   /** Where the capture should end this caption, from the word times. */
   guide?: CaptionGuide
+  /** A character voice was removed from this live turn. Never learn its speaker. */
+  mixedAnnouncement?: boolean
 }
 
 /** One recognized word, in seconds from the start of its audio. */
@@ -100,6 +102,8 @@ export interface TranslationResult {
   tokenConfidences?: number[]
   /** Where the capture should end the open caption. Only on interim results. */
   guide?: CaptionGuide
+  /** A character voice was removed from this live turn. Never learn its speaker. */
+  mixedAnnouncement?: boolean
 }
 
 /** What the capture side measured about one audio chunk. It travels with that

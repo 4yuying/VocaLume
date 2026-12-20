@@ -206,3 +206,19 @@ it.each([
   expect(recognizeWithHints).toHaveBeenCalledOnce()
   expect(result?.text).toBe(valid ? candidate : source)
 })
+
+it('excludes the game character from live speech and prevents mixed speaker training', async () => {
+  const text = '強化された武器を手に入れたすぐに使えるよまた飛びますか'
+  const { audio, evidence } = caption(1, 0, 4)
+  for (const liveDialogue of [true, undefined] as const) {
+    const { engine } = listener([said(text, .1, 3.8)])
+    const recognition = new ContinuousRecognition()
+    const cue = { ...evidence, liveDialogue }
+    await recognition.preview(engine, audio, RATE, cue)
+    const preview = await recognition.preview(engine, audio, RATE, cue)
+    const final = await recognition.final(engine, audio, RATE, cue)
+    expect(final?.text).toBe(liveDialogue ? 'また飛びますか' : text)
+    expect(final?.mixedAnnouncement).toBe(liveDialogue)
+    expect(preview?.text).toBe(final?.text)
+  }
+})

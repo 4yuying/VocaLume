@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { gameAnnouncement, gameCaptionTerms, openingPhrase } from './japanese-game-context'
+import { gameAnnouncement, gameCaptionTerms, openingPhrase, playerDialogue } from './japanese-game-context'
 import { dialogueBudget, PerformanceMonitor } from '../main/performance-state'
 
 it('only relaxes a memory-only warning for opted-in dialogue', () => {
@@ -161,4 +161,17 @@ it('filters clipped equipment announcements but keeps discussion of them', () =>
   }
   expect(gameCaptionTerms('注射もう一つある？',[{source:'シールド割れた'}])).toContainEqual({source:'注射',target:'注射器'})
   expect(gameCaptionTerms('病院で注射する',[{source:'シールド割れた'}])).not.toContainEqual({source:'注射',target:'注射器'})
+})
+
+it('keeps player calls around complete game cues and protects quotations', () => {
+  const gear = '強化された武器を手に入れた。すぐに使えるよ'
+  const location = 'こっちに何があるか見てみよう'
+  expect(playerDialogue(gear + 'また飛びますか')).toBe('また飛びますか')
+  expect(playerDialogue(gear)).toBe('')
+  expect(playerDialogue('ここここ' + location + 'これ取れるよ')).toBe('ここここ。これ取れるよ')
+  expect(playerDialogue('了解' + gear + '次は2人じゃないよ')).toBe('了解' + gear + '次は2人じゃないよ')
+  expect(radioAnnouncement(gear + 'また飛びますか')).toBe(true)
+  for (const line of [location, gear + '？', gear + 'って言ってた', '「' + gear + '」', '昨日' + gear, gear + 'ならください']) {
+    expect(playerDialogue(line)).toBe(line)
+  }
 })

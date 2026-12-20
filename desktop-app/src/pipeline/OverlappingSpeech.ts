@@ -174,6 +174,16 @@ export function confirmedReply(source: string, check: string, adjacent: readonly
 // The same isolated name can be misheard twice by the same model.
 // For a stand-alone vocative, require a separate window or a glossary
 // match. Show only the confirmed question if the name is unverified.
+// A separated track may contain the end of a question and an answer
+// from another mic. Keep just the answer when both decodes contain that
+// exact turn. Never infer an answer from a question or drop a negation.
+export function distinctAnswer(source: string, check: string): string {
+  const answer = (s: string) => s.match(/^.{5,}(?:ですか|ますか|かい|[?？])[?？、。\s]*((?:はー+い|はい|了解|オッケー)[、。\s]*(?:行きます|行くよ|行けます|向かいます|わかりました|分かりました|任せて)[。！!]*)$/u)?.[1]
+  if (/[「」『』"“”]|ない|なかった|ません|禁止|ダメ|だめ|って言|[0-9０-９一二三四五六七八九十百千万]/u.test(source + check)) return source
+  const first = answer(source), second = answer(check)
+  return first && second && clean(first) === clean(second) ? first : source
+}
+
 export function safeAddress(reply: string, adjacent: readonly string[], glossary: readonly GlossaryEntry[]): string {
   const m = reply.match(/^([ぁ-んァ-ヶー一-龥]{2,7})(?:さん|ちゃん|くん)[、,\s]*((?:どこ|いつ|何|どう|誰|どっち|なぜ).{3,32}(?:ます|ました|です|ません|だ|た)か?[？?。]?)$/u)
   if (!m || /[一二三四五六七八九十百千万]|ない|だめ|禁止/u.test(m[1])) return reply
@@ -617,7 +627,7 @@ export class OverlappingSpeech {
       const fallback = !verified && remote[index]
       if (fallback) verified = confirmRemote(voices[index], confirmation.text, fallback)
       if (timing) log.info('Confirmed', end, !!verified, 'response', !!fallback)
-      const reply = verified && safeAddress(verified, adjacent, work.glossary)
+      const reply = verified && safeAddress(distinctAnswer(verified, confirmation.text), adjacent, work.glossary)
       if (!reply) {
         // A rejected whole-window hypothesis must not starve a different
         // short call on that track. One retry, no backlog on constrained Macs.

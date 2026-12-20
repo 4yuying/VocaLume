@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 vi.mock('electron', () => ({}))
-import { additionalSpeech, OverlapWindows, sameReply, replyClause, confirmedReply, safeAddress, verifiedTurn } from './OverlappingSpeech'
+import { additionalSpeech, OverlapWindows, sameReply, replyClause, confirmedReply, distinctAnswer, safeAddress, verifiedTurn } from './OverlappingSpeech'
 
 const main = '警察がめっちゃ遊べるんだここ'
 const missing = '三箇所に分かれて登りましょう'
@@ -393,4 +393,14 @@ it.each(['verified','disputed','echo'])('tries an independent island after a fai
     expect(publish).toHaveBeenCalledTimes(mode==='verified'?1:0)
     expect(stt.processAudio).toHaveBeenCalledTimes(2)
   } finally { processor.reset();worker.mockRestore();vi.useRealTimers() }
+})
+
+it('isolates an independently heard answer only after a question on a mixed response track', () => {
+  const call = 'ちょっとここ飛んできてゴールはokかい'
+  const both = call + 'はーい行きます'
+  expect(distinctAnswer(both, call + '？はーい、行きます')).toBe('はーい行きます')
+  expect(distinctAnswer(both, call + 'はい向かいます')).toBe(both)
+  for (const line of [call + 'はい行きません', '2人' + both, '「' + both + '」', '行かないの' + both]) {
+    expect(distinctAnswer(line, line)).toBe(line)
+  }
 })

@@ -1,5 +1,5 @@
 import type { CaptionGuide, Language, SpeechEvidence, STTEngine, STTResult, TimedWord } from '../engines/types'
-import { gameAnnouncement, gameRecognitionHints, openingPhrase } from '../engines/japanese-game-context'
+import { gameAnnouncement, gameRecognitionHints, openingPhrase, playerDialogue } from '../engines/japanese-game-context'
 import { isUnspokenOutro } from '../engines/stt/transcript-guard'
 import { findCaptionEnd, letters, pauseAfter, wordsText } from './CaptionBoundary'
 
@@ -141,7 +141,8 @@ export class ContinuousRecognition {
     const spoken = this.heardBefore(text, start / rate, end / rate) ||
       (evidence.opening && evidence.liveDialogue && evidence.speechSeconds >= .8 && openingPhrase(text))
     this.readings.push(source)
-    return { text: spoken ? text : '', language: 'ja', isFinal: false, timestamp: Date.now(), guide }
+    const preview = evidence.liveDialogue ? playerDialogue(text) : text
+    return { text: spoken ? preview : '', language: 'ja', isFinal: false, timestamp: Date.now(), guide }
   }
 
   /** Recognize a finished caption. Returns null when nobody spoke in it. */
@@ -190,6 +191,12 @@ export class ContinuousRecognition {
           }
         }
       }
+    }
+    const dialogue = evidence.liveDialogue ? playerDialogue(result) : result
+    if (dialogue !== result) {
+      this.previous = undefined
+      if (!dialogue || gameAnnouncement(dialogue) || isUnspokenOutro(dialogue, evidence)) return null
+      return { text: dialogue, language: 'ja', isFinal: true, timestamp: Date.now(), mixedAnnouncement: true }
     }
     const trailingQuiet = end - start - evidence.speechEndSample
     this.previous = trailingQuiet >= rate * 0.45 && pauseAfter(text) <= 0.65
