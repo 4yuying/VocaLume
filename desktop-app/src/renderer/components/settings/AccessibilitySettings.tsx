@@ -20,8 +20,8 @@ const checkboxLabelStyle: React.CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: '8px',
-  fontSize: '13px',
-  color: '#94a3b8',
+  fontSize: '0.8125rem',
+  color: 'var(--label)',
   cursor: 'pointer'
 }
 
@@ -99,7 +99,7 @@ export function AccessibilitySettings({
         </div>
 
         {(letterSpacing > 0 || wordSpacing > 0) && (
-          <div style={{ fontSize: '11px', color: '#94a3b8' }}>{t("WCAG 1.4.12 recommends: letter 0.12em, word 0.16em")} </div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--label)' }}>{t("WCAG 1.4.12 recommends: letter 0.12em, word 0.16em")} </div>
         )}
       </div>
     </Section>

@@ -29,8 +29,8 @@ export function SpeakerSettings({
         display: 'flex',
         alignItems: 'center',
         gap: '8px',
-        fontSize: '13px',
-        color: '#e2e8f0',
+        fontSize: '0.8125rem',
+        color: 'var(--text)',
         cursor: 'pointer'
       }}>
         <input
@@ -40,7 +40,7 @@ export function SpeakerSettings({
           disabled={disabled}
           style={{ width: '16px', height: '16px' }}
         />{t("Enable speaker identification")} </label>
-      <div style={{ marginTop: '4px', fontSize: '11px', color: '#94a3b8' }}>{platform === 'win32'
+      <div style={{ marginTop: '4px', fontSize: '0.75rem', color: 'var(--label)' }}>{platform === 'win32'
         ? t('Identifies speakers locally. Color-coded labels appear on completed subtitles. Downloads about 28 MB on first use.')
         : t("Identifies speakers via FluidAudio (CoreML). Color-coded labels appear on subtitles. Downloads about 32 MB of model data. Speaker labels are estimates.")} </div>
     </Section>

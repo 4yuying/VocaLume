@@ -1,5 +1,7 @@
 // Interface copy only. Product/model names and user-generated text stay unchanged.
 export const UI_ZH_TW = {
+  "Paused": "已暫停",
+  "Extension": "擴充功能",
   "Mobile companion": "手機連線",
   "Use your phone to translate text or read live captions from this computer.": "用手機貼文字翻譯，或閱讀這台電腦產生的即時字幕。",
   "Stop mobile companion": "關閉手機連線",
@@ -84,7 +86,7 @@ export const UI_ZH_TW = {
   "Turn VocaLume on or off": "\u958b\u555f\u6216\u95dc\u9589 VocaLume",
   "VocaLume is off. Page translation, captions and shortcuts are paused on every site.": "VocaLume \u5df2\u95dc\u9589\u3002\u6240\u6709\u7db2\u7ad9\u7684\u9801\u9762\u7ffb\u8b6f\u3001\u5b57\u5e55\u8207\u5feb\u6377\u9375\u90fd\u5df2\u66ab\u505c\u3002",
   'Interface language': '介面語言',
-  'Automatic (IP region)': '自動（依 IP 地區）',
+  "Automatic": "自動",
   'Follow system': '跟隨系統',
   'Translate': '翻譯', 'Subtitles': '字幕', 'Models': '模型', 'More': '更多',
   'Live captions & translation': '即時字幕與翻譯',
@@ -504,6 +506,7 @@ export const UI_ZH_TW = {
 // Popup copy is authored in Traditional Chinese. English is an explicit option.
 export const UI_EN = Object.fromEntries(Object.entries(UI_ZH_TW).map(([en, zh]) => [zh, en]));
 Object.assign(UI_EN, {
+  '自動': 'Automatic',
   '讀懂、回覆，也聽懂。': 'Read, reply, and understand what you hear.',
   '文字翻譯': 'Text translation', '語音字幕': 'Live captions', '字幕與設定': 'Appearance & settings',
   '選擇翻譯功能': 'Translation tasks', '翻譯設定': 'Translation settings',

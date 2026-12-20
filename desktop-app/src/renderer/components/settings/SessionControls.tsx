@@ -1,10 +1,12 @@
 import { t, uiLocale } from '../../ui-language'
 import React from 'react'
+import { ToolIcon } from '../ToolIcon'
 import { Section } from './Section'
 import { buttonStyle, withIpcTimeout } from './shared'
 import type { EngineMode } from './shared'
 
 interface SessionControlsProps {
+  enabled?: boolean
   view?: 'all' | 'controls' | 'history'
   isRunning: boolean
   isStarting: boolean
@@ -29,6 +31,7 @@ interface SessionControlsProps {
 }
 
 export function SessionControls({
+  enabled = true,
   view = 'all',
   isRunning,
   isStarting,
@@ -49,18 +52,24 @@ export function SessionControls({
   onSetStatus,
   sessions
 }: SessionControlsProps): React.JSX.Element {
+  const transcription = ({
+    en: ['Start transcription', 'Stop transcription'], 'zh-TW': ['開始轉錄', '停止轉錄'],
+    'zh-CN': ['开始转录', '停止转录'], ja: ['文字起こしを開始', '文字起こしを停止'], ko: ['받아쓰기 시작', '받아쓰기 중지']
+  })[uiLocale()]
+  const action = enabled ? (isRunning ? t("Stop translation") : t("Start translation")) : transcription[isRunning ? 1 : 0]
   return (
     <>
       {view !== 'history' && <>
       {/* Start/Stop Button */}
       <button
-        aria-label={isRunning ? t("Stop translation") : t("Start translation")}
+        className="transport"
+        aria-label={action}
         onClick={isRunning ? onStop : onStart}
         style={{
           ...buttonStyle,
-          background: isRunning ? '#dc2626' : isStarting ? '#6b7280' : '#16a34a'
+          background: isRunning ? 'var(--danger)' : isStarting ? 'var(--active)' : 'var(--primary)'
         }}
-        disabled={isStarting || (!isRunning && (
+        disabled={isStarting || (enabled && !isRunning && (
           (engineMode === 'online' && !apiKey) ||
           (engineMode === 'online-deepl' && !deeplApiKey) ||
           (engineMode === 'online-gemini' && !geminiApiKey) ||
@@ -68,17 +77,18 @@ export function SessionControls({
           (engineMode === 'rotation' && !microsoftApiKey && !apiKey && !deeplApiKey && !geminiApiKey)
         ))}
       >
-        {isStarting ? t("Starting...") : isRunning ? t("⏹ Stop") : t("▶ Start")}
+        <ToolIcon name={isRunning ? 'stop' : 'play'} />
+        {isStarting ? t("Starting...") : action}
       </button>
 
       {/* Status */}
-      <div style={statusLineStyle} aria-live="polite">
-        <span style={{ color: isRunning ? '#22c55e' : '#64748b' }}>
+      <div className="session-status" aria-live="polite">
+        <span aria-hidden="true" style={{ color: isRunning ? 'var(--ok)' : 'var(--dim)' }}>
           {isRunning ? '\u25CF' : '\u25CB'}
         </span>{' '}
-        {t(status)}
+        <span>{t(status)}</span>
         {sessionDuration && (
-          <span style={{ marginLeft: '8px', color: '#94a3b8' }}>
+          <span style={{ marginLeft: '8px', color: 'var(--label)' }}>
             ({sessionDuration})
           </span>
         )}
@@ -91,9 +101,9 @@ export function SessionControls({
       {lastTranscriptPath && !isRunning && (
         <div style={{
           marginTop: '12px',
-          background: '#1e293b',
-          border: '1px solid #334155',
-          borderRadius: '8px',
+          background: 'var(--inset)',
+          border: '1px solid var(--active)',
+          borderRadius: '5px',
           padding: '12px 16px'
         }}>
           {!summaryText && !isSummarizing && (
@@ -101,22 +111,22 @@ export function SessionControls({
               onClick={onGenerateSummary}
               style={{
                 ...buttonStyle,
-                background: '#6366f1',
-                fontSize: '13px',
+                background: 'var(--primary)',
+                fontSize: '0.8125rem',
                 padding: '8px',
                 marginTop: 0
               }}
             >{t("Generate Meeting Summary")} </button>
           )}
           {isSummarizing && (
-            <div style={{ fontSize: '13px', color: '#94a3b8', textAlign: 'center' }}>{t("Generating summary...")} </div>
+            <div style={{ fontSize: '0.8125rem', color: 'var(--label)', textAlign: 'center' }}>{t("Generating summary...")} </div>
           )}
           {summaryText && (
             <div>
-              <div style={{ fontSize: '12px', fontWeight: 600, color: '#94a3b8', marginBottom: '8px' }}>{t("MEETING SUMMARY")} </div>
+              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--label)', marginBottom: '8px' }}>{t("MEETING SUMMARY")} </div>
               <pre style={{
-                fontSize: '12px',
-                color: '#e2e8f0',
+                fontSize: '0.75rem',
+                color: 'var(--text)',
                 whiteSpace: 'pre-wrap',
                 lineHeight: 1.5,
                 margin: 0
@@ -130,8 +140,8 @@ export function SessionControls({
                 }}
                 style={{
                   ...buttonStyle,
-                  background: '#334155',
-                  fontSize: '12px',
+                  background: 'var(--active)',
+                  fontSize: '0.75rem',
                   padding: '6px',
                   marginTop: '8px'
                 }}
@@ -144,7 +154,7 @@ export function SessionControls({
       {/* Session History */}
       {sessions.length > 0 && (
         <Section label={t("Session History")}>
-          <style>{"\n            .session-history-scroll::-webkit-scrollbar {\n              width: 6px;\n            }\n            .session-history-scroll::-webkit-scrollbar-track {\n              background: transparent;\n            }\n            .session-history-scroll::-webkit-scrollbar-thumb {\n              background: #475569;\n              border-radius: 3px;\n            }\n            .session-history-scroll::-webkit-scrollbar-thumb:hover {\n              background: #64748b;\n            }\n          "}</style>
+          <style>{"\n            .session-history-scroll::-webkit-scrollbar {\n              width: 6px;\n            }\n            .session-history-scroll::-webkit-scrollbar-track {\n              background: transparent;\n            }\n            .session-history-scroll::-webkit-scrollbar-thumb {\n              background: var(--line);\n              border-radius: 3px;\n            }\n            .session-history-scroll::-webkit-scrollbar-thumb:hover {\n              background: var(--dim);\n            }\n          "}</style>
           <div className="session-history-scroll" style={{ maxHeight: '200px', overflowY: 'auto' }}>
             {sessions.slice(0, 10).map((s) => (
               <div key={s.id} style={{
@@ -152,12 +162,12 @@ export function SessionControls({
                 justifyContent: 'space-between',
                 alignItems: 'center',
                 padding: '6px 0',
-                borderBottom: '1px solid #1e293b',
-                fontSize: '12px'
+                borderBottom: '1px solid var(--inset)',
+                fontSize: '0.75rem'
               }}>
                 <div>
-                  <div style={{ color: '#e2e8f0' }}>{new Date(s.startedAt).toLocaleString(uiLocale())}</div>
-                  <div style={{ color: '#94a3b8' }}>{s.engineMode} — {s.entryCount} {t("entries")}</div>
+                  <div style={{ color: 'var(--text)' }}>{new Date(s.startedAt).toLocaleString(uiLocale())}</div>
+                  <div style={{ color: 'var(--label)' }}>{s.engineMode} — {s.entryCount} {t("entries")}</div>
                 </div>
                 <button
                   onClick={async () => {
@@ -170,9 +180,9 @@ export function SessionControls({
                   style={{
                     padding: '8px 12px',
                     minHeight: '44px',
-                    fontSize: '11px',
-                    background: '#334155',
-                    color: '#94a3b8',
+                    fontSize: '0.75rem',
+                    background: 'var(--active)',
+                    color: 'var(--label)',
                     border: 'none',
                     borderRadius: '4px',
                     cursor: 'pointer'
@@ -186,11 +196,4 @@ export function SessionControls({
       </>}
     </>
   )
-}
-
-const statusLineStyle: React.CSSProperties = {
-  marginTop: '12px',
-  fontSize: '12px',
-  color: '#94a3b8',
-  textAlign: 'center'
 }

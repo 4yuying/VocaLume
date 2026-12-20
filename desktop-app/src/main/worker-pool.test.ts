@@ -10,12 +10,13 @@ class FakeWorker extends EventEmitter {
   messages: Array<Record<string, unknown>> = []
   hold = false
   failInit = false
+  paired = false
   postMessage(message: Record<string, unknown>) {
     this.messages.push(message)
     queueMicrotask(() => {
       if (message.type === 'init') {
         this.model = String(message.modelPath)
-        this.emit('message', this.failInit ? { type: 'error', message: 'load failed' } : { type: 'ready' })
+        this.emit('message', this.failInit ? { type: 'error', message: 'load failed' } : { type: 'ready', paired: this.paired })
       } else if (message.type === 'dispose') this.emit('message', { type: 'disposed' })
       else if (!this.hold) this.emit('message', { type: 'result', id: message.id, text: this.model })
     })
@@ -44,6 +45,52 @@ it('finishes an active request before switching models and restores each caller 
   expect(await pool.sendRequest({ type: 'translate' }, 'translate', b)).toBe('b')
   await pool.release(); await pool.release()
   expect(pool.references).toBe(0)
+})
+
+it('keeps the paired model until both page requests finish, then swaps to unpaired Hy-MT3', async () => {
+  const pool = new WorkerPool()
+  const plamo = { modelPath: 'p', modelType: 'plamo-3' }
+  const hy = { modelPath: 'h', modelType: 'hunyuan-mt-3' }
+  const message = { type: 'translate', webGroup: 'page', from: 'ja', to: 'zh' }
+  const sent = () => worker.messages.filter(m => m.type === 'translate')
+  worker.paired = true
+  await pool.acquire(plamo)
+  worker.hold = true
+  const first = pool.sendRequest(message, 'translate', plamo)
+  await vi.waitFor(() => expect(sent()).toHaveLength(1))
+  const second = pool.sendRequest(message, 'translate', plamo)
+  await vi.waitFor(() => expect(sent()).toHaveLength(2))
+  expect(sent().map(m => m.webGroup)).toEqual(['page', 'page'])
+  const next = pool.sendRequest(message, 'translate', hy)
+  worker.emit('message', { type: 'result', id: sent()[0].id, text: '第一段' })
+  expect(await first).toBe('第一段')
+  expect(worker.model).toBe('p')
+  expect(pool.hasPendingRequests).toBe(true)
+  worker.paired = false
+  worker.hold = false
+  worker.emit('message', { type: 'result', id: sent()[1].id, text: '第二段' })
+  expect(await second).toBe('第二段')
+  expect(await next).toBe('h')
+  expect(sent()[2]).not.toHaveProperty('webGroup')
+  expect(pool.hasPendingRequests).toBe(false)
+  await pool.release()
+})
+
+it('does not submit more paired work after the helper requests a single retry', async () => {
+  const pool = new WorkerPool()
+  const plamo = { modelPath: 'p', modelType: 'plamo-3' }
+  const message = { type: 'translate', webGroup: 'page' }
+  worker.paired = true
+  await pool.acquire(plamo)
+  worker.hold = true
+  const failed = expect(pool.sendRequest(message, 'translate', plamo)).rejects.toThrow('PAGE_RETRY_SINGLE')
+  await vi.waitFor(() => expect(worker.messages.at(-1)?.webGroup).toBe('page'))
+  worker.hold = false
+  worker.emit('message', { type: 'error', id: worker.messages.at(-1)?.id, message: 'PAGE_RETRY_SINGLE' })
+  await failed
+  expect(await pool.sendRequest(message, 'translate', plamo)).toBe('p')
+  expect(worker.messages.at(-1)).not.toHaveProperty('webGroup')
+  await pool.release()
 })
 
 it('does not leak references after failed initialization and allows retry', async () => {

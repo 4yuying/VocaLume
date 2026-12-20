@@ -5,6 +5,11 @@
   const key = 'vocalume.uiLanguage', regionKey = 'vocalume.uiRegionLocale';
   const locales = ['zh-TW', 'zh-CN', 'en', 'ja', 'ko'];
   const messages = {
+    '已開啟': ['已开启', 'On', 'オン', '켜짐'],
+    '已關閉': ['已关闭', 'Off', 'オフ', '꺼짐'],
+    '翻譯已暫停，保留原文與記錄。': ['翻译已暂停，保留原文和记录。', 'Translation paused. Originals and history are kept.', '翻訳を停止しました。原文と履歴は保持されます。', '번역이 중지되었습니다. 원문과 기록은 유지됩니다.'],
+    '請在 VocaLume 桌面 App 開啟翻譯。': ['请在 VocaLume 桌面应用中开启翻译。', 'Turn on translation in the VocaLume desktop app.', 'VocaLume デスクトップアプリで翻訳をオンにしてください。', 'VocaLume 데스크톱 앱에서 번역을 켜세요.'],
+    '設定未儲存，請重試。': ['设置未保存，请重试。', 'Could not save. Try again.', '設定を保存できませんでした。再試行してください。', '설정을 저장하지 못했습니다. 다시 시도하세요.'],
     '翻譯此頁': ['翻译此页', 'Translate page', 'ページを翻訳', '페이지 번역'],
     '網頁・小說・漫畫・PDF・動畫字幕': ['网页・小说・漫画・PDF・动画字幕', 'Pages, novels, manga, PDFs and video subtitles', 'ページ・小説・漫画・PDF・動画字幕', '웹페이지・소설・만화・PDF・영상 자막'],
     '翻譯畫面上的漫畫': ['翻译画面上的漫画', 'Translate manga on screen', '画面の漫画を翻訳', '화면의 만화 번역'],
@@ -78,7 +83,12 @@
     return 'en';
   }
   function t(text, values = {}) {
-    const index = locales.indexOf(locale());
+    return forLocale(locale(), text, values);
+  }
+  // The popup can select its next language before storage has notified the
+  // reader. Pages and the PDF viewer continue to resolve their own language.
+  function forLocale(language, text, values = {}) {
+    const index = locales.indexOf(locales.includes(language) ? language : locale());
     const chosen = index > 0 ? messages[text]?.[index - 1] ?? text : text;
     return chosen.replace(/\{(\w+)\}/gu, (_, name) => String(values[name] ?? ''));
   }
@@ -90,5 +100,5 @@
     if (changes[key]) preference = changes[key].newValue;
     if (changes[regionKey]) region = changes[regionKey].newValue;
   });
-  root.VocaLumeReaderI18n = Object.freeze({t, locale, ready, messages});
+  root.VocaLumeReaderI18n = Object.freeze({t, forLocale, locale, ready, messages});
 })(typeof globalThis !== 'undefined' ? globalThis : window);

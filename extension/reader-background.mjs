@@ -2,6 +2,39 @@
 // background.js calls installReaderTools() with its own translate function so every
 // reading tool uses the engine and API the user already chose in VocaLume.
 
+import {protectNames} from './translation-guards.mjs';
+import {creatorNames} from './streamer-vocabulary.mjs';
+
+// The default guard restores spelling and honorifics everywhere. Only a
+// Chinese article with an explicit role or biographical detail gets a local
+// presentation change. Never modify model input, shared cache or site text.
+export function editorialName(text, direction, prose, glossary) {
+  const unchanged = value => value;
+  if (!prose || direction !== 'ja-zh' || glossary.length || !text.includes('さん') ||
+      /[@＠#＃<>]|配信|実況|放送|ゲーム|視聴者|動画|ファン|推し|チャンネル|ニックネーム|愛称|あだ名|ハンドル|ペンネーム|芸名|仮名|アカウント|ユーザー|投稿|コメント|[VＶ]Tuber/iu.test(text)) return unchanged;
+  const {entries} = protectNames(text);
+  if (entries.length !== 1) return unchanged;
+  const {start, end, source} = entries[0];
+  if (!/^\p{Script=Han}{2,4}さん$/u.test(source)) return unchanged;
+  const before = text.slice(0,start), after = text.slice(end);
+  // Also recognize a role given after the name or a formal biographical
+  // apposition. A particle, a Han string or a polite tone alone is not evidence.
+  const role = /(?:記者|教授|研究員|研究者|講師|館長|校長|弁護士|医師|監督|代表取締役|部長|委員長|主催者|担当者)$/u;
+  const note = /^（([^（）\n]{1,20})）(?:は|が|に|を|と|の)/u.exec(after);
+  const introduced = before.endsWith('の') && role.test(before.slice(0,-1)) && /^(?:は|が|に|を|と|の)/u.test(after);
+  const profile = note && (role.test(note[1]) || /^[1-9１-９][0-9０-９]歳$/u.test(note[1]));
+  const elected = /^(?:は|が)(?:新たに)?(?:議長|校長|理事長|委員長|代表取締役|会長|市長|知事)に(?:就任|選出|任命)/u.test(after);
+  if (!introduced && !profile && !elected) return unchanged;
+  const name = source.slice(0,-2);
+  if (creatorNames.includes(name) || /(?:員|者|長|屋|士|師|官|生|社|店|様|君|様方|子供|家|職人|大工|役人|名人|商人|住民|住人|常連|新人|夫婦|家族|同僚|友達|仲間|旦那|奥様|近所|親戚|兄弟|姉妹|息子|娘|助手|代理|知人|友人|後任|上司|部下)$/u.test(name)) return unchanged;
+  return value => {
+    const pos = value.indexOf(source);
+    if (pos < 0 || pos !== value.lastIndexOf(source)) return value;
+    const tail = value.slice(pos + source.length);
+    return value.slice(0,pos) + name + tail.replace(/^[ \t]+(?=\p{Script=Han})/u, '');
+  };
+}
+
 const MENU = {
   page: ['翻譯此頁', '翻译此页', 'Translate this page', 'このページを翻訳', '이 페이지 번역'],
   selection: ['翻譯「%s」', '翻译“%s”', 'Translate "%s"', '「%s」を翻訳', '"%s" 번역'],
@@ -97,7 +130,7 @@ export function installReaderTools({translate, chrome: api = globalThis.chrome})
     return reply;
   }
 
-  const isOff = async () => (await api.storage?.local?.get?.('extensionEnabled').catch(() => ({})))?.extensionEnabled === false;
+  const isOff = async () => (await api.storage?.local?.get?.(['extensionEnabled','translationEnabled']).then(s => s.extensionEnabled === false || s.translationEnabled === false).catch(() => true)) === true;
   api.contextMenus.onClicked.addListener(async (info, tab) => {
     if (await isOff()) return;
     if (info.menuItemId === 'vlr-pdf') { api.tabs.create({url: readerPdfUrl(api.runtime, info.linkUrl), index: (tab?.index ?? 0) + 1}); return; }
@@ -121,26 +154,37 @@ export function installReaderTools({translate, chrome: api = globalThis.chrome})
     if (sender.id !== api.runtime.id) return;
     if (message?.type === 'reader-translate') {
       const text = typeof message.text === 'string' ? message.text : '';
+      const direction = String(message.direction || '');
+      const glossary = cleanReaderGlossary(message.glossary);
+      const present = editorialName(text, direction, message.prose === true, glossary);
       // Address the originating document only. A navigation can reuse both
       // the tab id and the frame id before an older inference finishes.
+      const run = sender.documentId && Number.isSafeInteger(message.pageRun) && !message.priority
+        ? sender.documentId + ':' + message.pageRun : undefined;
       const progress = Number.isSafeInteger(message.previewId) && sender.documentId && Number.isInteger(sender.tab?.id)
-        ? [value => api.tabs.sendMessage(sender.tab.id, {type: 'reader-preview', id: message.previewId, value},
+        ? [value => api.tabs.sendMessage(sender.tab.id, {type: 'reader-preview', id: message.previewId, value: present(value)},
           {documentId: sender.documentId}).catch(() => {})] : [];
       Promise.resolve()
-        .then(() => translate(text, String(message.direction || ''), cleanReaderGlossary(message.glossary), message.priority === true, message.local === true, ...progress))
-        .then(result => reply({ok: true, text: result}), error => reply({ok: false, error: error?.message || String(error)}));
+        .then(() => translate(text, direction, glossary, message.priority === true, message.local === true, ...(run ? [progress[0], run] : progress)))
+        .then(result => reply({ok: true, text: present(result)}), error => reply({ok: false, error: error?.message || String(error)}));
       return true;
     }
     if (message?.type === 'reader-capture') {
       // Only a tab's own content script may ask, and only for that tab's visible area.
       if (!Number.isInteger(sender.tab?.windowId) || sender.tab.active !== true) { reply({ok: false, error: 'no active tab'}); return; }
-      api.tabs.captureVisibleTab(sender.tab.windowId, {format: 'png'})
+      isOff().then(off => {
+        if (off) throw new Error('TRANSLATION_DISABLED');
+        return api.tabs.captureVisibleTab(sender.tab.windowId, {format: 'png'});
+      })
         .then(text => reply({ok: true, text}), error => reply({ok: false, error: error?.message || String(error)}));
       return true;
     }
     if (message?.type === 'reader-open-pdf') {
       const src = typeof message.src === 'string' && /^(?:https?|file):\/\//iu.test(message.src) ? message.src : '';
-      api.tabs.create({url: readerPdfUrl(api.runtime, src)}).then(() => reply({ok: true}), error => reply({ok: false, error: error.message}));
+      isOff().then(off => {
+        if (off) throw new Error('TRANSLATION_DISABLED');
+        return api.tabs.create({url: readerPdfUrl(api.runtime, src)});
+      }).then(() => reply({ok: true}), error => reply({ok: false, error: error.message}));
       return true;
     }
   });

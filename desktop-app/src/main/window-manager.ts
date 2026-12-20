@@ -92,10 +92,12 @@ export function raiseSubtitleWindow(ctx: AppContext, prioritizeSubtitle = false)
 }
 
 export function createMainWindow(ctx: AppContext, show = true): void {
+  const area = screen.getPrimaryDisplay().workAreaSize
   ctx.mainWindow = new BrowserWindow({
     show: show && !isUiTest,
-    width: 520,
-    height: 720,
+    width: Math.min(980, area?.width ?? 980),
+    height: Math.min(760, area?.height ?? 760),
+    backgroundColor: '#1c1c1c',
     minWidth: 480,
     minHeight: 600,
     resizable: true,

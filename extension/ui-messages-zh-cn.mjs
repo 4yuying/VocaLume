@@ -1,5 +1,9 @@
 // Interface copy only; never convert user text or interpolation values.
 export const UI_ZH_CN = {
+  "Google Translate (no API key)": "Google 翻译（无需 API 密钥）",
+  "Recognized text is sent to Google Translate. Internet connection required.": "识别的文字会发送到 Google 翻译。需要连接互联网。",
+  "已暫停": "已暂停",
+  "擴充功能": "扩展程序",
   "字幕預覽、文字大小與顏色": "字幕预览、文字大小与颜色",
   "開啟 App 調整模型": "打开 App 调整模型",
   "官方網站": "官方网站",
@@ -92,8 +96,8 @@ export const UI_ZH_CN = {
   "VocaLume is off. Page translation, captions and shortcuts are paused on every site.": "VocaLume \u5df2\u5173\u95ed\u3002\u6240\u6709\u7f51\u7ad9\u7684\u9875\u9762\u7ffb\u8bd1\u3001\u5b57\u5e55\u4e0e\u5feb\u6377\u952e\u90fd\u5df2\u6682\u505c\u3002",
   "Interface language": "接口语言",
   "Follow system": "跟随系统",
-  "Automatic (IP region)": "自动（按 IP 地区）",
-  "自動（依 IP 地區）": "自动（按 IP 地区）",
+  "Automatic": "自动",
+  "自動": "自动",
   "Translate": "翻译",
   "Subtitles": "字幕",
   "Models": "模型",
@@ -1113,7 +1117,6 @@ export const UI_ZH_CN = {
   "實驗功能・預覽": "实验功能・预览",
   "版本": "版本",
   "（區域：": "（区域：",
-  "自動": "自动",
   "Apple 翻譯（內建）": "Apple 翻译（内置）",
   "HY-MT 1.5（建議）": "HY-MT 1.5（建议）",
   "Hunyuan-MT 7B（高品質）": "Hunyuan-MT 7B（高品质）",

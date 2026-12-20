@@ -1,18 +1,18 @@
-.jtl-translation { color: #54d38a; font-size: 0.92em; line-height: 1.35; margin-top: 2px; white-space: pre-wrap; }
-.jtl-title { display: block; color: #43c784; font-size: 0.68em; font-weight: 500; margin-top: 4px; }
-.jtl-compose { border: 0; border-radius: 18px; padding: 7px 12px; margin: 6px 4px; cursor: pointer; color: #fff; background: #2c8c5b; font: inherit; }
+.jtl-translation { color: inherit; font-size: 0.92em; line-height: 1.35; margin-top: 2px; white-space: pre-wrap; }
+.jtl-title { display: block; color: inherit; font-size: 0.68em; font-weight: 500; margin-top: 4px; }
+.jtl-compose { border: 0; border-radius: 18px; padding: 7px 12px; margin: 6px 4px; cursor: pointer; color: #fff; background: #0165dd; font: inherit; }
 .jtl-compose[disabled] { opacity: .55; cursor: wait; }
-.jtl-status { color: #54d38a; font-size: 12px; padding: 4px; }
-.jtl-comment-action { border: 1px solid #2c8c5b; border-radius: 14px; margin-top: 5px; padding: 3px 9px; color: #54d38a; background: transparent; cursor: pointer; font: inherit; font-size: 12px; }
+.jtl-status { color: inherit; font-size: 12px; padding: 4px; }
+.jtl-comment-action { border: 1px solid #0165dd; border-radius: 14px; margin-top: 5px; padding: 3px 9px; color: inherit; background: transparent; cursor: pointer; font: inherit; font-size: 12px; }
 .jtl-comment-action:disabled { opacity: .65; cursor: wait; }
 #jtl-subtitles {display:none;}
 #jtl-subtitles.jtl-visible{display:block;}
 #movie_player.jtl-native-active .ytp-caption-window-container { opacity: 0; }
 
 .jtl-composer-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
-.jtl-compose-draft:not([hidden]) { box-sizing: border-box; flex-basis: 100%; min-height: 64px; padding: 8px; border: 1px solid #438668; border-radius: 8px; background: #13281f; color: #d8f6e5; font: inherit; }
+.jtl-compose-draft:not([hidden]) { box-sizing: border-box; flex-basis: 100%; min-height: 64px; padding: 8px; border: 1px solid #686868; border-radius: 8px; background: #222; color: #e2e2e2; font: inherit; }
 
-.jtl-compose, .jtl-comment-action { background: #fff; color: #111; border: 1px solid #d4d4d4; border-radius: 12px; padding: 3px 8px; margin: 3px 4px; font: 600 12px/1.4 -apple-system, sans-serif; }
+.jtl-compose, .jtl-comment-action { background: #242424; color: #e2e2e2; border: 1px solid #686868; border-radius: 5px; padding: 3px 8px; margin: 3px 4px; font: 600 12px/1.4 -apple-system, sans-serif; }
 
 :is(.jtl-translation, .jtl-title) .jtl-retry {
   appearance: none !important;
@@ -23,17 +23,17 @@
   min-height: 30px !important;
   margin: 4px 0 4px 8px !important;
   padding: 4px 11px !important;
-  border: 1px solid #438668 !important;
-  border-radius: 999px !important;
-  background: #173e2e !important;
-  color: #c8f6dd !important;
+  border: 1px solid #686868 !important;
+  border-radius: 5px !important;
+  background: #242424 !important;
+  color: #e2e2e2 !important;
   font: 600 12px/1.4 -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif !important;
   white-space: nowrap !important;
   vertical-align: middle !important;
   cursor: pointer !important;
 }
 :is(.jtl-translation, .jtl-title) .jtl-retry::before { content: "↻"; font-size: 19px; line-height: 1; }
-:is(.jtl-translation, .jtl-title) .jtl-retry:hover:not(:disabled) { background: #265e43 !important; border-color: #76ca9e !important; }
-:is(.jtl-translation, .jtl-title) .jtl-retry:active:not(:disabled) { background: #102b20 !important; }
-:is(.jtl-translation, .jtl-title) .jtl-retry:focus-visible { outline: 2px solid #91e8bb !important; outline-offset: 3px !important; }
+:is(.jtl-translation, .jtl-title) .jtl-retry:hover:not(:disabled) { background: #414141 !important; border-color: #8fb4ea !important; }
+:is(.jtl-translation, .jtl-title) .jtl-retry:active:not(:disabled) { background: #1c1c1c !important; }
+:is(.jtl-translation, .jtl-title) .jtl-retry:focus-visible { outline: 2px solid #8fb4ea !important; outline-offset: 3px !important; }
 :is(.jtl-translation, .jtl-title) .jtl-retry:disabled { opacity: .55 !important; cursor: wait !important; }

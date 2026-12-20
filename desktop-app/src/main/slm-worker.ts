@@ -2,6 +2,7 @@ import { japaneseChineseInstruction, type WritingStyle } from './japanese-chines
 import { buildHyMt3Prompt, hyMt3PromptEcho, HY_MT3_CAPTION_PARAMS } from './hy-mt3-prompt'
 import { multilingualTranslationInstruction } from './multilingual-prompt'
 import { boundedTranslation, TranslationCancelledError } from './bounded-translation'
+import { PageMetal } from './page-metal'
 import { PlamoMetal, StandardContextRequired, GenerationLimitReached } from './plamo-metal'
 import { buildPlamo3Parts, buildPlamo3Prompt, normalizeWrittenCantonese } from './plamo-3-prompt'
 /**
@@ -162,7 +163,7 @@ let prefixCacheSession: import('node-llama-cpp').LlamaChatSession | null = null
 let prefixCacheSequence: LlamaContextSequence | null = null
 let prefixCacheSystemPrompt: string | undefined = undefined
 let plamo3Completion: LlamaCompletion | null = null
-let direct: PlamoMetal | null = null
+let direct: PlamoMetal | PageMetal | null = null
 let standardOptions: { modelPath: string; kvCacheQuant?: boolean } | undefined
 let plamoStops: Token[][] | undefined
 
@@ -181,13 +182,14 @@ async function handleInit(
   activeModelType = modelType ?? 'translategemma'
   if (activeModelType === 'plamo-3' && !draftModelPath && !resume) {
     try {
-      direct = await PlamoMetal.open(modelPath, !!kvCacheQuant)
+      direct = await PageMetal.open(modelPath, !!kvCacheQuant) ?? await PlamoMetal.open(modelPath, !!kvCacheQuant)
       if (direct) {
         standardOptions = { modelPath, kvCacheQuant }
+        if (direct instanceof PageMetal) direct.onTiming = line => log.info('Model phase native-timing', line)
         await direct.exchange(buildPlamo3Parts('こんばんは。', 'ja', 'ko'), 64)
-        log.info('Model loaded (backend=metal, decoder=direct, PLaMo 3)')
+        log.info('Model loaded (backend=metal, decoder=direct, PLaMo 3)' + (direct instanceof PageMetal ? ' paired-capable' : ''))
         stage('ready')
-        process.parentPort!.postMessage({ type: 'ready' })
+        process.parentPort!.postMessage({ type: 'ready', paired: direct instanceof PageMetal })
         return
       }
     } catch {
@@ -533,8 +535,7 @@ async function warmPrefixCache(): Promise<void> {
   }
 }
 
-function createPartialEmitter(target?: string, sourceSize = 0): ((chunk: string) => void) | undefined {
-  const request = activeRequest
+function createPartialEmitter(target?: string, sourceSize = 0, request = activeRequest): ((chunk: string) => void) | undefined {
   if (!request?.streamOutput) return undefined
   let partial = '', lastPartialAt = -Infinity
   return (chunk: string) => {
@@ -552,6 +553,16 @@ function createPartialEmitter(target?: string, sourceSize = 0): ((chunk: string)
 }
 
 async function runPlamo3Inference(text: string, from: string, to: string, translateContext?: TranslateContextPayload): Promise<string> {
+  if (direct instanceof PageMetal && direct.unavailable && standardOptions) {
+    const { modelPath, kvCacheQuant } = standardOptions
+    await direct.close()
+    direct = await PlamoMetal.open(modelPath, !!kvCacheQuant).catch(() => null)
+    if (!direct) {
+      standardOptions = undefined
+      await handleInit(modelPath, kvCacheQuant, 'plamo-3', undefined, true)
+    }
+    activeRequest?.controller.signal.throwIfAborted()
+  }
   if (direct && standardOptions) {
     const parts = buildPlamo3Parts(text, from, to, translateContext?.glossary, { history: translateContext?.previousSegments })
     const signal = activeRequest?.controller.signal
@@ -560,6 +571,9 @@ async function runPlamo3Inference(text: string, from: string, to: string, transl
       return finishTranslationResult(text, from, to, response)
     } catch (error) {
       if (error instanceof TranslationCancelledError || error instanceof GenerationLimitReached) throw error
+      if (direct instanceof PageMetal && direct.unavailable) {
+        return runPlamo3Inference(text, from, to, translateContext)
+      }
       // A large document needs the standard context-shift implementation.
       // Release the only model before switching. Never switch to a network provider.
       const { modelPath, kvCacheQuant } = standardOptions
@@ -1259,15 +1273,38 @@ async function handleDispose(): Promise<void> {
   }
 }
 
+// The parent holds the existing model lease while these two IDs run.
+const pageJobs = new Map<string, AbortController>()
+async function pageJob(engine: PageMetal, msg: Extract<WorkerInboundMessage, {type:'translate'}>): Promise<void> {
+  const controller = new AbortController()
+  pageJobs.set(msg.id, controller)
+  try {
+    const emit = createPartialEmitter(msg.to, msg.text.length, { id: msg.id, controller, streamOutput: 'streamOutput' in msg && Boolean(msg.streamOutput) })
+    const parts = buildPlamo3Parts(msg.text, msg.from, msg.to, msg.context?.glossary, { history: msg.context?.previousSegments })
+    const result = await engine.exchange(parts, Math.min(512, Math.max(64, msg.text.length * 4 + 32)), controller.signal, emit)
+    controller.signal.throwIfAborted()
+    const text = finishTranslationResult(msg.text, msg.from, msg.to, result)
+    if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Model phase page-batch', engine.steps, engine.paired)
+    process.parentPort!.postMessage({ type: 'result', id: msg.id, text })
+  } catch {
+    process.parentPort!.postMessage({ type: 'error', id: msg.id, message: controller.signal.aborted ? 'Translation cancelled' : 'PAGE_RETRY_SINGLE' })
+  } finally { pageJobs.delete(msg.id) }
+}
+
 // Listen for messages from main process
 // Serialize translate/summarize requests to prevent concurrent context access
 process.parentPort!.on('message', (e: { data: WorkerInboundMessage }) => {
   const msg = e.data
   if (msg.type === 'cancel') {
+    pageJobs.get(msg.id)?.abort()
     if (activeRequest?.id === msg.id) activeRequest.controller.abort()
     return
   }
 
+  if (msg.type === 'translate' && activeModelType === 'plamo-3' && 'webGroup' in msg && direct instanceof PageMetal && !direct.unavailable && !activeRequest && pageJobs.size < 2) {
+    void pageJob(direct, msg)
+    return
+  }
   const handleMessage = async (): Promise<void> => {
     activeRequest = 'id' in msg ? {id:msg.id,controller:new AbortController(),streamOutput:'streamOutput' in msg && Boolean(msg.streamOutput)} : null
     try {

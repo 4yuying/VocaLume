@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import {protectNames,TranslationMemo} from '../translation-policy.mjs';
 const src=fs.readFileSync(new URL('../background.js',import.meta.url),'utf8');
-const body=src.slice(src.indexOf('async function localTranslation('),src.indexOf('async function makeDraft('));
+const gate=src.slice(src.indexOf('let translationEnabled=true'),src.indexOf('const publicTranslations=new Map'));
+const body=gate+src.slice(src.indexOf('async function localTranslation('),src.indexOf('async function makeDraft('));
 function harness(){
  const calls=[];let configured={writingStyle:'general',writingQuality:'fast'};
  const translate=vm.runInNewContext(body+';localTranslation',{matchingYoutubeGlossary,settings:async()=>configured,localTranslationMemo:new TranslationMemo(),protectNames,checkedTranslation:x=>x,taiwanProviderOutput:(_text,_direction,output)=>output,desktop:{request:(...args)=>new Promise((resolve,reject)=>calls.push({args,resolve,reject}))}});

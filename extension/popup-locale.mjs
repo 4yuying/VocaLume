@@ -7,7 +7,7 @@ export async function initializePopupLanguage() {
   let preference = 'auto';
   let region;
   const texts = new WeakMap(), attributes = new WeakMap();
-  const excluded = node => node.parentElement?.closest('script,style,textarea,#uiLanguage option[lang]');
+  const excluded = node => node.parentElement?.closest('script,style,textarea,#uiLanguage option[lang],#readerTools [data-vlr-key],#translationLabel,#translationState,#translationNote');
   function locale() {
     const detected = uiLanguagePreference(region?.locale);
     return preference === 'auto' && detected !== 'auto'
@@ -38,7 +38,10 @@ export async function initializePopupLanguage() {
       const match = source.match(/^(提示|尚未完成|語言尚未儲存|無法讀取設定，請重新開啟)：(.+)$/s);
       return match ? translateUiText(match[1] + '：{0}', language, [translate(match[2])]) : translate(source);
     };
-    document.documentElement.lang = language;
+    if (document.documentElement.lang !== language) {
+      document.documentElement.lang = language;
+      document.dispatchEvent?.(new Event('vocalume-popup-language'));
+    }
     selector.value = preference;
     const website = document.querySelector('#officialWebsite');
     if (website) website.href = localizedWebsiteUrl(preference === 'auto' ? 'auto' : language);
@@ -63,7 +66,7 @@ export async function initializePopupLanguage() {
     for (const element of document.querySelectorAll('[aria-label],[title],[placeholder]')) {
       const records = attributes.get(element) || {};
       for (const name of ['aria-label', 'title', 'placeholder']) {
-        if (!element.hasAttribute(name)) continue;
+        if (!element.hasAttribute(name) || (name === 'placeholder' && element.hasAttribute('data-vlr-placeholder'))) continue;
         const value = updateValue(element.getAttribute(name), records[name], translate);
         records[name] = value;
         if (element.getAttribute(name) !== value.last) element.setAttribute(name, value.last);

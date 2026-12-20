@@ -1,7 +1,8 @@
+import { CaptionLoopError, unpromptedCaptionLoop } from './caption-loop'
 import { isLocalCaptionTranslator } from '../../engine-selection'
 import { matchingYoutubeGlossary } from '../../../../extension/youtube-glossary.mjs'
 import { gameCaptionTerms, gameModelInput, localizeSquad, recoverScoreTerm } from '../japanese-game-context'
-import { plamoTraditionalCaptionTerms } from '../../main/plamo-3-prompt'
+import { jaZhCaptionExamples, plamoHistory, plamoTraditionalCaptionTerms } from '../../main/plamo-3-prompt'
 import { join } from 'path'
 import { TranslationRequestCache } from './translation-request-cache'
 import { translationContextForModel } from '../../main/translation-session'
@@ -133,7 +134,8 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
   private serialContext(text: string, from: Language, to: Language, context?: TranslateContext): Omit<TranslateContext, 'signal' | 'onPartial'> | undefined {
     const terms = selectGameTerminology(text, from, to, context?.glossary)
     if (!context && !terms.length) return undefined
-    const {signal: _signal, onPartial: _onPartial, ...value} = context || {previousSegments: []}
+    // A page group selects a PLaMo transport, never model context or a Hy-MT3 cache key.
+    const {signal: _signal, onPartial: _onPartial, webGroup: _webGroup, ...value} = context || {previousSegments: []}
     return { ...value, previousSegments: value.previousSegments || [], ...(terms.length && {glossary:[...(context?.glossary || []), ...terms]}) }
   }
 
@@ -232,13 +234,18 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     const protectedText = protectNames(modelInput, namingGlossary, lockedTerms)
     // Exact text, direction, model options, register and terminology all belong
     // to the key. Nothing is normalized away from what the model sees.
-    const key = JSON.stringify([this.workerOptions, text, from, to, serialContext])
+    const webGroup = this.id === 'plamo-3' ? context?.webGroup : undefined
+    const key = JSON.stringify([this.workerOptions, text, from, to, serialContext, webGroup])
     // Validate inside the cache task: rejecting only at the browser leaves the
     // bad native result cached, so retrying the same caption can never recover.
     const result = await this.translationRequests.run(key, async (signal, onPartial) => {
-      const request = (requestContext: typeof serialContext): Promise<string> => this.pool.sendRequest(
-        { type: 'translate', text: protectedText.text, from: rewriteCantonese ? 'yue' : from, to, context: requestContext },
-        'translate', this.workerOptions, signal, context?.onPartial ? onPartial : undefined
+      const history = serialContext?.previousSegments
+      const checkLoop = this.id === 'plamo-3' && from === 'ja' && to === 'zh' && !!history?.length
+      const looping = (value: string): boolean => checkLoop && unpromptedCaptionLoop(text, value)
+      const request = (requestContext: typeof serialContext, requestSignal = signal): Promise<string> => this.pool.sendRequest(
+        { type: 'translate', text: protectedText.text, from: rewriteCantonese ? 'yue' : from, to, context: requestContext, ...(webGroup && { webGroup }) },
+        'translate', this.workerOptions, requestSignal,
+        context?.onPartial ? value => { if (!requestSignal.aborted && !looping(value)) onPartial(value) } : undefined
       )
       const accept = (output: string): string => {
         const restored = protectedText.restore(output)
@@ -248,13 +255,8 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
         return validateTranslation(localized, `${from}-${to}`, text, serialContext?.glossary)
       }
       const output = await request(serialContext)
+      let validated: string
       try {
-        // A short repeated chant in the source is legitimate. An unprompted
-        // multi-word loop with caption history gets one clean decode.
-        if (this.id === 'plamo-3' && from === 'ja' && to === 'zh' && serialContext?.previousSegments?.length &&
-            /(\p{Script=Han}{2,6})\1{3,}/u.test(output) && !/(.{1,8})\1{2,}/u.test(text)) {
-          throw new Error('Repeated caption history')
-        }
         // A history example can cause an early stop after the first
         // clause. Retry only a tiny comma-terminated fragment of a long,
         // multi-clause source; do not penalize a concise complete answer.
@@ -263,16 +265,15 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
             text.length >= 18 && output.trim().length * 3 < text.length) {
           throw new Error('Incomplete caption after history')
         }
-        const accepted = accept(output)
+        validated = accept(output)
         // A new question can inherit the last answer verbatim. Retry
         // without that history only when the source is clearly different.
         const prior = serialContext?.previousSegments?.at(-1)
         if (this.id === 'plamo-3' && from === 'ja' && to === 'zh' && prior &&
             text.length >= 10 && /どこ|誰|だれ|なんで|どうして|[?？]/u.test(text) &&
-            prior.translated === accepted && !text.includes(prior.source) && !prior.source.includes(text)) {
+            prior.translated === validated && !text.includes(prior.source) && !prior.source.includes(text)) {
           throw new Error('Unrelated repeated translation')
         }
-        return accepted
       } catch (invalid) {
         if (signal.aborted) throw invalid
         // On the first cue there is no history to drop. If a score call
@@ -298,8 +299,31 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
         // marker), the history-free prompt is the one retry that can differ.
         if (!serialContext?.previousSegments?.length) throw invalid
         this.log.warn(`Retrying ${from}→${to} without caption history after rejected output`)
-        return accept(await request({ ...serialContext, previousSegments: [] }))
+        const retry = accept(await request({ ...serialContext, previousSegments: [] }))
+        if (looping(retry)) throw new CaptionLoopError('Repeated translation after caption recovery')
+        return retry
       }
+      if (!looping(validated)) return validated
+
+      // Do not re-enter outer validation recovery, cache the loop or delay a
+      // waiting caption. Only retry if the effective PFML3 prompt will change.
+      const elapsed = performance.now() - t0
+      signal.throwIfAborted()
+      if (elapsed >= 1000 || this.pool.hasPendingRequests ||
+          !jaZhCaptionExamples(plamoHistory(history, protectedText.text), protectedText.text).length) {
+        throw new CaptionLoopError('Repeated translation in live caption')
+      }
+      const deadline = AbortSignal.timeout(Math.min(800, Math.ceil(1500 - elapsed)))
+      const bounded = AbortSignal.any([signal, deadline])
+      try {
+        const retry = accept(await request({ ...serialContext, previousSegments: [] }, bounded))
+        bounded.throwIfAborted()
+        if (!looping(retry)) return retry
+      } catch (error) {
+        signal.throwIfAborted()
+        throw new CaptionLoopError('Caption recovery failed', { cause: error })
+      }
+      throw new CaptionLoopError('Repeated translation after caption recovery')
     }, this.requestSignal(context?.signal), context?.onPartial ? value => {
       const restored = protectedText.restorePartial(value)
       if (restored.trim()) context.onPartial!(restored)

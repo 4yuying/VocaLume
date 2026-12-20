@@ -13,7 +13,7 @@
    root.addEventListener('pointerdown',e=>this.begin(e));
    root.addEventListener('click',e=>e.stopPropagation());
    root.addEventListener('dblclick',e=>e.stopPropagation());
-   chrome.storage.local.get(['subtitleSettings','captionStyleV34',key]).then(s=>{if(this.disposed)return;let prefs=s.subtitleSettings||{};if(!s.captionStyleV34){prefs={...prefs,fontSize:22,japaneseColor:'#ffffff',chineseColor:'#ffffff',outlineWidth:1,backgroundColor:'#000000',backgroundOpacity:60};chrome.storage.local.set({subtitleSettings:prefs,captionStyleV34:true});}this.apply(prefs);if(s[key])this.place(s[key]);});
+   chrome.storage.local.get(['subtitleSettings','captionStyleV34',key]).then(s=>{if(this.disposed)return;let prefs=s.subtitleSettings||{};if(!s.captionStyleV34){prefs={fontSize:22,japaneseColor:'#ffffff',chineseColor:'#ffffff',outlineWidth:1,backgroundColor:'#000000',backgroundOpacity:60,...prefs};chrome.storage.local.set({subtitleSettings:prefs,captionStyleV34:true});}this.apply(prefs);if(s[key])this.place(s[key]);});
   }
   dispose(){
    this.disposed=true;

@@ -1,10 +1,12 @@
+import { FittingSelect } from './FittingSelect'
 import React, { useEffect, useRef, useState } from 'react'
+import { ToolIcon } from '../ToolIcon'
 import { t } from '../../ui-language'
 import { ALL_LANGUAGES, LANGUAGE_LABELS, type Language } from './shared'
 
 const MAX_MESSAGE_LENGTH = 3000
 
-export function TextTranslation({ active = true }: { active?: boolean }): React.JSX.Element {
+export function TextTranslation({ active = true, enabled = true }: { active?: boolean; enabled?: boolean }): React.JSX.Element {
   const [source, setSource] = useState<Language>('ja')
   const [target, setTarget] = useState<Language>('zh')
   const [message, setMessage] = useState('')
@@ -23,11 +25,12 @@ export function TextTranslation({ active = true }: { active?: boolean }): React.
     void window.api.cancelText(pending.current).catch(() => {})
     pending.current = undefined
     revision.current++
+    setBusy(false)
     setPreview('')
   }
   useEffect(() => {
     setModelState('')
-    if (!active) {
+    if (!active || !enabled) {
       cancel()
       return
     }
@@ -44,7 +47,7 @@ export function TextTranslation({ active = true }: { active?: boolean }): React.
       closed = true
       clearTimeout(timer)
     }
-  }, [active])
+  }, [active, enabled])
   useEffect(() => () => cancel(), [])
   const clearResult = (): void => {
     cancel()
@@ -78,7 +81,7 @@ export function TextTranslation({ active = true }: { active?: boolean }): React.
 
   const translate = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault()
-    if (busy || !message.trim() || message.length > MAX_MESSAGE_LENGTH || source === target) return
+    if (!enabled || busy || !message.trim() || message.length > MAX_MESSAGE_LENGTH || source === target) return
     const current = ++revision.current
     pending.current = current
     setBusy(true)
@@ -92,9 +95,11 @@ export function TextTranslation({ active = true }: { active?: boolean }): React.
     } catch {
       if (revision.current === current) setStatus('Could not translate. Please try again.')
     } finally {
-      pending.current = undefined
-      setPreview('')
-      setBusy(false)
+      if (pending.current === current) {
+        pending.current = undefined
+        setPreview('')
+        setBusy(false)
+      }
     }
   }
 
@@ -123,16 +128,16 @@ export function TextTranslation({ active = true }: { active?: boolean }): React.
       <div className="text-translation-languages">
         <label className="settings-field">
           {t('Source language')}
-          <select aria-label={t('Source language')} value={source} onChange={event => { clearResult(); setSource(event.target.value as Language) }}>{options}</select>
+          <FittingSelect aria-label={t('Source language')} value={source} onChange={event => { clearResult(); setSource(event.target.value as Language) }}>{options}</FittingSelect>
         </label>
         <button type="button" aria-label={t('Swap languages')} title={t('Swap languages')} onClick={() => {
           clearResult()
           setSource(target)
           setTarget(source)
-        }}>⇄</button>
+        }}><ToolIcon name="swap" /></button>
         <label className="settings-field">
           {t('Target language')}
-          <select aria-label={t('Target language')} value={target} onChange={event => { clearResult(); setTarget(event.target.value as Language) }}>{options}</select>
+          <FittingSelect aria-label={t('Target language')} value={target} onChange={event => { clearResult(); setTarget(event.target.value as Language) }}>{options}</FittingSelect>
         </label>
       </div>
       <div className="text-translation-message">
@@ -140,7 +145,7 @@ export function TextTranslation({ active = true }: { active?: boolean }): React.
         <button type="button" onClick={paste}>{t('Paste')}</button>
         <textarea id="text-translation-source" className="settings-input" ref={input} value={message} onChange={event => updateMessage(event.target.value)} />
       </div>
-      <button type="submit" className="text-translation-primary" disabled={busy || !message.trim() || message.length > MAX_MESSAGE_LENGTH || source === target}>
+      <button type="submit" className="text-translation-primary" disabled={!enabled || busy || !message.trim() || message.length > MAX_MESSAGE_LENGTH || source === target}>
         {t(busy ? 'Translating message…' : 'Translate')}
       </button>
       <div className="text-translation-message">

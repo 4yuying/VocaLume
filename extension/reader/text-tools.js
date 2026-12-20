@@ -62,13 +62,14 @@
   const SKIP_TAGS = new Set(['RT', 'RP', 'SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'MATH', 'CODE', 'PRE', 'KBD', 'SAMP', 'TEXTAREA', 'INPUT', 'SELECT', 'BUTTON', 'IFRAME', 'CANVAS', 'VIDEO', 'AUDIO']);
 
   /** Visible text of an element, reading ruby base text only (furigana in <rt> is dropped). */
-  function elementText(element) {
+  function elementText(element, preserveLines = false) {
     let out = '';
     const walk = node => {
-      if (node.nodeType === 3) { out += node.nodeValue; return; }
+      if (node.nodeType === 3) { out += preserveLines ? node.nodeValue : node.nodeValue.replace(/[\r\n\t]+/gu, ' '); return; }
       if (node.nodeType !== 1) return;
       if (SKIP_TAGS.has(node.tagName)) return;
-      if (node.hasAttribute?.('data-vlr')) return;
+      if (node.hasAttribute?.('data-vlr') || node.hasAttribute?.('hidden') ||
+        node.matches?.('[translate="no"],.notranslate,[aria-hidden="true"],[contenteditable]:not([contenteditable="false"]),.jtl-social-translation,.jtl-social-controls')) return;
       if (node.tagName === 'BR') { out += '\n'; return; }
       for (const child of node.childNodes) walk(child);
     };
@@ -113,6 +114,70 @@
     }
     if (rest.trim()) parts.push(rest);
     return parts.filter(part => part.trim());
+  }
+
+  // Keep sentence boundaries ahead of the general 240-character chat splitter.
+  // In particular, an HTML source line wrap and a decimal point are not stops.
+  function readerParts(source, limit = 230) {
+    if (source.length <= limit || /<i\d+>/iu.test(source)) return splitLongText(source, 1500);
+    const parts = [];
+    let rest = source;
+    while (rest.length > limit) {
+      const window = rest.slice(0, limit);
+      let cut = 0;
+      for (const m of window.matchAll(/(?:[。！？]|[.!?](?=\s)|\n)[”’」』"]?/gu)) {
+        if (m[0] === '.' && /\b(?:Dr|Ms|Mr|Mrs|Prof|St|e\.g|i\.e|[A-Z])$/u.test(window.slice(0,m.index))) continue;
+        cut = m.index + m[0].length;
+      }
+      if (!cut) {
+        cut = window.lastIndexOf(' ');
+        if (cut < limit / 2) cut = /[\uD800-\uDBFF]/u.test(window.at(-1)) ? limit - 1 : limit;
+        const token = /(?:https?:\/\/|www\.)\S*$/iu.exec(window);
+        if (token && cut > token.index) cut = token.index || Math.min(1500, /^\S+/u.exec(rest)[0].length);
+      }
+      parts.push(rest.slice(0, cut).trim());
+      rest = rest.slice(cut).trimStart();
+    }
+    if (rest) parts.push(rest);
+    return parts.filter(Boolean);
+  }
+
+  // Resolve ambiguous nouns within a single reading section. Nearby text
+  // is used here only, and never attached to requests or stored in settings.
+  function readingTerms(text, direction, context, user = [], figure = false) {
+    if ((!context && !figure) || user.length || !direction.endsWith('-zh')) return user;
+    const scope = context + ' ' + text;
+    const hints = [];
+    const add = (pattern, target) => {
+      const source = text.match(pattern)?.[0];
+      if (source && source !== text.trim()) hints.push({source, target});
+    };
+    if (direction === 'ja-zh') {
+      const books = /図書館|図書室|蔵書|貸出中の本|借りた本/u.test(scope);
+      const payment = /融資|銀行|借入|返済|ローン|債務|利息|借金|支払/u.test(scope);
+      const equipment = /端末|機器|機材|車両|備品|レンタル|タブレット|ノートパソコン|自転車/u.test(text);
+      if (equipment && !payment) {
+        add(/返却期限|返却期日/u, '歸還期限');
+      } else if (books && !payment && !/鍵/u.test(text)) {
+        if (/返却期限|返却期日/u.test(text)) add(/返却期限|返却期日/u, '還書期限');
+        else add(/返却日/u, '還書日');
+      }
+    } else if (direction === 'en-zh') {
+      // A series in a chart can have a band. Require both a figure and
+      // quantitative context. Do not change music, radio or age groups.
+      if (figure && /\b(?:shaded|percentile|quantile|axis|plotted|median|by (?:day|week|month|year|quarter))\b/iu.test(text) &&
+        /\b(?:narrow(?:er)?|wid(?:e|er|th)|thin(?:ner)?|thick(?:er)?|shaded|upper|lower|darker|lighter)\b/iu.test(text) &&
+        !/\b(?:rock|jazz|music\w*|concerts?|singers?|artists?|stage|songs?|albums?|tour|festival|perform\w*|play\w*|marching|age|salary|radio|frequency|spectrum|wavelength|rubber|wrist|watch|wedding|confidence)\b/iu.test(text)) {
+        add(/\bbands?\b/iu, '帶狀區域');
+      }
+      if (/\b(?:flights?|airports?|boarding pass|airline)\b/iu.test(scope) && !/\b(?:park|stadium|venue)\b/iu.test(scope)) {
+        add(/\bgate(?= [A-Z]?\d)/iu, '登機門');
+      }
+      if (/\b(?:railway|train station|railroad|trains?)\b/iu.test(scope) && !/\b(?:software|digital|online|app)\b/iu.test(scope)) {
+        add(/\bplatform(?= [A-Z]?\d)/iu, '月台');
+      }
+    }
+    return hints;
   }
 
   /** Terms from a glossary that appear in the text, longest first. */
@@ -447,7 +512,7 @@
   }
 
   root.VocaLumeReaderText = Object.freeze({
-    cleanSubtitle, SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText,
+    cleanSubtitle, SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText, readerParts, readingTerms,
     matchingTerms, requestTranslation, pageStatus, SLOW_ENGINE_MS, parseTagged, stripTags, parseGlossary, formatGlossary, quadBox, groupOcrRegions, groupPdfItems, findBubble
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -4,7 +4,10 @@
 import {recognize} from './ocr-engine.mjs';
 
 const T = globalThis.VocaLumeReaderText;
-let port;
+let port, revision = 0;
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && (changes.translationEnabled || changes.extensionEnabled)) revision++;
+});
 
 addEventListener('message', event => {
   // Accept exactly one port, from the page that embeds this frame.
@@ -64,19 +67,24 @@ async function translate(text, target, lang, glossary) {
 }
 
 async function run({id, dataUrl, crop, viewport, target, lang, glossary}) {
-  const send = payload => port.postMessage({id, ...payload});
+  const current = revision;
+  const saved = await chrome.storage.local.get(['extensionEnabled','translationEnabled']);
+  if (saved.extensionEnabled === false || saved.translationEnabled === false || current !== revision) return;
+  const send = payload => current === revision && port.postMessage({id, ...payload});
   try {
     const {image, scale} = await imageFrom(dataUrl, crop, viewport);
+    if (current !== revision) return;
     const result = await recognize(image, (loaded, total) => send({type: 'progress', loaded, total}));
     const toPage = box => ({x: crop.x + box.x / scale, y: crop.y + box.y / scale, w: box.w / scale, h: box.h / scale});
     const blocks = [];
     for (const block of T.groupOcrRegions(result.regions)) {
+      if (current !== revision) return;
       blocks.push({...block, glyph: block.glyph / scale, box: toPage(block.box), bubble: await bubbleFor(image, block, toPage)});
     }
     send({type: 'blocks', blocks});
     let next = 0;
     const worker = async () => {
-      while (next < blocks.length) {
+      while (current === revision && next < blocks.length) {
         const index = next++;
         try { send({type: 'translation', index, text: await translate(blocks[index].text, target, lang, glossary)}); }
         catch (_error) { send({type: 'translation', index, text: blocks[index].text, failed: true}); }

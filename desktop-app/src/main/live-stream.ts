@@ -1,3 +1,4 @@
+import { isTwitchChannel } from '../live-channel'
 import { execFile, spawn } from 'node:child_process'
 import { setTimeout as wait } from 'node:timers/promises'
 import { createLogger } from './logger'
@@ -80,7 +81,7 @@ export async function resolveLiveStream(tool: string, page: string, signal?: Abo
   if (!info.url) throw new LiveStreamError(CANNOT_OPEN, { cause: output })
   return {
     url: info.url,
-    ...(/^https?:\/\/(?:[a-z0-9-]+\.)*twitch\.tv\/[a-z0-9_]+\/?(?:[?#].*)?$/i.test(page) ? { twitch: true as const } : {}),
+    ...(isTwitchChannel(page) ? { twitch: true as const } : {}),
     headers: info.http_headers ?? {},
     live: info.is_live === true,
     playlist: info.protocol?.startsWith('m3u8') ?? false

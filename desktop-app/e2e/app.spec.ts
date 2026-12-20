@@ -120,8 +120,8 @@ test.describe('Engine selection', () => {
     const engineGroup = settingsWindow.locator('[role="radiogroup"]')
     await expect(engineGroup).toBeVisible()
 
-    // Verify key engine radio inputs exist. Post-#702 the UI is capped at
-    // Auto / HY-MT 1.5 / Hunyuan-MT 7B / Online (+ Apple Translate on macOS).
+    await expect(engineGroup.getByRole('radio', { name: /PLaMo 3 Translate 0\.8B/ })).toBeVisible()
+    await expect(engineGroup.getByRole('radio', { name: /Hy-MT3 1\.8B/ })).toBeVisible()
     const radios = engineGroup.locator('input[name="engine"]')
     const count = await radios.count()
     expect(count).toBeGreaterThanOrEqual(4)
@@ -166,7 +166,7 @@ test.describe('Start/Stop pipeline', () => {
     test.skip(process.env.JTL_AUDIO_TEST !== '1', 'Set JTL_AUDIO_TEST=1 for an explicit audio-device test')
     if (process.env.JTL_TEST_MODELS) {
       await openSection('Models')
-      await settingsWindow.locator('[role="radiogroup"] label').filter({hasText:'HY-MT 1.5 (Offline default)'}).locator('input').check()
+      await settingsWindow.getByRole('radio', { name: /PLaMo 3 Translate 0\.8B/ }).check()
     }
     const startBtn = settingsWindow.locator('button[aria-label="Start translation"]')
     await startBtn.click()
@@ -271,6 +271,9 @@ test.describe('Window management', () => {
 
     await output.selectOption('off')
     await expect.poll(hasOverlay).toBe(true)
+    // The replacement BrowserWindow has a URL before its renderer mounts.
+    const restored = app.windows().find(window => window.url().endsWith('#/subtitle'))!
+    await expect(restored.locator('[data-caption-box]')).toBeAttached({ timeout: 15_000 })
   })
 
   test('caption modes hold one or rotate four completed translations', async () => {
@@ -430,4 +433,42 @@ test.describe('Simple navigation', () => {
     await filesTab.press('End')
     await expect(settingsWindow.getByRole('tab', {name: 'Advanced settings', exact: true})).toBeFocused()
   })
+})
+
+test('transcription mode clears translations and retains the Hy-MT3 choice', async () => {
+  await openSection('Models')
+  const hy = settingsWindow.getByRole('radio', { name: /Hy-MT3 1\.8B/ })
+  await hy.check()
+  const save = settingsWindow.getByRole('button', { name: 'Save settings', exact: true })
+  await save.click()
+  const engine = () => settingsWindow.evaluate(async () => (await window.api.getSettings()).translationEngine)
+  await expect.poll(engine).toBe('offline-hymt3')
+  await openSection('Live translation')
+  const overlay = app.windows().find(window => window.url().endsWith('#/subtitle'))!
+  const card = overlay.locator('[data-caption-box]')
+  await expect(card).toBeAttached({ timeout: 15_000 })
+  const caption = (only: boolean) => app.evaluate(({ BrowserWindow }, transcriptionOnly) => {
+    const win = BrowserWindow.getAllWindows().find(window => window.webContents.getURL().endsWith('#/subtitle'))!
+    win.webContents.send('translation-result', {
+      sourceText: transcriptionOnly ? '原文だけ' : '最初の字幕',
+      translatedText: transcriptionOnly ? '' : 'First caption',
+      timestamp: Date.now(), transcriptionOnly
+    })
+  }, only)
+  await caption(false)
+  await expect(card.getByText('First caption')).toBeAttached()
+  const power = settingsWindow.getByRole('switch', { name: 'Translation', exact: true })
+  await power.click()
+  await expect(power).toHaveAttribute('aria-disabled', 'false')
+  await expect(settingsWindow.getByRole('button', { name: 'Start transcription' })).toBeEnabled()
+  await expect(card.getByText('First caption')).toHaveCount(0)
+  await caption(true)
+  await expect(card.getByText('原文だけ')).toBeAttached()
+  await expect(card.getByText('First caption')).toHaveCount(0)
+  await power.click()
+  await expect(settingsWindow.getByRole('button', { name: 'Start translation' })).toBeEnabled()
+  await expect(card.getByText('原文だけ')).toHaveCount(0)
+  await openSection('Models')
+  await expect(hy).toBeChecked()
+  await expect.poll(engine).toBe('offline-hymt3')
 })

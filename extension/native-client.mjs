@@ -51,9 +51,20 @@ export class NativeClient {
     if(!this.pending.delete(id))return;
     reject(new Error(`${op} timed out`));
    },timeout);
-   this.pending.set(id,{resolve,reject,timer,progress});
+   this.pending.set(id,{resolve,reject,timer,progress,op});
    try{this.port.postMessage({id,op,...fields});}catch(error){clearTimeout(timer);this.pending.delete(id);const failed=this.port;this.port=null;this.rejectAll(error.message);failed?.disconnect();reject(error);}
   });
+ }
+ cancelTranslations(){
+  this.generation++;
+  for(const [id,job] of this.pending){
+   if(job.op!=='translate'&&job.op!=='prepare-text')continue;
+   clearTimeout(job.timer);this.pending.delete(id);job.reject(new Error('TRANSLATION_DISABLED'));
+  }
+  // Signal only an existing companion. Older companions can reject the
+  // operation or time out without affecting capture or local cancellation.
+  if(!this.port)return Promise.resolve();
+  return this.requestOnce('cancel-translation',{launch:false},1500).catch(()=>{});
  }
  close(){this.generation++;const port=this.port;this.port=null;this.rejectAll('Desktop companion stopped');port?.disconnect();}
 }

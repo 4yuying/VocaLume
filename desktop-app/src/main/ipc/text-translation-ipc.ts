@@ -1,3 +1,4 @@
+import { power } from '../translation-power'
 import { ipcMain } from 'electron'
 import { prepareTextModel } from '../prepare-text-model'
 import { ALL_LANGUAGES, type Language } from '../../engines/types'
@@ -51,7 +52,9 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: (id
   }
 
   return async (input: unknown, from: unknown, to: unknown, requestSignal?: AbortSignal, onPreview?: (text: string) => void): Promise<string> => {
-    requestSignal?.throwIfAborted()
+    const turn = power.requireEnabled()
+    requestSignal = requestSignal ? AbortSignal.any([turn, requestSignal]) : turn
+    requestSignal.throwIfAborted()
     if (typeof input !== 'string' || !input.trim() || input.length > MAX_INPUT_LENGTH) throw new Error('Invalid text length')
     if (!isLanguage(from) || !isLanguage(to) || from === to) throw new Error('Invalid translation languages')
     if (translating) throw new Error('A text translation is already running')
@@ -119,6 +122,7 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: (id
             remainingRetries--
             continue // Rejoin at background priority so the waiting caption runs first.
           }
+          requestSignal.throwIfAborted()
           ownedTranslator = createOwnedTranslator(engine)
           ownedEngine = engine
           // A first-time download must not keep live capture waiting in this queue.
@@ -140,6 +144,7 @@ export function createTextTranslator(ctx: AppContext, createOwnedTranslator: (id
           prefix += value
         }
       }
+      requestSignal.throwIfAborted()
       return prefix
     } finally {
       try {
@@ -181,7 +186,9 @@ export function registerTextTranslationIpc(ctx: AppContext): void {
   })
   ipcMain.handle('prepare-text', () => {
     if (process.env.VOCALUME_CAPTION_TIMING === '1') console.info('Model phase panel request')
-    return prepareTextModel(ctx, () => !active)
+    const turn = power.signal
+    if (!power.enabled || (ctx.pipeline?.active && ctx.pipeline.transcriptionOnly)) return false
+    return prepareTextModel(ctx, () => !active && !turn.aborted)
   })
   ipcMain.handle('cancel-text', (event, id: number) => {
     if (active && active.sender === event.sender && active.id === id) active.controller.abort()

@@ -1,7 +1,7 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import vm from 'node:vm';import fs from 'node:fs';
 
 /** Headless caption window with a DOM stub that records what render() builds. */
-function panel(){
+function panel(saved={}){
  const styles={};
  const make=()=>({className:'',classList:{add(){}},style:{setProperty(k,v){styles[k]=v;}},dataset:{},
   children:[],textContent:'',append(...kids){this.children.push(...kids);},
@@ -12,7 +12,7 @@ function panel(){
   getBoundingClientRect:()=>({left:0,top:0,width:500,height:300}),
   addEventListener(){},removeEventListener(){},setPointerCapture(){}};
  const window={innerWidth:1000,innerHeight:600,jtlCompactCaption:text=>text};
- const chrome={storage:{onChanged:{addListener(){}},local:{get:async()=>({}),set:async()=>{}}}};
+ const chrome={storage:{onChanged:{addListener(){}},local:{get:async()=>saved,set:async()=>{}}}};
  vm.runInNewContext(fs.readFileSync(new URL('../caption-window.js',import.meta.url),'utf8'),
   {window,chrome,document:{createElement:make}});
  return {panel:new window.JtlCaptionWindow(root,'rect'),root,styles};
@@ -114,4 +114,13 @@ test('layout rules stay in the stylesheet: half-line group spacing and wrap-when
  assert.match(css,/\.jtl-pair\+\.jtl-pair\{margin-top:\.675em\}/);
  assert.match(css,/white-space:normal!important/);
  assert.match(css,/overflow-wrap:anywhere/);
+});
+
+test('a legacy caption window retains custom colors before the popup opens',async()=>{
+ const t=panel({subtitleSettings:{fontSize:19,japaneseColor:'#ffc355',chineseColor:'#82e1ff',outlineWidth:4}});
+ await Promise.resolve();
+ assert.equal(t.styles['--jtl-size'],'19px');
+ assert.equal(t.styles['--jtl-ja'],'#ffc355');
+ assert.equal(t.styles['--jtl-zh'],'#82e1ff');
+ assert.equal(t.styles['--jtl-outline'],'4px');
 });

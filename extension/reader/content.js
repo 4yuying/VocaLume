@@ -1,7 +1,7 @@
 // VocaLume reading tools on any website: whole-page and web-novel translation, selection
 // translation, translated subtitles for streaming video (anime and more), and on-screen
 // OCR translation for manga. Text goes through the same engine VocaLume uses everywhere
-// else (local PLaMo / desktop app / the API the user chose).
+// else (the selected desktop model or the API the user chose).
 (() => {
   // A copy left behind by an extension reload has a dead connection; the one the background
   // injects for Alt+A must still start next to it. Older versions marked the page with `true`.
@@ -22,15 +22,17 @@
       const all = saved.readerGlossary || {};
       settings.glossary = [...(all.global || []), ...(all[host] || [])];
     }
-    if ('extensionEnabled' in saved) extensionOn = saved.extensionEnabled !== false;
+    if ('extensionEnabled' in saved) masterOn = saved.extensionEnabled !== false;
+    if ('translationEnabled' in saved) translateOn = saved.translationEnabled !== false;
+    extensionOn = masterOn && translateOn;
     if ('readerSelectionButton' in saved) settings.selectionButton = saved.readerSelectionButton !== false;
     if ('readerSubtitles' in saved) settings.subtitles = {enabled: false, mode: 'bilingual', ...(saved.readerSubtitles || {})};
     if ('readerAutoSites' in saved) settings.autoSites = saved.readerAutoSites || {};
     if ('readerPageMode' in saved) settings.pageMode = saved.readerPageMode === 'replace' ? 'replace' : 'bilingual';
   }
-  let extensionOn = true;
-  const SETTING_KEYS = ['extensionEnabled', 'languageSettings', 'readerGlossary', 'readerSelectionButton', 'readerSubtitles', 'readerAutoSites', 'readerPageMode'];
-  const ready = chrome.storage.local.get(SETTING_KEYS).then(applySettings).catch(() => {});
+  let masterOn = true, translateOn = true, extensionOn = true;
+  const SETTING_KEYS = ['extensionEnabled', 'translationEnabled', 'languageSettings', 'readerGlossary', 'readerSelectionButton', 'readerSubtitles', 'readerAutoSites', 'readerPageMode', 'writingQuality', 'writingStyle', 'speechMode'];
+  const ready = chrome.storage.local.get(SETTING_KEYS).then(applySettings).catch(() => { extensionOn = false; });
 
   // ---------- translation client ----------
   let contextLost = false;
@@ -40,25 +42,41 @@
   let nextPreview = 0, epoch = 0;
   // Interactive requests get one reserved slot even during a full-page job.
   const urgent = [];
-  let running = 0;
+  // Finish the original viewport without starving a reader who jumps down.
+  // Share the engine during sustained scrolling. Finish a short remaining
+  // tail of headings/metadata together. A page jump still takes the next slot.
+  let running = 0, burst = 0, jumped = false, lastScrollTop = 0;
+  function nextReadingJob() {
+    if (jumped || burst >= 4) {
+      const fresh = queue.findIndex(job => job.visible && !job.initial);
+      if (fresh >= 0 && (jumped || queue.some(job => job.initial && job.cost >= .7))) {
+        burst = 0; jumped = false;
+        return queue.splice(fresh, 1)[0];
+      }
+    }
+    const job = queue.shift();
+    burst = job.initial ? burst + job.cost : 0;
+    return job;
+  }
   function pump() {
-    while ((running < 4 && urgent.length) || (running < 3 && queue.length)) {
-      const job = urgent.shift() || queue.shift();
+    while ((running < 4 && urgent.length) || (running < 2 && queue.length)) {
+      const job = urgent.shift() || nextReadingJob();
       running++;
       job.run().then(job.resolve, job.reject).finally(() => { running--; pump(); });
     }
   }
-  const schedule = (run, priority = false) => new Promise((resolve, reject) => {
-    const job = {run, resolve, reject};
+  const schedule = (run, priority = false, owner, size = 120) => new Promise((resolve, reject) => {
+    const job = {run, resolve, reject, owner, cost: Math.min(1, Math.max(.2, size / 120)), initial: owner && page.blocks.get(owner)?.initial};
     (priority ? urgent : queue).push(job);
     pump();
   });
-  async function request(text, direction, priority, local, onPreview) {
+  async function request(text, direction, priority, local, glossary, onPreview, prose, pageRun) {
+    if (!extensionOn) throw new Error('cancelled');
     if (contextLost) throw new Error('reload');
     const previewId = onPreview ? ++nextPreview : undefined;
     if (onPreview) previews.set(previewId, onPreview);
     try {
-      const response = await T.requestTranslation(chrome.runtime, {text, direction, priority, local, ...(previewId && {previewId}), glossary: T.matchingTerms(text, settings.glossary)});
+      const response = await T.requestTranslation(chrome.runtime, {text, direction, priority, local, ...(pageRun && {pageRun}), ...(prose && {prose}), ...(previewId && {previewId}), glossary: T.matchingTerms(text, glossary)});
       if (!response?.ok) throw new Error(response?.error || 'failed');
       return String(response.text || '').trim();
     } catch (error) {
@@ -67,20 +85,44 @@
     } finally { previews.delete(previewId); }
   }
   /** Translates one block of text into the reading language. Resolves '' when nothing to do. */
-  function translate(text, {priority = false, local = false, lang = pageLang(), plain = text, onPreview} = {}) {
+  function translate(text, {priority = false, local = false, lang = pageLang(), plain = text, onPreview, owner} = {}) {
     const source = String(text || '').trim();
     const direction = T.directionFor(plain, settings.target, lang);
     if (!direction || !T.isTranslatable(plain)) return Promise.resolve('');
-    const generation = epoch;
-    const key = JSON.stringify([direction, local, source, T.matchingTerms(source, settings.glossary)]);
+    // A same-document navigation can reuse sender.documentId. Keep the
+    // address private to this page. Only its numeric generation is sent.
+    if (owner && page.route !== location.href) {
+      page.route = location.href;
+      page.run = (page.run || 0) + 1;
+      page.lead = false;
+      memo.clear();
+    }
+    const generation = epoch, run = page.run;
+    const user = T.matchingTerms(source, settings.glossary);
+    const nearby = owner?.previousElementSibling;
+    const context = nearby?.matches('p,h1,h2,h3,h4,blockquote') && !nearby.matches(SKIP_SELECTOR) &&
+      !owner.closest('[role="log"],[role="feed"]') ? (page.blocks.get(nearby)?.source || T.elementText(nearby)).slice(-320) : '';
+    const figure = !!owner?.closest('figure,figcaption,[role="figure"]');
+    const glossary = T.readingTerms(source, direction, context, user, figure);
+    // Only editorial paragraphs qualify. Keep handles, creator and chat names intact.
+    const prose = direction === 'ja-zh' && source.includes('さん') && !user.length && !priority &&
+      !!owner?.matches('p') && !owner.closest('[role="log"],[role="feed"],[aria-live],[contenteditable],blockquote,aside,nav,footer,[class*="chat" i],[class*="comment" i],[id*="chat" i],[id*="comment" i],[itemprop="comment"]') &&
+      !/(?:^|\.)(?:youtube\.com|twitch\.tv|discord\.com|x\.com|twitter\.com|tiktok\.com|bilibili\.com)$/iu.test(host);
+    const key = JSON.stringify([direction, local, source, glossary, prose]);
     if (!memo.has(key)) {
-      const parts = T.splitLongText(source, 1500);
+      const parts = owner || priority ? T.readerParts(source, owner && /^(?:en|fr|es|it|pt|de)-/u.test(direction) ? 420 : 230) : T.splitLongText(source, 1500);
       const task = Promise.all(parts.map((part, index) => schedule(() => {
-        if (generation !== epoch || !extensionOn) return Promise.reject(new Error('cancelled'));
-        return request(part, direction, priority, local, !index && onPreview ? value => {
+        if (generation !== epoch || !extensionOn || owner?.isConnected === false) return Promise.reject(new Error('cancelled'));
+        // The engine and native port can avoid emitting every partial token
+        // for offscreen prefetch. The final answer always comes through.
+        const rect = owner?.getBoundingClientRect();
+        const preview = !index && onPreview && (!rect || rect.top < innerHeight && rect.bottom > 0);
+        return request(part, direction, priority, local, glossary, preview ? value => {
           if (generation === epoch && extensionOn) onPreview(value);
-        } : undefined);
-      }, priority)))
+        } : undefined, prose,
+          !priority && owner?.matches('p') && page.lead && page.run === run && page.blocks.size >= 8 && part.length >= 60 &&
+          !owner.closest('[role="log"],[role="feed"],[aria-live],[contenteditable],aside,nav,footer,blockquote,[class*="chat" i],[class*="comment" i],[itemprop="comment"]') ? run : undefined);
+      }, priority, owner, part.length)))
         .then(results => results.join(/-(?:zh|ja)$/u.test(direction) ? '' : ' ').trim());
       task.catch(() => { if (memo.get(key) === task) memo.delete(key); });
       memo.set(key, task);
@@ -97,24 +139,28 @@
     hostEl.setAttribute('data-vlr', '');
     const shadow = hostEl.attachShadow({mode: 'closed'});
     shadow.innerHTML = `<style>
-      :host{all:initial}
-      .pill{position:fixed;right:16px;bottom:16px;z-index:2147483646;display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:min(560px,calc(100vw - 32px));
-        font:13px/1.4 system-ui,-apple-system,"Segoe UI","PingFang TC","Noto Sans TC",sans-serif;color:#0f172a;background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:6px 8px;box-shadow:0 6px 24px rgba(15,23,42,.18)}
+      :host{all:initial;display:contents}
+      :host([data-reader-toolbar]){display:block!important;box-sizing:border-box;min-width:0;flex:0 0 auto;grid-column:1/-1}
+      :host([data-reader-toolbar]) .pill{position:relative;inset:auto;z-index:auto;margin:8px auto;width:fit-content;max-width:calc(100% - 8px)}
+      .pill.above{bottom:auto;top:12px}
+      .pill{box-sizing:border-box;position:fixed;right:16px;bottom:16px;z-index:2147483646;display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:min(560px,calc(100vw - 32px));
+        font:13px/1.4 system-ui,-apple-system,"Segoe UI","PingFang TC","Noto Sans TC",sans-serif;color:#262626;background:#fff;border:1px solid #bcbcbc;border-radius:6px;padding:6px 8px;box-shadow:0 6px 24px rgba(15,23,42,.18)}
       .pill[hidden]{display:none}
-      .brand{font-weight:700;color:#2563eb;margin-right:2px}
+      .brand{font-weight:700;color:#0165dd;margin-right:2px}
       .msg{padding:0 4px}
       button,label{font:inherit;color:inherit}
-      button{border:1px solid #cbd5e1;background:#f8fafc;border-radius:8px;padding:3px 8px;cursor:pointer}
-      button:hover{background:#e2e8f0}
-      button.primary{background:#2563eb;border-color:#2563eb;color:#fff}
+      button{border:1px solid #bcbcbc;background:#f7f7f7;border-radius:5px;padding:3px 8px;cursor:pointer}
+      button:hover{background:#e2e2e2}
+      button.primary{background:#0165dd;border-color:#0165dd;color:#fff}
       label{display:flex;align-items:center;gap:4px;cursor:pointer}
       .x{border:0;background:transparent;font-size:16px;line-height:1;padding:2px 6px}
-      .bubble{position:fixed;z-index:2147483647;max-width:min(420px,calc(100vw - 24px));max-height:50vh;overflow:auto;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:12px;
-        box-shadow:0 10px 30px rgba(15,23,42,.22);padding:10px 12px;font:15px/1.6 system-ui,-apple-system,"PingFang TC","Noto Sans TC","Hiragino Sans",sans-serif;white-space:pre-wrap}
+      .bubble{box-sizing:border-box;overflow-wrap:anywhere;position:fixed;z-index:2147483647;max-width:min(420px,calc(100vw - 24px));max-height:50vh;overflow:auto;background:#fff;color:#262626;border:1px solid #bcbcbc;border-radius:6px;
+        box-shadow:0 10px 30px rgba(15,23,42,.22);padding:10px 12px;font:15px/1.6 system-ui,-apple-system,"PingFang TC","Noto Sans TC","Hiragino Sans",sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
       .bubble .bar{display:flex;gap:6px;justify-content:flex-end;margin-top:8px;font-size:12px}
-      .bubble .src{color:#64748b;font-size:12px;margin-bottom:6px;max-height:4.8em;overflow:hidden}
-      .fab{position:fixed;z-index:2147483647;width:28px;height:28px;border-radius:50%;border:0;background:#2563eb;color:#fff;font:700 13px/28px system-ui,sans-serif;padding:0;text-align:center;box-shadow:0 3px 10px rgba(37,99,235,.4);cursor:pointer}
-      @media (prefers-color-scheme: dark){.pill,.bubble{background:#0f172a;color:#e2e8f0;border-color:#334155}button{background:#1e293b;border-color:#334155}button:hover{background:#334155}.bubble .src{color:#94a3b8}}
+      .bubble .src{color:#595959;font-size:12px;margin-bottom:6px;max-height:6.4em;overflow:auto}
+      .fab{position:fixed;z-index:2147483647;width:28px;height:28px;border-radius:50%;border:0;background:#0165dd;color:#fff;font:700 13px/28px system-ui,sans-serif;padding:0;text-align:center;box-shadow:0 3px 10px rgba(1,101,221,.4);cursor:pointer}
+      @media (prefers-color-scheme: dark){.brand{color:#98c5ff}.pill,.bubble{background:#2d2d2d;color:#e2e2e2;border-color:#505050}button{background:#242424;border-color:#505050}button:hover{background:#505050}.bubble .src{color:#bcbcbc}}
+    button:focus-visible,input:focus-visible{outline:2px solid currentColor;outline-offset:2px}input{accent-color:#0165dd}
     </style><div class="pill" hidden></div>`;
     (document.body || document.documentElement).append(hostEl);
     ui = {host: hostEl, shadow, pill: shadow.querySelector('.pill')};
@@ -122,18 +168,35 @@
   }
   let pillOwner = '';
   function showPill(owner, build) {
-    const {pill} = uiRoot();
+    const {pill,host: container} = uiRoot();
+    const toolbar = owner === 'page';
+    if (toolbar && !container.hasAttribute('data-reader-toolbar')) {
+      const body = document.body;
+      // Keep controls in flow, leaving text and fields unobstructed.
+      // Avoid inserting a sibling into a horizontal flex row.
+      if (body && !(/flex/.test(getComputedStyle(body).display) && getComputedStyle(body).flexDirection.startsWith('row')))
+        body.prepend(container);
+    }
+    container.toggleAttribute('data-reader-toolbar', toolbar);
+    pill.classList.remove('above');
     pillOwner = owner;
     pill.replaceChildren();
     const brand = document.createElement('span');
     brand.className = 'brand'; brand.textContent = 'VocaLume';
     pill.append(brand, ...build());
-    const close = button('×', () => { pill.hidden = true; if (owner === 'manga') clearManga(); });
+    const close = button('×', () => { if (owner === 'page') page.dismissed = true; pill.hidden = true; if (owner === 'manga') clearManga(); });
     close.className = 'x'; close.title = t('關閉');
     pill.append(close);
     pill.hidden = false;
+    if (owner === 'selection' && selectionAnchor?.getBoundingClientRect().bottom > pill.getBoundingClientRect().top - 8)
+      pill.classList.add('above');
   }
-  const hidePill = owner => { if (ui && pillOwner === owner) ui.pill.hidden = true; };
+  const hidePill = owner => {
+    if (!ui || pillOwner !== owner) return;
+    ui.pill.hidden = true;
+    ui.host.removeAttribute('data-reader-toolbar');
+    if (!ui.shadow.querySelector('.fab,.bubble')) ui.host.remove();
+  };
   function button(label, onClick, primary = false) {
     const element = document.createElement('button');
     element.type = 'button'; element.textContent = label;
@@ -150,7 +213,7 @@
   // ---------- in-place replacement ----------
   // The translation is written into the page's own text nodes. Links and emphasis travel with it
   // as <i1>…</i1>, so they end up around the right words and keep working.
-  const UNTOUCHED = 'script,style,noscript,template,svg,math,textarea,select,button,iframe,[data-vlr]:not([data-vlr-seg]),.vlr-tr';
+  const UNTOUCHED = 'script,style,noscript,template,svg,math,textarea,select,button,iframe,[contenteditable]:not([contenteditable="false"]),[data-vlr]:not([data-vlr-seg]),.vlr-tr';
   const KEPT = 'code,kbd,samp,[translate="no"],.notranslate';
   const INLINE_DISPLAY = /^(?:inline$|contents|ruby)/u;
   function blockOf(element) {
@@ -164,13 +227,18 @@
     const add = node => {
       const parent = node.parentElement;
       if (!parent || parent.closest(UNTOUCHED) || !parent.getClientRects().length) return;
+      const keep = parent.closest(KEPT);
+      // Keep protected inline elements in the sentence as opaque positions.
+      // Never include their contents in a model request. A nested boundary
+      // that cannot be represented at this level ends the current run.
+      if (keep && (keep.parentElement !== blockOf(keep) || range)) { group = null; return; }
       const start = range && node === range.startContainer ? range.startOffset : 0;
       const end = range && node === range.endContainer ? range.endOffset : node.nodeValue.length;
       if (end <= start) return;
       const owner = blockOf(parent.closest('ruby') || parent);
       if (!group || owner !== block) { group = []; groups.push(group); block = owner; }
       // Furigana belongs to the original words, so it goes away with them.
-      group.push({node, start, end, original: node.nodeValue, text: parent.closest('rt,rp') ? '' : node.nodeValue.slice(start, end)});
+      group.push({node, start, end, original: node.nodeValue, keep, text: keep || parent.closest('rt,rp') ? '' : node.nodeValue.slice(start, end)});
     };
     if (root.nodeType === 3) add(root);
     else {
@@ -183,7 +251,7 @@
   }
   /** Splits one group into plain runs and inline elements, and writes the text to translate. */
   function layoutGroup(slots) {
-    const words = slots.filter(slot => slot.text.trim());
+    const words = slots.filter(slot => slot.keep || slot.text.trim());
     let base = words[0].node.parentElement;
     while (!words.every(slot => base.contains(slot.node))) base = base.parentElement;
     if (base.tagName === 'RUBY') base = base.parentElement;
@@ -197,9 +265,10 @@
       tags[tags.length - 1].slots.push(slot);
     }
     const textOf = list => list.map(slot => slot.text).join('');
+    const tagText = tag => tag.keep ? 'X' : textOf(tag.slots);
     const pre = /^(?:pre|break)/u.test(getComputedStyle(base).whiteSpace);
     const tidy = text => (pre ? text : text.replace(/\s+/gu, ' ')).trim();
-    const source = tidy(gaps.map((gap, index) => textOf(gap) + (tags[index] ? `<i${index + 1}>${textOf(tags[index].slots)}</i${index + 1}>` : '')).join(''));
+    const source = tidy(gaps.map((gap, index) => textOf(gap) + (tags[index] ? `<i${index + 1}>${tagText(tags[index])}</i${index + 1}>` : '')).join(''));
     return {slots, base, gaps, tags, source, plain: T.stripTags(source)};
   }
   /** Puts `elements` (siblings) into a new order without disturbing anything between them. */
@@ -223,6 +292,7 @@
     // An element that is only partly selected cannot move: its other half would move too.
     const moved = order?.some((element, index) => element !== elements[index]);
     if (moved && slots.some(slot => slot.start > 0 || slot.end < slot.original.length)) parsed = null;
+    if (!parsed && tags.some(tag => tag.keep)) return null;
     const swap = {slots: gaps.concat(tags.map(tag => tag.slots)).flat(), elements, order: parsed ? order : elements, created: [], translated: T.stripTags(translated)};
     const first = slots.find(slot => slot.text.trim()), last = slots.findLast(slot => slot.text.trim());
     const lead = /^\s*/u.exec(first.text)[0], trail = /\s*$/u.exec(last.text)[0];
@@ -254,12 +324,37 @@
     const untouched = parent && swap.order.every((element, index, all) => element.parentNode === parent &&
       (!index || all[index - 1].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING));
     if (untouched) arrange(swap.order, swap.elements);
-    for (const slot of swap.slots) if (slot.node.nodeValue === slot.written) slot.node.nodeValue = slot.original;
+    for (const slot of swap.slots) if (!slot.keep && slot.node.nodeValue === slot.written) slot.node.nodeValue = slot.original;
   }
   /** Translates one group and replaces it. Resolves null when it needs no translation. */
   async function swapGroup(slots, options) {
     const layout = layoutGroup(slots);
-    const translated = await translate(layout.source, {...options, plain: layout.plain});
+    const lang = layout.base.closest('[lang]')?.lang || pageLang();
+    const config = {...options, lang, plain: layout.plain};
+    let translated;
+    // An unbalanced response must never empty or repurpose an interactive link.
+    // Preserve each boundary and translate its text in place on a failed alignment.
+    if (layout.tags.length) {
+      const aligned = layout.source.length <= 230
+        ? await translate(layout.source, config).catch(error => {
+          if (error.message === 'TRANSLATION_DISABLED' || options.cancelled?.()) throw error;
+          return '';
+        }) : '';
+      const parsed = T.parseTagged(aligned, layout.tags.length);
+      if (parsed && parsed.tags.every((tag, index) => layout.tags[tag.id - 1].keep
+        ? tag.id === index + 1 && tag.text.trim() === 'X' : tag.text.trim())) translated = aligned;
+      else {
+        const fragment = async slots => {
+          const original = slots.map(slot => slot.text).join('');
+          if (!original.trim() || options.cancelled?.()) return original;
+          const value = await translate(original, {...options, lang});
+          return value ? original.replace(original.trim(), () => value) : original;
+        };
+        const gaps = await Promise.all(layout.gaps.map(fragment));
+        const tags = await Promise.all(layout.tags.map(tag => tag.keep ? '' : fragment(tag.slots)));
+        translated = gaps.map((gap,i) => gap + (i < tags.length ? `<i${i+1}>${tags[i]}</i${i+1}>` : '')).join('');
+      }
+    } else translated = await translate(layout.source, config);
     if (!translated || translated === layout.source || options.cancelled?.()) return null;
     return applySwap(layout, translated);
   }
@@ -319,29 +414,40 @@
   function collectBlocks(root = document.body) {
     if (!root) return [];
     const found = [];
+    const claimed = new WeakSet();
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, {
       acceptNode: element => element.matches(SKIP_SELECTOR) || element.closest?.('[aria-hidden="true"]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
     });
     for (let element = walker.currentNode; element; element = walker.nextNode()) {
       if (element.nodeType !== 1 || element === root && root === document.body) continue;
-      if (element.hasAttribute('data-vlr-block')) continue;
-      const text = elementLength(element);
-      if (!text) continue;
+      if (element.closest('[data-vlr-block]') || element.closest('[contenteditable]:not([contenteditable="false"])')) continue;
+      if (claimed.has(element.parentElement)) { claimed.add(element); continue; }
+      if (!element.firstChild) continue;
       if (element.hasAttribute('data-vlr-seg')) { found.push(element); continue; }
-      if (BLOCK_TAGS.has(element.tagName) || (CONTAINER_TAGS.has(element.tagName) && directText(element))) {
-        if (!hasBlockChild(element)) { found.push(element); continue; }
+      const inlineGroup = element.matches('a,span,[role="heading"],[role="listitem"]') &&
+        !element.closest('button,pre,code,ruby') && !element.querySelector('p,div,section,li');
+      if (BLOCK_TAGS.has(element.tagName) || CONTAINER_TAGS.has(element.tagName) || inlineGroup) {
+        if (!hasBlockChild(element)) {
+          // Keep separate controls apart in navigation and flex/grid rows.
+          if (!directText(element) && element.children.length &&
+              (element.matches('nav,header,footer') || /flex|grid/u.test(getComputedStyle(element).display))) continue;
+          found.push(element); claimed.add(element); continue;
+        }
         if (directText(element) && element.querySelector(':scope > br')) {
           for (const segment of splitBreaks(element)) found.push(segment);
         }
       }
     }
-    return found.filter(element => element.getClientRects().length && T.isTranslatable(T.elementText(element)));
+    return found.filter(element => !element.querySelector('[data-vlr-block]') && element.getClientRects().length &&
+      getComputedStyle(element).visibility === 'visible' && T.isTranslatable(T.elementText(element)));
   }
   function registerBlocks(elements) {
     for (const element of elements) {
       if (page.blocks.has(element)) continue;
       element.setAttribute('data-vlr-block', '');
-      page.blocks.set(element, {state: 'waiting', source: ''});
+      const rect = element.getBoundingClientRect();
+      const initial = !page.scanned && rect.top < innerHeight && rect.bottom > 0;
+      page.blocks.set(element, {state: 'waiting', source: '', initial});
       page.observer.observe(element);
     }
     throttledPill();
@@ -353,6 +459,7 @@
     registerBlocks(collectBlocks(document.body));
     if (!page.scanned) { page.scanned = true; throttledPill(); }
   }
+  const blockSource = element => T.elementText(element, /^(?:pre|break)/u.test(getComputedStyle(element).whiteSpace));
   function fontSizeOf(element) {
     try { return getComputedStyle(element).fontSize; } catch { return ''; }
   }
@@ -363,29 +470,57 @@
       output.className = 'vlr-tr';
       output.setAttribute('data-vlr', '');
       output.style.setProperty('--vlr-size', fontSizeOf(element) || '1em');
+      const style = getComputedStyle(element);
+      if (style.webkitLineClamp !== 'none' || /hidden|clip/u.test(style.overflowY) || style.textOverflow === 'ellipsis') {
+        element.setAttribute('data-vlr-expand', '');
+      }
+      if (/flex/u.test(style.display) && style.flexDirection.startsWith('row')) element.setAttribute('data-vlr-wrap', '');
       element.append(output);
     }
+    // Only style our own translation, never wrap the original or replace a link.
+    const short = text.length <= 30 && (page.blocks.get(element)?.source.length ?? Infinity) <= 32;
+    output.toggleAttribute('data-vlr-label', short && !element.hasAttribute('data-vlr-wrap') &&
+      element.matches('header a,nav a,aside p,h1,h2,h3,th,td,[role="heading"],[role="log"] > div') &&
+      !element.querySelector('br,input,button,[contenteditable],a,[role="button"]'));
     output.lang = settings.target === 'zh' ? 'zh-Hant' : settings.target;
-    output.textContent = text;
+    if (output.hasAttribute('data-vlr-label')) {
+      const phrase = document.createElement('span');
+      phrase.setAttribute('data-vlr-phrase', '');
+      phrase.textContent = text;
+      output.replaceChildren(phrase);
+    } else output.textContent = text;
   }
   async function translateBlock(element) {
     const entry = page.blocks.get(element);
     if (!entry || !page.active || entry.state === 'busy') return;
     if (entry.swaps?.length && entry.swaps.every(swapAlive)) return;
-    const source = T.elementText(element);
+    const source = blockSource(element);
     if (entry.state === 'done' && entry.source === source) return;
     entry.state = 'busy'; entry.source = source; page.pending++;
     throttledPill();
     try {
       if (page.mode === 'replace') {
         const cancelled = () => page.blocks.get(element) !== entry || page.mode !== 'replace';
-        const swaps = await Promise.all(textGroups(element).map(slots => swapGroup(slots, {cancelled})));
-        if (page.blocks.get(element) !== entry) return;
-        entry.swaps = swaps.filter(Boolean);
+        const swaps = await Promise.allSettled(textGroups(element).map(slots => swapGroup(slots, {cancelled, owner: element})));
+        const applied = swaps.map(result => result.value).filter(Boolean);
+        const failed = swaps.find(result => result.status === 'rejected');
+        if (cancelled() || failed) {
+          applied.forEach(restoreSwap);
+          if (failed) throw failed.reason;
+          return;
+        }
+        if (entry.changed && (!applied.length || !applied.every(swapAlive))) {
+          applied.forEach(restoreSwap);
+          detachBlock(element, entry);
+          scanPage();
+          return;
+        }
+        entry.swaps = applied;
+        entry.rendered = blockSource(element);
       } else {
         const current = () => page.blocks.get(element) === entry && page.mode !== 'replace' &&
-          element.isConnected && T.elementText(element) === source;
-        const translated = await translate(source, {onPreview: value => {
+          element.isConnected && blockSource(element) === source;
+        const translated = await translate(source, {owner: element, lang: element.closest('[lang]')?.lang || pageLang(), onPreview: value => {
           if (current()) renderBlock(element, value + '…');
         }});
         if (page.blocks.get(element) !== entry || page.mode === 'replace') return;
@@ -399,6 +534,7 @@
         else { element.querySelector(':scope > .vlr-tr')?.remove(); page.skipped++; }
       }
       entry.state = 'done'; page.done++;
+      if (element.matches('p')) page.lead = true;
     } catch (error) {
       if (page.blocks.get(element) === entry) { element.querySelector(':scope > .vlr-tr')?.remove(); entry.state = 'failed'; page.failed++; page.error = String(error?.message || error || ''); }
     } finally {
@@ -406,11 +542,12 @@
     }
   }
   function updatePagePill() {
-    if (!top || !page.active) return;
+    if (!top || !page.active || page.dismissed) return;
     const status = T.pageStatus({total: page.blocks.size, done: page.done, pending: page.pending, failed: page.failed, skipped: page.skipped,
       scanned: page.scanned, startedAt: page.startedAt, error: page.error}, Date.now());
     showPill('page', () => {
       const parts = [message(t(status.key, status.values))];
+      if (page.error.includes('TRANSLATION_DISABLED')) parts.push(message(t('請在 VocaLume 桌面 App 開啟翻譯。')));
       if (page.failed) parts.push(button(t('{failed} 段失敗，點此重試', {failed: page.failed}), retryFailed));
       parts.push(button(page.mode === 'replace' ? t('雙語對照') : t('只看譯文'), () => setPageMode(page.mode === 'replace' ? 'bilingual' : 'replace')));
       const auto = document.createElement('label');
@@ -449,63 +586,141 @@
   }
   async function startPage(mode) {
     await ready;
+    if (!extensionOn) return;
     if (page.active) { if (mode) setPageMode(mode); return; }
+    restoreSelections();
+    page.run = (page.run || 0) + 1; page.route = location.href; page.lead = false;
     page.active = true; page.done = 0; page.failed = 0; page.pending = 0; page.skipped = 0; page.error = '';
-    page.scanned = false; page.startedAt = Date.now();
+    page.atEnd = false; page.dismissed = false; burst = 0; jumped = false; lastScrollTop = scrollY; page.scanned = false; page.startedAt = Date.now();
     // Redraw once the engine has had time to answer, so a slow start says so.
     clearTimeout(page.slowTimer);
     page.slowTimer = setTimeout(throttledPill, T.SLOW_ENGINE_MS + 100);
     setPageMode(mode || settings.pageMode);
     document.documentElement.classList.add('vlr-on');
     page.observer = new IntersectionObserver(entries => {
-      // The observer's margin includes two off-screen pages. Feed visible
-      // prose to the model before nearby margins and navigation labels.
-      const rank = entry => {
-        const rect = entry.boundingClientRect;
-        if (!rect) return 0;
-        const visible = rect.bottom > 0 && rect.top < innerHeight;
-        return (visible ? 0 : 2) + (entry.target.closest?.('nav,aside,footer,[role=navigation]') ? 1 : 0);
-      };
-      for (const entry of entries.filter(e => e.isIntersecting).sort((a,b) => rank(a)-rank(b))) translateBlock(entry.target);
+
+      const visible = entries.filter(e => e.isIntersecting).map(e => e.target);
+      const ranks = new Map(visible.map(el => [el, readingRank(el)]));
+      for (const el of visible.sort((a,b) => ranks.get(a)-ranks.get(b))) void translateBlock(el);
+      reorderPending();
     }, {rootMargin: '800px 0px 1200px 0px'});
-    page.mutations = new MutationObserver(records => {
-      if (records.every(record => [...record.addedNodes].every(node => node.nodeType === 1 && node.hasAttribute?.('data-vlr')))) return;
-      clearTimeout(page.scanTimer);
-      page.scanTimer = setTimeout(scanPage, 500);
-    });
-    page.mutations.observe(document.body, {childList: true, subtree: true});
+    page.mutations = new MutationObserver(updateBlocks);
+    page.mutations.observe(document.body, {childList: true, characterData: true, subtree: true});
+    addEventListener('scroll', onPageScroll, {capture: true, passive: true});
     scanPage();
+  }
+  function readingRank(element) {
+    if (!element?.isConnected) return Infinity;
+    const r = element.getBoundingClientRect();
+    const distance = Math.max(0, -r.bottom, r.top - innerHeight);
+    const peripheral = element.closest('nav,aside,footer,[role="navigation"]') || element.closest('body > header') && !element.matches('h1,h2');
+    const prose = element.matches('p,blockquote,[role="paragraph"]') && !peripheral;
+    return (distance ? 10 + distance / innerHeight : 0) + (peripheral ? 3 : prose ? 0 : 1);
+  }
+  function reorderPending() {
+    const ranks = new Map();
+    const atEnd = scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 3;
+    if (Math.abs(scrollY - lastScrollTop) > innerHeight) jumped = true;
+    lastScrollTop = scrollY;
+    page.atEnd = atEnd;
+    for (const job of queue) {
+      const {owner} = job;
+      if (!ranks.has(owner)) {
+        let rank = readingRank(owner);
+        // A jump to the end reveals an entire set of list items at once.
+        // Keep the newly exposed edge ahead of older prefetches.
+        if (atEnd && rank < 10) rank -= owner.getBoundingClientRect().bottom / innerHeight;
+        ranks.set(owner, rank);
+      }
+      const rank = ranks.get(owner);
+      job.visible = rank < 10;
+      job.rank = job.initial && Number.isFinite(rank) ? -10 + (rank < 10 ? rank : 4) : rank;
+    }
+    queue.sort((a,b) => a.rank - b.rank);
+  }
+  let scrollFrame = 0;
+  function onPageScroll() {
+    if (!scrollFrame) scrollFrame = requestAnimationFrame(() => {
+      scrollFrame = 0;
+      if (page.active) reorderPending();
+    });
+  }
+  function detachBlock(element, entry) {
+    page.observer?.unobserve(element);
+    page.blocks.delete(element);
+    if (entry.state === 'busy') page.pending--;
+    if (entry.state === 'done') page.done--;
+    if (entry.state === 'failed') page.failed--;
+    element.removeAttribute('data-vlr-block');
+    element.removeAttribute('data-vlr-expand');
+    element.removeAttribute('data-vlr-wrap');
+    entry.swaps?.forEach(restoreSwap);
+    element.querySelector(':scope > .vlr-tr[data-vlr]')?.remove();
+  }
+  function updateBlocks(records) {
+    if (!page.active) return;
+    let scan = false;
+    const dirty = new Set();
+    for (const record of records) {
+      const parent = record.target.nodeType === 1 ? record.target : record.target.parentElement;
+      if (!parent || parent.closest('[data-vlr],vocalume-reader-ui,.jtl-social-translation')) continue;
+      if (record.type === 'childList' && [...record.addedNodes,...record.removedNodes].every(n => n.nodeType === 1 && n.hasAttribute('data-vlr'))) continue;
+      const owner = parent.closest('[data-vlr-block]');
+      if (owner) dirty.add(owner);
+      else scan = true;
+      for (const node of record.removedNodes) {
+        if (node.nodeType !== 1 || node.isConnected) continue;
+        if (page.blocks.has(node)) dirty.add(node);
+        for (const el of node.querySelectorAll('[data-vlr-block]')) dirty.add(el);
+      }
+    }
+    for (const el of dirty) {
+      const entry = page.blocks.get(el);
+      if (!entry || entry.state === 'waiting') {
+        if (entry && !el.isConnected) detachBlock(el,entry);
+        continue;
+      }
+      if (el.isConnected && blockSource(el) === (entry.rendered ?? entry.source) &&
+          (!entry.swaps || entry.swaps.every(swapAlive))) continue;
+      if (entry.state === 'busy' && page.mode === 'replace' && el.isConnected) {
+        // A write we own and an SPA edit can arrive in the same microtask.
+        // Recheck once all slots have either been written or invalidated.
+        entry.changed = true;
+        continue;
+      }
+      detachBlock(el,entry);
+      scan = true;
+    }
+    if (scan && !page.scanTimer) page.scanTimer = setTimeout(() => { page.scanTimer = 0; scanPage(); }, 75);
   }
   function clearPage() {
     for (const job of queue.splice(0)) job.reject(new Error('cancelled'));
-    for (const [element, entry] of page.blocks) {
-      page.observer?.unobserve(element);
-      element.removeAttribute('data-vlr-block');
-      entry.swaps?.forEach(restoreSwap);
-    }
+    for (const [element, entry] of page.blocks) detachBlock(element, entry);
+    for (const span of document.querySelectorAll('[data-vlr-seg]')) span.replaceWith(...span.childNodes);
     page.blocks.clear();
     page.done = 0; page.failed = 0; page.pending = 0; page.skipped = 0; page.error = '';
-    document.querySelectorAll('.vlr-tr').forEach(node => node.remove());
+
   }
   function stopPage(user = false) {
+    restoreSelections();
     if (!page.active) return;
     page.active = false;
-    page.observer?.disconnect(); page.mutations?.disconnect(); clearTimeout(page.scanTimer); clearTimeout(page.slowTimer);
+    removeEventListener('scroll', onPageScroll, true);
+    page.observer?.disconnect(); page.mutations?.disconnect(); clearTimeout(page.scanTimer); page.scanTimer = 0; clearTimeout(page.slowTimer);
     clearPage();
     document.documentElement.classList.remove('vlr-on');
-    hidePill('page');
+    removeSelectionUi(); closeBubble(); hidePill('page');
     if (user && settings.autoSites[host]) saveAutoSite(false);
   }
 
   // ---------- selection ----------
-  let fab, bubble;
+  let fab, bubble, selectionAnchor;
   const removeSelectionUi = () => { fab?.remove(); fab = null; };
   function closeBubble() { bubble?.remove(); bubble = null; }
   function selectionRect() {
     const selection = getSelection();
     if (!selection?.rangeCount) return null;
-    const rects = selection.getRangeAt(0).getClientRects();
-    return rects.length ? rects[rects.length - 1] : selection.getRangeAt(0).getBoundingClientRect();
+    return selection.getRangeAt(0).getBoundingClientRect();
   }
   function selectedText() {
     const selection = getSelection();
@@ -537,9 +752,13 @@
     shadow.append(bubble);
     const left = Math.max(12, Math.min((rect?.left ?? innerWidth / 2 - 200), innerWidth - 432));
     const below = (rect?.bottom ?? 80) + 8;
+    const above = (rect?.top ?? 80) - 8;
+    const down = innerHeight - below >= above;
+    const room = down ? innerHeight - below : above;
+    bubble.style.maxHeight = Math.max(52, Math.min(innerHeight / 2, room - 12)) + 'px';
     bubble.style.left = left + 'px';
-    if (below + 160 < innerHeight) bubble.style.top = below + 'px';
-    else bubble.style.bottom = Math.max(12, innerHeight - (rect?.top ?? innerHeight) + 8) + 'px';
+    if (down) bubble.style.top = Math.max(12, Math.min(innerHeight - 64, below)) + 'px';
+    else bubble.style.bottom = Math.max(12, Math.min(innerHeight - 64, innerHeight - above)) + 'px';
     try {
       const translated = await translate(text, {priority: true, local: true, onPreview: value => {
         if (owner === bubble && owner.isConnected) body.textContent = value + '…';
@@ -548,7 +767,7 @@
       copy.disabled = !translated;
       body.textContent = translated || t('已經是目標語言。');
     } catch (_error) {
-      body.textContent = t('翻譯失敗，請再試一次。');
+      body.textContent = t(_error.message?.includes('TRANSLATION_DISABLED') ? '請在 VocaLume 桌面 App 開啟翻譯。' : '翻譯失敗，請再試一次。');
     }
   }
   const swaps = new Set();
@@ -565,16 +784,35 @@
     }
     return null;
   }
-  function undoSwap(swap) { restoreSwap(swap); swaps.delete(swap); }
+  let selectionGeneration = 0;
+  function undoSwap(swap) { if (swaps.delete(swap)) restoreSwap(swap); }
+  function restoreSelections() {
+    selectionGeneration++;
+    for (const swap of swaps) undoSwap(swap);
+    selectionAnchor = null;
+    removeSelectionUi(); closeBubble(); hidePill('selection');
+  }
   async function replaceSelection(groups) {
+    selectionAnchor = groups[0][0].node.parentElement;
     getSelection().removeAllRanges();
     showPill('selection', () => [message(t('翻譯中…'))]);
-    const results = await Promise.allSettled(groups.map(slots => swapGroup(slots, {priority: true, local: true})));
-    const done = results.map(result => result.value).filter(Boolean);
-    done.forEach(swap => swaps.add(swap));
+    const generation = epoch, selection = selectionGeneration;
+    const cancelled = () => generation !== epoch || selection !== selectionGeneration || !extensionOn;
+    const results = await Promise.allSettled(groups.map(async slots => {
+      const swap = await swapGroup(slots, {priority: true, local: true, cancelled});
+      // A fast paragraph can finish before its neighbours. Register it at
+      // once, so restoring or disabling the extension reverts it immediately.
+      if (swap) {
+        if (cancelled()) { restoreSwap(swap); return null; }
+        swaps.add(swap);
+      }
+      return swap;
+    }));
+    const done = results.map(result => result.value).filter(swap => swaps.has(swap));
+    if (cancelled()) return;
     if (!done.length) {
       const failed = results.some(result => result.status === 'rejected');
-      showPill('selection', () => [message(failed ? t('翻譯失敗，請再試一次。') : t('已經是目標語言。'))]);
+      showPill('selection', () => [message(results.some(r => r.reason?.message?.includes('TRANSLATION_DISABLED')) ? t('請在 VocaLume 桌面 App 開啟翻譯。') : failed ? t('翻譯失敗，請再試一次。') : t('已經是目標語言。'))]);
       return;
     }
     showPill('selection', () => {
@@ -582,7 +820,7 @@
         await navigator.clipboard.writeText(done.map(swap => swap.translated).join('\n')).catch(() => {});
         copy.textContent = t('已複製');
       });
-      const restore = button(t('還原原文'), () => { done.forEach(undoSwap); hidePill('selection'); });
+      const restore = button(t('還原原文'), restoreSelections);
       const failed = results.some(result => result.status === 'rejected') ? [message(t('翻譯失敗，請再試一次。'))] : [];
       return [...failed, restore, copy];
     });
@@ -603,8 +841,8 @@
     if (!value) return false;
     removeSelectionUi();
     // Without a live selection there is nothing to replace, so show the floating card.
-    if (groups.length) replaceSelection(groups);
-    else showTranslation(value, selectionRect());
+    if (groups.length && !page.active && !range.commonAncestorContainer.parentElement?.closest('[contenteditable]')) replaceSelection(groups);
+    else showTranslation(value, range?.getBoundingClientRect() || selectionRect());
     return true;
   }
   document.addEventListener('mouseup', event => {
@@ -618,7 +856,7 @@
       fab = document.createElement('button');
       fab.className = 'fab'; fab.type = 'button'; fab.textContent = '譯';
       fab.title = t('翻譯選取文字');
-      fab.style.left = Math.min(innerWidth - 36, rect.right + 4) + 'px';
+      fab.style.left = Math.max(4, Math.min(innerWidth - 36, rect.right + 4)) + 'px';
       fab.style.top = Math.max(4, rect.bottom + 4 > innerHeight - 32 ? rect.top - 32 : rect.bottom + 4) + 'px';
       fab.addEventListener('mousedown', event2 => event2.preventDefault());
       fab.addEventListener('click', () => translateSelection(text));
@@ -631,7 +869,11 @@
     closeBubble();
   }, true);
   document.addEventListener('keydown', event => { if (event.key === 'Escape') { removeSelectionUi(); closeBubble(); } }, true);
-  addEventListener('scroll', removeSelectionUi, {capture: true, passive: true});
+  addEventListener('scroll', event => {
+    removeSelectionUi();
+    if (bubble && !event.composedPath().includes(ui?.host)) closeBubble();
+  }, {capture: true, passive: true});
+  addEventListener('resize', () => { removeSelectionUi(); closeBubble(); });
 
   // ---------- translated subtitles for streaming video (anime, dramas, films) ----------
   // Text containers the players draw their own subtitles into.
@@ -1042,7 +1284,7 @@
         clearManga(); reply?.({ok: true});
         return;
       case 'reader-state':
-        if (top) reply?.({ok: true, active: page.active, mode: page.mode, done: page.done, total: page.blocks.size, manga: manga.items.length, auto: settings.autoSites[host] === true});
+        if (top) reply?.({ok: true, active: page.active, mode: page.mode, done: page.done, total: page.blocks.size, pending: page.pending, failed: page.failed, manga: manga.items.length, auto: settings.autoSites[host] === true});
         return;
     }
   });
@@ -1050,18 +1292,25 @@
     if (area !== 'local' || !SETTING_KEYS.some(name => changes[name])) return;
     const values = {};
     for (const name of SETTING_KEYS) if (changes[name]) values[name] = changes[name].newValue;
+    const profileChanged = changes.writingQuality || changes.writingStyle || changes.speechMode;
     const targetChanged = changes.languageSettings && changes.languageSettings.newValue?.readTarget !== changes.languageSettings.oldValue?.readTarget;
     applySettings(values);
-    if (changes.extensionEnabled) {
-      if (!extensionOn) { removeSelectionUi(); closeBubble(); if (page.active) stopPage(true); }
+    if (changes.extensionEnabled || changes.translationEnabled) {
+      if (!extensionOn) {
+        stopPage();
+        ui?.host?.remove();
+        for (const job of queue.splice(0)) job.reject(new Error('cancelled'));
+      }
       applySubtitleSettings();
-      if (extensionOn && settings.autoSites[host] && !page.active && (top || document.body?.innerText?.length > 200)) startPage();
+
     }
-    if (targetChanged || changes.readerGlossary || changes.extensionEnabled) {
-      epoch++; memo.clear(); previews.clear(); closeBubble(); clearManga();
+    if (profileChanged || targetChanged || changes.readerGlossary || changes.extensionEnabled || changes.translationEnabled) {
+      epoch++; memo.clear(); previews.clear(); restoreSelections(); clearManga();
       for (const job of urgent.splice(0)) job.reject(new Error('cancelled'));
     }
+    if (changes.extensionEnabled && extensionOn && settings.autoSites[host] && !page.active && (top || document.body?.innerText?.length > 200)) startPage();
     if (changes.readerSubtitles || targetChanged || changes.readerGlossary) applySubtitleSettings();
+    if (profileChanged && page.active) stopPage();
     if ((targetChanged || changes.readerGlossary) && page.active) { stopPage(); startPage(); }
   });
   ready.then(() => {

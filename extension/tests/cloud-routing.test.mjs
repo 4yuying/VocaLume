@@ -13,9 +13,9 @@ import {CueCursor} from '../cue-cursor.mjs';
 
 function setup(speechMode='desktop',waits={}) {
  const saved={speechMode,subtitleSettings:{captionMode:'record'},cloudTranslation:cloudApi.apiSettingsUpdate({}, {provider:'openai',model:'configured-model',apiKey:'test-key'})};
- let listener;const calls=[],native=[];const state={status:200};
- const chrome={permissions:{contains:async()=>true},storage:{local:{get:async()=>saved,set:async()=>{}}},tabs:{sendMessage:async()=>{},onRemoved:{addListener(){}}},offscreen:{hasDocument:async()=>true},tabCapture:{getMediaStreamId:async()=> 'stream'},runtime:{getURL:p=>'chrome-extension://test/'+p,onMessage:{addListener:f=>listener=f},sendMessage:async()=>({ok:true})}};
- class NativeClient {async request(op,fields){native.push({op,...fields});if(state.nativeDown)throw new Error('Desktop companion disconnected');if(state.nativeGate)await state.nativeGate;return op==='translate'?{text:fields.direction==='zh-ja'?'明日は配信を休みます。':'本機譯文。'}:{model:'test'};}close(){}}
+ let listener;const calls=[],native=[],changes=[];const state={status:200};
+ const chrome={permissions:{contains:async()=>true},storage:{onChanged:{addListener:f=>changes.push(f)},local:{get:async()=>saved,set:async()=>{}}},tabs:{sendMessage:async()=>{},onRemoved:{addListener(){}}},offscreen:{hasDocument:async()=>true},tabCapture:{getMediaStreamId:async()=> 'stream'},runtime:{getURL:p=>'chrome-extension://test/'+p,onMessage:{addListener:f=>listener=f},sendMessage:async()=>({ok:true})}};
+ class NativeClient {async request(op,fields,timeout){native.push({op,...fields,timeout});if(op==='status')return state.info||{};if(state.paused&&op==='translate')throw Error('TRANSLATION_DISABLED');if(state.nativeDown)throw new Error('Desktop companion disconnected');if(state.nativeGate)await state.nativeGate;return op==='translate'?{text:fields.direction==='zh-ja'?'明日は配信を休みます。':'本機譯文。'}:{model:'test'};}close(){}}
  const fetch=async(url,options)=>{
   if(new URL(url).hostname==='translate.googleapis.com'){
    calls.push({url,options});
@@ -34,7 +34,8 @@ function setup(speechMode='desktop',waits={}) {
  };
  const source=Object.entries(waits).reduce((text,[name,ms])=>text.replace(new RegExp(`\\b${name}=\\d+`),`${name}=${ms}`),fs.readFileSync(new URL('../background.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,''));
  const internals=vm.runInNewContext(source+'\n({translateCaption,readerTranslation});',{...cloudApi,...youtubeGlossary,...taiwanChinese,...policy,NativeClient,RecordingQueue,ResultGate,CueCursor,NativeCueTimeline,chrome,URLSearchParams,AbortSignal,AbortController,Date,console,setTimeout,clearTimeout,fetch});
- return {saved,calls,native,state,...internals,call:(message,sender={})=>new Promise(resolve=>listener(message,sender,resolve))};
+ const toggle=value=>{saved.translationEnabled=value;for(const notify of changes)notify({translationEnabled:{newValue:value}},'local');};
+ return {toggle,saved,calls,native,state,...internals,call:(message,sender={})=>new Promise(resolve=>listener(message,sender,resolve))};
 }
 
 test('explicit provider handles reading and writing even with desktop speech selected; no native/cloud fallback',async()=>{
@@ -282,4 +283,65 @@ test('browser captions leave a bare 配信 unlocked for the livestream wording',
  await t.translateCaption('明日は配信を休みます。',undefined,'ja-zh');
  // Assert
  assert.equal(new URL(t.calls[0].url).searchParams.get('q'),'明日は配信を休みます。');
+});
+
+test('desktop pause never routes to another provider and a fresh request can recover',async()=>{
+ for(const engine of ['browser','desktop']){
+  const t=setup(engine);delete t.saved.cloudTranslation;t.state.paused=true;
+  const msg={type:'translate',text:'明日は海まで行きます。',direction:'ja-zh'};
+  assert.equal((await t.call(msg)).error,'TRANSLATION_DISABLED');
+  assert.equal((await t.call({type:'health'})).text.desktopPaused,true);
+  assert.equal(t.calls.length,0);
+  t.state.paused=false;
+  assert.equal((await t.call(msg)).text,'本機譯文。');
+  assert.equal((await t.call({type:'health'})).text.desktopPaused,false);
+ }
+});
+test('off aborts network and invalidates a pending native call across off-on',async()=>{
+ const t=setup('desktop');delete t.saved.cloudTranslation;
+ let done;t.state.nativeGate=new Promise(resolve=>done=resolve);
+ const msg={type:'translate',text:'ここで集合しましょう。',direction:'ja-zh'};
+ const work=t.call(msg);await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(t.native.length,1);t.toggle(false);
+ for(const type of ['translate','make-draft','recording-retry']){
+  assert.equal((await t.call({...msg,type})).error,'TRANSLATION_DISABLED');
+ }
+ await assert.rejects(t.readerTranslation(msg.text,msg.direction,[],true),/TRANSLATION_DISABLED/);
+ assert.equal(t.native.length,1);t.toggle(true);done();
+ assert.equal((await work).error,'TRANSLATION_DISABLED');
+ assert.equal((await t.call(msg)).text,'本機譯文。');
+ const cloud=setup();cloud.state.waitForPublicFallback=true;
+ const pending=cloud.call(msg);await new Promise(resolve=>setImmediate(resolve));
+ cloud.toggle(false);assert.equal(cloud.calls[0].options.signal.aborted,true);
+ assert.equal((await pending).ok,false);assert.equal(cloud.calls.length,1);
+});
+test('an old companion receives no ASR init or decode while off, a capable companion gets only original text',async()=>{
+ for(const capable of [false,true]){
+  const t=setup();delete t.saved.cloudTranslation;
+  const sender={url:'chrome-extension://test/offscreen.html'};
+  const decode=()=>t.call({type:'desktop-request',op:'decode',segment:'sample',final:true,audio:'synthetic'},sender);
+  t.state.info=capable?{supportsTranscriptionOnly:true,translationEnabled:true}:{};
+  t.toggle(false);
+  const start=await t.call({type:'subtitle-control',action:'start',tabId:7});
+  if(!capable){assert.match(start.error,/更新桌面/);assert.ok(!t.native.some(x=>['init','decode'].includes(x.op)));continue;}
+  assert.equal(start.ok,true,start.error);
+  assert.equal(t.native.find(x=>x.op==='init').translationEnabled,false);
+  assert.equal((await decode()).text.translated,'');
+  assert.equal(t.native.find(x=>x.op==='decode').translationEnabled,false);
+  t.toggle(true);await decode();
+  assert.equal(t.native.filter(x=>x.op==='init').at(-1).translationEnabled,true);
+  assert.equal(t.native.filter(x=>x.op==='decode').length,2);
+  // A model may first download on resume, or during an offscreen restart.
+  await t.call({type:'desktop-request',op:'init'},sender);
+  assert.deepEqual(t.native.filter(x=>x.op==='init').map(x=>x.timeout),Array(3).fill(15*60_000));
+  assert.deepEqual(t.native.filter(x=>x.op==='decode').map(x=>x.timeout),[60_000,60_000]);
+  let release;t.state.nativeGate=new Promise(resolve=>release=resolve);
+  const pending=decode();t.toggle(false);
+  const fresh=decode();release();
+  assert.equal((await pending).text.translated,'');
+  await fresh;
+  assert.equal(t.native.filter(x=>x.op==='decode').at(-1).translationEnabled,false);
+  assert.equal(t.calls.length,0);
+  await t.call({type:'subtitle-control',action:'stop'});
+ }
 });

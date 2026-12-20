@@ -1,5 +1,7 @@
 import { liveDialoguePage } from '../../engines/live-dialogue'
 import { channelTerms } from '../../engines/japanese-game-context'
+import { isTwitchChannel } from '../../live-channel'
+import { DISABLED, power } from '../translation-power'
 import { availableParallelism, totalmem } from 'node:os'
 import { isLocalCaptionTranslator, resolveMacSpeechEngine, resolveSpeechEngine, resolveWindowsJapaneseFallback } from '../../engine-selection'
 import { isHaasAvailable } from '../../engines/stt/HaasJaEngine'
@@ -74,8 +76,12 @@ function releaseCaptureClaim(ctx: AppContext): void {
 }
 
 /** Claim the source before a model can start loading in either client. */
-export async function startPipeline(ctx: AppContext, config: PipelineStartConfig, owner: NonNullable<AppContext['pipelineInputOwner']> = 'app') {
+export async function startPipeline(ctx: AppContext, config: PipelineStartConfig, owner: NonNullable<AppContext['pipelineInputOwner']> = 'app', request?: AbortSignal) {
+  const turn = request ? AbortSignal.any([power.signal, request]) : power.signal
+  if (turn.aborted) return { error: DISABLED }
   const pipeline = ctx.pipeline
+  if (!power.enabled && owner === 'file') return { error: DISABLED }
+  if (!power.enabled) config = { mode: 'cascade', sttEngineId: config.sttEngineId ?? store.get('sttEngine'), translatorEngineId: 'transcription-only' }
   if (!pipeline) return { error: 'Pipeline not initialized' }
   if (ctx.pipelineStarting) return { error: 'A caption session is already starting.' }
   ctx.pipelineStarting = true
@@ -95,7 +101,12 @@ export async function startPipeline(ctx: AppContext, config: PipelineStartConfig
         }
       })
     }
-    const result = await configurePipeline(ctx, config, owner)
+    turn.throwIfAborted()
+    const result = await configurePipeline(ctx, config, owner, turn)
+    if (turn.aborted) {
+      await pipeline.stop()
+      return { error: DISABLED }
+    }
     if (result.success) {
       ctx.pipelineInputOwner = owner
       if (owner === 'file') releaseCaptureClaim(ctx)
@@ -112,7 +123,8 @@ export async function startPipeline(ctx: AppContext, config: PipelineStartConfig
   }
 }
 
-async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, owner: NonNullable<AppContext['pipelineInputOwner']>) {
+async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, owner: NonNullable<AppContext['pipelineInputOwner']>, turn: AbortSignal) {
+    const only = config.translatorEngineId === 'transcription-only'
     if (!ctx.pipeline) return { error: 'Pipeline not initialized' }
     if (ctx.pipeline.active) {
       await ctx.pipeline.stop() // Auto-stop before restart
@@ -125,7 +137,9 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
       const mdm = getMdmConfig()
       const macEngines = await getMacEngineAvailability()
       const cantoneseTarget = store.get('targetLanguage') === 'yue'
-      if (cantoneseTarget) {
+      if (only) {
+        config = { mode: 'cascade', sttEngineId: config.sttEngineId ?? store.get('sttEngine'), translatorEngineId: 'transcription-only' }
+      } else if (cantoneseTarget) {
         if (mdm.lockedEngine && mdm.lockedEngine !== 'hunyuan-mt-3-cantonese') {
           return { error: 'Your managed translation engine does not support Cantonese captions.' }
         }
@@ -165,29 +179,30 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
         log.info(`MDM: Overriding STT engine from ${config.sttEngineId} to ${mdm.lockedSttEngine}`)
         config.sttEngineId = mdm.lockedSttEngine
       }
+      turn.throwIfAborted()
       // #519: Use managed API keys if provided by MDM
-      if (mdm.managedApiKey && !config.apiKey) {
+      if (!only && mdm.managedApiKey && !config.apiKey) {
         config.apiKey = mdm.managedApiKey
       }
-      if (mdm.managedDeeplApiKey && !config.deeplApiKey) {
+      if (!only && mdm.managedDeeplApiKey && !config.deeplApiKey) {
         config.deeplApiKey = mdm.managedDeeplApiKey
       }
-      if (mdm.managedGeminiApiKey && !config.geminiApiKey) {
+      if (!only && mdm.managedGeminiApiKey && !config.geminiApiKey) {
         config.geminiApiKey = mdm.managedGeminiApiKey
       }
       // #704: inject managed Microsoft (Azure) Translator key+region when present
-      if (mdm.managedMicrosoftApiKey && !config.microsoftApiKey) {
+      if (!only && mdm.managedMicrosoftApiKey && !config.microsoftApiKey) {
         config.microsoftApiKey = mdm.managedMicrosoftApiKey
       }
-      if (mdm.managedMicrosoftRegion && !config.microsoftRegion) {
+      if (!only && mdm.managedMicrosoftRegion && !config.microsoftRegion) {
         config.microsoftRegion = mdm.managedMicrosoftRegion
       }
       // #722: inject managed OpenAI key for cloud realtime translation
-      if (mdm.managedOpenaiApiKey && !config.openaiApiKey) {
+      if (!only && mdm.managedOpenaiApiKey && !config.openaiApiKey) {
         config.openaiApiKey = mdm.managedOpenaiApiKey
       }
       // #723: inject managed Gemini Live key for the second cloud realtime path
-      if (mdm.managedGeminiLiveApiKey && !config.geminiLiveApiKey) {
+      if (!only && mdm.managedGeminiLiveApiKey && !config.geminiLiveApiKey) {
         config.geminiLiveApiKey = mdm.managedGeminiLiveApiKey
       }
 
@@ -315,15 +330,15 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
       ctx.pipeline!.setLanguageConfig(store.get('sourceLanguage'), store.get('targetLanguage'))
       ctx.pipeline!.setSpeechToneMode(store.get('speechToneMode'))
 
-      ctx.pipeline!.setGEREnabled(!cantoneseTarget && !!store.get('gerEnabled'))
+      ctx.pipeline!.setGEREnabled(!only && !cantoneseTarget && !!store.get('gerEnabled'))
 
       // Configure SimulMT (#239)
-      ctx.pipeline!.setSimulMt(!cantoneseTarget && store.get('simulMtEnabled'), store.get('simulMtWaitK'))
+      ctx.pipeline!.setSimulMt(!only && !cantoneseTarget && store.get('simulMtEnabled'), store.get('simulMtWaitK'))
 
       // Configure adaptive quality routing (#547)
       ctx.pipeline!.setAdaptiveRouting(
         {
-          enabled: !cantoneseTarget && store.get('adaptiveRoutingEnabled'),
+          enabled: !only && !cantoneseTarget && store.get('adaptiveRoutingEnabled'),
           shortThreshold: store.get('adaptiveRoutingShortThreshold'),
           longThreshold: store.get('adaptiveRoutingLongThreshold')
         },
@@ -338,10 +353,14 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
 
 
       try {
-        const overlapLocalStream = !config.mediaFileSession && store.get('audioSource') === 'stream' &&
+        turn.throwIfAborted()
+        ctx.pipeline.setTranslationSuspended?.(only)
+        const overlapLocalStream = !only && !config.mediaFileSession && store.get('audioSource') === 'stream' &&
           isLocalCaptionTranslator(config.translatorEngineId) && !cantoneseTarget && !store.get('adaptiveRoutingEnabled')
         const separateLiveVoices = overlapLocalStream && liveDialoguePage(store.get('liveStreamUrl') || '')
-        await ctx.pipeline.switchEngine({ ...config, overlapLocalStream, separateLiveVoices })
+        const parallelHaasStartup = process.platform === 'darwin' && overlapLocalStream &&
+          config.translatorEngineId === 'plamo-3' && isTwitchChannel(store.get('liveStreamUrl'))
+        await ctx.pipeline.switchEngine({ ...config, overlapLocalStream, separateLiveVoices, parallelHaasStartup }, turn)
       } catch (err) {
         // Dispose leaked rotation provider instances on switchEngine failure
         if (rotationProviders) {
@@ -352,7 +371,7 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
 
         // #575: Auto-fallback to cloud engine if local engine fails on fresh install
         const isLocalEngine = config.translatorEngineId && !['google-translate', 'google-public-translate', 'deepl-translate', 'gemini-translate', 'microsoft-translate', 'rotation-controller'].includes(config.translatorEngineId)
-        if (!cantoneseTarget && isLocalEngine && config.apiKey && !isLocalCaptionTranslator(config.translatorEngineId)) {
+        if (!turn.aborted && !only && !cantoneseTarget && isLocalEngine && config.apiKey && !isLocalCaptionTranslator(config.translatorEngineId)) {
           log.warn(`Local engine ${config.translatorEngineId} failed, falling back to Google Translate`)
           ctx.mainWindow?.webContents.send('status-update', `Local engine failed — falling back to cloud translation`)
 
@@ -360,7 +379,7 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
           ctx.pipeline.registerTranslator('google-translate', () => new GoogleTranslator(config.apiKey!))
           const fallbackConfig = { ...config, translatorEngineId: 'google-translate' }
           try {
-            await ctx.pipeline.switchEngine(fallbackConfig)
+            await ctx.pipeline.switchEngine(fallbackConfig, turn)
             config = fallbackConfig
           } catch (fallbackErr) {
             log.error('Fallback to cloud also failed:', fallbackErr)
@@ -371,6 +390,7 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
         }
       }
 
+      turn.throwIfAborted()
       // Start logger
       ctx.logger = new TranscriptLogger((msg) => ctx.mainWindow?.webContents.send('status-update', msg))
       const sessionLabel = config.mode === 'e2e'
@@ -409,7 +429,12 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
 /** Register pipeline control IPC handlers */
 export function registerPipelineIpc(ctx: AppContext): void {
   const work = liveWork(ctx)
-  ipcMain.handle('pipeline-start', async (_event, config: PipelineStartConfig, captureAudio = true) => work.run('final', async () => {
+  power.set(store.get('translationEnabled') !== false)
+  ipcMain.handle('get-translation-enabled', () => power.enabled)
+  ipcMain.handle('pipeline-start', async (_event, config: PipelineStartConfig, captureAudio = true) => {
+    const turn = power.signal
+    return work.run('final', async () => {
+    if (turn.aborted) return { error: DISABLED }
     if (ctx.extensionConnected) return { error: 'Caption session is controlled by the browser extension.' }
     const isFile = captureAudio === false || config.mediaFileSession === true
     if (isFile && ctx.pipeline?.active) return { error: 'Stop the current translation session before importing a media file.' }
@@ -417,9 +442,10 @@ export function registerPipelineIpc(ctx: AppContext): void {
     const started = await startPipeline(ctx, config, isFile ? 'file' : 'app')
     if ('success' in started && isFile) work.beginMediaSession()
     return started
-  }))
+    })
+  })
 
-  ipcMain.handle('pipeline-stop', async () => work.run('final', async () => {
+  const stop = async () => {
     if (ctx.extensionConnected) return { error: 'Stop the browser caption session from the extension.' }
     work.endMediaSession()
     // #116: log session usage
@@ -457,7 +483,28 @@ export function registerPipelineIpc(ctx: AppContext): void {
     // #54: clear session on clean stop
     store.set('activeSession', null)
     return { logPath }
-  }))
+  }
+  ipcMain.handle('pipeline-stop', async () => work.run('final', stop))
+
+  let changing = false
+  ipcMain.handle('set-translation-enabled', async (_event, value: unknown) => {
+    if (typeof value !== 'boolean' || changing) throw new Error('Invalid or pending translation setting')
+    changing = true
+    try {
+      return await power.change(value, enabled => store.set('translationEnabled', enabled), async () => {
+        ctx.ttsManager?.stopPlayback()
+        ctx.subtitleWindow?.webContents.send('subtitle-clear')
+        resetRealtimeAudioDispatcher()
+        if (ctx.extensionConnected) {
+          // The browser can keep requesting source-only decodes.
+          ctx.pipeline?.setTranslationSuspended(!value)
+        } else if (!ctx.pipelineStarting && ctx.pipeline?.active) {
+          ctx.pipeline.setTranslationSuspended(true)
+          await stop()
+        }
+      })
+    } finally { changing = false }
+  })
 
   ipcMain.handle('get-session-start-time', () => {
     return ctx.pipeline?.sessionStartTime ?? null

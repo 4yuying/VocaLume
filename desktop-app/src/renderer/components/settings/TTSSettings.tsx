@@ -1,3 +1,4 @@
+import { FittingSelect } from './FittingSelect'
 import { t } from '../../ui-language'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { LANGUAGE_LABELS, type TtsVoiceOption } from '../../../engines/types'
@@ -207,8 +208,8 @@ export function TTSSettings({ disabled, platform }: TTSSettingsProps): React.JSX
         display: 'flex',
         alignItems: 'center',
         gap: '8px',
-        fontSize: '13px',
-        color: '#94a3b8',
+        fontSize: '0.8125rem',
+        color: 'var(--label)',
         cursor: disabled || loading ? 'default' : 'pointer',
         marginBottom: '8px'
       }}>
@@ -228,7 +229,7 @@ export function TTSSettings({ disabled, platform }: TTSSettingsProps): React.JSX
         <>
           {/* Voice selector */}
           <div style={sliderLabelStyle}>{t("Voice")}</div>
-          <select
+          <FittingSelect
             value={voiceUnavailable ? 'auto' : voice}
             onChange={(e) => handleVoiceChange(e.target.value)}
             style={{ ...selectStyle, marginBottom: '8px' }}
@@ -243,7 +244,7 @@ export function TTSSettings({ disabled, platform }: TTSSettingsProps): React.JSX
                 ))}
               </optgroup>
             ))}
-          </select>
+          </FittingSelect>
 
           {/* Volume slider */}
           <div style={sliderLabelStyle}>{t("Volume:")} {Math.round(volume * 100)}%</div>
@@ -263,7 +264,7 @@ export function TTSSettings({ disabled, platform }: TTSSettingsProps): React.JSX
           {outputDevices.length > 0 && (
             <>
               <div style={sliderLabelStyle}>{t("Output Device")}</div>
-              <select
+              <FittingSelect
                 value={outputDevice === 'default' ? '' : outputDevice}
                 onChange={(e) => handleOutputDeviceChange(e.target.value)}
                 style={selectStyle}
@@ -277,13 +278,13 @@ export function TTSSettings({ disabled, platform }: TTSSettingsProps): React.JSX
                     {d.label || d.deviceId}
                   </option>
                 ))}
-              </select>
+              </FittingSelect>
             </>
           )}
         </>
       )}
 
-      <div style={{ fontSize: '11px', color: '#64748b', marginTop: '6px' }}>{platform === 'win32'
+      <div className="settings-description" style={{ fontSize: '0.75rem', color: 'var(--dim)', marginTop: '6px' }}>{platform === 'win32'
         ? t('Uses installed Windows speech voices. Kokoro is available for English.')
         : t("Offline voices: Kokoro-82M for English (about 80MB on first use) and your system voices for other languages.")} </div>
       {enabled && speechError && <div role="alert" style={errorContainerStyle}>{t(speechError)}</div>}

@@ -1,5 +1,7 @@
 // Browser extension interface strings.
 export const UI_JA = {
+  "Paused": "一時停止中",
+  "Extension": "拡張機能",
   "Caption preview, size & colors": "字幕プレビュー・文字サイズ・色",
   "Choose models in the App": "アプリでモデルを設定",
   "Official website": "公式サイト",
@@ -22,7 +24,7 @@ export const UI_JA = {
   "Turn VocaLume on or off": "VocaLume \u306e\u30aa\u30f3\uff0f\u30aa\u30d5",
   "VocaLume is off. Page translation, captions and shortcuts are paused on every site.": "VocaLume \u306f\u30aa\u30d5\u3067\u3059\u3002\u3059\u3079\u3066\u306e\u30b5\u30a4\u30c8\u3067\u30da\u30fc\u30b8\u7ffb\u8a33\u30fb\u5b57\u5e55\u30fb\u30b7\u30e7\u30fc\u30c8\u30ab\u30c3\u30c8\u3092\u505c\u6b62\u3057\u3066\u3044\u307e\u3059\u3002",
   "Interface language": "表示言語",
-  "Automatic (IP region)": "自動（IP アドレスの地域）",
+  "Automatic": "自動",
   "Follow system": "システム設定に従う",
   "Text translation": "テキスト翻訳",
   "Live captions": "音声字幕",

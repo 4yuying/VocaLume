@@ -75,7 +75,7 @@ if (arch === 'arm64') {
 }
 const diarizer = path.join(bridgeBin, 'fluid-audio-bridge')
 assert.equal(fs.existsSync(diarizer), arch === 'arm64', 'FluidAudio must only ship with the Apple Silicon package')
-for (const binary of [ortBinding, addon, ffmpeg, ...(arch === 'arm64' ? [diarizer, path.join(bridgeBin, 'live-speaker'), path.join(bridgeBin, 'plamo-metal')] : [])]) {
+for (const binary of [ortBinding, addon, ffmpeg, ...(arch === 'arm64' ? [diarizer, path.join(bridgeBin, 'live-speaker'), path.join(bridgeBin, 'plamo-metal'), ...(process.env.VL_PAGE_PAIR === '0' ? [] : [path.join(bridgeBin, 'plamo-page')])] : [])]) {
   const architectures = execFileSync('lipo', ['-archs', binary], { encoding: 'utf8' }).trim().split(/\s+/)
   assert(architectures.includes(appArchitectures), `Native architecture mismatch: ${binary} (${architectures.join(', ')})`)
 }

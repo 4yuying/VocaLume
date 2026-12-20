@@ -17,6 +17,8 @@ const session = vi.hoisted(() => ({
 
 vi.mock('react', async (importOriginal) => ({
   ...await importOriginal<typeof import('react')>(),
+  useRef: (initial: unknown) => ({ current: initial }),
+  useEffect: (effect: () => void) => effect(),
   useState: (initial: unknown) => [initial, vi.fn()]
 }))
 vi.mock('./useEngineSettings', () => ({ useEngineSettings: () => ({ engineMode: 'offline-hymt3' }) }))
@@ -82,6 +84,25 @@ describe('start and resume desktop capture', () => {
 
     expect(session.audio.start).not.toHaveBeenCalled()
     expect(pipelineStop).not.toHaveBeenCalled()
+  })
+
+  it('does not restore a crashed translation or start a file after switching off', async () => {
+    const state = useSettingsState(false)
+    await state.handleResume()
+    expect(await state.handleStart({ captureAudio: false })).toBe(false)
+    expect(pipelineStart).not.toHaveBeenCalled()
+    expect(session.audio.start).not.toHaveBeenCalled()
+  })
+
+  it('runs live transcription without replacing the saved Hy-MT3 preference', async () => {
+    expect(await useSettingsState(false).handleStart()).toBe(true)
+    expect(saveSettings).toHaveBeenCalledWith(expect.objectContaining({ translationEngine: 'offline-hymt3' }))
+    expect(pipelineStart).toHaveBeenCalledWith({
+      mode: 'cascade', sttEngineId: 'haas-ja-fast', translatorEngineId: 'transcription-only', mediaFileSession: false
+    }, true)
+    expect(session.audio.start).toHaveBeenCalledWith(expect.objectContaining({ captureMode: 'cascade' }))
+    expect(await useSettingsState(true).handleStart()).toBe(true)
+    expect(pipelineStart).toHaveBeenLastCalledWith(expect.objectContaining({ translatorEngineId: 'hunyuan-mt-3' }), true)
   })
 
   it('restores pause-based segmentation for public cloud captions', async () => {

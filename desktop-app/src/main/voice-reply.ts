@@ -31,7 +31,7 @@ export interface VoiceReplyResult {
 export interface VoiceReplyDeps {
   sttEngineId: (from: Language) => string
   createSTT: (id: string) => Promise<STTEngine>
-  translate: (text: string, from: Language, to: Language) => Promise<string>
+  translate: (text: string, from: Language, to: Language, signal?: AbortSignal) => Promise<string>
   synthesize: (text: string, language: Language) => Promise<TTSResult>
 }
 
@@ -73,7 +73,7 @@ export function createVoiceReply(deps: VoiceReplyDeps) {
     return stt
   }
 
-  const reply = async (audio: unknown, from: unknown, to: unknown): Promise<VoiceReplyResult> => {
+  const reply = async (audio: unknown, from: unknown, to: unknown, signal?: AbortSignal): Promise<VoiceReplyResult> => {
     if (!isLanguage(from) || !isLanguage(to) || from === to) throw new Error('Choose two different languages.')
     if (!(audio instanceof Float32Array) || audio.length > VOICE_REPLY_SAMPLE_RATE * VOICE_REPLY_MAX_SECONDS) {
       throw new Error('Invalid recording')
@@ -87,15 +87,20 @@ export function createVoiceReply(deps: VoiceReplyDeps) {
         if (!Number.isFinite(sample)) throw new Error('Invalid recording')
       }
       const stt = await recognizer(from)
+      signal?.throwIfAborted()
       const heard = await stt.processAudio(audio, VOICE_REPLY_SAMPLE_RATE)
       const original = heard?.text.trim()
       if (!original) throw new Error('No speech was heard.')
-      const translation = (await deps.translate(original, from, to)).trim()
+      signal?.throwIfAborted()
+      const translation = (await (signal ? deps.translate(original, from, to, signal) : deps.translate(original, from, to))).trim()
+      signal?.throwIfAborted()
       if (!translation) throw new Error('Could not translate. Please try again.')
       try {
         const voice = await deps.synthesize(translation, to)
+        signal?.throwIfAborted()
         return { original, translation, audio: voice.audio, sampleRate: voice.sampleRate }
       } catch (err) {
+        signal?.throwIfAborted()
         log.warn('Voice reply synthesis failed:', err)
         return { original, translation, audio: new Float32Array(), sampleRate: 0, voiceError: 'No voice is available for this language.' }
       }

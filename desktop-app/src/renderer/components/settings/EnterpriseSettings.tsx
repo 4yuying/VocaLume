@@ -1,3 +1,4 @@
+import { FittingSelect } from './FittingSelect'
 import { t } from '../../ui-language'
 import React, { useEffect, useState } from 'react'
 import { Section } from './Section'
@@ -118,10 +119,10 @@ export function EnterpriseSettings({ disabled }: Props): React.JSX.Element {
       {/* Usage Analytics */}
       <Section label={t("Usage Analytics")}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-          <label htmlFor="usage-period-select" style={{ fontSize: '12px', color: '#94a3b8' }}>{t("Period:")}</label>
-          <select
+          <label htmlFor="usage-period-select" style={{ fontSize: '0.75rem', color: 'var(--label)' }}>{t("Period:")}</label>
+          <FittingSelect
             id="usage-period-select"
-            style={{ ...selectStyle, width: 'auto', padding: '4px 8px', fontSize: '12px' }}
+            style={{ ...selectStyle, width: 'auto', padding: '4px 8px', fontSize: '0.75rem' }}
             value={usagePeriod}
             onChange={(e) => setUsagePeriod(Number(e.target.value))}
             disabled={disabled}
@@ -129,7 +130,7 @@ export function EnterpriseSettings({ disabled }: Props): React.JSX.Element {
             <option value={7}>{t("Last 7 days")}</option>
             <option value={30}>{t("Last 30 days")}</option>
             <option value={90}>{t("Last 90 days")}</option>
-          </select>
+          </FittingSelect>
         </div>
 
         {usage ? (
@@ -152,24 +153,24 @@ export function EnterpriseSettings({ disabled }: Props): React.JSX.Element {
             </div>
           </div>
         ) : (
-          <div style={{ fontSize: '12px', color: '#64748b' }}>{t("Loading usage data...")}</div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--dim)' }}>{t("Loading usage data...")}</div>
         )}
 
         {usage && Object.keys(usage.engineBreakdown).length > 0 && (
           <div style={{ marginTop: '8px' }}>
-            <div style={{ fontSize: '11px', color: '#64748b', marginBottom: '4px' }}>{t("Engine Usage")}</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--dim)', marginBottom: '4px' }}>{t("Engine Usage")}</div>
             {Object.entries(usage.engineBreakdown)
               .sort(([, a], [, b]) => b - a)
               .map(([engine, count]) => (
                 <div key={engine} style={engineBarStyle}>
-                  <span style={{ fontSize: '12px', color: '#94a3b8', minWidth: '120px' }}>{engine}</span>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--label)', minWidth: '120px' }}>{engine}</span>
                   <div style={barContainerStyle}>
                     <div style={{
                       ...barFillStyle,
                       width: `${Math.round((count / usage.totalSessions) * 100)}%`
                     }} />
                   </div>
-                  <span style={{ fontSize: '11px', color: '#64748b', minWidth: '30px', textAlign: 'right' }}>{count}</span>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--dim)', minWidth: '30px', textAlign: 'right' }}>{count}</span>
                 </div>
               ))}
           </div>
@@ -190,7 +191,7 @@ export function EnterpriseSettings({ disabled }: Props): React.JSX.Element {
         {telemetry?.mdmDisabled && (
           <div style={mdmNoticeStyle}>{t("Telemetry is disabled by your organization's policy.")} </div>
         )}
-        <div style={telemetryInfoStyle}>{t("Data collected (when enabled): session count, duration, engine type, language pairs. No audio, text content, or personal information is ever collected.")} </div>
+        <div className="settings-description" style={telemetryInfoStyle}>{t("Data collected (when enabled): session count, duration, engine type, language pairs. No audio, text content, or personal information is ever collected.")} </div>
       </Section>
     </>
   )
@@ -201,22 +202,22 @@ const infoBoxStyle: React.CSSProperties = {
   alignItems: 'center',
   gap: '8px',
   padding: '8px 12px',
-  background: '#1e293b',
+  background: 'var(--inset)',
   borderRadius: '6px',
   marginBottom: '6px'
 }
 
 const orgNameStyle: React.CSSProperties = {
-  fontSize: '14px',
+  fontSize: '0.875rem',
   fontWeight: 600,
-  color: '#e2e8f0'
+  color: 'var(--text)'
 }
 
 const managedBadgeStyle: React.CSSProperties = {
-  fontSize: '10px',
+  fontSize: '0.75rem',
   fontWeight: 600,
-  color: '#3b82f6',
-  background: '#1e3a5f',
+  color: 'var(--link)',
+  background: 'var(--inset)',
   padding: '2px 6px',
   borderRadius: '4px',
   textTransform: 'uppercase',
@@ -224,8 +225,8 @@ const managedBadgeStyle: React.CSSProperties = {
 }
 
 const infoLineStyle: React.CSSProperties = {
-  fontSize: '12px',
-  color: '#94a3b8',
+  fontSize: '0.75rem',
+  color: 'var(--label)',
   padding: '2px 12px'
 }
 
@@ -237,20 +238,20 @@ const statsGridStyle: React.CSSProperties = {
 
 const statCardStyle: React.CSSProperties = {
   padding: '10px',
-  background: '#1e293b',
+  background: 'var(--inset)',
   borderRadius: '6px',
   textAlign: 'center'
 }
 
 const statValueStyle: React.CSSProperties = {
-  fontSize: '18px',
+  fontSize: '1.125rem',
   fontWeight: 700,
-  color: '#e2e8f0'
+  color: 'var(--text)'
 }
 
 const statLabelStyle: React.CSSProperties = {
-  fontSize: '11px',
-  color: '#64748b',
+  fontSize: '0.75rem',
+  color: 'var(--dim)',
   marginTop: '2px'
 }
 
@@ -264,14 +265,14 @@ const engineBarStyle: React.CSSProperties = {
 const barContainerStyle: React.CSSProperties = {
   flex: 1,
   height: '6px',
-  background: '#1e293b',
+  background: 'var(--inset)',
   borderRadius: '3px',
   overflow: 'hidden'
 }
 
 const barFillStyle: React.CSSProperties = {
   height: '100%',
-  background: '#3b82f6',
+  background: 'var(--primary)',
   borderRadius: '3px',
   transition: 'width 0.3s ease'
 }
@@ -280,22 +281,22 @@ const checkboxLabelStyle: React.CSSProperties = {
   display: 'flex',
   alignItems: 'flex-start',
   gap: '8px',
-  fontSize: '13px',
-  color: '#e2e8f0',
+  fontSize: '0.8125rem',
+  color: 'var(--text)',
   cursor: 'pointer',
   padding: '4px 0'
 }
 
 const mdmNoticeStyle: React.CSSProperties = {
-  fontSize: '11px',
-  color: '#f59e0b',
+  fontSize: '0.75rem',
+  color: 'var(--warning)',
   padding: '4px 0',
   fontStyle: 'italic'
 }
 
 const telemetryInfoStyle: React.CSSProperties = {
-  fontSize: '11px',
-  color: '#64748b',
+  fontSize: '0.75rem',
+  color: 'var(--dim)',
   marginTop: '6px',
   lineHeight: '1.4'
 }

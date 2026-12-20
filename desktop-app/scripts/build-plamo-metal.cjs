@@ -15,10 +15,11 @@ module.exports = function buildLocalHelpers(resources) {
   execFileSync('git', ['-C', src, 'checkout', '-q', 'HEAD', '--', 'include/', 'ggml/include/'])
   const bin = path.join(resources, 'bridge-scripts/bin')
   fs.mkdirSync(bin, { recursive: true })
-  execFileSync('/usr/bin/xcrun', ['clang++', '-O3', '-std=c++17', '-fobjc-arc', '-target', 'arm64-apple-macos14.0',
+  const helpers = process.env.VL_PAGE_PAIR === '0' ? ['plamo-metal'] : ['plamo-metal', 'plamo-page']
+  for (const name of helpers) execFileSync('/usr/bin/xcrun', ['clang++', '-O3', '-std=c++17', '-fobjc-arc', '-target', 'arm64-apple-macos14.0',
     '-framework', 'Accelerate', '-framework', 'Foundation', '-I' + src + '/include', '-I' + src + '/ggml/include',
     '-L' + path.join(resources, lib), '-lllama.metal.v0.9.0', '-lggml-base', '-lggml.metal.v0.9.0',
-    '-Wl,-rpath,@executable_path/../../' + lib, path.join(__dirname, 'plamo-metal.mm'), '-o', path.join(bin, 'plamo-metal')], { stdio: 'inherit' })
+    '-Wl,-rpath,@executable_path/../../' + lib, path.join(__dirname, name + '.mm'), '-o', path.join(bin, name)], { stdio: 'inherit' })
   const modelDir = path.join(__dirname, '../resources/overlap')
   const model = fs.readFileSync(path.join(modelDir, 'convtasnet_sepnoisy_16k.onnx'))
   if (crypto.createHash('sha256').update(model).digest('hex') !== '3fa85c7bb2537ced4bb7acb2ea91255c7d6b222fd3d0fae5088e8a3999a963fd') throw Error('Unexpected separation model')

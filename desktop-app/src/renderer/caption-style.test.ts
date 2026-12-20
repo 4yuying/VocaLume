@@ -4,6 +4,7 @@ import { captionBackground, captionOpacityFraction, captionOutlineStyle } from '
 describe('caption style', () => {
   it('draws the extension outline unless it is turned off', () => {
     expect(captionOutlineStyle(undefined, '#112233', 2)).toEqual({
+      paintOrder: 'stroke fill',
       WebkitTextStroke: '0.4px #112233',
       textShadow: '-2px -2px 1px #112233, 2px -2px 1px #112233, -2px 2px 1px #112233, 2px 2px 1px #112233'
     })

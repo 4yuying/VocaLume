@@ -1,3 +1,4 @@
+import { FittingSelect } from './FittingSelect'
 import { t } from '../../ui-language'
 import React, { useEffect, useState } from 'react'
 import {
@@ -121,7 +122,7 @@ export function QuickStartPanel({ onSetupComplete }: QuickStartPanelProps): Reac
           </div>
           <div style={infoRowStyle}>
             <span style={infoLabelStyle}>GPU</span>
-            <span style={{ color: systemInfo.gpuInfo.hasGpu ? '#22c55e' : '#f59e0b', fontSize: '12px' }}>
+            <span style={{ color: systemInfo.gpuInfo.hasGpu ? 'var(--ok)' : 'var(--warning)', fontSize: '0.75rem' }}>
               {systemInfo.gpuInfo.hasGpu ? systemInfo.gpuInfo.gpuNames.join(', ') : t("Not detected")}
             </span>
           </div>
@@ -131,17 +132,17 @@ export function QuickStartPanel({ onSetupComplete }: QuickStartPanelProps): Reac
       {/* Recommendation */}
       {recommendation && (
         <div style={infoCardStyle}>
-          <div style={{ fontSize: '11px', color: '#94a3b8', textTransform: 'uppercase' as const, letterSpacing: '0.05em', marginBottom: '8px', fontWeight: 600 }}>{t("Recommended Configuration")} </div>
-          <div style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '8px', lineHeight: '1.5' }}>
+          <div style={{ fontSize: '0.75rem', color: 'var(--label)', textTransform: 'uppercase' as const, letterSpacing: '0.05em', marginBottom: '8px', fontWeight: 600 }}>{t("Recommended Configuration")} </div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--label)', marginBottom: '8px', lineHeight: '1.5' }}>
             {legacyWindowsTranslation
               ? t('Setup prepares the speech model for this PC. You can select the translation engine in Settings.')
               : recommendation.reason}
           </div>
           {recommendation.needsDownload && (
             <div style={downloadInfoStyle}>
-              <span style={{ fontSize: '12px' }}>
+              <span style={{ fontSize: '0.75rem' }}>
                 {recommendation.downloads.length} {t("model")}{recommendation.downloads.length > 1 ? 's' : ''} {t("to download")} </span>
-              <span style={{ fontSize: '12px', fontWeight: 600 }}>
+              <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>
                 {recommendation.totalDownloadMB >= 1024
                   ? t("{0}GB", [(recommendation.totalDownloadMB / 1024).toFixed(1)])
                   : t("{0}MB", [recommendation.totalDownloadMB])
@@ -150,7 +151,7 @@ export function QuickStartPanel({ onSetupComplete }: QuickStartPanelProps): Reac
             </div>
           )}
           {!legacyWindowsTranslation && recommendation.needsDownload && recommendation.fallbackEngine && (
-            <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '6px' }}>{t("Translation will start immediately using a lightweight fallback while models download.")} </div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--label)', marginTop: '6px' }}>{t("Translation will start immediately using a lightweight fallback while models download.")} </div>
           )}
         </div>
       )}
@@ -161,7 +162,7 @@ export function QuickStartPanel({ onSetupComplete }: QuickStartPanelProps): Reac
         <div style={{ display: 'flex', gap: '8px' }}>
           <div style={{ flex: 1 }}>
             <label style={fieldLabelStyle}>{t("Source")}</label>
-            <select
+            <FittingSelect
               value={sourceLanguage}
               onChange={(e) => {
                 const source = e.target.value as SourceLanguage
@@ -176,14 +177,14 @@ export function QuickStartPanel({ onSetupComplete }: QuickStartPanelProps): Reac
               {Object.entries(LANGUAGE_LABELS).filter(([code]) => code !== 'yue').map(([code, label]) => (
                 <option key={code} value={code}>{t(label)}</option>
               ))}
-            </select>
+            </FittingSelect>
           </div>
-          <div style={{ flex: 0, display: 'flex', alignItems: 'flex-end', paddingBottom: '8px', color: '#94a3b8' }}>
+          <div style={{ flex: 0, display: 'flex', alignItems: 'flex-end', paddingBottom: '8px', color: 'var(--label)' }}>
             →
           </div>
           <div style={{ flex: 1 }}>
             <label style={fieldLabelStyle}>{t("Target")}</label>
-            <select
+            <FittingSelect
               value={targetLanguage}
               onChange={(e) => {
                 const target = e.target.value as Language
@@ -196,7 +197,7 @@ export function QuickStartPanel({ onSetupComplete }: QuickStartPanelProps): Reac
               {Object.entries(LANGUAGE_LABELS).map(([code, label]) => (
                 <option key={code} value={code}>{code === 'yue' ? t("Spoken Cantonese") + ' · Hy-MT3' : t(label)}</option>
               ))}
-            </select>
+            </FittingSelect>
           </div>
         </div>
       </div>
@@ -207,7 +208,7 @@ export function QuickStartPanel({ onSetupComplete }: QuickStartPanelProps): Reac
         disabled={phase === 'applying' || !recommendation}
         style={{
           ...buttonStyle,
-          background: phase === 'applying' ? '#334155' : '#3b82f6',
+          background: phase === 'applying' ? 'var(--active)' : 'var(--primary)',
           opacity: phase === 'applying' ? 0.7 : 1
         }}
       >
@@ -235,22 +236,22 @@ const headerStyle: React.CSSProperties = {
 }
 
 const titleStyle: React.CSSProperties = {
-  fontSize: '20px',
+  fontSize: '1.25rem',
   fontWeight: 700,
-  color: '#f8fafc',
+  color: 'var(--text)',
   marginBottom: '6px',
   letterSpacing: '-0.02em'
 }
 
 const subtitleStyle: React.CSSProperties = {
-  fontSize: '13px',
-  color: '#94a3b8',
+  fontSize: '0.8125rem',
+  color: 'var(--label)',
   lineHeight: '1.5'
 }
 
 const infoCardStyle: React.CSSProperties = {
-  background: '#1e293b',
-  borderRadius: '8px',
+  background: 'var(--inset)',
+  borderRadius: '5px',
   padding: '12px 14px',
   marginBottom: '16px'
 }
@@ -263,29 +264,29 @@ const infoRowStyle: React.CSSProperties = {
 }
 
 const infoLabelStyle: React.CSSProperties = {
-  fontSize: '12px',
-  color: '#94a3b8'
+  fontSize: '0.75rem',
+  color: 'var(--label)'
 }
 
 const infoValueStyle: React.CSSProperties = {
-  fontSize: '12px',
-  color: '#e2e8f0'
+  fontSize: '0.75rem',
+  color: 'var(--text)'
 }
 
 const downloadInfoStyle: React.CSSProperties = {
   display: 'flex',
   justifyContent: 'space-between',
   alignItems: 'center',
-  background: '#0f172a',
+  background: 'var(--canvas)',
   borderRadius: '6px',
   padding: '8px 10px',
-  color: '#f59e0b'
+  color: 'var(--warning)'
 }
 
 const sectionLabelStyle: React.CSSProperties = {
-  fontSize: '12px',
+  fontSize: '0.75rem',
   fontWeight: 600,
-  color: '#94a3b8',
+  color: 'var(--label)',
   textTransform: 'uppercase',
   letterSpacing: '0.05em',
   marginBottom: '8px'
@@ -293,20 +294,20 @@ const sectionLabelStyle: React.CSSProperties = {
 
 const fieldLabelStyle: React.CSSProperties = {
   display: 'block',
-  fontSize: '11px',
-  color: '#94a3b8',
+  fontSize: '0.75rem',
+  color: 'var(--label)',
   marginBottom: '4px'
 }
 
 const skipButtonStyle: React.CSSProperties = {
   width: '100%',
   padding: '10px',
-  fontSize: '13px',
+  fontSize: '0.8125rem',
   fontWeight: 500,
   border: 'none',
-  borderRadius: '8px',
+  borderRadius: '5px',
   cursor: 'pointer',
-  color: '#94a3b8',
+  color: 'var(--label)',
   background: 'transparent',
   marginTop: '8px'
 }
@@ -320,8 +321,8 @@ const spinnerContainerStyle: React.CSSProperties = {
 const spinnerStyle: React.CSSProperties = {
   width: '24px',
   height: '24px',
-  border: '2px solid #334155',
-  borderTopColor: '#3b82f6',
+  border: '2px solid var(--active)',
+  borderTopColor: 'var(--primary)',
   borderRadius: '50%',
   animation: 'spin 0.8s linear infinite'
 }

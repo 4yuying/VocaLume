@@ -851,3 +851,26 @@ it.each(['warning', 'critical', 'lowPower', 'optOut'])('bounds live final speake
     } else expect(processAudio).not.toHaveBeenCalled()
   } finally { processor.reset(); monitor.mockRestore() }
 })
+
+it.each([0.3, 1.1])('trims only the speaker input and leaves guided audio intact (%s s)', async seconds => {
+  const monitor = vi.spyOn(pressure, 'performanceState').mockReturnValue({
+    ...pressure.performanceState(), speculativeTranslationPaused: false, lowPowerMode: false, coolingDown: false
+  })
+  const pcm = new Float32Array(32000)
+  const recognize = vi.fn(async (_input: Float32Array) => ({ text: '次のステージに行こう。', language: 'ja' }))
+  const identify = vi.fn(async (_input: Float32Array) => null)
+  const p = new StreamingProcessor({
+    emitter: new EventEmitter(), agreement: new LocalAgreement(), contextBuffer: new ContextBuffer(),
+    getSTTEngine: () => ({ processAudio: recognize }),
+    getTranslator: () => ({ id: 'plamo-3', translate: async () => '前往下一關。' }),
+    getDiarizer: () => ({ id: 'fluid-audio', finalOnly: true, processAudio: identify }),
+    getGlossary: () => [], resolveTargetLanguage: () => 'zh',
+    getSimulMtConfig: () => ({ enabled: false, waitK: 3 }), incrementProcessing() {}, decrementProcessing() {}
+  } as unknown as StreamingDeps)
+  try {
+    await p.finalizeStreaming(pcm, 16000, { guided: true, speechSeconds: seconds, speechEndSample: 20000 })
+    expect(recognize.mock.calls[0][0]).toBe(pcm)
+    if (seconds < 0.64) expect(identify).not.toHaveBeenCalled()
+    else expect(identify.mock.calls[0][0]).toHaveLength(21280)
+  } finally { p.reset(); monitor.mockRestore() }
+})

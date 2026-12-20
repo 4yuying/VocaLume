@@ -1,4 +1,4 @@
-import { t } from '../../ui-language'
+import { t, uiLocale } from '../../ui-language'
 import React, { useEffect, useState } from 'react'
 import { Section } from './Section'
 
@@ -11,10 +11,15 @@ export function KeyboardShortcuts(): React.JSX.Element {
   const [shortcuts, setShortcuts] = useState<Record<string, ShortcutLabel> | null>(null)
 
   useEffect(() => {
-    window.api.getShortcutLabels?.().then(setShortcuts).catch(() => {})
+    window.api.getShortcutLabels().then(setShortcuts).catch(() => setShortcuts({}))
   }, [])
 
-  if (!shortcuts) return <div style={{ color: '#64748b', fontSize: '12px' }}>{t("Loading shortcuts...")}</div>
+  if (!shortcuts) return <div style={{ color: 'var(--dim)', fontSize: '0.75rem' }}>{t("Loading shortcuts...")}</div>
+
+  if (!Object.keys(shortcuts).length) return <p className="settings-intro" role="status">{{
+    en: 'No global shortcuts are active.', 'zh-TW': '目前沒有啟用的全域快捷鍵。', 'zh-CN': '目前没有启用的全局快捷键。',
+    ja: '有効なグローバルショートカットはありません。', ko: '활성화된 전역 단축키가 없습니다.'
+  }[uiLocale()]}</p>
 
   return (
     <Section label={t("Keyboard Shortcuts")}>
@@ -31,29 +36,31 @@ export function KeyboardShortcuts(): React.JSX.Element {
 }
 
 const containerStyle: React.CSSProperties = {
-  background: '#1e293b',
+  background: 'var(--inset)',
   borderRadius: '6px',
   padding: '8px 12px',
-  fontSize: '12px'
+  fontSize: '0.75rem'
 }
 
 const rowStyle: React.CSSProperties = {
   display: 'flex',
   justifyContent: 'space-between',
+  flexWrap: 'wrap', gap: '6px',
   alignItems: 'center',
   padding: '4px 0'
 }
 
 const actionStyle: React.CSSProperties = {
-  color: '#cbd5e1'
+  color: 'var(--label)'
 }
 
 const kbdStyle: React.CSSProperties = {
-  background: '#334155',
-  color: '#e2e8f0',
+  background: 'var(--active)',
+  color: 'var(--text)',
   padding: '2px 8px',
   borderRadius: '4px',
-  fontSize: '11px',
+  fontSize: '0.75rem',
   fontFamily: 'monospace',
-  border: '1px solid #475569'
+  overflowWrap: 'anywhere',
+  border: '1px solid var(--line)'
 }

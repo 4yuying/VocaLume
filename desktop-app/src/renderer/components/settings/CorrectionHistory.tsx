@@ -54,17 +54,17 @@ export function CorrectionHistory(): React.JSX.Element {
           onClick={handleToggleEditMode}
           style={{
             ...buttonStyle,
-            fontSize: '13px',
+            fontSize: '0.8125rem',
             padding: '8px 12px',
             marginTop: 0,
-            background: isEditMode ? '#dc2626' : '#334155',
+            background: isEditMode ? 'var(--danger)' : 'var(--active)',
             fontWeight: 600
           }}
         >
           {isEditMode ? t("Exit Edit Mode") : t("Edit Translations")}
         </button>
         {isEditMode && (
-          <div style={{ fontSize: '11px', color: '#f59e0b' }}>{t("Click on translated text in the subtitle overlay to correct it. Corrections are saved as glossary entries.")} </div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--warning)' }}>{t("Click on translated text in the subtitle overlay to correct it. Corrections are saved as glossary entries.")} </div>
         )}
 
         {/* Correction history */}
@@ -76,7 +76,7 @@ export function CorrectionHistory(): React.JSX.Element {
               alignItems: 'center',
               marginBottom: '6px'
             }}>
-              <span style={{ fontSize: '11px', color: '#94a3b8' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--label)' }}>
                 {history.length} {t("correction")}{history.length !== 1 ? 's' : ''}
               </span>
               <button
@@ -86,18 +86,18 @@ export function CorrectionHistory(): React.JSX.Element {
             </div>
             {history.slice(-10).reverse().map((entry, i) => (
               <div key={`${entry.timestamp}-${i}`} style={entryStyle}>
-                <div style={{ fontSize: '11px', color: '#64748b', marginBottom: '2px' }}>
+                <div style={{ fontSize: '0.75rem', color: 'var(--dim)', marginBottom: '2px' }}>
                   {new Date(entry.timestamp).toLocaleTimeString()}
                 </div>
-                <div style={{ fontSize: '12px', color: '#e2e8f0' }}>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text)' }}>
                   {entry.sourceText}
                 </div>
-                <div style={{ fontSize: '11px' }}>
-                  <span style={{ color: '#f87171', textDecoration: 'line-through' }}>
+                <div style={{ fontSize: '0.75rem' }}>
+                  <span style={{ color: 'var(--error)', textDecoration: 'line-through' }}>
                     {entry.originalTranslation}
                   </span>
                   {' → '}
-                  <span style={{ color: '#34d399' }}>
+                  <span style={{ color: 'var(--ok)' }}>
                     {entry.correctedTranslation}
                   </span>
                 </div>
@@ -105,7 +105,7 @@ export function CorrectionHistory(): React.JSX.Element {
             ))}
           </div>
         ) : (
-          <div style={{ fontSize: '11px', color: '#64748b' }}>{t("No corrections yet. Use Edit Mode to correct translations.")} </div>
+          <div className="settings-description" style={{ fontSize: '0.75rem', color: 'var(--dim)' }}>{t("No corrections yet. Use Edit Mode to correct translations.")} </div>
         )}
       </div>
     </Section>
@@ -113,7 +113,7 @@ export function CorrectionHistory(): React.JSX.Element {
 }
 
 const historyContainerStyle: React.CSSProperties = {
-  background: '#1e293b',
+  background: 'var(--inset)',
   borderRadius: '6px',
   padding: '8px 12px',
   maxHeight: '200px',
@@ -122,16 +122,16 @@ const historyContainerStyle: React.CSSProperties = {
 
 const entryStyle: React.CSSProperties = {
   padding: '6px 0',
-  borderBottom: '1px solid #334155'
+  borderBottom: '1px solid var(--active)'
 }
 
 const clearButtonStyle: React.CSSProperties = {
   background: 'transparent',
-  color: '#64748b',
-  border: '1px solid #475569',
+  color: 'var(--dim)',
+  border: '1px solid var(--line)',
   borderRadius: '4px',
   padding: '6px 12px',
-  fontSize: '11px',
+  fontSize: '0.75rem',
   cursor: 'pointer',
   minHeight: '44px'
 }

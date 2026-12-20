@@ -121,7 +121,7 @@ describe('desktop text translation', () => {
     expect(mocks.initialize).toHaveBeenCalledOnce()
     expect(mocks.dispose).toHaveBeenCalledOnce()
     expect(mocks.run).toHaveBeenCalledTimes(4)
-    expect(mocks.run).toHaveBeenCalledWith('background', expect.any(Function), undefined)
+    expect(mocks.run).toHaveBeenCalledWith('background', expect.any(Function), expect.any(AbortSignal))
   })
 
   it('borrows the live translator without loading or disposing another model', async () => {
@@ -281,4 +281,24 @@ it('switches a warm text panel to Hy-MT3 and releases the previous lease before 
   }
   expect(factory.mock.calls.map(([id]) => id)).toEqual(['plamo-3','hunyuan-mt-3','plamo-3'])
   expect(mocks.dispose).toHaveBeenCalledTimes(2)
+})
+
+it('aborts a draft, rejects new text while disabled and never replays on resume', async () => {
+  const { power } = await import('../translation-power')
+  const pending = Promise.withResolvers<string>()
+  const entered = Promise.withResolvers<void>()
+  mocks.translate.mockImplementationOnce(() => { entered.resolve(); return pending.promise })
+  const active = translate(null, '昨日の旅行はとても楽しかったです。', 'ja', 'zh')
+  try {
+    await entered.promise
+    power.set(false)
+    expect(mocks.translate.mock.calls[0][3].signal.aborted).toBe(true)
+    await expect(translate(null, '謝謝', 'zh', 'ja')).rejects.toThrow('TRANSLATION_DISABLED')
+    power.set(true)
+    pending.resolve('late answer')
+    await expect(active).rejects.toThrow('TRANSLATION_DISABLED')
+    expect(mocks.translate).toHaveBeenCalledOnce()
+    await expect(translate(null, '今天的行程有変更。', 'zh', 'ja')).resolves.toBe('translation')
+    expect(mocks.translate).toHaveBeenCalledTimes(2)
+  } finally { pending.resolve('late'); power.set(true) }
 })

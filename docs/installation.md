@@ -10,6 +10,10 @@ The [4.7.1 release](https://github.com/4yuying/VocaLume/releases/tag/4.7.1) prov
 
 Complete **Quick Start** and wait for the model download. Reserve several GB for models. Quality upgrades and cloud services are optional. In **Live translation**, choose the audio source and languages, then press **Start**. Stop capture before changing models. Allow microphone or system-audio permission only when using that source.
 
+### Translation switches in 4.7.2
+
+Use the desktop **Translation** switch to turn off translation and keep transcription available. The extension has its own switch for all tabs. Turning either switch back on applies to new requests. For translated browser captions with a connected desktop engine, enable both switches. OBS **Original only** changes what appears in OBS without disabling translation in the app.
+
 ### Optional local Hy-MT3 translation (4.7.2 or later)
 
 1. Stop capture. In **Models → Translation Engine**, select **Hy-MT3 1.8B (Offline)** and click **Save settings**. Turn off cloud realtime interpretation for local captions.

@@ -12,7 +12,8 @@ export async function playTtsAudio(
   audioData: Float32Array,
   sampleRate: number,
   volume: number,
-  outputDeviceId: string
+  outputDeviceId: string,
+  signal?: AbortSignal
 ): Promise<void> {
   const samples = audioData.buffer instanceof ArrayBuffer
     ? audioData as Float32Array<ArrayBuffer> : Float32Array.from(audioData)
@@ -26,6 +27,7 @@ export async function playTtsAudio(
       await (audioCtx as AudioContextWithSink).setSinkId(outputDeviceId)
     }
     if (audioCtx.state === 'suspended') await audioCtx.resume()
+    if (signal?.aborted) return
     const buffer = audioCtx.createBuffer(1, samples.length, sampleRate)
     buffer.copyToChannel(samples, 0)
 
@@ -37,7 +39,9 @@ export async function playTtsAudio(
     gainNode.connect(audioCtx.destination)
 
     await new Promise<void>(resolve => {
-      source.onended = (): void => resolve()
+      const stop = (): void => source.stop()
+      signal?.addEventListener('abort', stop, { once: true })
+      source.onended = (): void => { signal?.removeEventListener('abort', stop); resolve() }
       source.start()
     })
   } finally {

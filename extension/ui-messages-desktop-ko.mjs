@@ -1,5 +1,7 @@
 // Desktop settings, onboarding, and status text.
 export const UI_DESKTOP_KO = {
+  "Google Translate (no API key)": "Google 번역(API 키 불필요)",
+  "Recognized text is sent to Google Translate. Internet connection required.": "인식한 텍스트를 Google 번역으로 전송합니다. 인터넷 연결이 필요합니다.",
   "Mobile companion": "휴대폰 연결",
   "Use your phone to translate text or read live captions from this computer.": "휴대폰에서 텍스트를 번역하거나 이 컴퓨터의 실시간 자막을 볼 수 있습니다.",
   "Stop mobile companion": "휴대폰 연결 끄기",

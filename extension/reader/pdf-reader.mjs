@@ -24,12 +24,14 @@ function progress() {
   if (progressFrame) return;
   progressFrame = requestAnimationFrame(() => {
     progressFrame = 0;
+    if (!powered) return;
     const {done, total} = state;
     if (total) setStatus(done < total ? t('翻譯中 {done}/{total}', {done, total}) : t('已翻譯 {done} 段', {done}));
   });
 }
 
 // ---------- translation ----------
+let powered = true, pausedDocument = false;
 function pump() {
   while (state.active < 3 && state.queue.length) {
     const job = state.queue.shift();
@@ -38,6 +40,7 @@ function pump() {
   }
 }
 function translate(text, version) {
+  if (!powered || pausedDocument) return Promise.resolve('');
   const target = state.target;
   const direction = T.directionFor(text, target, '');
   if (!direction) return Promise.resolve('');
@@ -48,7 +51,7 @@ function translate(text, version) {
         try {
           const parts = T.splitLongText(text, 1500), out = [];
           for (const part of parts) {
-            if (version !== state.translationVersion) { resolve(''); return; }
+            if (!powered || version !== state.translationVersion) { resolve(''); return; }
             const response = await T.requestTranslation(chrome.runtime, {text: part, direction, glossary: T.matchingTerms(part, state.glossary)});
             if (!response?.ok) throw new Error(response?.error || 'failed');
             out.push(String(response.text || '').trim());
@@ -88,7 +91,7 @@ async function translateBlock(block) {
   const version = state.translationVersion;
   try {
     const text = await translate(block.text, version);
-    if (version !== state.translationVersion) return;
+    if (!powered || version !== state.translationVersion) return;
     for (const element of block.elements) {
       element.classList.remove('pending');
       element.style.outline = '';
@@ -96,7 +99,7 @@ async function translateBlock(block) {
       fit(element, Math.min(28, (block.lineHeight || 12) * 0.92));
     }
   } catch (_error) {
-    if (version !== state.translationVersion) return;
+    if (!powered || version !== state.translationVersion) return;
     for (const element of block.elements) { element.classList.remove('pending'); element.textContent = block.text; element.style.outline = '1px solid #f97316'; }
   } finally {
     if (version === state.translationVersion) {
@@ -262,6 +265,16 @@ async function openSource(src) {
 }
 
 function setMode(mode) {
+  if (!powered) return;
+  if (pausedDocument && mode !== 'original') {
+    pausedDocument = false;
+    state.done = 0;
+    state.translationVersion++;
+    for (const page of state.pages) for (const block of page.blocks || []) {
+      for (const el of block.elements) el.classList.add('pending');
+      void translateBlock(block);
+    }
+  }
   document.body.dataset.mode = mode;
   for (const button of document.querySelectorAll('button[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
   chrome.storage.local.set({readerPdfMode: mode}).catch(() => {});
@@ -270,7 +283,28 @@ function setMode(mode) {
 async function init() {
   await i18nReady;
   localize();
-  const saved = await chrome.storage.local.get(['languageSettings', 'readerGlossary', 'readerPdfMode']);
+  const saved = await chrome.storage.local.get(['languageSettings', 'readerGlossary', 'readerPdfMode', 'extensionEnabled', 'translationEnabled']);
+  const sync = () => {
+    powered = saved.translationEnabled !== false && saved.extensionEnabled !== false;
+    if (!powered) {
+      state.translationVersion++;
+      state.memo.clear();
+      pausedDocument = true;
+      for (const job of state.queue.splice(0)) void job();
+      for (const button of document.querySelectorAll('button[data-mode]')) button.setAttribute('aria-pressed', String(button.dataset.mode === 'original'));
+      document.body.dataset.mode = 'original';
+      for (const page of state.pages) for (const block of page.blocks || []) for (const el of block.elements) el.textContent = '';
+      setStatus(t('翻譯已暫停，保留原文與記錄。'));
+    } else setStatus('');
+    $('#target').disabled = !powered;
+    for (const button of document.querySelectorAll('button[data-mode]')) button.disabled = !powered;
+  };
+  sync();
+  chrome.storage.onChanged?.addListener((changes, area) => {
+    if (area !== 'local' || !(changes.translationEnabled || changes.extensionEnabled)) return;
+    for (const key of ['translationEnabled','extensionEnabled']) if (changes[key]) saved[key] = changes[key].newValue;
+    sync();
+  });
   state.target = saved.languageSettings?.readTarget || 'zh';
   state.glossary = saved.readerGlossary?.global || [];
   const select = $('#target');

@@ -8,6 +8,7 @@ vi.mock('../model-downloader', () => ({
 }))
 
 import { HunyuanMT2Translator } from './HunyuanMT2Translator'
+import { CaptionLoopError } from './caption-loop'
 import { PLaMo3Translator } from './PLaMo3Translator'
 import { WorkerTerminatedError, type WorkerPool } from '../../main/worker-pool'
 import type { TranslateContext } from '../types'
@@ -367,6 +368,218 @@ it('shares verified PFML3 results between caption modes while separating persona
   expect(pool.sendRequest).toHaveBeenCalledTimes(2)
   await engine.dispose()
 })
+
+const livePair = [{ source: '音が大きくなったよ。', translated: '聲音變大了。' }]
+const spoken = '川を渡る前に橋の位置を確認しよう。'
+const looped = '在河邊，找橋找橋找橋找橋。'
+const recovered = '過河之前，先確認橋的位置。'
+
+it('recovers a repeated live translation once, hiding the loop and caching only the repair', async () => {
+  const { pool } = fakePool()
+  const engine = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  const previews: string[] = []
+  const glossary = [{ source: '小川', target: '小溪' }]
+  const ctx = { previousSegments: livePair, glossary, onPartial: (s: string) => previews.push(s) }
+  pool.sendRequest.mockImplementationOnce(async (_m, _t, _o, _s, partial) => {
+    partial?.('在河邊，')
+    partial?.(looped)
+    return looped
+  }).mockResolvedValueOnce(recovered)
+  expect(await engine.translate(spoken, 'ja', 'zh', ctx)).toBe(recovered)
+  expect(await engine.translate(spoken, 'ja', 'zh', ctx)).toBe(recovered)
+  expect(previews).toEqual(['在河邊，'])
+  expect(pool.sendRequest).toHaveBeenCalledTimes(2)
+  expect(pool.sendRequest.mock.calls[1][0]).toMatchObject({ text: spoken, context: { previousSegments: [], glossary } })
+  await engine.dispose()
+})
+
+it('preserves intentional repetition, laughter and repeated names in the source', async () => {
+  const { pool } = fakePool()
+  const engine = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  for (const [source, value] of [
+    ['早く、早く、早く、早く！', '快點快點快點快點！'],
+    ['ユナ、ユナ、ユナ、ユナ、こっちだ！', '優奈優奈優奈優奈，這邊！'],
+    ['この話、面白過ぎるよ。', '哈哈哈哈哈哈哈哈，太好笑了。'],
+    ['走って走って！', '快跑快跑！']
+  ]) {
+    pool.sendRequest.mockResolvedValueOnce(value)
+    expect(await engine.translate(source, 'ja', 'zh', { previousSegments: livePair })).toBe(value)
+  }
+  expect(pool.sendRequest).toHaveBeenCalledTimes(4)
+  await engine.dispose()
+})
+
+it('does not repeat a decode when the place list has already suppressed caption examples', async () => {
+  const { pool } = fakePool()
+  const engine = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  const previousSegments = [{ source: '根室市や浜中町、', translated: '根室市與濱中町，' }]
+  const current = '中標津町などで強い揺れを観測しました。'
+  const valid = '在中標津町等地觀測到強烈搖晃。'
+  pool.sendRequest.mockResolvedValueOnce('強烈搖晃強烈搖晃強烈搖晃強烈搖晃。').mockResolvedValueOnce(valid)
+  try {
+    await expect(engine.translate(current, 'ja', 'zh', { previousSegments })).rejects.toBeInstanceOf(CaptionLoopError)
+    expect(pool.sendRequest).toHaveBeenCalledOnce()
+    expect(await engine.translate(current, 'ja', 'zh', { previousSegments })).toBe(valid)
+    expect(pool.sendRequest).toHaveBeenCalledTimes(2)
+  } finally { await engine.dispose() }
+})
+
+it('does not enqueue a recovery behind another request or cache a busy failure', async () => {
+  const { pool } = fakePool()
+  const engine = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  pool.sendRequest.mockResolvedValueOnce(looped).mockResolvedValueOnce(recovered)
+  Object.assign(pool, { hasPendingRequests: true })
+  await expect(engine.translate(spoken,'ja','zh',{previousSegments:livePair})).rejects.toThrow('Repeated translation')
+  expect(pool.sendRequest).toHaveBeenCalledOnce()
+  Object.assign(pool, { hasPendingRequests: false })
+  expect(await engine.translate(spoken,'ja','zh',{previousSegments:livePair})).toBe(recovered)
+  await engine.dispose()
+})
+
+it('does not retry an already slow first pass', async () => {
+  const { pool } = fakePool()
+  const engine = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  const now = vi.spyOn(performance, 'now').mockReturnValue(100)
+  try {
+    pool.sendRequest.mockImplementationOnce(async () => { now.mockReturnValue(1101); return looped })
+    await expect(engine.translate(spoken,'ja','zh',{previousSegments:livePair})).rejects.toThrow('Repeated translation')
+    expect(pool.sendRequest).toHaveBeenCalledOnce()
+  } finally { now.mockRestore(); await engine.dispose() }
+})
+
+it('cancels the second pass and refuses a late success or preview', async () => {
+  const { pool } = fakePool()
+  const engine = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  const controller = new AbortController()
+  const onPartial = vi.fn()
+  pool.sendRequest.mockResolvedValueOnce(looped).mockImplementationOnce(async (_m,_t,_o,signal,partial) => {
+    controller.abort(new Error('left session'))
+    expect(signal?.aborted).toBe(true)
+    partial?.(recovered)
+    return recovered
+  })
+  await expect(engine.translate(spoken,'ja','zh',{previousSegments:livePair,signal:controller.signal,onPartial})).rejects.toThrow('left session')
+  expect(onPartial).not.toHaveBeenCalled()
+  pool.sendRequest.mockResolvedValueOnce(recovered)
+  expect(await engine.translate(spoken,'ja','zh',{previousSegments:livePair})).toBe(recovered)
+  expect(pool.sendRequest).toHaveBeenCalledTimes(3)
+  await engine.dispose()
+})
+
+it('honors the bounded recovery deadline even when a worker resolves late', async () => {
+  const { pool } = fakePool()
+  const engine = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  const deadline = new AbortController()
+  const timeout = vi.spyOn(AbortSignal,'timeout').mockReturnValue(deadline.signal)
+  try {
+    pool.sendRequest.mockResolvedValueOnce(looped).mockImplementationOnce(async () => {
+      deadline.abort()
+      return recovered
+    })
+    await expect(engine.translate(spoken,'ja','zh',{previousSegments:livePair})).rejects.toThrow('Caption recovery failed')
+    expect(timeout).toHaveBeenCalledWith(800)
+    expect(pool.sendRequest).toHaveBeenCalledTimes(2)
+  } finally { timeout.mockRestore(); await engine.dispose() }
+})
+
+it('never nests a third attempt if the second pass still loops or fails validation', async () => {
+  const { recoverFinalTranslation } = await import('../../pipeline/FinalTranslationRecovery')
+  for (const bad of [looped,'🎉']) {
+    const { pool } = fakePool()
+    const engine = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
+    await engine.initialize()
+    pool.sendRequest.mockResolvedValueOnce(looped).mockResolvedValueOnce(bad)
+    await expect(recoverFinalTranslation(() => engine.translate(spoken,'ja','zh',{previousSegments:livePair}), () => true)).rejects.toThrow()
+    expect(pool.sendRequest).toHaveBeenCalledTimes(2)
+    await engine.dispose()
+  }
+})
+
+for (const method of ['process', 'finalizeStreaming'] as const) {
+  it.each(['busy', 'timeout', 'still-looping'])('keeps the next ' + method + ' cue local after %s recovery failure', async reason => {
+    const { TranslationPipeline } = await import('../../pipeline/TranslationPipeline')
+    const p = new TranslationPipeline()
+    const { pool } = fakePool()
+    const translator = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
+    const other = vi.fn(() => { throw new Error('Unexpected engine switch') })
+    const previous = livePair[0]
+    let source = previous.source
+    const stt = {
+      id: 'test-ja', isOffline: true, name: 'isolated STT',
+      async initialize() {}, async dispose() {},
+      async processAudio() { return { text: source, language: 'ja' as const, isFinal: true, timestamp: Date.now() } }
+    }
+    const failures = vi.fn(), errors = vi.fn(), finals = vi.fn()
+    p.on('translation-failed', failures).on('error', errors).on('result', finals)
+    p.registerSTT(stt.id, () => stt)
+    p.registerTranslator(translator.id, () => translator)
+    p.registerTranslator('unused-cloud', other)
+    await p.switchEngine({ mode: 'cascade', sttEngineId: stt.id, translatorEngineId: translator.id })
+    p.setLanguageConfig('ja', 'zh')
+    p.start()
+    const deadline = new AbortController()
+    const original = AbortSignal.timeout.bind(AbortSignal)
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms =>
+      ms <= 800 && reason === 'timeout' ? deadline.signal : original(ms))
+    const audio = new Float32Array(16000)
+    const send = () => p[method](audio, 16000)
+    try {
+      pool.sendRequest.mockResolvedValueOnce(previous.translated)
+      expect(await send()).toMatchObject({ translatedText: previous.translated })
+      source = spoken
+      pool.sendRequest.mockResolvedValueOnce(looped)
+      if (reason === 'busy') Object.assign(pool, { hasPendingRequests: true })
+      else if (reason === 'timeout') pool.sendRequest.mockImplementationOnce(async () => {
+        deadline.abort()
+        return recovered
+      })
+      else pool.sendRequest.mockResolvedValueOnce(looped)
+      expect(await send()).toBeNull()
+      expect(errors).toHaveBeenCalledOnce()
+      expect(failures).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ sourceText: spoken, translatedText: '' }))
+      expect(finals).toHaveBeenCalledOnce()
+      expect(pool.sendRequest).toHaveBeenCalledTimes(reason === 'busy' ? 2 : 3)
+      Object.assign(pool, { hasPendingRequests: false })
+      // Same input and history require a new inference. Neither cache may
+      // retain the failure, and the failed line must never enter the history.
+      pool.sendRequest.mockResolvedValueOnce(recovered)
+      expect(await send()).toMatchObject({ translatedText: recovered })
+      const sent = pool.sendRequest.mock.calls.at(-1)![0] as { context: TranslateContext }
+      expect(sent.context.previousSegments).toEqual(livePair)
+      source = '少しずつ明るくなってきました。'
+      pool.sendRequest.mockResolvedValueOnce('天色漸漸亮了起來。')
+      expect(await send()).toMatchObject({ translatedText: '天色漸漸亮了起來。' })
+      expect(finals.mock.calls.map(([v]) => v.translatedText)).toEqual([
+        previous.translated, recovered, '天色漸漸亮了起來。'
+      ])
+      expect(failures).toHaveBeenCalledOnce()
+      expect(errors).toHaveBeenCalledOnce()
+      expect(other).not.toHaveBeenCalled()
+      // Session exports consume settled events only. Exercise all formatters.
+      const { exportAsText, exportAsSRT, exportAsMarkdown } = await import('../../logger/SessionManager')
+      const data = {
+        metadata: { id: 'test', engineMode: 'cascade', startedAt: 0, entryCount: finals.mock.calls.length },
+        entries: finals.mock.calls.map(([v]) => v)
+      }
+      for (const render of [exportAsText, exportAsSRT, exportAsMarkdown]) {
+        const output = render(data)
+        expect(output).not.toContain(looped)
+        expect(output.split(recovered)).toHaveLength(2)
+        expect(output).toContain('天色漸漸亮了起來。')
+      }
+    } finally {
+      timeout.mockRestore()
+      await p.dispose()
+    }
+  })
+}
 
 it('retries a PLaMo caption loop once without history', async () => {
   const {pool}=fakePool(), engine=new PLaMo3Translator({pool:pool as unknown as WorkerPool})

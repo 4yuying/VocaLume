@@ -50,6 +50,22 @@ it('isolates subtitle history, matches real word boundaries and discards obsolet
   await engine.dispose()
 })
 
+it('ignores a stale PLaMo page group after changing the browser engine', async () => {
+  const sendRequest = vi.fn(async (_message: unknown) => '明天不會直播。')
+  const pool = { acquire: vi.fn(), release: vi.fn(), sendRequest }
+  const engine = new HunyuanMT3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  try {
+    for (const webGroup of ['previous-page', undefined]) {
+      await expect(engine.translate('明日は配信しません。', 'ja', 'zh', { previousSegments: [], webGroup }))
+        .resolves.toBe('明天不會直播。')
+    }
+    expect(sendRequest).toHaveBeenCalledOnce()
+    expect(sendRequest.mock.calls[0][0]).not.toHaveProperty('webGroup')
+    expect(sendRequest.mock.calls[0][0]).not.toHaveProperty('context.webGroup')
+  } finally { await engine.dispose() }
+})
+
 it('converts recognized spoken Cantonese to written Chinese only when requested', async () => {
   const pool = { acquire: vi.fn(), release: vi.fn(), sendRequest: vi.fn(async () => '我今天不去。') }
   const engine = new HunyuanMT3Translator({ pool: pool as unknown as WorkerPool })

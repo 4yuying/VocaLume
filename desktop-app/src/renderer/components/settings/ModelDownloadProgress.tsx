@@ -19,12 +19,13 @@ interface ModelDownloadProgressProps {
   onDismiss: () => void
   /** Whether the pipeline is currently running */
   disabled: boolean
+  offer?: boolean
 }
 
 const progressBarContainerStyle: React.CSSProperties = {
   width: '100%',
   height: '6px',
-  background: '#1e293b',
+  background: 'var(--inset)',
   borderRadius: '3px',
   overflow: 'hidden',
   marginTop: '8px',
@@ -32,16 +33,16 @@ const progressBarContainerStyle: React.CSSProperties = {
 }
 
 const bannerStyle: React.CSSProperties = {
-  background: '#1e293b',
-  border: '1px solid #334155',
-  borderRadius: '8px',
+  background: 'var(--inset)',
+  border: '1px solid var(--active)',
+  borderRadius: '5px',
   padding: '12px 16px',
   marginBottom: '12px'
 }
 
 const buttonBaseStyle: React.CSSProperties = {
   padding: '8px 16px',
-  fontSize: '12px',
+  fontSize: '0.75rem',
   fontWeight: 600,
   border: 'none',
   borderRadius: '6px',
@@ -51,19 +52,20 @@ const buttonBaseStyle: React.CSSProperties = {
 const tierBadgeStyle = (ready: boolean): React.CSSProperties => ({
   display: 'inline-block',
   padding: '2px 6px',
-  fontSize: '10px',
+  fontSize: '0.75rem',
   fontWeight: 700,
   borderRadius: '4px',
-  background: ready ? '#166534' : '#1e293b',
-  color: ready ? '#4ade80' : '#64748b',
-  border: `1px solid ${ready ? '#22c55e' : '#475569'}`,
+  background: ready ? '#166534' : 'var(--inset)',
+  color: ready ? 'var(--ok)' : 'var(--dim)',
+  border: `1px solid ${ready ? 'var(--ok)' : 'var(--line)'}`,
   marginRight: '6px'
 })
 
 export function ModelDownloadProgress({
   onSwitchToLocal,
   onDismiss,
-  disabled
+  disabled,
+  offer = true
 }: ModelDownloadProgressProps): React.JSX.Element | null {
   const [downloadStatus, setDownloadStatus] = useState<ProgressiveDownloadStatus | null>(null)
   const [isFirstRun, setIsFirstRun] = useState(false)
@@ -168,26 +170,29 @@ export function ModelDownloadProgress({
   if (!downloadStatus) return null
 
   const { status, progress, tier1Ready, tier2Ready } = downloadStatus
+  // Keep active progress visible while transcribing. Offers and recovery
+  // actions remain available in Models without suggesting a translation.
+  if (!offer && status !== 'downloading-tier1' && status !== 'downloading-tier2') return null
 
   // All models ready — show upgrade prompt
   if (tier1Ready && tier2Ready && status === 'all-ready') {
     if (switchedToLocal) {
       // User is on Tier 1, Tier 2 is now ready — prompt upgrade
       return (
-        <div style={bannerStyle} role="status" aria-live="polite">
+        <div className="model-banner" style={bannerStyle} role="status" aria-live="polite">
           <div style={{ display: 'flex', alignItems: 'center', marginBottom: '6px' }}>
             <span style={tierBadgeStyle(true)}>{t("Tier 1")}</span>
             <span style={tierBadgeStyle(true)}>{t("Tier 2")}</span>
-            <span style={{ fontSize: '13px', fontWeight: 600, color: '#4ade80' }}>{t("Full quality models ready")} </span>
+            <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--ok)' }}>{t("Full quality models ready")} </span>
           </div>
-          <div style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '10px' }}>{t("Higher quality STT and translation models have finished downloading. Upgrade for better accuracy.")} </div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--label)', marginBottom: '10px' }}>{t("Higher quality STT and translation models have finished downloading. Upgrade for better accuracy.")} </div>
           <div style={{ display: 'flex', gap: '8px' }}>
             <button
               onClick={handleUpgradeToTier2}
               disabled={disabled}
               style={{
                 ...buttonBaseStyle,
-                background: '#22c55e',
+                background: 'var(--ok)',
                 color: '#fff'
               }}
             >{t("Upgrade to full quality")} </button>
@@ -195,8 +200,8 @@ export function ModelDownloadProgress({
               onClick={handleDismiss}
               style={{
                 ...buttonBaseStyle,
-                background: '#334155',
-                color: '#94a3b8'
+                background: 'var(--active)',
+                color: 'var(--label)'
               }}
             >{t("Keep current")} </button>
           </div>
@@ -206,19 +211,19 @@ export function ModelDownloadProgress({
 
     // User hasn't switched yet but all models are ready
     return (
-      <div style={bannerStyle} role="status" aria-live="polite">
+      <div className="model-banner" style={bannerStyle} role="status" aria-live="polite">
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: '6px' }}>
           <span style={tierBadgeStyle(true)}>{t("Tier 2")}</span>
-          <span style={{ fontSize: '13px', fontWeight: 600, color: '#4ade80' }}>{t("Full quality offline models ready")} </span>
+          <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--ok)' }}>{t("Full quality offline models ready")} </span>
         </div>
-        <div style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '10px' }}>{t("All models downloaded. Switch to offline translation for the best quality.")} </div>
+        <div style={{ fontSize: '0.75rem', color: 'var(--label)', marginBottom: '10px' }}>{t("All models downloaded. Switch to offline translation for the best quality.")} </div>
         <div style={{ display: 'flex', gap: '8px' }}>
           <button
             onClick={handleUpgradeToTier2}
             disabled={disabled}
             style={{
               ...buttonBaseStyle,
-              background: '#22c55e',
+              background: 'var(--ok)',
               color: '#fff'
             }}
           >{t("Switch to full quality")} </button>
@@ -226,8 +231,8 @@ export function ModelDownloadProgress({
             onClick={handleDismiss}
             style={{
               ...buttonBaseStyle,
-              background: '#334155',
-              color: '#94a3b8'
+              background: 'var(--active)',
+              color: 'var(--label)'
             }}
           >{t("Keep cloud")} </button>
         </div>
@@ -239,15 +244,15 @@ export function ModelDownloadProgress({
   if (tier1Ready && !tier2Ready) {
     if (status === 'downloading-tier2') {
       return (
-        <div style={bannerStyle} role="status" aria-live="polite">
+        <div className="model-banner" style={bannerStyle} role="status" aria-live="polite">
           <div style={{ display: 'flex', alignItems: 'center', marginBottom: '6px' }}>
             <span style={tierBadgeStyle(true)}>{t("Tier 1")}</span>
             <span style={tierBadgeStyle(false)}>{t("Tier 2")}</span>
-            <span style={{ fontSize: '13px', fontWeight: 600, color: '#60a5fa' }}>
+            <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--link)' }}>
               {switchedToLocal ? t("Basic mode active") : t("Basic offline ready")}
             </span>
           </div>
-          <div style={{ fontSize: '12px', color: '#94a3b8' }}>
+          <div style={{ fontSize: '0.75rem', color: 'var(--label)' }}>
             {switchedToLocal
               ? t("Translating with fast models. Downloading full quality models in background...")
               : t("Basic offline models ready. Full quality models downloading in background...")}
@@ -257,7 +262,7 @@ export function ModelDownloadProgress({
               style={{
                 width: `${Math.max(progress, 2)}%`,
                 height: '100%',
-                background: '#3b82f6',
+                background: 'var(--primary)',
                 borderRadius: '3px',
                 transition: 'width 0.3s ease'
               }}
@@ -268,7 +273,7 @@ export function ModelDownloadProgress({
             />
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '11px', color: '#94a3b8' }}>{t("Upgrading:")} {progress}%
+            <span style={{ fontSize: '0.75rem', color: 'var(--label)' }}>{t("Upgrading:")} {progress}%
             </span>
             {!switchedToLocal && (
               <button
@@ -277,7 +282,7 @@ export function ModelDownloadProgress({
                 style={{
                   ...buttonBaseStyle,
                   padding: '4px 12px',
-                  background: '#22c55e',
+                  background: 'var(--ok)',
                   color: '#fff'
                 }}
               >{t("Use basic offline now")} </button>
@@ -290,19 +295,19 @@ export function ModelDownloadProgress({
     // Tier 1 ready, Tier 2 not started or failed — prompt to use Tier 1
     if (!switchedToLocal) {
       return (
-        <div style={bannerStyle} role="status" aria-live="polite">
+        <div className="model-banner" style={bannerStyle} role="status" aria-live="polite">
           <div style={{ display: 'flex', alignItems: 'center', marginBottom: '6px' }}>
             <span style={tierBadgeStyle(true)}>{t("Tier 1")}</span>
-            <span style={{ fontSize: '13px', fontWeight: 600, color: '#4ade80' }}>{t("Basic offline models ready")} </span>
+            <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--ok)' }}>{t("Basic offline models ready")} </span>
           </div>
-          <div style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '10px' }}>{t("Fast STT and translation models are ready. Switch now for instant offline translation, or wait for full quality models.")} </div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--label)', marginBottom: '10px' }}>{t("Fast STT and translation models are ready. Switch now for instant offline translation, or wait for full quality models.")} </div>
           <div style={{ display: 'flex', gap: '8px' }}>
             <button
               onClick={handleSwitchToTier1}
               disabled={disabled}
               style={{
                 ...buttonBaseStyle,
-                background: '#22c55e',
+                background: 'var(--ok)',
                 color: '#fff'
               }}
             >{t("Switch to basic offline")} </button>
@@ -310,8 +315,8 @@ export function ModelDownloadProgress({
               onClick={handleDismiss}
               style={{
                 ...buttonBaseStyle,
-                background: '#334155',
-                color: '#94a3b8'
+                background: 'var(--active)',
+                color: 'var(--label)'
               }}
             >{t("Keep cloud")} </button>
           </div>
@@ -326,16 +331,16 @@ export function ModelDownloadProgress({
   // Download failed
   if (status === 'failed') {
     return (
-      <div style={bannerStyle} role="alert">
-        <div style={{ fontSize: '13px', fontWeight: 600, color: '#f87171', marginBottom: '6px' }}>{t("Model download failed")} </div>
-        <div style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '10px' }}>{t("Failed to download offline models. You can retry or continue with cloud translation.")} </div>
+      <div className="model-banner" style={bannerStyle} role="alert">
+        <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--error)', marginBottom: '6px' }}>{t("Model download failed")} </div>
+        <div style={{ fontSize: '0.75rem', color: 'var(--label)', marginBottom: '10px' }}>{t("Failed to download offline models. You can retry or continue with cloud translation.")} </div>
         <div style={{ display: 'flex', gap: '8px' }}>
           <button
             onClick={handleStartDownload}
             disabled={downloading}
             style={{
               ...buttonBaseStyle,
-              background: '#3b82f6',
+              background: 'var(--primary)',
               color: '#fff'
             }}
           >{t("Retry download")} </button>
@@ -343,8 +348,8 @@ export function ModelDownloadProgress({
             onClick={handleDismiss}
             style={{
               ...buttonBaseStyle,
-              background: '#334155',
-              color: '#94a3b8'
+              background: 'var(--active)',
+              color: 'var(--label)'
             }}
           >{t("Dismiss")} </button>
         </div>
@@ -355,18 +360,18 @@ export function ModelDownloadProgress({
   // Downloading Tier 1
   if (status === 'downloading-tier1' || (downloading && !tier1Ready)) {
     return (
-      <div style={bannerStyle} role="status" aria-live="polite">
+      <div className="model-banner" style={bannerStyle} role="status" aria-live="polite">
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: '4px' }}>
           <span style={tierBadgeStyle(false)}>{t("Tier 1")}</span>
-          <span style={{ fontSize: '13px', fontWeight: 600, color: '#60a5fa' }}>{t("Downloading fast-start models...")} </span>
+          <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--link)' }}>{t("Downloading fast-start models...")} </span>
         </div>
-        <div style={{ fontSize: '12px', color: '#94a3b8' }}>{t("Small models (~371MB) for instant offline translation. Cloud translation works while downloading.")} </div>
+        <div style={{ fontSize: '0.75rem', color: 'var(--label)' }}>{t("Small models (~371MB) for instant offline translation. Cloud translation works while downloading.")} </div>
         <div style={progressBarContainerStyle}>
           <div
             style={{
               width: `${Math.max(progress, 2)}%`,
               height: '100%',
-              background: '#3b82f6',
+              background: 'var(--primary)',
               borderRadius: '3px',
               transition: 'width 0.3s ease'
             }}
@@ -376,7 +381,7 @@ export function ModelDownloadProgress({
             aria-valuemax={100}
           />
         </div>
-        <div style={{ fontSize: '11px', color: '#94a3b8' }}>
+        <div style={{ fontSize: '0.75rem', color: 'var(--label)' }}>
           {progress}{t("% complete")} </div>
       </div>
     )
@@ -384,16 +389,18 @@ export function ModelDownloadProgress({
 
   // Idle — show download prompt
   return (
-    <div style={bannerStyle} role="status">
-      <div style={{ fontSize: '13px', fontWeight: 600, color: '#e2e8f0', marginBottom: '4px' }}>{t("Offline translation available")} </div>
-      <div style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '10px' }}>{t("Download fast-start models (~371MB) for instant offline translation. Full quality models download automatically in background. Cloud translation continues to work while downloading.")} </div>
-      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+    <div className="model-banner model-offer" style={bannerStyle} role="status">
+      <details>
+        <summary>{t("Offline translation available")}</summary>
+      <div style={{ fontSize: '0.75rem', color: 'var(--label)', marginBottom: '10px' }}>{t("Download fast-start models (~371MB) for instant offline translation. Full quality models download automatically in background. Cloud translation continues to work while downloading.")} </div>
+      </details>
+      <div className="offer-actions">
         <button
           onClick={handleStartDownload}
           disabled={downloading}
           style={{
             ...buttonBaseStyle,
-            background: '#3b82f6',
+            background: 'var(--primary)',
             color: '#fff'
           }}
         >{t("Download now")} </button>
@@ -401,8 +408,8 @@ export function ModelDownloadProgress({
           onClick={handleDismiss}
           style={{
             ...buttonBaseStyle,
-            background: '#334155',
-            color: '#94a3b8'
+            background: 'var(--active)',
+            color: 'var(--label)'
           }}
         >{t("Skip")} </button>
       </div>

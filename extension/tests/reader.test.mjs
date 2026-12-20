@@ -606,3 +606,68 @@ test('a TextTrack cuechange translates immediately and stops listening when disa
   reader.change({readerSubtitles:{newValue:{enabled:false}}});
   assert.equal(listener,undefined);
 });
+
+test('ambiguous reading terms require a local domain and always defer to personal terms',()=>{
+ const terms=(text,context,lang='ja',personal=[])=>Array.from(T.readingTerms(text,lang+'-zh',context,personal),x=>x.target);
+ assert.deepEqual(terms('返却期日を確認してください。','貸出中の本は三冊です。'),['還書期限']);
+ assert.deepEqual(terms('返却日をメモしました。','学校の図書室を利用しています。'),['還書日']);
+ for(const context of ['','銀行のローンに関する注意','図書館の融資について'])assert.deepEqual(terms('返却期限を確認したい。',context),[]);
+ assert.deepEqual(terms('端末の返却期限は来週です。','県立図書館で借りました。'),['歸還期限']);
+ assert.deepEqual(terms('自転車の返却期日が近づいています。','レンタル手続き'),['歸還期限']);
+ assert.deepEqual(terms('Use platform 6.','Trains leave hourly.','en'),['月台']);
+ assert.deepEqual(terms('Use platform 6.','Online software for trains.','en'),[]);
+ assert.deepEqual(terms('Proceed to gate 19.','Check your boarding pass.','en'),['登機門']);
+ assert.deepEqual(terms('Proceed to gate 19.','The park faces the airport.','en'),[]);
+ assert.deepEqual(terms('Proceed to gate 19.','Check your flight.','en',[{source:'gate',target:'閘口'}]),['閘口']);
+});
+test('reader preserves English sentence boundaries, decimal points and literal URLs',()=>{
+ const intro='Dr. Rivera paid 2.50 dollars for the bag.';
+ const link='https://www.example.org/a/b/c/d/e/f';
+ const parts=T.readerParts(intro+' Here is the article '+link+' about that event.',52);
+ assert.equal(parts[0],intro);
+ assert.ok(parts.some(part=>part.includes(link)));
+});
+
+test('chart terms require quantitative figure evidence and respect explicit choices',()=>{
+ const terms=(text,figure=true,custom=[])=>Array.from(T.readingTerms(text,'en-zh','',custom,figure),t=>t.target);
+ const sample='Ridership by quarter. The upper band grows wider.';
+ assert.deepEqual(terms(sample),['帶狀區域']);
+ assert.deepEqual(terms(sample,false),[]);
+ assert.deepEqual(terms(sample,true,[{source:'band',target:'區間'}]),['區間']);
+ assert.deepEqual(terms('The shaded band follows the median.'),['帶狀區域']);
+ for(const s of ['The jazz band will perform by the upper deck.','The band plays at a new festival by year end.','The darker radio band is plotted below.','A narrow age band is shown by month.','The confidence band is shaded.','The band will visit in spring.'])assert.deepEqual(terms(s),[]);
+});
+
+test('editorial display is neutral only for a single introduced person in Japanese prose', async () => {
+  const api = fakeChrome();
+  let result;
+  installReaderTools({chrome: api, translate: async (source, direction, terms, priority, local, emit) => {
+    emit?.(result);
+    return result;
+  }});
+  const send = async (text, translation, options = {}) => {
+    result = translation;
+    const answer = await call(api, {type: 'reader-translate', direction: 'ja-zh', prose: true, previewId: 18, text, ...options},
+      {id: 'self', tab: {id: 8}, documentId: 'news'});
+    assert.equal(answer.ok, true);
+    assert.equal(api.sent.at(-1).message.value, answer.text);
+    return answer.text;
+  };
+  assert.equal(await send('研究員の浅野さんは資料を配った。', '研究員浅野さん 發了資料。'), '研究員浅野發了資料。');
+  assert.equal(await send('講師の片岡さんに質問した。', '向讲师片岡さん提问了。'), '向讲师片岡提问了。');
+  for (const text of [
+    '森本さんが来た。','記者のみなさんは元気です。','教授の奥さんが来た。','教授のお母さんに質問した。',
+    '館長の助手さんが書いた。','担当者の店員さんに尋ねよう。','講師のまほろさんは配信中だ。',
+    '研究員の紺野ちゃんが来た。','講師の星街すいせいさんは来ます。','講師の南雲さんが動画を公開した。',
+    '講師の星野さんはニックネームです。','講師の真白さんが投稿した。','講師のLunaさんは留守だ。',
+    '監督の鈴原さんと村瀬さんに会う。','医師の林さんは休みだ。','担当者の花屋さんに聞いた。'
+  ]) assert.equal(await send(text, text), text);
+  const source = '校長の菊池さんが校庭に出た。', output = '校長菊池さん走到操場。';
+  for (const options of [{prose: false}, {prose: undefined}, {direction: 'ja-en'}, {direction: 'ja-ko'}, {direction: 'en-zh'},
+    {direction: 'zh-ja'}, {glossary: [{source: '菊池', target: '菊池'}]}, {glossary: [{source: '菊池さん', target: '小菊'}]}]) {
+    assert.equal(await send(source, output, options), output);
+  }
+  for (const text of ['菊池さん和菊池さん','菊池先生','線上上課、人人都知道。','一一確認，常常見面。','看看大家，慢慢走。']) {
+    assert.equal(await send(source, text), text);
+  }
+});

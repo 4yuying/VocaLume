@@ -189,6 +189,21 @@ export const chinesePrompt = `Translate Japanese into fluent Taiwan Traditional 
 export class TranslationValidationError extends Error {
  constructor(message){super(message);this.name='TranslationValidationError';}
 }
+// Dictionaries and usage notes can quote the Japanese word they explain.
+// Limit this exception to one literal headword and a complete definition.
+// This view is for the language test only. Never change the answer or facts.
+function definitionBody(source,body){
+ const match=/^(「[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー]{1,8}」|『[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー]{1,8}』)(?:と?は|というのは)[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー、， ]*(?:言葉|表現|敬称|呼称|用語|略語|外来語|助詞|副詞|動詞|名詞|形容詞|接尾辞|接頭辞|疑問詞|擬音語|擬態語|敬語|方言)(?:です|だ|である)。$/u.exec(source.trim());
+ if(!match)return body;
+ // Allow a typographic change of quote pair only. The literal headword
+ // must still have exactly the same spelling, occurrence and order.
+ const word=match[1].slice(1,-1);
+ if(!body.startsWith('「'+word+'」')&&!body.startsWith('『'+word+'』'))return body;
+ const rest=body.slice(match[1].length);
+ if(!/^ *(?:是|指|意指|表示|代表|屬於)[\p{sc=Han}、， ]{2,}。$/u.test(rest)||
+    !/(?:詞|語|稱|用法|表達|說法|字尾|字首|後綴|前綴|擬聲|形容)/u.test(rest))return body;
+ return rest;
+}
 export function validateTranslation(value,direction,source='',glossary=[],liveCaption=false){
  let text=String(value||'').trim();
  // PLaMo 3 can end its answer with the first byte of a character it never finishes, which
@@ -219,7 +234,9 @@ export function validateTranslation(value,direction,source='',glossary=[],liveCa
  for(const name of creatorNames)if(source.includes(name))body=body.replaceAll(name,'');
  if(to==='zh'){
   body=body.replace(/鹿乃まほろ|ミリプロ/g,'');
-  if(!hasLanguageText(body,to)||(from==='ja'&&/[\u3040-\u30ff]/u.test(body)))throw new TranslationValidationError('翻譯服務未回傳繁體中文');
+  const check=from==='ja'&&!liveCaption&&!glossary?.length&&!protectedSource.entries.length&&body===text&&text===value&&
+   /^[「『]/u.test(body)&&/[\u3040-\u30ff]/u.test(body)?definitionBody(String(source),body):body;
+  if(!hasLanguageText(check,to)||(from==='ja'&&/[\u3040-\u30ff]/u.test(check)))throw new TranslationValidationError('翻譯服務未回傳繁體中文');
  } else if(!hasLanguageText(body,to)&&!(to==='ja'&&hasLanguageText(body,'zh')))throw new TranslationValidationError(to==='ja'?'翻譯服務未回傳日文':'翻譯服務未回傳目標語言');
  if(source && text.length>Math.max(100,source.length*5))throw new TranslationValidationError('翻譯回應過長，請重試');
  const criticalFact=assessCriticalFacts(protectedSource.body,body,direction,liveCaption);
@@ -298,7 +315,7 @@ export class TranslationMemo {
  async run(key,task){
   if(this.cache.has(key)){const result=this.cache.get(key);this.cache.delete(key);this.cache.set(key,result);return result;}
   if(this.pending.has(key))return this.pending.get(key);
-  const promise=Promise.resolve().then(task).then(result=>{this.cache.set(key,result);if(this.cache.size>this.limit)this.cache.delete(this.cache.keys().next().value);return result;}).finally(()=>this.pending.delete(key));
+  const promise=Promise.resolve().then(task).then(result=>{if(this.pending.get(key)!==promise)return result;this.cache.set(key,result);if(this.cache.size>this.limit)this.cache.delete(this.cache.keys().next().value);return result;}).finally(()=>{if(this.pending.get(key)===promise)this.pending.delete(key);});
   this.pending.set(key,promise);return promise;
  }
 }

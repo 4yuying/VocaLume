@@ -4,6 +4,8 @@ This file records user-facing changes. Public previews use `beta-vX.Y.Z` tags. S
 
 ## 4.7.2 - 2026-12-20
 
+- Integrate the Build 10 interface, separate desktop and browser translation switches, and transcription-only capture. Drop pending work on switch-off. Register only explicitly configured global shortcuts.
+- Translate eligible web paragraphs in pairs on supported Apple Silicon Macs with PLaMo 3. Improve quote and name handling and suppress repeated phrases in Japanese captions.
 - Choose local Hy-MT3 1.8B for desktop captions, text translation and connected browser requests. It shares the existing spoken Cantonese download. PLaMo 3 stays the offline default.
 - Give personal terms priority in Hy-MT3 prompts and filter repeated instructions from model output.
 - Match YouTube glossary entries across Latin case, character widths and half-width katakana. Channel entries take priority over global entries. Skip protected text such as URLs.

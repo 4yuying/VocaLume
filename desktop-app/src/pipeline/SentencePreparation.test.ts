@@ -1,3 +1,4 @@
+import { CaptionLoopError } from '../engines/translator/caption-loop'
 import {it, expect, vi} from 'vitest'
 import {EventEmitter} from 'events'
 import {StreamingProcessor, type StreamingDeps} from './StreamingProcessor'
@@ -21,14 +22,14 @@ function fixture(from: 'ja' | 'zh' = 'ja', serial = false, engine = 'hunyuan-mt-
   return new Promise<string>(resolve=>{finish=resolve})
  })
  const translator={id:engine,translate,...(serial && {translateSimulMt:translate})}
- const translateFinal=vi.fn(async()=>from==='ja'?'今天不玩遊戲。':'今日はゲームをしません。')
+ const translateFinal=vi.fn(async (): Promise<string> => from==='ja'?'今天不玩遊戲。':'今日はゲームをしません。')
  const contextBuffer=new ContextBuffer()
  const processor=new StreamingProcessor({
   emitter,agreement:new LocalAgreement(),contextBuffer,getSTTEngine:()=>({processAudio:stt}),
   getTranslator:()=>translator,getGlossary:()=>glossary,translateFinal,getSimulMtConfig:()=>({enabled:serial,waitK:3}),
   getSourceLanguage:()=>from,resolveTargetLanguage:()=>from==='ja'?'zh':'ja',incrementProcessing(){},decrementProcessing(){},getGeneration:()=>1
  } as unknown as StreamingDeps)
- return {processor,stt,translate,translateFinal,events,contextBuffer,finish:(s:string)=>finish(s),signal:()=>signal,
+ return {processor,stt,translate,translateFinal,events,emitter,contextBuffer,finish:(s:string)=>finish(s),signal:()=>signal,
   setSource:(s:string)=>{source=s},setGlossary:(g:GlossaryEntry[])=>{glossary=g}}
 }
 
@@ -214,6 +215,39 @@ it('discards a PLaMo desktop preparation when later speech changes the original'
   f.finish('過期的候選譯文')
   expect(f.events.some(result => result.translatedText === '過期的候選譯文')).toBe(false)
  } finally { f.processor.reset() }
+})
+
+it('does not retry an exhausted matching PLaMo preparation again at speech end', async () => {
+  const f = fixture('ja', false, 'plamo-3')
+  const failed = vi.fn()
+  f.emitter.on('error', () => {}).on('translation-failed', failed)
+  f.translate.mockRejectedValueOnce(new CaptionLoopError('Caption recovery failed'))
+  try {
+    await f.processor.processStreaming(audio, 16000, evidence)
+    expect(await f.processor.finalizeStreaming(finalAudio, 16000, evidence)).toBeNull()
+    expect(f.translate).toHaveBeenCalledOnce()
+    expect(f.translateFinal).not.toHaveBeenCalled()
+    expect(failed).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ translatedText: '' }))
+    f.setSource('明日も遊びません。')
+    f.translateFinal.mockResolvedValueOnce('明天也不玩遊戲。')
+    const next = await f.processor.finalizeStreaming(finalAudio, 16000, { ...evidence, segment: '1:2' })
+    expect(next?.translatedText).toBe('明天也不玩遊戲。')
+    expect(f.translateFinal).toHaveBeenCalledOnce()
+  } finally { f.processor.reset() }
+})
+
+it('allows a different final to replace a failed PLaMo preparation', async () => {
+  const f = fixture('ja', false, 'plamo-3')
+  f.translate.mockRejectedValueOnce(new CaptionLoopError('Caption recovery failed'))
+  try {
+    await f.processor.processStreaming(audio, 16000, evidence)
+    f.setSource('今日は遊びませんと言ったけど、少しだけ遊びます。')
+    f.translateFinal.mockResolvedValueOnce('雖然說今天不玩，但還是玩一下。')
+    const next = await f.processor.finalizeStreaming(finalAudio, 16000,
+      { ...evidence, speechSeconds: 1.3, speechEndSample: 28000 })
+    expect(next?.translatedText).toBe('雖然說今天不玩，但還是玩一下。')
+    expect(f.translateFinal).toHaveBeenCalledOnce()
+  } finally { f.processor.reset() }
 })
 
 for (const serial of [false, true]) it('isolates confirmed PLaMo speaker turns, pauses and streams, serial='+serial, async () => {

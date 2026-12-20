@@ -534,3 +534,63 @@ it('local Japanese/Chinese captions show source previews but translate the compl
     expect(translator.translateCalls).toEqual(['今日は行けません。'])
   } finally { await pipeline.dispose() }
 })
+
+it('runs the recognizer alone without loading a translator', async () => {
+  const p = new TranslationPipeline()
+  const source = { text: '明日から始まります。', language: 'ja' as const, timestamp: 1, isFinal: true }
+  const factory = vi.fn(() => new MockTranslator('caption'))
+  p.registerSTT('speech', () => new MockSTT('speech', source))
+  p.registerTranslator('caption', factory)
+  const audio = new Float32Array(16000)
+  try {
+    await p.switchEngine({ mode: 'cascade', sttEngineId: 'speech', translatorEngineId: 'transcription-only' })
+    p.start()
+    expect(p.transcriptionOnly).toBe(true)
+    expect(await p.process(audio, 16000)).toMatchObject({ sourceText: source.text, translatedText: '' })
+    expect(await p.processStreaming(audio, 16000)).toMatchObject({ sourceText: source.text, isInterim: true })
+    expect(await p.finalizeStreaming(audio, 16000)).toMatchObject({ sourceText: source.text, translatedText: '' })
+    expect(factory).not.toHaveBeenCalled()
+  } finally { await p.dispose() }
+})
+
+it('drops a late caption even after a rapid off/on transition', async () => {
+  const p = new TranslationPipeline()
+  const engine = new MockTranslator('caption', 'deferred')
+  p.registerSTT('speech', () => new MockSTT('speech', { text: '明日から始まります。', language: 'ja', timestamp: 1, isFinal: true }))
+  p.registerTranslator('caption', () => engine)
+  const seen = vi.fn()
+  p.on('result', seen)
+  try {
+    await p.switchEngine({ mode: 'cascade', sttEngineId: 'speech', translatorEngineId: 'caption' })
+    p.start()
+    const work = p.process(new Float32Array(16000), 16000)
+    await vi.waitFor(() => expect(engine.pending).not.toBeNull())
+    p.setTranslationSuspended(true)
+    p.setTranslationSuspended(false)
+    engine.pending!.resolve('late')
+    expect(await work).toBeNull()
+    expect(seen).not.toHaveBeenCalled()
+    expect(engine.translateCalls).toHaveLength(1)
+  } finally { await p.dispose() }
+})
+
+it('does not warm a translator when power changes during speech setup', async () => {
+  const p = new TranslationPipeline()
+  const loading = Promise.withResolvers<void>()
+  const entered = Promise.withResolvers<void>()
+  const stt = new MockSTT('speech', null)
+  const factory = vi.fn(() => new MockTranslator('caption'))
+  stt.initialize = async () => { entered.resolve(); await loading.promise }
+  p.registerSTT(stt.id, () => stt)
+  p.registerTranslator('caption', factory)
+  const abort = new AbortController()
+  try {
+    const start = p.switchEngine({ mode: 'cascade', sttEngineId: stt.id, translatorEngineId: 'caption' }, abort.signal)
+    await entered.promise
+    abort.abort(new Error('TRANSLATION_DISABLED'))
+    loading.resolve()
+    await expect(start).rejects.toThrow('TRANSLATION_DISABLED')
+    expect(factory).not.toHaveBeenCalled()
+    expect(p.running).toBe(false)
+  } finally { await p.dispose() }
+})

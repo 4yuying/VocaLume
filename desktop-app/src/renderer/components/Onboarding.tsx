@@ -300,9 +300,9 @@ function StepIndicator({ current }: { current: OnboardingStep }): React.JSX.Elem
             key={s.id}
             style={{
               ...indicatorPillStyle,
-              background: active ? '#1e3a8a' : '#1e293b',
-              color: active ? '#bfdbfe' : '#94a3b8',
-              borderColor: active ? '#3b82f6' : '#334155'
+              background: active ? 'var(--inset)' : 'var(--inset)',
+              color: active ? '#bfdbfe' : 'var(--label)',
+              borderColor: active ? 'var(--primary)' : 'var(--active)'
             }}
             aria-current={active ? 'step' : undefined}
           >
@@ -407,11 +407,10 @@ function SkipButton({
 // ---------------------------------------------------------------------------
 
 const shellStyle: React.CSSProperties = {
-  padding: '1.5rem',
-  fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-  color: '#e2e8f0',
-  background: '#0f172a',
-  minHeight: '100%',
+  maxWidth: '42rem', margin: 'auto', padding: 'clamp(1rem, 4vw, 3rem)',
+  color: 'var(--text)',
+  background: 'var(--canvas)',
+
   fontSize: '0.875rem'
 }
 
@@ -420,16 +419,16 @@ const headerStyle: React.CSSProperties = {
 }
 
 const titleStyle: React.CSSProperties = {
-  fontSize: '20px',
+  fontSize: '1.25rem',
   fontWeight: 700,
-  color: '#f8fafc',
+  color: 'var(--text)',
   margin: '0 0 6px 0',
   letterSpacing: '-0.02em'
 }
 
 const subtitleStyle: React.CSSProperties = {
-  fontSize: '13px',
-  color: '#94a3b8',
+  fontSize: '0.8125rem',
+  color: 'var(--label)',
   lineHeight: 1.5,
   marginBottom: '14px'
 }
@@ -443,16 +442,16 @@ const indicatorWrapStyle: React.CSSProperties = {
 const indicatorPillStyle: React.CSSProperties = {
   display: 'inline-block',
   padding: '4px 10px',
-  fontSize: '11px',
+  fontSize: '0.75rem',
   fontWeight: 600,
   borderRadius: '999px',
-  border: '1px solid #334155'
+  border: '1px solid var(--active)'
 }
 
 const cardStyle: React.CSSProperties = {
-  background: '#1e293b',
-  border: '1px solid #334155',
-  borderRadius: '10px',
+  background: 'var(--inset)',
+  border: '1px solid var(--active)',
+  borderRadius: '6px',
   padding: '18px 20px'
 }
 
@@ -464,31 +463,31 @@ const cardHeaderStyle: React.CSSProperties = {
 }
 
 const stepNumberStyle: React.CSSProperties = {
-  fontSize: '10px',
+  fontSize: '0.75rem',
   fontWeight: 700,
   letterSpacing: '0.08em',
   textTransform: 'uppercase',
-  color: '#60a5fa'
+  color: 'var(--link)'
 }
 
 const cardTitleStyle: React.CSSProperties = {
-  fontSize: '17px',
+  fontSize: '1.0625rem',
   fontWeight: 700,
-  color: '#f8fafc',
+  color: 'var(--text)',
   margin: 0
 }
 
 const cardSubtitleStyle: React.CSSProperties = {
-  fontSize: '12px',
-  color: '#cbd5f5',
+  fontSize: '0.75rem',
+  color: 'var(--label)',
   marginTop: '4px',
   marginBottom: '8px',
   fontWeight: 500
 }
 
 const cardDescriptionStyle: React.CSSProperties = {
-  fontSize: '13px',
-  color: '#94a3b8',
+  fontSize: '0.8125rem',
+  color: 'var(--label)',
   lineHeight: 1.5,
   marginBottom: '14px'
 }
@@ -496,7 +495,7 @@ const cardDescriptionStyle: React.CSSProperties = {
 const progressTrackStyle: React.CSSProperties = {
   width: '100%',
   height: '6px',
-  background: '#0f172a',
+  background: 'var(--canvas)',
   borderRadius: '3px',
   overflow: 'hidden',
   marginBottom: '12px'
@@ -504,7 +503,7 @@ const progressTrackStyle: React.CSSProperties = {
 
 const progressFillStyle: React.CSSProperties = {
   height: '100%',
-  background: '#3b82f6',
+  background: 'var(--primary)',
   borderRadius: '3px',
   transition: 'width 0.3s ease'
 }
@@ -518,56 +517,56 @@ const actionsStyle: React.CSSProperties = {
 const primaryButtonStyle: React.CSSProperties = {
   width: '100%',
   padding: '10px 14px',
-  fontSize: '13px',
+  fontSize: '0.8125rem',
   fontWeight: 600,
   border: 'none',
-  borderRadius: '8px',
-  background: '#3b82f6',
+  borderRadius: '5px',
+  background: 'var(--primary)',
   color: '#fff'
 }
 
 const skipButtonStyle: React.CSSProperties = {
   width: '100%',
   padding: '8px 14px',
-  fontSize: '12px',
+  fontSize: '0.75rem',
   fontWeight: 500,
-  border: '1px solid #334155',
-  borderRadius: '8px',
+  border: '1px solid var(--active)',
+  borderRadius: '5px',
   background: 'transparent',
-  color: '#94a3b8',
+  color: 'var(--label)',
   cursor: 'pointer'
 }
 
 const hintStyle: React.CSSProperties = {
-  fontSize: '12px',
-  color: '#94a3b8',
+  fontSize: '0.75rem',
+  color: 'var(--label)',
   margin: '0 0 4px 0'
 }
 
 const readyStyle: React.CSSProperties = {
-  fontSize: '13px',
+  fontSize: '0.8125rem',
   fontWeight: 600,
-  color: '#4ade80',
+  color: 'var(--ok)',
   margin: '0 0 6px 0'
 }
 
 const instructionListStyle: React.CSSProperties = {
   margin: '0 0 14px 0',
   paddingLeft: '20px',
-  fontSize: '12px',
-  color: '#cbd5f5',
+  fontSize: '0.75rem',
+  color: 'var(--label)',
   lineHeight: 1.6
 }
 
 const linkStyle: React.CSSProperties = {
-  color: '#60a5fa',
+  color: 'var(--link)',
   textDecoration: 'underline'
 }
 
 const fieldLabelStyle: React.CSSProperties = {
   display: 'block',
-  fontSize: '11px',
-  color: '#94a3b8',
+  fontSize: '0.75rem',
+  color: 'var(--label)',
   marginTop: '8px',
   marginBottom: '4px'
 }
@@ -575,10 +574,10 @@ const fieldLabelStyle: React.CSSProperties = {
 const inputStyle: React.CSSProperties = {
   width: '100%',
   padding: '8px 12px',
-  fontSize: '13px',
-  background: '#0f172a',
-  color: '#e2e8f0',
-  border: '1px solid #334155',
+  fontSize: '0.8125rem',
+  background: 'var(--canvas)',
+  color: 'var(--text)',
+  border: '1px solid var(--active)',
   borderRadius: '6px',
   fontFamily: 'monospace'
 }
@@ -588,7 +587,7 @@ const errorStyle: React.CSSProperties = {
   color: '#fee2e2',
   padding: '8px 12px',
   borderRadius: '6px',
-  fontSize: '12px',
+  fontSize: '0.75rem',
   marginBottom: '10px'
 }
 

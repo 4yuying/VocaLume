@@ -11,6 +11,7 @@
     "composite": true
   },
   "include": [
+    "src/live-channel.ts",
     "src/renderer/**/*",
     "src/preload/index.d.ts",
     "src/engines/types.ts",

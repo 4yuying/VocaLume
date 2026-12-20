@@ -253,7 +253,9 @@ function paintLabels() {
   $('#outlineWidth').disabled = !value.showOutline;
   $('#holdSeconds').disabled = value.captionMode !== 'realtime';
   preview.style.webkitTextStroke = outline ? `0.4px ${value.outlineColor}` : '0 transparent';
-  preview.style.textShadow = outline ? `0 0 2px ${value.outlineColor}` : 'none';
+  const radius = Math.min(4, Math.max(0, value.outlineWidth)) + 'px';
+  preview.style.textShadow = outline ? [`-${radius} -${radius}`, `${radius} -${radius}`, `-${radius} ${radius}`, `${radius} ${radius}`]
+    .map(offset => `${offset} 1px ${value.outlineColor}`).join(', ') : 'none';
   preview.style.opacity = value.captionOpacity / 100;
   preview.style.bottom = value.position + '%';
   preview.style.fontSize = Math.min(26, value.fontSize) + 'px';
@@ -322,6 +324,10 @@ async function refresh() {
   refreshing = true;
   try {
     lastHealth = await send({type: 'health'});
+    if (desktopPaused !== !!lastHealth.desktopPaused) {
+      desktopPaused = !!lastHealth.desktopPaused;
+      translationPower(translationOn);
+    }
     healthReady = true;
     connectionError = '';
     renderDiagnostics(lastHealth);
@@ -451,8 +457,52 @@ $('#extensionEnabled').addEventListener('change', event => {
   chrome.storage.local.set({extensionEnabled: event.target.checked});
 });
 
+const translationToggle = $('#translationEnabled');
+const tr = key => globalThis.VocaLumeReaderI18n?.forLocale?.(document.documentElement.lang, key)
+  || globalThis.VocaLumeReaderI18n?.t(key) || key;
+let translationOn = true, desktopPaused = false, savingPower = false;
+function translationPower(on) {
+  translationOn = on;
+  translationToggle.checked = on;
+  translationToggle.disabled = savingPower || !$('#extensionEnabled').checked;
+  $('#translationLabel').textContent = translateUiText('Translation', document.documentElement.lang);
+  $('#translationState').textContent = tr(on ? '已開啟' : '已關閉');
+  $('#translationNote').hidden = on && !desktopPaused;
+  $('#translationNote').textContent = tr(on ? '請在 VocaLume 桌面 App 開啟翻譯。' : '翻譯已暫停，保留原文與記錄。');
+  document.body?.classList?.toggle('translation-paused', !on);
+  for (const id of ['readerPage','readerManga','readerPdf','retryRecording','testTranslation']) {
+    const button = $('#' + id);
+    button.inert = !on;
+    if (on) button.removeAttribute?.('aria-disabled');
+    else button.setAttribute('aria-disabled', 'true');
+  }
+}
+document.addEventListener?.('vocalume-popup-language', () => translationPower(translationOn));
+translationToggle.addEventListener('change', async () => {
+  const next = translationToggle.checked;
+  savingPower = true;
+  translationToggle.disabled = true;
+  try {
+    await chrome.storage.local.set({translationEnabled: next});
+    translationOn = next;
+  } catch {
+    feedback(tr('設定未儲存，請重試。'), 'error');
+  } finally {
+    savingPower = false;
+    translationPower(translationOn);
+  }
+});
+chrome.storage.onChanged?.addListener((changes, area) => {
+  if (area !== 'local') return;
+  if (changes.extensionEnabled) renderPower(changes.extensionEnabled.newValue !== false);
+  if (changes.translationEnabled || changes.extensionEnabled || changes['vocalume.uiLanguage'] || changes['vocalume.uiRegionLocale'])
+    translationPower(changes.translationEnabled ? changes.translationEnabled.newValue !== false : translationOn);
+});
+
 async function initialize() {
   renderPower((await chrome.storage.local.get('extensionEnabled')).extensionEnabled !== false);
+  await globalThis.VocaLumeReaderI18n?.ready;
+  translationPower((await chrome.storage.local.get('translationEnabled')).translationEnabled !== false);
   $('#extensionVersion').textContent = 'v' + chrome.runtime.getManifest().version;
   const saved = await chrome.storage.local.get(['languageSettings', 'subtitleSettings', 'captionStyleV34', 'speechMode', 'browserSpeechProfile', 'writingStyle', 'websiteTextOptInEnabled', 'streamerChatMode', 'popupPanel']);
   const languages = {...languageDefaults, ...saved.languageSettings};
@@ -463,7 +513,7 @@ async function initialize() {
   applySync();
   let subtitleSettings = saved.subtitleSettings || {};
   if (!saved.captionStyleV34) {
-    subtitleSettings = {...subtitleSettings, fontSize: 22, japaneseColor: '#ffffff', chineseColor: '#ffffff', outlineWidth: 1, backgroundColor: '#000000', backgroundOpacity: 60};
+    subtitleSettings = {fontSize: 22, japaneseColor: '#ffffff', chineseColor: '#ffffff', outlineWidth: 1, backgroundColor: '#000000', backgroundOpacity: 60, ...subtitleSettings};
     await chrome.storage.local.set({subtitleSettings, captionStyleV34: true});
   }
   const subtitles = {...defaults, ...subtitleSettings};
@@ -478,7 +528,7 @@ async function initialize() {
   $('#browserSpeechProfile').value = saved.browserSpeechProfile==='small-fp16'?'small-fp16':'default';
   $('#writingStyle').value = ['general', 'viewer', 'polite'].includes(saved.writingStyle) ? saved.writingStyle : 'general';
   renderEngine();
-  if (saved.speechMode === 'desktop' && $('#extensionEnabled').checked)
+  if (saved.speechMode === 'desktop' && $('#extensionEnabled').checked && translationOn)
     void send({type:'prepare-text'}).catch(() => {});
   if (!navigated) showPanel(saved.popupPanel, {remember: false});
   await Promise.all([loadCurrentSiteAccess(), loadTranslationStatus(), refresh()]);

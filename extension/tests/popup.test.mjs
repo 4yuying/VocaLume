@@ -430,3 +430,35 @@ test('only an enabled desktop popup asks to warm the installed local model', asy
     assert.equal(h.requests.some(m => m.type === 'prepare-text'), extensionEnabled && speechMode === 'desktop');
   }
 });
+
+test('translation switch persists independently, reflects desktop pause and recovers from a failed write',async()=>{
+ const h=await harness({saved:{readerAutoSites:{example:true},speechMode:'desktop'}});
+ assert.equal(h.get('#translationEnabled').checked,true);
+ h.state.writeError=new Error('quota');
+ await h.change('translationEnabled',false);
+ assert.equal(h.get('#translationEnabled').checked,true);
+ assert.equal(h.get('#translationEnabled').disabled,false);
+ h.state.writeError=null;
+ await h.change('translationEnabled',false);
+ assert.equal(h.state.saved.translationEnabled,false);
+ assert.ok(h.get('#readerPage').inert);
+ assert.equal(h.state.saved.readerAutoSites.example,true);
+ const fresh=await harness({saved:h.state.saved});
+ assert.equal(fresh.get('#translationEnabled').checked,false);
+ assert.equal(fresh.get('#extensionEnabled').checked,true);
+ assert.ok(!fresh.requests.some(r=>r.type==='prepare-text'));
+ await fresh.change('translationEnabled',true);
+ fresh.state.health.desktopPaused=true;
+ await fresh.poll();assert.equal(fresh.get('#translationNote').hidden,false);
+ fresh.state.health.desktopPaused=false;
+ await fresh.poll();assert.equal(fresh.get('#translationNote').hidden,true);
+});
+
+test('a missing style version keeps legacy custom subtitle values', async () => {
+  const subtitleSettings = {fontSize: 19, japaneseColor: '#ffc355', chineseColor: '#82e1ff', outlineWidth: 4, backgroundColor: '#331122', backgroundOpacity: 0};
+  const h = await harness({saved: {captionStyleV34: false, subtitleSettings}});
+  assert.equal(h.state.saved.captionStyleV34, true);
+  assert.deepEqual(h.state.saved.subtitleSettings, subtitleSettings);
+  assert.equal(h.get('#previewJa').style.color, subtitleSettings.japaneseColor);
+  assert.equal(h.get('#previewZh').style.color, subtitleSettings.chineseColor);
+});

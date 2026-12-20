@@ -1,40 +1,15 @@
 import { t } from '../../ui-language'
 import React from 'react'
 
-const sectionLabelStyle: React.CSSProperties = {
-  fontSize: '13px',
-  fontWeight: 600,
-  color: '#e2e8f0',
-  display: 'block',
-  marginBottom: '6px'
-}
-
 export function Section({ label, children, role, helpText }: { label: string; children: React.ReactNode; role?: string; helpText?: string }): React.JSX.Element {
   return (
-    <section style={{ marginBottom: '16px' }} role={role} aria-label={t(label)}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
-        <h2 style={{ ...sectionLabelStyle, marginBottom: 0 }}>{t(label)}</h2>
-        {helpText && (
-          <span
-            title={t(helpText)}
-            style={{
-              fontSize: '10px',
-              color: '#64748b',
-              cursor: 'help',
-              border: '1px solid #334155',
-              borderRadius: '50%',
-              width: '16px',
-              height: '16px',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}
-            aria-label={t("Help: {0}", [helpText])}
-          >
-            ?
-          </span>
-        )}
+    <section className="control-section" role={role} aria-label={t(label)}>
+      <div className="section-heading">
+        <h2>{t(label)}</h2>
+        {helpText && <details className="field-help">
+          <summary title={t(helpText)} aria-label={t("Help: {0}", [helpText])}>?</summary>
+          <div>{t(helpText)}</div>
+        </details>}
       </div>
       {children}
     </section>
