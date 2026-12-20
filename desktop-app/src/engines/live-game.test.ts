@@ -182,3 +182,54 @@ it('excludes isolated ammo pings and keeps ordinary loot questions and comments'
   expect(gameCaptionTerms('右前から仲間がピークしてた?',[])).toContainEqual({source:'ピーク',target:'探頭'})
   expect(gameCaptionTerms('需要がピークしてた？',[{source:'回復'}])).not.toContainEqual({source:'ピーク',target:'探頭'})
 })
+
+it('isolates ammunition announcements while preserving player questions and commands',()=>{
+  for(const line of ['アモを発見。','ヘビヤンモン発見','ヘビーアモを発見しました！']) expect(gameAnnouncement(line)).toBe(true)
+  for(const line of ['アモを発見？','ヘビーアモを発見したよ','アモを発見って言った？','アモを発見したら教えて']) {
+    expect(gameAnnouncement(line)).toBe(false)
+    expect(playerDialogue(line)).toBe(line)
+  }
+  expect(playerDialogue('了解、ライトアモを発見。次は右に行くよ')).toBe('了解。次は右に行くよ')
+})
+
+it('uses recent combat context for squad abbreviations and excludes unrelated senses',()=>{
+  const fight=[{source:'敵にグレを投げて'}]
+  for(const [line,source,target] of [['周りの車線あるから','車線','槍線'],['グレで降ろせばいい','グレ','手榴彈'],
+    ['上キープだけでいいよ','上キープ','守住高處'],['最終アンチ右下に','最終アンチ','最後安全區'],['キルポどんぐらい','キルポ','擊殺分']]){
+    expect(gameCaptionTerms(line,fight)).toContainEqual({source,target})
+  }
+  for(const s of ['高速道路の周りの車線','グレードを上げて','歌って上キープで','スキルポイント','最終アンチコメント']){
+    expect(gameCaptionTerms(s,fight).filter(t=>['車線','グレ','上キープ','キルポ','最終アンチ'].includes(t.source))).toEqual([])
+  }
+})
+
+import { recoverScoreTerm, unreliableSpeakerCue } from './japanese-game-context'
+
+it('checks score homophones against audio and limits the fallback to scoring contexts', () => {
+  const call = '結構早いよな。やっぱキレボ取ってるなみんな。'
+  expect(gameRecognitionHints(call, '')[0]?.source).toBe('キルポ')
+  expect(recoverScoreTerm(call, [])).toEqual({source:'キレボ', target:'擊殺分'})
+  expect(recoverScoreTerm(call, [{source:'キレボ', target:'Kirebo'}])).toBeUndefined()
+  expect(recoverScoreTerm('キレボ取ってる', [])).toBeUndefined()
+  expect(recoverScoreTerm('みんなの録音でキレボ取ってる', [])).toBeUndefined()
+  expect(gameCaptionTerms('キルポ取ってるなみんな', [])).toContainEqual({source:'キルポ',target:'擊殺分'})
+  expect(gameModelInput('今11部隊だから',[],[])).toBe('今11部隊いるから')
+  for (const s of ['今第11部隊だから','今11部隊じゃない','今11部隊だった']) expect(gameModelInput(s,[],[])).toBe(s)
+  expect(gameCaptionTerms('キングダムが残ってる',[])).toContainEqual({source:'キングダム',target:'Kingdom'})
+  expect(gameCaptionTerms('漫画のキングダムが残ってる',[])).toEqual([])
+})
+
+it('preserves players around announcements without learning character voices', () => {
+  for (const s of ['リングは近いぞまだ1分もある','ヴァルキリー、飛行体勢、オールグリーン！',
+    'アーセナルが利用可能になりました。','スコープを発見。中距離用','に移動しましょう']) expect(gameAnnouncement(s)).toBe(true)
+  for (const s of ['攻撃！','あそこに移動しましょう','はい。スコープを発見。中距離用']) {
+    expect(unreliableSpeakerCue(s)).toBe(true)
+    expect(gameAnnouncement(s)).toBe(false)
+  }
+  expect(playerDialogue('今飛んだ！リングは近いぞ、まだ１分もある。')).toBe('今飛んだ！')
+  for (const s of ['「リングは近いぞまだ1分もある」って言った','あのリングは近いぞまだ1分もある',
+    'リングは近いぞまだ1分もある？','次の場所に移動しましょう','一緒に攻撃！']) {
+    expect(gameAnnouncement(s)).toBe(false)
+    expect(playerDialogue(s)).toBe(s)
+  }
+})

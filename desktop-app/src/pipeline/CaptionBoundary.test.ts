@@ -161,3 +161,22 @@ it('only prepares a long live turn at a measured pause and a stable predicate', 
   expect(prepareLongTurn(source+'でも',.16)).toBe(false)
   expect(prepareLongTurn('お願いします',.16)).toBe(false)
 })
+
+it('closes a long spoken causal clause on recorded silence only in dialogue', () => {
+  const words=speak('ここからはみんなで一緒に進んでいきますから')
+  const end=words[0].end
+  expect(findCaptionEnd(words,end+.4,end,true)?.count).toBe(1)
+  expect(findCaptionEnd(words,end+.4,end+.22,true)).toBeNull()
+  expect(findCaptionEnd(words,end+.4,end,false)).toBeNull()
+  const quote=speak('「ここからはみんなで一緒に進んでいきますから')
+  expect(findCaptionEnd(quote,end+.4,end,true)).toBeNull()
+})
+
+it('keeps parallel clauses together until their shared negative is available',()=>{
+  const open=speak('お話することも、')
+  const end=open.at(-1)!.end
+  expect(findCaptionEnd(open,end+.52,end,true)).toBeNull()
+  const whole=speak('お話することも、',.25,'交流することがそもそもなかったから')
+  const last=whole.at(-1)!.end
+  expect(findCaptionEnd(whole,last+.38,last,true)?.count).toBe(whole.length)
+})

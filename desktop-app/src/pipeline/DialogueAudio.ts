@@ -27,6 +27,15 @@ export function speechCuts(vad: readonly number[]): VoiceCut[] {
     .map(({start,stop,voiced}) => ({start,stop,voiced}))
 }
 
+// A single voice island can occupy less than half a separation window.
+// Require genuine margins on both sides and enough continuous speech for
+// a second read. This only admits audio to the verifier, never a subtitle.
+export function isolatedTurn(cut: VoiceCut, size: number): boolean {
+  const length = cut.stop - cut.start
+  return cut.start >= 3072 && cut.stop <= size - 3072 &&
+    length <= 30720 && cut.voiced >= 12 && cut.voiced * 512 >= length * .60
+}
+
 // Preserve consonants next to the VAD edge without including a second
 // turn. The original, unmodified mixture is kept for independent checking.
 export function cutSpeech(samples: Float32Array, run: VoiceCut): Float32Array {

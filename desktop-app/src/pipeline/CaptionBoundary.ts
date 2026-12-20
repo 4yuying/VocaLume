@@ -152,7 +152,15 @@ export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpe
       return { at: Math.min(words[j].end + TAIL_SECONDS, (words[j].end + next.start) / 2), count:i }
     }
   }
+  if (dialogue && /ことも[、,\s]*$/u.test(text) && now - lastSpeech < .85) return null
   const ending = captionEnding(text)
+  // Long causal clauses can be translated independently after a real
+  // breath. Do not detach a short modifier, a quote or an unfinished noun.
+  const causal = dialogue && letters(text).length >= 16 && lastWord - spoken[0].start >= 2.4 &&
+    !/[「『“"]/u.test(text) && /(?:た|る|ない|った|だ|です|ます|てる)(?:から|けど|ので)[。、！!\s]*$/u.test(text)
+  if (causal && now - lastSpeech >= .32 && now - lastWord >= .36) {
+    return { at: Math.min(now, lastWord + TAIL_SECONDS), count: words.length }
+  }
   const completeTurn = dialogue && letters(text).length >= 14 &&
     (ending === 'sentence' || ending === 'statement') && now - lastSpeech >= .28
   // The next HLS batch can be two seconds away. Honour a real pause
@@ -177,6 +185,10 @@ export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpe
     if (!letters(next.text)) continue
     if (lastWord - next.start < UNSETTLED_SECONDS && words.length - i < 3) continue
     const before = text.slice(0, offset)
+    // Parallel Japanese objects often share the final (possibly
+    // negative) verb. Do not split at a comma after 〜することも.
+    if (dialogue && /ことも[、,\s]*$/u.test(before) &&
+        /^.{1,16}こと(?:も|が|は)/u.test(text.slice(offset)) && next.start - previousEnd < .7) continue
     const ending = captionEnding(before)
     const gap = next.start - previousEnd
     if (dialogue && gap >= .20 && letters(before).length >= 12 &&

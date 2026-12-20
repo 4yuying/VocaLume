@@ -1,4 +1,4 @@
-import { gameCaptionTerms, gameModelInput } from '../japanese-game-context'
+import { gameCaptionTerms, gameModelInput, recoverScoreTerm } from '../japanese-game-context'
 import { plamoTraditionalCaptionTerms } from '../../main/plamo-3-prompt'
 import { join } from 'path'
 import { TranslationRequestCache } from './translation-request-cache'
@@ -217,7 +217,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
           'ヘビカク', 'ヘビ拡', 'ヘビ拡マガ', 'エネルギー格魔が', 'エネルギー拡マガ', 'スナイパー拡マガ',
           '医療キッター', 'ワンチャン', '射線', '車線', '2パ', '２パ',
           'モブ', '漁ってる', '漁っている', '漁ってた', '漁っていた', '漁る', 'ファーム', 'ノーヒット',
-          'キル', 'ピーク', 'ピーキー', 'ヘムロック', 'プラウラー', 'パイロン', 'ウルト', 'ウル促', '蘇生', 'チュニック', 'チュニッシュ', 'ワンちゃん'].includes(entry.source) &&
+          'キル', 'グレ', 'キングダム', '最終アンチ', '上キープ', 'キルポ', 'ピーク', 'ピーキー', 'ヘムロック', 'プラウラー', 'パイロン', 'ウルト', 'ウル促', '蘇生', 'チュニック', 'チュニッシュ', 'ワンちゃん'].includes(entry.source) &&
         !personalGlossary.some(user => user.source && text.includes(user.source) &&
           (user.source.includes(entry.source) || entry.source.includes(user.source))))
       lockedTerms.push(...precise)
@@ -243,12 +243,38 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
             /(\p{Script=Han}{2,6})\1{3,}/u.test(output) && !/(.{1,8})\1{2,}/u.test(text)) {
           throw new Error('Repeated caption history')
         }
-        return accept(output)
+        const accepted = accept(output)
+        // A new question can inherit the last answer verbatim. Retry
+        // without that history only when the source is clearly different.
+        const prior = serialContext?.previousSegments?.at(-1)
+        if (this.id === 'plamo-3' && from === 'ja' && to === 'zh' && prior &&
+            text.length >= 10 && /どこ|誰|だれ|なんで|どうして|[?？]/u.test(text) &&
+            prior.translated === accepted && !text.includes(prior.source) && !prior.source.includes(text)) {
+          throw new Error('Unrelated repeated translation')
+        }
+        return accepted
       } catch (invalid) {
+        if (signal.aborted) throw invalid
+        // On the first cue there is no history to drop. If a score call
+        // failed language validation, protect the term before one local
+        // retry. Keep validation and cancellation on both attempts.
+        if (this.id === 'plamo-3' && from === 'ja' && to === 'zh' && /[ァ-ヶ]/u.test(output)) {
+          const score = recoverScoreTerm(text, personalGlossary)
+          if (score && output.includes(score.source)) {
+            const marked = protectNames(modelInput, namingGlossary, [...lockedTerms, score])
+            if (marked.text !== protectedText.text) {
+              const corrected = await this.pool.sendRequest(
+                { type:'translate', text:marked.text, from, to, context:{ ...serialContext, previousSegments:[] } },
+                'translate', this.workerOptions, signal
+              )
+              return validateTranslation(marked.restore(corrected), 'ja-zh', text, serialContext?.glossary)
+            }
+          }
+        }
         // Greedy decoding repeats the same output for the same prompt. When
         // caption history shaped a rejected result (a name left in kana, a lost
         // marker), the history-free prompt is the one retry that can differ.
-        if (!serialContext?.previousSegments?.length || signal.aborted) throw invalid
+        if (!serialContext?.previousSegments?.length) throw invalid
         this.log.warn(`Retrying ${from}→${to} without caption history after rejected output`)
         return accept(await request({ ...serialContext, previousSegments: [] }))
       }

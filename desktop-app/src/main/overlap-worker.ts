@@ -1,6 +1,6 @@
 // The main subtitle path never waits for separation. Keep ONNX allocations
 // and the synchronous native CPU work in a disposable utility process.
-import { cutSpeech, hasLocalOverlap, maskSpill, quietAnswer, speechCuts, type SeparatedAudio } from '../pipeline/DialogueAudio'
+import { cutSpeech, isolatedTurn, hasLocalOverlap, maskSpill, quietAnswer, speechCuts, type SeparatedAudio } from '../pipeline/DialogueAudio'
 import { join } from 'node:path'
 import type { InferenceSession, Tensor as OrtTensor } from 'onnxruntime-node'
 
@@ -101,10 +101,16 @@ port.on('message', async ({ data }: { data: { type: string; id: number; options:
           if (both && simultaneous >= 8 && [first, other].every(ps =>
             ps.filter(p => p > .45).length >= 13 && ps.some(p => p > .75))) result.tracks = tracks
         } else if (other.filter(p => p > .35).length >= 8 && simultaneous >= 4) result.tracks = tracks
-        if (!result.tracks && inspectQuiet) {
+        if (!result.tracks && (inspectQuiet || (!weak && simultaneous >= 2))) {
           const i = left < right ? 0 : 1
           const cut = quietAnswer(tracks[i], tracks[1-i], i ? other : first, i ? first : other)
           if (cut) result.quiet = { audio: cutSpeech(tracks[i], cut).slice(), stop: cut.stop }
+          // During a hand-off, the shorter utterance can also have the
+          // higher energy. Keep at most one independently voiced clip.
+          else if (!weak) {
+            const otherCut = quietAnswer(tracks[1-i], tracks[i], i ? first : other, i ? other : first)
+            if (otherCut) result.quiet = { audio: cutSpeech(tracks[1-i], otherCut).slice(), stop: otherCut.stop }
+          }
         }
         if (result.tracks) {
           result.cuts = [speechCuts(first), speechCuts(other)]
@@ -115,7 +121,8 @@ port.on('message', async ({ data }: { data: { type: string; id: number; options:
     // A quiet interjection may be visible only on the original mix,
     // particularly if separation has assigned both voices to one output.
     const original = speechCuts(await activity(data.options, detector))
-    if (original.length >= 2) result.original = original
+    if (original.length >= 2 || (original.length === 1 && !result.tracks && !result.quiet &&
+        isolatedTurn(original[0], data.options.length))) result.original = original
     port.postMessage({ type:'result', id:data.id, result:result.tracks || result.quiet || result.original.length ? result : null })
   } catch {
     port.postMessage({ type: data.type === 'init' ? 'fatal' : 'error', id: data.id, message: 'Optional separation unavailable' })

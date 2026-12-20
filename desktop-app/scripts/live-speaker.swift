@@ -67,6 +67,17 @@ private final class LiveSpeakers {
         zip(a, b).reduce(Float(0)) { $0 + $1.0 * $1.1 }
     }
 
+    // A quiet remote mic can resemble the host slightly. Compare the
+    // agreement between separate halves against their strongest host
+    // match, instead of rejecting the whole turn at a fixed low score.
+    private func separateVoice(_ a: [Float], _ b: [Float]) -> Bool {
+        guard people.count == 1 else { return false }
+        let agreement = similarity(a, b)
+        let rival = max(similarity(a, people[0]), similarity(b, people[0]))
+        return agreement >= max(0.44, limit + 0.06) &&
+            rival < limit - 0.17 && agreement - rival >= 0.25
+    }
+
     func identify(_ data: Data) throws -> [String: Any] {
         guard data.count >= 14400 * 4, data.count <= 160000 * 4, data.count % 4 == 0 else { return [:] }
         let count = data.count / 4
@@ -75,6 +86,7 @@ private final class LiveSpeakers {
         // blended embedding must not seed a new person or pull two centroids
         // together. Check the ends independently, without retaining audio.
         var stable = true
+        var independent = false
         if count >= 35200 {
             let width = min(count / 2, 24000) * 4
             let left = try autoreleasepool { try measure(data.prefix(width)) }
@@ -93,6 +105,9 @@ private final class LiveSpeakers {
                 // An unrecognised ending can be a remote teammate under
                 // the foreground. Don't learn from a disputed hand-off.
                 stable = agreement >= limit - 0.02 && first == last
+                if people.count == 1 {
+                    independent = separateVoice(a, b)
+                }
             } else {
                 stable = false
             }
@@ -168,8 +183,23 @@ private final class LiveSpeakers {
             // An established foreground speaker with multiple consistent
             // examples is a useful negative reference for the first remote
             // speaker. Do not use this shortcut for further clusters.
-            let distinct = !brief && people.count == 1 && examples[0].count >= 2 &&
+            var distinct = !brief && people.count == 1 && examples[0].count >= 2 &&
                 count >= 16800 && voiced >= 44 && (scores.first?.1 ?? 1) < min(0.13, limit - 0.24)
+            // With sparse dialogue the first player may have only one
+            // clean example. Compare two disjoint halves of a new turn.
+            // Each must be unlike the owner and agree with the other half.
+            if !distinct && !brief && people.count == 1 &&
+                count >= 28800 && voiced >= 70 &&
+                (scores.first?.1 ?? 1) < min(0.18, limit - 0.20) {
+                if count >= 35200 { distinct = independent } else {
+                    let width = (count / 2) * 4
+                    if let (a, left) = try autoreleasepool(invoking: { try measure(data.prefix(width)) }),
+                       let (b, right) = try autoreleasepool(invoking: { try measure(data.suffix(width)) }),
+                       min(left, right) >= 34 {
+                        distinct = separateVoice(a, b)
+                    }
+                }
+            }
             var seed = vector
             if !people.isEmpty && !distinct {
                 let candidates = pending.enumerated().map { (offset, entry) -> (Int, Float) in

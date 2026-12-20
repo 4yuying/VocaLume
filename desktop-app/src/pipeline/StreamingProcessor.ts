@@ -1,4 +1,4 @@
-import { openingPhrase, dialogueDraft, gameCaptionTerms } from '../engines/japanese-game-context'
+import { openingPhrase, dialogueDraft, gameCaptionTerms, unreliableSpeakerCue } from '../engines/japanese-game-context'
 import { prepareLongTurn } from './CaptionBoundary'
 import { OverlappingSpeech } from './OverlappingSpeech'
 import { FinalCaptionQueue } from './FinalCaptionQueue'
@@ -917,7 +917,8 @@ export class StreamingProcessor {
       const targetLanguage = this.deps.resolveTargetLanguage(sttResult.language)
       const recognizedText = sttResult.language === 'ja' && targetLanguage === 'zh' ? addJapaneseCaptionBoundaries(agreedText) : agreedText
       if (captureEvidence?.liveDialogue && !nonverbal) {
-        finalSpeaker = sttResult.mixedAnnouncement ? () => null : this.beginFinalSpeaker(audioChunk, sampleRate, captureEvidence)
+        finalSpeaker = sttResult.mixedAnnouncement || (sttResult.language === 'ja' && unreliableSpeakerCue(recognizedText))
+          ? () => null : this.beginFinalSpeaker(audioChunk, sampleRate, captureEvidence)
       }
       this.overlap.remember(recognizedText, captureEvidence)
       this.recognition.boundary.remember(audioChunk, sampleRate, evidence, recognizedText, sttResult.language)
@@ -1169,7 +1170,8 @@ export class StreamingProcessor {
       const recognizedText = sttResult.language === 'ja' && targetLang === 'zh'
         ? addJapaneseCaptionBoundaries(agreement.confirmedText) : agreement.confirmedText
       if (captureEvidence?.liveDialogue && !nonverbal) {
-        finalSpeaker = sttResult.mixedAnnouncement ? () => null : this.beginFinalSpeaker(audioChunk, sampleRate, captureEvidence)
+        finalSpeaker = sttResult.mixedAnnouncement || (sttResult.language === 'ja' && unreliableSpeakerCue(recognizedText))
+          ? () => null : this.beginFinalSpeaker(audioChunk, sampleRate, captureEvidence)
       }
       this.overlap.remember(recognizedText, captureEvidence)
       this.recognition.boundary.remember(audioChunk, sampleRate, evidence, recognizedText, sttResult.language)

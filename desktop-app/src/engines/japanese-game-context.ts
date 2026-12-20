@@ -56,9 +56,18 @@ export function channelTerms(page: string, glossary: readonly GlossaryEntry[]): 
   return [{ ...hint }]
 }
 
+// Trigger a second hearing, not an unconditional spelling correction.
+// A point-taking verb distinguishes the short score call from a name.
+const scoreAlias = /(?<![ァ-ヶー])(キレボ|キレポ|キルボ)(?=(?:を|も|が)?(?:取っ|取る|取れ|稼|獲得))/u
+const scoreExclusion = /スキル|ボイス|録音|イケボ|声優|声真似|歌っ|音声|マイク|商品|注文|「|『|って言/u
+
 /** A single targeted second hearing, only for a plausible homophone.
  * Do not ask Haas to change an unrelated spelling or a personal entry. */
 export function gameRecognitionHints(text: string, recent: string): GlossaryEntry[] {
+  const score = scoreAlias.exec(text)
+  if (score && !scoreExclusion.test(text + recent)) {
+    return [{ source: 'キルポ', target: '擊殺分', misheard: [score[1]] }]
+  }
   // A pylon call can be heard as pile or file. Never replace the
   // transcript here. Recheck the audio, including the complete predicate.
   const pylon = text.match(/(?<![ァ-ヶー])(パイル|ファイル|パイロット)(?=(?:を|も|は)?(?:中に?置いちゃ|固めといて|壊され))/u)
@@ -84,13 +93,32 @@ export function gameRecognitionHints(text: string, recent: string): GlossaryEntr
     : []
 }
 
+// Short ammunition pings also occur with a clipped onset or a fused
+// consonant. Only suppress the formula in isolation or at a clear restart.
+const ammoPing = /(?:(?:ライト|ヘビー?|エネルギー|スナイパー|ショットガン)?アモを?|ヘビ[ヤャ]ンモン?を?)発見(?:した|しました)?/u
+
+const ringCountdown = /リング(?:は|が)近い(?:ぞ|よ|わ)?[。、,！!\s]*まだ[0-9０-９一二三四五六七八九十]+(?:分|秒)もある(?:ぞ|よ|わ)?/u
+const itemScope = /スコープを発見[、。！!\s]*(?:近|中|遠)距離(?:用)?/u
+const stockMove = /^(?:あそこ|ここ|そっち|あっち)?に移動しましょう[。！!]*$/u
+
+// The same short call can be spoken by a player. Keep the caption but
+// do not let a stock ping or a mixed announcement seed a speaker ID.
+export function unreliableSpeakerCue(source: string): boolean {
+  const line = source.normalize('NFKC').trim()
+  return /^(?:攻撃|接敵|敵だ|撃たれてる|リロード|移動するぞ)[。!]+$/u.test(line) ||
+    stockMove.test(line) || ringCountdown.test(line) || itemScope.test(line) ||
+    gameAnnouncement(line) || playerDialogue(line) !== line
+}
+
 /** Announcer-only utterances in a Japanese game mix. Preserve questions,
  * quotations, instructions and cues that also contain player speech. */
 export function gameAnnouncement(text: string): boolean {
   const line = text.normalize('NFKC').replace(/[\s、,。!…]/gu, '')
   // Ammo pings can lose their prefix or the word boundary in a noisy
   // game mix. Accept only a complete stock ping, never a player request.
-  if (/^(?:(?:ヘビー?|ライト|エネルギー|スナイパー)?アモ|ヘビヤンモン|ショットガンアモ)を?発見(?:した|しました)?$/u.test(line)) return true
+  if (line.match(ringCountdown)?.[0] === line || line.match(itemScope)?.[0] === line ||
+      /^(?:ヴァルキリー飛行(?:体勢|態勢)オールグリーン|アーセナルが利用可能になりました|に移動しましょう)$/u.test(line)) return true
+  if (line.match(ammoPing)?.[0] === line) return true
   // The first syllables of a voiced item ping can be clipped by
   // stream startup. Match the entire stock call, never a quotation.
   if (/^(?:(?:ケア)?パッケージ|ヤッケージ|ケアパケ)があるわ$/u.test(line) ||
@@ -117,7 +145,15 @@ export function gameAnnouncement(text: string): boolean {
 // Keep player speech verbatim. Require an independent restart on each
 // occupied side, and leave quotations and ambiguous continuations alone.
 export function playerDialogue(text: string): string {
-  const match = /強化された武器を手に入れた[、。！!,\s]*すぐに使えるよ|こっちに何があるか見てみよう/u.exec(text)
+  // A two-part countdown can follow player speech without punctuation.
+  // Only remove a complete trailing voice line, never a question or quote.
+  const tail = ringCountdown.exec(text)
+  if (tail && !/[「」『』"“”]|セリフ|台詞|アナウンス|って言|と言/u.test(text) &&
+      /^[、。!！\s]*$/u.test(text.slice(tail.index + tail[0].length))) {
+    const player = text.slice(0, tail.index).replace(/[、,\s]+$/u,'')
+    if (player.length >= 3 && !/(?:の|この|その|次の|って|は|が|を|という)$/u.test(player)) return player
+  }
+  const match = /強化された武器を手に入れた[、。！!,\s]*すぐに使えるよ|こっちに何があるか見てみよう/u.exec(text) ?? ammoPing.exec(text)
   if (!match || /[「」『』"“”]|って言|と言|セリフ|台詞|アナウンス|[じぢ]ゃな|ではな/u.test(text)) return text
   const left = text.slice(0, match.index).replace(/[、,。\s]+$/u, '')
   const right = text.slice(match.index + match[0].length).replace(/^[、,。！!\s]+/u, '')
@@ -131,7 +167,7 @@ export function playerDialogue(text: string): string {
 // The same words can legitimately be spoken by a player. Apply this
 // narrower filter only to an isolated response on a secondary track.
 export function radioAnnouncement(text: string): boolean {
-  if (gameAnnouncement(text) || playerDialogue(text) !== text) return true
+  if (unreliableSpeakerCue(text)) return true
   const line = text.normalize('NFKC').replace(/[\s、,。!…]/gu, '')
   if (/^(?:シールドを(?:リチャージ|チャージ)して(?:います|ます)よ?|敵が負傷します|敵を発見|接敵した|フェンスを設置|ここに移動するのはどうだろう|こっちにいいものがあるかも|この位置を防衛する)$/u.test(line)) return true
   if (/^(?:みんな|皆)(?:あっち|向こう|こっち)(?:に|へ|で)?行ってみましょう$/u.test(line)) return true
@@ -247,6 +283,18 @@ export function gameCaptionTerms(text: string, history: readonly { source: strin
   const loot = /ヘビ(?:カク|拡)|スナイパー|シールドセル|アーマー|マガジン|デスボックス|エネルギー(?:格魔が|拡マガ)/u
   const match = zone.test(context) || battle || loot.test(context)
   if (!unrelated.test(text)) {
+    // Match complete tactical abbreviations. A colour, song key or traffic
+    // discussion should never inherit a weapon or positioning sense.
+    const tactical = match || /キルポ(?:取|稼|獲得)|最終アンチ|キルポ(?:イント)?(?:が|を|は|どん)|グレ(?:を)?(?:投げ|なげ|切っ)|敵部隊|上キープ/u.test(context)
+    if (/最終アンチ(?![ァ-ヶー])/u.test(text) && !/アンチ(?:コメント|ファン|が嫌)/u.test(context)) add('最終アンチ', '最後安全區')
+    if (tactical && /(?<![ァ-ヶー])キルポ(?![ァ-ヶー])/u.test(text) && !/スキルポ|キルポイント/u.test(text)) add('キルポ','擊殺分')
+    if (/(?<![ァ-ヶー])キングダム(?![ァ-ヶー])/u.test(text) &&
+        /チーム|部隊|撃破|ランパ|残って|残り.{0,4}人/u.test(context) &&
+        !/漫画|映画|アニメ|王国|巻目|放送|最新話|読ん/u.test(context)) add('キングダム','Kingdom')
+    if (tactical && /グレ(?:を)?(?:投げ|なげ|切っ|で降ろ|で下ろ|欲し)/u.test(text) &&
+        !/グレー|グレイ|グレネード|グレード|アップグレ|グレン|グレた|ヤンキー/u.test(text)) add('グレ','手榴彈')
+    if (tactical && /上キープ(?:だけ|で|し|を|して)/u.test(text) && !/音楽|ピアノ|音程|キー変更|歌う|歌っ/u.test(context)) add('上キープ','守住高處')
+    if (tactical && !match && /周りの車線|敵の車線/u.test(text) && !/道路|高速|運転|渋滞|交差点|通行|走行|車線変更|追い越/u.test(context)) add('車線','槍線')
     const heavy = text.match(/(?<![ァ-ヶー])ヘビ(?:カク|拡マガ|拡)(?![ァ-ヶー張])/u)?.[0]
     if (heavy && /青|紫|白|金|つけ|付け|余っ|持って|マガジン|武器/u.test(context) &&
         !/動物|飼育|爬虫類|ペット|ヘビの/u.test(text)) add(heavy, '重型擴充彈匣')
@@ -258,7 +306,7 @@ export function gameCaptionTerms(text: string, history: readonly { source: strin
     if (chance && !/犬|ペット|動物|散歩|吠え/u.test(text)) add('ワンチャン', '說不定')
     if ((match || /ワンチャンワンチャン/u.test(text)) && !/道路|高速|運転|渋滞|交差点|通行|走行|車線変更|追い越/u.test(context)) {
       if (text.includes('射線')) add('射線', '槍線')
-      if (text.includes('車線') && (chance || /敵の|切って|通って|通る/u.test(text))) add('車線', '槍線')
+      if (text.includes('車線') && (chance || /敵の|周りの|切って|通って|通る/u.test(text))) add('車線', '槍線')
     }
     if (/次のアンチ(?:に入[るっろ]|に移動|へ行|まで走)/u.test(text) && !zone.test(context)) add('アンチ', '安全區')
     if (match && /(?:^|[^0-9０-９])(?:2|２)パ(?:だ|が|い|来|見|お|と|[、。！？!?]|$)/u.test(text)) {
@@ -362,6 +410,9 @@ export function gameCaptionTerms(text: string, history: readonly { source: strin
 export function gameModelInput(text: string, terms: readonly GlossaryEntry[], personal: readonly GlossaryEntry[]): string {
   if (personal.some(t => t.source && text.includes(t.source))) return text
   let input = text
+  // Prevent interpreting an unnumbered squad count as the speaker's own
+  // unit. Keep all digits and the original conjunction and polarity.
+  input = input.replace(/^(今(?:は)?)([0-9０-９]{1,2})部隊だ(?=(?:から|ね|よ)?[。！!、\s]*$)/u, '$1$2部隊いる')
   if (/^矢は作れる.{0,10}弓作へん/u.test(input)) input = input.replace('弓作へん', '弓は作れへん')
   for (const term of terms) {
     if (term.target === '圍毆') {
@@ -384,4 +435,14 @@ export function gameModelInput(text: string, terms: readonly GlossaryEntry[], pe
     if (term.source === 'ゼロスト') input = input.replace(/ゼロストやし(?=[。！？、\s]|$)/u, 'ゼロストだから')
   }
   return input
+}
+
+// Only after a rejected first translation containing untranslated kana.
+// Preserve the display transcript. No alias in unconstrained prose is
+// enough on its own. A user's spelling always wins.
+export function recoverScoreTerm(text: string, personal: readonly GlossaryEntry[]): GlossaryEntry | undefined {
+  const match = scoreAlias.exec(text)
+  if (!match || scoreExclusion.test(text) || !/(?:みんな|皆|チーム|部隊|キル|試合|ポイント|稼|獲得)/u.test(text.replace(match[1],'')) ||
+      personal.some(term => term.source && (text.includes(term.source) || term.source === 'キルポ'))) return
+  return { source: match[1], target: '擊殺分' }
 }

@@ -411,3 +411,26 @@ it('reports an unsuccessful local load and never issues model requests on failur
   await engine.dispose()
   expect(pool.release).not.toHaveBeenCalled()
 })
+
+it('recovers an untranslated scoring term without history and still validates the retry', async () => {
+  const {pool}=fakePool(), engine=new PLaMo3Translator({pool:pool as unknown as WorkerPool})
+  await engine.initialize()
+  const input='結構早いよな。やっぱキレボ取ってるなみんな。'
+  pool.sendRequest.mockResolvedValueOnce('還挺快的，大家都拿了キレボ。').mockResolvedValueOnce('還挺快的，大家都拿了[NAME0]。')
+  await expect(engine.translate(input,'ja','zh')).resolves.toBe('還挺快的，大家都拿了擊殺分。')
+  expect(pool.sendRequest.mock.calls[1][0]).toMatchObject({text:'結構早いよな。やっぱ[NAME0]取ってるなみんな。'})
+  pool.sendRequest.mockResolvedValueOnce('大家都拿了キレポ。').mockResolvedValueOnce('大家都拿了[NAME0]ですね。')
+  await expect(engine.translate('みんなキレポ取ってる','ja','zh')).rejects.toThrow('繁體中文')
+  expect(pool.sendRequest).toHaveBeenCalledTimes(4)
+  await engine.dispose()
+})
+
+it('rechecks an unrelated question that copied the previous answer',async()=>{
+  const {pool}=fakePool(), engine=new PLaMo3Translator({pool:pool as unknown as WorkerPool})
+  await engine.initialize()
+  const previousSegments=[{source:'これはまずいですよ！',translated:'這下糟了！'}]
+  pool.sendRequest.mockResolvedValueOnce('這下糟了！').mockResolvedValueOnce('現在在哪裡？隊員是誰？')
+  await expect(engine.translate('これどこ、メンバーは誰なの？','ja','zh',{previousSegments})).resolves.toBe('現在在哪裡？隊員是誰？')
+  expect(pool.sendRequest.mock.calls[1][0]).toMatchObject({context:{previousSegments:[]}})
+  await engine.dispose()
+})

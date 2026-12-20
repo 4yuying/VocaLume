@@ -4,7 +4,10 @@ This file records user-facing changes. Public preview builds use `beta-vX.Y.Z` t
 
 ## 6.7.1 (unreleased)
 
-- Carry forward the local 4.7.1 changes below. The existing installation packages and live test results are for 4.7.1.
+- Recheck Japanese score calls on the original audio, retry rejected local PLaMo translations with a protected term, and limit repeated replies from caption history.
+- Keep player speech beside ring notices and prevent ambiguous game calls from training the speaker profiles. Compare two separate voice samples before introducing a new speaker.
+- Recheck short overlapping responses, suppress unsupported terms from isolated cuts, and use measured pauses at the end of live packets. Keep parallel Japanese clauses with their shared predicate.
+- Carry forward the local 4.7.1 changes below. Earlier installation packages and live test results are for 4.7.1.
 
 ## 4.7.1 - 2026-12-20 (local build)
 

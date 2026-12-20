@@ -24,6 +24,7 @@ export class GuidedCapture {
   private readonly name = `guided-${++nextCapture}`
   private previewing = false
   private nextPreviewAt = 0
+  private tailTimer?: ReturnType<typeof setTimeout>
 
   private first = true
   get started(): boolean { return !this.first }
@@ -41,6 +42,10 @@ export class GuidedCapture {
     private readonly filterEffects = false) {}
 
   push(frame: Float32Array, speechProbability: number, primary = speechProbability, independentlyHeard = false, packetEnd = false): void {
+    if (this.tailTimer !== undefined) {
+      clearTimeout(this.tailTimer)
+      this.tailTimer = undefined
+    }
     for (let start = 0; start < frame.length; start += STEP_SAMPLES) {
       this.position += Math.min(STEP_SAMPLES, frame.length - start)
       if (this.filterEffects) {
@@ -157,7 +162,29 @@ export class GuidedCapture {
       }
       if (window?.final) this.finish(window)
       else if (window) void this.preview(window)
+      else if (packetEnd && !ready && this.filterEffects && !this.first &&
+          start + STEP_SAMPLES >= frame.length && (inConversation || this.position - this.confirmedEnd < 16000)) {
+        this.retryTail(this.position, performance.now() + 950)
+      }
     }
+  }
+
+  // The last audio frame can arrive while the preceding preview is in flight.
+  // Service only the newest tail, within budget and while this session is live.
+  private retryTail(end: number, deadline: number): void {
+    const now = performance.now()
+    const delay = Math.max(65, this.nextPreviewAt - now)
+    if (now + delay > deadline) return
+    this.tailTimer = setTimeout(() => {
+      this.tailTimer = undefined
+      if (this.position !== end || performance.now() > deadline) return
+      if (this.previewing || performance.now() < this.nextPreviewAt || !this.delivery.canPreview()) {
+        this.retryTail(end, deadline)
+        return
+      }
+      const tail = this.windows.packetPreview()
+      if (tail) void this.preview(tail)
+    }, delay)
   }
 
   // A low-level remote microphone may never trigger the main VAD after

@@ -232,3 +232,34 @@ it('opens speech before the first final only after sustained agreement under gam
     }
   }
 })
+
+it('rechecks only fresh packet audio after a busy preview, without synthesizing silence', async () => {
+  vi.useFakeTimers()
+  try {
+    const available = { value: false }
+    const preview=vi.fn<GuidedDelivery['preview']>(async()=>null)
+    const final=vi.fn()
+    const c=new GuidedCapture({preview,canPreview:()=>available.value,previewDelay:async()=>0,final},.8,true)
+    const send=(frames:number,p:number)=>{
+      for(let i=1;i<=frames;i++) c.push(new Float32Array(512),p,p,false,i===frames)
+    }
+    send(30,.95)
+    send(50,0)
+    expect(final).toHaveBeenCalledOnce()
+    send(62,.95)
+    await vi.advanceTimersByTimeAsync(70)
+    expect(preview).not.toHaveBeenCalled()
+    send(10,.95)
+    available.value=true
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(preview).toHaveBeenCalledOnce()
+    expect(preview.mock.calls[0][1].captureEndSample).toBe(152*512)
+    expect(final).toHaveBeenCalledOnce()
+    available.value=false
+    send(22,.95)
+    await vi.advanceTimersByTimeAsync(1200)
+    available.value=true
+    await vi.advanceTimersByTimeAsync(500)
+    expect(preview).toHaveBeenCalledOnce()
+  } finally { vi.useRealTimers() }
+})

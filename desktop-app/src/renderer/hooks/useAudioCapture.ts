@@ -321,7 +321,7 @@ export function useAudioCapture(noiseSuppression?: NoiseSuppressionProcessor, st
         recover: (audio, evidence) => {
           if (vadAudioContextRef.current === vadContext) void window.api.processAudioStreaming(audio, evidence).catch(() => {})
         },
-        canPreview: () => streamingCallbackRef.current?.canSend() ?? false,
+        canPreview: () => vadAudioContextRef.current === vadContext && (streamingCallbackRef.current?.canSend() ?? false),
         previewDelay: () => window.api.getAudioPreviewDelay(),
         final: (audio, evidence) => {
           if (vadAudioContextRef.current === vadContext) speechEndCallbackRef.current?.(audio, evidence)

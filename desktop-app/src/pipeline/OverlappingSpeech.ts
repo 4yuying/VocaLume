@@ -1,5 +1,5 @@
-import { cutSpeech, type SeparatedAudio } from './DialogueAudio'
-import { corroboratedTurn, possibleTurn, replyKey } from './DialogueReply'
+import { cutSpeech, isolatedTurn, type SeparatedAudio } from './DialogueAudio'
+import { corroboratedTurn, possibleTurn, replyKey, repeatsPublished, supportedMixture, supportedCut } from './DialogueReply'
 import { gameCaptionTerms, gameAnnouncement, radioAnnouncement } from '../engines/japanese-game-context'
 import { WhisperWorkerClient } from '../engines/stt/whisper-worker-client'
 import type { SpeechEvidence, STTEngine, TranslatorEngine, GlossaryEntry } from '../engines/types'
@@ -488,7 +488,7 @@ export class OverlappingSpeech {
   // first. A quiet answer can also survive only in the original mix.
   // Use real voiced positions, never the order of the separated channels.
   private async recoverCut(window: SeparatedAudio, samples: Float32Array, voices: string[], end: number,
-    work: Work, nearby: () => string, signal: AbortSignal, active: () => boolean, disputed = -1): Promise<void> {
+    work: Work, nearby: () => string, signal: AbortSignal, active: () => boolean, adjacent: readonly string[], disputed = -1): Promise<void> {
     const ready = () => active() && !work.foregroundBusy?.() && !work.stt.warming
     // Never put a recovery translation ahead of the foreground that
     // woke the matcher. Waiting here holds no worker or recognition lock.
@@ -507,18 +507,22 @@ export class OverlappingSpeech {
       // A failed whole-track reading can contain two separate utterances.
       // Never reuse it as confirmation. Only check an independent island
       // with two new reads, and keep the foreground as the acoustic anchor.
-      if (disputed >= 0 && (disputed !== i || cuts.length < 2)) continue
+      if (disputed >= 0 && disputed !== i) continue
       const reference = voices[1-i]
       const overlap = coverage(replyKey(reference), replyKey(nearby()))
       if (!tracks[i] || !reference || (!overlap && !(reference.length <= 5 && voices[i].length <= 7))) continue
       for (const cut of cuts) {
         if (cut.stop - cut.start > 40000 || cut.voiced < 9) continue
-        const prior = cuts.length === 1 ? voices[i] : undefined
-        if (prior && !possibleTurn(prior, nearby() + ' ' + reference)) continue
+        const single = cuts.length === 1
+        const prior = single && disputed < 0 && possibleTurn(voices[i], nearby() + ' ' + reference)
+          ? voices[i] : undefined
+        if (single && !prior && (limited || overlap < .55 || replyKey(reference).length < 5 ||
+            !isolatedTurn(cut, windowSize) || radioAnnouncement(voices[i]))) continue
         options.push({ audio:cutSpeech(tracks[i],cut), stop:cut.stop, track:i, prior })
       }
     }
     for (const cut of disputed < 0 ? window.original : []) {
+      if (window.original.length === 1 && (limited || !isolatedTurn(cut, windowSize))) continue
       const position = end - windowSize + cut.stop
       // Do not infer a missing phrase from a cut at the window edge.
       if (cut.start < 1024 || cut.stop > windowSize - 1024 || cut.stop - cut.start > 34816 ||
@@ -538,11 +542,23 @@ export class OverlappingSpeech {
       if (original) this.lastCheckedCut = Math.max(this.lastCheckedCut, end - windowSize + part.stop)
       if (!words?.length) continue
       const read = words.map(w => w.text).join('').trim()
-      const heard = part.prior || read
+      // A whole track can include additional speech. If the focused
+      // reading disagrees, do not use the whole track as confirmation.
+      const retry = !!part.prior && !limited && !corroboratedTurn(part.prior, read, background()) &&
+        possibleTurn(read, background()) && part.audio.length <= 35400
+      const heard = retry ? read : part.prior || read
       if (!possibleTurn(heard, background())) continue
+      if (part.track >= 0 && !supportedCut(heard, voices[part.track], voices[1-part.track], adjacent)) {
+        if (timing) log.info('Unconfirmed split', end)
+        continue
+      }
+      if (original && !supportedMixture(heard, voices)) {
+        if (timing) log.info('Unsupported mixture', end)
+        continue
+      }
       if (timing) log.info('Cut candidate', end, part.track === -2 ? 'quiet' : original ? 'original' : 'split')
       let check = read
-      if (!part.prior) {
+      if (!part.prior || retry) {
         const begin = words[0].start, finish = words.at(-1)!.end
         if (!Number.isFinite(begin + finish) || finish - begin < .24) continue
         const clip = part.audio.subarray(Math.max(0,Math.round((begin-.16)*16000)), Math.round((finish+.18)*16000))
@@ -551,10 +567,11 @@ export class OverlappingSpeech {
         check = (await work.stt.processAudio(padded,16000,undefined,signal))?.text ?? ''
       }
       if (!ready()) return
-      const missing = () => corroboratedTurn(heard,check,background())
+      const missing = () => corroboratedTurn(heard,check,background()) &&
+        !this.last.some(x => x.end >= end - windowSize && repeatsPublished(heard,x.source))
       if (!missing()) continue
       if (timing) log.info('Cut confirmed', end, original ? 'original' : 'split')
-      const hints = gameCaptionTerms(heard,[]).filter(h => !work.glossary.some(t =>
+      const hints = gameCaptionTerms(heard,[{ source: nearby() }]).filter(h => !work.glossary.some(t =>
         t.source && (h.source.includes(t.source) || t.source.includes(h.source))))
       const translation = await work.translator.translate(heard,'ja','zh',{
         previousSegments:[], glossary:[...work.glossary,...hints], signal
@@ -608,7 +625,7 @@ export class OverlappingSpeech {
       const nearby = () => matchingMain() + ' ' + previous()
       if (timing && channels) log.info('Match', end, 'characters', voices[0].length, voices[1].length, main.length, 'additional', !!extra)
       if (!channels || !extra || index < 0 || replyKey(nearby()).includes(replyKey(extra))) {
-        if (main) await this.recoverCut(result, samples, voices, end, work, nearby, checkSignal, canPublish)
+        if (main) await this.recoverCut(result, samples, voices, end, work, nearby, checkSignal, canPublish, adjacent)
         return
       }
       const [begin, finish] = spans[index]
@@ -635,15 +652,22 @@ export class OverlappingSpeech {
       if (!reply) {
         // A rejected whole-window hypothesis must not starve a different
         // short call on that track. One retry, no backlog on constrained Macs.
-        if (!verified && main && result.cuts[index]?.length > 1 &&
+        if (!verified && main && result.cuts[index]?.length &&
             dialogueBudget(performanceState()) === 'full' && !work.foregroundBusy?.()) {
-          await this.recoverCut(result, samples, voices, end, work, nearby, checkSignal, canPublish, index)
+          await this.recoverCut(result, samples, voices, end, work, nearby, checkSignal, canPublish, adjacent, index)
         }
         return
       }
       if (radioAnnouncement(reply)) return
+      // A bare noun and copula on a separated track are especially
+      // unstable under another voice. Require a second window for these,
+      // not for interjections, questions or complete verbal replies.
+      if (/^[一-龥ァ-ヶー]{2,6}ですね$/u.test(clean(reply)) && !shortResponse.test(responseKey(reply)) &&
+          !adjacent.some(line => clean(line).includes(clean(reply)))) return
       if (clean(reply).length === 3 && (finish - begin < .45 || clean(confirmation.text) !== clean(reply))) return
-      const stillMissing = () => canPublish() && !replyKey(nearby()).includes(replyKey(reply)) && coverage(clean(reply), clean(previous())) < .55 &&
+      const stillMissing = () => canPublish() &&
+        !this.last.some(x => x.end >= end - windowSize && repeatsPublished(reply,x.source)) &&
+        !replyKey(nearby()).includes(replyKey(reply)) && coverage(clean(reply), clean(previous())) < .55 &&
         (reply === extra || coverage(clean(reply), clean(matchingMain())) < .55) &&
         (fallback ? remoteTurn(voices[index], voices[1-index], matchingMain(), previous()) === fallback
           : additionalSpeech(voices[0], voices[1], matchingMain(), previous()) === extra)

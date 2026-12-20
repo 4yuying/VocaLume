@@ -81,10 +81,18 @@ export function voiceRegion(frames: readonly { end: number; p: number }[], start
   // Give the short-match path the 900 ms it needs without crossing
   // into a neighboring voice. The helper still checks voiced energy.
   const margin = first.count < 22 ? 5120 : first.count < 26 ? 3072 : 1536
-  let from = Math.max(start, first.first - margin), to = Math.min(end, first.last + margin)
+  let lower = start, upper = end
   for (const run of runs.slice(1)) {
-    if (run.last < first.first) from = Math.max(from, run.last)
-    if (run.first > first.last) to = Math.min(to, run.first)
+    if (run.last < first.first) lower = Math.max(lower, run.last)
+    if (run.first > first.last) upper = Math.min(upper, run.first)
+  }
+  let from = Math.max(lower, first.first - margin), to = Math.min(upper, first.last + margin)
+  // At a word cut one flank can be absent. 28 frames are only 896 ms,
+  // just below the helper's 900 ms minimum. Borrow real edge samples from
+  // the opposite flank of this cue only. Never pad, repeat or cross a run.
+  if (to - from < 14400 && upper - lower >= 14400 && first.count >= 18) {
+    from = Math.max(lower, Math.min(from, to - 14400))
+    to = Math.min(upper, Math.max(to, from + 14400))
   }
   return [from - start, to - start]
 }

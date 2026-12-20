@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { hasLocalOverlap, quietAnswer } from './DialogueAudio'
+import { isolatedTurn, hasLocalOverlap, quietAnswer } from './DialogueAudio'
 
 it('finds a quiet short second track inside a much longer foreground', () => {
   const first = Float32Array.from({length:64000}, (_,i) => .2*Math.sin(i*.09))
@@ -21,4 +21,12 @@ it('checks quiet staggered answers without accepting hum, spill or low confidenc
   expect(quietAnswer(voice,first,reply.map(x=>x*.8),lead)).toBeUndefined()
   expect(quietAnswer(voice,first,lead,lead)).toBeUndefined()
   expect(quietAnswer(voice,first,reply,lead.map(()=>0))).toBeUndefined()
+})
+
+it('requires dense interior speech for a standalone cut',()=>{
+  const cut={start:8192,stop:20480,voiced:18}
+  expect(isolatedTurn(cut,64000)).toBe(true)
+  expect(isolatedTurn({...cut,start:0},64000)).toBe(false)
+  expect(isolatedTurn({...cut,voiced:12},64000)).toBe(false)
+  expect(isolatedTurn(cut,21504)).toBe(false)
 })
