@@ -175,3 +175,10 @@ it('keeps player calls around complete game cues and protects quotations', () =>
     expect(playerDialogue(line)).toBe(line)
   }
 })
+
+it('excludes isolated ammo pings and keeps ordinary loot questions and comments', () => {
+  for (const cue of ['アモを発見','ヘビーアモを発見！','ヘビヤンモン発見','ライトアモ発見']) expect(gameAnnouncement(cue)).toBe(true)
+  for (const cue of ['ヘビーアモを発見？','アモを発見したら教えて','ヘビを発見','ヘビーアモを発見って言った']) expect(gameAnnouncement(cue)).toBe(false)
+  expect(gameCaptionTerms('右前から仲間がピークしてた?',[])).toContainEqual({source:'ピーク',target:'探頭'})
+  expect(gameCaptionTerms('需要がピークしてた？',[{source:'回復'}])).not.toContainEqual({source:'ピーク',target:'探頭'})
+})

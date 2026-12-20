@@ -1,6 +1,6 @@
 // The main subtitle path never waits for separation. Keep ONNX allocations
 // and the synchronous native CPU work in a disposable utility process.
-import { hasLocalOverlap, maskSpill, speechCuts, type SeparatedAudio } from '../pipeline/DialogueAudio'
+import { cutSpeech, hasLocalOverlap, maskSpill, quietAnswer, speechCuts, type SeparatedAudio } from '../pipeline/DialogueAudio'
 import { join } from 'node:path'
 import type { InferenceSession, Tensor as OrtTensor } from 'onnxruntime-node'
 
@@ -87,16 +87,25 @@ port.on('message', async ({ data }: { data: { type: string; id: number; options:
       return x
     }
     const result: SeparatedAudio = { tracks:null, cuts:[], original:[] }
-    if (both) {
+    // A short radio reply in otherwise quiet frames need not have the
+    // energy of four seconds of commentary. The tracks alone never
+    // authorize publishing it. Only pass a bounded cut for rechecking.
+    const inspectQuiet = weak && faint > .0005 * strong && Math.min(peakA, peakB) > .016
+    if (both || inspectQuiet) {
       const tracks: [Float32Array, Float32Array] = [normalize(a, peakA), normalize(b, peakB)]
       const first = await activity(tracks[0], detector)
       if (first.filter(p => p > .35).length >= 8) {
         const other = await activity(tracks[1], detector)
         const simultaneous = first.filter((p, i) => p > .25 && other[i] > .25).length
         if (weak) {
-          if (simultaneous >= 8 && [first, other].every(ps =>
+          if (both && simultaneous >= 8 && [first, other].every(ps =>
             ps.filter(p => p > .45).length >= 13 && ps.some(p => p > .75))) result.tracks = tracks
         } else if (other.filter(p => p > .35).length >= 8 && simultaneous >= 4) result.tracks = tracks
+        if (!result.tracks && inspectQuiet) {
+          const i = left < right ? 0 : 1
+          const cut = quietAnswer(tracks[i], tracks[1-i], i ? other : first, i ? first : other)
+          if (cut) result.quiet = { audio: cutSpeech(tracks[i], cut).slice(), stop: cut.stop }
+        }
         if (result.tracks) {
           result.cuts = [speechCuts(first), speechCuts(other)]
           tracks.forEach((track, index) => maskSpill(track, result.cuts[index]))
@@ -107,7 +116,7 @@ port.on('message', async ({ data }: { data: { type: string; id: number; options:
     // particularly if separation has assigned both voices to one output.
     const original = speechCuts(await activity(data.options, detector))
     if (original.length >= 2) result.original = original
-    port.postMessage({ type:'result', id:data.id, result:result.tracks || result.original.length ? result : null })
+    port.postMessage({ type:'result', id:data.id, result:result.tracks || result.quiet || result.original.length ? result : null })
   } catch {
     port.postMessage({ type: data.type === 'init' ? 'fatal' : 'error', id: data.id, message: 'Optional separation unavailable' })
   }

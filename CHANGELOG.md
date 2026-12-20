@@ -4,6 +4,7 @@ This file records user-facing changes. Public preview builds use `beta-vX.Y.Z` t
 
 ## 4.7.1 - 2026-12-20 (local build)
 
+- Check quieter replies that only partly overlap. Filter standalone ammo announcements and disambiguate peeking in combat.
 - Keep player speech around specific in-game cues. Exclude those clips from speaker matching and check short replies after overlapping questions twice.
 - Split a live instruction from a separately timed response. Start cancellable translation for long Japanese turns during short measured pauses.
 - Check brief, quiet overlaps locally. Recheck separate speech intervals when a full-window read fails and reject repeated acknowledgements.

@@ -88,6 +88,9 @@ export function gameRecognitionHints(text: string, recent: string): GlossaryEntr
  * quotations, instructions and cues that also contain player speech. */
 export function gameAnnouncement(text: string): boolean {
   const line = text.normalize('NFKC').replace(/[\s、,。!…]/gu, '')
+  // Ammo pings can lose their prefix or the word boundary in a noisy
+  // game mix. Accept only a complete stock ping, never a player request.
+  if (/^(?:(?:ヘビー?|ライト|エネルギー|スナイパー)?アモ|ヘビヤンモン|ショットガンアモ)を?発見(?:した|しました)?$/u.test(line)) return true
   // The first syllables of a voiced item ping can be clipped by
   // stream startup. Match the entire stock call, never a quotation.
   if (/^(?:(?:ケア)?パッケージ|ヤッケージ|ケアパケ)があるわ$/u.test(line) ||
@@ -181,6 +184,8 @@ export function gameCaptionTerms(text: string, history: readonly { source: strin
   // Require a player action, an ability or nearby combat vocabulary.
   const team = /アーマー|シールド|リスポーン|蘇生|ファイト|パイロン|ウルト(?!ラ)|部隊|回復|被弾|撃たれ|エーペックス|\bAPEX\b/iu
   if (!/工事|路上|道路|駐車場|駐車料金|車庫|運転|工場|病院|採血|ワクチン|ウルトラ/u.test(context)) {
+    if (/ピーク(?:し|する|して|した|すん)/u.test(text) && (team.test(context) || combat || /右前|左前|射線|敵が|味方が/u.test(text)) &&
+        !/混雑|渋滞|山頂|登山|人口|需要|時間帯|ピーク時/u.test(context)) add('ピーク','探頭')
     if (/パイロン/u.test(text) && /壊さ|割れ|中置|置いちゃ|炊い|破壊|防い|シールド|ワットソン/u.test(context)) add('パイロン','攔截塔')
     if (/ウルト(?!ラ)/u.test(text) && /溜ま|たま|使|吐|もら|出して|お願い|撃|上が|押|貯ま|切っ|置い/u.test(text)) add('ウルト','大招')
     if (/ウル促/u.test(text) && /個|本|巻|持って|拾|使|ある/u.test(text)) add('ウル促','絕招促進劑')

@@ -5,6 +5,8 @@ export type SeparatedAudio = {
   tracks: [Float32Array, Float32Array] | null
   cuts: VoiceCut[][]
   original: VoiceCut[]
+  /** One independently voiced clip. Do not infer two concurrent speakers. */
+  quiet?: { audio: Float32Array; stop: number }
 }
 
 export function speechCuts(vad: readonly number[]): VoiceCut[] {
@@ -65,4 +67,30 @@ export function hasLocalOverlap(a: Float32Array, b: Float32Array): boolean {
     }
   }
   return false
+}
+
+// The fainter speaker can start in a gap and finish under the louder
+// voice. Use only an independently voiced interval. Aligned VAD peaks
+// or a scaled (even inverted) copy of the louder track are insufficient.
+export function quietAnswer(voice: Float32Array, other: Float32Array,
+  vad: readonly number[], foreground: readonly number[]): VoiceCut | undefined {
+  if (voice.length !== other.length || vad.length !== foreground.length ||
+      foreground.filter(p => p > .45).length < 13 || !foreground.some(p => p > .8)) return
+  return speechCuts(vad).reverse().find(cut => {
+    if (cut.start < 1024 || cut.stop > voice.length - 1024 || cut.voiced < 9 || cut.stop - cut.start > 30720) return false
+    const start = cut.start / 512, stop = cut.stop / 512
+    let distinct = 0, peak = 0
+    for (let i = start; i < stop; i++) {
+      if (vad[i] > .5 && foreground[i] < .25) distinct++
+      peak = Math.max(peak, vad[i])
+    }
+    if (distinct < 6 || peak < .9) return false
+    let x = 0, y = 0, xy = 0
+    for (let i = cut.start; i < cut.stop; i++) {
+      x += voice[i] ** 2
+      y += other[i] ** 2
+      xy += voice[i] * other[i]
+    }
+    return x > .02 && xy * xy < .36 * x * y
+  })
 }

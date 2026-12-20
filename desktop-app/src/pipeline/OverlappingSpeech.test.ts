@@ -404,3 +404,9 @@ it('isolates an independently heard answer only after a question on a mixed resp
     expect(distinctAnswer(line, line)).toBe(line)
   }
 })
+
+it('checks a short teammate reaction twice and suppresses a repeated reaction', () => {
+  expect(corroboratedTurn('すごい！','すごい',main)).toBe(true)
+  expect(corroboratedTurn('すごい','惜しい',main)).toBe(false)
+  expect(corroboratedTurn('すごい','すごい','これすごいな')).toBe(false)
+})

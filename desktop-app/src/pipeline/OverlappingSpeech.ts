@@ -499,6 +499,9 @@ export class OverlappingSpeech {
     const timing = process.env.VOCALUME_CAPTION_TIMING === '1'
     const limited = dialogueBudget(performanceState()) === 'limited'
     const options: { audio: Float32Array; stop: number; track: number; prior?: string }[] = []
+    // A single quiet clip is not a separated full turn. Always require
+    // two new reads with different boundaries, main text and no echo.
+    if (!limited && disputed < 0 && window.quiet) options.push({ ...window.quiet, track:-2 })
     const tracks = window.tracks ?? []
     for (const [i, cuts] of window.cuts.entries()) {
       // A failed whole-track reading can contain two separate utterances.
@@ -523,11 +526,11 @@ export class OverlappingSpeech {
       options.push({audio:cutSpeech(samples,cut), stop:cut.stop, track:-1})
     }
     options.sort((a,b) => Number(!!b.prior) - Number(!!a.prior) ||
-      Number(a.track < 0) - Number(b.track < 0) || b.stop - a.stop)
+      Number(a.track === -1) - Number(b.track === -1) || b.stop - a.stop)
     for (const part of options.slice(0, limited || disputed >= 0 ? 1 : 2)) {
       if (!ready()) return
-      const original = part.track < 0
-      const background = () => nearby() + (original ? '' : ' ' + voices[1-part.track])
+      const original = part.track === -1
+      const background = () => nearby() + (part.track < 0 ? '' : ' ' + voices[1-part.track])
       // When we already have a full-track hypothesis, use an independent
       // VAD cut for the second pass instead of trimming by word timestamps.
       const words = await work.stt.recognizeWords(part.audio,16000,signal)
@@ -537,7 +540,7 @@ export class OverlappingSpeech {
       const read = words.map(w => w.text).join('').trim()
       const heard = part.prior || read
       if (!possibleTurn(heard, background())) continue
-      if (timing) log.info('Cut candidate', end, original ? 'original' : 'split')
+      if (timing) log.info('Cut candidate', end, part.track === -2 ? 'quiet' : original ? 'original' : 'split')
       let check = read
       if (!part.prior) {
         const begin = words[0].start, finish = words.at(-1)!.end
@@ -574,6 +577,7 @@ export class OverlappingSpeech {
     const channels = result?.tracks
     if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Window', end, 'ms', Math.round(performance.now() - started), 'two voices', !!channels)
     if (!result || !valid()) return
+    if (result.quiet && process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Quiet clip', end)
     const voices: string[] = []
     const spans: Array<[number, number]> = []
     for (const channel of channels ?? []) {

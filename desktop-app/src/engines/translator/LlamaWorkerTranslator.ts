@@ -217,7 +217,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
           'ヘビカク', 'ヘビ拡', 'ヘビ拡マガ', 'エネルギー格魔が', 'エネルギー拡マガ', 'スナイパー拡マガ',
           '医療キッター', 'ワンチャン', '射線', '車線', '2パ', '２パ',
           'モブ', '漁ってる', '漁っている', '漁ってた', '漁っていた', '漁る', 'ファーム', 'ノーヒット',
-          'キル', 'ピーキー', 'ヘムロック', 'プラウラー', 'パイロン', 'ウルト', 'ウル促', '蘇生', 'チュニック', 'チュニッシュ', 'ワンちゃん'].includes(entry.source) &&
+          'キル', 'ピーク', 'ピーキー', 'ヘムロック', 'プラウラー', 'パイロン', 'ウルト', 'ウル促', '蘇生', 'チュニック', 'チュニッシュ', 'ワンちゃん'].includes(entry.source) &&
         !personalGlossary.some(user => user.source && text.includes(user.source) &&
           (user.source.includes(entry.source) || entry.source.includes(user.source))))
       lockedTerms.push(...precise)
