@@ -6,15 +6,15 @@
 
 ## Desktop App
 
-The local 4.7.1 build includes an Apple Silicon disk image, `VocaLume-4.7.1-arm64.dmg`, and `VocaLume-Extension-4.7.1.zip`. Verify SHA-256 first. This test build has an ad hoc signature and no Apple notarization. Keep the App in a separate folder and quit other VocaLume versions before opening it. A normal launch reuses the local settings, models and browser companion registration.
-
-If you use a different platform, choose an appropriate installer from a published release. No Intel Mac, Windows or Linux installer accompanies this local build.
+The [4.7.1 release](https://github.com/4yuying/VocaLume/releases/tag/4.7.1) provides a DMG or ZIP for Apple Silicon (arm64) and Intel Macs, an EXE for Windows x64 and an AppImage for Linux x64. Verify the file against `SHA256SUMS.txt`. These packages have no publisher signature. Mac builds are ad hoc signed and not notarized. Quit other VocaLume versions before opening the app. A normal launch reuses local settings, models and browser companion registration.
 
 Complete **Quick Start** and wait for the model download. Reserve several GB for models. Quality upgrades and cloud services are optional. In **Live translation**, choose the audio source and languages, then press **Start**. Stop capture before changing models. Allow microphone or system-audio permission only when using that source.
 
 ## Browser extension
 
-1. Extract `VocaLume-Extension-4.7.1.zip` to a separate, permanent folder. Disable any earlier extension while testing. Do not overwrite an earlier unpacked extension.
+For Firefox 140+, see the [Firefox guide](firefox-extension-install.md). The following steps apply to Chromium browsers.
+
+1. Extract `vocalume-extension.zip` or the Windows-specific `vocalume-extension-windows.zip` to a separate, permanent folder. Disable any earlier extension while testing. Do not overwrite an earlier unpacked extension.
 2. Open `chrome://extensions` in Chrome, `edge://extensions` in Edge or `opera://extensions` in Opera GX.
 3. Enable **Developer mode**, click **Load unpacked**, and select the folder containing `manifest.json`.
 4. Pin VocaLume to the toolbar and refresh the video or website.

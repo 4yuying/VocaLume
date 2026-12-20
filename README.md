@@ -136,6 +136,12 @@ Start with [Development](./docs/development.md). Windows: [setup & troubleshooti
 
 ## License & credits
 
+**Built with PLaMo** · [Preferred Networks, Inc.](https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF) · [PLaMo Community License](https://plamo.preferredai.jp/info/plamo-community-license-en) · [模型授權說明 / Licensing guide](https://github.com/4yuying/VocaLume/blob/main/docs/legal/third-party-notices.md#plamo-3-translate-08b)
+
+VocaLume 是免費提供的非商業專案。個人學習、興趣與其他非商業用途使用本機 PLaMo 3 翻譯模型，無須付費或事先向 PFN 登記。
+
+The optional PLaMo 3 translation model is free for personal and noncommercial use without prior registration with PFN.
+
 Original VocaLume material is free for **noncommercial** use under the [VocaLume Noncommercial License 1.0](./LICENSE). Commercial use and resale need written permission, and derivative versions must credit VocaLume in their README and About screen. Desktop components derive in part from [LiveTranslate](https://github.com/rioX432/live-translate) and keep its MIT license; models and other third-party code keep their own licenses ([third-party notices](./docs/legal/third-party-notices.md)).
 
 原創部分免費供非商業使用；商用與轉售需事先取得書面同意。衍生版本須在 README 與關於介面註明來源。第三方原授權保留，舊版已授予的權利不受影響。

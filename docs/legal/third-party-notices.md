@@ -1,5 +1,22 @@
 # Third-party runtime and design references
 
+## PLaMo 3 Translate 0.8B
+
+**Built with PLaMo** · Preferred Networks, Inc. (PFN)
+
+VocaLume 是免費提供的非商業專案。4.7.1 的本機翻譯可選用 PFN 的 [PLaMo 3 Translate 0.8B GGUF](https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/tree/7de4409f84a9d70e3a5e87b81e84883d49f77b58)。程式另行下載 `plamo-3-translate-0.8b-Q4_K_M.gguf`。模型權重適用 **PLaMo Community License**。VocaLume 的原創程式碼另依 [VocaLume Noncommercial License 1.0](https://github.com/4yuying/VocaLume/blob/main/LICENSE) 授權。
+
+- **個人與非商業用途**　個人學習、興趣及非商業學術用途可免費使用模型，無須事先向 PFN 登記。使用模型仍須遵守授權條款。
+- **公開字幕與譯文**　第 5 條對純翻譯等轉換模型的輸出設有署名例外。若譯文構成書籍、論文或類似獨立長篇出版品的全部或實質部分，須依條款標示。提供訓練資料、使用輸出訓練模型時另有規定。請另確認原內容的使用權。
+- **提供模型給他人**　第 4 條涵蓋隨產品提供模型、提供下載或透過網路提供模型等情況。一般情形須提供協議副本、保留指定署名並確保接收者遵守條款。僅限終端使用者的特定提供方式另有條件。若要重新散布或整合模型，請先閱讀完整條款。
+- **其他用途**　PFN 對商業用途的定義包括組織內部業務使用。依第 3 條，使用者及其各關係企業最近一個會計年度的營收或銷售額均未超過 10 億日圓時，須先完成 [PFN 商用登記](https://forms.gle/mTL8tBLrMYXKNZD56) 才能依該條款免費商用。超過門檻請[聯絡 PFN](https://translate.preferredai.jp/llm/contact/) 洽談獨立授權。這些條件只涉及模型。商用 VocaLume 原創部分仍須事先取得作者書面許可。
+
+VocaLume is a free, noncommercial project. The optional PFN model is downloaded separately. Personal and noncommercial use, including academic use, is free without prior registration. Review Articles 3–5 for business use, model distribution, attribution and publication of translations. PFN registration does not grant commercial rights to VocaLume.
+
+以上為使用說明，請以 PFN 官方條款為準。[English agreement](https://plamo.preferredai.jp/info/plamo-community-license-en) · [日本語利用許諾契約](https://plamo.preferredai.jp/info/plamo-community-license-ja) · [Model card and licensing guidance](https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF#license)
+
+## Browser runtime and design references
+
 The existing bundled Transformers.js / ONNX Runtime code is preserved in whisper-runtime.js. ONNX Runtime Web is Copyright Microsoft Corporation, licensed under MIT. Transformers.js is licensed under Apache-2.0. Embedded notices remain in the bundle.
 
 Korean browser speech recognition uses [sherpa_onnx_web 2.0.3](https://pub.dev/packages/sherpa_onnx_web/versions/2.0.3) (Apache-2.0). Its license is included in `extension/vendor/sherpa-onnx/`. The app verifies and downloads the [Korean Streaming Zipformer 174M weights](https://huggingface.co/kangkyu/icefall-asr-ko-streaming-zipformer-174m/tree/f0e73b1653c3ea75898c6d949dd71c690c9121da) (Apache-2.0) when needed.
