@@ -133,7 +133,7 @@ export class ContinuousRecognition {
     const found = findCaptionEnd(words, end / rate, source.speechEnd / rate, evidence.liveDialogue)
     const caption = found ? words.slice(0, found.count) : words
     const text = wordsText(caption).trim()
-    const guide: CaptionGuide = { pauseSamples: Math.round((letters(text) ? pauseAfter(text) : UNHEARD_PAUSE_SECONDS) * rate) }
+    const guide: CaptionGuide = { pauseSamples: Math.round((letters(text) ? pauseAfter(text, evidence.liveDialogue) : UNHEARD_PAUSE_SECONDS) * rate) }
     if (found) {
       guide.endSample = Math.min(end, Math.max(start + MIN_CAPTION_SECONDS * rate, Math.round(found.at * rate)))
       this.settled = { end: guide.endSample, words: caption, source }

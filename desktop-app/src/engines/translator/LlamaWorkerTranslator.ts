@@ -215,9 +215,9 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
           'ポート', 'ボート', 'ゼロスト', '探検', '探険', 'ヘイト',
           'スタミナ', 'リング', 'アンチ', 'リンコン', 'リコン', 'オブザーバー視点', 'オブザー視点',
           'ヘビカク', 'ヘビ拡', 'ヘビ拡マガ', 'エネルギー格魔が', 'エネルギー拡マガ', 'スナイパー拡マガ',
-          '医療キッター', 'ワンチャン', '射線', '車線', '2パ', '２パ',
+          'パイル', 'バッテトイレ', 'バッテと医療', '医療キッター', 'ワンチャン', '射線', '車線', '2パ', '２パ',
           'モブ', '漁ってる', '漁っている', '漁ってた', '漁っていた', '漁る', 'ファーム', 'ノーヒット',
-          'キル', 'ピーク', 'ピーキー', 'ヘムロック', 'プラウラー', 'パイロン', 'ウルト', 'ウル促', '蘇生', 'チュニック', 'チュニッシュ', 'ワンちゃん'].includes(entry.source) &&
+          'キル', 'グレ', '最終アンチ', '上キープ', 'キルポ', 'ピーク', 'ピーキー', 'ヘムロック', 'プラウラー', 'パイロン', 'ウルト', 'ウル促', '蘇生', 'チュニック', 'チュニッシュ', 'ワンちゃん'].includes(entry.source) &&
         !personalGlossary.some(user => user.source && text.includes(user.source) &&
           (user.source.includes(entry.source) || entry.source.includes(user.source))))
       lockedTerms.push(...precise)
@@ -242,6 +242,14 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
         if (this.id === 'plamo-3' && from === 'ja' && to === 'zh' && serialContext?.previousSegments?.length &&
             /(\p{Script=Han}{2,6})\1{3,}/u.test(output) && !/(.{1,8})\1{2,}/u.test(text)) {
           throw new Error('Repeated caption history')
+        }
+        // A history example can cause an early stop after the first
+        // clause. Retry only a tiny comma-terminated fragment of a long,
+        // multi-clause source; do not penalize a concise complete answer.
+        if (this.id === 'plamo-3' && from === 'ja' && to === 'zh' && serialContext?.previousSegments?.length &&
+            /[、。！？!?].{10,}/u.test(text) && !/[、,，]\s*$/u.test(text) && /[、,，]\s*$/u.test(output) &&
+            text.length >= 18 && output.trim().length * 3 < text.length) {
+          throw new Error('Incomplete caption after history')
         }
         return accept(output)
       } catch (invalid) {

@@ -31,7 +31,11 @@ export function echoed(reply: string, other: string): boolean {
 export function possibleTurn(text: string, nearby: string): boolean {
   if (!nearby.trim() || !text || radioAnnouncement(text) || echoed(text,nearby)) return false
   const key = replyKey(text)
-  if (concise.test(key)) return true
+  // Two complete acknowledgements can be a single utterance. Neither
+  // may already be present on the foreground or a previous subtitle.
+  const pair = /^(なるほどね?|わかった|はい|了解|うん|確かに|たしかに)(オッケー|ありがとう|わかった|了解|大丈夫|助かる)$/u.exec(key)
+  if (pair) return pair[1] !== pair[2] && !echoed(pair[1],nearby) && !echoed(pair[2],nearby)
+  if (concise.test(key) || /^(?:はー*い|オッケー|了解)(?:行きます|いきます|行けます|向かいます|行くよ|わかった|わかりました|任せて)$/u.test(key)) return true
   return key.length >= 5 && key.length <= 27 && /[ぁ-ん]/u.test(key) && ending.test(key) &&
     !/(.{1,4})\1{2,}|[0-9]|ご視聴|登録|字幕|配信|リーダー|秒後|リング|展開|発見|表示|発射|輸送|召喚|シールドを|お見せ|リチャージ|リロード|アナウンス|さん|ちゃん|くん/u.test(key)
 }
@@ -42,4 +46,27 @@ export function corroboratedTurn(text: string, check: string, nearby: string): b
   if (!possibleTurn(text,nearby) || !possibleTurn(check,nearby) || /[?？]/u.test(text) !== /[?？]/u.test(check)) return false
   const key = (s: string) => replyKey(s).replace(/^(頼む)で[ぃいー]?$/u,'$1')
   return key(text) === key(check)
+}
+
+// Padding and trimming the same mixture can repeat the same hallucination.
+// Treat formal boilerplate with particular caution. For a long sentence,
+// use an actual channel as independent evidence when the separator has one.
+export function supportedMixture(text: string, voices: readonly string[]): boolean {
+  const key = replyKey(text)
+  if (/ありがとうございま(?:す|した)|よろしくお願い(?:します|致します)|お疲れさまでした|お疲れ様でした|ご覧いただき/u.test(key)) return false
+  if (key.length < 8 || !voices.length) return true
+  return voices.some(voice => {
+    const line = replyKey(voice)
+    if (line === key) return true
+    if (/[0-9一二三四五六七八九十]|ない|なかった|ません|だめ|ダメ|違う|禁止/u.test(key + line)) return false
+    return line.includes(key.slice(0,4)) && line.includes(key.slice(-4))
+  })
+}
+
+// A short isolated acknowledgement can be included again in the next
+// overlapping window, now with additional words. Compare in the same
+// direction as publication and fold kana/Latin variants of OK.
+export function repeatsPublished(reply: string, previous: string): boolean {
+  const earlier = replyKey(previous), current = replyKey(reply)
+  return earlier.length >= 6 && current.startsWith(earlier)
 }

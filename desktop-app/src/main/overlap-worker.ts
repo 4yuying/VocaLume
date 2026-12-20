@@ -1,6 +1,6 @@
 // The main subtitle path never waits for separation. Keep ONNX allocations
 // and the synchronous native CPU work in a disposable utility process.
-import { cutSpeech, hasLocalOverlap, maskSpill, quietAnswer, speechCuts, type SeparatedAudio } from '../pipeline/DialogueAudio'
+import { cutSpeech, isolatedTurn, hasLocalOverlap, maskSpill, quietAnswer, speechCuts, type SeparatedAudio } from '../pipeline/DialogueAudio'
 import { join } from 'node:path'
 import type { InferenceSession, Tensor as OrtTensor } from 'onnxruntime-node'
 
@@ -115,7 +115,8 @@ port.on('message', async ({ data }: { data: { type: string; id: number; options:
     // A quiet interjection may be visible only on the original mix,
     // particularly if separation has assigned both voices to one output.
     const original = speechCuts(await activity(data.options, detector))
-    if (original.length >= 2) result.original = original
+    if (original.length >= 2 || (original.length === 1 && !result.tracks && !result.quiet &&
+        isolatedTurn(original[0], data.options.length))) result.original = original
     port.postMessage({ type:'result', id:data.id, result:result.tracks || result.quiet || result.original.length ? result : null })
   } catch {
     port.postMessage({ type: data.type === 'init' ? 'fatal' : 'error', id: data.id, message: 'Optional separation unavailable' })

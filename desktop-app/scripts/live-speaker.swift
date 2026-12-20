@@ -75,6 +75,7 @@ private final class LiveSpeakers {
         // blended embedding must not seed a new person or pull two centroids
         // together. Check the ends independently, without retaining audio.
         var stable = true
+        var independent = false
         if count >= 35200 {
             let width = min(count / 2, 24000) * 4
             let left = try autoreleasepool { try measure(data.prefix(width)) }
@@ -93,6 +94,10 @@ private final class LiveSpeakers {
                 // An unrecognised ending can be a remote teammate under
                 // the foreground. Don't learn from a disputed hand-off.
                 stable = agreement >= limit - 0.02 && first == last
+                if people.count == 1 {
+                    independent = agreement >= max(0.50, limit + 0.08) &&
+                        max(self.similarity(a, people[0]), self.similarity(b, people[0])) < limit - 0.17
+                }
             } else {
                 stable = false
             }
@@ -168,8 +173,24 @@ private final class LiveSpeakers {
             // An established foreground speaker with multiple consistent
             // examples is a useful negative reference for the first remote
             // speaker. Do not use this shortcut for further clusters.
-            let distinct = !brief && people.count == 1 && examples[0].count >= 2 &&
+            var distinct = !brief && people.count == 1 && examples[0].count >= 2 &&
                 count >= 16800 && voiced >= 44 && (scores.first?.1 ?? 1) < min(0.13, limit - 0.24)
+            // With sparse dialogue the first player may have only one
+            // clean example. Compare two disjoint halves of a new turn.
+            // Each must be unlike the owner and agree with the other half.
+            if !distinct && !brief && people.count == 1 && examples[0].count == 1 &&
+                count >= 28800 && voiced >= 70 &&
+                (scores.first?.1 ?? 1) < min(0.12, limit - 0.25) {
+                if count >= 35200 { distinct = independent } else {
+                    let width = (count / 2) * 4
+                    if let (a, left) = try autoreleasepool(invoking: { try measure(data.prefix(width)) }),
+                       let (b, right) = try autoreleasepool(invoking: { try measure(data.suffix(width)) }),
+                       min(left, right) >= 34 {
+                        distinct = self.similarity(a, b) >= max(0.50, limit + 0.08) &&
+                            max(self.similarity(a, people[0]), self.similarity(b, people[0])) < limit - 0.17
+                    }
+                }
+            }
             var seed = vector
             if !people.isEmpty && !distinct {
                 let candidates = pending.enumerated().map { (offset, entry) -> (Int, Float) in

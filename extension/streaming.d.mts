@@ -24,6 +24,7 @@ export interface SpeechWindow {
 export class SpeechWindows {
   constructor(options?: { shortCues?: boolean })
   push(frame: Float32Array, probability: number, interval?: number, previewAllowed?: boolean): SpeechWindow | null
+  packetPreview(): SpeechWindow | null
   finish(): SpeechWindow | null
   hint(text: string, utteranceId: number, id?: number, sampleCount?: number, guide?: { endSample?: number; pauseSamples: number }): SpeechWindow | undefined
 }

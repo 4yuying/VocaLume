@@ -137,3 +137,19 @@ test('a short phrase-boundary pause in sustained speech does not force a mid-wor
  assert.ok(finals[0].endSample/16000<5);
  assert.equal(finals[0].utteranceEnd,false,'a short cue boundary is not a claim that the whole utterance ended');
 });
+
+test('a deferred packet preview consumes fresh speech once and never synthesizes an endpoint',()=>{
+ const w=new SpeechWindows({shortCues:true}),frame=new Float32Array(512).fill(.6);
+ assert.equal(w.packetPreview(),null);
+ for(let i=0;i<68;i++)w.push(frame,.95,1,false);
+ const first=w.packetPreview();
+ assert.ok(first&&!first.final);
+ assert.equal(first.sampleCount,68*512);
+ assert.equal(w.packetPreview(),null);
+ for(let i=0;i<6;i++)w.push(frame,.01,1,false);
+ assert.equal(w.packetPreview(),null);
+ for(let i=0;i<8;i++)w.push(frame,.95,1,false);
+ assert.equal(w.packetPreview().sampleCount,82*512);
+ assert.equal(w.finish().final,true);
+ assert.equal(w.packetPreview(),null);
+});

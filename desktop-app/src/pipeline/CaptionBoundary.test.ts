@@ -161,3 +161,33 @@ it('only prepares a long live turn at a measured pause and a stable predicate', 
   expect(prepareLongTurn(source+'でも',.16)).toBe(false)
   expect(prepareLongTurn('お願いします',.16)).toBe(false)
 })
+
+it('closes a long spoken causal clause on recorded silence only in dialogue', () => {
+  const words=speak('ここからはみんなで一緒に進んでいきますから')
+  const end=words[0].end
+  expect(findCaptionEnd(words,end+.4,end,true)?.count).toBe(1)
+  expect(findCaptionEnd(words,end+.4,end+.22,true)).toBeNull()
+  expect(findCaptionEnd(words,end+.4,end,false)).toBeNull()
+  const quote=speak('「ここからはみんなで一緒に進んでいきますから')
+  expect(findCaptionEnd(quote,end+.4,end,true)).toBeNull()
+})
+
+it('waits for the shared negative predicate of a live enumeration, with a bounded pause', () => {
+  const list = speak('やっぱり', 'お話する', 'ことも、')
+  const end = list.at(-1)!.end
+  expect(findCaptionEnd(list, end + 1.25, end, true)).toBeNull()
+  expect(findCaptionEnd(list, end + 1.45, end, true)?.count).toBe(list.length)
+  expect(pauseAfter('話すことも。', true)).toBe(1.4)
+  expect(pauseAfter('話すことも。')).toBeLessThan(1.4)
+  const full = speak('お話する', 'ことも、', .65, '交流する', 'ことが', 'なかったから')
+  const stop = full.at(-1)!.end
+  expect(findCaptionEnd(full, stop + .4, stop, true)?.count).toBe(full.length)
+  expect(pauseAfter('それしかないです。', true)).toBe(.32)
+})
+
+it('prepares complete conversational turns without cutting off a continuation', () => {
+  const turn = 'さっきのところは俺が指示できてなかったよ。'
+  expect(prepareLongTurn(turn, .14)).toBe(true)
+  expect(prepareLongTurn(turn + 'でも', .14)).toBe(false)
+  expect(prepareLongTurn(turn, .10)).toBe(false)
+})

@@ -54,3 +54,10 @@ it('does not assign the strongest voice to both sides of a hand-off', () => {
   expect(voiceRegion([...burst(1,40),...burst(52,17)],0,64000)).toBeUndefined()
   expect(voiceRegion([...burst(1,40),...burst(52,4)],0,64000)).toBeDefined()
 })
+
+it('extends an edge-clipped 896 ms region only inside its own cue',()=>{
+  const frames=Array.from({length:22},(_,i)=>({end:(i+1)*512,p:.9}))
+  expect(voiceRegion(frames,0,18000)).toEqual([0,14400])
+  expect(voiceRegion(frames,0,14000)).toEqual([0,14000])
+  expect(voiceRegion(frames.map(f=>({...f,end:f.end+6736})),0,18000)).toEqual([3600,18000])
+})

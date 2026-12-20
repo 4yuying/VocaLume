@@ -296,7 +296,7 @@ it('rejects a clipped formal radio response on all optional paths', () => {
 })
 
 import { cutSpeech, maskSpill, speechCuts } from './DialogueAudio'
-import { corroboratedTurn, echoed, possibleTurn } from './DialogueReply'
+import { corroboratedTurn, echoed, possibleTurn, repeatsPublished, supportedMixture } from './DialogueReply'
 
 it('keeps two runs separate after 192 ms of quiet and preserves phonemes', () => {
   const scores = Array.from({length:125}, (_,i) => i>=20 && i<35 || i>=41 && i<60 ? .92 : .1)
@@ -409,4 +409,39 @@ it('checks a short teammate reaction twice and suppresses a repeated reaction', 
   expect(corroboratedTurn('すごい！','すごい',main)).toBe(true)
   expect(corroboratedTurn('すごい','惜しい',main)).toBe(false)
   expect(corroboratedTurn('すごい','すごい','これすごいな')).toBe(false)
+})
+
+it('requires both halves of a paired response to be new and independently confirmed',()=>{
+  const a='なるほど。オッケー'
+  expect(corroboratedTurn(a,'なるほど、OK！',main)).toBe(true)
+  expect(corroboratedTurn(a,'なるほど、了解！',main)).toBe(false)
+  expect(possibleTurn(a,main+'オッケー')).toBe(false)
+  expect(possibleTurn(a,main+'なるほど')).toBe(false)
+})
+
+it('does not confirm formal filler just by trimming the same mixture', () => {
+  expect(supportedMixture('今ありがとうございます。', ['今俺らと同じ','でも初戦'])).toBe(false)
+  expect(supportedMixture('よろしくお願いします', [])).toBe(false)
+  expect(supportedMixture('ありがとう！', [])).toBe(true)
+  expect(supportedMixture('そっちに向かいます', ['ここで待って','向かいます'])).toBe(false)
+  expect(supportedMixture('そっちに向かいます', ['というかそっちに向かいます','ここで待って'])).toBe(true)
+  expect(supportedMixture('そこには敵がいないよ', ['そこには敵が二人いないよ'])).toBe(false)
+})
+
+it('rejects a republished acknowledgement from an overlapping window only', () => {
+  expect(repeatsPublished('なるほどOKOK行きますよ','なるほど！オッケー！')).toBe(true)
+  expect(repeatsPublished('わかった右行くよ','わかった')).toBe(false)
+  expect(repeatsPublished('なるほど、先に行って','なるほど、了解')).toBe(false)
+})
+
+it('requires agreement on the answer even when the two tracks share a long question', () => {
+  const call = 'ちょっとここ飛んできてゴールはokかい'
+  const mixed = call + 'はーい行きます'
+  expect(additionalSpeech(call, mixed, call, '')).toBe(mixed)
+  expect(confirmedReply(mixed, 'はい、いきます。')).toBe('はーい行きます')
+  expect(confirmedReply(mixed, call + 'はい行きます')).toBe('はーい行きます')
+  for (const check of [call + 'はい行けます', 'はい行きません', 'はい行きます？', call, '「はい行きます」']) {
+    expect(confirmedReply(mixed, check)).toBeUndefined()
+  }
+  expect(additionalSpeech(call, mixed, call, 'はい行きます')).toBeUndefined()
 })

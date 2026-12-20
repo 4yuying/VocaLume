@@ -182,3 +182,45 @@ it('excludes isolated ammo pings and keeps ordinary loot questions and comments'
   expect(gameCaptionTerms('右前から仲間がピークしてた?',[])).toContainEqual({source:'ピーク',target:'探頭'})
   expect(gameCaptionTerms('需要がピークしてた？',[{source:'回復'}])).not.toContainEqual({source:'ピーク',target:'探頭'})
 })
+
+it('isolates ammunition announcements while preserving player questions and commands',()=>{
+  for(const line of ['アモを発見。','ヘビヤンモン発見','ヘビーアモを発見しました！']) expect(gameAnnouncement(line)).toBe(true)
+  for(const line of ['アモを発見？','ヘビーアモを発見したよ','アモを発見って言った？','アモを発見したら教えて']) {
+    expect(gameAnnouncement(line)).toBe(false)
+    expect(playerDialogue(line)).toBe(line)
+  }
+  expect(playerDialogue('了解、ライトアモを発見。次は右に行くよ')).toBe('了解。次は右に行くよ')
+})
+
+it('uses recent combat context for squad abbreviations and excludes unrelated senses',()=>{
+  const fight=[{source:'敵にグレを投げて'}]
+  for(const [line,source,target] of [['周りの車線あるから','車線','槍線'],['グレで降ろせばいい','グレ','手榴彈'],
+    ['上キープだけでいいよ','上キープ','守住高處'],['最終アンチ右下に','最終アンチ','最後安全區'],['キルポどんぐらい','キルポ','擊殺分']]){
+    expect(gameCaptionTerms(line,fight)).toContainEqual({source,target})
+  }
+  for(const s of ['高速道路の周りの車線','グレードを上げて','歌って上キープで','スキルポイント','最終アンチコメント']){
+    expect(gameCaptionTerms(s,fight).filter(t=>['車線','グレ','上キープ','キルポ','最終アンチ'].includes(t.source))).toEqual([])
+  }
+})
+
+it('keeps quoted and interrogative item calls while suppressing isolated character lines', () => {
+  for (const line of ['ヘビーアモンを発見', 'ハッハッハ、追跡されているとも知らずに']) {
+    expect(gameAnnouncement(line)).toBe(true)
+    for (const phrase of [line + '？', '「' + line + '」って言った', line + 'じゃないよ']) {
+      expect(gameAnnouncement(phrase)).toBe(false)
+      expect(playerDialogue(phrase)).toBe(phrase)
+    }
+  }
+  expect(gameAnnouncement('アモンを発見')).toBe(false)
+  expect(playerDialogue('ヘビーアモンを発見。これ取って')).toBe('これ取って')
+})
+
+it('only interprets similar sounding supplies and placements in combat context', () => {
+  const battle = [{source:'アーマー割れたよ'}]
+  for (const [line, target] of [['パイルも中置いちゃいますか', '攔截塔'], ['バッテトイレを1個ずつ開けれるよこれ', '護盾電池和醫療箱']]) {
+    expect(gameCaptionTerms(line, battle).map(t => t.target)).toContain(target)
+    expect(gameCaptionTerms(line, []).map(t => t.target)).not.toContain(target)
+  }
+  expect(gameCaptionTerms('工事でパイルも中置いちゃいますか', battle).map(t => t.target)).not.toContain('攔截塔')
+  expect(gameCaptionTerms('トイレに行く', battle).map(t => t.target)).not.toContain('護盾電池和醫療箱')
+})

@@ -115,6 +115,14 @@ export class SpeechWindows {
   this.id++;this.samples=this.clock-end;this.voiced=rest.voiced;this.confident=rest.confident;this.speechStart=rest.first;this.lastSpeechSample=rest.last;
   return job;
  }
+ // One fresh snapshot after a burst of packets. Never append artificial
+ // silence or close a caption based on elapsed network time.
+ packetPreview(){
+  if(!this.active||this.samples<28000||this.voiced<16384||this.clock-this.lastEmission<3072||
+    this.voiced-(this.lastPreviewVoiced??0)<1536)return null;
+  this.lastEmission=this.clock;this.lastPreviewVoiced=this.voiced;
+  return this.job(false,false);
+ }
  finish(){
   if(!this.active)return null;
   this.active=false;

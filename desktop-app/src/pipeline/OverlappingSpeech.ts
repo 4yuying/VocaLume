@@ -1,5 +1,5 @@
-import { cutSpeech, type SeparatedAudio } from './DialogueAudio'
-import { corroboratedTurn, possibleTurn, replyKey } from './DialogueReply'
+import { cutSpeech, isolatedTurn, type SeparatedAudio } from './DialogueAudio'
+import { corroboratedTurn, possibleTurn, replyKey, repeatsPublished, supportedMixture } from './DialogueReply'
 import { gameCaptionTerms, gameAnnouncement, radioAnnouncement } from '../engines/japanese-game-context'
 import { WhisperWorkerClient } from '../engines/stt/whisper-worker-client'
 import type { SpeechEvidence, STTEngine, TranslatorEngine, GlossaryEntry } from '../engines/types'
@@ -155,6 +155,11 @@ export function confirmedReply(source: string, check: string, adjacent: readonly
   // Separation artefacts can decode into the same stock courtesy
   // phrase twice. Require a different window for that narrow class.
   if (needsAdjacent(source) && !adjacent.some(line => sameReply(line, source))) return
+  if (mixedAnswer.test(source)) {
+    const answer = distinctAnswer(source, check)
+    // A long matching question cannot override disagreement on the verb.
+    return answer !== source ? answer : undefined
+  }
   const agree = sameReply(source, check)
   const question = (s: string) => replyClause(s).trim().match(
     /^([ぁ-んァ-ヶー一-龥]{2,7})(?:さん|ちゃん|くん)[、,\s]*((?:どこ|いつ|何|どう|誰|どっち|なぜ).{3,32}(?:ます|ました|です|ません|だ|た)か?[？?。]?)$/u)
@@ -171,19 +176,22 @@ export function confirmedReply(source: string, check: string, adjacent: readonly
   if (form(first[2]) === form(second[2])) return first[2]
 }
 
+// A question on the foreground mic can mask a complete reply. The
+// focused decode can contain just that answer. Never infer a missing verb.
+const mixedAnswer = /^.{5,}(?:ですか|ますか|かい|[?？])[?？、。\s]*((?:はー+い|はい|了解|オッケー)[、。\s]*(?:行きます|いきます|行くよ|行けます|向かいます|わかりました|分かりました|任せて)[。！!]*)$/u
+const unsafeSplit = /[「」『』"“”]|ない|なかった|ません|禁止|ダメ|だめ|って言|[0-9０-９一二三四五六七八九十百千万]/u
+const answerKey = (s: string) => replyKey(s).replace(/はー+い/gu, 'はい').replace(/いきます/gu, '行きます')
+
+export function distinctAnswer(source: string, check: string): string {
+  const answer = source.match(mixedAnswer)?.[1]
+  if (!answer || unsafeSplit.test(source + check) || /[?？]$/u.test(check.trim())) return source
+  const second = check.match(mixedAnswer)?.[1] ?? check
+  return answerKey(answer) === answerKey(second) ? answer : source
+}
+
 // The same isolated name can be misheard twice by the same model.
 // For a stand-alone vocative, require a separate window or a glossary
 // match. Show only the confirmed question if the name is unverified.
-// A separated track may contain the end of a question and an answer
-// from another mic. Keep just the answer when both decodes contain that
-// exact turn. Never infer an answer from a question or drop a negation.
-export function distinctAnswer(source: string, check: string): string {
-  const answer = (s: string) => s.match(/^.{5,}(?:ですか|ますか|かい|[?？])[?？、。\s]*((?:はー+い|はい|了解|オッケー)[、。\s]*(?:行きます|行くよ|行けます|向かいます|わかりました|分かりました|任せて)[。！!]*)$/u)?.[1]
-  if (/[「」『』"“”]|ない|なかった|ません|禁止|ダメ|だめ|って言|[0-9０-９一二三四五六七八九十百千万]/u.test(source + check)) return source
-  const first = answer(source), second = answer(check)
-  return first && second && clean(first) === clean(second) ? first : source
-}
-
 export function safeAddress(reply: string, adjacent: readonly string[], glossary: readonly GlossaryEntry[]): string {
   const m = reply.match(/^([ぁ-んァ-ヶー一-龥]{2,7})(?:さん|ちゃん|くん)[、,\s]*((?:どこ|いつ|何|どう|誰|どっち|なぜ).{3,32}(?:ます|ました|です|ません|だ|た)か?[？?。]?)$/u)
   if (!m || /[一二三四五六七八九十百千万]|ない|だめ|禁止/u.test(m[1])) return reply
@@ -217,6 +225,10 @@ export function additionalSpeech(a: string, b: string, main: string, previous: s
     for (let i = 0; i + n <= line.length; i++) if (primary.includes(line.slice(i, i + n))) return true
     return false
   }
+  const suffix = other.source.match(mixedAnswer)?.[1]
+  if (suffix && !unsafeSplit.test(other.source) && known.match >= .78 && run(known.value, 6) &&
+      run(other.value, 5) && ![main, previous, known.source].some(s => answerKey(s).includes(answerKey(suffix))) &&
+      coverage(clean(suffix), primary) < .5) return other.source
   // A short answer does not necessarily end with a full predicate. Require
   // a continuous foreground match and no echoes. Recheck as captions arrive.
   const answer = responseKey(other.value)
@@ -507,18 +519,22 @@ export class OverlappingSpeech {
       // A failed whole-track reading can contain two separate utterances.
       // Never reuse it as confirmation. Only check an independent island
       // with two new reads, and keep the foreground as the acoustic anchor.
-      if (disputed >= 0 && (disputed !== i || cuts.length < 2)) continue
+      if (disputed >= 0 && disputed !== i) continue
       const reference = voices[1-i]
       const overlap = coverage(replyKey(reference), replyKey(nearby()))
       if (!tracks[i] || !reference || (!overlap && !(reference.length <= 5 && voices[i].length <= 7))) continue
       for (const cut of cuts) {
         if (cut.stop - cut.start > 40000 || cut.voiced < 9) continue
-        const prior = cuts.length === 1 ? voices[i] : undefined
-        if (prior && !possibleTurn(prior, nearby() + ' ' + reference)) continue
+        const single = cuts.length === 1
+        const prior = single && disputed < 0 && possibleTurn(voices[i], nearby() + ' ' + reference)
+          ? voices[i] : undefined
+        if (single && !prior && (limited || overlap < .55 || replyKey(reference).length < 5 ||
+            !isolatedTurn(cut, windowSize) || radioAnnouncement(voices[i]))) continue
         options.push({ audio:cutSpeech(tracks[i],cut), stop:cut.stop, track:i, prior })
       }
     }
     for (const cut of disputed < 0 ? window.original : []) {
+      if (window.original.length === 1 && (limited || !isolatedTurn(cut, windowSize))) continue
       const position = end - windowSize + cut.stop
       // Do not infer a missing phrase from a cut at the window edge.
       if (cut.start < 1024 || cut.stop > windowSize - 1024 || cut.stop - cut.start > 34816 ||
@@ -538,11 +554,19 @@ export class OverlappingSpeech {
       if (original) this.lastCheckedCut = Math.max(this.lastCheckedCut, end - windowSize + part.stop)
       if (!words?.length) continue
       const read = words.map(w => w.text).join('').trim()
-      const heard = part.prior || read
+      // A whole track can include additional speech. If the focused
+      // reading disagrees, do not use the whole track as confirmation.
+      const retry = !!part.prior && !limited && !corroboratedTurn(part.prior, read, background()) &&
+        possibleTurn(read, background()) && part.audio.length <= 35400
+      const heard = retry ? read : part.prior || read
       if (!possibleTurn(heard, background())) continue
+      if (original && !supportedMixture(heard, voices)) {
+        if (timing) log.info('Unsupported mixture', end)
+        continue
+      }
       if (timing) log.info('Cut candidate', end, part.track === -2 ? 'quiet' : original ? 'original' : 'split')
       let check = read
-      if (!part.prior) {
+      if (!part.prior || retry) {
         const begin = words[0].start, finish = words.at(-1)!.end
         if (!Number.isFinite(begin + finish) || finish - begin < .24) continue
         const clip = part.audio.subarray(Math.max(0,Math.round((begin-.16)*16000)), Math.round((finish+.18)*16000))
@@ -551,18 +575,22 @@ export class OverlappingSpeech {
         check = (await work.stt.processAudio(padded,16000,undefined,signal))?.text ?? ''
       }
       if (!ready()) return
-      const missing = () => corroboratedTurn(heard,check,background())
+      const reply = distinctAnswer(heard, check)
+      if (mixedAnswer.test(heard) && reply === heard) continue
+      const missing = () => (reply === heard ? corroboratedTurn(heard, check, background()) :
+        possibleTurn(reply, background()) && !answerKey(background()).includes(answerKey(reply))) &&
+        !this.last.some(x => x.end >= end - windowSize && repeatsPublished(reply,x.source))
       if (!missing()) continue
       if (timing) log.info('Cut confirmed', end, original ? 'original' : 'split')
-      const hints = gameCaptionTerms(heard,[]).filter(h => !work.glossary.some(t =>
+      const hints = gameCaptionTerms(reply,[]).filter(h => !work.glossary.some(t =>
         t.source && (h.source.includes(t.source) || t.source.includes(h.source))))
-      const translation = await work.translator.translate(heard,'ja','zh',{
+      const translation = await work.translator.translate(reply,'ja','zh',{
         previousSegments:[], glossary:[...work.glossary,...hints], signal
       }).catch(() => '')
-      if (!active() || !translation.trim() || !missing() || translation.trim() === heard.trim() ||
+      if (!active() || !translation.trim() || !missing() || translation.trim() === reply.trim() ||
           !/[一-鿿]/u.test(translation) || /[ぁ-ん]/u.test(translation)) return
-      this.last = [...this.last.slice(-3), {source:heard,end}]
-      work.publish(heard,translation)
+      this.last = [...this.last.slice(-3), {source:reply,end}]
+      work.publish(reply,translation)
       if (timing) log.info('Published', end, original ? 'original' : 'split', 'cutEnd', end - windowSize + part.stop)
       return
     }
@@ -635,7 +663,7 @@ export class OverlappingSpeech {
       if (!reply) {
         // A rejected whole-window hypothesis must not starve a different
         // short call on that track. One retry, no backlog on constrained Macs.
-        if (!verified && main && result.cuts[index]?.length > 1 &&
+        if (!verified && main && result.cuts[index]?.length &&
             dialogueBudget(performanceState()) === 'full' && !work.foregroundBusy?.()) {
           await this.recoverCut(result, samples, voices, end, work, nearby, checkSignal, canPublish, index)
         }
@@ -643,7 +671,9 @@ export class OverlappingSpeech {
       }
       if (radioAnnouncement(reply)) return
       if (clean(reply).length === 3 && (finish - begin < .45 || clean(confirmation.text) !== clean(reply))) return
-      const stillMissing = () => canPublish() && !replyKey(nearby()).includes(replyKey(reply)) && coverage(clean(reply), clean(previous())) < .55 &&
+      const stillMissing = () => canPublish() &&
+        !this.last.some(x => x.end >= end - windowSize && repeatsPublished(reply,x.source)) &&
+        !replyKey(nearby()).includes(replyKey(reply)) && coverage(clean(reply), clean(previous())) < .55 &&
         (reply === extra || coverage(clean(reply), clean(matchingMain())) < .55) &&
         (fallback ? remoteTurn(voices[index], voices[1-index], matchingMain(), previous()) === fallback
           : additionalSpeech(voices[0], voices[1], matchingMain(), previous()) === extra)

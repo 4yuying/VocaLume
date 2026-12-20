@@ -84,13 +84,18 @@ export function gameRecognitionHints(text: string, recent: string): GlossaryEntr
     : []
 }
 
+// Short ammunition pings also occur with a clipped onset or a fused
+// consonant. Only suppress the formula in isolation or at a clear restart.
+const ammoPing = /(?:(?:ライト|ヘビー?|エネルギー|スナイパー|ショットガン)?アモを?|ヘビー?アモンを?|ヘビ[ヤャ]ンモン?を?)発見(?:した|しました)?/u
+
 /** Announcer-only utterances in a Japanese game mix. Preserve questions,
  * quotations, instructions and cues that also contain player speech. */
 export function gameAnnouncement(text: string): boolean {
   const line = text.normalize('NFKC').replace(/[\s、,。!…]/gu, '')
   // Ammo pings can lose their prefix or the word boundary in a noisy
   // game mix. Accept only a complete stock ping, never a player request.
-  if (/^(?:(?:ヘビー?|ライト|エネルギー|スナイパー)?アモ|ヘビヤンモン|ショットガンアモ)を?発見(?:した|しました)?$/u.test(line)) return true
+  if (line.match(ammoPing)?.[0] === line) return true
+  if (/^(?:ハッ){2,}ハッ?追跡されているとも知らずに$/u.test(line)) return true
   // The first syllables of a voiced item ping can be clipped by
   // stream startup. Match the entire stock call, never a quotation.
   if (/^(?:(?:ケア)?パッケージ|ヤッケージ|ケアパケ)があるわ$/u.test(line) ||
@@ -117,7 +122,7 @@ export function gameAnnouncement(text: string): boolean {
 // Keep player speech verbatim. Require an independent restart on each
 // occupied side, and leave quotations and ambiguous continuations alone.
 export function playerDialogue(text: string): string {
-  const match = /強化された武器を手に入れた[、。！!,\s]*すぐに使えるよ|こっちに何があるか見てみよう/u.exec(text)
+  const match = /強化された武器を手に入れた[、。！!,\s]*すぐに使えるよ|こっちに何があるか見てみよう/u.exec(text) ?? ammoPing.exec(text)
   if (!match || /[「」『』"“”]|って言|と言|セリフ|台詞|アナウンス|[じぢ]ゃな|ではな/u.test(text)) return text
   const left = text.slice(0, match.index).replace(/[、,。\s]+$/u, '')
   const right = text.slice(match.index + match[0].length).replace(/^[、,。！!\s]+/u, '')
@@ -186,6 +191,16 @@ export function gameCaptionTerms(text: string, history: readonly { source: strin
   if (!/工事|路上|道路|駐車場|駐車料金|車庫|運転|工場|病院|採血|ワクチン|ウルトラ/u.test(context)) {
     if (/ピーク(?:し|する|して|した|すん)/u.test(text) && (team.test(context) || combat || /右前|左前|射線|敵が|味方が/u.test(text)) &&
         !/混雑|渋滞|山頂|登山|人口|需要|時間帯|ピーク時/u.test(context)) add('ピーク','探頭')
+    // A second acoustic pass can still return パイル. Only lock a
+    // tactical placement with nearby evidence of a squad or an ability.
+    if (team.test(context) && /(?<![ァ-ヶー])パイル(?:を|も|は)?中に?置いちゃ/u.test(text) &&
+        !/杭|生地|タオル|布|建設|工事|ファイル/u.test(context)) add('パイル', '攔截塔')
+    // The model sometimes joins バッテと医療 into a homophone. Require
+    // a matched pair of counted items and a transfer in combat context.
+    const supplies = text.match(/バッテ(?:トイレ|と医療)(?=を?[0-9０-９一二三四五]+個ずつ(?:あげ|上げ|開け|渡|取|持))/u)
+    if (supplies && team.test(context) && !/便所|お手洗い|トイレに|トイレ行/u.test(context)) {
+      add(supplies[0], '護盾電池和醫療箱')
+    }
     if (/パイロン/u.test(text) && /壊さ|割れ|中置|置いちゃ|炊い|破壊|防い|シールド|ワットソン/u.test(context)) add('パイロン','攔截塔')
     if (/ウルト(?!ラ)/u.test(text) && /溜ま|たま|使|吐|もら|出して|お願い|撃|上が|押|貯ま|切っ|置い/u.test(text)) add('ウルト','大招')
     if (/ウル促/u.test(text) && /個|本|巻|持って|拾|使|ある/u.test(text)) add('ウル促','絕招促進劑')
@@ -247,6 +262,15 @@ export function gameCaptionTerms(text: string, history: readonly { source: strin
   const loot = /ヘビ(?:カク|拡)|スナイパー|シールドセル|アーマー|マガジン|デスボックス|エネルギー(?:格魔が|拡マガ)/u
   const match = zone.test(context) || battle || loot.test(context)
   if (!unrelated.test(text)) {
+    // Match complete tactical abbreviations. A colour, song key or traffic
+    // discussion should never inherit a weapon or positioning sense.
+    const tactical = match || /最終アンチ|キルポ(?:イント)?(?:が|を|は|どん)|グレ(?:を)?(?:投げ|なげ|切っ)|敵部隊|上キープ/u.test(context)
+    if (/最終アンチ(?![ァ-ヶー])/u.test(text) && !/アンチ(?:コメント|ファン|が嫌)/u.test(context)) add('最終アンチ', '最後安全區')
+    if (tactical && /(?<![ァ-ヶー])キルポ(?![ァ-ヶー])/u.test(text) && !/スキルポ|キルポイント/u.test(text)) add('キルポ','擊殺分')
+    if (tactical && /グレ(?:を)?(?:投げ|なげ|切っ|で降ろ|で下ろ|欲し)/u.test(text) &&
+        !/グレー|グレイ|グレネード|グレード|アップグレ|グレン|グレた|ヤンキー/u.test(text)) add('グレ','手榴彈')
+    if (tactical && /上キープ(?:だけ|で|し|を|して)/u.test(text) && !/音楽|ピアノ|音程|キー変更|歌う|歌っ/u.test(context)) add('上キープ','守住高處')
+    if (tactical && !match && /周りの車線|敵の車線/u.test(text) && !/道路|高速|運転|渋滞|交差点|通行|走行|車線変更|追い越/u.test(context)) add('車線','槍線')
     const heavy = text.match(/(?<![ァ-ヶー])ヘビ(?:カク|拡マガ|拡)(?![ァ-ヶー張])/u)?.[0]
     if (heavy && /青|紫|白|金|つけ|付け|余っ|持って|マガジン|武器/u.test(context) &&
         !/動物|飼育|爬虫類|ペット|ヘビの/u.test(text)) add(heavy, '重型擴充彈匣')
@@ -258,7 +282,7 @@ export function gameCaptionTerms(text: string, history: readonly { source: strin
     if (chance && !/犬|ペット|動物|散歩|吠え/u.test(text)) add('ワンチャン', '說不定')
     if ((match || /ワンチャンワンチャン/u.test(text)) && !/道路|高速|運転|渋滞|交差点|通行|走行|車線変更|追い越/u.test(context)) {
       if (text.includes('射線')) add('射線', '槍線')
-      if (text.includes('車線') && (chance || /敵の|切って|通って|通る/u.test(text))) add('車線', '槍線')
+      if (text.includes('車線') && (chance || /敵の|周りの|切って|通って|通る/u.test(text))) add('車線', '槍線')
     }
     if (/次のアンチ(?:に入[るっろ]|に移動|へ行|まで走)/u.test(text) && !zone.test(context)) add('アンチ', '安全區')
     if (match && /(?:^|[^0-9０-９])(?:2|２)パ(?:だ|が|い|来|見|お|と|[、。！？!?]|$)/u.test(text)) {
