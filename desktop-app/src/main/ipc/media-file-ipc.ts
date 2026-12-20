@@ -14,7 +14,7 @@ import { liveWork } from '../live-work'
 import { setMediaPlaybackSource } from '../media-playback'
 import { performanceState } from '../performance-state'
 import {
-  chooseMediaCut, compactDigitalSilence, findOpeningSegmentEnd, hasAudibleMediaFrame, mediaOverlapPrefix,
+  chooseMediaCut, compactDigitalSilence, findOpeningSegmentEnd, findSubtitlePause, hasAudibleMediaFrame, mediaOverlapPrefix,
   OPENING_SEGMENT_SECONDS, stitchMediaText
 } from '../media-segmentation'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -303,13 +303,16 @@ async function processMediaWithFfmpeg(
       let openingEnd: number | null = null
       if (!checkedOpening && availableSamples >= OPENING_SEGMENT_SAMPLES) {
         checkedOpening = true
-        // A file already fully decoded under the normal limit needs no new split.
+        // Keep the usual opening heuristic for long files. A sustained pause
+        // with speech on both sides can also separate cues in a shorter tail.
         if (!final || availableSamples > MAX_SEGMENT_SAMPLES) {
           openingEnd = findOpeningSegmentEnd(candidate, SAMPLE_RATE)
         }
       }
-      if (!openingEnd && !final && availableSamples < MAX_SEGMENT_SAMPLES) return
-      const cut = openingEnd !== null ? { end: openingEnd, hard: false }
+      const pause = findSubtitlePause(candidate, SAMPLE_RATE)
+      const softEnd = pause !== null && (openingEnd === null || pause < openingEnd) ? pause : openingEnd
+      if (softEnd === null && !final && availableSamples < MAX_SEGMENT_SAMPLES) return
+      const cut = softEnd !== null ? { end: softEnd, hard: false }
         : final && availableSamples <= MAX_SEGMENT_SAMPLES ? { end: candidateSamples, hard: false }
           : chooseMediaCut(candidate, SAMPLE_RATE)
       const segmentSamples = cut.end

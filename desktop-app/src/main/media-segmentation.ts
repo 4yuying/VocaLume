@@ -106,6 +106,41 @@ function meanAmplitude(samples: Float32Array, start: number, end: number): numbe
   return energy / (end - start)
 }
 
+/**
+ * A recognition chunk can hold several independent subtitle cues. Cut at
+ * the middle of a sustained pause only after hearing speech on both sides.
+ * Ignore short breaths, isolated clicks and the leading or trailing padding.
+ */
+export function findSubtitlePause(samples: Float32Array, sampleRate: number): number | null {
+  if (samples.length < sampleRate * 4) return null
+  const frame = Math.max(1, Math.floor(sampleRate * .02))
+  let audible = 0
+  let quiet = 0
+  let boundary = 0
+  let resumed = 0
+  let confirmBy = 0
+  for (let i = 0; i + frame <= samples.length; i += frame) {
+    const level = meanAmplitude(samples, i, i + frame)
+    // Require a much quieter gap than the forced cut near 24 seconds.
+    if (level < QUIET_AMPLITUDE / 10) {
+      quiet++
+      continue
+    }
+    // At least 700 ms of silence after 300 ms of audible material.
+    if (quiet >= 35 && audible >= 15) {
+      boundary = i - Math.ceil(quiet / 2) * frame
+      confirmBy = i + sampleRate
+      resumed = 0
+    }
+    quiet = 0
+    if (level < QUIET_AMPLITUDE) continue
+    audible++
+    // Require 240 ms of resumed speech within a second of the gap.
+    if (boundary >= sampleRate * 2 && i < confirmBy && ++resumed >= 12) return boundary
+  }
+  return null
+}
+
 /** Prefer a pause with room for speech on both sides of the cut. */
 export function chooseMediaCut(samples: Float32Array, sampleRate: number): { end: number; hard: boolean } {
   const max = Math.min(samples.length, sampleRate * 24)

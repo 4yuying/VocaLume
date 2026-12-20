@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chooseMediaCut, compactDigitalSilence, findOpeningSegmentEnd, findQuietSegmentEnd,
+import { chooseMediaCut, compactDigitalSilence, findOpeningSegmentEnd, findQuietSegmentEnd, findSubtitlePause,
   mediaOverlapPrefix, stitchMediaText } from './media-segmentation'
 
 describe('streamed media segmentation', () => {
@@ -80,5 +80,36 @@ describe('streamed media segmentation', () => {
     expect(stitchMediaText('今日は15日', '今日は16日です。')).toBeNull()
     expect(stitchMediaText('そうです', 'そうです、本当です。')).toBeNull()
     expect(stitchMediaText('前月より10', '前月より100増えた')).toBeNull()
+  })
+})
+
+describe('subtitle pauses in media files', () => {
+  it('finds consecutive breaks even when less than the 24-second recognition limit remains', () => {
+    const samples = new Float32Array(1500).fill(.1)
+    samples.fill(0, 300, 450)
+    samples.fill(0, 980, 1080)
+    const first = findSubtitlePause(samples, 100)
+    expect(first).toBe(374)
+    expect(findSubtitlePause(samples.subarray(first!), 100)).toBe(1030 - first!)
+  })
+
+  it('does not split continuous speech, quiet speech, breaths or short clips', () => {
+    const samples = new Float32Array(2400).fill(.1)
+    expect(findSubtitlePause(samples, 100)).toBeNull()
+    samples.fill(.001, 260, 450)
+    samples.fill(0, 600, 668)
+    expect(findSubtitlePause(samples, 100)).toBeNull()
+    samples.fill(0, 170, 270)
+    expect(findSubtitlePause(samples.subarray(0, 370), 100)).toBeNull()
+  })
+
+  it('ignores leading and trailing padding and isolated clicks on either side', () => {
+    const samples = new Float32Array(1500)
+    samples.fill(.1, 500, 800)
+    samples.fill(.6, 200, 202)
+    samples.fill(.6, 1000, 1002)
+    samples.fill(.6, 1310, 1312)
+    expect(findSubtitlePause(samples, 100)).toBeNull()
+    expect(findSubtitlePause(new Float32Array(1200), 100)).toBeNull()
   })
 })

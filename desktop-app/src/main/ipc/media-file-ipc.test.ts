@@ -35,12 +35,13 @@ function filePipeline(process: (audio: Float32Array, rate: number, options: File
   return Object.assign(new EventEmitter(), { running: true, sessionStartTime: 0, process })
 }
 
-function processFile(seconds: number, replies: { stt: STTResult; translated?: string }[], review = false) {
+function processFile(seconds: number, replies: { stt: STTResult; translated?: string }[], review = false, gaps: number[][] = []) {
   const decoder = Object.assign(new EventEmitter(), { stdout: new PassThrough(), stderr: new PassThrough(),
     killed: false, kill: vi.fn() })
   spawn.mockImplementationOnce(() => {
     queueMicrotask(() => {
       const pcm = new Float32Array(seconds * rate).fill(.1)
+      for (const [start, end] of gaps) pcm.fill(0, start * rate, end * rate)
       decoder.stdout.write(Buffer.from(pcm.buffer))
       decoder.emit('close', 0)
     })
@@ -88,6 +89,21 @@ describe('streaming file import', () => {
     expect(cues).toMatchObject([
       { jobId: 'job-1', cueId: 1, revision: 0, startSeconds: 0, translatedText: '就業統計與市場預測' },
       { jobId: 'job-1', cueId: 1, revision: 1, startSeconds: 0, endSeconds: 27, translatedText: '就業統計超出市場預測' }
+    ])
+  })
+
+  it('keeps original timecodes for pauses in the last recognition chunk, including a failed translation', async () => {
+    const job = processFile(18, [
+      { stt: source('おはようございます。'), translated: '早安。' },
+      { stt: source('次の話です。') },
+      { stt: source('また明日。'), translated: '明天見。' }
+    ], false, [[4, 6], [10, 12]])
+    expect(await job.done).toEqual({ processedSeconds: 18, cancelled: false })
+    const cues = job.events().filter(([channel]) => channel === 'media-file-cue').map(([, cue]) => cue)
+    expect(cues).toMatchObject([
+      { cueId: 1, startSeconds: 0, endSeconds: 5, sourceText: 'おはようございます。' },
+      { cueId: 2, startSeconds: 5, endSeconds: 11, sourceText: '次の話です。', status: 'translation-failed' },
+      { cueId: 3, startSeconds: 11, endSeconds: 18, sourceText: 'また明日。' }
     ])
   })
 
