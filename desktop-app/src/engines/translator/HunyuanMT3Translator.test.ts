@@ -62,3 +62,20 @@ it('converts recognized spoken Cantonese to written Chinese only when requested'
     expect.objectContaining({modelType:'hunyuan-mt-3'}), expect.any(AbortSignal), undefined)
   await engine.dispose()
 })
+
+it('clarifies kana volume checks in the model input and respects the personal glossary', async () => {
+  const pool = { acquire: vi.fn(), release: vi.fn(), sendRequest: vi.fn(async () => '聲音太小請告訴我。') }
+  const engine = new HunyuanMT3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  const source = 'おとがちいさかったら教えてください。'
+  try {
+    await engine.translateIncremental(source, '', 'ja', 'zh')
+    expect(pool.sendRequest).toHaveBeenLastCalledWith(
+      expect.objectContaining({ text: '音が小さかったら教えてください。' }),
+      'translate', expect.any(Object), expect.any(AbortSignal), undefined)
+    await engine.translate(source, 'ja', 'zh', { previousSegments: [],
+      glossary: [{ source: 'おとがちいさかったら', target: '聲音太小' }] })
+    expect(pool.sendRequest).toHaveBeenLastCalledWith(
+      expect.objectContaining({ text: source }), 'translate', expect.any(Object), expect.any(AbortSignal), undefined)
+  } finally { await engine.dispose() }
+})

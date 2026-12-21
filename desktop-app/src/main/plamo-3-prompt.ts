@@ -132,6 +132,9 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
     { source: '初見', target: '第一次來看', when: /メンバー登録|チャンネル登録/u, unless: /ゲーム|プレイ|ボス|攻略/u },
     { source: '雑談枠を取', target: '開聊天直播', match: /雑談枠を取(?:る|ります|って|った)/u },
     { source: 'コメント', target: '留言', when: /声|聞こえ|音量|マイク|配信/u, unless: JA_VIDEO_COMMENT },
+    // マイク can also be a personal name (Mike) or the start of マイクロ.
+    { source: 'マイク', target: '麥克風', when: /マイク(?:の?(?:音|設定|ゲイン|ミュート)|[はをが](?:そのまま|ミュート|使|調整|切|オン|オフ))/u,
+      unless: /マイク(?:さん|くん|君|氏|ちゃん|ロ|・)/u },
     { source: 'にじさんじ', target: '彩虹社' },
     { source: 'ぶいすぽっ！', target: 'VSPO!', match: /ぶいすぽっ?[！!]?/u },
     { source: 'ママ', target: '繪師媽媽', when: JA_ARTIST_MAMA },
@@ -186,6 +189,9 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
     { source: '我推', target: 'oshi' }
   ],
   'en-zh': [
+    { source: 'background music', target: '背景音樂', match: latin('background music') },
+    { source: 'overlay', target: '浮動視窗', match: latin('overlay'),
+      when: /\b(?:subtitles?|captions?|obs|microphone|livestream|streaming)\b/iu, unless: /\b(?:map|image|video layer|photoshop)\b/iu },
     { source: 'patch', target: '修補程式', match: latin('patch'), when: /\b(?:bug|fix(?:es|ed)?|software|install|update|version|overlay)\b/iu, unless: /garden|fabric|clothes|skin|eye patch/iu },
     // Short chat lines alone once came back as 溪流 (a creek); 4.7.0 measured that.
     { source: 'stream', target: '溪流', match: EN_STREAM_HABITAT },

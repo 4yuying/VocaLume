@@ -409,11 +409,18 @@ function buildTranslationPrompt(
   return `${contextSection}Translate the following text from ${fromLang} to ${toLang}. Output only the translation, nothing else.\n\n${text}`
 }
 
+function taiwanCaption(value: string): string {
+  const normalized = normalizeTaiwanChinese(value)
+  // Hy-MT3 can insert one space before the glossary term in 結束 直播.
+  // Preserve layout, Latin names, numeric units and the other engines' output.
+  return isGeneralHyMt3('zh') ? normalized.replace(/(?<=\p{Script=Han}) (?=直播)/gu, '') : normalized
+}
+
 function finishTranslationResult(source: string, from: string, to: string, response: string): string {
   if (isGeneralHyMt3(to) && hyMt3PromptEcho(response)) throw new Error('翻譯服務回傳格式不正確')
   if (to === 'yue') return normalizeHongKongChinese(response).trim()
   if (to === 'zh') {
-    const output = normalizeTaiwanChinese(response)
+    const output = taiwanCaption(response)
     if (from === 'ja') return finishJaZhTranslation(source, applyTaiwanLivestreamTerminology(source, output))
     if (from === 'yue') {
       const fallback = output.includes('\uFFFD') ? normalizeTaiwanChinese(source) : output
@@ -545,7 +552,7 @@ function createPartialEmitter(target?: string, sourceSize = 0): ((chunk: string)
       if (/\uFFFD|<\|plamo:|[\x5B［]\s*V*NA(?:M(?:E\d*)?)?$/iu.test(value)) return
       if (target === 'zh' && !/\p{Script=Han}/u.test(value)) return
       lastPartialAt = performance.now()
-      const text = target === 'zh' ? normalizeTaiwanChinese(value) : value
+      const text = target === 'zh' ? taiwanCaption(value) : value
       process.parentPort!.postMessage({ type: 'partial', id: request.id, text })
     }
   }

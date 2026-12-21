@@ -287,3 +287,17 @@ it('does not copy the previous municipality into the next Japanese list item', a
     expect((await buildPlamo3Prompt(line, 'ja', 'zh', undefined, { history })).toString()).toContain('根室市')
   }
 })
+
+it('disambiguates the microphone and a caption overlay without rewriting names or unrelated words', () => {
+  for (const text of ['マイクはそのままで、ゲームの音を下げる。', 'マイクの音が小さくない？']) {
+    expect(plamoLiveTerms(text, 'ja', 'zh')).toContainEqual({ source: 'マイク', target: '麥克風' })
+  }
+  for (const text of ['マイクさんの音声です。', 'マイクロ波の音を聞く。', 'マイクが来た。']) {
+    expect(plamoLiveTerms(text, 'ja', 'zh')).not.toContainEqual(expect.objectContaining({ source: 'マイク' }))
+  }
+  const terms = plamoLiveTerms('OBS Overlay with background music', 'en', 'zh')
+  expect(terms).toContainEqual({ source: 'Overlay', target: '浮動視窗' })
+  expect(terms).toContainEqual({ source: 'background music', target: '背景音樂' })
+  expect(plamoLiveTerms('The map overlay has captions.', 'en', 'zh')).toEqual([])
+  expect(plamoLiveTerms('Background musicians on screen', 'en', 'zh')).toEqual([])
+})

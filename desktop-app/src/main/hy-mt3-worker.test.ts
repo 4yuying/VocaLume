@@ -99,3 +99,10 @@ describe('Hy-MT3 worker protocol', () => {
     expect(native.prompt.mock.calls[0][1].temperature).toBe(0)
   })
 })
+
+it('removes a stray livestream term gap from Hy-MT3 partials and finals only', async () => {
+  await start('hunyuan-mt-3', '今天会提早结束 直播。OBS 直播 30 分钟。')
+  const expected = '今天會提早結束直播。OBS 直播 30 分鐘。'
+  expect(await send(cue)).toMatchObject({ type: 'result', text: expected })
+  expect(previews).toEqual([expected])
+})

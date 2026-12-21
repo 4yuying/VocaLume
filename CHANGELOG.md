@@ -12,7 +12,8 @@ This file records user-facing changes. Public previews use `beta-vX.Y.Z` tags. S
 - Optionally clear OBS captions 3, 5 or 10 seconds after the last completed cue. By default they stay until the next cue or session stop.
 - Keep the first caption while the desktop overlay reopens after OBS-only mode.
 - Preserve the original on translation failure in the realtime overlay and in OBS original-only mode.
-- Normalize kana spellings of Japanese volume checks for PLaMo 3 without editing the displayed source.
+- Normalize kana spellings of Japanese volume checks for PLaMo 3 and Hy-MT3 without editing the displayed source. Clarify microphone and background music terms.
+- Wait for all subtitle revisions before marking a file complete so the final line reaches the editor and SRT exports.
 - Filter unprompted phrase loops in Japanese-to-Chinese PLaMo 3 captions. Retry once without prior examples when time and worker availability allow.
 - Clear cached browser translations when the desktop engine changes.
 

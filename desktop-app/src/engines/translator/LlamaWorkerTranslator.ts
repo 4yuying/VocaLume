@@ -216,7 +216,6 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     if (this.id === 'plamo-3' && from === 'ja' && to === 'zh') {
       const contextual = gameCaptionTerms(text, serialContext?.previousSegments ?? [])
       modelInput = gameModelInput(text, contextual, personalGlossary)
-      if (!hasGlossary) modelInput = normalizeAudioCheck(modelInput)
       const precise = [...plamoTerms, ...contextual].filter(entry =>
         ['サーマルシャツ', 'サーマルグリス', 'サーマルペースト', 'ペース', 'フェース', 'スペース',
           'オルト', 'ボルト', 'ボイチャ', 'インパウンド', 'オイルリーグ', 'オイルリグ', 'シーフ',
@@ -230,6 +229,9 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
         !personalGlossary.some(user => user.source && text.includes(user.source) &&
           (user.source.includes(entry.source) || entry.source.includes(user.source))))
       lockedTerms.push(...precise)
+    }
+    if (isLocalCaptionTranslator(this.id) && from === 'ja' && to === 'zh' && !hasGlossary) {
+      modelInput = normalizeAudioCheck(modelInput)
     }
     const protectedText = protectNames(modelInput, namingGlossary, lockedTerms)
     // Exact text, direction, model options, register and terminology all belong
