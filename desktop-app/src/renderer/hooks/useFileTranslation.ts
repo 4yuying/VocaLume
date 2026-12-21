@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Language, SourceLanguage } from '../../engines/types'
 import { createFilePlaybackSource, type FilePlaybackSource } from '../../media-playback'
 import { mergeMediaCue, type MediaTranscriptRow } from '../../media-transcript'
+import { receiveMediaCues } from './media-file-delivery'
 import { FILE_STABILITY_MS, MediaFolderQueue } from './media-folder-watch'
 
 export function useFileTranslation({ disabled, handleStart, handleStop, setStatus, sourceLanguage, targetLanguage }: {
@@ -23,10 +24,6 @@ export function useFileTranslation({ disabled, handleStart, handleStop, setStatu
   useEffect(() => window.api.onMediaFileProgress(({ jobId, processedSeconds }) => {
     if (jobId === activeJob.current && !cancelRequested.current) setStatus(`Translating file: ${formatMediaTime(processedSeconds)} processed`)
   }), [setStatus])
-  useEffect(() => window.api.onMediaFileCue(cue => {
-    const job = activeJob.current
-    setRows(current => mergeMediaCue(current, job, cue))
-  }), [])
 
   const editCue = (jobId: string, cueId: number, editedText: string): void => {
     setRows(current => current.map(row => row.jobId === jobId && row.cueId === cueId ? { ...row, editedText } : row))
@@ -54,7 +51,11 @@ export function useFileTranslation({ disabled, handleStart, handleStop, setStatu
         finalStatus = `Cancelled ${name} at 0:00`
         return
       }
-      const result = await window.api.processMediaFile(path, jobId, reviewFile, expectedRevision)
+      const result = await receiveMediaCues(
+        jobId, window.api.onMediaFileCue,
+        () => window.api.processMediaFile(path, jobId, reviewFile, expectedRevision),
+        cue => setRows(current => mergeMediaCue(current, jobId, cue))
+      )
       finalStatus = result.cancelled
         ? `Cancelled ${name} at ${formatMediaTime(result.processedSeconds)}`
         : `Finished ${name} (${formatMediaTime(result.processedSeconds)})`

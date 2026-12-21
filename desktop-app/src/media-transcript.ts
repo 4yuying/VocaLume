@@ -9,6 +9,13 @@ export interface MediaFileCue {
   status: 'translated' | 'translation-failed' | 'unrecognized'
 }
 
+export interface MediaFileResult {
+  processedSeconds: number
+  cancelled: boolean
+  /** Includes revisions. A single displayed subtitle can receive several messages. */
+  cueMessages: number
+}
+
 export type MediaTranscriptRow = MediaFileCue & { editedText?: string }
 export type MediaSubtitleMode = 'translation' | 'bilingual' | 'source'
 export type MediaCueReviewReason = 'unrecognized' | 'translation-failed' | 'overlong'

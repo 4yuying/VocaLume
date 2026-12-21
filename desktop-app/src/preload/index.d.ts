@@ -1,5 +1,5 @@
 import type { SpeechEvidence, TranslationResult, TTSPlaybackData, TtsVoiceOption } from '../engines/types'
-import type { MediaFileCue } from '../media-transcript'
+import type { MediaFileCue, MediaFileResult } from '../media-transcript'
 import type { UiLanguageChoice, UiLanguageState } from './ui-language'
 import type { ObsCaptionMode } from './obs-captions'
 
@@ -31,7 +31,7 @@ export interface ElectronAPI {
   scanMediaFolder: () => Promise<{ files: { path: string; name: string; revision: string }[]; eventDriven: boolean } | null>
   stopMediaFolderWatch: () => Promise<void>
   onMediaFolderChanged: (callback: () => void) => (() => void)
-  processMediaFile: (path: string, jobId: string, review?: boolean, expectedRevision?: string) => Promise<{ processedSeconds: number; cancelled: boolean }>
+  processMediaFile: (path: string, jobId: string, review?: boolean, expectedRevision?: string) => Promise<MediaFileResult>
   cancelMediaFile: (jobId: string) => Promise<{ cancelled: boolean }>
   onMediaFileProgress: (callback: (data: { jobId: string; processedSeconds: number }) => void) => (() => void)
   onMediaFileCue: (callback: (cue: MediaFileCue) => void) => (() => void)

@@ -8,7 +8,7 @@ import { isSupportedMediaFile } from '../../media-formats'
 import type { Language, STTResult, TranslationResult } from '../../engines/types'
 import { lowerInferencePriority } from '../../engines/inference-resources'
 import { addJapaneseCaptionBoundaries } from '../../engines/translator/japanese-caption-boundaries'
-import type { MediaFileCue } from '../../media-transcript'
+import type { MediaFileCue, MediaFileResult } from '../../media-transcript'
 import type { AppContext } from '../app-context'
 import { liveWork } from '../live-work'
 import { setMediaPlaybackSource } from '../media-playback'
@@ -149,14 +149,14 @@ export function registerMediaFileIpc(ctx: AppContext): void {
     const session = work.mediaSession
     try {
       const inputPath = await validatedMediaPath(requestedPath, expectedRevision)
-      if (job.cancel.signal.aborted) return { processedSeconds: 0, cancelled: true }
+      if (job.cancel.signal.aborted) return { processedSeconds: 0, cancelled: true, cueMessages: 0 }
       if (work.mediaSession !== session || ctx.pipeline !== pipeline || !pipeline.running || ctx.pipelineInputOwner !== 'file') {
         throw new Error('The file translation session ended.')
       }
       setMediaPlaybackSource(event.sender, jobId, inputPath, executableFfmpegPath)
       return await processMediaWithFfmpeg(ctx, pipeline, job, inputPath, jobId, review === true)
     } catch (error) {
-      if (job.cancel.signal.aborted && !job.decoder) return { processedSeconds: 0, cancelled: true }
+      if (job.cancel.signal.aborted && !job.decoder) return { processedSeconds: 0, cancelled: true, cueMessages: 0 }
       throw error
     } finally {
       job.sender.off('destroyed', stop)
@@ -241,7 +241,7 @@ async function processMediaWithFfmpeg(
   inputPath: string,
   jobId: string,
   review: boolean
-): Promise<{ processedSeconds: number; cancelled: boolean }> {
+): Promise<MediaFileResult> {
   const { sender, cancel } = job
   const stop = (): void => cancelMediaJob(job)
   const decoder = spawn(executableFfmpegPath(), [
@@ -257,13 +257,16 @@ async function processMediaWithFfmpeg(
   let processedSamples = 0
   let checkedOpening = false
   let nextCueId = 0
+  let cueMessages = 0
   let prior: { tail: Float32Array; cue: MediaFileCue; language: Language; merged: boolean } | undefined
   let processingError: unknown
   let timedOut = false
   let processing = Promise.resolve()
   const timeout = setTimeout(() => { timedOut = true; stop() }, 6 * 60 * 60_000)
   const sendCue = (cue: MediaFileCue): void => {
-    if (!cancel.signal.aborted && !sender.isDestroyed()) sender.send('media-file-cue', cue)
+    if (cancel.signal.aborted || sender.isDestroyed()) return
+    sender.send('media-file-cue', cue)
+    cueMessages++
   }
 
   const work = liveWork(ctx)
@@ -437,7 +440,7 @@ async function processMediaWithFfmpeg(
     if (!cancelled && exitCode !== 0) {
       throw new Error(readErrors() || 'FFmpeg could not decode this media file.')
     }
-    return { processedSeconds: processedSamples / SAMPLE_RATE, cancelled }
+    return { processedSeconds: processedSamples / SAMPLE_RATE, cancelled, cueMessages }
   } finally { clearTimeout(timeout) }
 }
 

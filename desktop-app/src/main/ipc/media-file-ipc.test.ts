@@ -78,7 +78,7 @@ describe('streaming file import', () => {
       { stt: source('雇用統計は市場の予測'), translated: '就業統計與市場預測' },
       { stt: source('市場の予測を上回りました。'), translated: '就業統計超出市場預測' }
     ])
-    expect(await job.done).toEqual({ processedSeconds: 27, cancelled: false })
+    expect(await job.done).toEqual({ processedSeconds: 27, cancelled: false, cueMessages: 2 })
     expect(setMediaPlaybackSource).toHaveBeenCalledExactlyOnceWith(
       expect.any(EventEmitter), 'job-1', expect.stringMatching(/short\.wav$/u), expect.any(Function)
     )
@@ -98,7 +98,7 @@ describe('streaming file import', () => {
       { stt: source('次の話です。') },
       { stt: source('また明日。'), translated: '明天見。' }
     ], false, [[4, 6], [10, 12]])
-    expect(await job.done).toEqual({ processedSeconds: 18, cancelled: false })
+    expect(await job.done).toEqual({ processedSeconds: 18, cancelled: false, cueMessages: 3 })
     const cues = job.events().filter(([channel]) => channel === 'media-file-cue').map(([, cue]) => cue)
     expect(cues).toMatchObject([
       { cueId: 1, startSeconds: 0, endSeconds: 5, sourceText: 'おはようございます。' },
@@ -110,7 +110,7 @@ describe('streaming file import', () => {
   it('keeps a failed source in the initial result and revises only with opted-in review', async () => {
     const original = source('短い失敗した文です。')
     const job = processFile(3, [{ stt: original }, { stt: original, translated: '短句' }], true)
-    expect(await job.done).toEqual({ processedSeconds: 3, cancelled: false })
+    expect(await job.done).toEqual({ processedSeconds: 3, cancelled: false, cueMessages: 2 })
     expect(job.calls.map(call => call.published)).toEqual([true, false])
     const cues = job.events().filter(([channel]) => channel === 'media-file-cue').map(([, cue]) => cue)
     expect(cues).toMatchObject([
@@ -150,7 +150,7 @@ describe('streaming file import', () => {
     const signal = await processing
     Reflect.set(pipeline, 'sessionStartTime', null)
     pipeline.emit('state-change', 'idle')
-    expect(await done).toEqual({ processedSeconds: 0, cancelled: true })
+    expect(await done).toEqual({ processedSeconds: 0, cancelled: true, cueMessages: 0 })
     expect(signal.aborted).toBe(true)
     expect(decoder.kill).toHaveBeenCalledWith('SIGKILL')
     expect(sender.send).not.toHaveBeenCalled()
@@ -164,7 +164,7 @@ describe('streaming file import', () => {
     const done = handlers.get('process-media-file')!({ sender }, 'short.wav', 'job-4')
     expect(handlers.get('cancel-media-file')!({ sender }, 'job-4')).toEqual({ cancelled: true })
     pendingStat.resolve({ isFile: () => true })
-    expect(await done).toEqual({ processedSeconds: 0, cancelled: true })
+    expect(await done).toEqual({ processedSeconds: 0, cancelled: true, cueMessages: 0 })
     expect(spawn).not.toHaveBeenCalled()
   })
 
