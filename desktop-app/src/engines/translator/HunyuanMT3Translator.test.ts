@@ -79,3 +79,18 @@ it('clarifies kana volume checks in the model input and respects the personal gl
       expect.objectContaining({ text: source }), 'translate', expect.any(Object), expect.any(AbortSignal), undefined)
   } finally { await engine.dispose() }
 })
+
+it('answers complete volume checks locally unless the user supplied a matching term', async () => {
+  const pool = { acquire: vi.fn(), release: vi.fn(), sendRequest: vi.fn(async () => '我的收音是不是太小了？') }
+  const engine = new HunyuanMT3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  try {
+    const source = 'マイクの音が小さくないですか。'
+    expect(await engine.translate(source, 'ja', 'zh')).toBe('麥克風的聲音是不是太小了？')
+    expect(pool.sendRequest).not.toHaveBeenCalled()
+    expect(await engine.translate(source, 'ja', 'zh', {
+      previousSegments: [], glossary: [{ source: 'マイクの音', target: '我的收音' }]
+    })).toBe('我的收音是不是太小了？')
+    expect(pool.sendRequest).toHaveBeenCalledOnce()
+  } finally { await engine.dispose() }
+})

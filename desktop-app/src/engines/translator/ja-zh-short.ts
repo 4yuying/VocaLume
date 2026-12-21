@@ -44,7 +44,7 @@ const timeTopics: Readonly<Record<string, string>> = {
 export function normalizeAudioCheck(text: string): string {
   if (/[「」『』“”"]/u.test(text)) return text
   return text.replace(
-    /(^|[、，。！？!?\s]|マイクの|配信の|ぼくの|僕の|私の)(おと|こえ|おんりょう|音|声|音量)(が|は)(ちいさ|おおき|小さ|大き)(?=い|く|かっ|けれ|すぎ|過ぎ|そう|め)/gu,
+    /(^|[、，。！？!?\s]|マイクの|配信の|ゲームの|BGMの|ぼくの|僕の|私の)(おと|こえ|おんりょう|音|声|音量)(が|は)(ちいさ|おおき|小さ|大き)(?=い|く|かっ|けれ|すぎ|過ぎ|そう|め)/gu,
     (match, prefix, noun, particle, adjective) => {
       // おんりょう can also mean 怨霊. Require an audio or adjustment cue.
       if (noun === 'おんりょう' && !/マイク|配信|BGM|音声|上げ|下げ|あげて|さげて|調整/u.test(text)) return match
@@ -53,6 +53,17 @@ export function normalizeAudioCheck(text: string): string {
       return prefix + subject + particle + size
     }
   )
+}
+
+// A complete volume check asks whether the level is too low/high. Do not
+// read a trailing declarative ない or an unfinished clause as a question.
+export function shortVolumeQuestion(text: string): string | undefined {
+  const match = /^(?:(マイク|ゲーム|配信|BGM|私|僕|ぼく)の)?(音量|音|声)[がは、](小さ|大き)くない(?:ですか[。.!！?？]*|[?？]+)$/u.exec(text.trim())
+  if (!match) return undefined
+  const owner: Record<string, string> = { 'マイク': '麥克風', 'ゲーム': '遊戲', '配信': '直播', BGM: '背景音樂',
+    '私': '我', '僕': '我', 'ぼく': '我' }
+  return (match[1] ? owner[match[1]] + '的' : '') + (match[2] === '音量' ? '音量' : '聲音') +
+    (match[3] === '小さ' ? '是不是太小了？' : '是不是太大了？')
 }
 
 /** Expand explicit written contractions without guessing their kanji or subject.

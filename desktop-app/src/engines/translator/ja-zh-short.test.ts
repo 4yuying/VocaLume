@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { shortJaZhTranslation, expandJapaneseContractions, normalizeAudioCheck } from './ja-zh-short'
+import { shortJaZhTranslation, expandJapaneseContractions, normalizeAudioCheck, shortVolumeQuestion } from './ja-zh-short'
 
 it.each([
   ['それ取っといて。まだ使わないから。','それ取っておいて。まだ使わないから。'],
@@ -72,4 +72,19 @@ it.each([
   'おとがちいさな島に着いた。', 'おとがちいさ'
 ])('leaves names, quotations, unrelated and unfinished phrases intact in %s', source => {
   expect(normalizeAudioCheck(source)).toBe(source)
+})
+
+it.each([
+  ['マイクの音が小さくないですか。', '麥克風的聲音是不是太小了？'],
+  ['声、大きくない？', '聲音是不是太大了？'],
+  ['こえがちいさくないですか？', '聲音是不是太小了？'],
+  ['ゲームのおとがおおきくない？', '遊戲的聲音是不是太大了？'],
+  ['音量は小さくないですか', '音量是不是太小了？']
+])('keeps the direction of the complete volume question %s', (input, expected) => {
+  expect(shortVolumeQuestion(normalizeAudioCheck(input))).toBe(expected)
+})
+
+it.each(['音が小さくない。', '音が大きくないなら', '音が小さくない', '「声が大きくない？」', '足音が小さくない？',
+  'マイクさんの声が大きくない？', '音が大きくないですかと言った。'])('leaves ambiguous or mixed audio input %s to the model', text => {
+  expect(shortVolumeQuestion(text)).toBeUndefined()
 })

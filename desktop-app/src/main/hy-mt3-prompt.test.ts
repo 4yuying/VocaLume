@@ -60,3 +60,11 @@ describe('Hy-MT3 output guard', () => {
     expect(hyMt3PromptEcho(value)).toBe(false)
   })
 })
+
+it('keeps a personal term ahead of the built-in volume condition', () => {
+  const text = '音が小さくないなら、そのままにします。'
+  expect(buildHyMt3Prompt(text, 'ja', 'zh')).toContain('如果聲音不小')
+  const prompt = buildHyMt3Prompt(text, 'ja', 'zh', { glossary: [{ source: '音が小さくないなら', target: '音量夠的話' }] })
+  expect(prompt).toContain('音量夠的話')
+  expect(prompt).not.toContain('如果聲音不小')
+})

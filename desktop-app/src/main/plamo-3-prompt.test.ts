@@ -301,3 +301,16 @@ it('disambiguates the microphone and a caption overlay without rewriting names o
   expect(plamoLiveTerms('The map overlay has captions.', 'en', 'zh')).toEqual([])
   expect(plamoLiveTerms('Background musicians on screen', 'en', 'zh')).toEqual([])
 })
+
+it('distinguishes negative volume conditions from questions, unrelated compounds and names', () => {
+  for (const [text, target] of [['音が小さくないなら', '如果聲音不小'], ['音量は大きくないならば', '如果音量不大'],
+    ['声が小さくなければ', '只要聲音不小'], ['音量は小さくないよ。', '音量不小']]) {
+    expect(plamoLiveTerms(text, 'ja', 'zh')).toContainEqual(expect.objectContaining({ target }))
+  }
+  for (const text of ['足音が小さくないなら', '「音が小さくない」', '声が大きくない？', '声が小さくないですか。', '音が大きくなる。']) {
+    expect(plamoLiveTerms(text, 'ja', 'zh')).toEqual([])
+  }
+  const muted = { source: 'muted', target: '靜音' }
+  expect(plamoLiveTerms('Background music is muted.', 'en', 'zh')).toContainEqual(muted)
+  expect(plamoLiveTerms('The waveform uses muted colors.', 'en', 'zh')).not.toContainEqual(muted)
+})

@@ -13,7 +13,7 @@ import { workerPool, WorkerTerminatedError, type WorkerPool } from '../../main/w
 import { createLogger } from '../../main/logger'
 import { greetingTranslation, normalizeGreetingSource } from '../../../../extension/streamer-vocabulary.mjs'
 import { gameTermTranslation, selectGameTerminology } from '../../../../extension/game-vocabulary.mjs'
-import { shortJaZhTranslation, expandJapaneseContractions, normalizeAudioCheck } from './ja-zh-short'
+import { shortJaZhTranslation, expandJapaneseContractions, normalizeAudioCheck, shortVolumeQuestion } from './ja-zh-short'
 import { contextualShortReply } from './contextual-short-reply'
 import { protectNames, alreadyTargetLanguage, isNonLinguisticText } from '../../../../extension/translation-guards.mjs'
 import { englishShortChatTranslation, validateTranslation } from '../../../../extension/translation-policy.mjs'
@@ -232,7 +232,16 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     }
     if (isLocalCaptionTranslator(this.id) && from === 'ja' && to === 'zh' && !hasGlossary) {
       modelInput = normalizeAudioCheck(modelInput)
+      const question = shortVolumeQuestion(modelInput)
+      if (question) return question
     }
+    // A glossary hint alone still lets PLaMo conflate music and sound
+    // effects. Restore the exact noun, with no marker gaps between Han words.
+    const music = this.id === 'plamo-3' && from === 'en' && to === 'zh' && !hasGlossary
+      ? text.match(/\bbackground music\b/iu)?.[0] : undefined
+    if (music) lockedTerms.push({ source: music, target: '背景音樂' })
+    const captionSpacing = (value: string): string => music
+      ? value.replace(/(?<=\p{Script=Han}) +(?=背景音樂)|(?<=背景音樂) +(?=\p{Script=Han})/gu, '') : value
     const protectedText = protectNames(modelInput, namingGlossary, lockedTerms)
     // Exact text, direction, model options, register and terminology all belong
     // to the key. Nothing is normalized away from what the model sees.
@@ -249,7 +258,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
         context?.onPartial ? value => { if (!requestSignal.aborted && !looping(value)) onPartial(value) } : undefined
       )
       const accept = (output: string): string => {
-        const restored = protectedText.restore(output)
+        const restored = captionSpacing(protectedText.restore(output))
         const localized = this.id === 'plamo-3' && from === 'ja' && to === 'zh'
           ? localizeSquad(text, restored, serialContext?.previousSegments ?? [], personalGlossary)
           : restored
@@ -326,7 +335,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
       }
       throw new CaptionLoopError('Repeated translation after caption recovery')
     }, this.requestSignal(context?.signal), context?.onPartial ? value => {
-      const restored = protectedText.restorePartial(value)
+      const restored = captionSpacing(protectedText.restorePartial(value))
       if (restored.trim()) context.onPartial!(restored)
     } : undefined)
     const ms = performance.now() - t0

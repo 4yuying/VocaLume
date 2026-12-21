@@ -690,3 +690,25 @@ it('normalizes kana volume checks for PLaMo without rewriting the source, histor
     expect(pool.sendRequest.mock.calls[1][0]).toMatchObject({ text: source })
   } finally { await engine.dispose() }
 })
+
+it('restores background music without marker gaps and honors personal terminology', async () => {
+  const { pool } = fakePool()
+  const engine = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  const source = 'Turn the background music down, please.'
+  const onPartial = vi.fn()
+  try {
+    pool.sendRequest.mockImplementationOnce(async (message, _type, _options, _signal, partial) => {
+      expect(message).toMatchObject({ text: 'Turn the [NAME0] down, please.' })
+      partial?.('請把 [NAME0] 調低')
+      return '請把 [NAME0] 調低。'
+    })
+    expect(await engine.translate(source, 'en', 'zh', { previousSegments: [], onPartial })).toBe('請把背景音樂調低。')
+    expect(onPartial).toHaveBeenCalledWith('請把背景音樂調低')
+    pool.sendRequest.mockResolvedValueOnce('請調低配樂。')
+    expect(await engine.translate(source, 'en', 'zh', {
+      previousSegments: [], glossary: [{ source: 'background music', target: '配樂' }]
+    })).toBe('請調低配樂。')
+    expect(pool.sendRequest.mock.calls[1][0]).toMatchObject({ text: source })
+  } finally { await engine.dispose() }
+})

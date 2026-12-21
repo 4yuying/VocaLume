@@ -190,6 +190,8 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
   ],
   'en-zh': [
     { source: 'background music', target: '背景音樂', match: latin('background music') },
+    { source: 'muted', target: '靜音',
+      match: /(?<=\b(?:music|audio|sound|mic|microphone) (?:is|was|remains|stays) )muted\b/iu },
     { source: 'overlay', target: '浮動視窗', match: latin('overlay'),
       when: /\b(?:subtitles?|captions?|obs|microphone|livestream|streaming)\b/iu, unless: /\b(?:map|image|video layer|photoshop)\b/iu },
     { source: 'patch', target: '修補程式', match: latin('patch'), when: /\b(?:bug|fix(?:es|ed)?|software|install|update|version|overlay)\b/iu, unless: /garden|fabric|clothes|skin|eye patch/iu },
@@ -225,9 +227,20 @@ const pairLanguage = (code: string) => code.toLowerCase().split('-')[0]
  * capitalised "Super Chat" is matched by the model. Longer terms take their
  * span first: 推し活 is one term, not 推し + 活. */
 export function plamoLiveTerms(text: string, from: string, to: string): Array<{ source: string; target: string }> {
-  const entries = LIVE_TERMS[`${pairLanguage(from)}-${pairLanguage(to)}`] ?? []
+  const pair = `${pairLanguage(from)}-${pairLanguage(to)}`
+  const entries = LIVE_TERMS[pair] ?? []
   const taken: Array<[number, number]> = []
   const terms: Array<{ source: string; target: string }> = []
+  // Both small models can conflate "not quiet" and "not loud". Keep an
+  // explicit condition or statement intact. Leave questions and quotes alone.
+  if (pair === 'ja-zh' && !/[「」『』“”"]/u.test(text)) {
+    const volume = /(?<=^|[\s、。！？!?]|マイクの|配信の|ゲームの|BGMの|ぼくの|僕の|私の)(音量|音|声)[がは](小さ|大き)く(ないなら(?:ば)?|なければ|ない(?=よ(?:[。！!]|$)|[。！!]))/gu
+    for (const [source, subject, size, ending] of text.matchAll(volume)) {
+      const target = (ending === 'ない' ? '' : ending === 'なければ' ? '只要' : '如果') +
+        (subject === '音量' ? '音量' : '聲音') + (size === '小さ' ? '不小' : '不大')
+      if (!terms.some(term => term.source === source)) terms.push({ source, target })
+    }
+  }
   for (const entry of [...entries].sort((a, b) => b.source.length - a.source.length)) {
     if (entry.when && !entry.when.test(text)) continue
     if (entry.unless?.test(text)) continue
