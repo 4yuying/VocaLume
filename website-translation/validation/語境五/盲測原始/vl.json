@@ -1,0 +1,3030 @@
+{
+ "phases": [
+  [
+   5324,
+   "packaged 4.7.1"
+  ],
+  [
+   5324,
+   "companion ready"
+  ],
+  [
+   5326,
+   "launch browser"
+  ],
+  [
+   6112,
+   "chromium launched"
+  ],
+  [
+   6951,
+   "worker"
+  ],
+  [
+   7450,
+   "direct native permission verified"
+  ],
+  [
+   7873,
+   "browser ready"
+  ],
+  [
+   8746,
+   "[slm-worker] Model phase init 0"
+  ],
+  [
+   9576,
+   "[slm-worker] Model phase native-timing 1 limit 3 0 0 38054 24279 8.29643 0 0 0"
+  ],
+  [
+   9576,
+   "[slm-worker] Model loaded (backend=metal, decoder=direct, PLaMo 3) paired-capable"
+  ],
+  [
+   9576,
+   "[slm-worker] Model phase ready 831"
+  ],
+  [
+   9789,
+   "[slm-worker] Model phase native-timing 2 done 35 0 0 200125 27682 0.0768833 23 0 0"
+  ],
+  [
+   10065,
+   "[slm-worker] Model phase native-timing 4 done 73 28 1 211317 25122 0.553207 14 0 0"
+  ],
+  [
+   10065,
+   "[slm-worker] Model phase page-batch 73 28 reference en true"
+  ],
+  [
+   10071,
+   "[slm-worker] Model phase native-timing 3 done 74 28 0 277897 24316 0.459967 7 0 0"
+  ],
+  [
+   10101,
+   "[slm-worker] Model phase page-batch 74 28 reference en true"
+  ],
+  [
+   10361,
+   "[slm-worker] Model phase native-timing 5 done 109 60 0 259468 21395 0.0993004 3 0 0"
+  ],
+  [
+   10361,
+   "[slm-worker] Model phase page-batch 109 60 reference en true"
+  ],
+  [
+   10384,
+   "[slm-worker] Model phase native-timing 6 done 113 60 1 254495 20249 0.0980911 8 0 0"
+  ],
+  [
+   10384,
+   "[slm-worker] Model phase page-batch 113 60 reference en true"
+  ],
+  [
+   10626,
+   "[slm-worker] Model phase native-timing 7 done 146 91 0 242194 20681 0.246231 4 0 0"
+  ],
+  [
+   10626,
+   "[slm-worker] Model phase page-batch 146 91 reference en true"
+  ],
+  [
+   10649,
+   "[slm-worker] Model phase native-timing 8 done 150 91 1 244056 19580 0.299206 29 0 0"
+  ],
+  [
+   10649,
+   "[slm-worker] Model phase page-batch 150 91 reference en true"
+  ],
+  [
+   10896,
+   "[slm-worker] Model phase native-timing 9 done 184 123 0 247385 20444 0.340618 16 0 0"
+  ],
+  [
+   10897,
+   "[slm-worker] Model phase page-batch 184 123 reference en true"
+  ],
+  [
+   10919,
+   "[slm-worker] Model phase native-timing 10 done 188 123 1 249497 21209 0.0777798 34 0 0"
+  ],
+  [
+   10919,
+   "[slm-worker] Model phase page-batch 188 123 reference en true"
+  ],
+  [
+   10984,
+   "[slm-worker] Model phase native-timing 11 done 198 123 0 62275 15631 0.173717 6 0 0"
+  ],
+  [
+   12258,
+   "[slm-worker] Model phase native-timing 12 done 235 123 0 228908 28461 0.0283775 33 0 0"
+  ],
+  [
+   12620,
+   "[slm-worker] Model phase native-timing 13 done 294 156 0 359937 23660 0.00122833 23 1 0"
+  ],
+  [
+   12621,
+   "[slm-worker] Model phase page-batch 294 156 reference en true"
+  ],
+  [
+   12638,
+   "[slm-worker] Model phase native-timing 14 done 297 156 1 352422 20194 0.284515 26 0 0"
+  ],
+  [
+   12638,
+   "[slm-worker] Model phase page-batch 297 156 reference en true"
+  ],
+  [
+   12840,
+   "[slm-worker] Model phase native-timing 16 done 323 179 1 169911 20170 0.158306 14 0 0"
+  ],
+  [
+   12840,
+   "[slm-worker] Model phase page-batch 323 179 reference en true"
+  ],
+  [
+   12904,
+   "[slm-worker] Model phase native-timing 15 done 331 182 0 261533 21066 0.0532703 11 0 0"
+  ],
+  [
+   12904,
+   "[slm-worker] Model phase page-batch 331 182 reference en true"
+  ],
+  [
+   13072,
+   "[slm-worker] Model phase native-timing 17 done 355 201 1 208946 20252 0.138453 2 0 0"
+  ],
+  [
+   13072,
+   "[slm-worker] Model phase page-batch 355 201 reference en true"
+  ],
+  [
+   13214,
+   "[slm-worker] Model phase native-timing 18 done 375 216 0 286313 20401 0.164043 31 0 0"
+  ],
+  [
+   13214,
+   "[slm-worker] Model phase page-batch 375 216 reference en true"
+  ],
+  [
+   13414,
+   "[slm-worker] Model phase native-timing 19 done 404 240 1 318469 20767 0.378725 34 0 0"
+  ],
+  [
+   13414,
+   "[slm-worker] Model phase page-batch 404 240 reference en true"
+  ],
+  [
+   13459,
+   "[slm-worker] Model phase native-timing 20 done 412 240 0 223104 20767 0.0675831 30 0 0"
+  ],
+  [
+   13459,
+   "[slm-worker] Model phase page-batch 412 240 reference en true"
+  ],
+  [
+   13514,
+   "[slm-worker] Model phase native-timing 21 done 420 240 0 52248 15322 0.943754 0 0 0"
+  ],
+  [
+   14926,
+   "[slm-worker] Model phase native-timing 22 done 457 240 0 220867 36160 0.0878887 25 0 0"
+  ],
+  [
+   15153,
+   "[slm-worker] Model phase native-timing 23 done 492 250 0 221901 18666 0.143217 29 0 0"
+  ],
+  [
+   15153,
+   "[slm-worker] Model phase page-batch 492 250 reference ja false"
+  ],
+  [
+   15271,
+   "[slm-worker] Model phase native-timing 24 done 509 262 1 204852 23041 0.0567665 23 0 0"
+  ],
+  [
+   15271,
+   "[slm-worker] Model phase page-batch 509 262 reference ja false"
+  ],
+  [
+   15500,
+   "[slm-worker] Model phase native-timing 25 done 551 278 0 324612 19193 0.00767136 21 1 0"
+  ],
+  [
+   15500,
+   "[slm-worker] Model phase page-batch 551 278 reference ja false"
+  ],
+  [
+   15650,
+   "[slm-worker] Model phase native-timing 26 done 573 295 1 355853 19236 0.277334 26 0 0"
+  ],
+  [
+   15650,
+   "[slm-worker] Model phase page-batch 573 295 reference ja false"
+  ],
+  [
+   15744,
+   "[slm-worker] Model phase native-timing 27 done 590 295 0 222272 19798 0.210651 3 0 0"
+  ],
+  [
+   15744,
+   "[slm-worker] Model phase page-batch 590 295 reference ja false"
+  ],
+  [
+   16032,
+   "[slm-worker] Model phase native-timing 29 done 640 320 1 268287 18806 0.0335445 23 1 0"
+  ],
+  [
+   16032,
+   "[slm-worker] Model phase page-batch 640 320 reference ja false"
+  ],
+  [
+   16120,
+   "[slm-worker] Model phase native-timing 28 done 652 328 0 375849 19565 0.21312 12 0 0"
+  ],
+  [
+   16120,
+   "[slm-worker] Model phase page-batch 652 328 reference ja false"
+  ],
+  [
+   16250,
+   "[slm-worker] Model phase native-timing 30 done 676 328 1 200433 19015 0.955023 10 0 0"
+  ],
+  [
+   16250,
+   "[slm-worker] Model phase page-batch 676 328 reference ja false"
+  ],
+  [
+   16327,
+   "[slm-worker] Model phase native-timing 31 done 688 328 0 72640 11967 0.546814 1 0 0"
+  ],
+  [
+   17746,
+   "[slm-worker] Model phase native-timing 32 done 725 328 0 220975 29391 0.154415 25 0 0"
+  ],
+  [
+   18015,
+   "[slm-worker] Model phase native-timing 33 done 764 352 0 264389 19192 0.00437546 13 1 0"
+  ],
+  [
+   18015,
+   "[slm-worker] Model phase page-batch 764 352 reference ja false"
+  ],
+  [
+   18044,
+   "[slm-worker] Model phase native-timing 34 done 769 352 1 274765 19250 0.034874 26 0 0"
+  ],
+  [
+   18044,
+   "[slm-worker] Model phase page-batch 769 352 reference ja false"
+  ],
+  [
+   18270,
+   "[slm-worker] Model phase native-timing 35 done 800 380 0 225520 19137 0.211411 21 0 0"
+  ],
+  [
+   18270,
+   "[slm-worker] Model phase page-batch 800 380 reference ja false"
+  ],
+  [
+   18294,
+   "[slm-worker] Model phase native-timing 36 done 804 380 1 224743 19216 0.415064 15 0 0"
+  ],
+  [
+   18294,
+   "[slm-worker] Model phase page-batch 804 380 reference ja false"
+  ],
+  [
+   18558,
+   "[slm-worker] Model phase native-timing 38 done 840 414 1 243019 18985 0.282013 12 0 0"
+  ],
+  [
+   18558,
+   "[slm-worker] Model phase page-batch 840 414 reference ja false"
+  ],
+  [
+   18582,
+   "[slm-worker] Model phase native-timing 37 done 844 414 0 287934 20119 0.063303 29 0 0"
+  ],
+  [
+   18582,
+   "[slm-worker] Model phase page-batch 844 414 reference ja false"
+  ],
+  [
+   18862,
+   "[slm-worker] Model phase native-timing 39 done 882 449 0 279491 19569 0.0945663 27 0 0"
+  ],
+  [
+   18863,
+   "[slm-worker] Model phase page-batch 882 449 reference ja false"
+  ],
+  [
+   18871,
+   "[slm-worker] Model phase native-timing 40 done 883 449 1 261681 19064 0.0465565 0 0 0"
+  ],
+  [
+   18871,
+   "[slm-worker] Model phase page-batch 883 449 reference ja false"
+  ],
+  [
+   18951,
+   "[slm-worker] Model phase native-timing 41 done 893 449 0 62223 12464 3.5779 3 0 0"
+  ]
+ ],
+ "requests": [],
+ "events": [],
+ "kind": "vl",
+ "suite": "blind3",
+ "root": "/Volumes/VLWeb471/study3/final",
+ "clock": 1797832978249,
+ "pages": [
+  {
+   "name": "blind-three-1",
+   "start": 1797832986498,
+   "initial": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual"
+   },
+   "state": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual",
+    "done": 10,
+    "total": 10,
+    "pending": 0,
+    "failed": 0,
+    "manga": 0,
+    "auto": false
+   },
+   "rows": [
+    {
+     "k": "h1",
+     "orig": "A night at the hilltop observatory",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      59,
+      33,
+      760,
+      34
+     ],
+     "trace": [
+      [
+       2708,
+       "在山頂天文…"
+      ],
+      [
+       2736,
+       "在山頂天文臺的夜晚"
+      ]
+     ],
+     "value": "在山頂天文臺的夜晚",
+     "box": [
+      59,
+      81,
+      760,
+      80
+     ],
+     "line": [
+      59,
+      122,
+      760,
+      39
+     ],
+     "source": "A night at the hilltop observatory",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "在山頂天文臺的夜晚",
+     "ms": 2736
+    },
+    {
+     "k": "1",
+     "orig": "On clear Thursdays the astronomy club opens the old dome to the public. The walk from the bus stop takes about a quarter of an hour.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      85,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1426,
+       "在天氣晴…"
+      ],
+      [
+       1456,
+       "在天氣晴朗的週四，天文社會向公眾開放…"
+      ],
+      [
+       1524,
+       "在天氣晴朗的週四，天文社會向公眾開放舊圓頂。從巴士站步行約需半…"
+      ],
+      [
+       1585,
+       "在天氣晴朗的週四，天文社會向公眾開放舊圓頂。從巴士站步行約需半小時。"
+      ]
+     ],
+     "value": "在天氣晴朗的週四，天文社會向公眾開放舊圓頂。從巴士站步行約需半小時。",
+     "box": [
+      59,
+      180,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      236,
+      760,
+      26
+     ],
+     "source": "On clear Thursdays the astronomy club opens the old dome to the public. The walk from the bus stop takes about a quarter of an hour.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "在天氣晴朗的週四，天文社會向公眾開放舊圓頂。從巴士站步行約需半小時。",
+     "ms": 1585
+    },
+    {
+     "k": "2",
+     "orig": "Our newest telescope arrived in March without a mount. Two members built one out of parts from an old sewing machine.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      151,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1585,
+       "我們最新…"
+      ],
+      [
+       1646,
+       "我們最新的望遠鏡於三月送達…"
+      ],
+      [
+       1712,
+       "我們最新的望遠鏡於三月送達，當時還沒有支架。兩名成員…"
+      ],
+      [
+       1778,
+       "我們最新的望遠鏡於三月送達，當時還沒有支架。兩名成員利用舊縫紉機的零件…"
+      ],
+      [
+       1853,
+       "我們最新的望遠鏡於三月送達，當時還沒有支架。兩名成員利用舊縫紉機的零件組裝了一臺。"
+      ]
+     ],
+     "value": "我們最新的望遠鏡於三月送達，當時還沒有支架。兩名成員利用舊縫紉機的零件組裝了一臺。",
+     "box": [
+      59,
+      275,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      331,
+      760,
+      26
+     ],
+     "source": "Our newest telescope arrived in March without a mount. Two members built one out of parts from an old sewing machine.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "我們最新的望遠鏡於三月送達，當時還沒有支架。兩名成員利用舊縫紉機的零件組裝了一臺。",
+     "ms": 1853
+    },
+    {
+     "k": "3",
+     "orig": "It weighs more than the telescope itself. We leave it on the roof even when the rest of the equipment goes back downstairs.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      217,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1646,
+       "它的重量…"
+      ],
+      [
+       1712,
+       "它的重量超過瞭望遠鏡本身。即使其他裝置都…"
+      ],
+      [
+       1778,
+       "它的重量超過瞭望遠鏡本身。即使其他裝置都下到樓下，我們仍將它留…"
+      ],
+      [
+       1818,
+       "它的重量超過瞭望遠鏡本身。即使其他裝置都下到樓下，我們仍將它留在屋頂上。"
+      ]
+     ],
+     "value": "它的重量超過瞭望遠鏡本身。即使其他裝置都下到樓下，我們仍將它留在屋頂上。",
+     "box": [
+      59,
+      371,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      427,
+      760,
+      26
+     ],
+     "source": "It weighs more than the telescope itself. We leave it on the roof even when the rest of the equipment goes back downstairs.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "它的重量超過瞭望遠鏡本身。即使其他裝置都下到樓下，我們仍將它留在屋頂上。",
+     "ms": 1818
+    },
+    {
+     "k": "4",
+     "orig": "Before anyone looks through the lens, we turn off all the white lights. A red lamp stays on beside the steps so that nobody trips.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      282,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1909,
+       "在任何人…"
+      ],
+      [
+       1974,
+       "在任何人看向鏡頭之前，我們先關掉…"
+      ],
+      [
+       2041,
+       "在任何人看向鏡頭之前，我們先關掉所有白燈。階梯旁留著一…"
+      ],
+      [
+       2106,
+       "在任何人看向鏡頭之前，我們先關掉所有白燈。階梯旁留著一盞紅燈，以免有人絆倒。…"
+      ],
+      [
+       2113,
+       "在任何人看向鏡頭之前，我們先關掉所有白燈。階梯旁留著一盞紅燈，以免有人絆倒。"
+      ]
+     ],
+     "value": "在任何人看向鏡頭之前，我們先關掉所有白燈。階梯旁留著一盞紅燈，以免有人絆倒。",
+     "box": [
+      59,
+      467,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      523,
+      760,
+      26
+     ],
+     "source": "Before anyone looks through the lens, we turn off all the white lights. A red lamp stays on beside the steps so that nobody trips.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "在任何人看向鏡頭之前，我們先關掉所有白燈。階梯旁留著一盞紅燈，以免有人絆倒。",
+     "ms": 2113
+    },
+    {
+     "k": "5",
+     "orig": "The first group had just found Saturn when a bank of cloud rolled in. By the time the sky cleared, only three visitors were still there.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      348,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1922,
+       "第一組人…"
+      ],
+      [
+       1988,
+       "第一組人剛發現土星，隨即一片雲層…"
+      ],
+      [
+       2053,
+       "第一組人剛發現土星，隨即一片雲層湧入。等到天色晴朗時…"
+      ],
+      [
+       2131,
+       "第一組人剛發現土星，隨即一片雲層湧入。等到天色晴朗時，仍有三名訪客留在原…"
+      ],
+      [
+       2136,
+       "第一組人剛發現土星，隨即一片雲層湧入。等到天色晴朗時，仍有三名訪客留在原地。"
+      ]
+     ],
+     "value": "第一組人剛發現土星，隨即一片雲層湧入。等到天色晴朗時，仍有三名訪客留在原地。",
+     "box": [
+      59,
+      563,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      619,
+      760,
+      26
+     ],
+     "source": "The first group had just found Saturn when a bank of cloud rolled in. By the time the sky cleared, only three visitors were still there.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "第一組人剛發現土星，隨即一片雲層湧入。等到天色晴朗時，仍有三名訪客留在原地。",
+     "ms": 2136
+    },
+    {
+     "k": "6",
+     "orig": "One of them asked to take a picture with her phone. She held it against the eyepiece but forgot to switch off the flash.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      414,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       2190,
+       "其中一人…"
+      ],
+      [
+       2261,
+       "其中一人要求用手機拍張照。她將手…"
+      ],
+      [
+       2332,
+       "其中一人要求用手機拍張照。她將手機靠在觀光鏡上，卻忘了…"
+      ],
+      [
+       2378,
+       "其中一人要求用手機拍張照。她將手機靠在觀光鏡上，卻忘了關掉閃光燈。"
+      ]
+     ],
+     "value": "其中一人要求用手機拍張照。她將手機靠在觀光鏡上，卻忘了關掉閃光燈。",
+     "box": [
+      59,
+      658,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      714,
+      760,
+      26
+     ],
+     "source": "One of them asked to take a picture with her phone. She held it against the eyepiece but forgot to switch off the flash.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "其中一人要求用手機拍張照。她將手機靠在觀光鏡上，卻忘了關掉閃光燈。",
+     "ms": 2378
+    },
+    {
+     "k": "7",
+     "orig": "The image on the screen showed her own face instead of the planet. On her second attempt even the rings were visible.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      479,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       2190,
+       "螢幕上的…"
+      ],
+      [
+       2261,
+       "螢幕上的影像顯示的是她自己的臉孔，而…"
+      ],
+      [
+       2332,
+       "螢幕上的影像顯示的是她自己的臉孔，而非行星。在第二次嘗試時，…"
+      ],
+      [
+       2401,
+       "螢幕上的影像顯示的是她自己的臉孔，而非行星。在第二次嘗試時，甚至連環圈都清晰可見。"
+      ]
+     ],
+     "value": "螢幕上的影像顯示的是她自己的臉孔，而非行星。在第二次嘗試時，甚至連環圈都清晰可見。",
+     "box": [
+      59,
+      754,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      810,
+      760,
+      26
+     ],
+     "source": "The image on the screen showed her own face instead of the planet. On her second attempt even the rings were visible.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "螢幕上的影像顯示的是她自己的臉孔，而非行星。在第二次嘗試時，甚至連環圈都清晰可見。",
+     "ms": 2401
+    },
+    {
+     "k": "8",
+     "orig": "We no longer take bookings for the last hour of the evening. Anyone already in line at half past nine can stay until it is their turn.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      545,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       2450,
+       "我們不再…"
+      ],
+      [
+       2520,
+       "我們不再接受晚上最後一小時的預約。任何在…"
+      ],
+      [
+       2590,
+       "我們不再接受晚上最後一小時的預約。任何在九點半已排隊的人，都可以…"
+      ],
+      [
+       2648,
+       "我們不再接受晚上最後一小時的預約。任何在九點半已排隊的人，都可以留到輪到他們為止。"
+      ]
+     ],
+     "value": "我們不再接受晚上最後一小時的預約。任何在九點半已排隊的人，都可以留到輪到他們為止。",
+     "box": [
+      59,
+      850,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      906,
+      760,
+      26
+     ],
+     "source": "We no longer take bookings for the last hour of the evening. Anyone already in line at half past nine can stay until it is their turn.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "我們不再接受晚上最後一小時的預約。任何在九點半已排隊的人，都可以留到輪到他們為止。",
+     "ms": 2648
+    },
+    {
+     "k": "9",
+     "orig": "Next month the lift will be out of service for repairs. Until it is working again, we will set up a smaller instrument in the garden as well.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      610,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       2463,
+       "下個月將…"
+      ],
+      [
+       2533,
+       "下個月將因維修而停用升降機。在…"
+      ],
+      [
+       2603,
+       "下個月將因維修而停用升降機。在恢復運作之前，我們也會在花園…"
+      ],
+      [
+       2671,
+       "下個月將因維修而停用升降機。在恢復運作之前，我們也會在花園裡設定一個較小的儀表。"
+      ]
+     ],
+     "value": "下個月將因維修而停用升降機。在恢復運作之前，我們也會在花園裡設定一個較小的儀表。",
+     "box": [
+      59,
+      946,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      1001,
+      760,
+      26
+     ],
+     "source": "Next month the lift will be out of service for repairs. Until it is working again, we will set up a smaller instrument in the garden as well.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "下個月將因維修而停用升降機。在恢復運作之前，我們也會在花園裡設定一個較小的儀表。",
+     "ms": 2671
+    }
+   ],
+   "metrics": {
+    "coverage": 10,
+    "total": 10,
+    "preview": 1426,
+    "first": 1585,
+    "screen": 2736,
+    "body": 2671,
+    "full": 2736
+   },
+   "overflow": [
+    1140,
+    1140,
+    null
+   ],
+   "diff": []
+  },
+  {
+   "name": "blind-three-2",
+   "start": 1797832990256,
+   "initial": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual"
+   },
+   "state": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual",
+    "done": 10,
+    "total": 10,
+    "pending": 0,
+    "failed": 0,
+    "manga": 0,
+    "auto": false
+   },
+   "rows": [
+    {
+     "k": "h1",
+     "orig": "How we dye wool with plants",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      59,
+      33,
+      760,
+      34
+     ],
+     "trace": [
+      [
+       1479,
+       "我們如何…"
+      ],
+      [
+       1508,
+       "我們如何用植物染羊毛"
+      ]
+     ],
+     "value": "我們如何用植物染羊毛",
+     "box": [
+      59,
+      81,
+      760,
+      39
+     ],
+     "line": [
+      436,
+      84,
+      296,
+      33
+     ],
+     "source": "How we dye wool with plants",
+     "gap": -33,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "我們如何用植物染羊毛",
+     "ms": 1508
+    },
+    {
+     "k": "10",
+     "orig": "My sister and I used to buy all our yarn already dyed. These days we buy plain wool and get most of our colours from the garden.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      85,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       90,
+       "我和姊姊…"
+      ],
+      [
+       158,
+       "我和姊姊以前都買全已染好的毛線。現在…"
+      ],
+      [
+       224,
+       "我和姊姊以前都買全已染好的毛線。現在我們買素色羊毛，大部分的顏色都從…"
+      ],
+      [
+       252,
+       "我和姊姊以前都買全已染好的毛線。現在我們買素色羊毛，大部分的顏色都從花園買來。"
+      ]
+     ],
+     "value": "我和姊姊以前都買全已染好的毛線。現在我們買素色羊毛，大部分的顏色都從花園買來。",
+     "box": [
+      59,
+      139,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      195,
+      760,
+      26
+     ],
+     "source": "My sister and I used to buy all our yarn already dyed. These days we buy plain wool and get most of our colours from the garden.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "我和姊姊以前都買全已染好的毛線。現在我們買素色羊毛，大部分的顏色都從花園買來。",
+     "ms": 252
+    },
+    {
+     "k": "11",
+     "orig": "We save the outer skins every time we cook with onions. A paper bag holds enough for two small batches.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      151,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       320,
+       "每次用洋…"
+      ],
+      [
+       390,
+       "每次用洋蔥烹飪時，我們都…"
+      ],
+      [
+       549,
+       "每次用洋蔥烹飪時，我們都會保留外皮。一個紙袋足…"
+      ],
+      [
+       615,
+       "每次用洋蔥烹飪時，我們都會保留外皮。一個紙袋足以裝兩批小份量的食材。"
+      ]
+     ],
+     "value": "每次用洋蔥烹飪時，我們都會保留外皮。一個紙袋足以裝兩批小份量的食材。",
+     "box": [
+      59,
+      235,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      291,
+      760,
+      26
+     ],
+     "source": "We save the outer skins every time we cook with onions. A paper bag holds enough for two small batches.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "每次用洋蔥烹飪時，我們都會保留外皮。一個紙袋足以裝兩批小份量的食材。",
+     "ms": 615
+    },
+    {
+     "k": "12",
+     "orig": "The first batch came out much paler than we expected. We had taken the wool out of the pot while the liquid was still hot.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      217,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       320,
+       "第一批產…"
+      ],
+      [
+       391,
+       "第一批產出的羊毛比我們預期的要淡得…"
+      ],
+      [
+       556,
+       "第一批產出的羊毛比我們預期的要淡得多。我們是在液體還熱的時…"
+      ],
+      [
+       636,
+       "第一批產出的羊毛比我們預期的要淡得多。我們是在液體還熱的時候才將羊毛從鍋中取出的。…"
+      ],
+      [
+       636,
+       "第一批產出的羊毛比我們預期的要淡得多。我們是在液體還熱的時候才將羊毛從鍋中取出的。"
+      ]
+     ],
+     "value": "第一批產出的羊毛比我們預期的要淡得多。我們是在液體還熱的時候才將羊毛從鍋中取出的。",
+     "box": [
+      59,
+      330,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      386,
+      760,
+      26
+     ],
+     "source": "The first batch came out much paler than we expected. We had taken the wool out of the pot while the liquid was still hot.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "第一批產出的羊毛比我們預期的要淡得多。我們是在液體還熱的時候才將羊毛從鍋中取出的。",
+     "ms": 636
+    },
+    {
+     "k": "13",
+     "orig": "For the next one we left it in overnight. By morning the water had almost no colour left, but the wool was a deep gold.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      282,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       697,
+       "下一次我們…"
+      ],
+      [
+       769,
+       "下一次我們把它留了一晚。到了早上，…"
+      ],
+      [
+       853,
+       "下一次我們把它留了一晚。到了早上，水幾乎沒留下任何顏色，但羊毛…"
+      ],
+      [
+       898,
+       "下一次我們把它留了一晚。到了早上，水幾乎沒留下任何顏色，但羊毛卻呈深金色。"
+      ]
+     ],
+     "value": "下一次我們把它留了一晚。到了早上，水幾乎沒留下任何顏色，但羊毛卻呈深金色。",
+     "box": [
+      59,
+      426,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      482,
+      760,
+      26
+     ],
+     "source": "For the next one we left it in overnight. By morning the water had almost no colour left, but the wool was a deep gold.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "下一次我們把它留了一晚。到了早上，水幾乎沒留下任何顏色，但羊毛卻呈深金色。",
+     "ms": 898
+    },
+    {
+     "k": "14",
+     "orig": "Some people add salt at this stage. We tried that once and could see no difference at all.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      348,
+      760,
+      26
+     ],
+     "trace": [
+      [
+       697,
+       "有些人會…"
+      ],
+      [
+       769,
+       "有些人會在此階段加入鹽。我們試過一次，…"
+      ],
+      [
+       834,
+       "有些人會在此階段加入鹽。我們試過一次，結果完全沒感覺到任何差異。"
+      ]
+     ],
+     "value": "有些人會在此階段加入鹽。我們試過一次，結果完全沒感覺到任何差異。",
+     "box": [
+      59,
+      522,
+      760,
+      56
+     ],
+     "line": [
+      59,
+      552,
+      760,
+      26
+     ],
+     "source": "Some people add salt at this stage. We tried that once and could see no difference at all.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "有些人會在此階段加入鹽。我們試過一次，結果完全沒感覺到任何差異。",
+     "ms": 834
+    },
+    {
+     "k": "15",
+     "orig": "If you rinse it under a running tap, keep the temperature steady. A sudden change can make the fibres stick together.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      388,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       891,
+       "如果在流水…"
+      ],
+      [
+       962,
+       "如果在流水下沖洗，請保持溫度…"
+      ],
+      [
+       1027,
+       "如果在流水下沖洗，請保持溫度穩定。突然變化可能會導致纖…"
+      ],
+      [
+       1066,
+       "如果在流水下沖洗，請保持溫度穩定。突然變化可能會導致纖維黏在一起。"
+      ]
+     ],
+     "value": "如果在流水下沖洗，請保持溫度穩定。突然變化可能會導致纖維黏在一起。",
+     "box": [
+      59,
+      592,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      648,
+      760,
+      26
+     ],
+     "source": "If you rinse it under a running tap, keep the temperature steady. A sudden change can make the fibres stick together.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "如果在流水下沖洗，請保持溫度穩定。突然變化可能會導致纖維黏在一起。",
+     "ms": 1066
+    },
+    {
+     "k": "16",
+     "orig": "We hang the wet yarn in the shade rather than in direct sunlight. It usually takes a full day to dry, sometimes longer in winter.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      453,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       956,
+       "我們將濕…"
+      ],
+      [
+       1027,
+       "我們將濕毛線晾在陰涼處，而…"
+      ],
+      [
+       1117,
+       "我們將濕毛線晾在陰涼處，而非陽光直射下。通常需要一整天…"
+      ],
+      [
+       1188,
+       "我們將濕毛線晾在陰涼處，而非陽光直射下。通常需要一整天才能晾乾，冬季有時會更…"
+      ],
+      [
+       1208,
+       "我們將濕毛線晾在陰涼處，而非陽光直射下。通常需要一整天才能晾乾，冬季有時會更久。"
+      ]
+     ],
+     "value": "我們將濕毛線晾在陰涼處，而非陽光直射下。通常需要一整天才能晾乾，冬季有時會更久。",
+     "box": [
+      59,
+      688,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      744,
+      760,
+      26
+     ],
+     "source": "We hang the wet yarn in the shade rather than in direct sunlight. It usually takes a full day to dry, sometimes longer in winter.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "我們將濕毛線晾在陰涼處，而非陽光直射下。通常需要一整天才能晾乾，冬季有時會更久。",
+     "ms": 1208
+    },
+    {
+     "k": "17",
+     "orig": "I tie a short sample to a card and write the date on the back. My sister keeps the rest until she has enough to knit a pair of gloves.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      519,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1130,
+       "我將一個…"
+      ],
+      [
+       1201,
+       "我將一個短樣品繫在卡片上，並在…"
+      ],
+      [
+       1271,
+       "我將一個短樣品繫在卡片上，並在背面寫上日期。我妹…"
+      ],
+      [
+       1342,
+       "我將一個短樣品繫在卡片上，並在背面寫上日期。我妹妹則把剩下的留著，直到她…"
+      ],
+      [
+       1408,
+       "我將一個短樣品繫在卡片上，並在背面寫上日期。我妹妹則把剩下的留著，直到她編好一雙手套為止。"
+      ]
+     ],
+     "value": "我將一個短樣品繫在卡片上，並在背面寫上日期。我妹妹則把剩下的留著，直到她編好一雙手套為止。",
+     "box": [
+      59,
+      783,
+      760,
+      108
+     ],
+     "line": [
+      59,
+      839,
+      760,
+      52
+     ],
+     "source": "I tie a short sample to a card and write the date on the back. My sister keeps the rest until she has enough to knit a pair of gloves.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "我將一個短樣品繫在卡片上，並在背面寫上日期。我妹妹則把剩下的留著，直到她編好一雙手套為止。",
+     "ms": 1408
+    },
+    {
+     "k": "18",
+     "orig": "An order for matching scarves came in last week. We turned it down because we cannot promise the same shade twice.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      585,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1264,
+       "上週收到…"
+      ],
+      [
+       1336,
+       "上週收到了一份配套圍巾的訂單。…"
+      ],
+      [
+       1407,
+       "上週收到了一份配套圍巾的訂單。我們婉拒了，因為無法保證兩次…"
+      ],
+      [
+       1453,
+       "上週收到了一份配套圍巾的訂單。我們婉拒了，因為無法保證兩次都能有相同的色調。"
+      ]
+     ],
+     "value": "上週收到了一份配套圍巾的訂單。我們婉拒了，因為無法保證兩次都能有相同的色調。",
+     "box": [
+      59,
+      905,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      961,
+      760,
+      26
+     ],
+     "source": "An order for matching scarves came in last week. We turned it down because we cannot promise the same shade twice.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "上週收到了一份配套圍巾的訂單。我們婉拒了，因為無法保證兩次都能有相同的色調。",
+     "ms": 1453
+    }
+   ],
+   "metrics": {
+    "coverage": 10,
+    "total": 10,
+    "preview": 90,
+    "first": 252,
+    "screen": 1508,
+    "body": 1453,
+    "full": 1508
+   },
+   "overflow": [
+    1140,
+    1140,
+    null
+   ],
+   "diff": []
+  },
+  {
+   "name": "blind-three-3",
+   "start": 1797832992873,
+   "initial": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual"
+   },
+   "state": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual",
+    "done": 10,
+    "total": 10,
+    "pending": 0,
+    "failed": 0,
+    "manga": 0,
+    "auto": false
+   },
+   "rows": [
+    {
+     "k": "h1",
+     "orig": "市民プールの利用方法が変わります",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      59,
+      33,
+      760,
+      34
+     ],
+     "trace": [
+      [
+       1655,
+       "市民泳池…"
+      ],
+      [
+       1704,
+       "市民泳池的使用方式將有所變更"
+      ]
+     ],
+     "value": "市民泳池的使用方式將有所變更",
+     "box": [
+      59,
+      81,
+      760,
+      73
+     ],
+     "line": [
+      59,
+      118,
+      393,
+      33
+     ],
+     "source": "市民プールの利用方法が変わります",
+     "gap": 4,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "市民泳池的使用方式將有所變更",
+     "ms": 1704
+    },
+    {
+     "k": "19",
+     "orig": "来月から市民プールの開場時刻が一時間早くなります。ただし、日曜日はこれまでと同じ午前九時に開きます。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      85,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       213,
+       "從下個月…"
+      ],
+      [
+       227,
+       "從下個月起，市民泳池的開放時間將提前一小時…"
+      ],
+      [
+       272,
+       "從下個月起，市民泳池的開放時間將提前一小時。不過，週日仍將維持原先的上…"
+      ],
+      [
+       312,
+       "從下個月起，市民泳池的開放時間將提前一小時。不過，週日仍將維持原先的上午九點開放。"
+      ]
+     ],
+     "value": "從下個月起，市民泳池的開放時間將提前一小時。不過，週日仍將維持原先的上午九點開放。",
+     "box": [
+      59,
+      173,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      229,
+      760,
+      26
+     ],
+     "source": "来月から市民プールの開場時刻が一時間早くなります。ただし、日曜日はこれまでと同じ午前九時に開きます。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "從下個月起，市民泳池的開放時間將提前一小時。不過，週日仍將維持原先的上午九點開放。",
+     "ms": 312
+    },
+    {
+     "k": "20",
+     "orig": "玄関を入って右手に新しい券売機を設置しました。回数券をお持ちの方は、そのまま受付にお進みください。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      151,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       428,
+       "進入玄關…"
+      ],
+      [
+       439,
+       "進入玄關後，右手邊設定了新的自動售票機。持…"
+      ],
+      [
+       473,
+       "進入玄關後，右手邊設定了新的自動售票機。持有多次票的人，請直接…"
+      ],
+      [
+       532,
+       "進入玄關後，右手邊設定了新的自動售票機。持有多次票的人，請直接前往櫃檯辦理。"
+      ]
+     ],
+     "value": "進入玄關後，右手邊設定了新的自動售票機。持有多次票的人，請直接前往櫃檯辦理。",
+     "box": [
+      59,
+      268,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      324,
+      760,
+      26
+     ],
+     "source": "玄関を入って右手に新しい券売機を設置しました。回数券をお持ちの方は、そのまま受付にお進みください。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "進入玄關後，右手邊設定了新的自動售票機。持有多次票的人，請直接前往櫃檯辦理。",
+     "ms": 532
+    },
+    {
+     "k": "21",
+     "orig": "この機械では紙幣も使えますが、おつりはすべて硬貨で出ます。両替だけのご利用はご遠慮ください。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      217,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       479,
+       "本機器亦…"
+      ],
+      [
+       548,
+       "本機器亦可使用紙幣，但找零全部以硬幣…"
+      ],
+      [
+       616,
+       "本機器亦可使用紙幣，但找零全部以硬幣形式支付。請勿僅用…"
+      ],
+      [
+       648,
+       "本機器亦可使用紙幣，但找零全部以硬幣形式支付。請勿僅用於換錢。"
+      ]
+     ],
+     "value": "本機器亦可使用紙幣，但找零全部以硬幣形式支付。請勿僅用於換錢。",
+     "box": [
+      59,
+      364,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      420,
+      760,
+      26
+     ],
+     "source": "この機械では紙幣も使えますが、おつりはすべて硬貨で出ます。両替だけのご利用はご遠慮ください。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "本機器亦可使用紙幣，但找零全部以硬幣形式支付。請勿僅用於換錢。",
+     "ms": 648
+    },
+    {
+     "k": "22",
+     "orig": "更衣室のロッカーを使うには百円玉が一枚必要です。鍵を差し込んで扉を開けると、お金が戻ります。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      282,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       578,
+       "使用更衣室…"
+      ],
+      [
+       647,
+       "使用更衣室的置物櫃需要一枚百日圓硬幣…"
+      ],
+      [
+       716,
+       "使用更衣室的置物櫃需要一枚百日圓硬幣。將鑰匙插入…"
+      ],
+      [
+       807,
+       "使用更衣室的置物櫃需要一枚百日圓硬幣。將鑰匙插入後…"
+      ],
+      [
+       877,
+       "使用更衣室的置物櫃需要一枚百日圓硬幣。將鑰匙插入後開門，錢就會退回來。"
+      ]
+     ],
+     "value": "使用更衣室的置物櫃需要一枚百日圓硬幣。將鑰匙插入後開門，錢就會退回來。",
+     "box": [
+      59,
+      460,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      516,
+      760,
+      26
+     ],
+     "source": "更衣室のロッカーを使うには百円玉が一枚必要です。鍵を差し込んで扉を開けると、お金が戻ります。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "使用更衣室的置物櫃需要一枚百日圓硬幣。將鑰匙插入後開門，錢就會退回來。",
+     "ms": 877
+    },
+    {
+     "k": "23",
+     "orig": "その鍵は手首につけたまま泳いでください。プールの端に置いたままにすると、ほかの人のものと区別がつきません。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      348,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       722,
+       "請將該鑰…"
+      ],
+      [
+       813,
+       "請將該鑰匙…"
+      ],
+      [
+       893,
+       "請將該鑰匙戴在手腕上游泳。如果留在…"
+      ],
+      [
+       950,
+       "請將該鑰匙戴在手腕上游泳。如果留在泳池邊緣，就無法與…"
+      ],
+      [
+       1020,
+       "請將該鑰匙戴在手腕上游泳。如果留在泳池邊緣，就無法與他人的鑰匙區分開來。…"
+      ],
+      [
+       1096,
+       "請將該鑰匙戴在手腕上游泳。如果留在泳池邊緣，就無法與他人的鑰匙區分開來。"
+      ]
+     ],
+     "value": "請將該鑰匙戴在手腕上游泳。如果留在泳池邊緣，就無法與他人的鑰匙區分開來。",
+     "box": [
+      59,
+      556,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      612,
+      760,
+      26
+     ],
+     "source": "その鍵は手首につけたまま泳いでください。プールの端に置いたままにすると、ほかの人のものと区別がつきません。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "請將該鑰匙戴在手腕上游泳。如果留在泳池邊緣，就無法與他人的鑰匙區分開來。",
+     "ms": 1096
+    },
+    {
+     "k": "24",
+     "orig": "平日の夕方は手前の二つのコースを子どもの教室に使います。教室が終わるまでは奥のコースで泳いでください。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      414,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       932,
+       "平日傍晚…"
+      ],
+      [
+       1001,
+       "平日傍晚，我會將前方的兩條泳道用…"
+      ],
+      [
+       1097,
+       "平日傍晚，我會將前方的兩條泳道用於孩子的教室。在教室結束前，請…"
+      ],
+      [
+       1123,
+       "平日傍晚，我會將前方的兩條泳道用於孩子的教室。在教室結束前，請在後方的泳道游泳。"
+      ]
+     ],
+     "value": "平日傍晚，我會將前方的兩條泳道用於孩子的教室。在教室結束前，請在後方的泳道游泳。",
+     "box": [
+      59,
+      651,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      707,
+      760,
+      26
+     ],
+     "source": "平日の夕方は手前の二つのコースを子どもの教室に使います。教室が終わるまでは奥のコースで泳いでください。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "平日傍晚，我會將前方的兩條泳道用於孩子的教室。在教室結束前，請在後方的泳道游泳。",
+     "ms": 1123
+    },
+    {
+     "k": "25",
+     "orig": "水の中を歩きたい方のために、壁に沿って手すりを取り付けました。そこでは泳いだり、立ち止まって話をしたりしないでください。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      479,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1173,
+       "為了方便…"
+      ],
+      [
+       1242,
+       "為了方便想在水中行走的人，我在牆…"
+      ],
+      [
+       1403,
+       "為了方便想在水中行走的人，我在牆邊安裝了扶手。請不要在那…"
+      ],
+      [
+       1471,
+       "為了方便想在水中行走的人，我在牆邊安裝了扶手。請不要在那裡游泳，或停下來…"
+      ],
+      [
+       1498,
+       "為了方便想在水中行走的人，我在牆邊安裝了扶手。請不要在那裡游泳，或停下來交談。"
+      ]
+     ],
+     "value": "為了方便想在水中行走的人，我在牆邊安裝了扶手。請不要在那裡游泳，或停下來交談。",
+     "box": [
+      59,
+      747,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      803,
+      760,
+      26
+     ],
+     "source": "水の中を歩きたい方のために、壁に沿って手すりを取り付けました。そこでは泳いだり、立ち止まって話をしたりしないでください。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "為了方便想在水中行走的人，我在牆邊安裝了扶手。請不要在那裡游泳，或停下來交談。",
+     "ms": 1498
+    },
+    {
+     "k": "26",
+     "orig": "雷が聞こえた場合は、係員の指示に従って水から上がってください。雨が降っていなくても同じです。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      545,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1179,
+       "若聽到雷…"
+      ],
+      [
+       1248,
+       "若聽到雷聲，請依照工作人員的指示離開水…"
+      ],
+      [
+       1395,
+       "若聽到雷聲，請依照工作人員的指示離開水邊。即使沒有下雨也一樣…"
+      ],
+      [
+       1409,
+       "若聽到雷聲，請依照工作人員的指示離開水邊。即使沒有下雨也一樣。"
+      ]
+     ],
+     "value": "若聽到雷聲，請依照工作人員的指示離開水邊。即使沒有下雨也一樣。",
+     "box": [
+      59,
+      843,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      899,
+      760,
+      26
+     ],
+     "source": "雷が聞こえた場合は、係員の指示に従って水から上がってください。雨が降っていなくても同じです。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "若聽到雷聲，請依照工作人員的指示離開水邊。即使沒有下雨也一樣。",
+     "ms": 1409
+    },
+    {
+     "k": "27",
+     "orig": "忘れ物は受付で二週間お預かりします。水着に名前が書いてあっても、こちらから連絡することはありません。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      610,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1458,
+       "遺忘物品…"
+      ],
+      [
+       1525,
+       "遺忘物品將在櫃檯寄放兩週。…"
+      ],
+      [
+       1594,
+       "遺忘物品將在櫃檯寄放兩週。即使泳裝上有寫上姓名，我們也不會…"
+      ],
+      [
+       1627,
+       "遺忘物品將在櫃檯寄放兩週。即使泳裝上有寫上姓名，我們也不會主動聯絡。"
+      ]
+     ],
+     "value": "遺忘物品將在櫃檯寄放兩週。即使泳裝上有寫上姓名，我們也不會主動聯絡。",
+     "box": [
+      59,
+      939,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      994,
+      760,
+      26
+     ],
+     "source": "忘れ物は受付で二週間お預かりします。水着に名前が書いてあっても、こちらから連絡することはありません。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "遺忘物品將在櫃檯寄放兩週。即使泳裝上有寫上姓名，我們也不會主動聯絡。",
+     "ms": 1627
+    }
+   ],
+   "metrics": {
+    "coverage": 10,
+    "total": 10,
+    "preview": 213,
+    "first": 312,
+    "screen": 1704,
+    "body": 1627,
+    "full": 1704
+   },
+   "overflow": [
+    1140,
+    1140,
+    null
+   ],
+   "diff": []
+  },
+  {
+   "name": "blind-three-4",
+   "start": 1797832995720,
+   "initial": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual"
+   },
+   "state": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual",
+    "done": 10,
+    "total": 10,
+    "pending": 0,
+    "failed": 0,
+    "manga": 0,
+    "auto": false
+   },
+   "rows": [
+    {
+     "k": "h1",
+     "orig": "港で小さな船を直した夏",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      59,
+      33,
+      760,
+      34
+     ],
+     "trace": [
+      [
+       1448,
+       "在港口修理…"
+      ],
+      [
+       1481,
+       "在港口修理小船的夏天"
+      ]
+     ],
+     "value": "在港口修理小船的夏天",
+     "box": [
+      59,
+      81,
+      760,
+      39
+     ],
+     "line": [
+      368,
+      84,
+      296,
+      33
+     ],
+     "source": "港で小さな船を直した夏",
+     "gap": -33,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "在港口修理小船的夏天",
+     "ms": 1481
+    },
+    {
+     "k": "28",
+     "orig": "叔父が漁をやめた年に、木でできた小さな船を譲ってくれました。夏休みの間に父と二人で直すことにしました。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      85,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       102,
+       "在我叔叔…"
+      ],
+      [
+       171,
+       "在我叔叔停止捕魚的那一年，他把一艘木製…"
+      ],
+      [
+       240,
+       "在我叔叔停止捕魚的那一年，他把一艘木製的小船讓給了我。暑假期間，我…"
+      ],
+      [
+       277,
+       "在我叔叔停止捕魚的那一年，他把一艘木製的小船讓給了我。暑假期間，我和父親決定一起修理。"
+      ]
+     ],
+     "value": "在我叔叔停止捕魚的那一年，他把一艘木製的小船讓給了我。暑假期間，我和父親決定一起修理。",
+     "box": [
+      59,
+      139,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      195,
+      760,
+      26
+     ],
+     "source": "叔父が漁をやめた年に、木でできた小さな船を譲ってくれました。夏休みの間に父と二人で直すことにしました。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "在我叔叔停止捕魚的那一年，他把一艘木製的小船讓給了我。暑假期間，我和父親決定一起修理。",
+     "ms": 277
+    },
+    {
+     "k": "29",
+     "orig": "船底には思ったより深い傷がありました。そこから水が入らないかどうか、まず港で確かめました。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      151,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       338,
+       "船底有比…"
+      ],
+      [
+       464,
+       "船底有比想像中更深的傷口。我先…"
+      ],
+      [
+       531,
+       "船底有比想像中更深的傷口。我先在港口確認是否有水滲入…"
+      ],
+      [
+       547,
+       "船底有比想像中更深的傷口。我先在港口確認是否有水滲入。"
+      ]
+     ],
+     "value": "船底有比想像中更深的傷口。我先在港口確認是否有水滲入。",
+     "box": [
+      59,
+      235,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      291,
+      760,
+      26
+     ],
+     "source": "船底には思ったより深い傷がありました。そこから水が入らないかどうか、まず港で確かめました。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "船底有比想像中更深的傷口。我先在港口確認是否有水滲入。",
+     "ms": 547
+    },
+    {
+     "k": "30",
+     "orig": "その日は風が強く、岸に結んだままでも船が大きく揺れました。結局、調べられたのは片側だけでした。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      217,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       339,
+       "那天風很…"
+      ],
+      [
+       405,
+       "那天風很大，船即使繫在岸邊也…"
+      ],
+      [
+       473,
+       "那天風很大，船即使繫在岸邊也劇…"
+      ],
+      [
+       544,
+       "那天風很大，船即使繫在岸邊也劇烈搖晃。結果，僅有一側…"
+      ],
+      [
+       574,
+       "那天風很大，船即使繫在岸邊也劇烈搖晃。結果，僅有一側被調查到。"
+      ]
+     ],
+     "value": "那天風很大，船即使繫在岸邊也劇烈搖晃。結果，僅有一側被調查到。",
+     "box": [
+      59,
+      330,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      386,
+      760,
+      26
+     ],
+     "source": "その日は風が強く、岸に結んだままでも船が大きく揺れました。結局、調べられたのは片側だけでした。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "那天風很大，船即使繫在岸邊也劇烈搖晃。結果，僅有一側被調查到。",
+     "ms": 574
+    },
+    {
+     "k": "31",
+     "orig": "翌朝、近所の人が古い板を何枚か持ってきてくれました。以前は家の床に使っていたものだそうです。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      282,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       632,
+       "隔天早上…"
+      ],
+      [
+       701,
+       "隔天早上，鄰居帶來了幾塊舊木板…"
+      ],
+      [
+       773,
+       "隔天早上，鄰居帶來了幾塊舊木板。據說以前是用在家裡的地…"
+      ],
+      [
+       800,
+       "隔天早上，鄰居帶來了幾塊舊木板。據說以前是用在家裡的地板上。"
+      ]
+     ],
+     "value": "隔天早上，鄰居帶來了幾塊舊木板。據說以前是用在家裡的地板上。",
+     "box": [
+      59,
+      426,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      482,
+      760,
+      26
+     ],
+     "source": "翌朝、近所の人が古い板を何枚か持ってきてくれました。以前は家の床に使っていたものだそうです。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "隔天早上，鄰居帶來了幾塊舊木板。據說以前是用在家裡的地板上。",
+     "ms": 800
+    },
+    {
+     "k": "32",
+     "orig": "この中から節の少ないものを選び、傷んだ部分と同じ形に切りました。一枚目は少し短くなってしまいました。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      348,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       638,
+       "從中挑選…"
+      ],
+      [
+       707,
+       "從中挑選節數較少的，並裁剪成與…"
+      ],
+      [
+       773,
+       "從中挑選節數較少的，並裁剪成與受損部分的相同形狀。第一片…"
+      ],
+      [
+       824,
+       "從中挑選節數較少的，並裁剪成與受損部分的相同形狀。第一片稍微短了一點。"
+      ]
+     ],
+     "value": "從中挑選節數較少的，並裁剪成與受損部分的相同形狀。第一片稍微短了一點。",
+     "box": [
+      59,
+      522,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      578,
+      760,
+      26
+     ],
+     "source": "この中から節の少ないものを選び、傷んだ部分と同じ形に切りました。一枚目は少し短くなってしまいました。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "從中挑選節數較少的，並裁剪成與受損部分的相同形狀。第一片稍微短了一點。",
+     "ms": 824
+    },
+    {
+     "k": "33",
+     "orig": "父が板を押さえている間に、私が下からねじを締めました。最後の一本を締め終えたころには、もう昼を過ぎていました。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      414,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       877,
+       "在父親按…"
+      ],
+      [
+       947,
+       "在父親按住板子的時候，我從下面…"
+      ],
+      [
+       1025,
+       "在父親按住板子的時候，我從下面擰緊螺絲。等我擰…"
+      ],
+      [
+       1112,
+       "在父親按住板子的時候，我從下面擰緊螺絲。等我擰完了最後一顆時，已經過了中…"
+      ],
+      [
+       1112,
+       "在父親按住板子的時候，我從下面擰緊螺絲。等我擰完了最後一顆時，已經過了中午。"
+      ]
+     ],
+     "value": "在父親按住板子的時候，我從下面擰緊螺絲。等我擰完了最後一顆時，已經過了中午。",
+     "box": [
+      59,
+      618,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      674,
+      760,
+      26
+     ],
+     "source": "父が板を押さえている間に、私が下からねじを締めました。最後の一本を締め終えたころには、もう昼を過ぎていました。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "在父親按住板子的時候，我從下面擰緊螺絲。等我擰完了最後一顆時，已經過了中午。",
+     "ms": 1112
+    },
+    {
+     "k": "34",
+     "orig": "塗料が乾くまで三日はかかると言われました。それでも待ちきれず、毎朝作業場をのぞきに行きました。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      479,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       877,
+       "有人告訴…"
+      ],
+      [
+       947,
+       "有人告訴我，塗料需要三天才能乾。即便…"
+      ],
+      [
+       1018,
+       "有人告訴我，塗料需要三天才能乾。即便如此，我還是等不及，每天早…"
+      ],
+      [
+       1088,
+       "有人告訴我，塗料需要三天才能乾。即便如此，我還是等不及，每天早上都會去工作室看看。"
+      ]
+     ],
+     "value": "有人告訴我，塗料需要三天才能乾。即便如此，我還是等不及，每天早上都會去工作室看看。",
+     "box": [
+      59,
+      713,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      769,
+      760,
+      26
+     ],
+     "source": "塗料が乾くまで三日はかかると言われました。それでも待ちきれず、毎朝作業場をのぞきに行きました。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "有人告訴我，塗料需要三天才能乾。即便如此，我還是等不及，每天早上都會去工作室看看。",
+     "ms": 1088
+    },
+    {
+     "k": "35",
+     "orig": "ようやく海に出たとき、最初に乗せたのは叔父でした。船の色が変わったことには、しばらく気づかなかったようです。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      545,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1164,
+       "當我們終…"
+      ],
+      [
+       1235,
+       "當我們終於出海時，首先搭上船的是…"
+      ],
+      [
+       1304,
+       "當我們終於出海時，首先搭上船的是我的叔叔。他似乎有一…"
+      ],
+      [
+       1372,
+       "當我們終於出海時，首先搭上船的是我的叔叔。他似乎有一段時間沒注意到船的顏色變…"
+      ],
+      [
+       1393,
+       "當我們終於出海時，首先搭上船的是我的叔叔。他似乎有一段時間沒注意到船的顏色變了。"
+      ]
+     ],
+     "value": "當我們終於出海時，首先搭上船的是我的叔叔。他似乎有一段時間沒注意到船的顏色變了。",
+     "box": [
+      59,
+      809,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      865,
+      760,
+      26
+     ],
+     "source": "ようやく海に出たとき、最初に乗せたのは叔父でした。船の色が変わったことには、しばらく気づかなかったようです。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "當我們終於出海時，首先搭上船的是我的叔叔。他似乎有一段時間沒注意到船的顏色變了。",
+     "ms": 1393
+    },
+    {
+     "k": "36",
+     "orig": "今でも船を使った日は必ず真水で洗っています。次に直すときは、父に頼らず自分でやってみたいと思います。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      610,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1165,
+       "至今只要…"
+      ],
+      [
+       1235,
+       "至今只要是搭船的日子，我一定會用…"
+      ],
+      [
+       1304,
+       "至今只要是搭船的日子，我一定會用清水清洗。下次維修時，…"
+      ],
+      [
+       1372,
+       "至今只要是搭船的日子，我一定會用清水清洗。下次維修時，我想不依賴父親，自己嘗試…"
+      ],
+      [
+       1414,
+       "至今只要是搭船的日子，我一定會用清水清洗。下次維修時，我想不依賴父親，自己嘗試看看。"
+      ]
+     ],
+     "value": "至今只要是搭船的日子，我一定會用清水清洗。下次維修時，我想不依賴父親，自己嘗試看看。",
+     "box": [
+      59,
+      905,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      961,
+      760,
+      26
+     ],
+     "source": "今でも船を使った日は必ず真水で洗っています。次に直すときは、父に頼らず自分でやってみたいと思います。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "至今只要是搭船的日子，我一定會用清水清洗。下次維修時，我想不依賴父親，自己嘗試看看。",
+     "ms": 1414
+    }
+   ],
+   "metrics": {
+    "coverage": 10,
+    "total": 10,
+    "preview": 102,
+    "first": 277,
+    "screen": 1481,
+    "body": 1414,
+    "full": 1481
+   },
+   "overflow": [
+    1140,
+    1140,
+    null
+   ],
+   "diff": []
+  }
+ ],
+ "network": [
+  "https://example.invalid/fixture",
+  "https://example.invalid/fixture",
+  "https://example.invalid/fixture",
+  "https://example.invalid/fixture"
+ ],
+ "errors": [],
+ "activity": [
+  [
+   5029,
+   248,
+   0
+  ],
+  [
+   10039,
+   503,
+   0
+  ],
+  [
+   15035,
+   247,
+   0
+  ]
+ ],
+ "functional": false,
+ "load": [
+  3.7587890625,
+  5.35107421875,
+  6.66748046875
+ ],
+ "pressure": [
+  [
+   5029,
+   3.61767578125,
+   false
+  ],
+  [
+   10039,
+   3.96826171875,
+   false
+  ],
+  [
+   15035,
+   3.970703125,
+   false
+  ]
+ ],
+ "app": "/Volumes/VLWeb471/study3/product/VocaLume.app/Contents/MacOS/VocaLume",
+ "native": {
+  "id": "jbgmcaoehmlihkjnlkkjpmkhbiccflip",
+  "files": [
+   {
+    "name": "org.jtl.companion",
+    "description": "VocaLume isolated test",
+    "path": "/Volumes/VLWeb471/tmp/vl-port-jHR4wu/Library/Application Support/JapaneseLiveCaption/launch-org.jtl.companion",
+    "type": "stdio",
+    "allowed_origins": [
+     "chrome-extension://jbgmcaoehmlihkjnlkkjpmkhbiccflip/"
+    ]
+   },
+   {
+    "name": "org.jtl.ui_language",
+    "description": "VocaLume isolated test",
+    "path": "/Volumes/VLWeb471/tmp/vl-port-jHR4wu/Library/Application Support/JapaneseLiveCaption/launch-org.jtl.ui_language",
+    "type": "stdio",
+    "allowed_origins": [
+     "chrome-extension://jbgmcaoehmlihkjnlkkjpmkhbiccflip/"
+    ]
+   }
+  ],
+  "started": "org.jtl.companion\n"
+ },
+ "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/145.0.0.0 Safari/537.36",
+ "headingAudit": {
+  "rows": [
+   {
+    "at": 1797832986942,
+    "textHash": "4cd7bf5d4f10050a5a1cdc8b420b5095fbb32e36b599fd90189228f4bd58537d",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832986942,
+    "textHash": "57e2de5a5d33454b955323be759aedc52dbac9c50ff84f347b9230a47cc7ae18",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "c55f54a0ba30f2419b018d7487ea0322c59c0780e8bb22be2ab752a0257569bd",
+    "terms": false
+   },
+   {
+    "at": 1797832988097,
+    "textHash": "6629cd9b2e37d876f24717a49c04060d3bfdd29c74800dee5ff2a742ffbd3077",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "88dfc82f3376bac698edc05c1c29a8d374b19ca4d1e3a268202568b7d1ab2d75",
+    "terms": false
+   },
+   {
+    "at": 1797832988330,
+    "textHash": "8ccbfa94462ec9fd3836ea6d78597a732381f4f01d20a69232c270f6c2d1c53e",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "858b79735049eacccf9ee3949de2f203c35dae84a3345235803bd80a04d0b380",
+    "terms": false
+   },
+   {
+    "at": 1797832988367,
+    "textHash": "efc79fab9fbfa93a002644965a34805f9c34162474f7db21167e87f4b05123a4",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "d086fed2f7bf1c50c51e73dbb3a51cc9c685fee91202809f875b6dd605185233",
+    "terms": false
+   },
+   {
+    "at": 1797832988626,
+    "textHash": "b06fe039984aab7f47de1a8f85bbc81fc4de25ff4d9b527c085428f535002d49",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "4aacac8806e09d8bee25c5b0552efd622b8bed7808c31800151237ad0bd15d66",
+    "terms": false
+   },
+   {
+    "at": 1797832988649,
+    "textHash": "c467869826b8e3da05d813a0219461bd6802951aaae8ab40bf38a767601132e5",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "91c5824a4caf29273a951ad4dc24d8e6b2eced2236953eb2b7a510f843153d99",
+    "terms": false
+   },
+   {
+    "at": 1797832988891,
+    "textHash": "2caf79b70fd9b307476a77892a70de55a9f6b4130a826d106a91286b01257070",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "a522c625c89b33c5ee02e0dfc5982b578a72d1ec3f648439e748ab9bfe1ca558",
+    "terms": false
+   },
+   {
+    "at": 1797832988913,
+    "textHash": "ce103957f03cc0a15f871167f9c7582791cc8611d784f092fbc050fcaad7cb16",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "624eb3fb9004bacfe8b390104add3eec6867aeefd67a03be0717c7573a9ded92",
+    "terms": false
+   },
+   {
+    "at": 1797832989159,
+    "textHash": "09e4488622f77a8fd402c708c7d720573bb9b0d5d1c6daa50f6c2d023e7e889b",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832990275,
+    "textHash": "5e914bf5be264232cdc814f3614815d2064c367f9813deb3e37906e2ad4accb1",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832990291,
+    "textHash": "80e499ddb23f76d83243da2f24568f209712cb7569fea1b3021f988b47a63080",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "66022cca4b2ffca6824c0d9f87ac968540dc89bf52c05d3aab6e16bc23717c62",
+    "terms": false
+   },
+   {
+    "at": 1797832990522,
+    "textHash": "79134fabfdb4f7da26955a8b6ce244be3cac2573398881965224fae30a2b9632",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "98f99d0f62166b19f847184be1d50f30f77ae397128a3e4c6e4bcc7af122df68",
+    "terms": false
+   },
+   {
+    "at": 1797832990889,
+    "textHash": "61e4b340cd28b9a768611ce986bc93cb1a2626e10fee8d2bb716784487b62a40",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "1f3951ab8ed6c9bcb1fd252b00b2ded410eca75501a546602b222bcf5a325f1e",
+    "terms": false
+   },
+   {
+    "at": 1797832990912,
+    "textHash": "d0c6cd87ed2fe5033222a0ef8898ecbaf4f58d51fc5b2e4d75b3a21edb37c324",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "b12d889cd8bf16f8484371db61cb4cdefedb296628af930cf2bd26220ea3e963",
+    "terms": false
+   },
+   {
+    "at": 1797832991106,
+    "textHash": "dfcfd277fe4ded9b86763993684347cca015c17b17762cc2c6f64b4388d86af9",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "d515f393199216783fa589c7529d342a837d74f3a0f0220a55dd723407721d1b",
+    "terms": false
+   },
+   {
+    "at": 1797832991170,
+    "textHash": "92af137856027aadfa7a813a3143f9be3e99b698993f1e0bbc10d9cee1c78b10",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "8cb586ba506d7931c5dbf21e6ed2125523a439a56f8f9fb1cc6ea5dd5103bd21",
+    "terms": false
+   },
+   {
+    "at": 1797832991338,
+    "textHash": "a6951413298412ce02e775943a31622ac18daa1257519989fc7a34b33436c6b8",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "02f8cc446014cd6e97e251566177ac5b83942ea9b821b1c9d9e5f94b0cb08f83",
+    "terms": false
+   },
+   {
+    "at": 1797832991479,
+    "textHash": "46baf612561705458f92519ca43b49f7e697b3fbcb326167b450417de765e838",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "e3a5d5e732c3a6c03850e20fc421f3ffd45cc33c57dc39dcf117f022630867e1",
+    "terms": false
+   },
+   {
+    "at": 1797832991676,
+    "textHash": "5a26723e4690c40267a6606f863b4cfc5337aa8a8886635584e55946bb89a5ba",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832992935,
+    "textHash": "7a3b873f3883ff4dd0b666aa55fe1aee9633bdae9a79cf4a5bce3c48de007801",
+    "group": false,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832993094,
+    "textHash": "f05ffbd21ef81ba6ce59418c77b5ccbebd971d235c5f7b3aab92e1304977bcb9",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832993309,
+    "textHash": "cba2d8d2c1e54a412ea8c699a6c0106a305133ece0c7ebb7234b6fa836ac9e0f",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832993418,
+    "textHash": "58df81024720f6b90c0707014315856cf3d6f33bdaa3b97b3c1ae29eaf2aadf7",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832993534,
+    "textHash": "11997f42948f6d6c0ef3cbc6a09ad8d4eaaf8ae900057340e2c87fd3551198d0",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832993763,
+    "textHash": "ce92709cdcf038a39a5fe4662a37410569a3c0acc547e37a685f077d3bad1e46",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832993987,
+    "textHash": "3857cc3ee96d63d1595cb7d40a9631b6da701c01c7c1e09e5251118939e4b67b",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832994009,
+    "textHash": "5c2a85a88fd4c1aaef7ae7829ef36f24d07aade9bda5c6d6b8f398d43224e43a",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832994294,
+    "textHash": "467f90822ca93149df1580f45c1a6c40e8dc0c1a3b0533fb848cc6218a47f769",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832994386,
+    "textHash": "19322dbcd8878e7442bf399004adb3e524c86670b731891256f9290ebe0f3ef6",
+    "group": false,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832995771,
+    "textHash": "06ec8af6eb21a2a57dd0711e34aed47c4fb76c7a695b220928d6e462fe4a38d0",
+    "group": false,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832995771,
+    "textHash": "84950f9da55950398fc51eb2b920ae6834db47e94abdbf92d24d67b35352e112",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832996011,
+    "textHash": "c0fe3e625e87eb513531f71f21bea8b1fb0a75f40a5371702ca64bab00b749fd",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832996286,
+    "textHash": "eeccfbf094489ce0f8c406b8adf6a78c8b6e4293ea76b67d6e5bd44ea9af8773",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832996311,
+    "textHash": "91f3eae6389c61b8dd3a46bcf122992ee27ee992a6c238623fa13e8f79ca36c2",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832996539,
+    "textHash": "3657103397972c50e3296b394678e6b016f9045e5f265659b04ce39b207b4c99",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832996559,
+    "textHash": "46785249f30752cb4b4ee3254ad7cbaa3344242a9cb7489e98a64d86d86df7d9",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832996827,
+    "textHash": "8a1135394cea3d76e8d9799c7435f2ff49e90e32baec39f673f2bee00aabb66d",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832996849,
+    "textHash": "4049c9cb0758fe8e14b5ba06278c0062356d3cd788df02a3033c8f2af9098007",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797832997133,
+    "textHash": "804863897c3b937eba4146eca3cb6642fc9c7549a31b096407f68faa64dc449d",
+    "group": false,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   }
+  ],
+  "invalid": 0
+ }
+}

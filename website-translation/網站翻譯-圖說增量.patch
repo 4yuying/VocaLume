@@ -1,0 +1,58 @@
+diff --git a/extension/reader/content.js b/extension/reader/content.js
+--- a/extension/reader/content.js
++++ b/extension/reader/content.js
+@@ -91,7 +91,8 @@
+     const nearby = owner?.previousElementSibling;
+     const context = nearby?.matches('p,h1,h2,h3,h4,blockquote') && !nearby.matches(SKIP_SELECTOR) &&
+       !owner.closest('[role="log"],[role="feed"]') ? (page.blocks.get(nearby)?.source || T.elementText(nearby)).slice(-320) : '';
+-    const glossary = T.readingTerms(source, direction, context, user);
++    const figure = !!owner?.closest('figure,figcaption,[role="figure"]');
++    const glossary = T.readingTerms(source, direction, context, user, figure);
+     const key = JSON.stringify([direction, local, source, glossary]);
+     if (!memo.has(key)) {
+       const parts = owner || priority ? T.readerParts(source, owner && /^(?:en|fr|es|it|pt|de)-/u.test(direction) ? 420 : 230) : T.splitLongText(source, 1500);
+diff --git a/extension/reader/text-tools.js b/extension/reader/text-tools.js
+--- a/extension/reader/text-tools.js
++++ b/extension/reader/text-tools.js
+@@ -144,8 +144,8 @@
+ 
+   // Resolve ambiguous nouns within a single reading section. Nearby text
+   // is used here only, and never attached to requests or stored in settings.
+-  function readingTerms(text, direction, context, user = []) {
+-    if (!context || user.length || !direction.endsWith('-zh')) return user;
++  function readingTerms(text, direction, context, user = [], figure = false) {
++    if ((!context && !figure) || user.length || !direction.endsWith('-zh')) return user;
+     const scope = context + ' ' + text;
+     const hints = [];
+     const add = (pattern, target) => {
+@@ -163,6 +163,13 @@
+         else add(/返却日/u, '還書日');
+       }
+     } else if (direction === 'en-zh') {
++      // A series in a chart can have a band. Require both a figure and
++      // quantitative context. Do not change music, radio or age groups.
++      if (figure && /\b(?:shaded|percentile|quantile|axis|plotted|median|by (?:day|week|month|year|quarter))\b/iu.test(text) &&
++        /\b(?:narrow(?:er)?|wid(?:e|er|th)|thin(?:ner)?|thick(?:er)?|shaded|upper|lower|darker|lighter)\b/iu.test(text) &&
++        !/\b(?:rock|jazz|music\w*|concerts?|singers?|artists?|stage|songs?|albums?|tour|festival|perform\w*|play\w*|marching|age|salary|radio|frequency|spectrum|wavelength|rubber|wrist|watch|wedding|confidence)\b/iu.test(text)) {
++        add(/\bbands?\b/iu, '帶狀區域');
++      }
+       if (/\b(?:flights?|airports?|boarding pass|airline)\b/iu.test(scope) && !/\b(?:park|stadium|venue)\b/iu.test(scope)) {
+         add(/\bgate(?= [A-Z]?\d)/iu, '登機門');
+       }
+diff --git a/extension/tests/reader.test.mjs b/extension/tests/reader.test.mjs
+--- a/extension/tests/reader.test.mjs
++++ b/extension/tests/reader.test.mjs
+@@ -571,3 +571,13 @@
+  assert.equal(parts[0],intro);
+  assert.ok(parts.some(part=>part.includes(link)));
+ });
++
++test('chart terms require quantitative figure evidence and respect explicit choices',()=>{
++ const terms=(text,figure=true,custom=[])=>Array.from(T.readingTerms(text,'en-zh','',custom,figure),t=>t.target);
++ const sample='Ridership by quarter. The upper band grows wider.';
++ assert.deepEqual(terms(sample),['帶狀區域']);
++ assert.deepEqual(terms(sample,false),[]);
++ assert.deepEqual(terms(sample,true,[{source:'band',target:'區間'}]),['區間']);
++ assert.deepEqual(terms('The shaded band follows the median.'),['帶狀區域']);
++ for(const s of ['The jazz band will perform by the upper deck.','The band plays at a new festival by year end.','The darker radio band is plotted below.','A narrow age band is shown by month.','The confidence band is shaded.','The band will visit in spring.'])assert.deepEqual(terms(s),[]);
++});

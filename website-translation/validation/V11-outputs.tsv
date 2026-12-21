@@ -1,0 +1,124 @@
+分組	頁面	段落	原文	原交付版	直播進階版	是否一致
+一般頁面	cold	p0	市立図書館は今週の金曜日まで休館します。土曜日の午前九時から通常どおり開館します。	市立圖書館將關閉至本週五。週六上午九點起將恢復正常開館。	市立圖書館將關閉至本週五。週六上午九點起將恢復正常開館。	是
+一般頁面	cold	p1	返却期限は自動的に延長されます。	還書期限將自動延長。	還書期限將自動延長。	是
+一般頁面	en	nav	Local news	當地新聞	當地新聞	是
+一般頁面	en	aside	More transport stories	更多交通故事	更多交通故事	是
+一般頁面	en	title	Weekend timetable changes	週末時刻表變更	週末時刻表變更	是
+一般頁面	en	p0	The north entrance will remain closed until Friday. Trains will not stop here tonight.	北入口將關閉至週五。今晚列車將不在此停靠。	北入口將關閉至週五。今晚列車將不在此停靠。	是
+一般頁面	en	p1	The first train leaves at 7:30 tomorrow morning.	第一班列車將於明天早上 7:30 出發。	第一班列車將於明天早上 7:30 出發。	是
+一般頁面	en	p2	Passengers may use the east gate at no extra cost.	乘客可免費使用東門。	乘客可免費使用東門。	是
+一般頁面	en	p3	A free bus runs between the station and the museum every fifteen minutes.	車站與博物館之間每十五分鐘有一班免費巴士。	車站與博物館之間每十五分鐘有一班免費巴士。	是
+一般頁面	en	p4	Staff will be available to help visitors with heavy bags.	工作人員將會協助訪客搬運重型行李。	工作人員將會協助訪客搬運重型行李。	是
+一般頁面	en	p5	The new timetable does not affect the airport express.	新時刻表不影響機場快線。	新時刻表不影響機場快線。	是
+一般頁面	ja	p0	強い風が予想されるため、明日の午前中はすべての船が欠航します。午後の運航については正午にお知らせします。	由於預計將有強風，所有船隻將於明天上午取消航行。下午的航行將於正午通知。	由於預計將有強風，所有船隻將於明天上午取消航行。下午的航行將於正午通知。	是
+一般頁面	ja	p1	予約をキャンセルしても手数料はかかりません。	取消預約也不收取手續費。	取消預約也不收取手續費。	是
+一般頁面	ja	p2	山本さんはまだ港に着いていません。	山本さん還沒抵達港口。	山本さん還沒抵達港口。	是
+一般頁面	ja	p3	帰りのバスは駅の南口から出ます。	回程巴士從車站的南口出發。	回程巴士從車站的南口出發。	是
+一般頁面	ja	p4	予約番号を係員にお見せください。	請向工作人員出示預約編號。	請向工作人員出示預約編號。	是
+一般頁面	ja	p5	小学生以下は無料です。	小學生及以下人士免費。	小學生及以下人士免費。	是
+一般頁面	long	nav-1	Coastal	沿海	沿海	是
+一般頁面	long	nav-2	Transit	轉運	轉運	是
+一般頁面	long	nav-3	Weather	天氣	天氣	是
+一般頁面	long	nav-4	Data desk	資料桌	資料桌	是
+一般頁面	long	nav-5	Archive	檔案	檔案	是
+一般頁面	long	nav-6	Subscribe	訂閱	訂閱	是
+一般頁面	long	title	The long road to a reliable ferry timetable	通往可靠渡輪時刻表的漫長路程	通往可靠渡輪時刻表的漫長路程	是
+一般頁面	long	standfirst	For eleven months, a small harbor authority rewrote the schedule that six thousand people depend on every day. The arguments over minutes turned out to be arguments about trust.	十一個月來，一家小型港口管理機構改寫了每天有六千人依賴的時刻表。關於分鐘數的爭論，最終變成了關於信任的爭論。	十一個月來，一家小型港口管理機構改寫了每天有六千人依賴的時刻表。關於分鐘數的爭論，最終變成了關於信任的爭論。	是
+一般頁面	long	p1	The first draft of the winter timetable arrived on a Tuesday, stapled into three bundles and left on the counter of the booking office beside a bowl of peppermints. It moved the seven o'clock sailing four minutes earlier and the last crossing eleven minutes later, and nobody who read it believed those numbers were the important part.	冬季時刻表的初稿於週二送達，被分成三束，放在預訂處的櫃檯上，旁邊擺著一碗薄荷糖。它將七點航行提前了四分鐘，最後一次航行則提前了十一分鐘，而閱讀它的人都不認為這些數字才是關鍵。	冬季時刻表的初稿於週二送達，被分成三束，放在預訂處的櫃檯上，旁邊擺著一碗薄荷糖。它將七點航行提前了四分鐘，最後一次航行則提前了十一分鐘，而閱讀它的人都不認為這些數字才是關鍵。	是
+一般頁面	long	p2	A timetable is a promise made in advance by people who understand how rarely the sea keeps promises. The authority had spent the previous season apologising for cancellations, and the new document was an attempt to apologise less often by admitting more about the weather, the tides, and the age of the boats.	時刻表是那些明白大海很少遵守承諾的人，事先做出的承諾。當局在上一個季節中一直為取消行程道歉，而這份新檔案則是試圖透過更多地提及天氣、潮汐以及船隻年代，來減少道歉的次數。	時刻表是那些明白大海很少遵守承諾的人，事先做出的承諾。當局在上一個季節中一直為取消行程道歉，而這份新檔案則是試圖透過更多地提及天氣、潮汐以及船隻年代，來減少道歉的次數。	是
+一般頁面	long	h2-1	How the review began	評論是如何開始的	評論是如何開始的	是
+一般頁面	long	p3	The review began with a spreadsheet of every crossing made in the previous three years, joined to a log of wind speeds recorded at the outer buoy. Two analysts spent a fortnight matching delays to conditions and found that almost half of the late sailings happened in a narrow band of wind directions that funnelled between the headland and the eastern breakwater.	審查工作始於一份記錄過去三年所有過境航行的試算表，並將其與外浮標所記錄的風速日誌相結合。兩名分析師花了兩週時間將延遲時間與航況進行比對，發現近半數的延遲航行發生在一個狹窄的風向帶中，該風向從岬角與東部防波堤之間匯流。	審查工作始於一份記錄過去三年所有過境航行的試算表，並將其與外浮標所記錄的風速日誌相結合。兩名分析師花了兩週時間將延遲時間與航況進行比對，發現近半數的延遲航行發生在一個狹窄的風向帶中，該風向從岬角與東部防波堤之間匯流。	是
+一般頁面	long	p4	That finding changed the shape of the conversation. Instead of arguing about whether a particular morning had been unusually rough, the committee could point at a pattern that repeated itself three or four times a month and ask what the schedule should do about it in advance rather than afterwards.	這項發現改變了對話的形式。委員會不再爭論某個特定早晨是否異常艱苦，而是可以指出一個每月重複三到四次的模式，並提前而非事後詢問日程應如何處理。	這項發現改變了對話的形式。委員會不再爭論某個特定早晨是否異常艱苦，而是可以指出一個每月重複三到四次的模式，並提前而非事後詢問日程應如何處理。	是
+一般頁面	long	p5	The harbourmaster, who had worked the crossing for nineteen years before taking the desk job, was sceptical of the spreadsheet at first. She pointed out that the buoy measures wind at a height no deck experiences and that a single number cannot describe a sea that arrives from two directions at once.	港口管理員在接手這份文職之前，曾在渡口工作十九年，起初對那份試算表持懷疑態度。她指出，浮標在高空測量的風力是任何甲板都無法體驗到的，而單一數字無法描述一片同時從兩面而來的海域。	港口管理員在接手這份文職之前，曾在渡口工作十九年，起初對那份試算表持懷疑態度。她指出，浮標在高空測量的風力是任何甲板都無法體驗到的，而單一數字無法描述一片同時從兩面而來的海域。	是
+一般頁面	long	quote	We do not need a forecast that is always right. We need a promise that is honest enough that people can plan around it.	我們不需要一個總是正確的預報。我們需要的是一個足夠誠實的承諾，讓人們能據此制定計畫。	我們不需要一個總是正確的預報。我們需要的是一個足夠誠實的承諾，讓人們能據此制定計畫。	是
+一般頁面	long	h2-2	The tidal window	潮汐窗	潮汐窗	是
+一般頁面	long	p6	The eastern pier was built for boats that were shorter than the ones now in service, and at the lowest tides of the month the ramp sits at an angle that makes loading slow. The authority had quietly absorbed the cost of that angle for years by padding the turnaround time, which meant the published schedule was already a generous document nobody trusted.	東碼頭是為比目前服役的船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過延長周轉時間來抵銷這種角度的成本，這意味著公佈的時刻表已是一份寬厚的檔案，卻不被任何人信任。	東碼頭是為比目前服役的船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過延長周轉時間來抵銷這種角度的成本，這意味著公佈的時刻表已是一份寬厚的檔案，卻不被任何人信任。	是
+一般頁面	long	p7	Padding is a strange kind of honesty. It protects the operator from blame and costs the passenger a few minutes every day, and because the pad is invisible, passengers learn to treat the printed time as an aspiration. One of the review's recommendations was to publish the tide window instead of hiding it inside an unexplained gap.	填充是一種奇特的誠實。它能讓駕駛者免於被指責，且每天為乘客省去幾分鐘；而由於填充處是不可見的，乘客會學會將印製的時間視為一種嚮往。評論中的建議之一，是將潮汐窗公佈，而非將其隱藏在一個不明原因的空隙中。	填充是一種奇特的誠實。它能讓駕駛者免於被指責，且每天為乘客省去幾分鐘；而由於填充處是不可見的，乘客會學會將印製的時間視為一種嚮往。評論中的建議之一，是將潮汐窗公佈，而非將其隱藏在一個不明原因的空隙中。	是
+一般頁面	long	p8	That recommendation produced the longest argument of the winter. Publishing the window would mean admitting that some crossings cannot be punctual, and the authority's board was worried that a visible constraint would look like an excuse rather than a plan.	那項建議引發了整個冬天最長久的爭論。公佈視窗意味著必須承認某些交叉點無法準時，而當局的董事會則擔心，一旦出現明顯的限制，這看起來會像是一個藉口，而非一項計畫。	那項建議引發了整個冬天最長久的爭論。公佈視窗意味著必須承認某些交叉點無法準時，而當局的董事會則擔心，一旦出現明顯的限制，這看起來會像是一個藉口，而非一項計畫。	是
+一般頁面	long	figure	Crossings delayed by more than five minutes, by month, 2023 to 2026. The autumn band is narrower than the spring band but twice as deep, and both track the same wind direction.	2023 至 2026 年，交叉路段延遲了五分鐘以上。秋季帶狀區域比春季帶狀區域更窄，但深度為兩倍，且兩者的風向均相同。	2023 至 2026 年，交叉路段延遲了五分鐘以上。秋季帶狀區域比春季帶狀區域更窄，但深度為兩倍，且兩者的風向均相同。	是
+一般頁面	long	h2-3	What passengers said	乘客的說法	乘客的說法	是
+一般頁面	long	p9	The survey went out in three languages and came back with four thousand replies, which for a route of this size was unprecedented. The free-text answers were more useful than the ratings, because they described the situations that made a late boat expensive: a hospital appointment, a shift handover, a school gate that closes at ten past eight.	該調查以三種語言發布，共收到四千份回覆，在如此規模的路線中，此舉尚屬前所未有。自由回答比評分更為實用，因為它們描述了導致船程延遲而產生費用的情況：醫院預約、班次交接，以及晚上八點十分關閉的校門。	該調查以三種語言發布，共收到四千份回覆，在如此規模的路線中，此舉尚屬前所未有。自由回答比評分更為實用，因為它們描述了導致船程延遲而產生費用的情況：醫院預約、班次交接，以及晚上八點十分關閉的校門。	是
+一般頁面	long	p10	One respondent wrote that she did not mind waiting when she knew the wait was coming, and that the worst mornings were the ones where the board showed a time that had already passed. Several others described the same thing in different words, and the pattern was impossible to ignore.	一名受訪者寫道，她不介意等待，因為她知道等待的時刻已然到來；而最糟糕的早晨，就是那些時間表上已過的早晨。其他幾人也用不同的措辭描述了同樣的情況，這種模式令人無法忽視。	一名受訪者寫道，她不介意等待，因為她知道等待的時刻已然到來；而最糟糕的早晨，就是那些時間表上已過的早晨。其他幾人也用不同的措辭描述了同樣的情況，這種模式令人無法忽視。	是
+一般頁面	long	p11	The review team began to think of the timetable as two documents: the one printed on the wall and the one the authority actually believed. Closing the distance between them looked like a cheaper improvement than buying a faster boat, and it had the advantage of being possible within a single budget cycle.	審查團隊開始將時刻表視為兩份檔案：一份印在牆上的，另一份則是當局實際認為的版本。縮短兩者之間的距離看起來比購買更快的船更便宜，且具有能在單一預算週期內完成的優勢。	審查團隊開始將時刻表視為兩份檔案：一份印在牆上的，另一份則是當局實際認為的版本。縮短兩者之間的距離看起來比購買更快的船更便宜，且具有能在單一預算週期內完成的優勢。	是
+一般頁面	long	h2-4	Freight, crews, and the night crossing	貨運、船班與夜間航行	貨運、船班與夜間航行	是
+一般頁面	long	p12	Freight operators had the least patience for the review and the most to lose from a badly sequenced change. A van that misses the nine o'clock crossing loses a morning of deliveries on the far side, and two of the island's three grocers plan their week around that single sailing.	貨運業者對這次調動最缺乏耐心，而因調動順序錯誤，反而損失最大。一輛錯過九點交匯處的貨車，導致對岸的早晨配送流失；島上三家雜貨店中的兩家，則將每週的行程都圍繞著那次航行展開。	貨運業者對這次調動最缺乏耐心，而因調動順序錯誤，反而損失最大。一輛錯過九點交匯處的貨車，導致對岸的早晨配送流失；島上三家雜貨店中的兩家，則將每週的行程都圍繞著那次航行展開。	是
+一般頁面	long	p13	Crew rest rules set a hard boundary around any discussion of the night crossing. The last boat cannot leave later than it does without shortening the interval before the first morning sailing, and shortening that interval is the one change the union has consistently refused to consider.	船員休息規則為任何關於夜間航行的討論設定了嚴格的界限。最後一艘船不得比原先更晚離開，否則將縮短首航前的間隔；而縮短該間隔正是該聯盟一直拒絕考慮的唯一變動。	船員休息規則為任何關於夜間航行的討論設定了嚴格的界限。最後一艘船不得比原先更晚離開，否則將縮短首航前的間隔；而縮短該間隔正是該聯盟一直拒絕考慮的唯一變動。	是
+一般頁面	long	p14	So the review worked backwards from the morning. Everything else, including the length of the evening gap, was negotiable as long as the first boat left on time with a full crew and a rested master, which is why the final document looks less like a timetable than a chain of dependencies with a hull attached.	所以那份審核是從早上起就反向操作的。其他所有細節，包括晚上的空檔時間，只要第一艘船能準時出發、船員全員到齊且船長已休息，這些都可以協商。這就是為什麼最終檔案看起來與其說是時刻表，不如說是一連串附著船體的依賴關係。	所以那份審核是從早上起就反向操作的。其他所有細節，包括晚上的空檔時間，只要第一艘船能準時出發、船員全員到齊且船長已休息，這些都可以協商。這就是為什麼最終檔案看起來與其說是時刻表，不如說是一連串附著船體的依賴關係。	是
+一般頁面	long	p15	The cost model added a further constraint that nobody had expected. Running the same number of crossings with a wider buffer cost slightly less in fuel, because boats that are not racing a deadline hold a steadier speed, and slightly more in staff hours, because the turnaround allowance grew at both ends of the day.	成本模型增加了一項出乎意料的限制。在相同數量的過渡過程中，若緩衝成本較高，燃料消耗會略微減少，因為未在截止日期前競賽的船隻速度較穩定；而若轉向容許時間在一天的兩端均有所增加，則人員工時會略微增加。	成本模型增加了一項出乎意料的限制。在相同數量的過渡過程中，若緩衝成本較高，燃料消耗會略微減少，因為未在截止日期前競賽的船隻速度較穩定；而若轉向容許時間在一天的兩端均有所增加，則人員工時會略微增加。	是
+一般頁面	long	p16	Island residents made the environmental case in the plainest terms available. The ferry is the clinic's supply line, the school's second bus, and the only way a plumber reaches a broken pump in February, so a schedule that fails quietly in bad weather is a public health problem dressed as a transport problem.	島民們以最簡單的措辭，闡明瞭環境問題的必要性。渡輪是診所的供水管線、學校的第二輛巴士，也是水管工在二月份才能觸及故障泵的唯一管道；因此，在惡劣天氣下悄然失效的時刻表，就像是一場偽裝成交通問題的公共衛生問題。	島民們以最簡單的措辭，闡明瞭環境問題的必要性。渡輪是診所的供水管線、學校的第二輛巴士，也是水管工在二月份才能觸及故障泵的唯一管道；因此，在惡劣天氣下悄然失效的時刻表，就像是一場偽裝成交通問題的公共衛生問題。	是
+一般頁面	long	p17	Ticketing changed too, though more slowly than the schedule. The authority replaced its paper punch cards with a scanner that works in the rain, and the first month produced a predictable crop of duplicate charges. The refunds were quick, and the goodwill survived mostly because the office answered the telephone.	票務系統也發生了變化，但進度比原定計劃慢。該機構將紙質打孔卡更換為可在雨中使用的掃描器，而首個月的重複計費情況十分可預見。退款速度很快，且良好的信譽之所以能維持，主要是因為辦公室會接聽電話。	票務系統也發生了變化，但進度比原定計劃慢。該機構將紙質打孔卡更換為可在雨中使用的掃描器，而首個月的重複計費情況十分可預見。退款速度很快，且良好的信譽之所以能維持，主要是因為辦公室會接聽電話。	是
+一般頁面	long	p18	By the time the final draft went to the board, the document had grown four appendices and lost two sailings. It also contained a sentence that would have been unthinkable a year earlier: when conditions exceed the stated limits, the crossing will not depart, and the decision will be published within twenty minutes.	等到最終草案提交給董事會時，檔案已增加四個附件，並遺失了兩節航行紀錄。其中還包含一句一年前絕對無法想像的話：當條件超過規定限值時，航行將不發起，且決定將在二十分鐘內公佈。	等到最終草案提交給董事會時，檔案已增加四個附件，並遺失了兩節航行紀錄。其中還包含一句一年前絕對無法想像的話：當條件超過規定限值時，航行將不發起，且決定將在二十分鐘內公佈。	是
+一般頁面	long	p19	The board approved it by a single vote, which the harbourmaster described afterwards as the correct margin for a document that promises less and delivers more. The new schedule takes effect in three weeks, and the first test of it will not be the weather but whether anyone bothers to read the appendices.	董事會以單票通過，港口局長隨後將此評價為一份承諾少而交付多的檔案所應有的正確分數。新時刻表將於三週後生效，而其首個考驗將非天氣，而是是否有人願意閱讀附錄。	董事會以單票通過，港口局長隨後將此評價為一份承諾少而交付多的檔案所應有的正確分數。新時刻表將於三週後生效，而其首個考驗將非天氣，而是是否有人願意閱讀附錄。	是
+一般頁面	long	rail-title	In this report	本報告中	本報告中	是
+一般頁面	long	rail-1	How the review began	評論是如何開始的	評論是如何開始的	是
+一般頁面	long	rail-2	The tidal window	潮汐窗	潮汐窗	是
+一般頁面	long	rail-3	What passengers said	乘客的說法	乘客的說法	是
+一般頁面	long	rail-4	Freight and crews	貨運與船員	貨運與船員	是
+一般頁面	long	rail-5	Decision timeline	決策時程	決策時程	是
+一般頁面	long	rail-data-title	From the data desk	來自資料臺	來自資料臺	是
+一般頁面	long	rail-d1	3.1 years of crossings	3.1 年的跨越	3.1 年的跨越	是
+一般頁面	long	rail-d2	4,012 survey replies	4,012 則調查回覆	4,012 則調查回覆	是
+一般頁面	long	rail-d3	19 staff interviews	19 次員工訪談	19 次員工訪談	是
+一般頁面	long	foot-1	Harbor Review — coastal reporting since 1998	Harbor Review — 1998 年以來的沿海報導	Harbor Review — 1998 年以來的沿海報導	是
+英日及其他語文保留集	hold-en	p0	Dr. Lee did not approve the plan. She asked for a second review.	Lee 醫生不贊同該計畫。她要求重新審核。	Lee 醫生不贊同該計畫。她要求重新審核。	是
+英日及其他語文保留集	hold-en	p1	Only 12 of the 48 tickets were sold online.	48 張票中僅有 12 張線上上售出。	48 張票中僅有 12 張線上上售出。	是
+英日及其他語文保留集	hold-en	p2	The price fell by 7.5 percent in March, not in May.	3 月的價格下跌了 7.5%，而非 5 月。	3 月的價格下跌了 7.5%，而非 5 月。	是
+英日及其他語文保留集	hold-en	p3	You can collect the package after 6:15 p.m. on Thursday.	您可以在週四下午 6 點 15 分後領取包裹。	您可以在週四下午 6 點 15 分後領取包裹。	是
+英日及其他語文保留集	hold-en	p4	The software update will not erase your saved files.	軟體更新不會刪除您儲存的檔案。	軟體更新不會刪除您儲存的檔案。	是
+英日及其他語文保留集	hold-en	p5	Open the route map to find the nearest stop.	開啟路線圖以尋找最近的站點。	開啟路線圖以尋找最近的站點。	是
+英日及其他語文保留集	hold-en	p6	In the chat, Ana wrote, “I can hear you now!”	安娜在聊天室裡寫道：「我現在能聽到你的聲音了！」	安娜在聊天室裡寫道：「我現在能聽到你的聲音了！」	是
+英日及其他語文保留集	hold-en	p7	Please keep the USB cable connected until the light turns green.	請將 USB 傳輸線連線起來，直到燈號變綠為止。	請將 USB 傳輸線連線起來，直到燈號變綠為止。	是
+英日及其他語文保留集	hold-ja	p0	木村さんは会議に出席しないとは言っていません。	木村さん並沒有說不會參加會議。	木村さん並沒有說不會參加會議。	是
+英日及其他語文保留集	hold-ja	p1	最終の受付は午後四時半です。五時には閉館します。	最後的報到時間是下午四點半。五點就關門了。	最後的報到時間是下午四點半。五點就關門了。	是
+英日及其他語文保留集	hold-ja	p2	大人は一人千二百円、子どもは無料です。	成人每人一千兩百日圓，兒童免費。	成人每人一千兩百日圓，兒童免費。	是
+英日及其他語文保留集	hold-ja	p3	この電車は新宿には止まりません。次は渋谷です。	這班電車不停靠新宿。下一站是澀谷。	這班電車不停靠新宿。下一站是澀谷。	是
+英日及其他語文保留集	hold-ja	p4	申請が終わったら、確認画面を開いてください。	申請完成後，請開啟確認畫面。	申請完成後，請開啟確認畫面。	是
+英日及其他語文保留集	hold-ja	p5	動画を保存しても、字幕はダウンロードされません。	即使儲存影片，字幕也不會下載。	即使儲存影片，字幕也不會下載。	是
+英日及其他語文保留集	hold-ja	p6	「また来週！」と佐藤さんは笑顔で言った。	「下週見！」佐藤さん笑著說道。	「下週見！」佐藤さん笑著說道。	是
+英日及其他語文保留集	hold-ja	p7	Wi-Fi の設定を変える前に、現在のパスワードを確認してください。	在更改Wi-Fi設定之前，請先確認目前的密碼。	在更改Wi-Fi設定之前，請先確認目前的密碼。	是
+英日及其他語文保留集	hold-ko	p0	오늘은 비가 와서 야외 공연이 취소되었습니다.	今天因為下雨，戶外演出取消了。	今天因為下雨，戶外演出取消了。	是
+英日及其他語文保留集	hold-ko	p1	예약은 금요일까지 가능합니다.	可在週五前預約。	可在週五前預約。	是
+英日及其他語文保留集	hold-fr	p0	Le musée est fermé le lundi.	博物館週一休館。	博物館週一休館。	是
+英日及其他語文保留集	hold-fr	p1	Le train part à midi.	火車中午出發。	火車中午出發。	是
+英日及其他語文保留集	hold-es	p0	La entrada es gratuita para los niños.	兒童免費入場。	兒童免費入場。	是
+英日及其他語文保留集	hold-es	p1	El autobús llega a las ocho.	巴士八點到。	巴士八點到。	是
+已解盲資料	blind-ja	p0	修理に出したイヤホンは、火曜までに戻るとは限らない。	送去維修的耳機，未必能在週二前還回來。	送去維修的耳機，未必能在週二前還回來。	是
+已解盲資料	blind-ja	p1	この特急は長野を出ると、大宮まで止まりません。	這班特急離開長野後，不會停靠大宮。	這班特急離開長野後，不會停靠大宮。	是
+已解盲資料	blind-ja	p2	申込者が二十人に満たない場合に限り、会場を変更します。	僅在申請人不足二十人的情況下，才會變更會場。	僅在申請人不足二十人的情況下，才會變更會場。	是
+已解盲資料	blind-ja	p3	担当者に聞いたところ、申請を取り消したのは私ではなく先方でした。	詢問負責人後得知，取消申請的是對方而非我。	詢問負責人後得知，取消申請的是對方而非我。	是
+已解盲資料	blind-ja	p4	録音の途中で電池を交換しても、設定は初期化されません。	即使在錄音過程中更換電池，設定也不會被初始化。	即使在錄音過程中更換電池，設定也不會被初始化。	是
+已解盲資料	blind-ja	p5	この券で乗れるのは普通列車だけで、指定席は別料金です。	這張票僅限搭乘普通列車，指定席需額外付費。	這張票僅限搭乘普通列車，指定席需額外付費。	是
+已解盲資料	blind-ja	p6	今のは味方の足音だよ。右の階段にはまだ敵がいる。	剛才那是隊友的腳步聲。右邊樓梯上還有些敵人。	剛才那是隊友的腳步聲。右邊樓梯上還有些敵人。	是
+已解盲資料	blind-ja	p7	鍵を返し忘れた方は、管理室までお持ちください。	忘記還鑰匙的人，請將鑰匙帶到管理室。	忘記還鑰匙的人，請將鑰匙帶到管理室。	是
+已解盲資料	blind-ja	p8	駅前の本屋が閉店するのは今月末であって、明日ではありません。	車站前的書店將於本月底結業，而非明天。	車站前的書店將於本月底結業，而非明天。	是
+已解盲資料	blind-ja	p9	週末を除き、朝七時から三十分おきに無料送迎バスが出ます。	除週末外，每隔三十分鐘就有免費接駁巴士從早上七點出發。	除週末外，每隔三十分鐘就有免費接駁巴士從早上七點出發。	是
+已解盲資料	blind-ja	p10	この図の破線は見込み値を、実線は確定値を表します。	此圖中的虛線代表預測值，實線則代表確定值。	此圖中的虛線代表預測值，實線則代表確定值。	是
+已解盲資料	blind-ja	p11	先輩が田中さんに渡したのは赤いほうの傘でした。	前輩交給田中さん的是紅色的傘。	前輩交給田中さん的是紅色的傘。	是
+已解盲資料	blind-en	p0	Unless the battery is below 15%, leave the charger unplugged.	除非電池電量低於 15%，否則請保持充電器未插電。	除非電池電量低於 15%，否則請保持充電器未插電。	是
+已解盲資料	blind-en	p1	Friday's exhibit was put off by a week, not called off.	週五的展覽被推遲了一週，但並未取消。	週五的展覽被推遲了一週，但並未取消。	是
+已解盲資料	blind-en	p2	The hotel waived the cleaning fee but kept half of the deposit.	飯店免除了清潔費，但保留了一半的訂金。	飯店免除了清潔費，但保留了一半的訂金。	是
+已解盲資料	blind-en	p3	Open the RAW file without applying the last edit.	在不進行最後編輯的情況下開啟 RAW 檔案。	在不進行最後編輯的情況下開啟 RAW 檔案。	是
+已解盲資料	blind-en	p4	Orders placed after 4:30 p.m. ship the following business day.	下午 4:30 後下單，將於下一個工作日發貨。	下午 4:30 後下單，將於下一個工作日發貨。	是
+已解盲資料	blind-en	p5	The rate fell from 18% to 15%, a drop of three percentage points.	利率從 18% 降至 15%，下降了 3 個百分點。	利率從 18% 降至 15%，下降了 3 個百分點。	是
+已解盲資料	blind-en	p6	The coach said Maya would sit out the first half but gave no reason.	教練說瑪雅會缺席上半場，但並未給出理由。	教練說瑪雅會缺席上半場，但並未給出理由。	是
+已解盲資料	blind-en	p7	Only the second of the three elevators reaches the roof.	三部電梯中只有第二部能到達頂樓。	三部電梯中只有第二部能到達頂樓。	是
+已解盲資料	blind-en	p8	The patch fixes a crash on startup and leaves saved games untouched.	該修補程式可修復啟動時的崩潰問題，並保留已儲存的遊戲。	該修補程式可修復啟動時的崩潰問題，並保留已儲存的遊戲。	是
+已解盲資料	blind-en	p9	Hold the button until both lights go out, then release it.	按住按鈕直到兩顆燈都熄滅，然後鬆開。	按住按鈕直到兩顆燈都熄滅，然後鬆開。	是
+已解盲資料	blind-en	p10	Taylor lent me a lens, and I lent Sam a tripod.	泰勒借給我一支鏡頭，我也借給山姆一個三腳架。	泰勒借給我一支鏡頭，我也借給山姆一個三腳架。	是
+已解盲資料	blind-en	p11	Visitors may enter through Gate B, but deliveries must use the loading dock.	訪客可透過 B 門進入，但配送必須使用裝卸平臺。	訪客可透過 B 門進入，但配送必須使用裝卸平臺。	是
+已解盲資料	blind-ko	p0	예약을 취소하지 않고 날짜만 바꿀 수 있습니다.	您可以直接更改日期，而無需取消預約。	您可以直接更改日期，而無需取消預約。	是
+已解盲資料	blind-ko	p1	직원 두 명만 남고 나머지는 모두 먼저 퇴근했습니다.	只剩下兩名員工，其餘的人都先下班了。	只剩下兩名員工，其餘的人都先下班了。	是
+已解盲資料	blind-es	p0	No hace falta imprimir la entrada si ya la tienes en el móvil.	如果你已經有手機裡的話，就不需要列印這篇文章了。	如果你已經有手機裡的話，就不需要列印這篇文章了。	是
+已解盲資料	blind-es	p1	Le presté la cámara a mi hermana y me la devolvió ayer.	我把相機借給我妹妹，她昨天還給我了。	我把相機借給我妹妹，她昨天還給我了。	是
+補充題	fresh-en	p0	The clinic moved the appointment from June 14 to June 17, but kept the same time.	診所將預約日期從 6 月 14 日移至 6 月 17 日，但維持原樣。	診所將預約日期從 6 月 14 日移至 6 月 17 日，但維持原樣。	是
+補充題	fresh-en	p1	Neither Mina nor her brother signed the letter.	米娜和她的哥哥都沒有簽署那封信。	米娜和她的哥哥都沒有簽署那封信。	是
+補充題	fresh-en	p2	A second copy costs $3.50 unless the first one was damaged in transit.	第二份價格為 3.50 美元，除非第一份在運輸過程中損壞。	第二份價格為 3.50 美元，除非第一份在運輸過程中損壞。	是
+補充題	fresh-en	p3	Turn off Bluetooth before you restart the tablet.	在重新啟動平板電腦之前，請關閉藍牙。	在重新啟動平板電腦之前，請關閉藍牙。	是
+補充題	fresh-en	p4	“Is this seat taken?” asked Omar. No one answered.	「這個座位被佔了嗎？」奧馬爾問道。沒有人回答。	「這個座位被佔了嗎？」奧馬爾問道。沒有人回答。	是
+補充題	fresh-en	p5	We ordered six red lamps and received only four, all of them white.	我們訂了六盞紅燈，卻只收到了四盞，全部都是白色的。	我們訂了六盞紅燈，卻只收到了四盞，全部都是白色的。	是
+補充題	fresh-ja	p0	一度も雪が降らなかったわけではありません。	並非從未下過雪。	並非從未下過雪。	是
+補充題	fresh-ja	p1	荷物は金曜の夕方ではなく、土曜の正午に届きます。	包裹將於週六中午送達，而非週五傍晚。	包裹將於週六中午送達，而非週五傍晚。	是
+補充題	fresh-ja	p2	高橋さんが来るまで、鍵を誰にも渡さないでください。	在高橋さん 到來之前，請不要將鑰匙交給任何人。	在高橋さん 到來之前，請不要將鑰匙交給任何人。	是
+補充題	fresh-ja	p3	税込みで二千四百円です。送料は別途かかります。	含稅共2,400日圓。運費另計。	含稅共2,400日圓。運費另計。	是
+補充題	fresh-ja	p4	昨日の練習は雨で中止になりましたが、今日の試合は予定どおりです。	昨天的練習因雨取消了，但今天的比賽照常舉行。	昨天的練習因雨取消了，但今天的比賽照常舉行。	是
+補充題	fresh-ja	p5	駅を出て二つ目の信号を左に曲がると、右手に郵便局が見えます。	離開車站後，在第二個紅綠燈處左轉，右手邊就能看到郵局。	離開車站後，在第二個紅綠燈處左轉，右手邊就能看到郵局。	是

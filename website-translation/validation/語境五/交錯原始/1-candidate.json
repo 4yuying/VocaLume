@@ -1,0 +1,5971 @@
+{
+ "phases": [
+  [
+   5403,
+   "packaged 4.7.1"
+  ],
+  [
+   5403,
+   "companion ready"
+  ],
+  [
+   5405,
+   "launch browser"
+  ],
+  [
+   6145,
+   "chromium launched"
+  ],
+  [
+   7270,
+   "worker"
+  ],
+  [
+   7821,
+   "direct native permission verified"
+  ],
+  [
+   8236,
+   "browser ready"
+  ],
+  [
+   9129,
+   "[slm-worker] Model phase init 0"
+  ],
+  [
+   15234,
+   "[slm-worker] Model phase page-cache f16"
+  ],
+  [
+   15332,
+   "[slm-worker] Model phase native-timing 1 done 10 0 0 92621 25390 8.28976 0 0 0"
+  ],
+  [
+   15332,
+   "[slm-worker] Model loaded (backend=metal, decoder=direct, PLaMo 3) paired-capable"
+  ],
+  [
+   15332,
+   "[slm-worker] Model phase ready 6204"
+  ],
+  [
+   15514,
+   "[slm-worker] Model phase native-timing 2 done 36 0 0 159695 20364 0.0592251 5 0 0"
+  ],
+  [
+   15583,
+   "[slm-worker] Model phase native-timing 3 done 45 0 0 64419 23635 3.90502 3 0 0"
+  ],
+  [
+   16957,
+   "[slm-worker] Model phase native-timing 4 done 87 0 0 251413 30933 0.00806618 7 0 0"
+  ],
+  [
+   17247,
+   "[slm-worker] Model phase native-timing 5 done 126 35 0 284719 26142 0.098772 21 0 0"
+  ],
+  [
+   17247,
+   "[slm-worker] Model phase page-batch 126 35 reference en true"
+  ],
+  [
+   17269,
+   "[slm-worker] Model phase native-timing 6 done 130 35 1 279708 24373 0.082674 25 0 0"
+  ],
+  [
+   17269,
+   "[slm-worker] Model phase page-batch 130 35 reference en true"
+  ],
+  [
+   17541,
+   "[slm-worker] Model phase native-timing 7 done 167 70 0 270240 20801 0.108812 33 0 0"
+  ],
+  [
+   17541,
+   "[slm-worker] Model phase page-batch 167 70 reference en true"
+  ],
+  [
+   17594,
+   "[slm-worker] Model phase native-timing 8 done 173 72 1 301865 20269 0.251217 31 0 0"
+  ],
+  [
+   17594,
+   "[slm-worker] Model phase page-batch 173 72 reference en true"
+  ],
+  [
+   17825,
+   "[slm-worker] Model phase native-timing 10 done 207 101 1 209441 20401 0.177168 9 0 0"
+  ],
+  [
+   17826,
+   "[slm-worker] Model phase page-batch 207 101 reference en true"
+  ],
+  [
+   17898,
+   "[slm-worker] Model phase native-timing 9 done 216 105 0 339826 20177 0.229637 5 0 0"
+  ],
+  [
+   17898,
+   "[slm-worker] Model phase page-batch 216 105 reference en true"
+  ],
+  [
+   18060,
+   "[slm-worker] Model phase native-timing 11 done 239 123 1 212395 21483 0.421791 25 0 0"
+  ],
+  [
+   18060,
+   "[slm-worker] Model phase page-batch 239 123 reference en true"
+  ],
+  [
+   18120,
+   "[slm-worker] Model phase native-timing 12 done 250 123 0 199451 20798 0.180916 11 0 0"
+  ],
+  [
+   18121,
+   "[slm-worker] Model phase page-batch 250 123 reference en true"
+  ],
+  [
+   18215,
+   "[slm-worker] Model phase native-timing 13 done 265 123 0 91431 19198 1.06927 0 0 0"
+  ],
+  [
+   19468,
+   "[slm-worker] Model phase native-timing 14 done 298 123 0 209289 35646 0.497784 8 0 0"
+  ],
+  [
+   19709,
+   "[slm-worker] Model phase native-timing 16 done 330 152 1 217205 23257 0.273195 4 0 0"
+  ],
+  [
+   19710,
+   "[slm-worker] Model phase page-batch 330 152 reference ja false"
+  ],
+  [
+   19755,
+   "[slm-worker] Model phase native-timing 15 done 335 153 0 282134 19501 0.258101 10 0 0"
+  ],
+  [
+   19755,
+   "[slm-worker] Model phase page-batch 335 153 reference ja false"
+  ],
+  [
+   20044,
+   "[slm-worker] Model phase native-timing 18 done 375 189 0 256922 19448 0.0438366 32 0 0"
+  ],
+  [
+   20044,
+   "[slm-worker] Model phase native-timing 17 done 375 189 1 302143 19832 0.099411 29 0 0"
+  ],
+  [
+   20044,
+   "[slm-worker] Model phase page-batch 375 189 reference ja false"
+  ],
+  [
+   20044,
+   "[slm-worker] Model phase page-batch 375 189 reference ja false"
+  ],
+  [
+   20324,
+   "[slm-worker] Model phase native-timing 20 done 412 224 1 248089 19800 0.281942 29 0 0"
+  ],
+  [
+   20324,
+   "[slm-worker] Model phase page-batch 412 224 reference ja false"
+  ],
+  [
+   20335,
+   "[slm-worker] Model phase native-timing 19 done 414 224 0 279342 19799 0.368906 28 0 0"
+  ],
+  [
+   20336,
+   "[slm-worker] Model phase page-batch 414 224 reference ja false"
+  ],
+  [
+   20569,
+   "[slm-worker] Model phase native-timing 22 done 444 250 1 209731 19244 0.0991173 4 0 0"
+  ],
+  [
+   20570,
+   "[slm-worker] Model phase page-batch 444 250 reference ja false"
+  ],
+  [
+   20678,
+   "[slm-worker] Model phase native-timing 21 done 457 259 0 339295 20174 0.0237713 4 1 0"
+  ],
+  [
+   20679,
+   "[slm-worker] Model phase page-batch 457 259 reference ja false"
+  ],
+  [
+   20692,
+   "[slm-worker] Model phase native-timing 23 done 459 259 1 104152 21995 2.04668 9 0 0"
+  ],
+  [
+   20692,
+   "[slm-worker] Model phase page-batch 459 259 reference ja false"
+  ],
+  [
+   22009,
+   "[slm-worker] Model phase native-timing 24 done 507 259 0 349691 55840 0.0521946 4 0 0"
+  ],
+  [
+   22496,
+   "[slm-worker] Model phase native-timing 25 done 589 259 0 482051 24485 1.90735e-06 15 0 0"
+  ],
+  [
+   22926,
+   "[slm-worker] Model phase native-timing 26 done 655 259 0 415435 32228 0.00654602 62 0 0"
+  ],
+  [
+   23572,
+   "[slm-worker] Model phase native-timing 27 done 749 259 0 641492 30033 0.0466003 81 0 0"
+  ],
+  [
+   23573,
+   "[slm-worker] Model phase page-batch 749 259 reference en false"
+  ],
+  [
+   23685,
+   "[slm-worker] Model phase native-timing 28 done 762 259 0 107764 27795 0.393528 10 0 0"
+  ],
+  [
+   24328,
+   "[slm-worker] Model phase native-timing 30 done 821 312 1 609171 29624 0.334608 34 0 0"
+  ],
+  [
+   24328,
+   "[slm-worker] Model phase page-batch 821 312 reference en false"
+  ],
+  [
+   24485,
+   "[slm-worker] Model phase native-timing 29 done 841 312 0 794584 35881 0.0104561 50 1 0"
+  ],
+  [
+   24485,
+   "[slm-worker] Model phase page-batch 841 312 reference en false"
+  ],
+  [
+   24542,
+   "[slm-worker] Model phase native-timing 31 done 847 312 0 53656 16872 2.09386 1 0 0"
+  ],
+  [
+   24583,
+   "[slm-worker] Model phase native-timing 32 done 851 312 0 37320 16655 0.0792255 1 0 0"
+  ],
+  [
+   24617,
+   "[slm-worker] Model phase native-timing 33 done 854 312 0 30429 15424 0.940044 0 0 0"
+  ],
+  [
+   24645,
+   "[slm-worker] Model phase native-timing 34 done 857 312 0 24511 11881 0.582378 1 0 0"
+  ],
+  [
+   24671,
+   "[slm-worker] Model phase native-timing 35 done 860 312 0 23519 11633 8.4272 0 0 0"
+  ],
+  [
+   24696,
+   "[slm-worker] Model phase native-timing 36 done 863 312 0 22227 11518 2.17313 1 0 0"
+  ],
+  [
+   24722,
+   "[slm-worker] Model phase native-timing 37 done 866 312 0 22695 11102 0.340313 0 0 0"
+  ],
+  [
+   24747,
+   "[slm-worker] Model phase native-timing 38 done 869 312 0 22171 11004 8.83215 0 0 0"
+  ],
+  [
+   24778,
+   "[slm-worker] Model phase native-timing 39 done 873 312 0 28369 11329 1.04993 0 0 0"
+  ],
+  [
+   24809,
+   "[slm-worker] Model phase native-timing 40 done 877 312 0 28101 11240 5.50112 2 0 0"
+  ],
+  [
+   24844,
+   "[slm-worker] Model phase native-timing 41 done 882 312 0 32789 10657 0.428516 2 0 0"
+  ],
+  [
+   24887,
+   "[slm-worker] Model phase native-timing 42 done 888 312 0 39888 11499 0.475107 4 0 0"
+  ],
+  [
+   24923,
+   "[slm-worker] Model phase native-timing 43 done 893 312 0 33083 9905 1.21952 2 0 0"
+  ],
+  [
+   24955,
+   "[slm-worker] Model phase native-timing 44 done 897 312 0 28772 11543 0.227907 2 0 0"
+  ],
+  [
+   25009,
+   "[slm-worker] Model phase native-timing 45 done 905 312 0 51167 11911 2.1366 5 0 0"
+  ],
+  [
+   25076,
+   "[slm-worker] Model phase native-timing 46 done 915 312 0 63477 12328 1.63451 8 0 0"
+  ],
+  [
+   25135,
+   "[slm-worker] Model phase native-timing 47 done 924 312 0 56885 11834 0.771805 6 0 0"
+  ],
+  [
+   25359,
+   "[slm-worker] Model phase native-timing 48 done 959 312 0 220590 20777 0.458153 10 0 0"
+  ],
+  [
+   26220,
+   "[slm-worker] Model phase native-timing 49 done 1056 401 0 857608 23226 0.0199738 7 1 0"
+  ],
+  [
+   26221,
+   "[slm-worker] Model phase page-batch 1056 401 reference en false"
+  ],
+  [
+   26240,
+   "[slm-worker] Model phase native-timing 50 done 1059 401 1 854092 31272 0.000709534 23 2 0"
+  ],
+  [
+   26240,
+   "[slm-worker] Model phase page-batch 1059 401 reference en false"
+  ],
+  [
+   26965,
+   "[slm-worker] Model phase native-timing 51 done 1128 468 0 724880 26221 0.11438 42 0 0"
+  ],
+  [
+   26965,
+   "[slm-worker] Model phase page-batch 1128 468 reference en false"
+  ],
+  [
+   27168,
+   "[slm-worker] Model phase native-timing 52 done 1143 479 1 901614 27793 0.145674 52 0 0"
+  ],
+  [
+   27168,
+   "[slm-worker] Model phase page-batch 1143 479 reference en false"
+  ],
+  [
+   27821,
+   "[slm-worker] Model phase native-timing 53 done 1203 533 0 827924 38257 0.0489407 25 0 0"
+  ],
+  [
+   27822,
+   "[slm-worker] Model phase page-batch 1203 533 reference en false"
+  ],
+  [
+   27971,
+   "[slm-worker] Model phase native-timing 54 done 1217 541 1 775989 39390 0.0294743 20 1 0"
+  ],
+  [
+   27971,
+   "[slm-worker] Model phase page-batch 1217 541 reference en false"
+  ],
+  [
+   28656,
+   "[slm-worker] Model phase native-timing 56 done 1286 603 1 662619 29611 0.00159073 49 1 0"
+  ],
+  [
+   28657,
+   "[slm-worker] Model phase page-batch 1286 603 reference en false"
+  ],
+  [
+   28678,
+   "[slm-worker] Model phase native-timing 55 done 1289 603 0 833575 31579 0.00445366 7 1 0"
+  ],
+  [
+   28678,
+   "[slm-worker] Model phase page-batch 1289 603 reference en false"
+  ],
+  [
+   29497,
+   "[slm-worker] Model phase native-timing 58 done 1376 686 1 787778 27403 0.0523109 40 0 0"
+  ],
+  [
+   29497,
+   "[slm-worker] Model phase page-batch 1376 686 reference en false"
+  ],
+  [
+   29526,
+   "[slm-worker] Model phase native-timing 57 done 1380 686 0 846851 28990 0.0323715 16 1 0"
+  ],
+  [
+   29527,
+   "[slm-worker] Model phase page-batch 1380 686 reference en false"
+  ],
+  [
+   30138,
+   "[slm-worker] Model phase native-timing 59 done 1448 752 0 610966 24905 0.184097 10 0 0"
+  ],
+  [
+   30138,
+   "[slm-worker] Model phase page-batch 1448 752 reference en false"
+  ],
+  [
+   30161,
+   "[slm-worker] Model phase native-timing 60 done 1452 752 1 609291 23179 0.136225 12 0 0"
+  ],
+  [
+   30161,
+   "[slm-worker] Model phase page-batch 1452 752 reference en false"
+  ],
+  [
+   30912,
+   "[slm-worker] Model phase native-timing 61 done 1534 832 0 751377 21112 0.0444565 15 0 0"
+  ],
+  [
+   30913,
+   "[slm-worker] Model phase page-batch 1534 832 reference en false"
+  ],
+  [
+   30973,
+   "[slm-worker] Model phase native-timing 62 done 1542 832 1 790527 22808 0.118729 81 0 0"
+  ],
+  [
+   30973,
+   "[slm-worker] Model phase page-batch 1542 832 reference en false"
+  ],
+  [
+   31105,
+   "[slm-worker] Model phase native-timing 63 done 1559 832 0 126497 28669 1.02589 12 0 0"
+  ],
+  [
+   31176,
+   "[slm-worker] Model phase native-timing 64 done 1569 832 0 65819 13279 0.271046 4 0 0"
+  ],
+  [
+   31566,
+   "[slm-worker] Model phase native-timing 65 done 1622 832 0 384785 26195 0.00362206 16 0 0"
+  ],
+  [
+   32755,
+   "[slm-worker] Model phase native-timing 66 done 1642 832 0 131758 33601 1.41697 13 0 0"
+  ],
+  [
+   32872,
+   "[slm-worker] Model phase native-timing 67 done 1661 832 0 113433 18861 0.281956 4 0 0"
+  ],
+  [
+   32933,
+   "[slm-worker] Model phase native-timing 68 done 1669 832 0 55812 18774 0.962044 2 0 0"
+  ],
+  [
+   33051,
+   "[slm-worker] Model phase native-timing 69 done 1688 832 0 114968 18754 0.014183 0 0 0"
+  ],
+  [
+   33051,
+   "[slm-worker] Model phase page-batch 1688 832 reference en false"
+  ],
+  [
+   33147,
+   "[slm-worker] Model phase native-timing 70 done 1703 832 0 92928 19483 0.00856018 3 0 0"
+  ],
+  [
+   33218,
+   "[slm-worker] Model phase native-timing 71 done 1713 832 0 67523 20163 0.976257 0 0 0"
+  ],
+  [
+   33255,
+   "[slm-worker] Model phase native-timing 72 done 1718 832 0 33044 10584 1.01196 1 0 0"
+  ],
+  [
+   33280,
+   "[slm-worker] Model phase native-timing 73 done 1721 832 0 21667 10251 2.4835 0 0 0"
+  ],
+  [
+   33310,
+   "[slm-worker] Model phase native-timing 74 done 1725 832 0 27101 10839 5.23177 2 0 0"
+  ]
+ ],
+ "requests": [],
+ "events": [],
+ "kind": "vl",
+ "suite": "blind3",
+ "root": "/Volumes/VLWeb471/study5/choice/extension",
+ "clock": 1797833253004,
+ "pages": [
+  {
+   "name": "cold",
+   "start": 1797833261610,
+   "initial": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual"
+   },
+   "state": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual",
+    "done": 2,
+    "total": 2,
+    "pending": 0,
+    "failed": 0,
+    "manga": 0,
+    "auto": false
+   },
+   "rows": [
+    {
+     "k": "p0",
+     "orig": "市立図書館は今週の金曜日まで休館します。土曜日の午前九時から通常どおり開館します。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      28,
+      760,
+      26
+     ],
+     "trace": [
+      [
+       6830,
+       "市立圖書…"
+      ],
+      [
+       6848,
+       "市立圖書館將關閉至本週五。週六上…"
+      ],
+      [
+       6953,
+       "市立圖書館將關閉至本週五。週六上午九點起將恢復正常開館。"
+      ]
+     ],
+     "value": "市立圖書館將關閉至本週五。週六上午九點起將恢復正常開館。",
+     "box": [
+      59,
+      76,
+      760,
+      56
+     ],
+     "line": [
+      59,
+      106,
+      760,
+      26
+     ],
+     "source": "市立図書館は今週の金曜日まで休館します。土曜日の午前九時から通常どおり開館します。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "市立圖書館將關閉至本週五。週六上午九點起將恢復正常開館。",
+     "ms": 6953
+    },
+    {
+     "k": "p1",
+     "orig": "返却期限は自動的に延長されます。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      68,
+      760,
+      26
+     ],
+     "trace": [
+      [
+       6954,
+       "還書期限…"
+      ],
+      [
+       6979,
+       "還書期限將自動延長。"
+      ]
+     ],
+     "value": "還書期限將自動延長。",
+     "box": [
+      59,
+      146,
+      760,
+      56
+     ],
+     "line": [
+      59,
+      176,
+      760,
+      26
+     ],
+     "source": "返却期限は自動的に延長されます。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "還書期限將自動延長。",
+     "ms": 6979
+    }
+   ],
+   "metrics": {
+    "coverage": 2,
+    "total": 2,
+    "preview": 6830,
+    "first": 6953,
+    "screen": 6979,
+    "body": 6979,
+    "full": 6979
+   },
+   "overflow": [
+    1140,
+    1140,
+    null
+   ],
+   "diff": []
+  },
+  {
+   "name": "blind-three-1",
+   "start": 1797833269674,
+   "initial": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual"
+   },
+   "state": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual",
+    "done": 10,
+    "total": 10,
+    "pending": 0,
+    "failed": 0,
+    "manga": 0,
+    "auto": false
+   },
+   "rows": [
+    {
+     "k": "h1",
+     "orig": "A school watches the river through a dry summer",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      59,
+      33,
+      760,
+      34
+     ],
+     "trace": [
+      [
+       1485,
+       "一所學校…"
+      ],
+      [
+       1546,
+       "一所學校在乾旱的夏天注視著河流"
+      ]
+     ],
+     "value": "一所學校在乾旱的夏天注視著河流",
+     "box": [
+      59,
+      81,
+      760,
+      80
+     ],
+     "line": [
+      59,
+      122,
+      760,
+      39
+     ],
+     "source": "A school watches the river through a dry summer",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "一所學校在乾旱的夏天注視著河流",
+     "ms": 1546
+    },
+    {
+     "k": "1",
+     "orig": "Our class has been measuring the river behind the sports ground since April. Every Monday two pupils walk down with a notebook before the first lesson.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      85,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       80,
+       "我們班從…"
+      ],
+      [
+       147,
+       "我們班從四月起就在運動場後方的河流邊…"
+      ],
+      [
+       217,
+       "我們班從四月起就在運動場後方的河流邊量測。每週一，兩名學生在第一…"
+      ],
+      [
+       289,
+       "我們班從四月起就在運動場後方的河流邊量測。每週一，兩名學生在第一節課前會帶著筆記本走下去。"
+      ]
+     ],
+     "value": "我們班從四月起就在運動場後方的河流邊量測。每週一，兩名學生在第一節課前會帶著筆記本走下去。",
+     "box": [
+      59,
+      180,
+      760,
+      108
+     ],
+     "line": [
+      59,
+      236,
+      760,
+      52
+     ],
+     "source": "Our class has been measuring the river behind the sports ground since April. Every Monday two pupils walk down with a notebook before the first lesson.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "我們班從四月起就在運動場後方的河流邊量測。每週一，兩名學生在第一節課前會帶著筆記本走下去。",
+     "ms": 289
+    },
+    {
+     "k": "2",
+     "orig": "A retired engineer helped us fix a ruler to one of the wooden posts under the footbridge. Even from the path we can see where the water reaches.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      151,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       356,
+       "一名退休…"
+      ],
+      [
+       427,
+       "一名退休工程師幫我們修理了天橋下方一…"
+      ],
+      [
+       492,
+       "一名退休工程師幫我們修理了天橋下方一根木柱的尺子。即便從…"
+      ],
+      [
+       558,
+       "一名退休工程師幫我們修理了天橋下方一根木柱的尺子。即便從路徑上也能看出水流的…"
+      ],
+      [
+       578,
+       "一名退休工程師幫我們修理了天橋下方一根木柱的尺子。即便從路徑上也能看出水流的位置。"
+      ]
+     ],
+     "value": "一名退休工程師幫我們修理了天橋下方一根木柱的尺子。即便從路徑上也能看出水流的位置。",
+     "box": [
+      59,
+      301,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      357,
+      760,
+      26
+     ],
+     "source": "A retired engineer helped us fix a ruler to one of the wooden posts under the footbridge. Even from the path we can see where the water reaches.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "一名退休工程師幫我們修理了天橋下方一根木柱的尺子。即便從路徑上也能看出水流的位置。",
+     "ms": 578
+    },
+    {
+     "k": "3",
+     "orig": "We took our first reading from the bridge and then tried again from the steps. From below we could see that the ruler was leaning slightly to the left.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      217,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       362,
+       "我們先從…"
+      ],
+      [
+       433,
+       "我們先從橋上看了一下，然後從階…"
+      ],
+      [
+       498,
+       "我們先從橋上看了一下，然後從階梯上再次試了試。從下方…"
+      ],
+      [
+       564,
+       "我們先從橋上看了一下，然後從階梯上再次試了試。從下方可以看出，尺子稍微向左…"
+      ],
+      [
+       602,
+       "我們先從橋上看了一下，然後從階梯上再次試了試。從下方可以看出，尺子稍微向左傾斜了一點。"
+      ]
+     ],
+     "value": "我們先從橋上看了一下，然後從階梯上再次試了試。從下方可以看出，尺子稍微向左傾斜了一點。",
+     "box": [
+      59,
+      397,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      453,
+      760,
+      26
+     ],
+     "source": "We took our first reading from the bridge and then tried again from the steps. From below we could see that the ruler was leaning slightly to the left.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "我們先從橋上看了一下，然後從階梯上再次試了試。從下方可以看出，尺子稍微向左傾斜了一點。",
+     "ms": 602
+    },
+    {
+     "k": "4",
+     "orig": "By the middle of June the bank on our side was dry enough to walk on. We found a pair of glasses in the mud but couldn't find their owner.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      282,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       657,
+       "到了六月中旬…"
+      ],
+      [
+       722,
+       "到了六月中旬，我們這邊的河岸已乾到…"
+      ],
+      [
+       793,
+       "到了六月中旬，我們這邊的河岸已乾到可以行走。我們在泥濘中…"
+      ],
+      [
+       858,
+       "到了六月中旬，我們這邊的河岸已乾到可以行走。我們在泥濘中發現了一副眼鏡，但沒找到主人…"
+      ],
+      [
+       872,
+       "到了六月中旬，我們這邊的河岸已乾到可以行走。我們在泥濘中發現了一副眼鏡，但沒找到主人。"
+      ]
+     ],
+     "value": "到了六月中旬，我們這邊的河岸已乾到可以行走。我們在泥濘中發現了一副眼鏡，但沒找到主人。",
+     "box": [
+      59,
+      493,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      549,
+      760,
+      26
+     ],
+     "source": "By the middle of June the bank on our side was dry enough to walk on. We found a pair of glasses in the mud but couldn't find their owner.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "到了六月中旬，我們這邊的河岸已乾到可以行走。我們在泥濘中發現了一副眼鏡，但沒找到主人。",
+     "ms": 872
+    },
+    {
+     "k": "5",
+     "orig": "There was hardly any current near the edge, so we threw an orange peel a little farther out. It went under the bridge in less than a minute.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      348,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       657,
+       "邊緣附近…"
+      ],
+      [
+       722,
+       "邊緣附近幾乎沒有水流，所以我們把一…"
+      ],
+      [
+       793,
+       "邊緣附近幾乎沒有水流，所以我們把一片橘子皮扔得稍微遠…"
+      ],
+      [
+       858,
+       "邊緣附近幾乎沒有水流，所以我們把一片橘子皮扔得稍微遠一點。不到一分鐘，它就…"
+      ],
+      [
+       925,
+       "邊緣附近幾乎沒有水流，所以我們把一片橘子皮扔得稍微遠一點。不到一分鐘，它就穿過了橋底。"
+      ]
+     ],
+     "value": "邊緣附近幾乎沒有水流，所以我們把一片橘子皮扔得稍微遠一點。不到一分鐘，它就穿過了橋底。",
+     "box": [
+      59,
+      588,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      644,
+      760,
+      26
+     ],
+     "source": "There was hardly any current near the edge, so we threw an orange peel a little farther out. It went under the bridge in less than a minute.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "邊緣附近幾乎沒有水流，所以我們把一片橘子皮扔得稍微遠一點。不到一分鐘，它就穿過了橋底。",
+     "ms": 925
+    },
+    {
+     "k": "6",
+     "orig": "We never enter the water, even when it looks shallow. If something gets stuck, we leave it there and tell the teacher where it is.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      414,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       941,
+       "即使看起…"
+      ],
+      [
+       999,
+       "即使看起來很淺，我們也從不…"
+      ],
+      [
+       1071,
+       "即使看起來很淺，我們也從不進入水裡。如果有東西卡住了，…"
+      ],
+      [
+       1136,
+       "即使看起來很淺，我們也從不進入水裡。如果有東西卡住了，我們就把它留在那裡，並…"
+      ],
+      [
+       1209,
+       "即使看起來很淺，我們也從不進入水裡。如果有東西卡住了，我們就把它留在那裡，並告訴老師在哪…"
+      ],
+      [
+       1229,
+       "即使看起來很淺，我們也從不進入水裡。如果有東西卡住了，我們就把它留在那裡，並告訴老師在哪裡。"
+      ]
+     ],
+     "value": "即使看起來很淺，我們也從不進入水裡。如果有東西卡住了，我們就把它留在那裡，並告訴老師在哪裡。",
+     "box": [
+      59,
+      684,
+      760,
+      108
+     ],
+     "line": [
+      59,
+      740,
+      760,
+      52
+     ],
+     "source": "We never enter the water, even when it looks shallow. If something gets stuck, we leave it there and tell the teacher where it is.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "即使看起來很淺，我們也從不進入水裡。如果有東西卡住了，我們就把它留在那裡，並告訴老師在哪裡。",
+     "ms": 1229
+    },
+    {
+     "k": "7",
+     "orig": "After the storm our usual spot was under water. For the first time since we started, the only entry in the book was the date.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      479,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       988,
+       "風暴過後…"
+      ],
+      [
+       1058,
+       "風暴過後，我們平時的地方就淹了。自…"
+      ],
+      [
+       1123,
+       "風暴過後，我們平時的地方就淹了。自從我們開始以來，書中唯一的記載…"
+      ],
+      [
+       1156,
+       "風暴過後，我們平時的地方就淹了。自從我們開始以來，書中唯一的記載就是日期。"
+      ]
+     ],
+     "value": "風暴過後，我們平時的地方就淹了。自從我們開始以來，書中唯一的記載就是日期。",
+     "box": [
+      59,
+      806,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      862,
+      760,
+      26
+     ],
+     "source": "After the storm our usual spot was under water. For the first time since we started, the only entry in the book was the date.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "風暴過後，我們平時的地方就淹了。自從我們開始以來，書中唯一的記載就是日期。",
+     "ms": 1156
+    },
+    {
+     "k": "8",
+     "orig": "The following week the level had fallen by twelve centimetres. That was still high enough to cover the bottom step.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      545,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1223,
+       "接下來的…"
+      ],
+      [
+       1292,
+       "接下來的一週，高度下降了 12…"
+      ],
+      [
+       1358,
+       "接下來的一週，高度下降了 12 公分。這仍足以覆蓋…"
+      ],
+      [
+       1391,
+       "接下來的一週，高度下降了 12 公分。這仍足以覆蓋底層階。"
+      ]
+     ],
+     "value": "接下來的一週，高度下降了 12 公分。這仍足以覆蓋底層階。",
+     "box": [
+      59,
+      901,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      957,
+      760,
+      26
+     ],
+     "source": "The following week the level had fallen by twelve centimetres. That was still high enough to cover the bottom step.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "接下來的一週，高度下降了 12 公分。這仍足以覆蓋底層階。",
+     "ms": 1391
+    },
+    {
+     "k": "9",
+     "orig": "In September we'll give our notes to the new class. They can carry on with the same ruler, but they'll need a new book.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      610,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1292,
+       "九月份我們…"
+      ],
+      [
+       1358,
+       "九月份我們會把筆記交給新班級。他們…"
+      ],
+      [
+       1424,
+       "九月份我們會把筆記交給新班級。他們可以繼續使用同一把尺子，但需要一…"
+      ],
+      [
+       1452,
+       "九月份我們會把筆記交給新班級。他們可以繼續使用同一把尺子，但需要一本新書。"
+      ]
+     ],
+     "value": "九月份我們會把筆記交給新班級。他們可以繼續使用同一把尺子，但需要一本新書。",
+     "box": [
+      59,
+      997,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      1053,
+      760,
+      26
+     ],
+     "source": "In September we'll give our notes to the new class. They can carry on with the same ruler, but they'll need a new book.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "九月份我們會把筆記交給新班級。他們可以繼續使用同一把尺子，但需要一本新書。",
+     "ms": 1452
+    }
+   ],
+   "metrics": {
+    "coverage": 10,
+    "total": 10,
+    "preview": 80,
+    "first": 289,
+    "screen": 1546,
+    "body": 1452,
+    "full": 1546
+   },
+   "overflow": [
+    1140,
+    1140,
+    null
+   ],
+   "diff": []
+  },
+  {
+   "name": "blind-three-2",
+   "start": 1797833272240,
+   "initial": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual"
+   },
+   "state": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual",
+    "done": 10,
+    "total": 10,
+    "pending": 0,
+    "failed": 0,
+    "manga": 0,
+    "auto": false
+   },
+   "rows": [
+    {
+     "k": "h1",
+     "orig": "町のパン屋で朝の仕事を教わった",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      59,
+      33,
+      760,
+      34
+     ],
+     "trace": [
+      [
+       1390,
+       "在鎮上的…"
+      ],
+      [
+       1458,
+       "在鎮上的麵包店學了早上的工作"
+      ]
+     ],
+     "value": "在鎮上的麵包店學了早上的工作",
+     "box": [
+      59,
+      81,
+      760,
+      73
+     ],
+     "line": [
+      59,
+      118,
+      393,
+      33
+     ],
+     "source": "町のパン屋で朝の仕事を教わった",
+     "gap": 4,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "在鎮上的麵包店學了早上的工作",
+     "ms": 1458
+    },
+    {
+     "k": "10",
+     "orig": "駅前のパン屋で働き始めて、今日で三週間になります。朝の五時に裏口を開けるのは、まだ店長の役目です。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      85,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       73,
+       "在車站前…"
+      ],
+      [
+       139,
+       "在車站前的麵包店工作到今天已經三週了。…"
+      ],
+      [
+       206,
+       "在車站前的麵包店工作到今天已經三週了。早上五點開後門，還在擔任店長…"
+      ],
+      [
+       235,
+       "在車站前的麵包店工作到今天已經三週了。早上五點開後門，還在擔任店長的職責。"
+      ]
+     ],
+     "value": "在車站前的麵包店工作到今天已經三週了。早上五點開後門，還在擔任店長的職責。",
+     "box": [
+      59,
+      173,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      229,
+      760,
+      26
+     ],
+     "source": "駅前のパン屋で働き始めて、今日で三週間になります。朝の五時に裏口を開けるのは、まだ店長の役目です。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "在車站前的麵包店工作到今天已經三週了。早上五點開後門，還在擔任店長的職責。",
+     "ms": 235
+    },
+    {
+     "k": "11",
+     "orig": "最初の一週間は、前の日に使った道具を棚に戻すところから始めました。先週からは粉の重さも量っています。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      151,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       301,
+       "第一週，…"
+      ],
+      [
+       367,
+       "第一週，我從將前一天用過的工具…"
+      ],
+      [
+       434,
+       "第一週，我從將前一天用過的工具放回架子開始。從上週起…"
+      ],
+      [
+       520,
+       "第一週，我從將前一天用過的工具放回架子開始。從上週起，我也開始量粉的重量。"
+      ]
+     ],
+     "value": "第一週，我從將前一天用過的工具放回架子開始。從上週起，我也開始量粉的重量。",
+     "box": [
+      59,
+      268,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      324,
+      760,
+      26
+     ],
+     "source": "最初の一週間は、前の日に使った道具を棚に戻すところから始めました。先週からは粉の重さも量っています。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "第一週，我從將前一天用過的工具放回架子開始。從上週起，我也開始量粉的重量。",
+     "ms": 520
+    },
+    {
+     "k": "12",
+     "orig": "月曜日はいつもより少し多めに水を入れます。日曜日に休んでいる間に、袋の中の粉が乾いてしまうからだそうです。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      217,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       302,
+       "週一會比…"
+      ],
+      [
+       368,
+       "週一會比平常多加一點水。據說是…"
+      ],
+      [
+       434,
+       "週一會比平常多加一點水。據說是因為週日休息期間，袋子裡的…"
+      ],
+      [
+       475,
+       "週一會比平常多加一點水。據說是因為週日休息期間，聽說袋子裡的粉末會乾掉。"
+      ]
+     ],
+     "value": "週一會比平常多加一點水。據說是因為週日休息期間，聽說袋子裡的粉末會乾掉。",
+     "box": [
+      59,
+      364,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      420,
+      760,
+      26
+     ],
+     "source": "月曜日はいつもより少し多めに水を入れます。日曜日に休んでいる間に、袋の中の粉が乾いてしまうからだそうです。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "週一會比平常多加一點水。據說是因為週日休息期間，聽說袋子裡的粉末會乾掉。",
+     "ms": 475
+    },
+    {
+     "k": "13",
+     "orig": "生地が手にくっついても、すぐに粉を足してはいけません。店長は私に、手を少しぬらしてからもう一度触ってみるように言いました。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      282,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       534,
+       "即使麵團…"
+      ],
+      [
+       596,
+       "即使麵團黏在手上，也不要…"
+      ],
+      [
+       661,
+       "即使麵團黏在手上，也不要立刻補粉。店長告訴我，…"
+      ],
+      [
+       727,
+       "即使麵團黏在手上，也不要立刻補粉。店長告訴我，要先把手稍微弄濕一下…"
+      ],
+      [
+       804,
+       "即使麵團黏在手上，也不要立刻補粉。店長告訴我，要先把手稍微弄濕一下，再試著再摸一…"
+      ],
+      [
+       806,
+       "即使麵團黏在手上，也不要立刻補粉。店長告訴我，要先把手稍微弄濕一下，再試著再摸一次。"
+      ]
+     ],
+     "value": "即使麵團黏在手上，也不要立刻補粉。店長告訴我，要先把手稍微弄濕一下，再試著再摸一次。",
+     "box": [
+      59,
+      460,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      516,
+      760,
+      26
+     ],
+     "source": "生地が手にくっついても、すぐに粉を足してはいけません。店長は私に、手を少しぬらしてからもう一度触ってみるように言いました。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "即使麵團黏在手上，也不要立刻補粉。店長告訴我，要先把手稍微弄濕一下，再試著再摸一次。",
+     "ms": 806
+    },
+    {
+     "k": "14",
+     "orig": "丸めたものから順に布をかけ、十分ほど休ませます。その間に、隣の台でくるみを細かく刻んでおきます。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      348,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       576,
+       "依序將布…"
+      ],
+      [
+       642,
+       "依序將布料覆在捲好的布料上，…"
+      ],
+      [
+       707,
+       "依序將布料覆在捲好的布料上，靜置約十分鐘。期間，在隔…"
+      ],
+      [
+       803,
+       "依序將布料覆在捲好的布料上，靜置約十分鐘。期間，在隔壁的臺上將核桃切成細…"
+      ],
+      [
+       806,
+       "依序將布料覆在捲好的布料上，靜置約十分鐘。期間，在隔壁的臺上將核桃切成細末。"
+      ]
+     ],
+     "value": "依序將布料覆在捲好的布料上，靜置約十分鐘。期間，在隔壁的臺上將核桃切成細末。",
+     "box": [
+      59,
+      556,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      612,
+      760,
+      26
+     ],
+     "source": "丸めたものから順に布をかけ、十分ほど休ませます。その間に、隣の台でくるみを細かく刻んでおきます。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "依序將布料覆在捲好的布料上，靜置約十分鐘。期間，在隔壁的臺上將核桃切成細末。",
+     "ms": 806
+    },
+    {
+     "k": "15",
+     "orig": "型に入れる前に、中の空気を軽く抜きます。昨日は力を入れすぎたせいか、焼き上がっても思ったほど高さが出ませんでした。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      414,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       881,
+       "在放入模…"
+      ],
+      [
+       951,
+       "在放入模具之前，先輕輕排出裡面的空…"
+      ],
+      [
+       1016,
+       "在放入模具之前，先輕輕排出裡面的空氣。可能是昨天用力過猛，…"
+      ],
+      [
+       1081,
+       "在放入模具之前，先輕輕排出裡面的空氣。可能是昨天用力過猛，烤好後的高度沒有想像中那麼…"
+      ],
+      [
+       1104,
+       "在放入模具之前，先輕輕排出裡面的空氣。可能是昨天用力過猛，烤好後的高度沒有想像中那麼高。"
+      ]
+     ],
+     "value": "在放入模具之前，先輕輕排出裡面的空氣。可能是昨天用力過猛，烤好後的高度沒有想像中那麼高。",
+     "box": [
+      59,
+      651,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      707,
+      760,
+      26
+     ],
+     "source": "型に入れる前に、中の空気を軽く抜きます。昨日は力を入れすぎたせいか、焼き上がっても思ったほど高さが出ませんでした。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "在放入模具之前，先輕輕排出裡面的空氣。可能是昨天用力過猛，烤好後的高度沒有想像中那麼高。",
+     "ms": 1104
+    },
+    {
+     "k": "16",
+     "orig": "最初の二本は、奥よりも手前のほうに焼き色がついていました。そこで次の二本は途中で向きを変えました。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      479,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       881,
+       "前兩根的…"
+      ],
+      [
+       951,
+       "前兩根的烤色較深，比深處的位置更…"
+      ],
+      [
+       1016,
+       "前兩根的烤色較深，比深處的位置更早烤出色。因此，接下來…"
+      ],
+      [
+       1081,
+       "前兩根的烤色較深，比深處的位置更早烤出色。因此，接下來的兩根在過程中改變了方向。…"
+      ],
+      [
+       1089,
+       "前兩根的烤色較深，比深處的位置更早烤出色。因此，接下來的兩根在過程中改變了方向。"
+      ]
+     ],
+     "value": "前兩根的烤色較深，比深處的位置更早烤出色。因此，接下來的兩根在過程中改變了方向。",
+     "box": [
+      59,
+      747,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      803,
+      760,
+      26
+     ],
+     "source": "最初の二本は、奥よりも手前のほうに焼き色がついていました。そこで次の二本は途中で向きを変えました。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "前兩根的烤色較深，比深處的位置更早烤出色。因此，接下來的兩根在過程中改變了方向。",
+     "ms": 1089
+    },
+    {
+     "k": "17",
+     "orig": "耳を切り落としてほしいと言われても、焼いた直後は包丁を入れません。冷めるまでは、切ったところからつぶれてしまうそうです。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      545,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1163,
+       "即便被要求…"
+      ],
+      [
+       1235,
+       "即便被要求切除耳朵，剛燒完…"
+      ],
+      [
+       1305,
+       "即便被要求切除耳朵，剛燒完的時候也不會動刀。據說…"
+      ],
+      [
+       1382,
+       "即便被要求切除耳朵，剛燒完的時候也不會動刀。據說在冷卻之前，會從切…"
+      ],
+      [
+       1444,
+       "即便被要求切除耳朵，剛燒完的時候也不會動刀。據說在冷卻之前，聽說會從切割處就被壓扁。"
+      ]
+     ],
+     "value": "即便被要求切除耳朵，剛燒完的時候也不會動刀。據說在冷卻之前，聽說會從切割處就被壓扁。",
+     "box": [
+      59,
+      843,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      899,
+      760,
+      26
+     ],
+     "source": "耳を切り落としてほしいと言われても、焼いた直後は包丁を入れません。冷めるまでは、切ったところからつぶれてしまうそうです。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "即便被要求切除耳朵，剛燒完的時候也不會動刀。據說在冷卻之前，聽說會從切割處就被壓扁。",
+     "ms": 1444
+    },
+    {
+     "k": "18",
+     "orig": "開店前に売り場へ出したのは六本だけでした。残りは、昼に受け取りに来るお客さんのために取ってあります。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      610,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1157,
+       "開店前，…"
+      ],
+      [
+       1222,
+       "開店前，僅將六瓶送到賣場…"
+      ],
+      [
+       1291,
+       "開店前，僅將六瓶送到賣場。其餘的則留給中午來…"
+      ],
+      [
+       1334,
+       "開店前，僅將六瓶送到賣場。其餘的則留給中午來取貨的顧客。"
+      ]
+     ],
+     "value": "開店前，僅將六瓶送到賣場。其餘的則留給中午來取貨的顧客。",
+     "box": [
+      59,
+      939,
+      760,
+      82
+     ],
+     "line": [
+      59,
+      994,
+      760,
+      26
+     ],
+     "source": "開店前に売り場へ出したのは六本だけでした。残りは、昼に受け取りに来るお客さんのために取ってあります。",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "開店前，僅將六瓶送到賣場。其餘的則留給中午來取貨的顧客。",
+     "ms": 1334
+    }
+   ],
+   "metrics": {
+    "coverage": 10,
+    "total": 10,
+    "preview": 73,
+    "first": 235,
+    "screen": 1458,
+    "body": 1444,
+    "full": 1458
+   },
+   "overflow": [
+    1140,
+    1140,
+    null
+   ],
+   "diff": []
+  },
+  {
+   "name": "long",
+   "start": 1797833274643,
+   "initial": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual"
+   },
+   "state": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual",
+    "done": 45,
+    "total": 45,
+    "pending": 0,
+    "failed": 0,
+    "manga": 0,
+    "auto": false
+   },
+   "rows": [
+    {
+     "k": "nav-1",
+     "orig": "Coastal",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      174,
+      16,
+      47,
+      20
+     ],
+     "trace": [
+      [
+       2979,
+       "沿海"
+      ]
+     ],
+     "value": "沿海",
+     "box": [
+      174,
+      -4006,
+      47,
+      43
+     ],
+     "line": [
+      174,
+      -3984,
+      47,
+      20
+     ],
+     "source": "Coastal",
+     "gap": 5,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [
+      [
+       "#report",
+       "Coastal"
+      ]
+     ],
+     "verbatim": "沿海",
+     "ms": 2979
+    },
+    {
+     "k": "nav-2",
+     "orig": "Transit",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      240,
+      16,
+      42,
+      20
+     ],
+     "trace": [
+      [
+       3007,
+       "轉運"
+      ]
+     ],
+     "value": "轉運",
+     "box": [
+      240,
+      -4006,
+      42,
+      43
+     ],
+     "line": [
+      240,
+      -3984,
+      42,
+      20
+     ],
+     "source": "Transit",
+     "gap": 5,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [
+      [
+       "#report",
+       "Transit"
+      ]
+     ],
+     "verbatim": "轉運",
+     "ms": 3007
+    },
+    {
+     "k": "nav-3",
+     "orig": "Weather",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      300,
+      16,
+      53,
+      20
+     ],
+     "trace": [
+      [
+       3033,
+       "天氣"
+      ]
+     ],
+     "value": "天氣",
+     "box": [
+      300,
+      -4006,
+      53,
+      43
+     ],
+     "line": [
+      300,
+      -3984,
+      53,
+      20
+     ],
+     "source": "Weather",
+     "gap": 5,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [
+      [
+       "#report",
+       "Weather"
+      ]
+     ],
+     "verbatim": "天氣",
+     "ms": 3033
+    },
+    {
+     "k": "nav-4",
+     "orig": "Data desk",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      371,
+      16,
+      63,
+      20
+     ],
+     "trace": [
+      [
+       3058,
+       "資料桌"
+      ]
+     ],
+     "value": "資料桌",
+     "box": [
+      371,
+      -4006,
+      63,
+      43
+     ],
+     "line": [
+      371,
+      -3984,
+      63,
+      20
+     ],
+     "source": "Data desk",
+     "gap": 5,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [
+      [
+       "#report",
+       "Data desk"
+      ]
+     ],
+     "verbatim": "資料桌",
+     "ms": 3058
+    },
+    {
+     "k": "nav-5",
+     "orig": "Archive",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      452,
+      16,
+      47,
+      20
+     ],
+     "trace": [
+      [
+       3083,
+       "檔案"
+      ]
+     ],
+     "value": "檔案",
+     "box": [
+      452,
+      -4006,
+      47,
+      43
+     ],
+     "line": [
+      452,
+      -3984,
+      47,
+      20
+     ],
+     "source": "Archive",
+     "gap": 5,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [
+      [
+       "#report",
+       "Archive"
+      ]
+     ],
+     "verbatim": "檔案",
+     "ms": 3083
+    },
+    {
+     "k": "nav-6",
+     "orig": "Subscribe",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      516,
+      16,
+      62,
+      20
+     ],
+     "trace": [
+      [
+       3109,
+       "訂閱"
+      ]
+     ],
+     "value": "訂閱",
+     "box": [
+      516,
+      -4006,
+      62,
+      43
+     ],
+     "line": [
+      516,
+      -3984,
+      62,
+      20
+     ],
+     "source": "Subscribe",
+     "gap": 5,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [
+      [
+       "#report",
+       "Subscribe"
+      ]
+     ],
+     "verbatim": "訂閱",
+     "ms": 3109
+    },
+    {
+     "k": "title",
+     "orig": "The long road to a reliable ferry timetable",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      54,
+      85,
+      752,
+      40
+     ],
+     "trace": [
+      [
+       1987,
+       "通往可靠…"
+      ],
+      [
+       2047,
+       "通往可靠渡輪時刻表的漫長路程"
+      ]
+     ],
+     "value": "通往可靠渡輪時刻表的漫長路程",
+     "box": [
+      54,
+      -3913,
+      752,
+      96
+     ],
+     "line": [
+      54,
+      -3864,
+      752,
+      47
+     ],
+     "source": "The long road to a reliable ferry timetable",
+     "gap": 10,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "通往可靠渡輪時刻表的漫長路程",
+     "ms": 2047
+    },
+    {
+     "k": "standfirst",
+     "orig": "For eleven months, a small harbor authority rewrote the schedule that six thousand people depend on every day. The arguments over minutes turned out to be arguments about trust.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      54,
+      135,
+      752,
+      59
+     ],
+     "trace": [
+      [
+       104,
+       "十一個月…"
+      ],
+      [
+       174,
+       "十一個月來，一家小型港口管理機構改寫…"
+      ],
+      [
+       243,
+       "十一個月來，一家小型港口管理機構改寫了每天有六千人依賴的時刻表…"
+      ],
+      [
+       313,
+       "十一個月來，一家小型港口管理機構改寫了每天有六千人依賴的時刻表。關於分鐘數的爭論，最終變成…"
+      ],
+      [
+       372,
+       "十一個月來，一家小型港口管理機構改寫了每天有六千人依賴的時刻表。關於分鐘數的爭論，最終變成了關於信任的爭論。"
+      ]
+     ],
+     "value": "十一個月來，一家小型港口管理機構改寫了每天有六千人依賴的時刻表。關於分鐘數的爭論，最終變成了關於信任的爭論。",
+     "box": [
+      54,
+      -3807,
+      752,
+      123
+     ],
+     "line": [
+      54,
+      -3743,
+      752,
+      59
+     ],
+     "source": "For eleven months, a small harbor authority rewrote the schedule that six thousand people depend on every day. The arguments over minutes turned out to be arguments about trust.",
+     "gap": 10,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "十一個月來，一家小型港口管理機構改寫了每天有六千人依賴的時刻表。關於分鐘數的爭論，最終變成了關於信任的爭論。",
+     "ms": 372
+    },
+    {
+     "k": "p1",
+     "orig": "The first draft of the winter timetable arrived on a Tuesday, stapled into three bundles and left on the counter of the booking office beside a bowl of peppermints. It moved the seven o'clock sailing four minutes earlier and the last crossing eleven minutes later, and nobody who read it believed those numbers were the important part.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      54,
+      220,
+      752,
+      112
+     ],
+     "trace": [
+      [
+       406,
+       "冬季時刻表…"
+      ],
+      [
+       476,
+       "冬季時刻表的初稿於週二送達，被分成…"
+      ],
+      [
+       551,
+       "冬季時刻表的初稿於週二送達，被分成三束，放在預訂處的櫃檯…"
+      ],
+      [
+       617,
+       "冬季時刻表的初稿於週二送達，被分成三束，放在預訂處的櫃檯上，旁邊擺著一碗薄荷糖。…"
+      ],
+      [
+       688,
+       "冬季時刻表的初稿於週二送達，被分成三束，放在預訂處的櫃檯上，旁邊擺著一碗薄荷糖。它將七點航行提前了四分鐘，最後…"
+      ],
+      [
+       755,
+       "冬季時刻表的初稿於週二送達，被分成三束，放在預訂處的櫃檯上，旁邊擺著一碗薄荷糖。它將七點航行提前了四分鐘，最後一次航行則提前了十一分鐘，…"
+      ],
+      [
+       822,
+       "冬季時刻表的初稿於週二送達，被分成三束，放在預訂處的櫃檯上，旁邊擺著一碗薄荷糖。它將七點航行提前了四分鐘，最後一次航行則提前了十一分鐘，而閱讀它的人都不認為這些數字…"
+      ],
+      [
+       858,
+       "冬季時刻表的初稿於週二送達，被分成三束，放在預訂處的櫃檯上，旁邊擺著一碗薄荷糖。它將七點航行提前了四分鐘，最後一次航行則提前了十一分鐘，而閱讀它的人都不認為這些數字才是關鍵。"
+      ]
+     ],
+     "value": "冬季時刻表的初稿於週二送達，被分成三束，放在預訂處的櫃檯上，旁邊擺著一碗薄荷糖。它將七點航行提前了四分鐘，最後一次航行則提前了十一分鐘，而閱讀它的人都不認為這些數字才是關鍵。",
+     "box": [
+      54,
+      -3658,
+      752,
+      173
+     ],
+     "line": [
+      54,
+      -3542,
+      752,
+      56
+     ],
+     "source": "The first draft of the winter timetable arrived on a Tuesday, stapled into three bundles and left on the counter of the booking office beside a bowl of peppermints. It moved the seven o'clock sailing four minutes earlier and the last crossing eleven minutes later, and nobody who read it believed those numbers were the important part.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "冬季時刻表的初稿於週二送達，被分成三束，放在預訂處的櫃檯上，旁邊擺著一碗薄荷糖。它將七點航行提前了四分鐘，最後一次航行則提前了十一分鐘，而閱讀它的人都不認為這些數字才是關鍵。",
+     "ms": 858
+    },
+    {
+     "k": "p2",
+     "orig": "A timetable is a promise made in advance by people who understand how rarely the sea keeps promises. The authority had spent the previous season apologising for cancellations, and the new document was an attempt to apologise less often by admitting more about the weather, the tides, and the age of the boats.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      54,
+      349,
+      752,
+      112
+     ],
+     "trace": [
+      [
+       913,
+       "時刻表是…"
+      ],
+      [
+       979,
+       "時刻表是那些明白大海很少遵守承諾的人，事…"
+      ],
+      [
+       1045,
+       "時刻表是那些明白大海很少遵守承諾的人，事先做出的承諾。當局在上一個…"
+      ],
+      [
+       1111,
+       "時刻表是那些明白大海很少遵守承諾的人，事先做出的承諾。當局在上一個季節中一直為取消行程道歉，而這份…"
+      ],
+      [
+       1178,
+       "時刻表是那些明白大海很少遵守承諾的人，事先做出的承諾。當局在上一個季節中一直為取消行程道歉，而這份新檔案則是試圖透過更多地提及天氣…"
+      ],
+      [
+       1248,
+       "時刻表是那些明白大海很少遵守承諾的人，事先做出的承諾。當局在上一個季節中一直為取消行程道歉，而這份新檔案則是試圖透過更多地提及天氣、潮汐以及船隻年代，來減少道歉…"
+      ],
+      [
+       1288,
+       "時刻表是那些明白大海很少遵守承諾的人，事先做出的承諾。當局在上一個季節中一直為取消行程道歉，而這份新檔案則是試圖透過更多地提及天氣、潮汐以及船隻年代，來減少道歉的次數。"
+      ]
+     ],
+     "value": "時刻表是那些明白大海很少遵守承諾的人，事先做出的承諾。當局在上一個季節中一直為取消行程道歉，而這份新檔案則是試圖透過更多地提及天氣、潮汐以及船隻年代，來減少道歉的次數。",
+     "box": [
+      54,
+      -3469,
+      752,
+      173
+     ],
+     "line": [
+      54,
+      -3353,
+      752,
+      56
+     ],
+     "source": "A timetable is a promise made in advance by people who understand how rarely the sea keeps promises. The authority had spent the previous season apologising for cancellations, and the new document was an attempt to apologise less often by admitting more about the weather, the tides, and the age of the boats.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "時刻表是那些明白大海很少遵守承諾的人，事先做出的承諾。當局在上一個季節中一直為取消行程道歉，而這份新檔案則是試圖透過更多地提及天氣、潮汐以及船隻年代，來減少道歉的次數。",
+     "ms": 1288
+    },
+    {
+     "k": "h2-1",
+     "orig": "How the review began",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      54,
+      495,
+      752,
+      33
+     ],
+     "trace": [
+      [
+       2904,
+       "評論是如何開始的"
+      ]
+     ],
+     "value": "評論是如何開始的",
+     "box": [
+      54,
+      -3263,
+      752,
+      33
+     ],
+     "line": [
+      283,
+      -3258,
+      173,
+      22
+     ],
+     "source": "How the review began",
+     "gap": -22,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "評論是如何開始的",
+     "ms": 2904
+    },
+    {
+     "k": "p3",
+     "orig": "The review began with a spreadsheet of every crossing made in the previous three years, joined to a log of wind speeds recorded at the outer buoy. Two analysts spent a fortnight matching delays to conditions and found that almost half of the late sailings happened in a narrow band of wind directions that funnelled between the headland and the eastern breakwater.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      54,
+      537,
+      752,
+      112
+     ],
+     "trace": [
+      [
+       1336,
+       "審查工作…"
+      ],
+      [
+       1403,
+       "審查工作始於一份記錄過去三年所有過…"
+      ],
+      [
+       1472,
+       "審查工作始於一份記錄過去三年所有過境航行的試算表，並將其與…"
+      ],
+      [
+       1537,
+       "審查工作始於一份記錄過去三年所有過境航行的試算表，並將其與外浮標所記錄的風速日誌相…"
+      ],
+      [
+       1603,
+       "審查工作始於一份記錄過去三年所有過境航行的試算表，並將其與外浮標所記錄的風速日誌相結合。兩名分析師花了兩週…"
+      ],
+      [
+       1673,
+       "審查工作始於一份記錄過去三年所有過境航行的試算表，並將其與外浮標所記錄的風速日誌相結合。兩名分析師花了兩週時間將延遲時間與航況進行比對…"
+      ],
+      [
+       1743,
+       "審查工作始於一份記錄過去三年所有過境航行的試算表，並將其與外浮標所記錄的風速日誌相結合。兩名分析師花了兩週時間將延遲時間與航況進行比對，發現近半數的延遲航行發生…"
+      ],
+      [
+       1812,
+       "審查工作始於一份記錄過去三年所有過境航行的試算表，並將其與外浮標所記錄的風速日誌相結合。兩名分析師花了兩週時間將延遲時間與航況進行比對，發現近半數的延遲航行發生在一個狹窄的風向帶中…"
+      ],
+      [
+       1883,
+       "審查工作始於一份記錄過去三年所有過境航行的試算表，並將其與外浮標所記錄的風速日誌相結合。兩名分析師花了兩週時間將延遲時間與航況進行比對，發現近半數的延遲航行發生在一個狹窄的風向帶中，該風向從岬角與東部防…"
+      ],
+      [
+       1935,
+       "審查工作始於一份記錄過去三年所有過境航行的試算表，並將其與外浮標所記錄的風速日誌相結合。兩名分析師花了兩週時間將延遲時間與航況進行比對，發現近半數的延遲航行發生在一個狹窄的風向帶中，該風向從岬角與東部防波堤之間匯流。"
+      ]
+     ],
+     "value": "審查工作始於一份記錄過去三年所有過境航行的試算表，並將其與外浮標所記錄的風速日誌相結合。兩名分析師花了兩週時間將延遲時間與航況進行比對，發現近半數的延遲航行發生在一個狹窄的風向帶中，該風向從岬角與東部防波堤之間匯流。",
+     "box": [
+      54,
+      -3220,
+      752,
+      201
+     ],
+     "line": [
+      54,
+      -3104,
+      752,
+      84
+     ],
+     "source": "The review began with a spreadsheet of every crossing made in the previous three years, joined to a log of wind speeds recorded at the outer buoy. Two analysts spent a fortnight matching delays to conditions and found that almost half of the late sailings happened in a narrow band of wind directions that funnelled between the headland and the eastern breakwater.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "審查工作始於一份記錄過去三年所有過境航行的試算表，並將其與外浮標所記錄的風速日誌相結合。兩名分析師花了兩週時間將延遲時間與航況進行比對，發現近半數的延遲航行發生在一個狹窄的風向帶中，該風向從岬角與東部防波堤之間匯流。",
+     "ms": 1935
+    },
+    {
+     "k": "p4",
+     "orig": "That finding changed the shape of the conversation. Instead of arguing about whether a particular morning had been unusually rough, the committee could point at a pattern that repeated itself three or four times a month and ask what the schedule should do about it in advance rather than afterwards.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      54,
+      666,
+      752,
+      112
+     ],
+     "trace": [
+      [
+       2129,
+       "這項發現…"
+      ],
+      [
+       2203,
+       "這項發現改變了對話的形式。委員會…"
+      ],
+      [
+       2271,
+       "這項發現改變了對話的形式。委員會不再爭論某個特定早…"
+      ],
+      [
+       2338,
+       "這項發現改變了對話的形式。委員會不再爭論某個特定早晨是否異常艱苦，而…"
+      ],
+      [
+       2408,
+       "這項發現改變了對話的形式。委員會不再爭論某個特定早晨是否異常艱苦，而是可以指出一個每月…"
+      ],
+      [
+       2474,
+       "這項發現改變了對話的形式。委員會不再爭論某個特定早晨是否異常艱苦，而是可以指出一個每月重複三到四次的模式…"
+      ],
+      [
+       2543,
+       "這項發現改變了對話的形式。委員會不再爭論某個特定早晨是否異常艱苦，而是可以指出一個每月重複三到四次的模式，並提前而非事後…"
+      ],
+      [
+       2670,
+       "這項發現改變了對話的形式。委員會不再爭論某個特定早晨是否異常艱苦，而是可以指出一個每月重複三到四次的模式，並提前而非事後詢問日程應如何處理…"
+      ],
+      [
+       2691,
+       "這項發現改變了對話的形式。委員會不再爭論某個特定早晨是否異常艱苦，而是可以指出一個每月重複三到四次的模式，並提前而非事後詢問日程應如何處理。"
+      ]
+     ],
+     "value": "這項發現改變了對話的形式。委員會不再爭論某個特定早晨是否異常艱苦，而是可以指出一個每月重複三到四次的模式，並提前而非事後詢問日程應如何處理。",
+     "box": [
+      54,
+      -3003,
+      752,
+      173
+     ],
+     "line": [
+      54,
+      -2886,
+      752,
+      56
+     ],
+     "source": "That finding changed the shape of the conversation. Instead of arguing about whether a particular morning had been unusually rough, the committee could point at a pattern that repeated itself three or four times a month and ask what the schedule should do about it in advance rather than afterwards.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "這項發現改變了對話的形式。委員會不再爭論某個特定早晨是否異常艱苦，而是可以指出一個每月重複三到四次的模式，並提前而非事後詢問日程應如何處理。",
+     "ms": 2691
+    },
+    {
+     "k": "p5",
+     "orig": "The harbourmaster, who had worked the crossing for nineteen years before taking the desk job, was sceptical of the spreadsheet at first. She pointed out that the buoy measures wind at a height no deck experiences and that a single number cannot describe a sea that arrives from two directions at once.",
+     "prose": true,
+     "visible": false,
+     "initial": [
+      54,
+      795,
+      752,
+      84
+     ],
+     "trace": [
+      [
+       2129,
+       "港口管理…"
+      ],
+      [
+       2203,
+       "港口管理員在接手這份文職…"
+      ],
+      [
+       2271,
+       "港口管理員在接手這份文職之前，曾在渡口工作十…"
+      ],
+      [
+       2338,
+       "港口管理員在接手這份文職之前，曾在渡口工作十九年，起初對那…"
+      ],
+      [
+       2406,
+       "港口管理員在接手這份文職之前，曾在渡口工作十九年，起初對那份試算表持懷疑態度…"
+      ],
+      [
+       2474,
+       "港口管理員在接手這份文職之前，曾在渡口工作十九年，起初對那份試算表持懷疑態度。她指出，浮標在…"
+      ],
+      [
+       2543,
+       "港口管理員在接手這份文職之前，曾在渡口工作十九年，起初對那份試算表持懷疑態度。她指出，浮標在高空測量的風力是…"
+      ],
+      [
+       2658,
+       "港口管理員在接手這份文職之前，曾在渡口工作十九年，起初對那份試算表持懷疑態度。她指出，浮標在高空測量的風力是任何甲板都不會…"
+      ],
+      [
+       2729,
+       "港口管理員在接手這份文職之前，曾在渡口工作十九年，起初對那份試算表持懷疑態度。她指出，浮標在高空測量的風力是任何甲板都不會經歷的，而單一數…"
+      ],
+      [
+       2802,
+       "港口管理員在接手這份文職之前，曾在渡口工作十九年，起初對那份試算表持懷疑態度。她指出，浮標在高空測量的風力是任何甲板都不會經歷的，而單一數字無法描述一片同時從兩面…"
+      ],
+      [
+       2847,
+       "港口管理員在接手這份文職之前，曾在渡口工作十九年，起初對那份試算表持懷疑態度。她指出，浮標在高空測量的風力是任何甲板都不會經歷的，而單一數字無法描述一片同時從兩面而來的海域。"
+      ]
+     ],
+     "value": "港口管理員在接手這份文職之前，曾在渡口工作十九年，起初對那份試算表持懷疑態度。她指出，浮標在高空測量的風力是任何甲板都不會經歷的，而單一數字無法描述一片同時從兩面而來的海域。",
+     "box": [
+      54,
+      -2814,
+      752,
+      144
+     ],
+     "line": [
+      54,
+      -2725,
+      752,
+      56
+     ],
+     "source": "The harbourmaster, who had worked the crossing for nineteen years before taking the desk job, was sceptical of the spreadsheet at first. She pointed out that the buoy measures wind at a height no deck experiences and that a single number cannot describe a sea that arrives from two directions at once.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "港口管理員在接手這份文職之前，曾在渡口工作十九年，起初對那份試算表持懷疑態度。她指出，浮標在高空測量的風力是任何甲板都不會經歷的，而單一數字無法描述一片同時從兩面而來的海域。",
+     "ms": 2847
+    },
+    {
+     "k": "quote",
+     "orig": "We do not need a forecast that is always right. We need a promise that is honest enough that people can plan around it.",
+     "prose": true,
+     "visible": false,
+     "initial": [
+      54,
+      905,
+      752,
+      64
+     ],
+     "trace": [
+      [
+       3533,
+       "我們不需要…"
+      ],
+      [
+       3603,
+       "我們不需要一個總是正確的預報。我們需要的…"
+      ],
+      [
+       3668,
+       "我們不需要一個總是正確的預報。我們需要的是一個足夠誠實的承諾，讓…"
+      ],
+      [
+       3721,
+       "我們不需要一個總是正確的預報。我們需要的是一個足夠誠實的承諾，讓人們能據此制定計畫。"
+      ]
+     ],
+     "value": "我們不需要一個總是正確的預報。我們需要的是一個足夠誠實的承諾，讓人們能據此制定計畫。",
+     "box": [
+      54,
+      -2643,
+      752,
+      98
+     ],
+     "line": [
+      75,
+      -2579,
+      731,
+      28
+     ],
+     "source": "We do not need a forecast that is always right. We need a promise that is honest enough that people can plan around it.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "我們不需要一個總是正確的預報。我們需要的是一個足夠誠實的承諾，讓人們能據此制定計畫。",
+     "ms": 3721
+    },
+    {
+     "k": "h2-2",
+     "orig": "The tidal window",
+     "prose": false,
+     "visible": false,
+     "initial": [
+      54,
+      1003,
+      752,
+      33
+     ],
+     "trace": [
+      [
+       3170,
+       "潮汐窗"
+      ]
+     ],
+     "value": "潮汐窗",
+     "box": [
+      54,
+      -2512,
+      752,
+      33
+     ],
+     "line": [
+      233,
+      -2507,
+      73,
+      22
+     ],
+     "source": "The tidal window",
+     "gap": -22,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "潮汐窗",
+     "ms": 3170
+    },
+    {
+     "k": "p6",
+     "orig": "The eastern pier was built for boats that were shorter than the ones now in service, and at the lowest tides of the month the ramp sits at an angle that makes loading slow. The authority had quietly absorbed the cost of that angle for years by padding the turnaround time, which meant the published schedule was already a generous document nobody trusted.",
+     "prose": true,
+     "visible": false,
+     "initial": [
+      54,
+      1045,
+      752,
+      112
+     ],
+     "trace": [
+      [
+       3793,
+       "東碼頭是…"
+      ],
+      [
+       3858,
+       "東碼頭是為比目前在役船隻…"
+      ],
+      [
+       3930,
+       "東碼頭是為比目前在役船隻更短的船隻而建，在…"
+      ],
+      [
+       4001,
+       "東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位…"
+      ],
+      [
+       4067,
+       "東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種…"
+      ],
+      [
+       4134,
+       "東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的…"
+      ],
+      [
+       4200,
+       "東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局…"
+      ],
+      [
+       4267,
+       "東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過…"
+      ],
+      [
+       4336,
+       "東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過延長周轉時間來抵銷這種…"
+      ],
+      [
+       4403,
+       "東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過延長周轉時間來抵銷這種角度的成本，這意味著…"
+      ],
+      [
+       4471,
+       "東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過延長周轉時間來抵銷這種角度的成本，這意味著公佈的時刻表已是一份寬…"
+      ],
+      [
+       4540,
+       "東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過延長周轉時間來抵銷這種角度的成本，這意味著公佈的時刻表已是一份寬厚的檔案，卻不被任何…"
+      ],
+      [
+       4582,
+       "東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過延長周轉時間來抵銷這種角度的成本，這意味著公佈的時刻表已是一份寬厚的檔案，卻不被任何人信任。"
+      ]
+     ],
+     "value": "東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過延長周轉時間來抵銷這種角度的成本，這意味著公佈的時刻表已是一份寬厚的檔案，卻不被任何人信任。",
+     "box": [
+      54,
+      -2469,
+      752,
+      201
+     ],
+     "line": [
+      54,
+      -2353,
+      752,
+      84
+     ],
+     "source": "The eastern pier was built for boats that were shorter than the ones now in service, and at the lowest tides of the month the ramp sits at an angle that makes loading slow. The authority had quietly absorbed the cost of that angle for years by padding the turnaround time, which meant the published schedule was already a generous document nobody trusted.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過延長周轉時間來抵銷這種角度的成本，這意味著公佈的時刻表已是一份寬厚的檔案，卻不被任何人信任。",
+     "ms": 4582
+    },
+    {
+     "k": "p7",
+     "orig": "Padding is a strange kind of honesty. It protects the operator from blame and costs the passenger a few minutes every day, and because the pad is invisible, passengers learn to treat the printed time as an aspiration. One of the review's recommendations was to publish the tide window instead of hiding it inside an unexplained gap.",
+     "prose": true,
+     "visible": false,
+     "initial": [
+      54,
+      1174,
+      752,
+      112
+     ],
+     "trace": [
+      [
+       3793,
+       "填充是一…"
+      ],
+      [
+       3858,
+       "填充是一種奇特的誠實。…"
+      ],
+      [
+       3930,
+       "填充是一種奇特的誠實。它能讓駕駛者免於被…"
+      ],
+      [
+       4001,
+       "填充是一種奇特的誠實。它能讓駕駛者免於被指責，每天…"
+      ],
+      [
+       4067,
+       "填充是一種奇特的誠實。它能讓駕駛者免於被指責，每天也能為乘客省去幾分鐘…"
+      ],
+      [
+       4134,
+       "填充是一種奇特的誠實。它能讓駕駛者免於被指責，每天也能為乘客省去幾分鐘；而且由於填充處是…"
+      ],
+      [
+       4200,
+       "填充是一種奇特的誠實。它能讓駕駛者免於被指責，每天也能為乘客省去幾分鐘；而且由於填充處是隱形的，…"
+      ],
+      [
+       4267,
+       "填充是一種奇特的誠實。它能讓駕駛者免於被指責，每天也能為乘客省去幾分鐘；而且由於填充處是隱形的，乘客會學會將印製的…"
+      ],
+      [
+       4336,
+       "填充是一種奇特的誠實。它能讓駕駛者免於被指責，每天也能為乘客省去幾分鐘；而且由於填充處是隱形的，乘客會學會將印製的時間視為一種嚮…"
+      ],
+      [
+       4403,
+       "填充是一種奇特的誠實。它能讓駕駛者免於被指責，每天也能為乘客省去幾分鐘；而且由於填充處是隱形的，乘客會學會將印製的時間視為一種嚮往。評論中的建議之一，…"
+      ],
+      [
+       4471,
+       "填充是一種奇特的誠實。它能讓駕駛者免於被指責，每天也能為乘客省去幾分鐘；而且由於填充處是隱形的，乘客會學會將印製的時間視為一種嚮往。評論中的建議之一，是將潮汐窗公開，而…"
+      ],
+      [
+       4540,
+       "填充是一種奇特的誠實。它能讓駕駛者免於被指責，每天也能為乘客省去幾分鐘；而且由於填充處是隱形的，乘客會學會將印製的時間視為一種嚮往。評論中的建議之一，是將潮汐窗公開，而非將其隱藏在一個…"
+      ],
+      [
+       4602,
+       "填充是一種奇特的誠實。它能讓駕駛者免於被指責，每天也能為乘客省去幾分鐘；而且由於填充處是隱形的，乘客會學會將印製的時間視為一種嚮往。評論中的建議之一，是將潮汐窗公開，而非將其隱藏在一個不明原因的空隙中。"
+      ]
+     ],
+     "value": "填充是一種奇特的誠實。它能讓駕駛者免於被指責，每天也能為乘客省去幾分鐘；而且由於填充處是隱形的，乘客會學會將印製的時間視為一種嚮往。評論中的建議之一，是將潮汐窗公開，而非將其隱藏在一個不明原因的空隙中。",
+     "box": [
+      54,
+      -2252,
+      752,
+      201
+     ],
+     "line": [
+      54,
+      -2135,
+      752,
+      84
+     ],
+     "source": "Padding is a strange kind of honesty. It protects the operator from blame and costs the passenger a few minutes every day, and because the pad is invisible, passengers learn to treat the printed time as an aspiration. One of the review's recommendations was to publish the tide window instead of hiding it inside an unexplained gap.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "填充是一種奇特的誠實。它能讓駕駛者免於被指責，每天也能為乘客省去幾分鐘；而且由於填充處是隱形的，乘客會學會將印製的時間視為一種嚮往。評論中的建議之一，是將潮汐窗公開，而非將其隱藏在一個不明原因的空隙中。",
+     "ms": 4602
+    },
+    {
+     "k": "p8",
+     "orig": "That recommendation produced the longest argument of the winter. Publishing the window would mean admitting that some crossings cannot be punctual, and the authority's board was worried that a visible constraint would look like an excuse rather than a plan.",
+     "prose": true,
+     "visible": false,
+     "initial": [
+      54,
+      1303,
+      752,
+      84
+     ],
+     "trace": [
+      [
+       4674,
+       "那項建議…"
+      ],
+      [
+       4743,
+       "那項建議引發了整個冬天最…"
+      ],
+      [
+       4816,
+       "那項建議引發了整個冬天最長久的爭論。公佈窗…"
+      ],
+      [
+       4888,
+       "那項建議引發了整個冬天最長久的爭論。公佈視窗意味著必須承認某些交叉…"
+      ],
+      [
+       4960,
+       "那項建議引發了整個冬天最長久的爭論。公佈視窗意味著必須承認某些交叉點無法準時，而當局…"
+      ],
+      [
+       5027,
+       "那項建議引發了整個冬天最長久的爭論。公佈視窗意味著必須承認某些交叉點無法準時，而當局的董事會則擔心，…"
+      ],
+      [
+       5103,
+       "那項建議引發了整個冬天最長久的爭論。公佈視窗意味著必須承認某些交叉點無法準時，而當局的董事會則擔心，一旦出現明顯的限制，…"
+      ],
+      [
+       5171,
+       "那項建議引發了整個冬天最長久的爭論。公佈視窗意味著必須承認某些交叉點無法準時，而當局的董事會則擔心，一旦出現明顯的限制，這看起來會像…"
+      ],
+      [
+       5242,
+       "那項建議引發了整個冬天最長久的爭論。公佈視窗意味著必須承認某些交叉點無法準時，而當局的董事會則擔心，一旦出現明顯的限制，這看起來會像是一個藉口，…"
+      ],
+      [
+       5315,
+       "那項建議引發了整個冬天最長久的爭論。公佈視窗意味著必須承認某些交叉點無法準時，而當局的董事會則擔心，一旦出現明顯的限制，這看起來會像是一個藉口，而非一項計畫。…"
+      ],
+      [
+       5328,
+       "那項建議引發了整個冬天最長久的爭論。公佈視窗意味著必須承認某些交叉點無法準時，而當局的董事會則擔心，一旦出現明顯的限制，這看起來會像是一個藉口，而非一項計畫。"
+      ]
+     ],
+     "value": "那項建議引發了整個冬天最長久的爭論。公佈視窗意味著必須承認某些交叉點無法準時，而當局的董事會則擔心，一旦出現明顯的限制，這看起來會像是一個藉口，而非一項計畫。",
+     "box": [
+      54,
+      -2034,
+      752,
+      144
+     ],
+     "line": [
+      54,
+      -1946,
+      752,
+      56
+     ],
+     "source": "That recommendation produced the longest argument of the winter. Publishing the window would mean admitting that some crossings cannot be punctual, and the authority's board was worried that a visible constraint would look like an excuse rather than a plan.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "那項建議引發了整個冬天最長久的爭論。公佈視窗意味著必須承認某些交叉點無法準時，而當局的董事會則擔心，一旦出現明顯的限制，這看起來會像是一個藉口，而非一項計畫。",
+     "ms": 5328
+    },
+    {
+     "k": "figure",
+     "orig": "Crossings delayed by more than five minutes, by month, 2023 to 2026. The autumn band is narrower than the spring band but twice as deep, and both track the same wind direction.",
+     "prose": true,
+     "visible": false,
+     "initial": [
+      54,
+      1416,
+      752,
+      66
+     ],
+     "trace": [
+      [
+       9928,
+       "2023 至 2026 年，交叉路徑延遲了五分鐘以上。秋季帶狀區域比春季帶狀區域更窄，但深度為兩倍，且兩者的風向均相同。"
+      ]
+     ],
+     "value": "2023 至 2026 年，交叉路徑延遲了五分鐘以上。秋季帶狀區域比春季帶狀區域更窄，但深度為兩倍，且兩者的風向均相同。",
+     "box": [
+      54,
+      -1861,
+      752,
+      113
+     ],
+     "line": [
+      70,
+      -1804,
+      720,
+      42
+     ],
+     "source": "Crossings delayed by more than five minutes, by month, 2023 to 2026. The autumn band is narrower than the spring band but twice as deep, and both track the same wind direction.",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "2023 至 2026 年，交叉路徑延遲了五分鐘以上。秋季帶狀區域比春季帶狀區域更窄，但深度為兩倍，且兩者的風向均相同。",
+     "ms": 9928
+    },
+    {
+     "k": "h2-3",
+     "orig": "What passengers said",
+     "prose": false,
+     "visible": false,
+     "initial": [
+      54,
+      1516,
+      752,
+      33
+     ],
+     "trace": [
+      [
+       3206,
+       "乘客的說法"
+      ]
+     ],
+     "value": "乘客的說法",
+     "box": [
+      54,
+      -1715,
+      752,
+      33
+     ],
+     "line": [
+      279,
+      -1710,
+      113,
+      22
+     ],
+     "source": "What passengers said",
+     "gap": -22,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "乘客的說法",
+     "ms": 3206
+    },
+    {
+     "k": "p9",
+     "orig": "The survey went out in three languages and came back with four thousand replies, which for a route of this size was unprecedented. The free-text answers were more useful than the ratings, because they described the situations that made a late boat expensive: a hospital appointment, a shift handover, a school gate that closes at ten past eight.",
+     "prose": true,
+     "visible": false,
+     "initial": [
+      54,
+      1558,
+      752,
+      112
+     ],
+     "trace": [
+      [
+       4674,
+       "該調查以…"
+      ],
+      [
+       4743,
+       "該調查以三種語言發布，共收到…"
+      ],
+      [
+       4816,
+       "該調查以三種語言發布，共收到四千份回覆，在如此…"
+      ],
+      [
+       4888,
+       "該調查以三種語言發布，共收到四千份回覆，在如此規模的路線中，此舉尚…"
+      ],
+      [
+       4960,
+       "該調查以三種語言發布，共收到四千份回覆，在如此規模的路線中，此舉尚屬前所未有。自由回答…"
+      ],
+      [
+       5027,
+       "該調查以三種語言發布，共收到四千份回覆，在如此規模的路線中，此舉尚屬前所未有。自由回答比評分更為實用…"
+      ],
+      [
+       5104,
+       "該調查以三種語言發布，共收到四千份回覆，在如此規模的路線中，此舉尚屬前所未有。自由回答比評分更為實用，因為它們描述了導致…"
+      ],
+      [
+       5171,
+       "該調查以三種語言發布，共收到四千份回覆，在如此規模的路線中，此舉尚屬前所未有。自由回答比評分更為實用，因為它們描述了導致船程延遲而產生…"
+      ],
+      [
+       5242,
+       "該調查以三種語言發布，共收到四千份回覆，在如此規模的路線中，此舉尚屬前所未有。自由回答比評分更為實用，因為它們描述了導致船程延遲而產生費用的情況：醫院…"
+      ],
+      [
+       5315,
+       "該調查以三種語言發布，共收到四千份回覆，在如此規模的路線中，此舉尚屬前所未有。自由回答比評分更為實用，因為它們描述了導致船程延遲而產生費用的情況：醫院預約、班次交…"
+      ],
+      [
+       5407,
+       "該調查以三種語言發布，共收到四千份回覆，在如此規模的路線中，此舉尚屬前所未有。自由回答比評分更為實用，因為它們描述了導致船程延遲而產生費用的情況：醫院預約、班次交接，以及晚上八…"
+      ],
+      [
+       5483,
+       "該調查以三種語言發布，共收到四千份回覆，在如此規模的路線中，此舉尚屬前所未有。自由回答比評分更為實用，因為它們描述了導致船程延遲而產生費用的情況：醫院預約、班次交接，以及晚上八點十分關閉的…"
+      ],
+      [
+       5531,
+       "該調查以三種語言發布，共收到四千份回覆，在如此規模的路線中，此舉尚屬前所未有。自由回答比評分更為實用，因為它們描述了導致船程延遲而產生費用的情況：醫院預約、班次交接，以及晚上八點十分關閉的校門。"
+      ]
+     ],
+     "value": "該調查以三種語言發布，共收到四千份回覆，在如此規模的路線中，此舉尚屬前所未有。自由回答比評分更為實用，因為它們描述了導致船程延遲而產生費用的情況：醫院預約、班次交接，以及晚上八點十分關閉的校門。",
+     "box": [
+      54,
+      -1672,
+      752,
+      201
+     ],
+     "line": [
+      54,
+      -1556,
+      752,
+      84
+     ],
+     "source": "The survey went out in three languages and came back with four thousand replies, which for a route of this size was unprecedented. The free-text answers were more useful than the ratings, because they described the situations that made a late boat expensive: a hospital appointment, a shift handover, a school gate that closes at ten past eight.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "該調查以三種語言發布，共收到四千份回覆，在如此規模的路線中，此舉尚屬前所未有。自由回答比評分更為實用，因為它們描述了導致船程延遲而產生費用的情況：醫院預約、班次交接，以及晚上八點十分關閉的校門。",
+     "ms": 5531
+    },
+    {
+     "k": "p10",
+     "orig": "One respondent wrote that she did not mind waiting when she knew the wait was coming, and that the worst mornings were the ones where the board showed a time that had already passed. Several others described the same thing in different words, and the pattern was impossible to ignore.",
+     "prose": true,
+     "visible": false,
+     "initial": [
+      54,
+      1687,
+      752,
+      84
+     ],
+     "trace": [
+      [
+       5421,
+       "一名受訪…"
+      ],
+      [
+       5494,
+       "一名受訪者寫道，她不…"
+      ],
+      [
+       5600,
+       "一名受訪者寫道，她不介意等待，因為她…"
+      ],
+      [
+       5668,
+       "一名受訪者寫道，她不介意等待，因為她知道等待的時刻已然…"
+      ],
+      [
+       5741,
+       "一名受訪者寫道，她不介意等待，因為她知道等待的時刻已然到來；而最糟糕…"
+      ],
+      [
+       5846,
+       "一名受訪者寫道，她不介意等待，因為她知道等待的時刻已然到來；而最糟糕的早晨，就是那些…"
+      ],
+      [
+       5918,
+       "一名受訪者寫道，她不介意等待，因為她知道等待的時刻已然到來；而最糟糕的早晨，就是那些時間表上已過的早…"
+      ],
+      [
+       5990,
+       "一名受訪者寫道，她不介意等待，因為她知道等待的時刻已然到來；而最糟糕的早晨，就是那些時間表上已過的早晨。其他幾人也用…"
+      ],
+      [
+       6061,
+       "一名受訪者寫道，她不介意等待，因為她知道等待的時刻已然到來；而最糟糕的早晨，就是那些時間表上已過的早晨。其他幾人也用不同的措辭描述了同樣…"
+      ],
+      [
+       6132,
+       "一名受訪者寫道，她不介意等待，因為她知道等待的時刻已然到來；而最糟糕的早晨，就是那些時間表上已過的早晨。其他幾人也用不同的措辭描述了同樣的情況，這種模式令人…"
+      ],
+      [
+       6183,
+       "一名受訪者寫道，她不介意等待，因為她知道等待的時刻已然到來；而最糟糕的早晨，就是那些時間表上已過的早晨。其他幾人也用不同的措辭描述了同樣的情況，這種模式令人無法忽視。"
+      ]
+     ],
+     "value": "一名受訪者寫道，她不介意等待，因為她知道等待的時刻已然到來；而最糟糕的早晨，就是那些時間表上已過的早晨。其他幾人也用不同的措辭描述了同樣的情況，這種模式令人無法忽視。",
+     "box": [
+      54,
+      -1455,
+      752,
+      144
+     ],
+     "line": [
+      54,
+      -1366,
+      752,
+      56
+     ],
+     "source": "One respondent wrote that she did not mind waiting when she knew the wait was coming, and that the worst mornings were the ones where the board showed a time that had already passed. Several others described the same thing in different words, and the pattern was impossible to ignore.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "一名受訪者寫道，她不介意等待，因為她知道等待的時刻已然到來；而最糟糕的早晨，就是那些時間表上已過的早晨。其他幾人也用不同的措辭描述了同樣的情況，這種模式令人無法忽視。",
+     "ms": 6183
+    },
+    {
+     "k": "p11",
+     "orig": "The review team began to think of the timetable as two documents: the one printed on the wall and the one the authority actually believed. Closing the distance between them looked like a cheaper improvement than buying a faster boat, and it had the advantage of being possible within a single budget cycle.",
+     "prose": true,
+     "visible": false,
+     "initial": [
+      54,
+      1788,
+      752,
+      112
+     ],
+     "trace": [
+      [
+       5619,
+       "審查團隊…"
+      ],
+      [
+       5688,
+       "審查團隊開始將時刻表視為兩份…"
+      ],
+      [
+       5762,
+       "審查團隊開始將時刻表視為兩份檔案：一份印在牆…"
+      ],
+      [
+       5835,
+       "審查團隊開始將時刻表視為兩份檔案：一份印在牆上的，另一…"
+      ],
+      [
+       5908,
+       "審查團隊開始將時刻表視為兩份檔案：一份印在牆上的，另一份則是當局實際認為的…"
+      ],
+      [
+       5980,
+       "審查團隊開始將時刻表視為兩份檔案：一份印在牆上的，另一份則是當局實際認為的版本。縮短兩者之間…"
+      ],
+      [
+       6052,
+       "審查團隊開始將時刻表視為兩份檔案：一份印在牆上的，另一份則是當局實際認為的版本。縮短兩者之間的距離看起來比購買…"
+      ],
+      [
+       6122,
+       "審查團隊開始將時刻表視為兩份檔案：一份印在牆上的，另一份則是當局實際認為的版本。縮短兩者之間的距離看起來比購買更快的船更便宜…"
+      ],
+      [
+       6200,
+       "審查團隊開始將時刻表視為兩份檔案：一份印在牆上的，另一份則是當局實際認為的版本。縮短兩者之間的距離看起來比購買更快的船更便宜，且具有能在單一…"
+      ],
+      [
+       6258,
+       "審查團隊開始將時刻表視為兩份檔案：一份印在牆上的，另一份則是當局實際認為的版本。縮短兩者之間的距離看起來比購買更快的船更便宜，且具有能在單一預算週期…"
+      ],
+      [
+       6333,
+       "審查團隊開始將時刻表視為兩份檔案：一份印在牆上的，另一份則是當局實際認為的版本。縮短兩者之間的距離看起來比購買更快的船更便宜，且具有能在單一預算週期內完成的優勢。"
+      ]
+     ],
+     "value": "審查團隊開始將時刻表視為兩份檔案：一份印在牆上的，另一份則是當局實際認為的版本。縮短兩者之間的距離看起來比購買更快的船更便宜，且具有能在單一預算週期內完成的優勢。",
+     "box": [
+      54,
+      -1293,
+      752,
+      173
+     ],
+     "line": [
+      54,
+      -1177,
+      752,
+      56
+     ],
+     "source": "The review team began to think of the timetable as two documents: the one printed on the wall and the one the authority actually believed. Closing the distance between them looked like a cheaper improvement than buying a faster boat, and it had the advantage of being possible within a single budget cycle.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "審查團隊開始將時刻表視為兩份檔案：一份印在牆上的，另一份則是當局實際認為的版本。縮短兩者之間的距離看起來比購買更快的船更便宜，且具有能在單一預算週期內完成的優勢。",
+     "ms": 6333
+    },
+    {
+     "k": "h2-4",
+     "orig": "Freight, crews, and the night crossing",
+     "prose": false,
+     "visible": false,
+     "initial": [
+      54,
+      1934,
+      752,
+      33
+     ],
+     "trace": [
+      [
+       9538,
+       "貨運、船班與夜間航行"
+      ]
+     ],
+     "value": "貨運、船班與夜間航行",
+     "box": [
+      54,
+      -1087,
+      752,
+      71
+     ],
+     "line": [
+      54,
+      -1049,
+      752,
+      33
+     ],
+     "source": "Freight, crews, and the night crossing",
+     "gap": 11,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "貨運、船班與夜間航行",
+     "ms": 9538
+    },
+    {
+     "k": "p12",
+     "orig": "Freight operators had the least patience for the review and the most to lose from a badly sequenced change. A van that misses the nine o'clock crossing loses a morning of deliveries on the far side, and two of the island's three grocers plan their week around that single sailing.",
+     "prose": true,
+     "visible": false,
+     "initial": [
+      54,
+      1977,
+      752,
+      84
+     ],
+     "trace": [
+      [
+       6258,
+       "貨運業者…"
+      ],
+      [
+       6332,
+       "貨運業者對這次排程糟…"
+      ],
+      [
+       6404,
+       "貨運業者對這次排程糟糕的變動最…"
+      ],
+      [
+       6471,
+       "貨運業者對這次排程糟糕的變動最不耐煩，也最難…"
+      ],
+      [
+       6544,
+       "貨運業者對這次排程糟糕的變動最不耐煩，也最難以承受。一輛錯過…"
+      ],
+      [
+       6610,
+       "貨運業者對這次排程糟糕的變動最不耐煩，也最難以承受。一輛錯過九點交匯處的貨…"
+      ],
+      [
+       6676,
+       "貨運業者對這次排程糟糕的變動最不耐煩，也最難以承受。一輛錯過九點交匯處的貨車，會損失另一端早…"
+      ],
+      [
+       6743,
+       "貨運業者對這次排程糟糕的變動最不耐煩，也最難以承受。一輛錯過九點交匯處的貨車，會損失另一端早晨的配送量，而島…"
+      ],
+      [
+       6809,
+       "貨運業者對這次排程糟糕的變動最不耐煩，也最難以承受。一輛錯過九點交匯處的貨車，會損失另一端早晨的配送量，而島上三家雜貨店中的…"
+      ],
+      [
+       6905,
+       "貨運業者對這次排程糟糕的變動最不耐煩，也最難以承受。一輛錯過九點交匯處的貨車，會損失另一端早晨的配送量，而島上三家雜貨店中的兩家，則將…"
+      ],
+      [
+       6971,
+       "貨運業者對這次排程糟糕的變動最不耐煩，也最難以承受。一輛錯過九點交匯處的貨車，會損失另一端早晨的配送量，而島上三家雜貨店中的兩家，則將整週的行程都圍繞…"
+      ],
+      [
+       7042,
+       "貨運業者對這次排程糟糕的變動最不耐煩，也最難以承受。一輛錯過九點交匯處的貨車，會損失另一端早晨的配送量，而島上三家雜貨店中的兩家，則將整週的行程都圍繞著那次航行展開。"
+      ]
+     ],
+     "value": "貨運業者對這次排程糟糕的變動最不耐煩，也最難以承受。一輛錯過九點交匯處的貨車，會損失另一端早晨的配送量，而島上三家雜貨店中的兩家，則將整週的行程都圍繞著那次航行展開。",
+     "box": [
+      54,
+      -1007,
+      752,
+      144
+     ],
+     "line": [
+      54,
+      -918,
+      752,
+      56
+     ],
+     "source": "Freight operators had the least patience for the review and the most to lose from a badly sequenced change. A van that misses the nine o'clock crossing loses a morning of deliveries on the far side, and two of the island's three grocers plan their week around that single sailing.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "貨運業者對這次排程糟糕的變動最不耐煩，也最難以承受。一輛錯過九點交匯處的貨車，會損失另一端早晨的配送量，而島上三家雜貨店中的兩家，則將整週的行程都圍繞著那次航行展開。",
+     "ms": 7042
+    },
+    {
+     "k": "p13",
+     "orig": "Crew rest rules set a hard boundary around any discussion of the night crossing. The last boat cannot leave later than it does without shortening the interval before the first morning sailing, and shortening that interval is the one change the union has consistently refused to consider.",
+     "prose": true,
+     "visible": false,
+     "initial": [
+      54,
+      2078,
+      752,
+      84
+     ],
+     "trace": [
+      [
+       6405,
+       "船員休息…"
+      ],
+      [
+       6472,
+       "船員休息規則為任何關於夜間航…"
+      ],
+      [
+       6544,
+       "船員休息規則為任何關於夜間航行的討論設定了嚴格的…"
+      ],
+      [
+       6610,
+       "船員休息規則為任何關於夜間航行的討論設定了嚴格的界限。最後一艘船…"
+      ],
+      [
+       6676,
+       "船員休息規則為任何關於夜間航行的討論設定了嚴格的界限。最後一艘船不得比原先更晚離開…"
+      ],
+      [
+       6743,
+       "船員休息規則為任何關於夜間航行的討論設定了嚴格的界限。最後一艘船不得比原先更晚離開，否則將縮短首…"
+      ],
+      [
+       6810,
+       "船員休息規則為任何關於夜間航行的討論設定了嚴格的界限。最後一艘船不得比原先更晚離開，否則將縮短首航前的間隔；而縮…"
+      ],
+      [
+       6893,
+       "船員休息規則為任何關於夜間航行的討論設定了嚴格的界限。最後一艘船不得比原先更晚離開，否則將縮短首航前的間隔；而縮短該間隔正…"
+      ],
+      [
+       6960,
+       "船員休息規則為任何關於夜間航行的討論設定了嚴格的界限。最後一艘船不得比原先更晚離開，否則將縮短首航前的間隔；而縮短該間隔正是該聯盟一直拒絕考慮…"
+      ],
+      [
+       7019,
+       "船員休息規則為任何關於夜間航行的討論設定了嚴格的界限。最後一艘船不得比原先更晚離開，否則將縮短首航前的間隔；而縮短該間隔正是該聯盟一直拒絕考慮的唯一變動。"
+      ]
+     ],
+     "value": "船員休息規則為任何關於夜間航行的討論設定了嚴格的界限。最後一艘船不得比原先更晚離開，否則將縮短首航前的間隔；而縮短該間隔正是該聯盟一直拒絕考慮的唯一變動。",
+     "box": [
+      54,
+      -845,
+      752,
+      144
+     ],
+     "line": [
+      54,
+      -757,
+      752,
+      56
+     ],
+     "source": "Crew rest rules set a hard boundary around any discussion of the night crossing. The last boat cannot leave later than it does without shortening the interval before the first morning sailing, and shortening that interval is the one change the union has consistently refused to consider.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "船員休息規則為任何關於夜間航行的討論設定了嚴格的界限。最後一艘船不得比原先更晚離開，否則將縮短首航前的間隔；而縮短該間隔正是該聯盟一直拒絕考慮的唯一變動。",
+     "ms": 7019
+    },
+    {
+     "k": "p14",
+     "orig": "So the review worked backwards from the morning. Everything else, including the length of the evening gap, was negotiable as long as the first boat left on time with a full crew and a rested master, which is why the final document looks less like a timetable than a chain of dependencies with a hull attached.",
+     "prose": true,
+     "visible": false,
+     "initial": [
+      54,
+      2179,
+      752,
+      112
+     ],
+     "trace": [
+      [
+       7117,
+       "所以那份…"
+      ],
+      [
+       7186,
+       "所以那份審核是從早上起就…"
+      ],
+      [
+       7259,
+       "所以那份審核是從早上起就反向操作的。其他…"
+      ],
+      [
+       7332,
+       "所以那份審核是從早上起就反向操作的。其他所有細節，包括晚上的空…"
+      ],
+      [
+       7402,
+       "所以那份審核是從早上起就反向操作的。其他所有細節，包括晚上的空檔時間，只要第一艘船…"
+      ],
+      [
+       7472,
+       "所以那份審核是從早上起就反向操作的。其他所有細節，包括晚上的空檔時間，只要第一艘船能準時出發、船員…"
+      ],
+      [
+       7541,
+       "所以那份審核是從早上起就反向操作的。其他所有細節，包括晚上的空檔時間，只要第一艘船能準時出發、船員全員到齊且船長已休息，…"
+      ],
+      [
+       7611,
+       "所以那份審核是從早上起就反向操作的。其他所有細節，包括晚上的空檔時間，只要第一艘船能準時出發、船員全員到齊且船長已休息，這些都可以協商。這就是…"
+      ],
+      [
+       7685,
+       "所以那份審核是從早上起就反向操作的。其他所有細節，包括晚上的空檔時間，只要第一艘船能準時出發、船員全員到齊且船長已休息，這些都可以協商。這就是為什麼最終檔案看起來…"
+      ],
+      [
+       7751,
+       "所以那份審核是從早上起就反向操作的。其他所有細節，包括晚上的空檔時間，只要第一艘船能準時出發、船員全員到齊且船長已休息，這些都可以協商。這就是為什麼最終檔案看起來與其說是時刻表，不…"
+      ],
+      [
+       7823,
+       "所以那份審核是從早上起就反向操作的。其他所有細節，包括晚上的空檔時間，只要第一艘船能準時出發、船員全員到齊且船長已休息，這些都可以協商。這就是為什麼最終檔案看起來與其說是時刻表，不如說是一連串附著…"
+      ],
+      [
+       7889,
+       "所以那份審核是從早上起就反向操作的。其他所有細節，包括晚上的空檔時間，只要第一艘船能準時出發、船員全員到齊且船長已休息，這些都可以協商。這就是為什麼最終檔案看起來與其說是時刻表，不如說是一連串附著船體的依賴關係。"
+      ]
+     ],
+     "value": "所以那份審核是從早上起就反向操作的。其他所有細節，包括晚上的空檔時間，只要第一艘船能準時出發、船員全員到齊且船長已休息，這些都可以協商。這就是為什麼最終檔案看起來與其說是時刻表，不如說是一連串附著船體的依賴關係。",
+     "box": [
+      54,
+      -684,
+      752,
+      201
+     ],
+     "line": [
+      54,
+      -568,
+      752,
+      84
+     ],
+     "source": "So the review worked backwards from the morning. Everything else, including the length of the evening gap, was negotiable as long as the first boat left on time with a full crew and a rested master, which is why the final document looks less like a timetable than a chain of dependencies with a hull attached.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "所以那份審核是從早上起就反向操作的。其他所有細節，包括晚上的空檔時間，只要第一艘船能準時出發、船員全員到齊且船長已休息，這些都可以協商。這就是為什麼最終檔案看起來與其說是時刻表，不如說是一連串附著船體的依賴關係。",
+     "ms": 7889
+    },
+    {
+     "k": "p15",
+     "orig": "The cost model added a further constraint that nobody had expected. Running the same number of crossings with a wider buffer cost slightly less in fuel, because boats that are not racing a deadline hold a steadier speed, and slightly more in staff hours, because the turnaround allowance grew at both ends of the day.",
+     "prose": true,
+     "visible": false,
+     "initial": [
+      54,
+      2308,
+      752,
+      112
+     ],
+     "trace": [
+      [
+       7117,
+       "成本模型…"
+      ],
+      [
+       7187,
+       "成本模型增加了一項出乎意料…"
+      ],
+      [
+       7273,
+       "成本模型增加了一項出乎意料的限制。在相同數量的…"
+      ],
+      [
+       7340,
+       "成本模型增加了一項出乎意料的限制。在相同數量的過渡過程中，若緩衝…"
+      ],
+      [
+       7410,
+       "成本模型增加了一項出乎意料的限制。在相同數量的過渡過程中，若緩衝成本較高，燃料消耗會…"
+      ],
+      [
+       7481,
+       "成本模型增加了一項出乎意料的限制。在相同數量的過渡過程中，若緩衝成本較高，燃料消耗會略微減少，因為未在截…"
+      ],
+      [
+       7550,
+       "成本模型增加了一項出乎意料的限制。在相同數量的過渡過程中，若緩衝成本較高，燃料消耗會略微減少，因為未在截止日期前競賽的船…"
+      ],
+      [
+       7621,
+       "成本模型增加了一項出乎意料的限制。在相同數量的過渡過程中，若緩衝成本較高，燃料消耗會略微減少，因為未在截止日期前競賽的船隻速度較穩定；而若…"
+      ],
+      [
+       7686,
+       "成本模型增加了一項出乎意料的限制。在相同數量的過渡過程中，若緩衝成本較高，燃料消耗會略微減少，因為未在截止日期前競賽的船隻速度較穩定；而若轉向容許時間在一…"
+      ],
+      [
+       7751,
+       "成本模型增加了一項出乎意料的限制。在相同數量的過渡過程中，若緩衝成本較高，燃料消耗會略微減少，因為未在截止日期前競賽的船隻速度較穩定；而若轉向容許時間在一天的兩端均有所…"
+      ],
+      [
+       7823,
+       "成本模型增加了一項出乎意料的限制。在相同數量的過渡過程中，若緩衝成本較高，燃料消耗會略微減少，因為未在截止日期前競賽的船隻速度較穩定；而若轉向容許時間在一天的兩端均有所增加，則人員工時會略…"
+      ],
+      [
+       7859,
+       "成本模型增加了一項出乎意料的限制。在相同數量的過渡過程中，若緩衝成本較高，燃料消耗會略微減少，因為未在截止日期前競賽的船隻速度較穩定；而若轉向容許時間在一天的兩端均有所增加，則人員工時會略微增加。"
+      ]
+     ],
+     "value": "成本模型增加了一項出乎意料的限制。在相同數量的過渡過程中，若緩衝成本較高，燃料消耗會略微減少，因為未在截止日期前競賽的船隻速度較穩定；而若轉向容許時間在一天的兩端均有所增加，則人員工時會略微增加。",
+     "box": [
+      54,
+      -467,
+      752,
+      201
+     ],
+     "line": [
+      54,
+      -350,
+      752,
+      84
+     ],
+     "source": "The cost model added a further constraint that nobody had expected. Running the same number of crossings with a wider buffer cost slightly less in fuel, because boats that are not racing a deadline hold a steadier speed, and slightly more in staff hours, because the turnaround allowance grew at both ends of the day.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "成本模型增加了一項出乎意料的限制。在相同數量的過渡過程中，若緩衝成本較高，燃料消耗會略微減少，因為未在截止日期前競賽的船隻速度較穩定；而若轉向容許時間在一天的兩端均有所增加，則人員工時會略微增加。",
+     "ms": 7859
+    },
+    {
+     "k": "p16",
+     "orig": "Island residents made the environmental case in the plainest terms available. The ferry is the clinic's supply line, the school's second bus, and the only way a plumber reaches a broken pump in February, so a schedule that fails quietly in bad weather is a public health problem dressed as a transport problem.",
+     "prose": true,
+     "visible": false,
+     "initial": [
+      54,
+      2437,
+      752,
+      112
+     ],
+     "trace": [
+      [
+       8588,
+       "島民們以…"
+      ],
+      [
+       8658,
+       "島民們以最簡單的措辭，闡…"
+      ],
+      [
+       8725,
+       "島民們以最簡單的措辭，闡明瞭環境問題的必要性。渡輪…"
+      ],
+      [
+       8800,
+       "島民們以最簡單的措辭，闡明瞭環境問題的必要性。渡輪是診所的供水管線、…"
+      ],
+      [
+       8869,
+       "島民們以最簡單的措辭，闡明瞭環境問題的必要性。渡輪是診所的供水管線、學校的第二輛巴士，也是…"
+      ],
+      [
+       8937,
+       "島民們以最簡單的措辭，闡明瞭環境問題的必要性。渡輪是診所的供水管線、學校的第二輛巴士，也是水管工在二月份…"
+      ],
+      [
+       9003,
+       "島民們以最簡單的措辭，闡明瞭環境問題的必要性。渡輪是診所的供水管線、學校的第二輛巴士，也是水管工在二月份才能觸及故障泵…"
+      ],
+      [
+       9071,
+       "島民們以最簡單的措辭，闡明瞭環境問題的必要性。渡輪是診所的供水管線、學校的第二輛巴士，也是水管工在二月份才能觸及故障泵的唯一管道；因此，…"
+      ],
+      [
+       9139,
+       "島民們以最簡單的措辭，闡明瞭環境問題的必要性。渡輪是診所的供水管線、學校的第二輛巴士，也是水管工在二月份才能觸及故障泵的唯一管道；因此，在惡劣天氣下悄…"
+      ],
+      [
+       9207,
+       "島民們以最簡單的措辭，闡明瞭環境問題的必要性。渡輪是診所的供水管線、學校的第二輛巴士，也是水管工在二月份才能觸及故障泵的唯一管道；因此，在惡劣天氣下悄然失效的時刻表，就…"
+      ],
+      [
+       9274,
+       "島民們以最簡單的措辭，闡明瞭環境問題的必要性。渡輪是診所的供水管線、學校的第二輛巴士，也是水管工在二月份才能觸及故障泵的唯一管道；因此，在惡劣天氣下悄然失效的時刻表，就像是一場偽裝成…"
+      ],
+      [
+       9340,
+       "島民們以最簡單的措辭，闡明瞭環境問題的必要性。渡輪是診所的供水管線、學校的第二輛巴士，也是水管工在二月份才能觸及故障泵的唯一管道；因此，在惡劣天氣下悄然失效的時刻表，就像是一場偽裝成交通問題的公共衛生問題。"
+      ]
+     ],
+     "value": "島民們以最簡單的措辭，闡明瞭環境問題的必要性。渡輪是診所的供水管線、學校的第二輛巴士，也是水管工在二月份才能觸及故障泵的唯一管道；因此，在惡劣天氣下悄然失效的時刻表，就像是一場偽裝成交通問題的公共衛生問題。",
+     "box": [
+      54,
+      -249,
+      752,
+      201
+     ],
+     "line": [
+      54,
+      -133,
+      752,
+      84
+     ],
+     "source": "Island residents made the environmental case in the plainest terms available. The ferry is the clinic's supply line, the school's second bus, and the only way a plumber reaches a broken pump in February, so a schedule that fails quietly in bad weather is a public health problem dressed as a transport problem.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "島民們以最簡單的措辭，闡明瞭環境問題的必要性。渡輪是診所的供水管線、學校的第二輛巴士，也是水管工在二月份才能觸及故障泵的唯一管道；因此，在惡劣天氣下悄然失效的時刻表，就像是一場偽裝成交通問題的公共衛生問題。",
+     "ms": 9340
+    },
+    {
+     "k": "p17",
+     "orig": "Ticketing changed too, though more slowly than the schedule. The authority replaced its paper punch cards with a scanner that works in the rain, and the first month produced a predictable crop of duplicate charges. The refunds were quick, and the goodwill survived mostly because the office answered the telephone.",
+     "prose": true,
+     "visible": false,
+     "initial": [
+      54,
+      2566,
+      752,
+      112
+     ],
+     "trace": [
+      [
+       8580,
+       "票務系統…"
+      ],
+      [
+       8652,
+       "票務系統也發生了變化，但進度比…"
+      ],
+      [
+       8718,
+       "票務系統也發生了變化，但進度比原定計劃慢。該機構將紙…"
+      ],
+      [
+       8790,
+       "票務系統也發生了變化，但進度比原定計劃慢。該機構將紙質打孔卡更換為可在…"
+      ],
+      [
+       8858,
+       "票務系統也發生了變化，但進度比原定計劃慢。該機構將紙質打孔卡更換為可在雨中使用的掃描器…"
+      ],
+      [
+       8926,
+       "票務系統也發生了變化，但進度比原定計劃慢。該機構將紙質打孔卡更換為可在雨中使用的掃描器，而首個月的重複…"
+      ],
+      [
+       8993,
+       "票務系統也發生了變化，但進度比原定計劃慢。該機構將紙質打孔卡更換為可在雨中使用的掃描器，而首個月的重複計費情況十分可預…"
+      ],
+      [
+       9061,
+       "票務系統也發生了變化，但進度比原定計劃慢。該機構將紙質打孔卡更換為可在雨中使用的掃描器，而首個月的重複計費情況十分可預見。退款速度很快，…"
+      ],
+      [
+       9129,
+       "票務系統也發生了變化，但進度比原定計劃慢。該機構將紙質打孔卡更換為可在雨中使用的掃描器，而首個月的重複計費情況十分可預見。退款速度很快，且良好的信譽之所以…"
+      ],
+      [
+       9196,
+       "票務系統也發生了變化，但進度比原定計劃慢。該機構將紙質打孔卡更換為可在雨中使用的掃描器，而首個月的重複計費情況十分可預見。退款速度很快，且良好的信譽之所以能維持，主要是因為辦…"
+      ],
+      [
+       9266,
+       "票務系統也發生了變化，但進度比原定計劃慢。該機構將紙質打孔卡更換為可在雨中使用的掃描器，而首個月的重複計費情況十分可預見。退款速度很快，且良好的信譽之所以能維持，主要是因為辦公室會接聽電話。…"
+      ],
+      [
+       9276,
+       "票務系統也發生了變化，但進度比原定計劃慢。該機構將紙質打孔卡更換為可在雨中使用的掃描器，而首個月的重複計費情況十分可預見。退款速度很快，且良好的信譽之所以能維持，主要是因為辦公室會接聽電話。"
+      ]
+     ],
+     "value": "票務系統也發生了變化，但進度比原定計劃慢。該機構將紙質打孔卡更換為可在雨中使用的掃描器，而首個月的重複計費情況十分可預見。退款速度很快，且良好的信譽之所以能維持，主要是因為辦公室會接聽電話。",
+     "box": [
+      54,
+      -32,
+      752,
+      201
+     ],
+     "line": [
+      54,
+      84,
+      752,
+      84
+     ],
+     "source": "Ticketing changed too, though more slowly than the schedule. The authority replaced its paper punch cards with a scanner that works in the rain, and the first month produced a predictable crop of duplicate charges. The refunds were quick, and the goodwill survived mostly because the office answered the telephone.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "票務系統也發生了變化，但進度比原定計劃慢。該機構將紙質打孔卡更換為可在雨中使用的掃描器，而首個月的重複計費情況十分可預見。退款速度很快，且良好的信譽之所以能維持，主要是因為辦公室會接聽電話。",
+     "ms": 9276
+    },
+    {
+     "k": "p18",
+     "orig": "By the time the final draft went to the board, the document had grown four appendices and lost two sailings. It also contained a sentence that would have been unthinkable a year earlier: when conditions exceed the stated limits, the crossing will not depart, and the decision will be published within twenty minutes.",
+     "prose": true,
+     "visible": false,
+     "initial": [
+      54,
+      2695,
+      752,
+      112
+     ],
+     "trace": [
+      [
+       7952,
+       "等到最終…"
+      ],
+      [
+       8019,
+       "等到最終草案提交給董事會時，…"
+      ],
+      [
+       8092,
+       "等到最終草案提交給董事會時，檔案已增加四個附件，…"
+      ],
+      [
+       8161,
+       "等到最終草案提交給董事會時，檔案已增加四個附件，並遺失了兩節航…"
+      ],
+      [
+       8227,
+       "等到最終草案提交給董事會時，檔案已增加四個附件，並遺失了兩節航行紀錄。其中還包含一…"
+      ],
+      [
+       8297,
+       "等到最終草案提交給董事會時，檔案已增加四個附件，並遺失了兩節航行紀錄。其中還包含一句一年前絕對無法想像的…"
+      ],
+      [
+       8371,
+       "等到最終草案提交給董事會時，檔案已增加四個附件，並遺失了兩節航行紀錄。其中還包含一句一年前絕對無法想像的話：當條件超過規定限…"
+      ],
+      [
+       8437,
+       "等到最終草案提交給董事會時，檔案已增加四個附件，並遺失了兩節航行紀錄。其中還包含一句一年前絕對無法想像的話：當條件超過規定限值時，航行將不發…"
+      ],
+      [
+       8521,
+       "等到最終草案提交給董事會時，檔案已增加四個附件，並遺失了兩節航行紀錄。其中還包含一句一年前絕對無法想像的話：當條件超過規定限值時，航行將不發起，且決定將在二十分鐘內…"
+      ],
+      [
+       8523,
+       "等到最終草案提交給董事會時，檔案已增加四個附件，並遺失了兩節航行紀錄。其中還包含一句一年前絕對無法想像的話：當條件超過規定限值時，航行將不發起，且決定將在二十分鐘內公佈。"
+      ]
+     ],
+     "value": "等到最終草案提交給董事會時，檔案已增加四個附件，並遺失了兩節航行紀錄。其中還包含一句一年前絕對無法想像的話：當條件超過規定限值時，航行將不發起，且決定將在二十分鐘內公佈。",
+     "box": [
+      54,
+      185,
+      752,
+      173
+     ],
+     "line": [
+      54,
+      302,
+      752,
+      56
+     ],
+     "source": "By the time the final draft went to the board, the document had grown four appendices and lost two sailings. It also contained a sentence that would have been unthinkable a year earlier: when conditions exceed the stated limits, the crossing will not depart, and the decision will be published within twenty minutes.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "等到最終草案提交給董事會時，檔案已增加四個附件，並遺失了兩節航行紀錄。其中還包含一句一年前絕對無法想像的話：當條件超過規定限值時，航行將不發起，且決定將在二十分鐘內公佈。",
+     "ms": 8523
+    },
+    {
+     "k": "p19",
+     "orig": "The board approved it by a single vote, which the harbourmaster described afterwards as the correct margin for a document that promises less and delivers more. The new schedule takes effect in three weeks, and the first test of it will not be the weather but whether anyone bothers to read the appendices.",
+     "prose": true,
+     "visible": false,
+     "initial": [
+      54,
+      2824,
+      752,
+      112
+     ],
+     "trace": [
+      [
+       7952,
+       "董事會以…"
+      ],
+      [
+       8019,
+       "董事會以單票通過，港口局長隨後將…"
+      ],
+      [
+       8092,
+       "董事會以單票通過，港口局長隨後將此評價為一份承諾…"
+      ],
+      [
+       8161,
+       "董事會以單票通過，港口局長隨後將此評價為一份承諾少而交付多的檔案所…"
+      ],
+      [
+       8227,
+       "董事會以單票通過，港口局長隨後將此評價為一份承諾少而交付多的檔案所應有的正確分數。…"
+      ],
+      [
+       8297,
+       "董事會以單票通過，港口局長隨後將此評價為一份承諾少而交付多的檔案所應有的正確分數。新時刻表將於三週後生…"
+      ],
+      [
+       8370,
+       "董事會以單票通過，港口局長隨後將此評價為一份承諾少而交付多的檔案所應有的正確分數。新時刻表將於三週後生效，而其首個考驗…"
+      ],
+      [
+       8437,
+       "董事會以單票通過，港口局長隨後將此評價為一份承諾少而交付多的檔案所應有的正確分數。新時刻表將於三週後生效，而其首個考驗將非天氣，而是是否…"
+      ],
+      [
+       8500,
+       "董事會以單票通過，港口局長隨後將此評價為一份承諾少而交付多的檔案所應有的正確分數。新時刻表將於三週後生效，而其首個考驗將非天氣，而是是否有人願意閱讀附錄。"
+      ]
+     ],
+     "value": "董事會以單票通過，港口局長隨後將此評價為一份承諾少而交付多的檔案所應有的正確分數。新時刻表將於三週後生效，而其首個考驗將非天氣，而是是否有人願意閱讀附錄。",
+     "box": [
+      54,
+      375,
+      752,
+      173
+     ],
+     "line": [
+      54,
+      491,
+      752,
+      56
+     ],
+     "source": "The board approved it by a single vote, which the harbourmaster described afterwards as the correct margin for a document that promises less and delivers more. The new schedule takes effect in three weeks, and the first test of it will not be the weather but whether anyone bothers to read the appendices.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "董事會以單票通過，港口局長隨後將此評價為一份承諾少而交付多的檔案所應有的正確分數。新時刻表將於三週後生效，而其首個考驗將非天氣，而是是否有人願意閱讀附錄。",
+     "ms": 8500
+    },
+    {
+     "k": "rail-title",
+     "orig": "In this report",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      865,
+      104,
+      202,
+      18
+     ],
+     "trace": [
+      [
+       3140,
+       "本報告中"
+      ]
+     ],
+     "value": "本報告中",
+     "box": [
+      865,
+      -3894,
+      202,
+      18
+     ],
+     "line": [
+      974,
+      -3894,
+      61,
+      17
+     ],
+     "source": "In this report",
+     "gap": -16,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "本報告中",
+     "ms": 3140
+    },
+    {
+     "k": "rail-1",
+     "orig": "How the review began",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      883,
+      130,
+      184,
+      20
+     ],
+     "trace": [
+      [
+       2905,
+       "評論是如何開始的"
+      ]
+     ],
+     "value": "評論是如何開始的",
+     "box": [
+      883,
+      -3868,
+      184,
+      41
+     ],
+     "line": [
+      883,
+      -3846,
+      184,
+      20
+     ],
+     "source": "How the review began",
+     "gap": 4,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "評論是如何開始的",
+     "ms": 2905
+    },
+    {
+     "k": "rail-2",
+     "orig": "The tidal window",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      883,
+      149,
+      184,
+      20
+     ],
+     "trace": [
+      [
+       3170,
+       "潮汐窗"
+      ]
+     ],
+     "value": "潮汐窗",
+     "box": [
+      883,
+      -3825,
+      184,
+      41
+     ],
+     "line": [
+      883,
+      -3804,
+      184,
+      20
+     ],
+     "source": "The tidal window",
+     "gap": 4,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "潮汐窗",
+     "ms": 3170
+    },
+    {
+     "k": "rail-3",
+     "orig": "What passengers said",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      883,
+      169,
+      184,
+      20
+     ],
+     "trace": [
+      [
+       3206,
+       "乘客的說法"
+      ]
+     ],
+     "value": "乘客的說法",
+     "box": [
+      883,
+      -3783,
+      184,
+      41
+     ],
+     "line": [
+      883,
+      -3762,
+      184,
+      20
+     ],
+     "source": "What passengers said",
+     "gap": 4,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "乘客的說法",
+     "ms": 3206
+    },
+    {
+     "k": "rail-4",
+     "orig": "Freight and crews",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      883,
+      188,
+      184,
+      20
+     ],
+     "trace": [
+      [
+       3249,
+       "貨運與船員"
+      ]
+     ],
+     "value": "貨運與船員",
+     "box": [
+      883,
+      -3741,
+      184,
+      41
+     ],
+     "line": [
+      883,
+      -3720,
+      184,
+      20
+     ],
+     "source": "Freight and crews",
+     "gap": 4,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "貨運與船員",
+     "ms": 3249
+    },
+    {
+     "k": "rail-5",
+     "orig": "Decision timeline",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      883,
+      208,
+      184,
+      20
+     ],
+     "trace": [
+      [
+       3285,
+       "決策時程"
+      ]
+     ],
+     "value": "決策時程",
+     "box": [
+      883,
+      -3699,
+      184,
+      41
+     ],
+     "line": [
+      883,
+      -3677,
+      184,
+      20
+     ],
+     "source": "Decision timeline",
+     "gap": 4,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "決策時程",
+     "ms": 3285
+    },
+    {
+     "k": "rail-data-title",
+     "orig": "From the data desk",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      865,
+      227,
+      202,
+      18
+     ],
+     "trace": [
+      [
+       3317,
+       "來自資料臺"
+      ]
+     ],
+     "value": "來自資料臺",
+     "box": [
+      865,
+      -3657,
+      202,
+      36
+     ],
+     "line": [
+      865,
+      -3639,
+      65,
+      17
+     ],
+     "source": "From the data desk",
+     "gap": 2,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "來自資料臺",
+     "ms": 3317
+    },
+    {
+     "k": "rail-d1",
+     "orig": "3.1 years of crossings",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      883,
+      253,
+      184,
+      20
+     ],
+     "trace": [
+      [
+       3371,
+       "3.1 年的跨越"
+      ]
+     ],
+     "value": "3.1 年的跨越",
+     "box": [
+      883,
+      -3613,
+      184,
+      41
+     ],
+     "line": [
+      883,
+      -3591,
+      184,
+      20
+     ],
+     "source": "3.1 years of crossings",
+     "gap": 4,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "3.1 年的跨越",
+     "ms": 3371
+    },
+    {
+     "k": "rail-d2",
+     "orig": "4,012 survey replies",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      883,
+      273,
+      184,
+      20
+     ],
+     "trace": [
+      [
+       3437,
+       "4,012 則調查回覆"
+      ]
+     ],
+     "value": "4,012 則調查回覆",
+     "box": [
+      883,
+      -3570,
+      184,
+      41
+     ],
+     "line": [
+      883,
+      -3549,
+      184,
+      20
+     ],
+     "source": "4,012 survey replies",
+     "gap": 4,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "4,012 則調查回覆",
+     "ms": 3437
+    },
+    {
+     "k": "rail-d3",
+     "orig": "19 staff interviews",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      883,
+      292,
+      184,
+      20
+     ],
+     "trace": [
+      [
+       3497,
+       "19 次員工訪談"
+      ]
+     ],
+     "value": "19 次員工訪談",
+     "box": [
+      883,
+      -3528,
+      184,
+      41
+     ],
+     "line": [
+      883,
+      -3507,
+      184,
+      20
+     ],
+     "source": "19 staff interviews",
+     "gap": 4,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "19 次員工訪談",
+     "ms": 3497
+    },
+    {
+     "k": "foot-1",
+     "orig": "Harbor Review — coastal reporting since 1998",
+     "prose": false,
+     "visible": false,
+     "initial": [
+      28,
+      3072,
+      1084,
+      20
+     ],
+     "trace": [
+      [
+       9468,
+       "Harbor Review — 1998 年以來的沿海報導"
+      ]
+     ],
+     "value": "Harbor Review — 1998 年以來的沿海報導",
+     "box": [
+      28,
+      683,
+      1084,
+      42
+     ],
+     "line": [
+      28,
+      706,
+      1084,
+      20
+     ],
+     "source": "Harbor Review — coastal reporting since 1998",
+     "gap": 6,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "Harbor Review — 1998 年以來的沿海報導",
+     "ms": 9468
+    }
+   ],
+   "metrics": {
+    "coverage": 44,
+    "total": 44,
+    "preview": 104,
+    "first": 372,
+    "screen": 3497,
+    "body": 9928,
+    "full": 9928
+   },
+   "overflow": [
+    1140,
+    1140,
+    null
+   ],
+   "diff": []
+  },
+  {
+   "name": "en",
+   "start": 1797833285586,
+   "initial": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual"
+   },
+   "state": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual",
+    "done": 9,
+    "total": 9,
+    "pending": 0,
+    "failed": 0,
+    "manga": 0,
+    "auto": false
+   },
+   "rows": [
+    {
+     "k": "nav",
+     "orig": "Local news",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      59,
+      22,
+      84,
+      20
+     ],
+     "trace": [
+      [
+       694,
+       "當地新聞…"
+      ],
+      [
+       699,
+       "當地新聞"
+      ]
+     ],
+     "value": "當地新聞",
+     "box": [
+      59,
+      78,
+      163,
+      20
+     ],
+     "line": [
+      143,
+      78,
+      78,
+      20
+     ],
+     "source": "Local news",
+     "gap": -20,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "當地新聞",
+     "ms": 699
+    },
+    {
+     "k": "aside",
+     "orig": "More transport stories",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      856,
+      67,
+      225,
+      26
+     ],
+     "trace": [
+      [
+       718,
+       "更多交通…"
+      ],
+      [
+       729,
+       "更多交通故事"
+      ]
+     ],
+     "value": "更多交通故事",
+     "box": [
+      856,
+      123,
+      225,
+      52
+     ],
+     "line": [
+      856,
+      151,
+      102,
+      20
+     ],
+     "source": "More transport stories",
+     "gap": 6,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "更多交通故事",
+     "ms": 729
+    },
+    {
+     "k": "title",
+     "orig": "Weekend timetable changes",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      59,
+      72,
+      760,
+      34
+     ],
+     "trace": [
+      [
+       657,
+       "週末時刻表…"
+      ],
+      [
+       674,
+       "週末時刻表變更"
+      ]
+     ],
+     "value": "週末時刻表變更",
+     "box": [
+      59,
+      128,
+      760,
+      39
+     ],
+     "line": [
+      430,
+      131,
+      212,
+      33
+     ],
+     "source": "Weekend timetable changes",
+     "gap": -33,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "週末時刻表變更",
+     "ms": 674
+    },
+    {
+     "k": "p0",
+     "orig": "The north entrance will remain closed until Friday. Trains will not stop here tonight.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      124,
+      760,
+      26
+     ],
+     "trace": [
+      [
+       88,
+       "北入口將…"
+      ],
+      [
+       157,
+       "北入口將關閉至週五。今晚列車將不在此停…"
+      ],
+      [
+       174,
+       "北入口將關閉至週五。今晚列車將不在此停靠。"
+      ]
+     ],
+     "value": "北入口將關閉至週五。今晚列車將不在此停靠。",
+     "box": [
+      59,
+      186,
+      760,
+      56
+     ],
+     "line": [
+      59,
+      216,
+      760,
+      26
+     ],
+     "source": "The north entrance will remain closed until Friday. Trains will not stop here tonight.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "北入口將關閉至週五。今晚列車將不在此停靠。",
+     "ms": 174
+    },
+    {
+     "k": "p1",
+     "orig": "The first train leaves at 7:30 tomorrow morning.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      164,
+      760,
+      26
+     ],
+     "trace": [
+      [
+       212,
+       "第一班列車…"
+      ],
+      [
+       280,
+       "第一班列車將於明天早上 7:30 出發…"
+      ],
+      [
+       291,
+       "第一班列車將於明天早上 7:30 出發。"
+      ]
+     ],
+     "value": "第一班列車將於明天早上 7:30 出發。",
+     "box": [
+      59,
+      256,
+      760,
+      56
+     ],
+     "line": [
+      59,
+      286,
+      760,
+      26
+     ],
+     "source": "The first train leaves at 7:30 tomorrow morning.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "第一班列車將於明天早上 7:30 出發。",
+     "ms": 291
+    },
+    {
+     "k": "p2",
+     "orig": "Passengers may use the east gate at no extra cost.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      204,
+      760,
+      26
+     ],
+     "trace": [
+      [
+       325,
+       "乘客可免費…"
+      ],
+      [
+       351,
+       "乘客可免費使用東門。"
+      ]
+     ],
+     "value": "乘客可免費使用東門。",
+     "box": [
+      59,
+      326,
+      760,
+      56
+     ],
+     "line": [
+      59,
+      356,
+      760,
+      26
+     ],
+     "source": "Passengers may use the east gate at no extra cost.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "乘客可免費使用東門。",
+     "ms": 351
+    },
+    {
+     "k": "p3",
+     "orig": "A free bus runs between the station and the museum every fifteen minutes.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      244,
+      760,
+      26
+     ],
+     "trace": [
+      [
+       390,
+       "每十五分鐘…"
+      ],
+      [
+       459,
+       "每十五分鐘就有一班免費巴士在車站與博物館之間往返…"
+      ],
+      [
+       470,
+       "每十五分鐘就有一班免費巴士在車站與博物館之間往返。"
+      ]
+     ],
+     "value": "每十五分鐘就有一班免費巴士在車站與博物館之間往返。",
+     "box": [
+      59,
+      396,
+      760,
+      56
+     ],
+     "line": [
+      59,
+      426,
+      760,
+      26
+     ],
+     "source": "A free bus runs between the station and the museum every fifteen minutes.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "每十五分鐘就有一班免費巴士在車站與博物館之間往返。",
+     "ms": 470
+    },
+    {
+     "k": "p4",
+     "orig": "Staff will be available to help visitors with heavy bags.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      283,
+      760,
+      26
+     ],
+     "trace": [
+      [
+       498,
+       "工作人員…"
+      ],
+      [
+       566,
+       "工作人員將會協助訪客搬運重型行李。"
+      ]
+     ],
+     "value": "工作人員將會協助訪客搬運重型行李。",
+     "box": [
+      59,
+      465,
+      760,
+      56
+     ],
+     "line": [
+      59,
+      496,
+      760,
+      26
+     ],
+     "source": "Staff will be available to help visitors with heavy bags.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "工作人員將會協助訪客搬運重型行李。",
+     "ms": 566
+    },
+    {
+     "k": "p5",
+     "orig": "The new timetable does not affect the airport express.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      323,
+      760,
+      26
+     ],
+     "trace": [
+      [
+       595,
+       "新時刻表…"
+      ],
+      [
+       637,
+       "新時刻表不影響機場快線。"
+      ]
+     ],
+     "value": "新時刻表不影響機場快線。",
+     "box": [
+      59,
+      535,
+      760,
+      56
+     ],
+     "line": [
+      59,
+      565,
+      760,
+      26
+     ],
+     "source": "The new timetable does not affect the airport express.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "新時刻表不影響機場快線。",
+     "ms": 637
+    }
+   ],
+   "metrics": {
+    "coverage": 9,
+    "total": 9,
+    "preview": 88,
+    "first": 174,
+    "screen": 729,
+    "body": 637,
+    "full": 729
+   },
+   "overflow": [
+    1140,
+    1140,
+    null
+   ],
+   "diff": []
+  },
+  {
+   "name": "enCache",
+   "start": 1797833286910,
+   "initial": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual"
+   },
+   "state": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual",
+    "done": 9,
+    "total": 9,
+    "pending": 0,
+    "failed": 0,
+    "manga": 0,
+    "auto": false
+   },
+   "rows": [
+    {
+     "k": "nav",
+     "orig": "Local news",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      59,
+      22,
+      84,
+      20
+     ],
+     "trace": [
+      [
+       5,
+       "當地新聞"
+      ]
+     ],
+     "value": "當地新聞",
+     "box": [
+      59,
+      78,
+      163,
+      20
+     ],
+     "line": [
+      143,
+      78,
+      78,
+      20
+     ],
+     "source": "Local news",
+     "gap": -20,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "當地新聞",
+     "ms": 5
+    },
+    {
+     "k": "aside",
+     "orig": "More transport stories",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      856,
+      67,
+      225,
+      26
+     ],
+     "trace": [
+      [
+       5,
+       "更多交通故事"
+      ]
+     ],
+     "value": "更多交通故事",
+     "box": [
+      856,
+      123,
+      225,
+      52
+     ],
+     "line": [
+      856,
+      151,
+      102,
+      20
+     ],
+     "source": "More transport stories",
+     "gap": 6,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "更多交通故事",
+     "ms": 5
+    },
+    {
+     "k": "title",
+     "orig": "Weekend timetable changes",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      59,
+      72,
+      760,
+      34
+     ],
+     "trace": [
+      [
+       5,
+       "週末時刻表變更"
+      ]
+     ],
+     "value": "週末時刻表變更",
+     "box": [
+      59,
+      128,
+      760,
+      39
+     ],
+     "line": [
+      430,
+      131,
+      212,
+      33
+     ],
+     "source": "Weekend timetable changes",
+     "gap": -33,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "週末時刻表變更",
+     "ms": 5
+    },
+    {
+     "k": "p0",
+     "orig": "The north entrance will remain closed until Friday. Trains will not stop here tonight.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      124,
+      760,
+      26
+     ],
+     "trace": [
+      [
+       3,
+       "北入口將關閉至週五。今晚列車將不在此停靠。"
+      ]
+     ],
+     "value": "北入口將關閉至週五。今晚列車將不在此停靠。",
+     "box": [
+      59,
+      186,
+      760,
+      56
+     ],
+     "line": [
+      59,
+      216,
+      760,
+      26
+     ],
+     "source": "The north entrance will remain closed until Friday. Trains will not stop here tonight.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "北入口將關閉至週五。今晚列車將不在此停靠。",
+     "ms": 3
+    },
+    {
+     "k": "p1",
+     "orig": "The first train leaves at 7:30 tomorrow morning.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      164,
+      760,
+      26
+     ],
+     "trace": [
+      [
+       5,
+       "第一班列車將於明天早上 7:30 出發。"
+      ]
+     ],
+     "value": "第一班列車將於明天早上 7:30 出發。",
+     "box": [
+      59,
+      256,
+      760,
+      56
+     ],
+     "line": [
+      59,
+      286,
+      760,
+      26
+     ],
+     "source": "The first train leaves at 7:30 tomorrow morning.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "第一班列車將於明天早上 7:30 出發。",
+     "ms": 5
+    },
+    {
+     "k": "p2",
+     "orig": "Passengers may use the east gate at no extra cost.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      204,
+      760,
+      26
+     ],
+     "trace": [
+      [
+       5,
+       "乘客可免費使用東門。"
+      ]
+     ],
+     "value": "乘客可免費使用東門。",
+     "box": [
+      59,
+      326,
+      760,
+      56
+     ],
+     "line": [
+      59,
+      356,
+      760,
+      26
+     ],
+     "source": "Passengers may use the east gate at no extra cost.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "乘客可免費使用東門。",
+     "ms": 5
+    },
+    {
+     "k": "p3",
+     "orig": "A free bus runs between the station and the museum every fifteen minutes.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      244,
+      760,
+      26
+     ],
+     "trace": [
+      [
+       5,
+       "每十五分鐘就有一班免費巴士在車站與博物館之間往返。"
+      ]
+     ],
+     "value": "每十五分鐘就有一班免費巴士在車站與博物館之間往返。",
+     "box": [
+      59,
+      396,
+      760,
+      56
+     ],
+     "line": [
+      59,
+      426,
+      760,
+      26
+     ],
+     "source": "A free bus runs between the station and the museum every fifteen minutes.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "每十五分鐘就有一班免費巴士在車站與博物館之間往返。",
+     "ms": 5
+    },
+    {
+     "k": "p4",
+     "orig": "Staff will be available to help visitors with heavy bags.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      283,
+      760,
+      26
+     ],
+     "trace": [
+      [
+       5,
+       "工作人員將會協助訪客搬運重型行李。"
+      ]
+     ],
+     "value": "工作人員將會協助訪客搬運重型行李。",
+     "box": [
+      59,
+      465,
+      760,
+      56
+     ],
+     "line": [
+      59,
+      496,
+      760,
+      26
+     ],
+     "source": "Staff will be available to help visitors with heavy bags.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "工作人員將會協助訪客搬運重型行李。",
+     "ms": 5
+    },
+    {
+     "k": "p5",
+     "orig": "The new timetable does not affect the airport express.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      323,
+      760,
+      26
+     ],
+     "trace": [
+      [
+       5,
+       "新時刻表不影響機場快線。"
+      ]
+     ],
+     "value": "新時刻表不影響機場快線。",
+     "box": [
+      59,
+      535,
+      760,
+      56
+     ],
+     "line": [
+      59,
+      565,
+      760,
+      26
+     ],
+     "source": "The new timetable does not affect the airport express.",
+     "gap": 8,
+     "clipped": [],
+     "lines": 1,
+     "engine": null,
+     "links": [],
+     "verbatim": "新時刻表不影響機場快線。",
+     "ms": 5
+    }
+   ],
+   "metrics": {
+    "coverage": 9,
+    "total": 9,
+    "preview": 3,
+    "first": 3,
+    "screen": 5,
+    "body": 5,
+    "full": 5
+   },
+   "overflow": [
+    1140,
+    1140,
+    null
+   ],
+   "diff": []
+  }
+ ],
+ "network": [
+  "https://example.invalid/fixture",
+  "https://example.invalid/fixture",
+  "https://example.invalid/fixture",
+  "https://example.invalid/fixture",
+  "https://example.invalid/fixture"
+ ],
+ "errors": [],
+ "activity": [
+  [
+   5027,
+   224,
+   0
+  ],
+  [
+   10160,
+   903,
+   0
+  ],
+  [
+   15036,
+   296,
+   0
+  ],
+  [
+   20044,
+   194,
+   0
+  ],
+  [
+   25044,
+   191,
+   0
+  ],
+  [
+   30056,
+   261,
+   0
+  ]
+ ],
+ "functional": false,
+ "load": [
+  3.41748046875,
+  4.58056640625,
+  5.97021484375
+ ],
+ "pressure": [
+  [
+   5027,
+   3.3037109375,
+   false
+  ],
+  [
+   10160,
+   3.51953125,
+   false
+  ],
+  [
+   15036,
+   5.7197265625,
+   false
+  ],
+  [
+   20044,
+   5.58154296875,
+   false
+  ],
+  [
+   25044,
+   5.45458984375,
+   false
+  ],
+  [
+   30056,
+   5.578125,
+   false
+  ]
+ ],
+ "app": "/Volumes/VLWeb471/study5/choice/VocaLume.app/Contents/MacOS/VocaLume",
+ "native": {
+  "id": "eclahkmiknbnbdjndjboljleaoinleog",
+  "files": [
+   {
+    "name": "org.jtl.companion",
+    "description": "VocaLume isolated test",
+    "path": "/Volumes/VLWeb471/tmp/vl-port-YlGlUO/Library/Application Support/JapaneseLiveCaption/launch-org.jtl.companion",
+    "type": "stdio",
+    "allowed_origins": [
+     "chrome-extension://eclahkmiknbnbdjndjboljleaoinleog/"
+    ]
+   },
+   {
+    "name": "org.jtl.ui_language",
+    "description": "VocaLume isolated test",
+    "path": "/Volumes/VLWeb471/tmp/vl-port-YlGlUO/Library/Application Support/JapaneseLiveCaption/launch-org.jtl.ui_language",
+    "type": "stdio",
+    "allowed_origins": [
+     "chrome-extension://eclahkmiknbnbdjndjboljleaoinleog/"
+    ]
+   }
+  ],
+  "started": "org.jtl.companion\n"
+ },
+ "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/145.0.0.0 Safari/537.36",
+ "headingAudit": {
+  "rows": [
+   {
+    "at": 1797833262074,
+    "textHash": "6e238e219b7b1bf1889890a71d1c6c278500fc740a0b5a18c94b88afd9bb6cf2",
+    "group": false,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833262075,
+    "textHash": "0eae970bdcbe54f22b8ccf7c3009fec3ba28ac54c06b113863c90255d975b84b",
+    "group": false,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": true
+   },
+   {
+    "at": 1797833269703,
+    "textHash": "10131192402a8770a14501cc0bf6bad93a8a8dc1971a1efdbaa2c34d9f5665b0",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833269722,
+    "textHash": "8984fcfe13e5b3dd63e57c0a07a1a806a55d196b2714c0e651b66892de10f86d",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "4bfb258890426d7e6e9eb7afe73e0d1f8b7e13a670808b7742e20b3d29021c28",
+    "terms": false
+   },
+   {
+    "at": 1797833269985,
+    "textHash": "461a0cdc2a44ae4e044d49c28326e432faace8cfcf63eca9cbfd8b0400eb7aad",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "ce96b82973b6188d6cac5b29853d291e87ed33c141ffa99793dd0782c78948e6",
+    "terms": false
+   },
+   {
+    "at": 1797833270272,
+    "textHash": "5815948cc6e06f6a4e7bac85f53a459a521b3cf0f71c5f19c8dc47dce3432f95",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "1c61f0726c40315d0075364e0d9084e728e77e3d0a1fd052a4564ce16f62fb32",
+    "terms": false
+   },
+   {
+    "at": 1797833270292,
+    "textHash": "1d5d7e7bd0cffdf4d146ebca98f7989b94b2725a03704bc0bc92d20eb36a2e56",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "e9f2cd85575618e7f22e120e2d4300aacdd2ee82d72c88746b893814c094f6b1",
+    "terms": false
+   },
+   {
+    "at": 1797833270560,
+    "textHash": "4f1621240084f22f1bdef953d2678f58da93fa431dc521eba7fea33cba31caa8",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "6e0707a3e4f6e25ed31b324fe8280cc2687f432e85dacba58052a5554de017ee",
+    "terms": false
+   },
+   {
+    "at": 1797833270613,
+    "textHash": "6468aa91211c27a6826e96c820d52fdd51d8cf0ab309e2eee35987076fa20cd4",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "7140dc4c874966479191161623bf6d6dcfe6cc7e725dd7df34b295891b562f46",
+    "terms": false
+   },
+   {
+    "at": 1797833270847,
+    "textHash": "bfff1eea4243412f2f435c30c47dfddefc67a18143b9e1e1bde300a352ac2da8",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "3e4324a114f8d1bb3077f92c848a058c90551f6178a5495372dbcf1788737180",
+    "terms": false
+   },
+   {
+    "at": 1797833270919,
+    "textHash": "4dc4cd60cb487d0fc7b4f07e74c4c9508c56a5b7682b38ef21e6b292e8c965a6",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "60fb40413f0f91f3dfa26d45395572cd91b125cfceb300076f5bf450bbbd713c",
+    "terms": false
+   },
+   {
+    "at": 1797833271075,
+    "textHash": "b3de86e5d541f32fd6293e22ffe60f7f049619f9686a3716d85c760008197020",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833272260,
+    "textHash": "1f5ec8bdbc9ca838e9db05db6d786503b02bf9fb852b183c5adee5255afb14f6",
+    "group": false,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833272273,
+    "textHash": "c4d4be8f051295726753410b48fe904e450da7459a102c0ebeb61b54d2f6096b",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833272489,
+    "textHash": "3016fa67ae9a3eb0d4d97dab0e8c4045ef1ab00a30ce0cbb7b7a1255b2e9fbb1",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833272726,
+    "textHash": "b5373a35c37842a02ee03f1822a8d23212b1b98b23a3ded1618861935bf84754",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833272771,
+    "textHash": "37dc7c91e8730f2f9d4121c2cc5c3fb8e66bb5e667b11790827200b121e8060c",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833273057,
+    "textHash": "b979555ffeaef00572ee92e3421f54e31ccabe28ab029d4de2edf64db168761f",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833273072,
+    "textHash": "ca1dd584b170839af07186ffdf5062e4411f7e060e7d069f3a44056e50e1bce7",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833273340,
+    "textHash": "e68e34077073a7d6a4b2f1207335a590eb30befbcebb68bac86d20ca8d415171",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833273355,
+    "textHash": "8484479c8355a9c4a1de8b4c892527072da16ff61250f40d1891f4b7839139f2",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833273586,
+    "textHash": "68f1ad2d43eaef841432799652e080aaa6d157fe62960c0867026c65c1612374",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833274661,
+    "textHash": "797f134ccc5444e7397fb3984daa65ac4c90d376fa2c487b295cb4faea07b824",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833274672,
+    "textHash": "d683c5490bd19225363cbc2f6a64a7131571b34e699f91f4b987b6e178217f1b",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833275031,
+    "textHash": "455669a2f0c8eeb4b29cffb9a0465b84e2e8cb05de18851c0e7293b7366a512c",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833275541,
+    "textHash": "be0849a3ce4ffdd176ca11d7d7cc35575f2ade452738f68445a392b3a7072c4c",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833275950,
+    "textHash": "380ff7c714a9f96890fbc2fccb83b91037f9549b72d1dcbcab77783290991242",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833276597,
+    "textHash": "10ecd9d892756268866286140d29d8607685b1a2305f4f7792ecca3694cbb54d",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833276710,
+    "textHash": "ab1f546b619b338c421b7d2e08f20319c95f01534a1dc5d201f48b2206f2acd6",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833277351,
+    "textHash": "9834a89ce51bf697fe33cb7a7c85f7d6822c592ac7c7df759274fa95c1e2aa4f",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833277506,
+    "textHash": "8b48039695d3d94b1713354b1de8950453491770c76c751b472b3e6d5dc5710e",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833277562,
+    "textHash": "e9659d5afedc01db6d152b4ab2747b2e906bfc50610abbbcd9a7be1ee5c0d437",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833277602,
+    "textHash": "99da84d9adf64d3144297c12a2ebc346ea7e4d7ff4dee35d6732fb131519917e",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833277635,
+    "textHash": "a0bba638124664064545edb48049c05385d1542084b2b79bb6ec0cfea6d636c9",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833277662,
+    "textHash": "595403254b9686ef5e1d6b9b2f72273ff8df4374f0f66bea4e2bf7dd2939ac5b",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833277688,
+    "textHash": "66f4804ee23ddc092d1bae43cb88186aa541187fff7c1cc8a4aa17e59a9f4123",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833277713,
+    "textHash": "cc0e38da9c41790bffef1b88af32d39ac285edce93da766810edc237cb2f1625",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833277738,
+    "textHash": "23afdac70f9f0c786229fd1e762a7510f1db7f273b1389fe06bd2ddea489a4f5",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833277763,
+    "textHash": "92f006e8704f0dc17b4a7a77fdf4fe38145d57e950d719406f322893e74d1d5e",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833277794,
+    "textHash": "40d142433253b4e728a5b5c9ab19a0877c365dbfa5c70aaa3dd04bdd34a2f18b",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833277825,
+    "textHash": "b0ae30df06fab1b988c892055aeaf5633431067822dd2265dbdb5a27c35332d8",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833277861,
+    "textHash": "0b4773da36521503acb2b3ccbcc086ff93fb61634b87291421e69a9d9008ea1c",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833277904,
+    "textHash": "6e207b0e8eec6e48ca9a5eb2ba265a5c1cbe0216621aca422c352ed1bbd36662",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833277941,
+    "textHash": "5f04c8cfbadb20b909f65a1edc473a288cb81ee066ddcd692b9ff8ae751e99b7",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833277972,
+    "textHash": "c137578cc215b006723265b23da0eff459b941d85d3e056657f0e0c4716c1542",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833278027,
+    "textHash": "9adc892ff0db6cfc05710dc912108799603f584f1b9da1a7dd8597972956330a",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833278093,
+    "textHash": "f301be139e8dc276b0dd0f200317a33ea9f7ba32e7a8c4be34b11ecda269f416",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833278153,
+    "textHash": "a8985f25454e6de57e238eed8bd673a174204c20c2021c5bdf0abcd0c5d3088e",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833278378,
+    "textHash": "22decf3e09414ecdd3b8ec2132b3fd4f0889e0ac33d361c07dc1fb2fcc8a75a3",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833279236,
+    "textHash": "e9b207ac4ba1c2e388282fa6837d207b42fe8a40321277c9db562ccdd7b2f4b2",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833279256,
+    "textHash": "8852b63860760765467cc28aa3e8627f77da48eee46447d80e04cfb1878170e3",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833279990,
+    "textHash": "fbb297f91640b9d118bc023c7046a9127df72a137dffe15eec6fb9acc5fcbcf8",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833280191,
+    "textHash": "9403fea3691d173bfd91bccd9bd74320f4ad76fb9775824dd5b0af33ee5cc511",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833280839,
+    "textHash": "3be20655986e90c760073eaf4502fa036fb1a2e41218ee04b94c322d2e36a547",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833280990,
+    "textHash": "8c3f1f8cfb235f6a1d6f76ebbe7149d6e6daa57a834329bf4ccb45aeb50b0c59",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833281680,
+    "textHash": "1485ae449ef5df28caa403d061ed66c09022d2c4e35c12d67e197e013f4dc6d7",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833281700,
+    "textHash": "399bd1bf55dd3ffe93c8afce5e0b8699c44af3759887b1087eace5f3b6063c97",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833282520,
+    "textHash": "3ed1756cadda6b6163b9128335a214e595ba47c26ee81c0452f546acf9542a9e",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833282548,
+    "textHash": "07c65592d38654ce5a004f83498584b1f846bafc957886f6ebb7778e5a9b2941",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833283161,
+    "textHash": "6a51c4d2d663d00646d1790d9c10b30ff93a96cea323ce8c265309780b3d9dd6",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833283180,
+    "textHash": "986674b0035c63014768a6dd7787b8decc40f9f88df3e0cb3c2bd4641b718179",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833283939,
+    "textHash": "e9d92e1b8d57043aaff61f63a245b336295cd63667440dc56d40358b983897f4",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833284001,
+    "textHash": "8135b94e69774dfe5404c885e111617e6c4c916e2097ba890792242ecef094b3",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833284127,
+    "textHash": "892916fbac32487ab7845ed24a724b544cf8e8a6dafa61ae45c7d54237e5c846",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": true
+   },
+   {
+    "at": 1797833285623,
+    "textHash": "300f000cb3f74f7722d8bc4a96e866f378880413f3494327813a35b152913a11",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833285639,
+    "textHash": "1c1215706f8f02b8714344db3763fa78e391920ef1211c3fb196a0857f807039",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833285776,
+    "textHash": "b9dcbcc8f79c84f7d8554ace0fd69a6edd3d4d00b5641f78cadc0ce41176885b",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833285895,
+    "textHash": "7309ab437171675fc5b44f5f62ca4442b90626b40367d73aac7c996780ab4f2b",
+    "group": true,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833285953,
+    "textHash": "fca8ae5426d7b0568248d3fa9a33b1625bdc2cf6a62f9418e13218b20f33a66c",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833286068,
+    "textHash": "fea976bfea8b70e2c6ab05d64dc6cc082cbfde24de2046b43bc0b3874c776176",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833286167,
+    "textHash": "4c57322d8c73f884cf02fc31d789ca6360bc5c23fe16aebecf77193128d96cc3",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833286239,
+    "textHash": "1013fa2aa74e84fdf579bec422dd2a50997bba1502cef14edf9ca0b3b858835c",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797833286274,
+    "textHash": "c4c343ce1cd45bea5e8fd8a98e158a7a236ee21a44435b2bcab1a7445de9f945",
+    "group": false,
+    "direction": "en-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   }
+  ],
+  "invalid": 0
+ }
+}

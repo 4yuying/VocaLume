@@ -1,0 +1,14 @@
+[
+ ["en","Computing lab maintenance","Two nodes went down overnight. Only one came back up after the restart, so the team postponed the simulation.","夜裡兩個節點停機","重啟只一個恢復、因此延後模擬"],
+ ["en","Beekeeping in winter","The colony lost its queen in January. We checked the other four boxes but could not find a replacement.","蜂群一月失去蜂后","查過其餘四箱仍找不到替代者"],
+ ["en","Cycling through Tuscany","By noon, the riders had covered sixty miles. They stopped at a small cafe and left at three in the afternoon.","中午已騎六十英里","咖啡館休息、下午三點離開"],
+ ["en","Community kitchen shifts","The early shift runs from six to ten on weekdays. On Sundays there is no breakfast service, even during the holidays.","平日早班六點到十點","週日包括假期無早餐"],
+ ["en","Theatre lighting","Turn the lights down to half strength when the curtain rises. Leave them there for the first five minutes of the play.","開幕時燈調到一半","頭五分鐘維持"],
+ ["en","Lost luggage at the airport","The airline found the suitcase on Monday but did not deliver it until Thursday. The owner had already bought another one.","週一找到、週四才送","物主已買另一個"],
+ ["ja","早朝の漁港で","せりが始まったのは朝の五時半だった。小さな船が戻ってきたときには、ほとんどの魚が売れていた。","拍賣早上五點半開始","小船回來時魚幾乎賣光"],
+ ["ja","商店街の抽選会","先着百名に配る予定だった景品が、午前十一時にはすべてなくなった。午後の追加配布は行わないという。","前百名贈品上午十一點發完","下午不再加發"],
+ ["ja","登山口から山頂へ","最初の休憩所には出発から二時間後に着きました。水はまだ半分以上残っていたので、買い足しませんでした。","出發兩小時抵第一休息處","水至少剩一半未加買"],
+ ["ja","小さな劇団の旅公演","昼の部に出演したのは四人でした。夜の部では、そのうち二人が舞台の裏で音響を担当していました。","午場四人演出","其中兩人晚場在後台管音響"],
+ ["ja","海外からの荷物","注文してから十日たっても品物が届かなかったため、販売店に問い合わせました。返事が来たのはその三日後です。","下訂十日未到而詢問店家","三天後收到回覆"],
+ ["ja","少年野球の決勝戦","最後の打者が打ち上げた球を、ライトが走りながら捕りました。あと一歩遅ければ、同点になっていたかもしれません。","右外野手跑動中接住最後打者的球","慢一步可能被追平"]
+]

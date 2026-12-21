@@ -1,0 +1,59 @@
+diff --git a/extension/background.js b/extension/background.js
+--- a/extension/background.js
++++ b/extension/background.js
+@@ -169,9 +169,9 @@
+ }
+ const textMemo=new TranslationMemo();
+ const localTranslationMemo=new TranslationMemo();
+-async function localTranslation(text,direction,timeout=60000,glossary=[],liveCaption=false,interactive=false,onPreview,pageRun){
++async function localTranslation(text,direction,timeout=60000,glossary=[],liveCaption=false,interactive=false,onPreview,pageRun,readerProfile){
+  const epoch=translationEpoch;
+- const configured=await settings();checkTranslation(epoch);
++ const configured=readerProfile??await settings();checkTranslation(epoch);
+  const style=configured.writingStyle||'general';
+  const quality=!liveCaption&&['zh-ja','ja-zh'].includes(direction)&&configured.writingQuality==='quality'?'quality':'fast';
+  const terms=matchingYoutubeGlossary(text,glossary);
+@@ -323,14 +323,14 @@
+  for(const run of providers){try{const d=await run();if(d.choices?.[0]?.finish_reason==='length')throw new Error('翻譯被截斷');const value=checkedTranslation(protectedText.restore(d.choices?.[0]?.message?.content),direction,text,glossary);if(value)return value;}catch(error){if(signal?.aborted)throw error;}}
+  throw new Error('情境翻譯目前無法使用');
+ }
+-async function translateSingle(text,direction,priority=false,configured,glossary=[],onPreview,pageRun){
++async function translateSingle(text,direction,priority=false,configured,glossary=[],onPreview,pageRun,readerProfile){
+  const terms=matchingYoutubeGlossary(text,glossary);
+  const phrase=(fixedGlossaryTranslation(text,terms)??(!greetingTerm(terms)&&phraseTranslation(text,direction,glossaryNames(glossary),terms.length>0)));if(phrase)return phrase;
+  if(direction.startsWith('ja-')&&!greetingTerm(terms))text=normalizeGreetingSource(text,glossaryNames(glossary));
+  configured ||= await settings();
+  if(selectedApi(configured)!=='auto')return styledTranslation(text,direction,undefined,configured,terms);
+  if(direction==='zh-ja')return (await makeDraft(text,direction,configured,terms)).draft;
+- if(configured.speechMode==='desktop')return localTranslation(text,direction,LOCAL_LOAD_MS,terms,false,priority,onPreview,pageRun);
++ if(configured.speechMode==='desktop')return localTranslation(text,direction,LOCAL_LOAD_MS,terms,false,priority,onPreview,pageRun,readerProfile);
+  // Chat, titles, posts and pages all go to the on-device model, also beside live captions: the
+  // desktop app answers captions first and fits text in between. Page text may wait longer.
+  let asked=false;
+@@ -376,12 +376,16 @@
+  const epoch=translationEpoch;
+  const configured=await settings();checkTranslation(epoch);
+  return textMemo.run((typeof reading==="string"?reading+":":"")+JSON.stringify(matchingYoutubeGlossary(text,glossary))+':'+apiCacheScope(configured)+':'+direction+':'+priority+':'+(configured.speechMode||'browser')+':'+(configured.writingStyle||'general')+':'+(configured.writingQuality||'fast')+':'+text,async()=>{
++  // Use the same writing preferences as this reader request's cache key.
++  // Keep the snapshot local to this job, without copying provider settings.
++  const readerProfile=reading&&!priority&&configured.speechMode==='desktop'
++   ?{writingStyle:configured.writingStyle,writingQuality:configured.writingQuality}:undefined;
+   // A Latin prose paragraph often exceeds the chat budget. Keep its
+   // sentences together on the local model. Retry in smaller parts only
+   // if validation rejected the paragraph.
+   checkTranslation(epoch);
+   if(reading&&text.length>240&&text.length<=420&&!/[\r\n]/u.test(text)&&configured.speechMode==='desktop'&&selectedApi(configured)==='auto'){
+-   try{return await localTranslation(text,direction,LOCAL_LOAD_MS,glossary,false,priority,onPreview,typeof reading==="string"?reading:undefined);}
++   try{return await localTranslation(text,direction,LOCAL_LOAD_MS,glossary,false,priority,onPreview,typeof reading==="string"?reading:undefined,readerProfile);}
+    catch(error){checkTranslation(epoch);if(!/^翻譯/u.test(error.message))throw error;}
+   }
+   // Only the leading part can preview. Later parts may finish out of order.
+@@ -390,7 +394,7 @@
+    checkTranslation(epoch);
+    const show=first?onPreview:undefined;
+    first=false;
+-   return translateSingle(part,direction,priority,configured,glossary,show,typeof reading==="string"?reading:undefined);
++   return translateSingle(part,direction,priority,configured,glossary,show,typeof reading==="string"?reading:undefined,readerProfile);
+   });
+  });
+ }

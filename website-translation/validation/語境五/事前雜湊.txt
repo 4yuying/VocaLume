@@ -1,0 +1,4 @@
+de4ecb5cca04c0cc8acc65b8eb3c4cd7c4b39335e4d1d022a23c6fb7666e7444  bench/context5/material.tsv
+09d86e5b2915464a3af0b3e0c1c0891cfb656fab222e44944878874ea684cb47  bench/context5/articles.json
+a0f1be9faf2e1e45b880f34397212153a385354f04c42242d7fc6c316c8ae474  validation/語境五/要點.tsv
+cac2bb268a33d7d4e478c9b43ab5815278eed70541d4129b17dd2402d7cc3992  validation/語境五/評分規則.md

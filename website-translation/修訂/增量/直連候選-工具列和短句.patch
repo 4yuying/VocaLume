@@ -1,0 +1,26 @@
+diff --git a/extension/reader/content.js b/extension/reader/content.js
+--- a/extension/reader/content.js
++++ b/extension/reader/content.js
+@@ -142,6 +142,9 @@
+       :host{all:initial;display:contents}
+       :host([data-reader-toolbar]){display:block!important;box-sizing:border-box;min-width:0;flex:0 0 auto;grid-column:1/-1}
+       :host([data-reader-toolbar]) .pill{position:relative;inset:auto;z-index:auto;margin:8px auto;width:fit-content;max-width:calc(100% - 8px)}
++      @media (min-width: 720px){
++        :host([data-reader-toolbar]) .pill{margin-block:0;box-shadow:0 1px 4px rgba(15,23,42,.12)}
++      }
+       .pill.above{bottom:auto;top:12px}
+       .pill{box-sizing:border-box;position:fixed;right:16px;bottom:16px;z-index:2147483646;display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:min(560px,calc(100vw - 32px));
+         font:13px/1.4 system-ui,-apple-system,"Segoe UI","PingFang TC","Noto Sans TC",sans-serif;color:#262626;background:#fff;border:1px solid #bcbcbc;border-radius:6px;padding:6px 8px;box-shadow:0 6px 24px rgba(15,23,42,.18)}
+@@ -480,7 +483,11 @@
+     // Only style our own translation, never wrap the original or replace a link.
+     const short = text.length <= 30 && (page.blocks.get(element)?.source.length ?? Infinity) <= 32;
+     output.toggleAttribute('data-vlr-label', short && !element.hasAttribute('data-vlr-wrap') &&
+-      element.matches('header a,nav a,aside p,h1,h2,h3,th,td,[role="heading"],[role="log"] > div') &&
++      (element.matches('header a,nav a,aside p,h1,h2,h3,th,td,[role="heading"],[role="log"] > div') ||
++        // One short standalone caption or card. The atomic inline phrase and
++        // collapsible separator wrap as a unit when there is no space.
++        element.matches('figcaption,article > p:only-child,.card > p:only-of-type,.cards article > p:only-of-type,[itemprop="comment"] > p:only-child,[role="feed"] article > p:only-of-type') &&
++        !element.querySelector(':scope > :not([data-vlr])')) &&
+       !element.querySelector('br,input,button,[contenteditable],a,[role="button"]'));
+     output.lang = settings.target === 'zh' ? 'zh-Hant' : settings.target;
+     if (output.hasAttribute('data-vlr-label')) {

@@ -1,0 +1,67 @@
+diff --git a/extension/translation-policy.mjs b/extension/translation-policy.mjs
+--- a/extension/translation-policy.mjs
++++ b/extension/translation-policy.mjs
+@@ -189,6 +189,17 @@
+ export class TranslationValidationError extends Error {
+  constructor(message){super(message);this.name='TranslationValidationError';}
+ }
++// Dictionaries and usage notes can quote the Japanese word they explain.
++// Limit this exception to one literal headword and a complete definition.
++// This view is for the language test only. Never change the answer or facts.
++function definitionBody(source,body){
++ const match=/^(「[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー]{1,8}」|『[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー]{1,8}』)(?:と?は|というのは)[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー、， ]*(?:言葉|表現|敬称|呼称|用語|略語|外来語|助詞|副詞|動詞|名詞|形容詞|接尾辞|接頭辞|疑問詞|擬音語|擬態語|敬語|方言)(?:です|だ|である)。$/u.exec(source.trim());
++ if(!match||!body.startsWith(match[1]))return body;
++ const rest=body.slice(match[1].length);
++ if(!/^ *(?:是|指|意指|表示|代表|屬於)[\p{sc=Han}、， ]{2,}。$/u.test(rest)||
++    !/(?:詞|語|稱|用法|表達|說法|字尾|字首|後綴|前綴|擬聲|形容)/u.test(rest))return body;
++ return rest;
++}
+ export function validateTranslation(value,direction,source='',glossary=[],liveCaption=false){
+  let text=String(value||'').trim();
+  // PLaMo 3 can end its answer with the first byte of a character it never finishes, which
+@@ -219,7 +230,9 @@
+  for(const name of creatorNames)if(source.includes(name))body=body.replaceAll(name,'');
+  if(to==='zh'){
+   body=body.replace(/鹿乃まほろ|ミリプロ/g,'');
+-  if(!hasLanguageText(body,to)||(from==='ja'&&/[\u3040-\u30ff]/u.test(body)))throw new TranslationValidationError('翻譯服務未回傳繁體中文');
++  const check=from==='ja'&&!liveCaption&&!glossary?.length&&!protectedSource.entries.length&&body===text&&text===value&&
++   /^[「『]/u.test(body)&&/[\u3040-\u30ff]/u.test(body)?definitionBody(String(source),body):body;
++  if(!hasLanguageText(check,to)||(from==='ja'&&/[\u3040-\u30ff]/u.test(check)))throw new TranslationValidationError('翻譯服務未回傳繁體中文');
+  } else if(!hasLanguageText(body,to)&&!(to==='ja'&&hasLanguageText(body,'zh')))throw new TranslationValidationError(to==='ja'?'翻譯服務未回傳日文':'翻譯服務未回傳目標語言');
+  if(source && text.length>Math.max(100,source.length*5))throw new TranslationValidationError('翻譯回應過長，請重試');
+  const criticalFact=assessCriticalFacts(protectedSource.body,body,direction,liveCaption);
+diff --git a/extension/tests/quoted-definition.test.mjs b/extension/tests/quoted-definition.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/extension/tests/quoted-definition.test.mjs
+@@ -0,0 +1,30 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import {validateTranslation} from '../translation-policy.mjs';
++
++test('a short literal Japanese headword survives only in complete Chinese definitions',()=>{
++ for(const [source,answer] of [
++  ['「だれ」は人を尋ねる疑問詞です。','「だれ」是用來詢問人物的疑問詞。'],
++  ['『パソコン』とは外来語の略語である。','『パソコン』是外來語的縮略語。'],
++  ['「しとしと」は雨の様子を表す擬態語だ。','「しとしと」是形容雨勢的擬態詞。'],
++  ['「大きい」というのは形容詞です。','「大きい」是形容詞。']
++ ])assert.equal(validateTranslation(answer,'ja-zh',source),answer);
++});
++test('quoted narrative, missing or changed terms, extra kana, masks and partial definitions stay rejected',()=>{
++ const src='「ゆっくり」は速度を表す副詞です。', valid='「ゆっくり」是表示速度的副詞。';
++ assert.equal(validateTranslation(valid,'ja-zh',src),valid);
++ for(const output of [
++  src,valid+'�','「ゆっくり」','「ゆっくり」是','「ゆっくり」是表示速度的副詞…',valid.slice(0,-1),
++  '「ゆっくり」は表示速度的副詞。','「ゆっくり」是表示速度の副詞。','「ゆっくり」是副詞。まだ',
++  '「とても」是表示速度的副詞。','ゆっくり是表示速度的副詞。','「ゆっくり」是「ゆっくり」副詞。',
++  '「ゆっくり」是[NAME0]副詞。','「ゆっくり」是副詞です。','「ゆっくり」是個人。','「ゆっくり」是用法…',
++  '「ゆっくり」是說明用的 TERM_1 詞。','「ゆっくり」是[TERM0]的詞。','「ゆっくり」是表示速度的副詞。<think>'
++ ])assert.throws(()=>validateTranslation(output,'ja-zh',src),{name:'TranslationValidationError'},output);
++ for(const source of ['「ゆっくり」と言った。','彼は「ゆっくり」と答えた。','「ゆっくり」は合言葉だった。','「ゆっくり」は副詞です。次へ。','「とても」は副詞です。','『ゆっくり』は副詞です。','「ゆっくり」',''])
++  assert.throws(()=>validateTranslation(valid,'ja-zh',source));
++ assert.throws(()=>validateTranslation(valid,'ja-zh',src,[],true));
++ assert.throws(()=>validateTranslation(valid,'ja-zh',src,[{source:'速度',target:'速度'}]));
++ assert.throws(()=>validateTranslation('「あいうえおかきくけ」是表示順序的詞。','ja-zh','「あいうえおかきくけ」は順番を表す言葉です。'));
++ assert.throws(()=>validateTranslation('「だれ」是表示人物的詞。','ja-zh','「だれ」は名詞です。彼は「待て」と言った。'));
++ assert.equal(validateTranslation('「誰」是用來詢問人物的疑問詞。','ja-zh','「だれ」は疑問詞です。'),'「誰」是用來詢問人物的疑問詞。');
++});

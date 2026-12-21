@@ -1,0 +1,74 @@
+--- a/extension/reader/content.js
++++ b/extension/reader/content.js
+@@ -125,13 +125,20 @@
+         const rect = owner?.getBoundingClientRect();
+         const preview = !index && onPreview && (!rect || rect.top < innerHeight && rect.bottom > 0);
+         // Check the same snapshot again after queueing (including visibility and navigation).
+-        const excerpt = page.lead && page.run === run && location.href === page.route && page.blocks.size >= 8 &&
++        // Queue following paragraphs without waiting for the first DOM repaint.
++        // The first paragraph remains unpaired. Admission only needs the previous
++        // paragraph's slot, never its text. References have a separate gate.
++        const previous = owner?.previousElementSibling;
++        const follower = page.lead || (settings.desktop && page.mode === 'bilingual' &&
++          owner?.matches('main > article > p') && previous?.matches('p') &&
++          page.blocks.has(previous) && direction === 'ja-zh');
++        const excerpt = (direction === 'ja-zh' ? follower : page.lead) && page.run === run && location.href === page.route && page.blocks.size >= 8 &&
+           heading && settings.desktop && !settings.glossary.length && parts.length === 1 &&
+           T.articleHeading(owner, page.blocks, direction) === heading ? heading : '';
+         return request(part, direction, priority, local, glossary, preview ? value => {
+           if (generation === epoch && extensionOn) onPreview(value);
+         } : undefined, prose,
+-          !priority && owner?.matches('p') && page.lead && page.run === run && page.blocks.size >= 8 && (part.length >= 60 || (excerpt && direction === 'ja-zh' && part.length >= 24)) &&
++          !priority && owner?.matches('p') && follower && page.run === run && location.href === page.route && page.blocks.size >= 8 && (part.length >= 60 || (direction === 'ja-zh' && !glossary.length && part.length >= 24)) &&
+           !owner.closest('[role="log"],[role="feed"],[aria-live],[contenteditable],aside,nav,footer,blockquote,[class*="chat" i],[class*="comment" i],[itemprop="comment"]') ? run : undefined, excerpt);
+       }, priority, owner, part.length)))
+         .then(results => results.join(/-(?:zh|ja)$/u.test(direction) ? '' : ' ').trim());
+--- a/desktop-app/src/main/extension-companion.ts
++++ b/desktop-app/src/main/extension-companion.ts
+@@ -518,7 +518,7 @@
+           !ctx.pipeline?.running && !performanceState().speculativeTranslationPaused && !requestTerms.length &&
+           store.get('translationEngine') === 'offline-plamo3' && typeof m.pageRun === 'string' &&
+           /^[0-9a-f-]{32,36}:[0-9]{1,12}$/i.test(m.pageRun) && to === 'zh' && (from === 'ja' || from === 'en') &&
+-          typeof m.text === 'string' && m.text.length >= (excerpt && from === 'ja' ? 24 : 60) && m.text.length <= 420 ? JSON.stringify([m.pageRun, direction, m.quality, m.writingStyle]) : undefined
++          typeof m.text === 'string' && m.text.length >= (from === 'ja' ? 24 : 60) && m.text.length <= 420 ? JSON.stringify([m.pageRun, direction, m.quality, m.writingStyle]) : undefined
+         const pageHeading = webGroup ? excerpt : undefined
+         if (webGroup) key = JSON.stringify([webGroup, pageHeading, key])
+         if (!webGroup && (audioPriority || interactive || m.op === 'translate')) pages.stop()
+@@ -779,7 +779,7 @@
+             try {
+               await work.run(priority, globalPreempt => {
+                 const signal = AbortSignal.any([localPreempt, globalPreempt])
+-                return webGroup && !signal.aborted ? pages.own(webGroup, signal, operate) : operate(signal)
++                return webGroup && !signal.aborted && !(process.env.VL_STUDY_SERIAL_SHORT === '1' && from === 'ja' && (m.text?.length ?? 0) < 60) ? pages.own(webGroup, signal, operate) : operate(signal)
+               },
+                 priority === 'background' && work.hasDetachedFinals && turn ? AbortSignal.any([localPreempt, turn]) : turn, read?.promote.signal)
+             } catch (error) {
+@@ -794,7 +794,9 @@
+           return retryRead
+         }
+         const schedule = (): void => {
+-          const sibling = webGroup && !retried ? pages.join(webGroup, signal => run(signal, true)) : undefined
++          // Counterfactual for this isolated build only. Retain the exact same decoder and prompt.
++          const alone = process.env.VL_STUDY_SERIAL_SHORT === '1' && from === 'ja' && (m.text?.length ?? 0) < 60
++          const sibling = webGroup && !alone && !retried ? pages.join(webGroup, signal => run(signal, true)) : undefined
+           void (sibling ?? queue.run(audioPriority, run, read?.promote.signal, interactive, turn)).then(retryRead => {
+             // A caption may interrupt an unrelated read. Give its waiters one
+             // chance to finish after the caption, without reserving a second slot.
+--- a/desktop-app/src/main/slm-worker.ts
++++ b/desktop-app/src/main/slm-worker.ts
+@@ -180,7 +180,14 @@
+       if (direct) {
+         standardOptions = { modelPath, kvCacheQuant }
+         if (direct instanceof PageMetal) direct.onTiming = line => log.info('Model phase native-timing', line)
+-        await direct.exchange(buildPlamo3Parts('こんばんは。', 'ja', 'ko'), 64)
++        // Exercise prefill and the first incremental decode. A bounded probe
++        // can end at its token cap. Real requests never swallow this error.
++        const bounded = direct instanceof PageMetal && process.env.VL_STUDY_FULL_PROBE !== '1'
++        try {
++          await direct.exchange(buildPlamo3Parts('こんばんは。', 'ja', 'ko'), bounded ? 2 : 64)
++        } catch (error) {
++          if (!bounded || !(error instanceof GenerationLimitReached)) throw error
++        }
+         log.info('Model loaded (backend=metal, decoder=direct, PLaMo 3)' + (direct instanceof PageMetal ? ' paired-capable' : ''))
+         stage('ready')
+         process.parentPort!.postMessage({ type: 'ready', paired: direct instanceof PageMetal })

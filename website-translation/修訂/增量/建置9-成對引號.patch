@@ -1,0 +1,47 @@
+diff --git a/extension/translation-policy.mjs b/extension/translation-policy.mjs
+--- a/extension/translation-policy.mjs
++++ b/extension/translation-policy.mjs
+@@ -194,7 +194,11 @@
+ // This view is for the language test only. Never change the answer or facts.
+ function definitionBody(source,body){
+  const match=/^(「[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー]{1,8}」|『[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー]{1,8}』)(?:と?は|というのは)[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー、， ]*(?:言葉|表現|敬称|呼称|用語|略語|外来語|助詞|副詞|動詞|名詞|形容詞|接尾辞|接頭辞|疑問詞|擬音語|擬態語|敬語|方言)(?:です|だ|である)。$/u.exec(source.trim());
+- if(!match||!body.startsWith(match[1]))return body;
++ if(!match)return body;
++ // Allow a typographic change of quote pair only. The literal headword
++ // must still have exactly the same spelling, occurrence and order.
++ const word=match[1].slice(1,-1);
++ if(!body.startsWith('「'+word+'」')&&!body.startsWith('『'+word+'』'))return body;
+  const rest=body.slice(match[1].length);
+  if(!/^ *(?:是|指|意指|表示|代表|屬於)[\p{sc=Han}、， ]{2,}。$/u.test(rest)||
+     !/(?:詞|語|稱|用法|表達|說法|字尾|字首|後綴|前綴|擬聲|形容)/u.test(rest))return body;
+diff --git a/extension/tests/quoted-definition.test.mjs b/extension/tests/quoted-definition.test.mjs
+--- a/extension/tests/quoted-definition.test.mjs
++++ b/extension/tests/quoted-definition.test.mjs
+@@ -20,7 +20,7 @@
+   '「ゆっくり」是[NAME0]副詞。','「ゆっくり」是副詞です。','「ゆっくり」是個人。','「ゆっくり」是用法…',
+   '「ゆっくり」是說明用的 TERM_1 詞。','「ゆっくり」是[TERM0]的詞。','「ゆっくり」是表示速度的副詞。<think>'
+  ])assert.throws(()=>validateTranslation(output,'ja-zh',src),{name:'TranslationValidationError'},output);
+- for(const source of ['「ゆっくり」と言った。','彼は「ゆっくり」と答えた。','「ゆっくり」は合言葉だった。','「ゆっくり」は副詞です。次へ。','「とても」は副詞です。','『ゆっくり』は副詞です。','「ゆっくり」',''])
++ for(const source of ['「ゆっくり」と言った。','彼は「ゆっくり」と答えた。','「ゆっくり」は合言葉だった。','「ゆっくり」は副詞です。次へ。','「とても」は副詞です。','『ゆっくり」は副詞です。','「ゆっくり」',''])
+   assert.throws(()=>validateTranslation(valid,'ja-zh',source));
+  assert.throws(()=>validateTranslation(valid,'ja-zh',src,[],true));
+  assert.throws(()=>validateTranslation(valid,'ja-zh',src,[{source:'速度',target:'速度'}]));
+@@ -28,3 +28,18 @@
+  assert.throws(()=>validateTranslation('「だれ」是表示人物的詞。','ja-zh','「だれ」は名詞です。彼は「待て」と言った。'));
+  assert.equal(validateTranslation('「誰」是用來詢問人物的疑問詞。','ja-zh','「だれ」は疑問詞です。'),'「誰」是用來詢問人物的疑問詞。');
+ });
++
++test('both quote styles must be complete pairs around the exact same word in a definition',()=>{
++ const src='『そろそろ』は副詞です。', answer='「そろそろ」是表示時間的副詞。';
++ assert.equal(validateTranslation(answer,'ja-zh',src),answer);
++ const other='『ゆっくり』は副詞です。', value='「ゆっくり」是表示速度的副詞。';
++ assert.equal(validateTranslation(value,'ja-zh',other),value);
++ const reverse='『だれ』是疑問詞。';
++ assert.equal(validateTranslation(reverse,'ja-zh','「だれ」は疑問詞です。'),reverse);
++ for(const changed of ['「ろそろそ」','『そろ』','「そろそろ』','『そろそろ」','「そろそろ','そろそろ」','「『そろそろ』」','「そろそろ」「そろそろ」','"そろそろ"'])
++  assert.throws(()=>validateTranslation(changed+'是表示時間的副詞。','ja-zh',src));
++ for(const changed of ['「そろそろ』は副詞です。','『そろそろは副詞です。','『「そろそろ」』は副詞です。','『そろそろ』と声をかけた。','『そろそろ』は副詞'])
++  assert.throws(()=>validateTranslation(answer,'ja-zh',changed));
++ for(const changed of ['「そろそろ」是表示時間的副詞…','「そろそろ」是副詞です。','「そろそろ」是副詞','「そろそろ」は副詞です。'])
++  assert.throws(()=>validateTranslation(changed,'ja-zh',src));
++});

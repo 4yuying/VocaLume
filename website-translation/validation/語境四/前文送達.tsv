@@ -1,0 +1,109 @@
+版本	篇	題	前文	分組	詞庫	前文指紋
+原雙路	1	1		0	0	
+原雙路	1	2		0	0	
+原雙路	1	3		0	0	
+原雙路	1	4		1	0	
+原雙路	1	5		1	0	
+原雙路	1	6		1	0	
+原雙路	1	7		1	0	
+原雙路	1	8		1	0	
+原雙路	1	9		1	0	
+原雙路	2	10		0	0	
+原雙路	2	11		0	0	
+原雙路	2	12		0	0	
+原雙路	2	13		1	0	
+原雙路	2	14		1	0	
+原雙路	2	15		1	0	
+原雙路	2	16		1	0	
+原雙路	2	17		1	0	
+原雙路	2	18		1	0	
+原雙路	3	19		0	0	
+原雙路	3	20		0	0	
+原雙路	3	21		0	0	
+原雙路	3	22		0	0	
+原雙路	3	23		0	0	
+原雙路	3	24		0	0	
+原雙路	3	25		0	0	
+原雙路	3	26		0	0	
+原雙路	3	27		0	0	
+原雙路	4	28		0	0	
+原雙路	4	29		0	0	
+原雙路	4	30		0	0	
+原雙路	4	31		0	0	
+原雙路	4	32		0	0	
+原雙路	4	33		0	0	
+原雙路	4	34		0	0	
+原雙路	4	35		0	0	
+原雙路	4	36		0	0	
+語境四	1	1		0	0	
+語境四	1	2	topic-last	1	0	8ef1cb2f73e7ea2db2bd5365e1f7f15cfa962a9dd504b37761cbcb68db2436cf
+語境四	1	3	topic-last	1	0	3053f8cbbf4344e18e0428ccf2a8400b85033c09b5d0dfedb8abf38f05757296
+語境四	1	4	last	1	0	1335a2e6ca5b5e3602fd322a10bddef2a0e8dc13054aac72441d5db13fea785b
+語境四	1	5	topic-last	1	0	6003602ab15d41ad17b4b698e741ad04fbe4d7620a049393ab8d2bf3ee313067
+語境四	1	6	topic-last	1	0	4a443bf69defe85cd59ab9e49dac909ee954e5e863a37eac72e671c9de3f176e
+語境四	1	7	last	1	0	61e56e9a0ff0bcce7a1b6da322878be97f39e367c611c6f3db5ade03bb597053
+語境四	1	8	topic-last	1	0	b3bc85c4523563cda26d1c1cf86cc42c8a392b4bf1f3ea5dab5ad728af19065e
+語境四	1	9	topic-last	1	0	c93b61b2a0c8fdcbcfba20e3725a54bc781d0fd4ecb386be33941630fd5d5e2c
+語境四	2	10		0	0	
+語境四	2	11	topic-last	1	0	59a8ff86c122be79219d1ca559f06e2b16525b3586d052adbde090a58e83b4d1
+語境四	2	12	topic-last	1	0	152e4a6a7056feccbea148be9177d82670d0605a586985689c1631ef4a2db8e8
+語境四	2	13	topic-last	1	0	71f0bc79fb2fd5ab51d6dd5cbcca1075ba69ddaabe7378f90684d87d6ce6421c
+語境四	2	14	last	1	0	444f95981e7f11462792ee6a39d3d4ea0daf898a7dc3a4e0e3b6a348bc9c08d2
+語境四	2	15	topic-last	1	0	1ff567efa550e02e9e1ee86d8b665d04868fdca83156b3fee2c0df802a96946b
+語境四	2	16	topic-last	1	0	cebc44f067f691613c77ce22320b2b9f96be39da6a5a9e67120453c2e6c3040c
+語境四	2	17	topic-last	1	0	1a699ffaa9889b99288a385e845df32668c7639d22c1e071a982ac414af9c7d3
+語境四	2	18	last	1	0	6ff3619c04a0a0e657c9d1a25a3b7110f71274423728beb7964e0aa08d8bbcaa
+語境四	3	19		0	0	
+語境四	3	20		1	0	
+語境四	3	21		1	0	
+語境四	3	22		1	0	
+語境四	3	23		1	0	
+語境四	3	24		1	0	
+語境四	3	25		1	0	
+語境四	3	26		1	0	
+語境四	3	27		1	0	
+語境四	4	28		0	0	
+語境四	4	29		1	0	
+語境四	4	30		1	0	
+語境四	4	31		1	0	
+語境四	4	32		1	0	
+語境四	4	33		1	0	
+語境四	4	34		1	0	
+語境四	4	35		1	0	
+語境四	4	36		1	0	
+語境三	1	1		0	0	
+語境三	1	2	last	1	0	ff07806f63d9bc1a5a716cc5c42a9dde93265c2c608fee03369dc74b47e31984
+語境三	1	3	last	1	0	1278a5534937699ddc4b4b730407c0aadc2e9915a03348f644e23aa796846411
+語境三	1	4	last	1	0	1335a2e6ca5b5e3602fd322a10bddef2a0e8dc13054aac72441d5db13fea785b
+語境三	1	5	last	1	0	59947a14ef4aa2f84e7b1b76629de1b4e191c93aac93509b17d1c3a5339d4d09
+語境三	1	6	last	1	0	f068d5eacb2d057d76132d5866b7ced3e5b82c21d9c4704651bc6c413e2d7567
+語境三	1	7	last	1	0	61e56e9a0ff0bcce7a1b6da322878be97f39e367c611c6f3db5ade03bb597053
+語境三	1	8	last	1	0	d61f70cc7a67dd0f5eb3828c83c9a5512785c198da9b153e81392a222d1b37fa
+語境三	1	9	last	1	0	4fa6da561a48d9b364597df5b1788d6dd74cabf2666f84375ae5d2d3b9a9b3af
+語境三	2	10		0	0	
+語境三	2	11	last	1	0	62957811c17f156cc8526b6b7593feb21c3d471a9563f408831ba1e1158d4d06
+語境三	2	12	last	1	0	d12e6a3083e7e586e2b0aeb14b4a6c2bd225fb4d26a3f3ba011a2bbae3d69311
+語境三	2	13	last	1	0	60170a1a26f60523256073f7cf6d5f9ffa7a9eb57cb67ee78df6d4018654d13e
+語境三	2	14	last	1	0	444f95981e7f11462792ee6a39d3d4ea0daf898a7dc3a4e0e3b6a348bc9c08d2
+語境三	2	15	last	1	0	2512e9a084d4b4cd9a9ab95f0941f90b15204be9a591d08adc6a4fc4d2f97fb1
+語境三	2	16	last	1	0	f468968d0f8d46c3f19d13e59a23f35382a639f515fd3e0e95bfcd65fc743ac3
+語境三	2	17	last	1	0	d74071379b322a65243f2c9b3f118ea6a772898e9819373bea9e666cf9142b35
+語境三	2	18	last	1	0	6ff3619c04a0a0e657c9d1a25a3b7110f71274423728beb7964e0aa08d8bbcaa
+語境三	3	19		0	0	
+語境三	3	20		1	0	
+語境三	3	21		1	0	
+語境三	3	22		1	0	
+語境三	3	23		1	0	
+語境三	3	24		1	0	
+語境三	3	25		1	0	
+語境三	3	26		1	0	
+語境三	3	27		1	0	
+語境三	4	28		0	0	
+語境三	4	29		1	0	
+語境三	4	30		1	0	
+語境三	4	31		1	0	
+語境三	4	32		1	0	
+語境三	4	33		1	0	
+語境三	4	34		1	0	
+語境三	4	35		1	0	
+語境三	4	36		1	0	

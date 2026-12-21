@@ -1,0 +1,19 @@
+題組	文章	版本	標題原文	標題譯文	標題完成 ms	第一段完成 ms	整頁完成 ms	正文 DOM 完稿	含標題完稿	還原差異數	標題語境送達段號	有詞彙的請求數	語境標題不符數
+短文	1	VocaLume 雙路	How our tool library handles repairs	我們的工具庫如何處理維修	5408	4321	5408	6/6	7/7	0	無	0	0
+短文	1	VocaLume 標題實驗	How our tool library handles repairs	我們的工具庫如何處理維修	10448	9385	10448	6/6	7/7	0	無	0	0
+短文	1	Sakutto	How our tool library handles repairs	我們的工具庫如何處理維修	15858	16886	18408	6/6	7/7	0	未量	未量	未量
+短文	2	VocaLume 雙路	What changed in the map editor	地圖編輯器的變化	1797	300	1797	6/6	7/7	0	無	0	0
+短文	2	VocaLume 標題實驗	What changed in the map editor	地圖編輯器的變化	1694	327	1694	6/6	7/7	0	無	0	0
+短文	2	Sakutto	What changed in the map editor	地圖編輯器的變化	146	1334	2894	6/6	7/7	0	未量	未量	未量
+短文	3	VocaLume 雙路	商店街に一日だけ映画館が戻ってきた	電影院在商店街回歸了一天	1841	307	1841	6/6	7/7	0	無	0	0
+短文	3	VocaLume 標題實驗	商店街に一日だけ映画館が戻ってきた	電影院在商店街回歸了一天	1741	366	1741	6/6	7/7	0	無	0	0
+短文	3	Sakutto	商店街に一日だけ映画館が戻ってきた	電影院在商店街回歸了一天	158	1077	2748	6/6	7/7	0	未量	未量	未量
+短文	4	VocaLume 雙路	朝市でお弁当を予約する方へ	給在早市預訂便當的人	1528	230	1528	6/6	7/7	0	無	0	0
+短文	4	VocaLume 標題實驗	朝市でお弁当を予約する方へ	給在早市預訂便當的人	1393	262	1393	6/6	7/7	0	無	0	0
+短文	4	Sakutto	朝市でお弁当を予約する方へ	給在早市預訂便當的人	160	1034	2381	6/6	7/7	0	未量	未量	未量
+長文	1	VocaLume 雙路	An evening at a community printmaking studio	在社群版畫工作室度過的一個夜晚	2790	322	2790	8/8	9/9	0	無	0	0
+長文	1	VocaLume 標題實驗	An evening at a community printmaking studio	在社群版畫工作室度過的一個夜晚	2201	325	2201	8/8	9/9	0	4,5,6,7,8	0	0
+長文	1	Sakutto	An evening at a community printmaking studio	在社區版畫工作室度過的一個夜晚	197	1680	3648	8/8	9/9	0	未量	未量	未量
+長文	2	VocaLume 雙路	A wildlife team's first year following bats	野生動物團隊在蝙蝠之後的第一年	2401	296	2401	8/8	9/9	0	無	0	0
+長文	2	VocaLume 標題實驗	A wildlife team's first year following bats	野生動物團隊在蝙蝠之後的第一年	2933	314	2933	8/8	9/9	0	12,13,14,15,16	0	0
+長文	2	Sakutto	A wildlife team's first year following bats	野生動物團隊在蝙蝠之後的第一年	181	1793	4371	8/8	9/9	0	未量	未量	未量

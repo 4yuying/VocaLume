@@ -1,0 +1,17 @@
+次	類別	批	毫秒	核查	改判
+base	pair	21	7944	11	0
+base	stress	8	6204	15	0
+base	dev	24	4361	7	0
+base	solo	2	712	0	0
+quick	pair	21	7693	11	0
+quick	stress	8	5614	15	0
+quick	dev	24	4801	7	0
+quick	solo	2	806	0	0
+reverse	pair	21	8396	11	0
+reverse	stress	8	5929	15	1
+reverse	dev	24	4780	7	0
+reverse	solo	2	697	0	0
+control	pair	21	10248	11	0
+control	stress	8	7849	15	0
+control	dev	24	5185	7	0
+control	solo	2	706	0	0

@@ -1,0 +1,128 @@
+--- a/extension/reader/content.js
++++ b/extension/reader/content.js
+@@ -110,7 +110,7 @@
+       !!owner?.matches('p') && !owner.closest('[role="log"],[role="feed"],[aria-live],[contenteditable],blockquote,aside,nav,footer,[class*="chat" i],[class*="comment" i],[id*="chat" i],[id*="comment" i],[itemprop="comment"]') &&
+       !/(?:^|\.)(?:youtube\.com|twitch\.tv|discord\.com|x\.com|twitter\.com|tiktok\.com|bilibili\.com)$/iu.test(host);
+     // The context is keyed locally and separately from the text to translate.
+-    const heading = settings.desktop && extensionOn && !priority && (direction === 'en-zh' || direction === 'ja-zh') && owner?.matches('main > article > p') &&
++    const heading = settings.desktop && extensionOn && !priority && direction === 'en-zh' && owner?.matches('main > article > p') &&
+       !settings.glossary.length && !glossary.length && !prose && source.length >= (direction === 'ja-zh' ? 24 : 60) &&
+       source.length <= (direction === 'ja-zh' ? 230 : 420) && !source.includes('<i') &&
+       !owner.closest('aside,nav,footer,figure,blockquote,[aria-live],[contenteditable],[role="feed"],[role="log"],[class*="chat" i],[class*="comment" i],[itemprop="comment"]')
+@@ -125,13 +125,23 @@
+         const rect = owner?.getBoundingClientRect();
+         const preview = !index && onPreview && (!rect || rect.top < innerHeight && rect.bottom > 0);
+         // Check the same snapshot again after queueing (including visibility and navigation).
+-        const excerpt = page.lead && page.run === run && location.href === page.route && page.blocks.size >= 8 &&
++        // Queue following paragraphs without waiting for the first DOM repaint.
++        // The first paragraph remains unpaired. Admission only needs the previous
++        // paragraph's slot, never its text. References have a separate gate.
++        const previous = owner?.previousElementSibling;
++        const follower = page.lead || (settings.desktop && page.mode === 'bilingual' &&
++          owner?.matches('main > article > p') && previous?.matches('p') &&
++          page.blocks.has(previous) && (direction === 'en-zh' || direction === 'ja-zh'));
++        const excerpt = follower && page.run === run && location.href === page.route && page.blocks.size >= 8 &&
+           heading && settings.desktop && !settings.glossary.length && parts.length === 1 &&
+           T.articleHeading(owner, page.blocks, direction) === heading ? heading : '';
+         return request(part, direction, priority, local, glossary, preview ? value => {
+           if (generation === epoch && extensionOn) onPreview(value);
+         } : undefined, prose,
+-          !priority && owner?.matches('p') && page.lead && page.run === run && page.blocks.size >= 8 && (part.length >= 60 || (excerpt && direction === 'ja-zh' && part.length >= 24)) &&
++          !priority && follower && page.run === run && location.href === page.route && page.blocks.size >= 8 &&
++          ((owner?.matches('p') && (part.length >= 60 || (direction === 'ja-zh' && !glossary.length && part.length >= 24))) ||
++           (settings.desktop && direction === 'ja-zh' && !settings.glossary.length && !glossary.length &&
++            part.length >= 10 && part.length <= 56 && owner?.matches('main > article > h1') && !owner.querySelector('a,button,input,textarea'))) &&
+           !owner.closest('[role="log"],[role="feed"],[aria-live],[contenteditable],aside,nav,footer,blockquote,[class*="chat" i],[class*="comment" i],[itemprop="comment"]') ? run : undefined, excerpt);
+       }, priority, owner, part.length)))
+         .then(results => results.join(/-(?:zh|ja)$/u.test(direction) ? '' : ' ').trim());
+@@ -619,6 +629,22 @@
+     page.mutations.observe(document.body, {childList: true, characterData: true, subtree: true});
+     addEventListener('scroll', onPageScroll, {capture: true, passive: true});
+     scanPage();
++    // Avoid waiting for IntersectionObserver's initial frame for the
++    // first visible plain paragraph. The observer still owns all other
++    // nodes and reuses translateBlock's pending and completion guards.
++    if (settings.desktop && page.mode === 'bilingual' && extensionOn && document.visibilityState === 'visible') {
++      for (const [el, entry] of page.blocks) {
++        if (!entry.initial || !el.isConnected || !el.matches('p') || readingRank(el) !== 0) continue;
++        if (el.closest('aside,nav,footer,form,blockquote,[role],[hidden],[inert],[aria-live],[aria-hidden="true"],[contenteditable]') ||
++            !el.checkVisibility?.({opacityProperty:true,visibilityProperty:true})) break;
++        const area = el.getBoundingClientRect();
++        const x = (Math.max(0,area.left) + Math.min(innerWidth,area.right))/2;
++        const y = (Math.max(0,area.top) + Math.min(innerHeight,area.bottom))/2;
++        if (area.width && area.height && x >= 0 && x < innerWidth && y >= 0 && y < innerHeight &&
++            el.contains(document.elementFromPoint(x,y))) void translateBlock(el);
++        break;
++      }
++    }
+   }
+   function readingRank(element) {
+     if (!element?.isConnected) return Infinity;
+--- a/extension/reader/text-tools.js
++++ b/extension/reader/text-tools.js
+@@ -162,7 +162,28 @@
+     if (text?.nodeType !== 3 || [...prev.childNodes].slice(1).some(n => n.nodeType !== 1 || !n.matches('span.vlr-tr[data-vlr]'))) return '';
+     const original = blocks.get(prev).source;
+     if (original !== text.nodeValue.trim() || directionFor(original,'zh',prev.lang || document.documentElement.lang) !== direction) return '';
+-    return previousExcerpt(original,direction);
++    // Use one short, visible, plain-text editorial heading only if the
++    // entire validated preceding excerpt still fits. Never truncate it.
++    const reference = previousExcerpt(original, direction);
++    if (!reference || direction !== 'en-zh' || reference.length > 100) return reference;
++    const h = owner.parentElement?.firstElementChild;
++    if (!h?.matches('main > article > h1') || !blocks.has(h) || !h.isConnected ||
++        h.closest('[hidden],[inert],[aria-hidden="true"],.notranslate,[translate="no"],[aria-live],[contenteditable],[role]') ||
++        !h.checkVisibility?.({opacityProperty:true,visibilityProperty:true}) ||
++        h.firstChild?.nodeType !== 3 || [...h.childNodes].slice(1).some(n => n.nodeType !== 1 || !n.matches('span.vlr-tr[data-vlr]'))) return reference;
++    const rect = h.getBoundingClientRect();
++    const style = getComputedStyle(h);
++    if (!rect.width || !rect.height || rect.left < 0 || rect.right > innerWidth || rect.top < 0 || rect.bottom > innerHeight ||
++        style.clipPath !== 'none' || style.webkitLineClamp !== 'none' || parseFloat(style.fontSize) < 8 ||
++        h.scrollWidth > h.clientWidth + 1 || h.scrollHeight > h.clientHeight + 1 ||
++        !h.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2))) return reference;
++    const topic = h.firstChild.nodeValue.trim();
++    if (!/^[A-Z][A-Za-z '’–—-]{8,52}$/u.test(topic) ||
++        /\b(?:password|passcode|token|sign in|private|medical|account|address|invoice|patient|payment|balance|receipt|secret|personal|profile)\b/iu.test(topic) ||
++        /\b(?:[A-Z][a-z]+ ){1,2}[A-Z][a-z]+\b/u.test(topic) ||
++        (blocks.get(h)?.source && blocks.get(h).source !== topic)) return reference;
++    const combined = topic + '. ' + reference;
++    return combined.length <= 112 ? combined : reference;
+   }
+ 
+   function readerParts(source, limit = 230) {
+--- a/desktop-app/src/main/extension-companion.ts
++++ b/desktop-app/src/main/extension-companion.ts
+@@ -518,7 +518,7 @@
+           !ctx.pipeline?.running && !performanceState().speculativeTranslationPaused && !requestTerms.length &&
+           store.get('translationEngine') === 'offline-plamo3' && typeof m.pageRun === 'string' &&
+           /^[0-9a-f-]{32,36}:[0-9]{1,12}$/i.test(m.pageRun) && to === 'zh' && (from === 'ja' || from === 'en') &&
+-          typeof m.text === 'string' && m.text.length >= (excerpt && from === 'ja' ? 24 : 60) && m.text.length <= 420 ? JSON.stringify([m.pageRun, direction, m.quality, m.writingStyle]) : undefined
++          typeof m.text === 'string' && m.text.length >= (from === 'ja' ? 10 : 60) && m.text.length <= 420 ? JSON.stringify([m.pageRun, direction, m.quality, m.writingStyle]) : undefined
+         const pageHeading = webGroup ? excerpt : undefined
+         if (webGroup) key = JSON.stringify([webGroup, pageHeading, key])
+         if (!webGroup && (audioPriority || interactive || m.op === 'translate')) pages.stop()
+--- a/desktop-app/src/main/slm-worker.ts
++++ b/desktop-app/src/main/slm-worker.ts
+@@ -180,6 +180,9 @@
+       if (direct) {
+         standardOptions = { modelPath, kvCacheQuant }
+         if (direct instanceof PageMetal) direct.onTiming = line => log.info('Model phase native-timing', line)
++        if (direct instanceof PageMetal && process.env.VOCALUME_CAPTION_TIMING === '1') {
++          log.info('Model phase page-cache', process.env.VL_STUDY_WEB_KV === 'f16' ? 'f16' : 'q8')
++        }
+         await direct.exchange(buildPlamo3Parts('こんばんは。', 'ja', 'ko'), 64)
+         log.info('Model loaded (backend=metal, decoder=direct, PLaMo 3)' + (direct instanceof PageMetal ? ' paired-capable' : ''))
+         stage('ready')
+--- a/desktop-app/src/main/page-metal.ts
++++ b/desktop-app/src/main/page-metal.ts
+@@ -51,7 +51,9 @@
+     const bin = join(root, 'bridge-scripts/bin/plamo-page')
+     const lib = join(root, 'app.asar.unpacked/node_modules/@node-llama-cpp/mac-arm64-metal/bins/mac-arm64-metal')
+     if (!existsSync(model) || !existsSync(bin) || !existsSync(join(lib, 'libllama.metal.v0.9.0.dylib'))) return null
+-    const decoder = new PageMetal(spawn(bin, [model, lib, 'q8']))
++    // Research App only. Leave the default and the desktop preference unchanged.
++    const kv = process.env.VL_STUDY_WEB_KV === 'f16' ? 'f16' : 'q8'
++    const decoder = new PageMetal(spawn(bin, [model, lib, kv]))
+     try { await decoder.exchange(null); return decoder }
+     catch { await decoder.close(); return null }
+   }

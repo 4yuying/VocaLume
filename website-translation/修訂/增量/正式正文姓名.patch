@@ -1,0 +1,67 @@
+diff --git a/extension/reader-background.mjs b/extension/reader-background.mjs
+--- a/extension/reader-background.mjs
++++ b/extension/reader-background.mjs
+@@ -6,7 +6,7 @@
+ import {creatorNames} from './streamer-vocabulary.mjs';
+ 
+ // The default guard restores spelling and honorifics everywhere. Only a
+-// Chinese article with an explicit professional introduction gets a local
++// Chinese article with an explicit role or biographical detail gets a local
+ // presentation change. Never modify model input, shared cache or site text.
+ export function editorialName(text, direction, prose, glossary) {
+   const unchanged = value => value;
+@@ -15,11 +15,18 @@
+   const {entries} = protectNames(text);
+   if (entries.length !== 1) return unchanged;
+   const {start, end, source} = entries[0];
+-  if (!/^[\p{Script=Han}]{2,4}さん$/u.test(source) ||
+-      !/(?:記者|教授|研究員|研究者|講師|館長|校長|弁護士|医師|監督|代表取締役|部長|委員長|主催者|担当者)の$/u.test(text.slice(0,start)) ||
+-      !/^(?:は|が|に|を|と|の)/u.test(text.slice(end))) return unchanged;
++  if (!/^\p{Script=Han}{2,4}さん$/u.test(source)) return unchanged;
++  const before = text.slice(0,start), after = text.slice(end);
++  // Also recognize a role given after the name or a formal biographical
++  // apposition. A particle, a Han string or a polite tone alone is not evidence.
++  const role = /(?:記者|教授|研究員|研究者|講師|館長|校長|弁護士|医師|監督|代表取締役|部長|委員長|主催者|担当者)$/u;
++  const note = /^（([^（）\n]{1,20})）(?:は|が|に|を|と|の)/u.exec(after);
++  const introduced = before.endsWith('の') && role.test(before.slice(0,-1)) && /^(?:は|が|に|を|と|の)/u.test(after);
++  const profile = note && (role.test(note[1]) || /^[1-9１-９][0-9０-９]歳$/u.test(note[1]));
++  const elected = /^(?:は|が)(?:新たに)?(?:議長|校長|理事長|委員長|代表取締役|会長|市長|知事)に(?:就任|選出|任命)/u.test(after);
++  if (!introduced && !profile && !elected) return unchanged;
+   const name = source.slice(0,-2);
+-  if (creatorNames.includes(name) || /(?:員|者|長|屋|士|師|官|生|社|店|様|君|様方|家族|同僚|友達|仲間|旦那|子供|奥様|近所|親戚|兄弟|姉妹|息子|娘|助手|代理|知人|友人|後任|上司|部下)$/u.test(name)) return unchanged;
++  if (creatorNames.includes(name) || /(?:員|者|長|屋|士|師|官|生|社|店|様|君|様方|子供|家|職人|大工|役人|名人|商人|住民|住人|常連|新人|夫婦|家族|同僚|友達|仲間|旦那|奥様|近所|親戚|兄弟|姉妹|息子|娘|助手|代理|知人|友人|後任|上司|部下)$/u.test(name)) return unchanged;
+   return value => {
+     const pos = value.indexOf(source);
+     if (pos < 0 || pos !== value.lastIndexOf(source)) return value;
+diff --git a/extension/tests/editorial-name.test.mjs b/extension/tests/editorial-name.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/extension/tests/editorial-name.test.mjs
+@@ -0,0 +1,27 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import {editorialName} from '../reader-background.mjs';
++
++test('formal biographies and appointments can show the original Han name without assigning gender',()=>{
++ for(const [src,zh,value] of [
++  ['安西さん（大学教授）は調査結果を公表した。','安西さん（大學教授）公布了調查結果。','安西（大學教授）公布了調查結果。'],
++  ['大河内さん（４３歳）が首席で合格した。','大河内さん 以第一名通過。','大河内以第一名通過。'],
++  ['高瀬さんが議長に選出された。','高瀬さん 當選議長。','高瀬當選議長。'],
++  ['黒川さんは新たに理事長に就任した。','黑川さん上任了。','黑川さん上任了。']
++ ]) {
++  assert.equal(editorialName(src,'ja-zh',true,[])(zh),value);
++  for(const args of [['ja-en',true,[]],['ja-zh',false,[]],['ja-zh',true,[{source:src,target:zh}]]])
++   assert.equal(editorialName(src,...args)(zh),zh);
++ }
++});
++test('preserve roles, ordinary words, creator contexts, ambiguous names and repetition',()=>{
++ for(const src of [
++  '村野さんが訪問しました。','工藤さん（市民）が帰りました。','古川さん（ニックネーム）は元気です。',
++  '八百屋さん（４２歳）は移転した。','店員さんが議長に選出された。','職人さん（３５歳）は出展した。',
++  '農家さん（５２歳）は出荷した。','大工さんが市長に就任した。','皆さんが集まった。','ご近所さんが来た。',
++  '藤沢さんが議長に選出されたゲームです。','動画で西川さん（講師）は笑った。','千葉さん（弁護士）は配信中だ。',
++  '小松さんが市長に就任し、林田さんが辞めた。','平野さんが委員長に就任したと投稿した。'
++ ])assert.equal(editorialName(src,'ja-zh',true,[])(src),src);
++ for(const s of ['人人都會慢慢學。','線上上課。','黑田さん的話。','鈴原さん和鈴原さん。'])
++  assert.equal(editorialName('鈴原さんが会長に就任した。','ja-zh',true,[])(s),s);
++});

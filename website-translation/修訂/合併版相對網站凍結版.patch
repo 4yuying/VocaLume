@@ -1,0 +1,1101 @@
+diff --git a/extension/caption-window.css b/extension/caption-window.css
+--- a/extension/caption-window.css
++++ b/extension/caption-window.css
+@@ -6,7 +6,7 @@
+ .jtl-caption-window .jtl-pair{flex:none}
+ .jtl-caption-window .jtl-pair+.jtl-pair{margin-top:.675em}
+ .jtl-caption-window .jtl-spoken,.jtl-caption-window .jtl-chinese{display:block!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere;font-size:inherit!important;font-weight:500!important;line-height:inherit!important;margin:0!important;max-height:none!important;color:var(--jtl-ja,#fff)!important;-webkit-text-stroke:0 transparent!important;text-shadow:none!important;filter:none!important}
+-.jtl-caption-window.jtl-has-outline .jtl-spoken,.jtl-caption-window.jtl-has-outline .jtl-chinese{-webkit-text-stroke:var(--jtl-stroke,.4px) var(--jtl-outline-color,#000)!important;text-shadow:calc(-1 * var(--jtl-outline,1px)) calc(-1 * var(--jtl-outline,1px)) 1px var(--jtl-outline-color,#000),var(--jtl-outline,1px) calc(-1 * var(--jtl-outline,1px)) 1px var(--jtl-outline-color,#000),calc(-1 * var(--jtl-outline,1px)) var(--jtl-outline,1px) 1px var(--jtl-outline-color,#000),var(--jtl-outline,1px) var(--jtl-outline,1px) 1px var(--jtl-outline-color,#000)!important}
++.jtl-caption-window.jtl-has-outline .jtl-spoken,.jtl-caption-window.jtl-has-outline .jtl-chinese{paint-order:stroke fill!important;-webkit-text-stroke:var(--jtl-stroke,.4px) var(--jtl-outline-color,#000)!important;text-shadow:calc(-1 * var(--jtl-outline,1px)) calc(-1 * var(--jtl-outline,1px)) 1px var(--jtl-outline-color,#000),var(--jtl-outline,1px) calc(-1 * var(--jtl-outline,1px)) 1px var(--jtl-outline-color,#000),calc(-1 * var(--jtl-outline,1px)) var(--jtl-outline,1px) 1px var(--jtl-outline-color,#000),var(--jtl-outline,1px) var(--jtl-outline,1px) 1px var(--jtl-outline-color,#000)!important}
+ .jtl-caption-window .jtl-chinese{color:var(--jtl-zh,#fff)!important}
+ .jtl-caption-window .jtl-caption-status{display:block!important;font-size:.7em!important;line-height:1.4!important;font-weight:400!important;color:var(--jtl-zh,#fff)!important;white-space:normal!important;overflow-wrap:anywhere;-webkit-text-stroke:0 transparent!important;text-shadow:none!important;filter:none!important;background:transparent!important}
+ .jtl-resize{position:absolute;z-index:2}.jtl-n,.jtl-s{height:10px;left:8px;right:8px;cursor:ns-resize}.jtl-n{top:-5px}.jtl-s{bottom:-5px}.jtl-e,.jtl-w{width:10px;top:8px;bottom:8px;cursor:ew-resize}.jtl-e{right:-5px}.jtl-w{left:-5px}.jtl-ne,.jtl-nw,.jtl-se,.jtl-sw{width:16px;height:16px}.jtl-ne{right:-5px;top:-5px;cursor:nesw-resize}.jtl-nw{left:-5px;top:-5px;cursor:nwse-resize}.jtl-se{right:-5px;bottom:-5px;cursor:nwse-resize}.jtl-sw{left:-5px;bottom:-5px;cursor:nesw-resize}
+diff --git a/extension/caption-window.js b/extension/caption-window.js
+--- a/extension/caption-window.js
++++ b/extension/caption-window.js
+@@ -13,7 +13,7 @@
+    root.addEventListener('pointerdown',e=>this.begin(e));
+    root.addEventListener('click',e=>e.stopPropagation());
+    root.addEventListener('dblclick',e=>e.stopPropagation());
+-   chrome.storage.local.get(['subtitleSettings','captionStyleV34',key]).then(s=>{if(this.disposed)return;let prefs=s.subtitleSettings||{};if(!s.captionStyleV34){prefs={...prefs,fontSize:22,japaneseColor:'#ffffff',chineseColor:'#ffffff',outlineWidth:1,backgroundColor:'#000000',backgroundOpacity:60};chrome.storage.local.set({subtitleSettings:prefs,captionStyleV34:true});}this.apply(prefs);if(s[key])this.place(s[key]);});
++   chrome.storage.local.get(['subtitleSettings','captionStyleV34',key]).then(s=>{if(this.disposed)return;let prefs=s.subtitleSettings||{};if(!s.captionStyleV34){prefs={fontSize:22,japaneseColor:'#ffffff',chineseColor:'#ffffff',outlineWidth:1,backgroundColor:'#000000',backgroundOpacity:60,...prefs};chrome.storage.local.set({subtitleSettings:prefs,captionStyleV34:true});}this.apply(prefs);if(s[key])this.place(s[key]);});
+   }
+   dispose(){
+    this.disposed=true;
+diff --git a/extension/content.css b/extension/content.css
+--- a/extension/content.css
++++ b/extension/content.css
+@@ -1,18 +1,18 @@
+-.jtl-translation { color: #54d38a; font-size: 0.92em; line-height: 1.35; margin-top: 2px; white-space: pre-wrap; }
+-.jtl-title { display: block; color: #43c784; font-size: 0.68em; font-weight: 500; margin-top: 4px; }
+-.jtl-compose { border: 0; border-radius: 18px; padding: 7px 12px; margin: 6px 4px; cursor: pointer; color: #fff; background: #2c8c5b; font: inherit; }
++.jtl-translation { color: inherit; font-size: 0.92em; line-height: 1.35; margin-top: 2px; white-space: pre-wrap; }
++.jtl-title { display: block; color: inherit; font-size: 0.68em; font-weight: 500; margin-top: 4px; }
++.jtl-compose { border: 0; border-radius: 18px; padding: 7px 12px; margin: 6px 4px; cursor: pointer; color: #fff; background: #0165dd; font: inherit; }
+ .jtl-compose[disabled] { opacity: .55; cursor: wait; }
+-.jtl-status { color: #54d38a; font-size: 12px; padding: 4px; }
+-.jtl-comment-action { border: 1px solid #2c8c5b; border-radius: 14px; margin-top: 5px; padding: 3px 9px; color: #54d38a; background: transparent; cursor: pointer; font: inherit; font-size: 12px; }
++.jtl-status { color: inherit; font-size: 12px; padding: 4px; }
++.jtl-comment-action { border: 1px solid #0165dd; border-radius: 14px; margin-top: 5px; padding: 3px 9px; color: inherit; background: transparent; cursor: pointer; font: inherit; font-size: 12px; }
+ .jtl-comment-action:disabled { opacity: .65; cursor: wait; }
+ #jtl-subtitles {display:none;}
+ #jtl-subtitles.jtl-visible{display:block;}
+ #movie_player.jtl-native-active .ytp-caption-window-container { opacity: 0; }
+ 
+ .jtl-composer-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+-.jtl-compose-draft:not([hidden]) { box-sizing: border-box; flex-basis: 100%; min-height: 64px; padding: 8px; border: 1px solid #438668; border-radius: 8px; background: #13281f; color: #d8f6e5; font: inherit; }
++.jtl-compose-draft:not([hidden]) { box-sizing: border-box; flex-basis: 100%; min-height: 64px; padding: 8px; border: 1px solid #686868; border-radius: 8px; background: #222; color: #e2e2e2; font: inherit; }
+ 
+-.jtl-compose, .jtl-comment-action { background: #fff; color: #111; border: 1px solid #d4d4d4; border-radius: 12px; padding: 3px 8px; margin: 3px 4px; font: 600 12px/1.4 -apple-system, sans-serif; }
++.jtl-compose, .jtl-comment-action { background: #242424; color: #e2e2e2; border: 1px solid #686868; border-radius: 5px; padding: 3px 8px; margin: 3px 4px; font: 600 12px/1.4 -apple-system, sans-serif; }
+ 
+ :is(.jtl-translation, .jtl-title) .jtl-retry {
+   appearance: none !important;
+@@ -23,17 +23,17 @@
+   min-height: 30px !important;
+   margin: 4px 0 4px 8px !important;
+   padding: 4px 11px !important;
+-  border: 1px solid #438668 !important;
+-  border-radius: 999px !important;
+-  background: #173e2e !important;
+-  color: #c8f6dd !important;
++  border: 1px solid #686868 !important;
++  border-radius: 5px !important;
++  background: #242424 !important;
++  color: #e2e2e2 !important;
+   font: 600 12px/1.4 -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif !important;
+   white-space: nowrap !important;
+   vertical-align: middle !important;
+   cursor: pointer !important;
+ }
+ :is(.jtl-translation, .jtl-title) .jtl-retry::before { content: "↻"; font-size: 19px; line-height: 1; }
+-:is(.jtl-translation, .jtl-title) .jtl-retry:hover:not(:disabled) { background: #265e43 !important; border-color: #76ca9e !important; }
+-:is(.jtl-translation, .jtl-title) .jtl-retry:active:not(:disabled) { background: #102b20 !important; }
+-:is(.jtl-translation, .jtl-title) .jtl-retry:focus-visible { outline: 2px solid #91e8bb !important; outline-offset: 3px !important; }
++:is(.jtl-translation, .jtl-title) .jtl-retry:hover:not(:disabled) { background: #414141 !important; border-color: #8fb4ea !important; }
++:is(.jtl-translation, .jtl-title) .jtl-retry:active:not(:disabled) { background: #1c1c1c !important; }
++:is(.jtl-translation, .jtl-title) .jtl-retry:focus-visible { outline: 2px solid #8fb4ea !important; outline-offset: 3px !important; }
+ :is(.jtl-translation, .jtl-title) .jtl-retry:disabled { opacity: .55 !important; cursor: wait !important; }
+diff --git a/extension/popup-locale.mjs b/extension/popup-locale.mjs
+--- a/extension/popup-locale.mjs
++++ b/extension/popup-locale.mjs
+@@ -7,7 +7,7 @@
+   let preference = 'auto';
+   let region;
+   const texts = new WeakMap(), attributes = new WeakMap();
+-  const excluded = node => node.parentElement?.closest('script,style,textarea,#uiLanguage option[lang]');
++  const excluded = node => node.parentElement?.closest('script,style,textarea,#uiLanguage option[lang],#readerTools [data-vlr-key],#translationLabel,#translationState,#translationNote');
+   function locale() {
+     const detected = uiLanguagePreference(region?.locale);
+     return preference === 'auto' && detected !== 'auto'
+@@ -38,7 +38,10 @@
+       const match = source.match(/^(提示|尚未完成|語言尚未儲存|無法讀取設定，請重新開啟)：(.+)$/s);
+       return match ? translateUiText(match[1] + '：{0}', language, [translate(match[2])]) : translate(source);
+     };
+-    document.documentElement.lang = language;
++    if (document.documentElement.lang !== language) {
++      document.documentElement.lang = language;
++      document.dispatchEvent?.(new Event('vocalume-popup-language'));
++    }
+     selector.value = preference;
+     const website = document.querySelector('#officialWebsite');
+     if (website) website.href = localizedWebsiteUrl(preference === 'auto' ? 'auto' : language);
+@@ -63,7 +66,7 @@
+     for (const element of document.querySelectorAll('[aria-label],[title],[placeholder]')) {
+       const records = attributes.get(element) || {};
+       for (const name of ['aria-label', 'title', 'placeholder']) {
+-        if (!element.hasAttribute(name)) continue;
++        if (!element.hasAttribute(name) || (name === 'placeholder' && element.hasAttribute('data-vlr-placeholder'))) continue;
+         const value = updateValue(element.getAttribute(name), records[name], translate);
+         records[name] = value;
+         if (element.getAttribute(name) !== value.last) element.setAttribute(name, value.last);
+diff --git a/extension/popup.css b/extension/popup.css
+--- a/extension/popup.css
++++ b/extension/popup.css
+@@ -1,12 +1,15 @@
+ :root {
+   color-scheme: dark;
+-  --ink: #101827;
+-  --surface: #1b283b;
+-  --line: #35475f;
+-  --text: #f1f5fc;
+-  --muted: #bac7d9;
+-  --mint: #8ce4d4;
+-  --blue: #83b9ff;
++  --ink: #1c1c1c;
++  --field: #222;
++  --action: #0165dd;
++  --button: #242424;
++  --surface: #2d2d2d;
++  --line: #505050;
++  --text: #e2e2e2;
++  --muted: #bcbcbc;
++  --mint: #98c5ff;
++  --blue: #8fb4ea;
+   font: 13px/1.5 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
+   color: var(--text);
+   background: var(--ink);
+@@ -20,20 +23,20 @@
+ .app-header, .task-tabs, footer { flex-shrink: 0; }
+ .app-header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 15px 18px 13px; }
+ .app-header img { flex-shrink: 0; }
+-h1 { margin: 0; font: 750 21px/1.15 ui-rounded, "SF Pro Rounded", -apple-system, sans-serif; letter-spacing: -.65px; }
++h1 { margin: 0; font: 650 21px/1.15 -apple-system, system-ui, sans-serif; letter-spacing: -.65px; }
+ .version { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+ .task-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; margin: 0 14px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+ button, input, select { font: inherit; }
+-button { min-height: 38px; padding: 9px 12px; border: 1px solid transparent; border-radius: 9px; cursor: pointer; font-weight: 600; color: var(--text); background: var(--surface); }
++button { min-height: 38px; padding: 9px 12px; border: 1px solid transparent; border-radius: 5px; cursor: pointer; font-weight: 600; color: var(--text); background: var(--surface); }
+ .task-tabs button { padding: 8px 5px; background: transparent; color: var(--text); overflow-wrap: break-word; }
+-.task-tabs button[aria-selected="true"] { background: var(--mint); color: var(--ink); box-shadow: 0 1px 4px #0003; }
++.task-tabs button[aria-selected="true"] { background: #414141; color: #fff; box-shadow: 0 1px 4px #0003; }
+ .task-tabs button:hover:not([aria-selected="true"]) { background: var(--ink); color: var(--text); }
+ .workspace { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding: 18px; }
+ fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+ .task-panel:focus-visible { outline-offset: 3px; }
+ .panel-heading { margin: 0 0 14px; }
+ h2 { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 650; letter-spacing: -.2px; }
+-.text-controls { margin-bottom: 16px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
++.text-controls { margin-bottom: 16px; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+ .master-switch { padding: 12px; background: var(--surface); }
+ .switch { display: flex; align-items: center; justify-content: space-between; gap: 10px; position: relative; cursor: pointer; color: var(--text); }
+ .switch strong { font-weight: 600; font-size: 13px; }
+@@ -44,8 +47,8 @@
+ .master-switch input { right: 12px; }
+ .switch-track { width: 36px; height: 22px; border-radius: 12px; background: var(--line); flex-shrink: 0; padding: 3px; transition: background .12s; }
+ .switch-track::after { content: ""; display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--text); transition: transform .12s; }
+-.switch input:checked + .switch-track { background: var(--mint); }
+-.switch input:checked + .switch-track::after { background: var(--ink); transform: translateX(14px); }
++.switch input:checked + .switch-track { background: var(--action); }
++.switch input:checked + .switch-track::after { background: #fff; transform: translateX(14px); }
+ .switch input:focus-visible + .switch-track { outline: 2px solid var(--blue); outline-offset: 4px; }
+ .site-access { border-top: 1px solid var(--line); padding: 9px 12px; }
+ .site-status { margin: 0; overflow-wrap: break-word; }
+@@ -54,10 +57,10 @@
+ label { display: block; min-width: 0; color: var(--text); }
+ .task-panel > label + label { margin-top: 12px; }
+ select[aria-invalid="true"] { border-color: #ffabb9; }
+-select, input[type=password], input[type=text], input[type=url] { display: block; width: 100%; min-height: 40px; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--surface); color: var(--text); margin-top: 6px; }
++select, input[type=password], input[type=text], input[type=url] { display: block; width: 100%; min-height: 40px; border: 1px solid var(--line); border-radius: 5px; padding: 8px; background: var(--field); color: var(--text); margin-top: 6px; }
+ select, select option { font-size: 14px; }
+-.language-pair label:first-child select { border-color: #83b9ff70; background: #83b9ff12; }
+-.language-pair label:last-child select { border-color: #8ce4d470; background: #8ce4d412; }
++.language-pair label:first-child select { border-color: var(--line); background: var(--field); }
++.language-pair label:last-child select { border-color: var(--line); background: var(--field); }
+ .swap { width: 30px; padding: 0; font-size: 22px; font-weight: 400; color: var(--muted); background: transparent; min-height: 40px; }
+ .text-button { background: transparent; color: var(--mint); font-size: 12px; padding: 9px 0; text-align: left; }
+ .text-button:hover { text-decoration: underline; text-underline-offset: 3px; }
+@@ -73,8 +76,8 @@
+ #status { margin: 0; font-size: 12px; overflow-wrap: break-word; }
+ .actions { display: flex; gap: 8px; }
+ .actions button { flex: 1 1 0; min-width: 0; overflow-wrap: break-word; }
+-.primary { color: var(--ink); background: var(--mint); min-height: 44px; }
+-.primary:hover:not(:disabled) { background: #b1f0e5; }
++.primary { color: white; background: var(--action); min-height: 44px; }
++.primary:hover:not(:disabled) { background: #125fc4; }
+ .stop { background: #ffabb91a; border-color: #ffabb970; color: #ffbac6; }
+ .secondary { background: var(--surface); border-color: var(--line); font-size: 12px; }
+ .secondary:hover:not(:disabled) { border-color: var(--blue); }
+@@ -85,12 +88,12 @@
+ details > label { margin-top: 12px; }
+ 
+ #appearance { margin-top: 0; }
+-#captionPreviewStage { position: relative; min-height: 150px; margin: 10px 0 16px; background: var(--surface); border-radius: 10px; }
+-#captionPreview { position: absolute; inset-inline: 8px; padding: 8px 9px; border-radius: 10px; text-align: center; overflow-wrap: break-word; line-height: 1.55; }
+-#captionPreview span { display: block; }
++#captionPreviewStage { position: relative; min-height: 150px; margin: 10px 0 16px; background: var(--surface); border-radius: 5px; }
++#captionPreview { position: absolute; inset-inline: 8px; padding: 8px 9px; border-radius: 5px; text-align: center; overflow-wrap: break-word; line-height: 1.55; }
++#captionPreview span { display: block; paint-order: stroke fill; }
+ .color-row, .outline-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+ input[type=color] { display: block; width: 100%; height: 34px; padding: 3px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); margin-top: 6px; cursor: pointer; }
+-input[type=range] { width: 100%; margin: 10px 0 3px; accent-color: var(--mint); cursor: pointer; }
++input[type=range] { width: 100%; margin: 10px 0 3px; accent-color: var(--action); cursor: pointer; }
+ output { float: right; color: var(--text); font-variant-numeric: tabular-nums; }
+ .outline-switch { margin-top: 16px; }
+ pre { white-space: pre-wrap; overflow-wrap: break-word; font: 12px/1.65 ui-monospace, monospace; }
+@@ -122,7 +125,7 @@
+ .interface-language { display: grid; gap: 3px; font-size: 12px; }
+ .interface-language select { width: auto; max-width: 156px; min-height: 32px; padding: 4px 8px; margin: 0; }
+ 
+-#youtubeGlossaryTerms { display: block; width: 100%; resize: vertical; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--ink); color: var(--text); font: inherit; }
++#youtubeGlossaryTerms { display: block; width: 100%; resize: vertical; border: 1px solid var(--line); border-radius: 5px; padding: 8px; background: var(--ink); color: var(--text); font: inherit; }
+ 
+ /* Compact frame: Windows display scaling and short popups leave little height, and the
+    header, tabs, start button and footer must not crowd out the settings between them. */
+@@ -173,23 +176,23 @@
+ .reader-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0 10px; }
+ .reader-actions button { min-height: 34px; padding: 5px 4px; font-size: 12px; line-height: 1.25; text-wrap: balance; background: var(--surface); border-color: var(--line); }
+ #readerTools > .switch, #panel-text > .switch { padding: 7px 0; margin: 0; }
+-#readerTools > .switch + .switch { border-top: 1px solid #35475f80; }
++#readerTools > .switch + .switch { border-top: 1px solid #50505099; }
+ .platforms, .direction { font-size: 11.5px; }
+ .swap { display: grid; place-items: center; }
+ #readerTools .reader-actions { grid-template-columns: repeat(3, auto); }
+-#readerTools .reader-actions button { white-space: nowrap; padding-inline: 8px; }
++#readerTools .reader-actions button { white-space: normal; padding-inline: 8px; }
+ #readerTools .reader-actions { display: flex; flex-wrap: wrap; }
+ #readerTools .reader-actions button { flex: 1 1 auto; }
+ 
+ /* Master on/off switch */
+ .power-switch { position: relative; display: inline-flex; cursor: pointer; }
+ .power-switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+-.power-switch span { width: 40px; height: 22px; border-radius: 999px; background: #4b5563; transition: background .15s; position: relative; }
++.power-switch span { width: 40px; height: 22px; border-radius: 999px; background: #666; transition: background .15s; position: relative; }
+ .power-switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+-.power-switch input:checked + span { background: #3b82f6; }
++.power-switch input:checked + span { background: var(--action); }
+ .power-switch input:checked + span::after { transform: translateX(18px); }
+-.power-switch input:focus-visible + span { outline: 2px solid #93c5fd; outline-offset: 2px; }
+-.power-off-note { margin: 0 18px 10px; padding: 8px 10px; border-radius: 8px; background: rgba(107,114,128,.18); font-size: 12px; }
++.power-switch input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
++.power-off-note { margin: 0 18px 10px; padding: 8px 10px; border-radius: 5px; background: rgba(107,114,128,.18); font-size: 12px; }
+ body.vocalume-off .task-tabs, body.vocalume-off section[role="tabpanel"] { opacity: .45; pointer-events: none; }
+ 
+ .translation-power { flex: none; margin: 0 15px 10px; border-top: 1px solid var(--line); }
+@@ -198,3 +201,89 @@
+ #translationNote { margin: 0 4px 5px; font-size: 12px; color: var(--muted); }
+ .translation-paused #translationState { color: var(--muted); }
+ .translation-paused :is(#readerPage,#readerManga,#readerPdf,#retryRecording,#testTranslation) { opacity: .55; }
++
++/* Desktop toolbars and the extension use the same neutral surfaces. */
++.app-header, footer, .speech-dock { background: var(--surface); }
++.app-header { grid-template-columns: auto minmax(0,1fr) auto auto; }
++.app-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; }
++.app-header .interface-language select { max-width: 158px; }
++.translation-power { margin: 0; background: var(--surface); padding-inline: 12px; border-color: var(--ink); }
++.translation-power .switch { min-height: 34px; }
++.task-tabs { margin: 0; border-radius: 0; border-width: 1px 0; padding: 5px 8px; border-color: #151515; }
++.task-tabs button { min-width: 0; overflow-wrap: normal; word-break: normal; font-size: 13px; }
++.task-tabs button:hover:not([aria-selected=true]), .reader-actions button:hover:enabled { background: #383838; }
++.switch-track { background: #666; }
++.switch-track::after { background: #fff; }
++.workspace { scrollbar-color: #686868 transparent; }
++#captionPreviewStage { background: repeating-conic-gradient(#272727 0 25%, #303030 0 50%) 50% / 20px 20px; }
++#readerTools .reader-actions button { background: var(--button); }
++#readerTools .reader-actions button:first-child { background: var(--action); color: white; border-color: var(--action); }
++input[type=range] { appearance: none; height: 18px; background: transparent; }
++input[type=range]::-webkit-slider-runnable-track { height: 2px; background: #777; }
++input[type=range]::-webkit-slider-thumb { appearance: none; width: 15px; height: 15px; margin-top: -6.5px; background: var(--surface); border-radius: 50%; border: 1.5px solid #bcbcbc; }
++input[type=range]::-moz-range-track { height: 2px; background: #777; }
++input[type=range]::-moz-range-thumb { width: 13px; height: 13px; background: var(--surface); border-radius: 50%; border: 1.5px solid #bcbcbc; }
++@media (max-width: 380px) {
++  .app-header { grid-template-columns: auto minmax(0,1fr) auto; }
++  .app-header .interface-language { grid-column: 1 / -1; }
++  .app-header .interface-language select { width: 100%; max-width: 100%; }
++  .task-tabs { grid-template-columns: repeat(3,minmax(0,1fr)); }
++  .field-row, .language-pair { grid-template-columns: minmax(0,1fr); }
++  .swap { justify-self: center; transform: rotate(90deg); }
++}
++@media (max-width: 314px) {
++  .task-tabs { grid-template-columns: minmax(0,1fr); }
++  .task-tabs button { min-height: 26px; }
++  .swatch-row, .swatch-row.bg-row { grid-template-columns: minmax(0,1fr); }
++  .speech-dock { flex-wrap: wrap; }
++}
++@media (max-height: 579px) and (max-width: 380px) { main { height: 100dvh; } }
++@media (forced-colors: active) { input[type=range] { appearance: auto; } }
++
++.app-header .locale-icon { flex: none; color: var(--muted); }
++.task-tabs button, .reader-actions button, .translation-power, .switch strong { text-wrap: balance; }
++#translationState { font-weight: 500; }
++@media (max-width: 400px) {
++  .app-header { gap: 5px; padding-inline: 12px; }
++  .app-header .interface-language { justify-content: end; }
++}
++
++.app-header { grid-template-columns: auto minmax(0,1fr) auto; }
++.translation-power {
++  display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: center;
++  padding: 4px 14px; column-gap: 12px;
++}
++.translation-power .power-switch, .translation-power .switch { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0; }
++.translation-power .power-switch { justify-content: space-between; border-right: 1px solid var(--line); padding-right: 12px; }
++.master-name { font-size: 13px; line-height: 1.35; font-weight: 600; }
++#readerTools [for=readerReplace] { padding-bottom: 8px; }
++.translation-power .power-switch span { flex: none; width: 36px; pointer-events: none; }
++.translation-power .power-switch input { width: 100%; height: 100%; }
++.translation-power .power-switch input:checked + span::after { transform: translateX(14px); }
++#translationNote { grid-column: 1 / -1; margin: 1px 0 4px; }
++.paused-note { display: none; }
++.translation-paused .paused-note { display: inline-block; color: var(--muted); font-size: 12px; margin-inline-start: 4px; }
++.translation-paused :is(#textControls,#panel-text) .switch input:checked + .switch-track,
++.vocalume-off .translation-power input#translationEnabled + .switch-track { background: #626262; }
++.translation-paused :is(#textControls,#panel-text) .switch { color: var(--muted); }
++.translation-paused #readerTools .reader-actions button { background: var(--button); color: var(--muted); border-color: var(--line); opacity: 1; }
++.vocalume-off #translationState { color: var(--muted); }
++#readerTools .reader-actions { margin: 0; }
++#readerTools .reader-actions button { min-height: 38px; }
++#textControls .master-switch { padding-block: 8px; }
++#panel-text .language-pair { margin: 8px 0; }
++#panel-text .panel-heading { margin-bottom: 8px; }
++.workspace { scroll-padding-block: 12px; }
++@media (max-width: 380px) {
++  .app-header .interface-language { grid-column: auto; }
++  .translation-power { column-gap: 8px; padding-inline: 10px; }
++  .translation-power .power-switch { padding-right: 8px; }
++  .app-header .interface-language select { width: auto; }
++}
++@media (max-width: 312px) {
++  .translation-power { grid-template-columns: 1fr; }
++  .translation-power .power-switch { border: none; padding: 0; }
++}
++@media (prefers-reduced-motion: reduce) {
++  .switch-track, .switch-track::after, .power-switch span, .power-switch span::after { transition: none; }
++}
+diff --git a/extension/popup.html b/extension/popup.html
+--- a/extension/popup.html
++++ b/extension/popup.html
+@@ -12,11 +12,11 @@
+   <header class="app-header">
+     <img src="icons/icon-128.png" width="32" height="32" alt="">
+     <div class="app-title"><h1>VocaLume</h1><span id="extensionVersion" class="version"></span></div>
+-    <label class="power-switch" title="開啟或關閉 VocaLume"><input id="extensionEnabled" type="checkbox" role="switch" checked aria-label="開啟或關閉 VocaLume"><span aria-hidden="true"></span></label>
+-    <label class="interface-language" for="uiLanguage" title="介面語言"><select id="uiLanguage" aria-label="介面語言" title="自動（依 IP 地區）"><option value="auto">Automatic</option><option value="zh-TW" lang="zh-Hant">繁體中文</option><option value="zh-CN" lang="zh-Hans">简体中文</option><option value="en" lang="en">English</option><option value="ja" lang="ja">日本語</option><option value="ko" lang="ko">한국어</option></select></label>
++    <label class="interface-language" for="uiLanguage" title="介面語言"><svg class="locale-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c-5.4 4.8-5.4 14.2 0 19 5.4-4.8 5.4-14.2 0-19"/></svg><select id="uiLanguage" aria-label="介面語言"><option value="auto">Automatic</option><option value="zh-TW" lang="zh-Hant">繁體中文</option><option value="zh-CN" lang="zh-Hans">简体中文</option><option value="en" lang="en">English</option><option value="ja" lang="ja">日本語</option><option value="ko" lang="ko">한국어</option></select></label>
+   </header>
+   <p id="powerOffNote" class="power-off-note" hidden>VocaLume 已關閉。所有網站的頁面翻譯、字幕與快捷鍵都已暫停。</p>
+   <div class="translation-power">
++    <label class="power-switch" title="開啟或關閉 VocaLume"><strong class="master-name">擴充功能</strong><input id="extensionEnabled" type="checkbox" role="switch" checked aria-label="開啟或關閉 VocaLume"><span aria-hidden="true"></span></label>
+     <label class="switch" for="translationEnabled">
+       <strong id="translationLabel">翻譯</strong>
+       <span id="translationState" aria-live="polite"></span>
+@@ -35,7 +35,7 @@
+       <legend class="sr-only">翻譯設定</legend>
+       <section id="textControls" class="text-controls" aria-label="文字翻譯開關">
+         <label class="switch master-switch" for="websiteText">
+-          <span><strong>網站文字翻譯</strong></span>
++          <span><strong>網站文字翻譯</strong> <small class="paused-note">已暫停</small></span>
+           <input id="websiteText" type="checkbox" role="switch">
+           <span class="switch-track" aria-hidden="true"></span>
+         </label>
+diff --git a/extension/popup.js b/extension/popup.js
+--- a/extension/popup.js
++++ b/extension/popup.js
+@@ -253,7 +253,9 @@
+   $('#outlineWidth').disabled = !value.showOutline;
+   $('#holdSeconds').disabled = value.captionMode !== 'realtime';
+   preview.style.webkitTextStroke = outline ? `0.4px ${value.outlineColor}` : '0 transparent';
+-  preview.style.textShadow = outline ? `0 0 2px ${value.outlineColor}` : 'none';
++  const radius = Math.min(4, Math.max(0, value.outlineWidth)) + 'px';
++  preview.style.textShadow = outline ? [`-${radius} -${radius}`, `${radius} -${radius}`, `-${radius} ${radius}`, `${radius} ${radius}`]
++    .map(offset => `${offset} 1px ${value.outlineColor}`).join(', ') : 'none';
+   preview.style.opacity = value.captionOpacity / 100;
+   preview.style.bottom = value.position + '%';
+   preview.style.fontSize = Math.min(26, value.fontSize) + 'px';
+@@ -456,7 +458,8 @@
+ });
+ 
+ const translationToggle = $('#translationEnabled');
+-const tr = key => globalThis.VocaLumeReaderI18n?.t(key) || key;
++const tr = key => globalThis.VocaLumeReaderI18n?.forLocale?.(document.documentElement.lang, key)
++  || globalThis.VocaLumeReaderI18n?.t(key) || key;
+ let translationOn = true, desktopPaused = false, savingPower = false;
+ function translationPower(on) {
+   translationOn = on;
+@@ -474,6 +477,7 @@
+     else button.setAttribute('aria-disabled', 'true');
+   }
+ }
++document.addEventListener?.('vocalume-popup-language', () => translationPower(translationOn));
+ translationToggle.addEventListener('change', async () => {
+   const next = translationToggle.checked;
+   savingPower = true;
+@@ -509,7 +513,7 @@
+   applySync();
+   let subtitleSettings = saved.subtitleSettings || {};
+   if (!saved.captionStyleV34) {
+-    subtitleSettings = {...subtitleSettings, fontSize: 22, japaneseColor: '#ffffff', chineseColor: '#ffffff', outlineWidth: 1, backgroundColor: '#000000', backgroundOpacity: 60};
++    subtitleSettings = {fontSize: 22, japaneseColor: '#ffffff', chineseColor: '#ffffff', outlineWidth: 1, backgroundColor: '#000000', backgroundOpacity: 60, ...subtitleSettings};
+     await chrome.storage.local.set({subtitleSettings, captionStyleV34: true});
+   }
+   const subtitles = {...defaults, ...subtitleSettings};
+diff --git a/extension/reader/content.css b/extension/reader/content.css
+--- a/extension/reader/content.css
++++ b/extension/reader/content.css
+@@ -53,3 +53,16 @@
+   text-overflow: clip !important;
+   line-height: max(1.4em, 1lh);
+ }
++
++/* Short labels keep the original typography. An atomic inline box moves to
++   the next line when it no longer fits, including after text zoom. */
++[data-vlr-block]:not([data-vlr-wrap]) > .vlr-tr[data-vlr][data-vlr-label] {
++  display: inline-block !important;
++  vertical-align: baseline !important;
++  box-sizing: border-box !important;
++  max-inline-size: 100% !important;
++  margin: 0 !important;
++  padding-inline-start: .65em !important;
++  text-align: start !important;
++  font-size: inherit !important;
++}
+diff --git a/extension/reader/content.js b/extension/reader/content.js
+--- a/extension/reader/content.js
++++ b/extension/reader/content.js
+@@ -70,13 +70,13 @@
+     (priority ? urgent : queue).push(job);
+     pump();
+   });
+-  async function request(text, direction, priority, local, glossary, onPreview) {
++  async function request(text, direction, priority, local, glossary, onPreview, prose) {
+     if (!extensionOn) throw new Error('cancelled');
+     if (contextLost) throw new Error('reload');
+     const previewId = onPreview ? ++nextPreview : undefined;
+     if (onPreview) previews.set(previewId, onPreview);
+     try {
+-      const response = await T.requestTranslation(chrome.runtime, {text, direction, priority, local, ...(previewId && {previewId}), glossary: T.matchingTerms(text, glossary)});
++      const response = await T.requestTranslation(chrome.runtime, {text, direction, priority, local, ...(prose && {prose}), ...(previewId && {previewId}), glossary: T.matchingTerms(text, glossary)});
+       if (!response?.ok) throw new Error(response?.error || 'failed');
+       return String(response.text || '').trim();
+     } catch (error) {
+@@ -96,7 +96,11 @@
+       !owner.closest('[role="log"],[role="feed"]') ? (page.blocks.get(nearby)?.source || T.elementText(nearby)).slice(-320) : '';
+     const figure = !!owner?.closest('figure,figcaption,[role="figure"]');
+     const glossary = T.readingTerms(source, direction, context, user, figure);
+-    const key = JSON.stringify([direction, local, source, glossary]);
++    // Only editorial paragraphs qualify. Keep handles, creator and chat names intact.
++    const prose = direction === 'ja-zh' && source.includes('さん') && !user.length && !priority &&
++      !!owner?.matches('p') && !owner.closest('[role="log"],[role="feed"],[aria-live],[contenteditable],blockquote,aside,nav,footer,[class*="chat" i],[class*="comment" i],[id*="chat" i],[id*="comment" i],[itemprop="comment"]') &&
++      !/(?:^|\.)(?:youtube\.com|twitch\.tv|discord\.com|x\.com|twitter\.com|tiktok\.com|bilibili\.com)$/iu.test(host);
++    const key = JSON.stringify([direction, local, source, glossary, prose]);
+     if (!memo.has(key)) {
+       const parts = owner || priority ? T.readerParts(source, owner && /^(?:en|fr|es|it|pt|de)-/u.test(direction) ? 420 : 230) : T.splitLongText(source, 1500);
+       const task = Promise.all(parts.map((part, index) => schedule(() => {
+@@ -107,7 +111,7 @@
+         const preview = !index && onPreview && (!rect || rect.top < innerHeight && rect.bottom > 0);
+         return request(part, direction, priority, local, glossary, preview ? value => {
+           if (generation === epoch && extensionOn) onPreview(value);
+-        } : undefined);
++        } : undefined, prose);
+       }, priority, owner, part.length)))
+         .then(results => results.join(/-(?:zh|ja)$/u.test(direction) ? '' : ' ').trim());
+       task.catch(() => { if (memo.get(key) === task) memo.delete(key); });
+@@ -130,22 +134,23 @@
+       :host([data-reader-toolbar]) .pill{position:relative;inset:auto;z-index:auto;margin:8px auto;width:fit-content;max-width:calc(100% - 8px)}
+       .pill.above{bottom:auto;top:12px}
+       .pill{box-sizing:border-box;position:fixed;right:16px;bottom:16px;z-index:2147483646;display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:min(560px,calc(100vw - 32px));
+-        font:13px/1.4 system-ui,-apple-system,"Segoe UI","PingFang TC","Noto Sans TC",sans-serif;color:#0f172a;background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:6px 8px;box-shadow:0 6px 24px rgba(15,23,42,.18)}
++        font:13px/1.4 system-ui,-apple-system,"Segoe UI","PingFang TC","Noto Sans TC",sans-serif;color:#262626;background:#fff;border:1px solid #bcbcbc;border-radius:6px;padding:6px 8px;box-shadow:0 6px 24px rgba(15,23,42,.18)}
+       .pill[hidden]{display:none}
+-      .brand{font-weight:700;color:#2563eb;margin-right:2px}
++      .brand{font-weight:700;color:#0165dd;margin-right:2px}
+       .msg{padding:0 4px}
+       button,label{font:inherit;color:inherit}
+-      button{border:1px solid #cbd5e1;background:#f8fafc;border-radius:8px;padding:3px 8px;cursor:pointer}
+-      button:hover{background:#e2e8f0}
+-      button.primary{background:#2563eb;border-color:#2563eb;color:#fff}
++      button{border:1px solid #bcbcbc;background:#f7f7f7;border-radius:5px;padding:3px 8px;cursor:pointer}
++      button:hover{background:#e2e2e2}
++      button.primary{background:#0165dd;border-color:#0165dd;color:#fff}
+       label{display:flex;align-items:center;gap:4px;cursor:pointer}
+       .x{border:0;background:transparent;font-size:16px;line-height:1;padding:2px 6px}
+-      .bubble{box-sizing:border-box;overflow-wrap:anywhere;position:fixed;z-index:2147483647;max-width:min(420px,calc(100vw - 24px));max-height:50vh;overflow:auto;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:12px;
+-        box-shadow:0 10px 30px rgba(15,23,42,.22);padding:10px 12px;font:15px/1.6 system-ui,-apple-system,"PingFang TC","Noto Sans TC","Hiragino Sans",sans-serif;white-space:pre-wrap}
++      .bubble{box-sizing:border-box;overflow-wrap:anywhere;position:fixed;z-index:2147483647;max-width:min(420px,calc(100vw - 24px));max-height:50vh;overflow:auto;background:#fff;color:#262626;border:1px solid #bcbcbc;border-radius:6px;
++        box-shadow:0 10px 30px rgba(15,23,42,.22);padding:10px 12px;font:15px/1.6 system-ui,-apple-system,"PingFang TC","Noto Sans TC","Hiragino Sans",sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
+       .bubble .bar{display:flex;gap:6px;justify-content:flex-end;margin-top:8px;font-size:12px}
+-      .bubble .src{color:#64748b;font-size:12px;margin-bottom:6px;max-height:4.8em;overflow:hidden}
+-      .fab{position:fixed;z-index:2147483647;width:28px;height:28px;border-radius:50%;border:0;background:#2563eb;color:#fff;font:700 13px/28px system-ui,sans-serif;padding:0;text-align:center;box-shadow:0 3px 10px rgba(37,99,235,.4);cursor:pointer}
+-      @media (prefers-color-scheme: dark){.pill,.bubble{background:#0f172a;color:#e2e8f0;border-color:#334155}button{background:#1e293b;border-color:#334155}button:hover{background:#334155}.bubble .src{color:#94a3b8}}
++      .bubble .src{color:#595959;font-size:12px;margin-bottom:6px;max-height:6.4em;overflow:auto}
++      .fab{position:fixed;z-index:2147483647;width:28px;height:28px;border-radius:50%;border:0;background:#0165dd;color:#fff;font:700 13px/28px system-ui,sans-serif;padding:0;text-align:center;box-shadow:0 3px 10px rgba(1,101,221,.4);cursor:pointer}
++      @media (prefers-color-scheme: dark){.brand{color:#98c5ff}.pill,.bubble{background:#2d2d2d;color:#e2e2e2;border-color:#505050}button{background:#242424;border-color:#505050}button:hover{background:#505050}.bubble .src{color:#bcbcbc}}
++    button:focus-visible,input:focus-visible{outline:2px solid currentColor;outline-offset:2px}input{accent-color:#0165dd}
+     </style><div class="pill" hidden></div>`;
+     (document.body || document.documentElement).append(hostEl);
+     ui = {host: hostEl, shadow, pill: shadow.querySelector('.pill')};
+@@ -462,6 +467,11 @@
+       if (/flex/u.test(style.display) && style.flexDirection.startsWith('row')) element.setAttribute('data-vlr-wrap', '');
+       element.append(output);
+     }
++    // Only style our own translation, never wrap the original or replace a link.
++    const short = text.length <= 30 && (page.blocks.get(element)?.source.length ?? Infinity) <= 32;
++    output.toggleAttribute('data-vlr-label', short && !element.hasAttribute('data-vlr-wrap') &&
++      element.matches('header a,nav a,aside p,h1,h2,h3,th,td,[role="heading"],[role="log"] > div') &&
++      !element.querySelector('br,input,button,[contenteditable],a,[role="button"]'));
+     output.lang = settings.target === 'zh' ? 'zh-Hant' : settings.target;
+     output.textContent = text;
+   }
+diff --git a/extension/reader/messages.js b/extension/reader/messages.js
+--- a/extension/reader/messages.js
++++ b/extension/reader/messages.js
+@@ -84,7 +84,12 @@
+     return 'en';
+   }
+   function t(text, values = {}) {
+-    const index = locales.indexOf(locale());
++    return forLocale(locale(), text, values);
++  }
++  // The popup can select its next language before storage has notified the
++  // reader. Pages and the PDF viewer continue to resolve their own language.
++  function forLocale(language, text, values = {}) {
++    const index = locales.indexOf(locales.includes(language) ? language : locale());
+     const chosen = index > 0 ? messages[text]?.[index - 1] ?? text : text;
+     return chosen.replace(/\{(\w+)\}/gu, (_, name) => String(values[name] ?? ''));
+   }
+@@ -96,5 +101,5 @@
+     if (changes[key]) preference = changes[key].newValue;
+     if (changes[regionKey]) region = changes[regionKey].newValue;
+   });
+-  root.VocaLumeReaderI18n = Object.freeze({t, locale, ready, messages});
++  root.VocaLumeReaderI18n = Object.freeze({t, forLocale, locale, ready, messages});
+ })(typeof globalThis !== 'undefined' ? globalThis : window);
+diff --git a/extension/reader/pdf.css b/extension/reader/pdf.css
+--- a/extension/reader/pdf.css
++++ b/extension/reader/pdf.css
+@@ -1,22 +1,22 @@
+-:root { color-scheme: light dark; --bar: #ffffff; --ink: #0f172a; --muted: #64748b; --line: #cbd5e1; --bg: #e2e8f0; --accent: #2563eb; }
+-@media (prefers-color-scheme: dark) { :root { --bar: #0f172a; --ink: #e2e8f0; --muted: #94a3b8; --line: #334155; --bg: #1e293b; } }
++:root { color-scheme: light dark; --bar: #ffffff; --ink: #242424; --muted: #555; --line: #bbb; --bg: #e2e2e2; --accent: #0165dd; }
++@media (prefers-color-scheme: dark) { :root { --bar: #2d2d2d; --ink: #e2e2e2; --muted: #bcbcbc; --line: #505050; --bg: #1c1c1c; } }
+ * { box-sizing: border-box; }
+ body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+ .toolbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: var(--bar); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+ .brand { color: var(--accent); }
+-.name { max-width: 32vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
++.name { max-width: 32vw; overflow-wrap: anywhere; }
+ .status { color: var(--muted); font-size: 13px; }
+ .spacer { flex: 1; }
+-button, select, .open { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
++button, select, .open { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 5px; padding: 4px 10px; cursor: pointer; }
+ button:hover, .open:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+ .modes { display: inline-flex; }
+ .modes button { border-radius: 0; margin-left: -1px; }
+-.modes button:first-child { border-radius: 8px 0 0 8px; }
++.modes button:first-child { border-radius: 5px 0 0 8px; }
+ .modes button:last-child { border-radius: 0 8px 8px 0; }
+ .modes button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+ .target select { padding: 3px 6px; }
+ .pages { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 18px; }
+-.empty { max-width: 560px; margin: 12vh auto; background: var(--bar); border: 1px dashed var(--line); border-radius: 16px; padding: 28px; text-align: center; }
++.empty { max-width: 560px; margin: 12vh auto; background: var(--bar); border: 1px dashed var(--line); border-radius: 6px; padding: 28px; text-align: center; }
+ .empty.drag { border-color: var(--accent); }
+ .empty h1 { margin: 0 0 8px; font-size: 22px; }
+ .hint { color: var(--muted); font-size: 13px; }
+@@ -26,15 +26,15 @@
+ .layer { position: absolute; inset: 0; }
+ .block { position: absolute; display: flex; align-items: flex-start; overflow: hidden; color: #111; background: rgba(255, 255, 255, .97); line-height: 1.22; cursor: pointer; white-space: pre-wrap; word-break: break-word;
+   font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
+-.block.pending { background: rgba(37, 99, 235, .06); color: transparent; outline: 1px dashed rgba(37, 99, 235, .35); }
+-.block.showing-original { background: transparent; color: transparent; outline: 1px solid rgba(37, 99, 235, .5); }
++.block.pending { background: rgba(1, 101, 221, .06); color: transparent; outline: 1px dashed rgba(1, 101, 221, .35); }
++.block.showing-original { background: transparent; color: transparent; outline: 1px solid rgba(1, 101, 221, .5); }
+ .block:hover { z-index: 2; overflow: visible; }
+ .translated { display: none; }
+ body[data-mode="original"] .layer { display: none; }
+ body[data-mode="side"] .translated { display: block; }
+ body[data-mode="side"] .sheet.source .layer { display: none; }
+ .translated .block { background: transparent; }
+-.page-number { position: absolute; right: 6px; bottom: 4px; font-size: 11px; color: #94a3b8; }
++.page-number { position: absolute; right: 6px; bottom: 4px; font-size: 11px; color: #bcbcbc; }
+ @media print {
+   .toolbar, .empty { display: none !important; }
+   body { background: #fff; }
+@@ -43,3 +43,6 @@
+   .sheet { box-shadow: none; }
+   .block:hover { overflow: hidden; }
+ }
++
++@media (prefers-color-scheme: dark) { .brand { color: #98c5ff; } }
++.toolbar :focus-visible, .open:focus-within { outline: 2px solid currentColor; outline-offset: 2px; }
+diff --git a/extension/reader/popup.css b/extension/reader/popup.css
+--- a/extension/reader/popup.css
++++ b/extension/reader/popup.css
+@@ -2,11 +2,11 @@
+ .reader-tools h2 { margin: 0; }
+ .reader-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+ .reader-actions button { min-height: 44px; padding: 6px 8px; font-size: 12px; line-height: 1.25; border-color: var(--line); }
+-.reader-actions button:first-child { background: var(--mint); color: var(--ink); border-color: var(--mint); }
++.reader-actions button:first-child { background: var(--action); color: white; border-color: var(--action); }
+ #readerGlossaryBox { display: grid; gap: 8px; }
+ #readerGlossaryBox[open] > summary { margin-bottom: 8px; }
+ #readerGlossaryBox label { display: grid; gap: 4px; }
+-#readerGlossary { width: 100%; resize: vertical; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
++#readerGlossary { width: 100%; resize: vertical; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 8px; border-radius: 5px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
+ #readerGlossarySave { justify-self: start; }
+-.reader-hint { margin: 0; font-size: 12px; color: var(--muted, inherit); opacity: .8; }
++.reader-hint { margin: 0; font-size: 12px; color: var(--muted, inherit); opacity: 1; }
+ #readerStatus:empty, #readerGlossaryStatus:empty { display: none; }
+diff --git a/extension/reader/popup.mjs b/extension/reader/popup.mjs
+--- a/extension/reader/popup.mjs
++++ b/extension/reader/popup.mjs
+@@ -1,6 +1,8 @@
+ // Popup controls for the reading tools. Settings live in chrome.storage.local and every open
+ // page reacts to them; actions go to the active tab's content script.
+-const T = globalThis.VocaLumeReaderText, {t, ready} = globalThis.VocaLumeReaderI18n;
++const T = globalThis.VocaLumeReaderText, reader = globalThis.VocaLumeReaderI18n;
++const {ready} = reader;
++const t = (key, values) => reader.forLocale?.(document.documentElement?.lang, key, values) ?? reader.t(key, values);
+ const $ = id => document.getElementById(id);
+ 
+ const status = text => { $('readerStatus').textContent = text; };
+@@ -22,6 +24,11 @@
+   }
+ }
+ 
++function actionLabel(id, key) {
++  const element = $(id);
++  if (element.dataset) element.dataset.vlrKey = key;
++  element.textContent = t(key);
++}
+ function localize() {
+   for (const element of document.querySelectorAll('#readerTools [data-vlr-key]')) element.textContent = t(element.dataset.vlrKey);
+   for (const element of document.querySelectorAll('#readerTools [data-vlr-placeholder]')) element.placeholder = t(element.dataset.vlrPlaceholder);
+@@ -50,6 +57,7 @@
+ 
+ async function init() {
+   await ready;
++  document.addEventListener?.('vocalume-popup-language', localize);
+   localize();
+   // The interface language can arrive after the popup opens (IP region lookup) or change in
+   // the popup itself; the reader i18n module updates first, then this relabels the section.
+@@ -66,13 +74,13 @@
+   $('readerSubtitleReplace').checked = saved.readerSubtitles?.mode === 'replace';
+   $('readerSubtitleReplace').disabled = !$('readerSubtitles').checked;
+   $('readerSelection').checked = saved.readerSelectionButton !== false;
+-  if (looksLikePdf(tab?.url)) $('readerPdf').textContent = t('翻譯此 PDF');
++  if (looksLikePdf(tab?.url)) actionLabel('readerPdf', '翻譯此 PDF');
+   const state = await chrome.tabs.sendMessage(tab?.id, {type: 'reader-state'}, {frameId: 0}).catch(() => null);
+-  if (state?.active) $('readerPage').textContent = t('還原原文');
++  if (state?.active) actionLabel('readerPage', '還原原文');
+ 
+   $('readerPage').addEventListener('click', async () => {
+     const reply = await sendToTab({type: 'reader-page', action: 'toggle'});
+-    if (reply) $('readerPage').textContent = reply.active ? t('還原原文') : t('翻譯此頁');
++    if (reply) actionLabel('readerPage', reply.active ? '還原原文' : '翻譯此頁');
+   });
+   $('readerManga').addEventListener('click', async () => {
+     if (await sendToTab({type: 'reader-manga'}, 0)) close();
+@@ -92,7 +100,7 @@
+     const next = {...readerAutoSites};
+     if (event.target.checked) next[host] = true; else delete next[host];
+     await chrome.storage.local.set({readerAutoSites: next});
+-    if (event.target.checked) { const reply = await sendToTab({type: 'reader-page', action: 'start'}); if (reply) $('readerPage').textContent = t('還原原文'); }
++    if (event.target.checked) { const reply = await sendToTab({type: 'reader-page', action: 'start'}); if (reply) actionLabel('readerPage', '還原原文'); }
+   });
+   const saveSubtitles = () => chrome.storage.local.set({readerSubtitles: {enabled: $('readerSubtitles').checked, mode: $('readerSubtitleReplace').checked ? 'replace' : 'bilingual'}});
+   $('readerSubtitles').addEventListener('change', () => { $('readerSubtitleReplace').disabled = !$('readerSubtitles').checked; saveSubtitles(); });
+diff --git a/extension/reader-background.mjs b/extension/reader-background.mjs
+--- a/extension/reader-background.mjs
++++ b/extension/reader-background.mjs
+@@ -1,6 +1,32 @@
+ // Background half of the reading tools (page/novel, selection, subtitles, manga OCR, PDF).
+ // background.js calls installReaderTools() with its own translate function so every
+ // reading tool uses the engine and API the user already chose in VocaLume.
++
++import {protectNames} from './translation-guards.mjs';
++import {creatorNames} from './streamer-vocabulary.mjs';
++
++// The default guard restores spelling and honorifics everywhere. Only a
++// Chinese article with an explicit professional introduction gets a local
++// presentation change. Never modify model input, shared cache or site text.
++export function editorialName(text, direction, prose, glossary) {
++  const unchanged = value => value;
++  if (!prose || direction !== 'ja-zh' || glossary.length || !text.includes('さん') ||
++      /[@＠#＃<>]|配信|実況|放送|ゲーム|視聴者|動画|ファン|推し|チャンネル|ニックネーム|愛称|あだ名|ハンドル|ペンネーム|芸名|仮名|アカウント|ユーザー|投稿|コメント|[VＶ]Tuber/iu.test(text)) return unchanged;
++  const {entries} = protectNames(text);
++  if (entries.length !== 1) return unchanged;
++  const {start, end, source} = entries[0];
++  if (!/^[\p{Script=Han}]{2,4}さん$/u.test(source) ||
++      !/(?:記者|教授|研究員|研究者|講師|館長|校長|弁護士|医師|監督|代表取締役|部長|委員長|主催者|担当者)の$/u.test(text.slice(0,start)) ||
++      !/^(?:は|が|に|を|と|の)/u.test(text.slice(end))) return unchanged;
++  const name = source.slice(0,-2);
++  if (creatorNames.includes(name) || /(?:員|者|長|屋|士|師|官|生|社|店|様|君|様方|家族|同僚|友達|仲間|旦那|子供|奥様|近所|親戚|兄弟|姉妹|息子|娘|助手|代理|知人|友人|後任|上司|部下)$/u.test(name)) return unchanged;
++  return value => {
++    const pos = value.indexOf(source);
++    if (pos < 0 || pos !== value.lastIndexOf(source)) return value;
++    const tail = value.slice(pos + source.length);
++    return value.slice(0,pos) + name + tail.replace(/^[ \t]+(?=\p{Script=Han})/u, '');
++  };
++}
+ 
+ const MENU = {
+   page: ['翻譯此頁', '翻译此页', 'Translate this page', 'このページを翻訳', '이 페이지 번역'],
+@@ -121,14 +147,17 @@
+     if (sender.id !== api.runtime.id) return;
+     if (message?.type === 'reader-translate') {
+       const text = typeof message.text === 'string' ? message.text : '';
++      const direction = String(message.direction || '');
++      const glossary = cleanReaderGlossary(message.glossary);
++      const present = editorialName(text, direction, message.prose === true, glossary);
+       // Address the originating document only. A navigation can reuse both
+       // the tab id and the frame id before an older inference finishes.
+       const progress = Number.isSafeInteger(message.previewId) && sender.documentId && Number.isInteger(sender.tab?.id)
+-        ? [value => api.tabs.sendMessage(sender.tab.id, {type: 'reader-preview', id: message.previewId, value},
++        ? [value => api.tabs.sendMessage(sender.tab.id, {type: 'reader-preview', id: message.previewId, value: present(value)},
+           {documentId: sender.documentId}).catch(() => {})] : [];
+       Promise.resolve()
+-        .then(() => translate(text, String(message.direction || ''), cleanReaderGlossary(message.glossary), message.priority === true, message.local === true, ...progress))
+-        .then(result => reply({ok: true, text: result}), error => reply({ok: false, error: error?.message || String(error)}));
++        .then(() => translate(text, direction, glossary, message.priority === true, message.local === true, ...progress))
++        .then(result => reply({ok: true, text: present(result)}), error => reply({ok: false, error: error?.message || String(error)}));
+       return true;
+     }
+     if (message?.type === 'reader-capture') {
+diff --git a/extension/social-content.css b/extension/social-content.css
+--- a/extension/social-content.css
++++ b/extension/social-content.css
+@@ -1,5 +1,5 @@
+ .jtl-social-translation {
+-  color: #2fbe7c !important;
++  color: inherit !important;
+   font: 500 0.92em/1.4 -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif !important;
+   margin-top: 3px !important;
+   white-space: pre-wrap !important;
+@@ -35,10 +35,10 @@
+   margin: 4px 0 !important;
+   padding: 0 !important;
+   border: 0 !important;
+-  border-radius: 12px !important;
++  border-radius: 5px !important;
+   background: transparent !important;
+   font: 12px/1.4 -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif !important;
+-  color: #bdcec3 !important;
++  color: inherit !important;
+   pointer-events: auto !important;
+ }
+ 
+@@ -60,10 +60,10 @@
+   width: 100% !important;
+   min-height: 70px !important;
+   padding: 9px !important;
+-  border: 1px solid #456a56 !important;
++  border: 1px solid #686868 !important;
+   border-radius: 8px !important;
+-  color: #f0fff5 !important;
+-  background: #101d16 !important;
++  color: #e2e2e2 !important;
++  background: #222 !important;
+   font: inherit !important;
+   white-space: pre-wrap !important;
+   resize: vertical !important;
+@@ -75,12 +75,12 @@
+   touch-action: none !important;
+   user-select: none !important;
+   appearance: none !important;
+-  border: 1px solid #438668 !important;
+-  border-radius: 999px !important;
++  border: 1px solid #686868 !important;
++  border-radius: 5px !important;
+   min-height: 30px !important;
+   padding: 4px 11px !important;
+-  color: #d4f8e4 !important;
+-  background: #204d38 !important;
++  color: #e2e2e2 !important;
++  background: #242424 !important;
+   white-space: nowrap !important;
+   cursor: pointer !important;
+   font: 600 12px/1.4 -apple-system, BlinkMacSystemFont, sans-serif !important;
+@@ -88,8 +88,8 @@
+ }
+ 
+ .jtl-social-language:disabled { opacity: .55 !important; cursor: wait !important; }
+-.jtl-social-language:hover:not(:disabled) { background: #2a6349 !important; }
+-.jtl-social-language:focus-visible { outline: 2px solid #91e8bb !important; outline-offset: 3px !important; }
++.jtl-social-language:hover:not(:disabled) { background: #414141 !important; }
++.jtl-social-language:focus-visible { outline: 2px solid #8fb4ea !important; outline-offset: 3px !important; }
+ #jtl-social-subtitles[hidden] { display: none !important; }
+ 
+ .jtl-social-translation .jtl-retry {
+@@ -101,19 +101,19 @@
+   min-height: 30px !important;
+   margin: 4px 0 4px 8px !important;
+   padding: 4px 11px !important;
+-  border: 1px solid #438668 !important;
+-  border-radius: 999px !important;
+-  background: #173e2e !important;
+-  color: #c8f6dd !important;
++  border: 1px solid #686868 !important;
++  border-radius: 5px !important;
++  background: #242424 !important;
++  color: #e2e2e2 !important;
+   font: 600 12px/1.4 -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif !important;
+   white-space: nowrap !important;
+   vertical-align: middle !important;
+   cursor: pointer !important;
+ }
+ .jtl-social-translation .jtl-retry::before { content: "↻"; font-size: 19px; line-height: 1; }
+-.jtl-social-translation .jtl-retry:hover:not(:disabled) { background: #265e43 !important; border-color: #76ca9e !important; }
+-.jtl-social-translation .jtl-retry:active:not(:disabled) { background: #102b20 !important; }
+-.jtl-social-translation .jtl-retry:focus-visible { outline: 2px solid #91e8bb !important; outline-offset: 3px !important; }
++.jtl-social-translation .jtl-retry:hover:not(:disabled) { background: #414141 !important; border-color: #8fb4ea !important; }
++.jtl-social-translation .jtl-retry:active:not(:disabled) { background: #1c1c1c !important; }
++.jtl-social-translation .jtl-retry:focus-visible { outline: 2px solid #8fb4ea !important; outline-offset: 3px !important; }
+ .jtl-social-translation .jtl-retry:disabled { opacity: .55 !important; cursor: wait !important; }
+ 
+ /* The source page chooses its own light or dark palette. Keep its foreground
+@@ -123,7 +123,7 @@
+   color: inherit !important;
+ }
+ .jtl-social-translation[data-site="generic"] {
+-  border-inline-start: 2px solid var(--vocalume-reader-accent, #2fbe7c) !important;
++  border-inline-start: 2px solid var(--vocalume-reader-accent, #5489ce) !important;
+   padding-inline-start: .5em !important;
+   box-sizing: border-box !important;
+   max-width: 100% !important;
+@@ -131,6 +131,6 @@
+ .jtl-social-controls[data-placement="floating"] .jtl-social-status:not(:empty) {
+   padding: 3px 6px !important;
+   border-radius: 6px !important;
+-  color: var(--vocalume-reader-status-text, #f0fff5) !important;
++  color: var(--vocalume-reader-status-text, #e2e2e2) !important;
+   background: var(--vocalume-reader-status-bg, #18392b) !important;
+ }
+diff --git a/extension/tests/caption-queue.test.mjs b/extension/tests/caption-queue.test.mjs
+--- a/extension/tests/caption-queue.test.mjs
++++ b/extension/tests/caption-queue.test.mjs
+@@ -1,7 +1,7 @@
+ import {test} from 'node:test';import assert from 'node:assert/strict';import vm from 'node:vm';import fs from 'node:fs';
+ 
+ /** Headless caption window with a DOM stub that records what render() builds. */
+-function panel(){
++function panel(saved={}){
+  const styles={};
+  const make=()=>({className:'',classList:{add(){}},style:{setProperty(k,v){styles[k]=v;}},dataset:{},
+   children:[],textContent:'',append(...kids){this.children.push(...kids);},
+@@ -12,7 +12,7 @@
+   getBoundingClientRect:()=>({left:0,top:0,width:500,height:300}),
+   addEventListener(){},removeEventListener(){},setPointerCapture(){}};
+  const window={innerWidth:1000,innerHeight:600,jtlCompactCaption:text=>text};
+- const chrome={storage:{onChanged:{addListener(){}},local:{get:async()=>({}),set:async()=>{}}}};
++ const chrome={storage:{onChanged:{addListener(){}},local:{get:async()=>saved,set:async()=>{}}}};
+  vm.runInNewContext(fs.readFileSync(new URL('../caption-window.js',import.meta.url),'utf8'),
+   {window,chrome,document:{createElement:make}});
+  return {panel:new window.JtlCaptionWindow(root,'rect'),root,styles};
+@@ -115,3 +115,12 @@
+  assert.match(css,/white-space:normal!important/);
+  assert.match(css,/overflow-wrap:anywhere/);
+ });
++
++test('a legacy caption window retains custom colors before the popup opens',async()=>{
++ const t=panel({subtitleSettings:{fontSize:19,japaneseColor:'#ffc355',chineseColor:'#82e1ff',outlineWidth:4}});
++ await Promise.resolve();
++ assert.equal(t.styles['--jtl-size'],'19px');
++ assert.equal(t.styles['--jtl-ja'],'#ffc355');
++ assert.equal(t.styles['--jtl-zh'],'#82e1ff');
++ assert.equal(t.styles['--jtl-outline'],'4px');
++});
+diff --git a/extension/tests/live-names.test.mjs b/extension/tests/live-names.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/extension/tests/live-names.test.mjs
+@@ -0,0 +1,16 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { protectNames } from '../translation-guards.mjs';
++test('preserves names before unpunctuated questions and requests', () => {
++  for (const name of ['はゆさん','ゆきちゃん','たろうくん']) {
++    for (const follow of ['どこ行った？','今どこ？','何してる？','助けて','来て','大丈夫？','お願い']) {
++      const item = protectNames(name + follow);
++      assert.equal(item.text, '[NAME0]' + follow);
++      assert.equal(item.restore('[NAME0]，請回答'),name + '，請回答');
++    }
++  }
++});
++test('respects explicit preferences and common nouns', () => {
++  for (const name of ['みなさん','お客さん']) assert.equal(protectNames(name+'大丈夫ですか').entries.length,0);
++  assert.equal(protectNames('はゆさんどこ？',[{source:'はゆ',target:'小羽'}]).restore('[NAME0]在哪裡？'),'小羽さん在哪裡？');
++});
+diff --git a/extension/tests/popup.test.mjs b/extension/tests/popup.test.mjs
+--- a/extension/tests/popup.test.mjs
++++ b/extension/tests/popup.test.mjs
+@@ -453,3 +453,12 @@
+  fresh.state.health.desktopPaused=false;
+  await fresh.poll();assert.equal(fresh.get('#translationNote').hidden,true);
+ });
++
++test('a missing style version keeps legacy custom subtitle values', async () => {
++  const subtitleSettings = {fontSize: 19, japaneseColor: '#ffc355', chineseColor: '#82e1ff', outlineWidth: 4, backgroundColor: '#331122', backgroundOpacity: 0};
++  const h = await harness({saved: {captionStyleV34: false, subtitleSettings}});
++  assert.equal(h.state.saved.captionStyleV34, true);
++  assert.deepEqual(h.state.saved.subtitleSettings, subtitleSettings);
++  assert.equal(h.get('#previewJa').style.color, subtitleSettings.japaneseColor);
++  assert.equal(h.get('#previewZh').style.color, subtitleSettings.chineseColor);
++});
+diff --git a/extension/tests/reader.test.mjs b/extension/tests/reader.test.mjs
+--- a/extension/tests/reader.test.mjs
++++ b/extension/tests/reader.test.mjs
+@@ -581,3 +581,37 @@
+  assert.deepEqual(terms('The shaded band follows the median.'),['帶狀區域']);
+  for(const s of ['The jazz band will perform by the upper deck.','The band plays at a new festival by year end.','The darker radio band is plotted below.','A narrow age band is shown by month.','The confidence band is shaded.','The band will visit in spring.'])assert.deepEqual(terms(s),[]);
+ });
++
++test('editorial display is neutral only for a single introduced person in Japanese prose', async () => {
++  const api = fakeChrome();
++  let result;
++  installReaderTools({chrome: api, translate: async (source, direction, terms, priority, local, emit) => {
++    emit?.(result);
++    return result;
++  }});
++  const send = async (text, translation, options = {}) => {
++    result = translation;
++    const answer = await call(api, {type: 'reader-translate', direction: 'ja-zh', prose: true, previewId: 18, text, ...options},
++      {id: 'self', tab: {id: 8}, documentId: 'news'});
++    assert.equal(answer.ok, true);
++    assert.equal(api.sent.at(-1).message.value, answer.text);
++    return answer.text;
++  };
++  assert.equal(await send('研究員の浅野さんは資料を配った。', '研究員浅野さん 發了資料。'), '研究員浅野發了資料。');
++  assert.equal(await send('講師の片岡さんに質問した。', '向讲师片岡さん提问了。'), '向讲师片岡提问了。');
++  for (const text of [
++    '森本さんが来た。','記者のみなさんは元気です。','教授の奥さんが来た。','教授のお母さんに質問した。',
++    '館長の助手さんが書いた。','担当者の店員さんに尋ねよう。','講師のまほろさんは配信中だ。',
++    '研究員の紺野ちゃんが来た。','講師の星街すいせいさんは来ます。','講師の南雲さんが動画を公開した。',
++    '講師の星野さんはニックネームです。','講師の真白さんが投稿した。','講師のLunaさんは留守だ。',
++    '監督の鈴原さんと村瀬さんに会う。','医師の林さんは休みだ。','担当者の花屋さんに聞いた。'
++  ]) assert.equal(await send(text, text), text);
++  const source = '校長の菊池さんが校庭に出た。', output = '校長菊池さん走到操場。';
++  for (const options of [{prose: false}, {prose: undefined}, {direction: 'ja-en'}, {direction: 'ja-ko'}, {direction: 'en-zh'},
++    {direction: 'zh-ja'}, {glossary: [{source: '菊池', target: '菊池'}]}, {glossary: [{source: '菊池さん', target: '小菊'}]}]) {
++    assert.equal(await send(source, output, options), output);
++  }
++  for (const text of ['菊池さん和菊池さん','菊池先生','線上上課、人人都知道。','一一確認，常常見面。','看看大家，慢慢走。']) {
++    assert.equal(await send(source, text), text);
++  }
++});
+diff --git a/extension/tests/ui-language.test.mjs b/extension/tests/ui-language.test.mjs
+--- a/extension/tests/ui-language.test.mjs
++++ b/extension/tests/ui-language.test.mjs
+@@ -61,9 +61,9 @@
+   assert.equal(translateUiText('允許 example.org 翻譯', 'ko'), 'example.org에서 번역 허용');
+   assert.match(translateUiText('Watch folder and translate automatically', 'ja'), /フォルダ/);
+   assert.match(translateUiText('Watch folder and translate automatically', 'ko'), /폴더/);
+-  assert.equal(translateUiText('自動（依 IP 地區）', 'en'), 'Automatic (IP region)');
+-  assert.equal(translateUiText('自動（依 IP 地區）', 'ja'), '自動（IP アドレスの地域）');
+-  assert.equal(translateUiText('自動（依 IP 地區）', 'ko'), '자동 (IP 주소 지역)');
++  assert.equal(translateUiText('自動', 'en'), 'Automatic');
++  assert.equal(translateUiText('自動', 'ja'), '自動');
++  assert.equal(translateUiText('自動', 'ko'), '자동');
+ });
+ 
+ test('unrecognized content and proper names remain literal; the formatter executes no markup', () => {
+diff --git a/extension/translation-guards.js b/extension/translation-guards.js
+--- a/extension/translation-guards.js
++++ b/extension/translation-guards.js
+@@ -63,7 +63,7 @@
+     new RegExp(`(?<![\\p{Script=Latin}\\p{M}])(?<name>${latinName}(?:[ \\t]+${latinName}){0,2})(?<suffix>ちゃん|さん|さま|様|くん|君|たん)`, 'dgu'),
+     /(?:(?<!\p{Script=Han})|(?<=喜歡|喜欢|認識|认识|謝謝|谢谢))(?<name>\p{Script=Han}{2,4}(?:[\p{Script=Hiragana}\p{Script=Katakana}ー]{1,5})?)(?<suffix>ちゃん|さん|さま|様|くん|君|たん)/dgu,
+     /(?<![\p{Script=Katakana}ー・])(?<name>[\p{Script=Katakana}ー]{3,10}(?:・[\p{Script=Katakana}ー]{2,10})?)(?<suffix>ちゃん|さん|さま|様|くん|君|たん)/dgu,
+-    /(?:^|[\s、，,。！？!?:：「『])(?<name>[\p{Script=Hiragana}]{2,5})(?<suffix>ちゃん|さん|くん|たん)(?=$|[\s\p{P}]|は|が|を|に|と|の|も|で|へ|です)/dgu,
++    /(?:^|[\s、，,。！？!?:：「『])(?<name>[\p{Script=Hiragana}]{2,5})(?<suffix>ちゃん|さん|くん|たん)(?=$|[\s\p{P}]|は|が|を|に|と|の|も|で|へ|です|どこ|今どこ|何して|来て|大丈夫|お願い|助けて)/dgu,
+     /(?<!\p{Script=Hangul})(?<name>\p{Script=Hangul}{2,4})(?<suffix>[ \t]*[씨님])(?=(?:은|는|이|가|을|를|과|와|께서|께|한테|에게|도)?(?!\p{Script=Hangul}))/dgu,
+     /(?:제 이름은|이름은)\s+(?<name>\p{Script=Hangul}{2,4})(?=(?:입니다|이에요|예요)(?!\p{Script=Hangul}))/dgu
+   ];
+diff --git a/extension/ui-messages-ja.mjs b/extension/ui-messages-ja.mjs
+--- a/extension/ui-messages-ja.mjs
++++ b/extension/ui-messages-ja.mjs
+@@ -1,5 +1,7 @@
+ // Browser extension interface strings.
+ export const UI_JA = {
++  "Paused": "一時停止中",
++  "Extension": "拡張機能",
+   "Caption preview, size & colors": "字幕プレビュー・文字サイズ・色",
+   "Choose models in the App": "アプリでモデルを設定",
+   "Official website": "公式サイト",
+@@ -23,7 +25,6 @@
+   "VocaLume is off. Page translation, captions and shortcuts are paused on every site.": "VocaLume \u306f\u30aa\u30d5\u3067\u3059\u3002\u3059\u3079\u3066\u306e\u30b5\u30a4\u30c8\u3067\u30da\u30fc\u30b8\u7ffb\u8a33\u30fb\u5b57\u5e55\u30fb\u30b7\u30e7\u30fc\u30c8\u30ab\u30c3\u30c8\u3092\u505c\u6b62\u3057\u3066\u3044\u307e\u3059\u3002",
+   "Interface language": "表示言語",
+   "Automatic": "自動",
+-  "Automatic (IP region)": "自動（IP アドレスの地域）",
+   "Follow system": "システム設定に従う",
+   "Text translation": "テキスト翻訳",
+   "Live captions": "音声字幕",
+diff --git a/extension/ui-messages-ko.mjs b/extension/ui-messages-ko.mjs
+--- a/extension/ui-messages-ko.mjs
++++ b/extension/ui-messages-ko.mjs
+@@ -1,5 +1,7 @@
+ // Browser extension interface strings.
+ export const UI_KO = {
++  "Paused": "일시 중지됨",
++  "Extension": "확장 프로그램",
+   "Caption preview, size & colors": "자막 미리보기, 글자 크기 및 색상",
+   "Choose models in the App": "앱에서 모델 설정",
+   "Official website": "공식 웹사이트",
+@@ -23,7 +25,6 @@
+   "VocaLume is off. Page translation, captions and shortcuts are paused on every site.": "VocaLume\uc774 \uaebc\uc838 \uc788\uc2b5\ub2c8\ub2e4. \ubaa8\ub4e0 \uc0ac\uc774\ud2b8\uc5d0\uc11c \ud398\uc774\uc9c0 \ubc88\uc5ed, \uc790\ub9c9, \ub2e8\ucd95\ud0a4\uac00 \uc77c\uc2dc \uc911\uc9c0\ub418\uc5c8\uc2b5\ub2c8\ub2e4.",
+   "Interface language": "인터페이스 언어",
+   "Automatic": "자동",
+-  "Automatic (IP region)": "자동 (IP 주소 지역)",
+   "Follow system": "시스템 설정 따르기",
+   "Text translation": "텍스트 번역",
+   "Live captions": "실시간 자막",
+diff --git a/extension/ui-messages-zh-cn.mjs b/extension/ui-messages-zh-cn.mjs
+--- a/extension/ui-messages-zh-cn.mjs
++++ b/extension/ui-messages-zh-cn.mjs
+@@ -1,5 +1,7 @@
+ // Interface copy only; never convert user text or interpolation values.
+ export const UI_ZH_CN = {
++  "已暫停": "已暂停",
++  "擴充功能": "扩展程序",
+   "字幕預覽、文字大小與顏色": "字幕预览、文字大小与颜色",
+   "開啟 App 調整模型": "打开 App 调整模型",
+   "官方網站": "官方网站",
+@@ -92,8 +94,6 @@
+   "Follow system": "跟随系统",
+   "Automatic": "自动",
+   "自動": "自动",
+-  "Automatic (IP region)": "自动（按 IP 地区）",
+-  "自動（依 IP 地區）": "自动（按 IP 地区）",
+   "Translate": "翻译",
+   "Subtitles": "字幕",
+   "Models": "模型",
+@@ -1110,7 +1110,6 @@
+   "實驗功能・預覽": "实验功能・预览",
+   "版本": "版本",
+   "（區域：": "（区域：",
+-  "自動": "自动",
+   "Apple 翻譯（內建）": "Apple 翻译（内置）",
+   "HY-MT 1.5（建議）": "HY-MT 1.5（建议）",
+   "Hunyuan-MT 7B（高品質）": "Hunyuan-MT 7B（高品质）",
+diff --git a/extension/ui-messages.mjs b/extension/ui-messages.mjs
+--- a/extension/ui-messages.mjs
++++ b/extension/ui-messages.mjs
+@@ -1,5 +1,7 @@
+ // Interface copy only. Product/model names and user-generated text stay unchanged.
+ export const UI_ZH_TW = {
++  "Paused": "已暫停",
++  "Extension": "擴充功能",
+   "Mobile companion": "手機連線",
+   "Use your phone to translate text or read live captions from this computer.": "用手機貼文字翻譯，或閱讀這台電腦產生的即時字幕。",
+   "Stop mobile companion": "關閉手機連線",
+@@ -83,7 +85,6 @@
+   "VocaLume is off. Page translation, captions and shortcuts are paused on every site.": "VocaLume \u5df2\u95dc\u9589\u3002\u6240\u6709\u7db2\u7ad9\u7684\u9801\u9762\u7ffb\u8b6f\u3001\u5b57\u5e55\u8207\u5feb\u6377\u9375\u90fd\u5df2\u66ab\u505c\u3002",
+   'Interface language': '介面語言',
+   "Automatic": "自動",
+-  'Automatic (IP region)': '自動（依 IP 地區）',
+   'Follow system': '跟隨系統',
+   'Translate': '翻譯', 'Subtitles': '字幕', 'Models': '模型', 'More': '更多',
+   'Live captions & translation': '即時字幕與翻譯',
+@@ -499,6 +500,7 @@
+ // Popup copy is authored in Traditional Chinese. English is an explicit option.
+ export const UI_EN = Object.fromEntries(Object.entries(UI_ZH_TW).map(([en, zh]) => [zh, en]));
+ Object.assign(UI_EN, {
++  '自動': 'Automatic',
+   '讀懂、回覆，也聽懂。': 'Read, reply, and understand what you hear.',
+   '文字翻譯': 'Text translation', '語音字幕': 'Live captions', '字幕與設定': 'Appearance & settings',
+   '選擇翻譯功能': 'Translation tasks', '翻譯設定': 'Translation settings',
+diff --git a/extension/x-content.css b/extension/x-content.css
+--- a/extension/x-content.css
++++ b/extension/x-content.css
+@@ -1,15 +1,15 @@
+-.jtl-x-controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; font: 13px/1.5 -apple-system, sans-serif; color: #39aa7a; }
+-.jtl-x-controls button, .jtl-x-live button { border: 1px solid #329766; background: #173e30; color: #e9fff3; border-radius: 16px; padding: 6px 12px; cursor: pointer; font: inherit; }
++.jtl-x-controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; font: 13px/1.5 -apple-system, sans-serif; color: inherit; }
++.jtl-x-controls button, .jtl-x-live button { border: 1px solid #686868; background: #242424; color: #e2e2e2; border-radius: 16px; padding: 6px 12px; cursor: pointer; font: inherit; }
+ .jtl-x-controls button:disabled, .jtl-x-live button:disabled { opacity: .5; cursor: wait; }
+-.jtl-x-controls textarea { box-sizing: border-box; width: 100%; min-height: 76px; padding: 10px; border: 1px solid #329766; border-radius: 8px; font: inherit; color: #ecfff5; background: #17251e; }
++.jtl-x-controls textarea { box-sizing: border-box; width: 100%; min-height: 76px; padding: 10px; border: 1px solid #686868; border-radius: 8px; font: inherit; color: #e2e2e2; background: #222; }
+ .jtl-x-controls [hidden] { display: none; }
+ .jtl-x-controls > div { width: 100%; white-space: pre-wrap; }
+-.jtl-x-live { position: fixed; left: auto; right: 16px; bottom: 16px; z-index: 2147483646; box-sizing: border-box; width: min(520px, calc(100% - 28px)); padding: 8px 10px; transform: none; border: 1px solid #2f7f59; border-radius: 12px; background: rgba(10, 18, 14, .94); color: white; font: 13px/1.4 -apple-system, sans-serif; box-shadow: 0 3px 12px #0005; }
++.jtl-x-live { position: fixed; left: auto; right: 16px; bottom: 16px; z-index: 2147483646; box-sizing: border-box; width: min(520px, calc(100% - 28px)); padding: 8px 10px; transform: none; border: 1px solid #505050; border-radius: 5px; background: rgba(45, 45, 45, .97); color: white; font: 13px/1.4 -apple-system, sans-serif; box-shadow: 0 3px 12px #0005; }
+ .jtl-x-live button { padding: 5px 10px; }
+-.jtl-x-live-status { display: inline; margin-left: 8px; font-size: 11px; color: #afc9bb; }
++.jtl-x-live-status { display: inline; margin-left: 8px; font-size: 11px; color: #bcbcbc; }
+ .jtl-x-original { color: #ddd; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+ .jtl-x-translated { color: #fff; margin-top: 2px; font-size: 14px; font-weight: 600; max-height: 42px; overflow: auto; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; }
+ 
+ .jtl-x-composer { position: relative; flex: 0 0 auto; width: 100%; box-sizing: border-box; min-width: 0; padding: 4px 0; }
+ 
+-.jtl-x-controls .jtl-x-language { background: #fff; color: #111; border: 1px solid #d4d4d4; border-radius: 12px; padding: 3px 8px; font: 600 12px/1.4 -apple-system, sans-serif; }
++.jtl-x-controls .jtl-x-language { background: #242424; color: #e2e2e2; border: 1px solid #686868; border-radius: 5px; padding: 3px 8px; font: 600 12px/1.4 -apple-system, sans-serif; }

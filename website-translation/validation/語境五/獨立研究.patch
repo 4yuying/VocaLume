@@ -1,0 +1,134 @@
+--- a/extension/reader/text-tools.js
++++ b/extension/reader/text-tools.js
+@@ -141,6 +141,26 @@
+     const tail = last.segment.trim();
+     return valid(tail) ? tail : '';
+   }
++  // A following paragraph may refer directly to an object in the last
++  // sentence. Do not use a previous sentence to reinterpret chronology.
++  function refersBack(text) {
++    return /^(?:この|その|これら?(?:が|を|は|も)|それら?(?:が|を|は|も))/u.test(text) &&
++      !/(?:まで|以来|以降|以前|前後|この間|その間|その後|そのあと|これまで|それから|その前|この前|その時|そのとき|直後|直前|さん|ちゃん|くん|さま|様|氏|君|[「」『』@<>])/u.test(text);
++  }
++
++  // Only remove adjacent duplicate function words in a plain, final
++  // editorial translation. Do not rewrite quoted speech or glossaries.
++  function fluentProse(value, source, direction) {
++    if (!['en-zh', 'ja-zh'].includes(direction) ||
++        /[「」『』“”"<>@#\x60]/u.test(source + value) ||
++        /(?:さん|ちゃん|さま|くん|様)/u.test(source) ||
++        /(?:\b([a-z]{2,})\s+\1\b|([ぁ-んァ-ン一-龥]{2,6})\2)/iu.test(source)) return value;
++    return value.replace(/(仍然|已經|同時|其實|依然|原本|必須|只能|應該|可以|因此|於是|但是|如果|由於|後來|然後)\1(?=[\p{Script=Han}])/gu, '$1')
++      .replace(/(?:可以能夠|能夠可以)(?=[\p{Script=Han}])/gu, '可以')
++      .replace(/(?:依然仍然|仍然依然)(?=[\p{Script=Han}])/gu, '仍然')
++      .replace(/(?:因為由於|由於因為)(?=[\p{Script=Han}])/gu, '因為');
++  }
++
+   function articleHeading(owner, blocks, direction) {
+     if (location.protocol !== 'https:' || location.search || location.hash ||
+         /(?:^|\.)(?:youtube\.com|twitch\.tv|discord\.com|x\.com|twitter\.com|tiktok\.com|bilibili\.com)$/iu.test(location.hostname) || window.top !== window ||
+@@ -162,28 +182,8 @@
+     if (text?.nodeType !== 3 || [...prev.childNodes].slice(1).some(n => n.nodeType !== 1 || !n.matches('span.vlr-tr[data-vlr]'))) return '';
+     const original = blocks.get(prev).source;
+     if (original !== text.nodeValue.trim() || directionFor(original,'zh',prev.lang || document.documentElement.lang) !== direction) return '';
+-    // Use one short, visible, plain-text editorial heading only if the
+-    // entire validated preceding excerpt still fits. Never truncate it.
+-    const reference = previousExcerpt(original, direction);
+-    if (!reference || direction !== 'en-zh' || reference.length > 100) return reference;
+-    const h = owner.parentElement?.firstElementChild;
+-    if (!h?.matches('main > article > h1') || !blocks.has(h) || !h.isConnected ||
+-        h.closest('[hidden],[inert],[aria-hidden="true"],.notranslate,[translate="no"],[aria-live],[contenteditable],[role]') ||
+-        !h.checkVisibility?.({opacityProperty:true,visibilityProperty:true}) ||
+-        h.firstChild?.nodeType !== 3 || [...h.childNodes].slice(1).some(n => n.nodeType !== 1 || !n.matches('span.vlr-tr[data-vlr]'))) return reference;
+-    const rect = h.getBoundingClientRect();
+-    const style = getComputedStyle(h);
+-    if (!rect.width || !rect.height || rect.left < 0 || rect.right > innerWidth || rect.top < 0 || rect.bottom > innerHeight ||
+-        style.clipPath !== 'none' || style.webkitLineClamp !== 'none' || parseFloat(style.fontSize) < 8 ||
+-        h.scrollWidth > h.clientWidth + 1 || h.scrollHeight > h.clientHeight + 1 ||
+-        !h.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2))) return reference;
+-    const topic = h.firstChild.nodeValue.trim();
+-    if (!/^[A-Z][A-Za-z '’–—-]{8,52}$/u.test(topic) ||
+-        /\b(?:password|passcode|token|sign in|private|medical|account|address|invoice|patient|payment|balance|receipt|secret|personal|profile)\b/iu.test(topic) ||
+-        /\b(?:[A-Z][a-z]+ ){1,2}[A-Z][a-z]+\b/u.test(topic) ||
+-        (blocks.get(h)?.source && blocks.get(h).source !== topic)) return reference;
+-    const combined = topic + '. ' + reference;
+-    return combined.length <= 112 ? combined : reference;
++    if (direction === 'ja-zh' && /(?:さん|ちゃん|くん|様|氏|さま|住所|番号|口座|連絡先|本名|氏名|秘密|鍵|勤務先)/u.test(original)) return '';
++    return previousExcerpt(original, direction);
+   }
+ 
+   function readerParts(source, limit = 230) {
+@@ -559,7 +559,7 @@
+   }
+ 
+   root.VocaLumeReaderText = Object.freeze({
+-    cleanSubtitle, SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText, previousExcerpt, articleHeading, readerParts, readingTerms,
++    cleanSubtitle, SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText, previousExcerpt, articleHeading, refersBack, fluentProse, readerParts, readingTerms,
+     matchingTerms, requestTranslation, pageStatus, SLOW_ENGINE_MS, parseTagged, stripTags, parseGlossary, formatGlossary, quadBox, groupOcrRegions, groupPdfItems, findBubble
+   });
+ })(typeof globalThis !== 'undefined' ? globalThis : window);
+--- a/extension/reader/content.js
++++ b/extension/reader/content.js
+@@ -110,7 +110,8 @@
+       !!owner?.matches('p') && !owner.closest('[role="log"],[role="feed"],[aria-live],[contenteditable],blockquote,aside,nav,footer,[class*="chat" i],[class*="comment" i],[id*="chat" i],[id*="comment" i],[itemprop="comment"]') &&
+       !/(?:^|\.)(?:youtube\.com|twitch\.tv|discord\.com|x\.com|twitter\.com|tiktok\.com|bilibili\.com)$/iu.test(host);
+     // The context is keyed locally and separately from the text to translate.
+-    const heading = settings.desktop && extensionOn && !priority && direction === 'en-zh' && owner?.matches('main > article > p') &&
++    const heading = settings.desktop && extensionOn && !priority &&
++      (direction === 'en-zh' || (direction === 'ja-zh' && T.refersBack(source))) && owner?.matches('main > article > p') &&
+       !settings.glossary.length && !glossary.length && !prose && source.length >= (direction === 'ja-zh' ? 24 : 60) &&
+       source.length <= (direction === 'ja-zh' ? 230 : 420) && !source.includes('<i') &&
+       !owner.closest('aside,nav,footer,figure,blockquote,[aria-live],[contenteditable],[role="feed"],[role="log"],[class*="chat" i],[class*="comment" i],[itemprop="comment"]')
+@@ -149,7 +150,21 @@
+       memo.set(key, task);
+       if (memo.size > 3000) memo.delete(memo.keys().next().value);
+     }
+-    return memo.get(key);
++    // Apply only after the engine has validated every part. Keep the memo
++    // and interactive/selection requests independent of the display style.
++    const task = memo.get(key);
++    if (!owner || page.mode !== 'bilingual' || priority || prose || !settings.desktop || settings.target !== 'zh' ||
++        settings.glossary.length || glossary.length || !owner.matches('main > article > p') ||
++        source.length > (direction === 'ja-zh' ? 230 : 420) ||
++        owner.closest('[role],[aria-live],[contenteditable],aside,nav,footer,blockquote,[class*="chat" i],[class*="comment" i],[itemprop="comment"]') ||
++        !['en-zh','ja-zh'].includes(direction)) return task;
++    return task.then(value => {
++      if (generation !== epoch || !extensionOn || !owner.isConnected || page.run !== run ||
++          location.href !== page.route) throw new Error('cancelled');
++      if (settings.glossary.length || owner.firstChild?.nodeType !== 3 || owner.firstChild.nodeValue.trim() !== source ||
++          [...owner.childNodes].slice(1).some(n => n.nodeType !== 1 || !n.matches('span.vlr-tr[data-vlr]'))) return value;
++      return T.fluentProse(value, source, direction);
++    });
+   }
+ 
+   // ---------- shared floating UI (shadow DOM so site styles do not leak in) ----------
+--- a/desktop-app/scripts/plamo-page.mm
++++ b/desktop-app/scripts/plamo-page.mm
+@@ -124,8 +124,16 @@
+                 // Preserve already emitted text. Replay this lane only, never
+                 // decode the other lane against these tokens.
+                 require(q.cursor<q.replay.size());
+-                auto token=q.replay[q.cursor++];
+-                add(s,token,q.cursor==q.replay.size());
++                // Recompute confirmed tokens together in this lane only. Leave
++                // the last token as a separate, serial scoring step. Never
++                // sample from the replayed prefix. Return to poll between
++                // chunks to keep cancellation bounded.
++                const size_t remaining=q.replay.size()-q.cursor;
++                const size_t n=remaining>1 ? std::min<size_t>(32,remaining-1) : 1;
++                for(size_t i=0;i<n;++i){
++                    const auto token=q.replay[q.cursor++];
++                    add(s,token,q.cursor==q.replay.size());
++                }
+             }
+             else if(q.feed)add(s,q.next,true);
+             else{
+@@ -152,7 +160,7 @@
+             float margin=best-std::max(left,right);
+             if(margin<q.minMargin){q.minMargin=margin;q.marginAt=q.count;}
+             // On a close decision, replay the generated prefix serially,
+-            // one token at a time. Keep earlier validated KV positions and
++            // scoring just the last token. Keep validated KV positions and
+             // check only before a token is emitted, never after it.
+             // A logit difference of 0.04 means the two predicted
+             // probabilities are within roughly 4% of each other.

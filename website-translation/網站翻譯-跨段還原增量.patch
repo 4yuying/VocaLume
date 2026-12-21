@@ -1,0 +1,88 @@
+diff --git a/extension/reader/content.js b/extension/reader/content.js
+--- a/extension/reader/content.js
++++ b/extension/reader/content.js
+@@ -558,6 +558,7 @@
+     await ready;
+     if (!extensionOn) return;
+     if (page.active) { if (mode) setPageMode(mode); return; }
++    restoreSelections();
+     page.active = true; page.done = 0; page.failed = 0; page.pending = 0; page.skipped = 0; page.error = '';
+     page.atEnd = false; page.dismissed = false; burst = 0; page.scanned = false; page.startedAt = Date.now();
+     // Redraw once the engine has had time to answer, so a slow start says so.
+@@ -669,6 +670,7 @@
+ 
+   }
+   function stopPage(user = false) {
++    restoreSelections();
+     if (!page.active) return;
+     page.active = false;
+     removeEventListener('scroll', onPageScroll, true);
+@@ -750,17 +752,32 @@
+     }
+     return null;
+   }
+-  function undoSwap(swap) { restoreSwap(swap); swaps.delete(swap); }
++  let selectionGeneration = 0;
++  function undoSwap(swap) { if (swaps.delete(swap)) restoreSwap(swap); }
++  function restoreSelections() {
++    selectionGeneration++;
++    for (const swap of swaps) undoSwap(swap);
++    selectionAnchor = null;
++    removeSelectionUi(); closeBubble(); hidePill('selection');
++  }
+   async function replaceSelection(groups) {
+     selectionAnchor = groups[0][0].node.parentElement;
+     getSelection().removeAllRanges();
+     showPill('selection', () => [message(t('翻譯中…'))]);
+-    const generation = epoch;
+-    const cancelled = () => generation !== epoch || !extensionOn;
+-    const results = await Promise.allSettled(groups.map(slots => swapGroup(slots, {priority: true, local: true, cancelled})));
+-    const done = results.map(result => result.value).filter(Boolean);
+-    if (cancelled()) { done.forEach(restoreSwap); return; }
+-    done.forEach(swap => swaps.add(swap));
++    const generation = epoch, selection = selectionGeneration;
++    const cancelled = () => generation !== epoch || selection !== selectionGeneration || !extensionOn;
++    const results = await Promise.allSettled(groups.map(async slots => {
++      const swap = await swapGroup(slots, {priority: true, local: true, cancelled});
++      // A fast paragraph can finish before its neighbours. Register it at
++      // once, so restoring or disabling the extension reverts it immediately.
++      if (swap) {
++        if (cancelled()) { restoreSwap(swap); return null; }
++        swaps.add(swap);
++      }
++      return swap;
++    }));
++    const done = results.map(result => result.value).filter(swap => swaps.has(swap));
++    if (cancelled()) return;
+     if (!done.length) {
+       const failed = results.some(result => result.status === 'rejected');
+       showPill('selection', () => [message(results.some(r => r.reason?.message?.includes('TRANSLATION_DISABLED')) ? t('請在 VocaLume 桌面 App 開啟翻譯。') : failed ? t('翻譯失敗，請再試一次。') : t('已經是目標語言。'))]);
+@@ -771,7 +788,7 @@
+         await navigator.clipboard.writeText(done.map(swap => swap.translated).join('\n')).catch(() => {});
+         copy.textContent = t('已複製');
+       });
+-      const restore = button(t('還原原文'), () => { done.forEach(undoSwap); hidePill('selection'); });
++      const restore = button(t('還原原文'), restoreSelections);
+       const failed = results.some(result => result.status === 'rejected') ? [message(t('翻譯失敗，請再試一次。'))] : [];
+       return [...failed, restore, copy];
+     });
+@@ -1247,17 +1264,15 @@
+     applySettings(values);
+     if (changes.extensionEnabled || changes.translationEnabled) {
+       if (!extensionOn) {
+-        removeSelectionUi(); closeBubble(); hidePill('selection');
++        stopPage();
+         ui?.host?.remove();
+-        if (page.active) stopPage();
+-        for (const swap of swaps) undoSwap(swap);
+         for (const job of queue.splice(0)) job.reject(new Error('cancelled'));
+       }
+       applySubtitleSettings();
+ 
+     }
+     if (targetChanged || changes.readerGlossary || changes.extensionEnabled || changes.translationEnabled) {
+-      epoch++; memo.clear(); previews.clear(); closeBubble(); clearManga();
++      epoch++; memo.clear(); previews.clear(); restoreSelections(); clearManga();
+       for (const job of urgent.splice(0)) job.reject(new Error('cancelled'));
+     }
+     if (changes.extensionEnabled && extensionOn && settings.autoSites[host] && !page.active && (top || document.body?.innerText?.length > 200)) startPage();

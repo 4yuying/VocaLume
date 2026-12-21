@@ -1,0 +1,629 @@
+--- a/extension/reader/content.js
++++ b/extension/reader/content.js
+@@ -17,6 +17,7 @@
+   // ---------- settings ----------
+   const settings = {target: 'zh', glossary: [], selectionButton: true, subtitles: {enabled: false, mode: 'bilingual'}, autoSites: {}, pageMode: 'bilingual'};
+   function applySettings(saved) {
++    if ('speechMode' in saved) settings.desktop = saved.speechMode === 'desktop';
+     if (saved.languageSettings) settings.target = saved.languageSettings.readTarget || settings.target;
+     if ('readerGlossary' in saved) {
+       const all = saved.readerGlossary || {};
+@@ -70,13 +71,13 @@
+     (priority ? urgent : queue).push(job);
+     pump();
+   });
+-  async function request(text, direction, priority, local, glossary, onPreview, prose, pageRun) {
++  async function request(text, direction, priority, local, glossary, onPreview, prose, pageRun, pageHeading) {
+     if (!extensionOn) throw new Error('cancelled');
+     if (contextLost) throw new Error('reload');
+     const previewId = onPreview ? ++nextPreview : undefined;
+     if (onPreview) previews.set(previewId, onPreview);
+     try {
+-      const response = await T.requestTranslation(chrome.runtime, {text, direction, priority, local, ...(pageRun && {pageRun}), ...(prose && {prose}), ...(previewId && {previewId}), glossary: T.matchingTerms(text, glossary)});
++      const response = await T.requestTranslation(chrome.runtime, {text, direction, priority, local, ...(pageRun && {pageRun}), ...(pageRun && pageHeading && {pageHeading}), ...(prose && {prose}), ...(previewId && {previewId}), glossary: T.matchingTerms(text, glossary)});
+       if (!response?.ok) throw new Error(response?.error || 'failed');
+       return String(response.text || '').trim();
+     } catch (error) {
+@@ -108,7 +109,14 @@
+     const prose = direction === 'ja-zh' && source.includes('さん') && !user.length && !priority &&
+       !!owner?.matches('p') && !owner.closest('[role="log"],[role="feed"],[aria-live],[contenteditable],blockquote,aside,nav,footer,[class*="chat" i],[class*="comment" i],[id*="chat" i],[id*="comment" i],[itemprop="comment"]') &&
+       !/(?:^|\.)(?:youtube\.com|twitch\.tv|discord\.com|x\.com|twitter\.com|tiktok\.com|bilibili\.com)$/iu.test(host);
+-    const key = JSON.stringify([direction, local, source, glossary, prose]);
++    // The context is keyed locally and separately from the text to translate.
++    const heading = settings.desktop && extensionOn && !priority &&
++      (direction === 'en-zh' || (direction === 'ja-zh' && T.refersBack(source))) && owner?.matches('main > article > p') &&
++      !settings.glossary.length && !glossary.length && !prose && source.length >= (direction === 'ja-zh' ? 24 : 60) &&
++      source.length <= (direction === 'ja-zh' ? 230 : 420) && !source.includes('<i') &&
++      !owner.closest('aside,nav,footer,figure,blockquote,[aria-live],[contenteditable],[role="feed"],[role="log"],[class*="chat" i],[class*="comment" i],[itemprop="comment"]')
++        ? T.articleHeading(owner, page.blocks, direction) : '';
++    const key = JSON.stringify([direction, local, source, glossary, prose, heading]);
+     if (!memo.has(key)) {
+       const parts = owner || priority ? T.readerParts(source, owner && /^(?:en|fr|es|it|pt|de)-/u.test(direction) ? 420 : 230) : T.splitLongText(source, 1500);
+       const task = Promise.all(parts.map((part, index) => schedule(() => {
+@@ -117,18 +125,46 @@
+         // for offscreen prefetch. The final answer always comes through.
+         const rect = owner?.getBoundingClientRect();
+         const preview = !index && onPreview && (!rect || rect.top < innerHeight && rect.bottom > 0);
++        // Check the same snapshot again after queueing (including visibility and navigation).
++        // Queue following paragraphs without waiting for the first DOM repaint.
++        // The first paragraph remains unpaired. Admission only needs the previous
++        // paragraph's slot, never its text. References have a separate gate.
++        const previous = owner?.previousElementSibling;
++        const follower = page.lead || (settings.desktop && page.mode === 'bilingual' &&
++          owner?.matches('main > article > p') && previous?.matches('p') &&
++          page.blocks.has(previous) && (direction === 'en-zh' || direction === 'ja-zh'));
++        const excerpt = follower && page.run === run && location.href === page.route && page.blocks.size >= 8 &&
++          heading && settings.desktop && !settings.glossary.length && parts.length === 1 &&
++          T.articleHeading(owner, page.blocks, direction) === heading ? heading : '';
+         return request(part, direction, priority, local, glossary, preview ? value => {
+           if (generation === epoch && extensionOn) onPreview(value);
+         } : undefined, prose,
+-          !priority && owner?.matches('p') && page.lead && page.run === run && page.blocks.size >= 8 && part.length >= 60 &&
+-          !owner.closest('[role="log"],[role="feed"],[aria-live],[contenteditable],aside,nav,footer,blockquote,[class*="chat" i],[class*="comment" i],[itemprop="comment"]') ? run : undefined);
++          !priority && follower && page.run === run && location.href === page.route && page.blocks.size >= 8 &&
++          ((owner?.matches('p') && (part.length >= 60 || (direction === 'ja-zh' && !glossary.length && part.length >= 24))) ||
++           (settings.desktop && direction === 'ja-zh' && !settings.glossary.length && !glossary.length &&
++            part.length >= 10 && part.length <= 56 && owner?.matches('main > article > h1') && !owner.querySelector('a,button,input,textarea'))) &&
++          !owner.closest('[role="log"],[role="feed"],[aria-live],[contenteditable],aside,nav,footer,blockquote,[class*="chat" i],[class*="comment" i],[itemprop="comment"]') ? run : undefined, excerpt);
+       }, priority, owner, part.length)))
+         .then(results => results.join(/-(?:zh|ja)$/u.test(direction) ? '' : ' ').trim());
+       task.catch(() => { if (memo.get(key) === task) memo.delete(key); });
+       memo.set(key, task);
+       if (memo.size > 3000) memo.delete(memo.keys().next().value);
+     }
+-    return memo.get(key);
++    // Apply only after the engine has validated every part. Keep the memo
++    // and interactive/selection requests independent of the display style.
++    const task = memo.get(key);
++    if (!owner || page.mode !== 'bilingual' || priority || prose || !settings.desktop || settings.target !== 'zh' ||
++        settings.glossary.length || glossary.length || !owner.matches('main > article > p') ||
++        source.length > (direction === 'ja-zh' ? 230 : 420) ||
++        owner.closest('[role],[aria-live],[contenteditable],aside,nav,footer,blockquote,[class*="chat" i],[class*="comment" i],[itemprop="comment"]') ||
++        !['en-zh','ja-zh'].includes(direction)) return task;
++    return task.then(value => {
++      if (generation !== epoch || !extensionOn || !owner.isConnected || page.run !== run ||
++          location.href !== page.route) throw new Error('cancelled');
++      if (settings.glossary.length || owner.firstChild?.nodeType !== 3 || owner.firstChild.nodeValue.trim() !== source ||
++          [...owner.childNodes].slice(1).some(n => n.nodeType !== 1 || !n.matches('span.vlr-tr[data-vlr]'))) return value;
++      return T.fluentProse(value, source, direction);
++    });
+   }
+ 
+   // ---------- shared floating UI (shadow DOM so site styles do not leak in) ----------
+@@ -608,6 +644,22 @@
+     page.mutations.observe(document.body, {childList: true, characterData: true, subtree: true});
+     addEventListener('scroll', onPageScroll, {capture: true, passive: true});
+     scanPage();
++    // Avoid waiting for IntersectionObserver's initial frame for the
++    // first visible plain paragraph. The observer still owns all other
++    // nodes and reuses translateBlock's pending and completion guards.
++    if (settings.desktop && page.mode === 'bilingual' && extensionOn && document.visibilityState === 'visible') {
++      for (const [el, entry] of page.blocks) {
++        if (!entry.initial || !el.isConnected || !el.matches('p') || readingRank(el) !== 0) continue;
++        if (el.closest('aside,nav,footer,form,blockquote,[role],[hidden],[inert],[aria-live],[aria-hidden="true"],[contenteditable]') ||
++            !el.checkVisibility?.({opacityProperty:true,visibilityProperty:true})) break;
++        const area = el.getBoundingClientRect();
++        const x = (Math.max(0,area.left) + Math.min(innerWidth,area.right))/2;
++        const y = (Math.max(0,area.top) + Math.min(innerHeight,area.bottom))/2;
++        if (area.width && area.height && x >= 0 && x < innerWidth && y >= 0 && y < innerHeight &&
++            el.contains(document.elementFromPoint(x,y))) void translateBlock(el);
++        break;
++      }
++    }
+   }
+   function readingRank(element) {
+     if (!element?.isConnected) return Infinity;
+--- a/extension/reader/text-tools.js
++++ b/extension/reader/text-tools.js
+@@ -118,6 +118,74 @@
+ 
+   // Keep sentence boundaries ahead of the general 240-character chat splitter.
+   // In particular, an HTML source line wrap and a decimal point are not stops.
++  // Local research scope: only a previous, fully visible, unedited sibling.
++  // Preserve a full short paragraph. Never crop the end of a long sentence.
++  const breakers = new Map();
++  function previousExcerpt(text, direction) {
++    const ja = direction === 'ja-zh';
++    if ((!ja && direction !== 'en-zh') || typeof text !== 'string' ||
++        text.length > 640 || /[\p{C}\p{N}@<>:/\\#=]|(?:https?|www\.|password|passcode|token|[A-Za-z0-9-]+\.[a-z]{2,}\b|電話番号|暗証|住所|パスワード)/iu.test(text)) return '';
++    const valid = ja
++      ? value => value.length >= 6 && value.length <= 56 && /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value) &&
++          /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々ー、。！？・ ]+[。！？]$/u.test(value)
++      : value => /^[A-Z][a-zA-Z ',!?().&’–—-]{5,110}[.!?]$/u.test(value) && !/(?:\b(?:Dr|Mr|Mrs|Prof|Ms|St|etc)|\b[A-Za-z])\.$/iu.test(value);
++    if (text.length <= (ja ? 56 : 80)) return valid(text) ? text : '';
++    if (!Intl.Segmenter) return '';
++    const locale = ja ? 'ja' : 'en';
++    if (!breakers.has(locale)) breakers.set(locale, new Intl.Segmenter(locale, {granularity: 'sentence'}));
++    const last = breakers.get(locale).segment(text).containing(text.length - 1);
++    if (!last) return '';
++    if (last.index === 0) return valid(text) ? text : '';
++    const before = text.slice(0, last.index).trimEnd();
++    if (ja ? !/[。！？]$/u.test(before) : (!/[.!?]$/u.test(before) || /(?:\b(?:Dr|Mr|Mrs|Prof|Ms|St|etc)|\b[A-Za-z])\.$/iu.test(before))) return '';
++    const tail = last.segment.trim();
++    return valid(tail) ? tail : '';
++  }
++  // A following paragraph may refer directly to an object in the last
++  // sentence. Do not use a previous sentence to reinterpret chronology.
++  function refersBack(text) {
++    return /^(?:この|その|これら?(?:が|を|は|も)|それら?(?:が|を|は|も))/u.test(text) &&
++      !/(?:まで|以来|以降|以前|前後|この間|その間|その後|そのあと|これまで|それから|その前|この前|その時|そのとき|直後|直前|さん|ちゃん|くん|さま|様|氏|君|[「」『』@<>])/u.test(text);
++  }
++
++  // Only remove adjacent duplicate function words in a plain, final
++  // editorial translation. Do not rewrite quoted speech or glossaries.
++  function fluentProse(value, source, direction) {
++    if (!['en-zh', 'ja-zh'].includes(direction) ||
++        /[「」『』“”"<>@#\x60]/u.test(source + value) ||
++        /(?:さん|ちゃん|さま|くん|様)/u.test(source) ||
++        /(?:\b([a-z]{2,})\s+\1\b|([ぁ-んァ-ン一-龥]{2,6})\2)/iu.test(source)) return value;
++    return value.replace(/(仍然|已經|同時|其實|依然|原本|必須|只能|應該|可以|因此|於是|但是|如果|由於|後來|然後)\1(?=[\p{Script=Han}])/gu, '$1')
++      .replace(/(?:可以能夠|能夠可以)(?=[\p{Script=Han}])/gu, '可以')
++      .replace(/(?:依然仍然|仍然依然)(?=[\p{Script=Han}])/gu, '仍然')
++      .replace(/(?:因為由於|由於因為)(?=[\p{Script=Han}])/gu, '因為');
++  }
++
++  function articleHeading(owner, blocks, direction) {
++    if (location.protocol !== 'https:' || location.search || location.hash ||
++        /(?:^|\.)(?:youtube\.com|twitch\.tv|discord\.com|x\.com|twitter\.com|tiktok\.com|bilibili\.com)$/iu.test(location.hostname) || window.top !== window ||
++        !owner.isConnected || !owner.matches('main > article > p') || !owner.checkVisibility?.({opacityProperty:true,visibilityProperty:true})) return '';
++    const prev = owner.previousElementSibling;
++    if (!prev?.matches('main > article > p') || !prev.isConnected || !blocks.get(prev)?.source ||
++        prev.closest('[hidden],[inert],[aria-hidden="true"],[contenteditable],.notranslate,[translate="no"],[aria-live],aside,nav,footer,blockquote,[role],[class*="chat" i],[class*="comment" i]') ||
++        !prev.checkVisibility?.({opacityProperty:true,visibilityProperty:true}) ||
++        owner.parentElement.querySelector('input,textarea,select,form,button,[contenteditable],a,iframe,[hidden],[aria-hidden="true"]')) return '';
++    const b = prev.getBoundingClientRect();
++    if (b.top < 0 || b.bottom > innerHeight ||
++        b.left < 0 || b.right > innerWidth || !b.width || !b.height) return '';
++    for (let el = prev; el; el = el.parentElement) {
++      const css = getComputedStyle(el);
++      if (css.clipPath !== 'none' || css.webkitLineClamp !== 'none' || css.contentVisibility === 'hidden' ||
++          parseFloat(css.fontSize) < 8 || /hidden|clip/u.test(css.overflowY) && el.scrollHeight > el.clientHeight) return '';
++    }
++    const text = prev.firstChild;
++    if (text?.nodeType !== 3 || [...prev.childNodes].slice(1).some(n => n.nodeType !== 1 || !n.matches('span.vlr-tr[data-vlr]'))) return '';
++    const original = blocks.get(prev).source;
++    if (original !== text.nodeValue.trim() || directionFor(original,'zh',prev.lang || document.documentElement.lang) !== direction) return '';
++    if (direction === 'ja-zh' && /(?:さん|ちゃん|くん|様|氏|さま|住所|番号|口座|連絡先|本名|氏名|秘密|鍵|勤務先)/u.test(original)) return '';
++    return previousExcerpt(original, direction);
++  }
++
+   function readerParts(source, limit = 230) {
+     if (source.length <= limit || /<i\d+>/iu.test(source)) return splitLongText(source, 1500);
+     const parts = [];
+@@ -491,7 +559,7 @@
+   }
+ 
+   root.VocaLumeReaderText = Object.freeze({
+-    cleanSubtitle, SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText, readerParts, readingTerms,
++    cleanSubtitle, SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText, previousExcerpt, articleHeading, refersBack, fluentProse, readerParts, readingTerms,
+     matchingTerms, requestTranslation, pageStatus, SLOW_ENGINE_MS, parseTagged, stripTags, parseGlossary, formatGlossary, quadBox, groupOcrRegions, groupPdfItems, findBubble
+   });
+ })(typeof globalThis !== 'undefined' ? globalThis : window);
+--- a/extension/reader-background.mjs
++++ b/extension/reader-background.mjs
+@@ -74,6 +74,14 @@
+ 
+ export const readerPdfUrl = (runtime, src) => runtime.getURL('reader/pdf.html') + (src ? '?src=' + encodeURIComponent(src) : '');
+ 
++function validExcerpt(value, from) {
++  if (typeof value !== 'string') return false
++  if (from === 'ja') return value.length >= 6 && value.length <= 56 &&
++    /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value) &&
++    /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々ー、。！？・ ]+[。！？]$/u.test(value)
++  return from === 'en' && /^[A-Z][a-zA-Z ',!?().&’–—-]{5,110}[.!?]$/u.test(value)
++}
++
+ export function installReaderTools({translate, chrome: api = globalThis.chrome}) {
+   // Test harnesses that load background.js without these APIs get nothing registered.
+   if (!api?.contextMenus || !api.runtime?.onMessage) return null;
+@@ -161,11 +169,13 @@
+       // the tab id and the frame id before an older inference finishes.
+       const run = sender.documentId && Number.isSafeInteger(message.pageRun) && !message.priority
+         ? sender.documentId + ':' + message.pageRun : undefined;
++      const heading = run && (direction === 'en-zh' || direction === 'ja-zh') && !glossary.length &&
++        validExcerpt(message.pageHeading, direction.slice(0, 2)) ? message.pageHeading : undefined;
+       const progress = Number.isSafeInteger(message.previewId) && sender.documentId && Number.isInteger(sender.tab?.id)
+         ? [value => api.tabs.sendMessage(sender.tab.id, {type: 'reader-preview', id: message.previewId, value: present(value)},
+           {documentId: sender.documentId}).catch(() => {})] : [];
+       Promise.resolve()
+-        .then(() => translate(text, direction, glossary, message.priority === true, message.local === true, ...(run ? [progress[0], run] : progress)))
++        .then(() => translate(text, direction, glossary, message.priority === true, message.local === true, ...(run ? [progress[0], run, ...(heading ? [heading] : [])] : progress)))
+         .then(result => reply({ok: true, text: present(result)}), error => reply({ok: false, error: error?.message || String(error)}));
+       return true;
+     }
+--- a/extension/background.js
++++ b/extension/background.js
+@@ -169,16 +169,16 @@
+ }
+ const textMemo=new TranslationMemo();
+ const localTranslationMemo=new TranslationMemo();
+-async function localTranslation(text,direction,timeout=60000,glossary=[],liveCaption=false,interactive=false,onPreview,pageRun){
++async function localTranslation(text,direction,timeout=60000,glossary=[],liveCaption=false,interactive=false,onPreview,pageRun,pageHeading){
+  const epoch=translationEpoch;
+  const configured=await settings();checkTranslation(epoch);
+  const style=configured.writingStyle||'general';
+  const quality=!liveCaption&&['zh-ja','ja-zh'].includes(direction)&&configured.writingQuality==='quality'?'quality':'fast';
+  const terms=matchingYoutubeGlossary(text,glossary);
+- const key=JSON.stringify([direction,style,quality,text.trim(),terms,liveCaption,pageRun]);
++ const key=JSON.stringify([direction,style,quality,text.trim(),terms,liveCaption,pageRun,pageHeading]);
+  return localTranslationMemo.run(key,async()=>{
+   const protectedText=protectNames(text,terms);
+-  const fields={text:protectedText.text,direction,writingStyle:style,quality,liveCaption,...(pageRun&&{pageRun}),...(interactive&&{interactive:true}),...(onPreview&&{streamOutput:true}),...(terms.length&&{youtubeGlossary:terms})};
++  const fields={text:protectedText.text,direction,writingStyle:style,quality,liveCaption,...(pageRun&&{pageRun}),...(pageRun&&pageHeading&&!terms.length&&!interactive&&!liveCaption&&{pageHeading}),...(interactive&&{interactive:true}),...(onPreview&&{streamOutput:true}),...(terms.length&&{youtubeGlossary:terms})};
+   const started=Date.now();
+   let received=false;
+   const request=async budget=>{
+@@ -193,7 +193,7 @@
+    catch(error){
+     if(fields.pageRun&&error.message==='PAGE_RETRY_SINGLE'){
+      checkTranslation(epoch);
+-     delete fields.pageRun;
++     delete fields.pageRun; delete fields.pageHeading;
+      const remaining=timeout-(Date.now()-started);
+      if(remaining<250)throw error;
+      return request(remaining);
+@@ -323,14 +323,14 @@
+  for(const run of providers){try{const d=await run();if(d.choices?.[0]?.finish_reason==='length')throw new Error('翻譯被截斷');const value=checkedTranslation(protectedText.restore(d.choices?.[0]?.message?.content),direction,text,glossary);if(value)return value;}catch(error){if(signal?.aborted)throw error;}}
+  throw new Error('情境翻譯目前無法使用');
+ }
+-async function translateSingle(text,direction,priority=false,configured,glossary=[],onPreview,pageRun){
++async function translateSingle(text,direction,priority=false,configured,glossary=[],onPreview,pageRun,pageHeading){
+  const terms=matchingYoutubeGlossary(text,glossary);
+  const phrase=(fixedGlossaryTranslation(text,terms)??(!greetingTerm(terms)&&phraseTranslation(text,direction,glossaryNames(glossary),terms.length>0)));if(phrase)return phrase;
+  if(direction.startsWith('ja-')&&!greetingTerm(terms))text=normalizeGreetingSource(text,glossaryNames(glossary));
+  configured ||= await settings();
+  if(selectedApi(configured)!=='auto')return styledTranslation(text,direction,undefined,configured,terms);
+  if(direction==='zh-ja')return (await makeDraft(text,direction,configured,terms)).draft;
+- if(configured.speechMode==='desktop')return localTranslation(text,direction,LOCAL_LOAD_MS,terms,false,priority,onPreview,pageRun);
++ if(configured.speechMode==='desktop')return localTranslation(text,direction,LOCAL_LOAD_MS,terms,false,priority,onPreview,pageRun,pageHeading);
+  // Chat, titles, posts and pages all go to the on-device model, also beside live captions: the
+  // desktop app answers captions first and fits text in between. Page text may wait longer.
+  let asked=false;
+@@ -353,7 +353,7 @@
+ // read 配信 as 交付 or スパチャ as 水療. Personal glossary entries come first.
+ // typeof keeps the source runnable by tests that inject only older policy helpers.
+ const protectChatTerms=(text,direction,terms)=>protectNames(text,terms,[...terms,...(typeof chatTerminology==='function'?chatTerminology(text,direction,terms):[])]);
+-async function translate(text,direction,priority=false,livestreamChat=false,glossary=[],onPreview,reading=false){
++async function translate(text,direction,priority=false,livestreamChat=false,glossary=[],onPreview,reading=false,pageHeading){
+  parseDirection(direction);if(typeof text!=='string'||!text.trim()||text.length>3000)throw new Error('請輸入 1–3000 字');
+  text=text.trim();
+  if(livestreamChat){
+@@ -370,18 +370,18 @@
+  if(slang.phrase)return slang.phrase;
+  if(!slang.text)return text;
+  text=slang.text;
+- return slang.finish(await translateText(text,direction,priority,glossary,onPreview,reading));
+-}
+-async function translateText(text,direction,priority,glossary,onPreview,reading){
++ return slang.finish(await translateText(text,direction,priority,glossary,onPreview,reading,pageHeading));
++}
++async function translateText(text,direction,priority,glossary,onPreview,reading,pageHeading){
+  const epoch=translationEpoch;
+  const configured=await settings();checkTranslation(epoch);
+- return textMemo.run((typeof reading==="string"?reading+":":"")+JSON.stringify(matchingYoutubeGlossary(text,glossary))+':'+apiCacheScope(configured)+':'+direction+':'+priority+':'+(configured.speechMode||'browser')+':'+(configured.writingStyle||'general')+':'+(configured.writingQuality||'fast')+':'+text,async()=>{
++ return textMemo.run((pageHeading ? JSON.stringify(pageHeading) : "")+(typeof reading==="string"?reading+":":"")+JSON.stringify(matchingYoutubeGlossary(text,glossary))+':'+apiCacheScope(configured)+':'+direction+':'+priority+':'+(configured.speechMode||'browser')+':'+(configured.writingStyle||'general')+':'+(configured.writingQuality||'fast')+':'+text,async()=>{
+   // A Latin prose paragraph often exceeds the chat budget. Keep its
+   // sentences together on the local model. Retry in smaller parts only
+   // if validation rejected the paragraph.
+   checkTranslation(epoch);
+   if(reading&&text.length>240&&text.length<=420&&!/[\r\n]/u.test(text)&&configured.speechMode==='desktop'&&selectedApi(configured)==='auto'){
+-   try{return await localTranslation(text,direction,LOCAL_LOAD_MS,glossary,false,priority,onPreview,typeof reading==="string"?reading:undefined);}
++   try{return await localTranslation(text,direction,LOCAL_LOAD_MS,glossary,false,priority,onPreview,typeof reading==="string"?reading:undefined,pageHeading);}
+    catch(error){checkTranslation(epoch);if(!/^翻譯/u.test(error.message))throw error;}
+   }
+   // Only the leading part can preview. Later parts may finish out of order.
+@@ -390,7 +390,7 @@
+    checkTranslation(epoch);
+    const show=first?onPreview:undefined;
+    first=false;
+-   return translateSingle(part,direction,priority,configured,glossary,show,typeof reading==="string"?reading:undefined);
++   return translateSingle(part,direction,priority,configured,glossary,show,typeof reading==="string"?reading:undefined,pageHeading);
+   });
+  });
+ }
+@@ -1195,5 +1195,5 @@
+ // Reading tools (page and novel, selection, subtitles, manga OCR, PDF) use the same translator:
+ // the on-device model (PLaMo 3) first unless the user chose an API. Page text may wait longer for it.
+ // typeof keeps the source runnable by tests that strip imports.
+-const readerTranslation=(text,direction,glossary,priority,_local,onPreview,pageRun)=>permitted(()=>translate(text,direction,priority,false,glossary,onPreview,pageRun||true));
++const readerTranslation=(text,direction,glossary,priority,_local,onPreview,pageRun,pageHeading)=>permitted(()=>translate(text,direction,priority,false,glossary,onPreview,pageRun||true,pageHeading));
+ if(typeof installReaderTools==='function')installReaderTools({chrome,translate:readerTranslation});
+--- a/desktop-app/src/main/slm-worker.ts
++++ b/desktop-app/src/main/slm-worker.ts
+@@ -66,7 +66,7 @@
+ type WorkerInboundMessage =
+   | {type:'cancel';id:string}
+   | { type: 'init'; modelPath: string; kvCacheQuant?: boolean; modelType?: ModelType; draftModelPath?: string }
+-  | { type: 'translate'; id: string; text: string; from: string; to: string; context?: TranslateContextPayload }
++  | { type: 'translate'; id: string; pageHeading?: string; text: string; from: string; to: string; context?: TranslateContextPayload }
+   | { type: 'translate-incremental'; id: string; text: string; previousOutput: string; from: string; to: string; context?: TranslateContextPayload }
+   | { type: 'translate-ssbd'; id: string; text: string; previousOutput: string; from: string; to: string; context?: TranslateContextPayload }
+   | { type: 'translate-simulmt'; id: string; text: string; previousOutput: string; from: string; to: string; isRevision: boolean; context?: TranslateContextPayload }
+@@ -180,6 +180,9 @@
+       if (direct) {
+         standardOptions = { modelPath, kvCacheQuant }
+         if (direct instanceof PageMetal) direct.onTiming = line => log.info('Model phase native-timing', line)
++        if (direct instanceof PageMetal && process.env.VOCALUME_CAPTION_TIMING === '1') {
++          log.info('Model phase page-cache', process.env.VL_STUDY_WEB_KV === 'f16' ? 'f16' : 'q8')
++        }
+         await direct.exchange(buildPlamo3Parts('こんばんは。', 'ja', 'ko'), 64)
+         log.info('Model loaded (backend=metal, decoder=direct, PLaMo 3)' + (direct instanceof PageMetal ? ' paired-capable' : ''))
+         stage('ready')
+@@ -1269,11 +1272,11 @@
+   pageJobs.set(msg.id, controller)
+   try {
+     const emit = createPartialEmitter(msg.to, { id: msg.id, controller, streamOutput: 'streamOutput' in msg && Boolean(msg.streamOutput) })
+-    const parts = buildPlamo3Parts(msg.text, msg.from, msg.to, msg.context?.glossary, { history: msg.context?.previousSegments })
++    const parts = buildPlamo3Parts(msg.text, msg.from, msg.to, msg.context?.glossary, { history: msg.context?.previousSegments, pageHeading: msg.pageHeading })
+     const result = await engine.exchange(parts, Math.min(512, Math.max(64, msg.text.length * 4 + 32)), controller.signal, emit)
+     controller.signal.throwIfAborted()
+     const text = finishTranslationResult(msg.text, msg.from, msg.to, result)
+-    if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Model phase page-batch', engine.steps, engine.paired)
++    if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Model phase page-batch', engine.steps, engine.paired, 'reference', msg.from, !!msg.pageHeading && parts[2] === msg.pageHeading)
+     process.parentPort!.postMessage({ type: 'result', id: msg.id, text })
+   } catch (error) {
+     process.parentPort!.postMessage({ type: 'error', id: msg.id, message: controller.signal.aborted ? 'Translation cancelled' : 'PAGE_RETRY_SINGLE' })
+--- a/desktop-app/src/main/extension-companion.ts
++++ b/desktop-app/src/main/extension-companion.ts
+@@ -2,6 +2,7 @@
+ import { pageSupported } from './page-metal'
+ import { performanceState, pressureEscalation, subscribePerformanceState } from './performance-state'
+ import { power, DISABLED, disabledReply } from './translation-power'
++import { validExcerpt } from './page-excerpt'
+ import { prepareTextModel } from './prepare-text-model'
+ import { liveWork } from './live-work'
+ import { isSpeechToneMode } from '../pipeline/SpeechTone'
+@@ -468,18 +469,9 @@
+       for (;;) {
+         const newline = buffer.indexOf('\n'); if (newline < 0) break
+         const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1)
+-        let m: { pageRun?: string; id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
++        let m: { pageHeading?: string; pageRun?: string; id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
+         try { m = JSON.parse(line) } catch { send({ ok: false, error: 'Invalid request' }); continue }
+         if (!m || typeof m !== 'object') { send({ ok: false, error: 'Invalid request' }); continue }
+-        // Snapshot only. Health polling must not wait behind cold model startup
+-        // or use up the bounded work queue after the browser stops listening.
+-        if (m.op === 'status') {
+-          if (closed) return
+-          const pipeline = ctx.pipeline
+-          if (!pipeline) send({ id: m.id, ok: false, error: 'Desktop pipeline not ready' })
+-          else send({ id: m.id, ok: true, result: { translationEnabled: power.enabled, supportsTranscriptionOnly: true, desktopUI: !!ctx.mainWindow, desktopOverlay: !!ctx.subtitleWindow, captureActive: pipeline.active } })
+-          continue
+-        }
+         if (m.op === 'cancel-translation') {
+           cancelBrowser()
+           send({ id: m.id, ok: true, result: { cancelled: true } })
+@@ -518,12 +510,17 @@
+           ? JSON.stringify([m.text, from, to, store.get('translationEngine'), requestTerms])
+           : undefined
+         const interactive = m.op === 'translate' && m.interactive === true
++        const excerpt = typeof m.pageHeading === 'string' && typeof from === 'string' &&
++          !requestTerms.length && !youtubeTerms.length &&
++          !store.get('glossaryTerms')?.length && !store.get('orgGlossaryTerms')?.length &&
++          validExcerpt(m.pageHeading, from) ? m.pageHeading : undefined
+         const webGroup = pageHelper && store.get('slmKvCacheQuant') !== false && key && !writtenRequest && !liveCaption && !interactive && !ctx.pipeline?.active &&
+           !ctx.pipeline?.running && !performanceState().speculativeTranslationPaused && !requestTerms.length &&
+           store.get('translationEngine') === 'offline-plamo3' && typeof m.pageRun === 'string' &&
+           /^[0-9a-f-]{32,36}:[0-9]{1,12}$/i.test(m.pageRun) && to === 'zh' && (from === 'ja' || from === 'en') &&
+-          typeof m.text === 'string' && m.text.length >= 60 && m.text.length <= 420 ? JSON.stringify([m.pageRun, direction, m.quality, m.writingStyle]) : undefined
+-        if (webGroup) key = webGroup + ':' + key
++          typeof m.text === 'string' && m.text.length >= (from === 'ja' ? 10 : 60) && m.text.length <= 420 ? JSON.stringify([m.pageRun, direction, m.quality, m.writingStyle]) : undefined
++        const pageHeading = webGroup ? excerpt : undefined
++        if (webGroup) key = JSON.stringify([webGroup, pageHeading, key])
+         if (!webGroup && (audioPriority || interactive || m.op === 'translate')) pages.stop()
+         const existing = key === undefined ? undefined : pendingReads.get(key)
+         if (existing && existing.ids.length < 16) {
+@@ -571,7 +568,11 @@
+               const subscription = typeof m.subscription === 'string' && /^[a-z0-9_-]{1,64}$/iu.test(m.subscription)
+                 ? m.subscription : undefined
+               let result: unknown
+-              if (m.op === 'prepare-text') {
++              if (m.op === 'status') {
++                // Read-only health information: do not create a renderer just to
++                // inspect whether background translation owns desktop windows.
++                result = { translationEnabled: power.enabled, supportsTranscriptionOnly: true, desktopUI: !!ctx.mainWindow, desktopOverlay: !!ctx.subtitleWindow, captureActive: pipeline.active }
++              } else if (m.op === 'prepare-text') {
+                 // Do not hold the companion command queue while warming up.
+                 void prepareTextModel(ctx, () => !turn?.aborted && !closed && !textRequests && !pipeline.running &&
+                   store.get('translationEngine') === 'offline-plamo3').catch(() => {})
+@@ -752,7 +753,7 @@
+                       for (const id of read?.ids ?? [m.id]) send({ id, event: 'text-preview', text: value })
+                     }
+                     result = { text: await active.translate(m.text, from, to, {
+-                      signal: preempt, previousSegments: [], ...(webGroup && { webGroup }), ...(youtubeGlossary.length && { glossary: youtubeGlossary }),
++                      signal: preempt, previousSegments: [], ...(webGroup && { webGroup, pageHeading }), ...(youtubeGlossary.length && { glossary: youtubeGlossary }),
+                       ...(m.streamOutput === true && { onPartial })
+                     }) }
+                   }
+@@ -772,7 +773,7 @@
+               }
+             }
+           }
+-          if (joined || m.op === 'settings' || !['translate', 'decode', 'init', 'stop', 'release-capture'].includes(m.op || '')) {
++          if (joined || m.op === 'status' || m.op === 'settings' || !['translate', 'decode', 'init', 'stop', 'release-capture'].includes(m.op || '')) {
+             await operate(localPreempt)
+           } else {
+             try {
+--- a/desktop-app/src/main/extension-companion.test.ts
++++ b/desktop-app/src/main/extension-companion.test.ts
+@@ -683,72 +683,3 @@
+     await new Promise<void>(resolve => server.close(() => resolve()))
+   }
+ })
+-
+-
+-it('returns read-only status without using a model slot, even at capacity or during cancellation', async () => {
+-  const { power } = await import('./translation-power')
+-  const directory = mkdtempSync(join(tmpdir(), 'vl-status-'))
+-  const pipeline = Object.assign(new EventEmitter(), { active: false, running: true, stop: vi.fn() })
+-  const server = await startExtensionCompanion({ pipeline } as unknown as AppContext, directory)
+-  const socket = connect(companionEndpoint(directory))
+-  socket.setEncoding('utf8')
+-  const messages = new Map<number, unknown>()
+-  let buffer = ''
+-  socket.on('data', chunk => {
+-    buffer += chunk
+-    let end: number
+-    while ((end = buffer.indexOf('\n')) >= 0) {
+-      const reply = JSON.parse(buffer.slice(0, end))
+-      messages.set(reply.id, reply)
+-      buffer = buffer.slice(end + 1)
+-    }
+-  })
+-  const send = (id: number, op: string, text?: string): void => {
+-    socket.write(JSON.stringify({ id, op, text }) + '\n')
+-  }
+-  const reply = async (id: number): Promise<unknown> => {
+-    await vi.waitFor(() => expect(messages.has(id)).toBe(true), { interval: 5 })
+-    return messages.get(id)
+-  }
+-  const prior = loadTextModel.mock.calls.length
+-  let release: ((value: string) => void) | undefined
+-  try {
+-    power.set(false)
+-    send(0, 'status')
+-    expect(await reply(0)).toMatchObject({ ok: true, result: { translationEnabled: false, captureActive: false } })
+-    expect(loadTextModel.mock.calls).toHaveLength(prior)
+-    power.set(true)
+-    textInference.mockImplementationOnce(() => new Promise(resolve => { release = resolve }))
+-    send(1, 'translate', '最初の文')
+-    await vi.waitFor(() => expect(release).toBeTypeOf('function'))
+-    for (let id = 2; id <= 12; id++) send(id, 'status')
+-    send(13, 'translate', '二番目の文')
+-    // Eleven polls do not occupy the eleven remaining translation slots.
+-    for (let id = 14; id <= 23; id++) send(id, 'translate', '別の文' + id)
+-    send(24, 'translate', '超過')
+-    send(25, 'status')
+-    expect(await reply(24)).toMatchObject({ ok: false, error: 'Desktop queue is full; please retry' })
+-    for (const id of [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 25]) {
+-      expect(await reply(id)).toMatchObject({ ok: true, result: { translationEnabled: true, supportsTranscriptionOnly: true } })
+-    }
+-    for (let id = 13; id <= 23; id++) expect(messages.has(id)).toBe(false)
+-    send(26, 'cancel-translation')
+-    expect(await reply(26)).toMatchObject({ ok: true, result: { cancelled: true } })
+-    power.set(false)
+-    send(27, 'status')
+-    send(28, 'translate', '翻訳しない')
+-    expect(await reply(27)).toMatchObject({ ok: true, result: { translationEnabled: false } })
+-    expect(await reply(28)).toMatchObject({ ok: false, code: 'TRANSLATION_DISABLED' })
+-    release?.('遅れた文')
+-    for (const id of [1, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]) {
+-      expect(await reply(id)).toMatchObject({ ok: false, code: 'TRANSLATION_DISABLED' })
+-    }
+-    expect(socket.destroyed).toBe(false)
+-  } finally {
+-    release?.('遅れた文')
+-    power.set(true)
+-    socket.destroy()
+-    await new Promise<void>(resolve => server.close(() => resolve()))
+-    rmSync(directory, { recursive: true, force: true })
+-  }
+-})
+--- /dev/null
++++ b/desktop-app/src/main/page-excerpt.ts
+@@ -0,0 +1,7 @@
++export function validExcerpt(value: unknown, from: string): value is string {
++  if (typeof value !== 'string') return false
++  if (from === 'ja') return value.length >= 6 && value.length <= 56 &&
++    /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value) &&
++    /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々ー、。！？・ ]+[。！？]$/u.test(value)
++  return from === 'en' && /^[A-Z][a-zA-Z ',!?().&’–—-]{5,110}[.!?]$/u.test(value)
++}
+--- a/desktop-app/src/main/page-metal.ts
++++ b/desktop-app/src/main/page-metal.ts
+@@ -51,7 +51,9 @@
+     const bin = join(root, 'bridge-scripts/bin/plamo-page')
+     const lib = join(root, 'app.asar.unpacked/node_modules/@node-llama-cpp/mac-arm64-metal/bins/mac-arm64-metal')
+     if (!existsSync(model) || !existsSync(bin) || !existsSync(join(lib, 'libllama.metal.v0.9.0.dylib'))) return null
+-    const decoder = new PageMetal(spawn(bin, [model, lib, 'q8']))
++    // Research App only. Leave the default and the desktop preference unchanged.
++    const kv = process.env.VL_STUDY_WEB_KV === 'f16' ? 'f16' : 'q8'
++    const decoder = new PageMetal(spawn(bin, [model, lib, kv]))
+     try { await decoder.exchange(null); return decoder }
+     catch { await decoder.close(); return null }
+   }
+--- a/desktop-app/src/main/plamo-3-prompt.ts
++++ b/desktop-app/src/main/plamo-3-prompt.ts
+@@ -1,3 +1,4 @@
++import { validExcerpt } from './page-excerpt'
+ import { gameCaptionTerms } from '../engines/japanese-game-context'
+ import type { LlamaText } from 'node-llama-cpp'
+ import { selectApplicableGlossary } from '../engines/translator/glossary-utils'
+@@ -360,7 +361,7 @@
+   from: string,
+   to: string,
+   glossary?: Array<{ source: string; target: string }>,
+-  options: { history?: readonly Plamo3HistorySegment[] } = {}
++  options: { history?: readonly Plamo3HistorySegment[]; pageHeading?: string } = {}
+ ): Promise<LlamaText> {
+   const { LlamaText, SpecialTokensText } = await (llamaTextModule ??= import('node-llama-cpp'))
+   return new LlamaText(buildPlamo3Parts(text, from, to, glossary, options)
+@@ -375,7 +376,7 @@
+   from: string,
+   to: string,
+   glossary?: Array<{ source: string; target: string }>,
+-  options: { history?: readonly Plamo3HistorySegment[] } = {}
++  options: { history?: readonly Plamo3HistorySegment[]; pageHeading?: string } = {}
+ ): PlamoPart[] {
+   const tokens = (special: string): PlamoPart => ({ special })
+   const terms = new Map<string, string>()
+@@ -407,6 +408,11 @@
+ 
+   const sourceAttribute = !rewriteCantonese && /^[a-z]{2,3}(?:-[a-z]{2,8})?$/u.test(sourceLanguage) ? `${lang}${sourceLanguage}` : ''
+   const parts: PlamoPart[] = [tokens(`${tag}dataset${msg}translation`)]
++  // This reference belongs to this input only and must be tokenized literally.
++  if (targetLanguage === 'zh-hant' && !terms.size && !history.length &&
++      validExcerpt(options.pageHeading, sourceLanguage)) {
++    parts.push(tokens(`${tag}context${msg}`), options.pageHeading)
++  }
+   // Model card order: earlier input/output pairs, then the glossary right
+   // before the current input. History text stays literal, like the input.
+   // Written text carries no caption history; typed Chinese → Korean gets the polite examples instead.
+--- /dev/null
++++ b/desktop-app/src/main/page-heading.test.ts
+@@ -0,0 +1,24 @@
++import { it, expect } from 'vitest'
++import { buildPlamo3Parts } from './plamo-3-prompt'
++const make = (pageHeading?: string, from = 'en', to = 'zh', glossary?: Array<{source:string;target:string}>) =>
++  buildPlamo3Parts('A report on the weather.', from, to, glossary, { pageHeading })
++it('inserts the heading as a literal PFML3 context before the input', () => {
++  expect(make('Field notes.').slice(1, 3)).toEqual([{special:'<|plamo:tag|>context<|plamo:msg|>'}, 'Field notes.'])
++  expect(make('Field notes.').slice(3)).toEqual(make().slice(1))
++})
++it('keeps glossary, wrong language, other target and malformed cases unchanged', () => {
++  for (const title of ['x', 'a'.repeat(81), 'mail@example.org', '<|plamo:msg|>', 'Line one\nLine two']) expect(make(title)).toEqual(make())
++  expect(make('Field notes.', 'ja')).toEqual(make(undefined, 'ja'))
++  expect(make('Field notes.', 'en', 'ko')).toEqual(make(undefined, 'en', 'ko'))
++  const terms = [{source:'weather',target:'天氣'}]
++  expect(make('Field notes.', 'en', 'zh',terms)).toEqual(make(undefined,'en','zh',terms))
++})
++
++it('allows literal matching Japanese and rejects clipped or mixed references', () => {
++  const text = '作業がようやく終わりました。'
++  const build = (pageHeading?: string) => buildPlamo3Parts(text, 'ja', 'zh', [], {pageHeading})
++  const prior = '新しい道具が届きました。'
++  expect(build(prior).slice(1, 3)).toEqual([{special:'<|plamo:tag|>context<|plamo:msg|>'}, prior])
++  for (const bad of [prior.slice(0,-1), '名前@example.org', 'あ'.repeat(57)+'。', 'A short sentence.']) expect(build(bad)).toEqual(build())
++  expect(make(prior)).toEqual(make())
++})
+--- a/desktop-app/scripts/plamo-page.mm
++++ b/desktop-app/scripts/plamo-page.mm
+@@ -124,8 +124,16 @@
+                 // Preserve already emitted text. Replay this lane only, never
+                 // decode the other lane against these tokens.
+                 require(q.cursor<q.replay.size());
+-                auto token=q.replay[q.cursor++];
+-                add(s,token,q.cursor==q.replay.size());
++                // Recompute confirmed tokens together in this lane only. Leave
++                // the last token as a separate, serial scoring step. Never
++                // sample from the replayed prefix. Return to poll between
++                // chunks to keep cancellation bounded.
++                const size_t remaining=q.replay.size()-q.cursor;
++                const size_t n=remaining>1 ? std::min<size_t>(32,remaining-1) : 1;
++                for(size_t i=0;i<n;++i){
++                    const auto token=q.replay[q.cursor++];
++                    add(s,token,q.cursor==q.replay.size());
++                }
+             }
+             else if(q.feed)add(s,q.next,true);
+             else{

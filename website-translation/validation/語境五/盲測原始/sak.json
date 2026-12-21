@@ -1,0 +1,2579 @@
+{
+ "phases": [
+  [
+   92,
+   "launch browser"
+  ],
+  [
+   676,
+   "chromium launched"
+  ],
+  [
+   676,
+   "worker"
+  ],
+  [
+   1197,
+   "browser ready"
+  ]
+ ],
+ "requests": [],
+ "events": [],
+ "kind": "sak",
+ "suite": "blind3",
+ "root": "/Volumes/VLWeb471/web-candidate9/candidate/extension",
+ "clock": 1797833187511,
+ "pages": [
+  {
+   "name": "blind-three-1",
+   "start": 1797833189410,
+   "initial": {
+    "active": true,
+    "display": "bilingual",
+    "engine": null,
+    "pending": 10,
+    "done": 0,
+    "total": 10,
+    "host": "example.invalid",
+    "auto": "ask",
+    "targetLanguage": "zh-hant",
+    "pageLanguage": "en",
+    "targetAdjusted": false,
+    "sameLanguage": false,
+    "tokensPerSecond": null,
+    "segmentsPerSecond": null,
+    "skipped": 0
+   },
+   "state": {
+    "active": true,
+    "display": "bilingual",
+    "engine": "plamo",
+    "pending": 0,
+    "done": 10,
+    "total": 10,
+    "host": "example.invalid",
+    "auto": "ask",
+    "targetLanguage": "zh-hant",
+    "pageLanguage": "en",
+    "targetAdjusted": false,
+    "sameLanguage": false,
+    "tokensPerSecond": 78.3,
+    "segmentsPerSecond": 3.8,
+    "skipped": 0
+   },
+   "rows": [
+    {
+     "k": "h1",
+     "orig": "A night at the hilltop observatory",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      59,
+      33,
+      760,
+      34
+     ],
+     "trace": [
+      [
+       16437,
+       "在"
+      ],
+      [
+       16505,
+       "在山頂天文台的夜晚"
+      ]
+     ],
+     "value": "在山頂天文台的夜晚",
+     "box": [
+      59,
+      73,
+      760,
+      34
+     ],
+     "line": null,
+     "source": "在山頂天文台的夜晚",
+     "gap": null,
+     "clipped": [],
+     "lines": 0,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "在山頂天文台的夜晚",
+     "ms": 16505
+    },
+    {
+     "k": "1",
+     "orig": "On clear Thursdays the astronomy club opens the old dome to the public. The walk from the bus stop takes about a quarter of an hour.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      85,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       16907,
+       "在"
+      ],
+      [
+       16943,
+       "在天氣"
+      ],
+      [
+       16985,
+       "在天氣晴朗"
+      ],
+      [
+       17025,
+       "在天氣晴朗的週四，"
+      ],
+      [
+       17066,
+       "在天氣晴朗的週四，天文社"
+      ],
+      [
+       17107,
+       "在天氣晴朗的週四，天文社會向"
+      ],
+      [
+       17147,
+       "在天氣晴朗的週四，天文社會向公眾開放舊"
+      ],
+      [
+       17188,
+       "在天氣晴朗的週四，天文社會向公眾開放舊圓頂"
+      ],
+      [
+       17228,
+       "在天氣晴朗的週四，天文社會向公眾開放舊圓頂。從"
+      ],
+      [
+       17268,
+       "在天氣晴朗的週四，天文社會向公眾開放舊圓頂。從巴士站步行"
+      ],
+      [
+       17309,
+       "在天氣晴朗的週四，天文社會向公眾開放舊圓頂。從巴士站步行約需"
+      ],
+      [
+       17350,
+       "在天氣晴朗的週四，天文社會向公眾開放舊圓頂。從巴士站步行約需半小時"
+      ],
+      [
+       17350,
+       "在天氣晴朗的週四，天文社會向公眾開放舊圓頂。從巴士站步行約需半小時。"
+      ]
+     ],
+     "value": "在天氣晴朗的週四，天文社會向公眾開放舊圓頂。從巴士站步行約需半小時。",
+     "box": [
+      59,
+      125,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      180,
+      760,
+      26
+     ],
+     "source": "On clear Thursdays the astronomy club opens the old dome to the public. The walk from the bus stop takes about a quarter of an hour.",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "在天氣晴朗的週四，天文社會向公眾開放舊圓頂。從巴士站步行約需半小時。",
+     "ms": 17350
+    },
+    {
+     "k": "2",
+     "orig": "Our newest telescope arrived in March without a mount. Two members built one out of parts from an old sewing machine.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      151,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       16910,
+       "我們"
+      ],
+      [
+       16950,
+       "我們最新的"
+      ],
+      [
+       16990,
+       "我們最新的望遠鏡於"
+      ],
+      [
+       17031,
+       "我們最新的望遠鏡於三月送達"
+      ],
+      [
+       17072,
+       "我們最新的望遠鏡於三月送達，當時"
+      ],
+      [
+       17112,
+       "我們最新的望遠鏡於三月送達，當時還沒有"
+      ],
+      [
+       17153,
+       "我們最新的望遠鏡於三月送達，當時還沒有支架。兩"
+      ],
+      [
+       17193,
+       "我們最新的望遠鏡於三月送達，當時還沒有支架。兩名成員"
+      ],
+      [
+       17238,
+       "我們最新的望遠鏡於三月送達，當時還沒有支架。兩名成員利用舊縫"
+      ],
+      [
+       17282,
+       "我們最新的望遠鏡於三月送達，當時還沒有支架。兩名成員利用舊縫紉機"
+      ],
+      [
+       17322,
+       "我們最新的望遠鏡於三月送達，當時還沒有支架。兩名成員利用舊縫紉機的零"
+      ],
+      [
+       17362,
+       "我們最新的望遠鏡於三月送達，當時還沒有支架。兩名成員利用舊縫紉機的零件組"
+      ],
+      [
+       17407,
+       "我們最新的望遠鏡於三月送達，當時還沒有支架。兩名成員利用舊縫紉機的零件組裝了一台"
+      ],
+      [
+       17414,
+       "我們最新的望遠鏡於三月送達，當時還沒有支架。兩名成員利用舊縫紉機的零件組裝了一台。"
+      ]
+     ],
+     "value": "我們最新的望遠鏡於三月送達，當時還沒有支架。兩名成員利用舊縫紉機的零件組裝了一台。",
+     "box": [
+      59,
+      221,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      276,
+      760,
+      26
+     ],
+     "source": "Our newest telescope arrived in March without a mount. Two members built one out of parts from an old sewing machine.",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "我們最新的望遠鏡於三月送達，當時還沒有支架。兩名成員利用舊縫紉機的零件組裝了一台。",
+     "ms": 17414
+    },
+    {
+     "k": "3",
+     "orig": "It weighs more than the telescope itself. We leave it on the roof even when the rest of the equipment goes back downstairs.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      217,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       17422,
+       "它"
+      ],
+      [
+       17556,
+       "它的重量超過了望遠鏡本身。"
+      ],
+      [
+       17761,
+       "它的重量超過了望遠鏡本身。即使其他設備都下樓了，我們仍將它留在屋頂上。"
+      ]
+     ],
+     "value": "它的重量超過了望遠鏡本身。即使其他設備都下樓了，我們仍將它留在屋頂上。",
+     "box": [
+      59,
+      316,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      371,
+      760,
+      26
+     ],
+     "source": "It weighs more than the telescope itself. We leave it on the roof even when the rest of the equipment goes back downstairs.",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "它的重量超過了望遠鏡本身。即使其他設備都下樓了，我們仍將它留在屋頂上。",
+     "ms": 17761
+    },
+    {
+     "k": "4",
+     "orig": "Before anyone looks through the lens, we turn off all the white lights. A red lamp stays on beside the steps so that nobody trips.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      282,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       17761,
+       "在"
+      ],
+      [
+       18023,
+       "在任何人看向鏡頭之前，我們先關掉所有的白燈。"
+      ],
+      [
+       18201,
+       "在任何人看向鏡頭之前，我們先關掉所有的白燈。階梯旁留著一盞紅燈，以免有人絆倒。"
+      ]
+     ],
+     "value": "在任何人看向鏡頭之前，我們先關掉所有的白燈。階梯旁留著一盞紅燈，以免有人絆倒。",
+     "box": [
+      59,
+      411,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      466,
+      760,
+      26
+     ],
+     "source": "Before anyone looks through the lens, we turn off all the white lights. A red lamp stays on beside the steps so that nobody trips.",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "在任何人看向鏡頭之前，我們先關掉所有的白燈。階梯旁留著一盞紅燈，以免有人絆倒。",
+     "ms": 18201
+    },
+    {
+     "k": "5",
+     "orig": "The first group had just found Saturn when a bank of cloud rolled in. By the time the sky cleared, only three visitors were still there.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      348,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       18201,
+       "第"
+      ],
+      [
+       18439,
+       "第一組人剛發現土星，這時一片雲層湧入。"
+      ],
+      [
+       18612,
+       "第一組人剛發現土星，這時一片雲層湧入。等到天空晴朗時，現場僅剩三名訪客。"
+      ]
+     ],
+     "value": "第一組人剛發現土星，這時一片雲層湧入。等到天空晴朗時，現場僅剩三名訪客。",
+     "box": [
+      59,
+      507,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      562,
+      760,
+      26
+     ],
+     "source": "The first group had just found Saturn when a bank of cloud rolled in. By the time the sky cleared, only three visitors were still there.",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "第一組人剛發現土星，這時一片雲層湧入。等到天空晴朗時，現場僅剩三名訪客。",
+     "ms": 18612
+    },
+    {
+     "k": "6",
+     "orig": "One of them asked to take a picture with her phone. She held it against the eyepiece but forgot to switch off the flash.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      414,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       16910,
+       "其中"
+      ],
+      [
+       17106,
+       "其中一人要求用手機拍照。"
+      ],
+      [
+       17372,
+       "其中一人要求用手機拍照。她將手機貼在觀光鏡上，卻忘了關掉閃光燈。"
+      ]
+     ],
+     "value": "其中一人要求用手機拍照。她將手機貼在觀光鏡上，卻忘了關掉閃光燈。",
+     "box": [
+      59,
+      602,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      657,
+      760,
+      26
+     ],
+     "source": "One of them asked to take a picture with her phone. She held it against the eyepiece but forgot to switch off the flash.",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "其中一人要求用手機拍照。她將手機貼在觀光鏡上，卻忘了關掉閃光燈。",
+     "ms": 17372
+    },
+    {
+     "k": "7",
+     "orig": "The image on the screen showed her own face instead of the planet. On her second attempt even the rings were visible.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      479,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       17374,
+       "螢"
+      ],
+      [
+       17623,
+       "螢幕上的影像顯示的是她自己的臉孔，而非行星。"
+      ],
+      [
+       17806,
+       "螢幕上的影像顯示的是她自己的臉孔，而非行星。在第二次嘗試時，甚至連戒指都清晰可見。"
+      ]
+     ],
+     "value": "螢幕上的影像顯示的是她自己的臉孔，而非行星。在第二次嘗試時，甚至連戒指都清晰可見。",
+     "box": [
+      59,
+      698,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      753,
+      760,
+      26
+     ],
+     "source": "The image on the screen showed her own face instead of the planet. On her second attempt even the rings were visible.",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "螢幕上的影像顯示的是她自己的臉孔，而非行星。在第二次嘗試時，甚至連戒指都清晰可見。",
+     "ms": 17806
+    },
+    {
+     "k": "8",
+     "orig": "We no longer take bookings for the last hour of the evening. Anyone already in line at half past nine can stay until it is their turn.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      545,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       17811,
+       "我們"
+      ],
+      [
+       17989,
+       "我們不再接受晚間最後一小時的預約。"
+      ],
+      [
+       18239,
+       "我們不再接受晚間最後一小時的預約。任何在九點半已排隊的人，都可以留到輪到他們為止。"
+      ]
+     ],
+     "value": "我們不再接受晚間最後一小時的預約。任何在九點半已排隊的人，都可以留到輪到他們為止。",
+     "box": [
+      59,
+      793,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      848,
+      760,
+      26
+     ],
+     "source": "We no longer take bookings for the last hour of the evening. Anyone already in line at half past nine can stay until it is their turn.",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "我們不再接受晚間最後一小時的預約。任何在九點半已排隊的人，都可以留到輪到他們為止。",
+     "ms": 18239
+    },
+    {
+     "k": "9",
+     "orig": "Next month the lift will be out of service for repairs. Until it is working again, we will set up a smaller instrument in the garden as well.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      610,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       18239,
+       "下"
+      ],
+      [
+       18456,
+       "下個月，電梯將因維修而停用。"
+      ],
+      [
+       18676,
+       "下個月，電梯將因維修而停用。在恢復運作之前，我們也會在花園裡設置一台較小的儀器。"
+      ]
+     ],
+     "value": "下個月，電梯將因維修而停用。在恢復運作之前，我們也會在花園裡設置一台較小的儀器。",
+     "box": [
+      59,
+      888,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      943,
+      760,
+      26
+     ],
+     "source": "Next month the lift will be out of service for repairs. Until it is working again, we will set up a smaller instrument in the garden as well.",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "下個月，電梯將因維修而停用。在恢復運作之前，我們也會在花園裡設置一台較小的儀器。",
+     "ms": 18676
+    }
+   ],
+   "metrics": {
+    "coverage": 10,
+    "total": 10,
+    "preview": 16985,
+    "first": 17350,
+    "screen": 18676,
+    "body": 18676,
+    "full": 18676
+   },
+   "overflow": [
+    1140,
+    1140,
+    null
+   ],
+   "diff": []
+  },
+  {
+   "name": "blind-three-2",
+   "start": 1797833208944,
+   "initial": {
+    "active": true,
+    "display": "bilingual",
+    "engine": null,
+    "pending": 10,
+    "done": 0,
+    "total": 10,
+    "host": "example.invalid",
+    "auto": "ask",
+    "targetLanguage": "zh-hant",
+    "pageLanguage": "en",
+    "targetAdjusted": false,
+    "sameLanguage": false,
+    "tokensPerSecond": null,
+    "segmentsPerSecond": null,
+    "skipped": 0
+   },
+   "state": {
+    "active": true,
+    "display": "bilingual",
+    "engine": "plamo",
+    "pending": 0,
+    "done": 10,
+    "total": 10,
+    "host": "example.invalid",
+    "auto": "ask",
+    "targetLanguage": "zh-hant",
+    "pageLanguage": "en",
+    "targetAdjusted": false,
+    "sameLanguage": false,
+    "tokensPerSecond": 69.9,
+    "segmentsPerSecond": 4,
+    "skipped": 0
+   },
+   "rows": [
+    {
+     "k": "h1",
+     "orig": "How we dye wool with plants",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      59,
+      33,
+      760,
+      34
+     ],
+     "trace": [
+      [
+       82,
+       "我們"
+      ],
+      [
+       128,
+       "我們如何用植物染羊毛"
+      ]
+     ],
+     "value": "我們如何用植物染羊毛",
+     "box": [
+      59,
+      73,
+      760,
+      34
+     ],
+     "line": null,
+     "source": "我們如何用植物染羊毛",
+     "gap": null,
+     "clipped": [],
+     "lines": 0,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "我們如何用植物染羊毛",
+     "ms": 128
+    },
+    {
+     "k": "10",
+     "orig": "My sister and I used to buy all our yarn already dyed. These days we buy plain wool and get most of our colours from the garden.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      85,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       531,
+       "我"
+      ],
+      [
+       568,
+       "我和"
+      ],
+      [
+       608,
+       "我和姊"
+      ],
+      [
+       649,
+       "我和姊姊以前"
+      ],
+      [
+       693,
+       "我和姊姊以前都買"
+      ],
+      [
+       733,
+       "我和姊姊以前都買全已染好"
+      ],
+      [
+       774,
+       "我和姊姊以前都買全已染好的毛"
+      ],
+      [
+       789,
+       "我和姊姊以前都買全已染好的毛線。"
+      ],
+      [
+       831,
+       "我和姊姊以前都買全已染好的毛線。現在我們"
+      ],
+      [
+       875,
+       "我和姊姊以前都買全已染好的毛線。現在我們買素"
+      ],
+      [
+       915,
+       "我和姊姊以前都買全已染好的毛線。現在我們買素色羊毛，大部分"
+      ],
+      [
+       955,
+       "我和姊姊以前都買全已染好的毛線。現在我們買素色羊毛，大部分的顏"
+      ],
+      [
+       999,
+       "我和姊姊以前都買全已染好的毛線。現在我們買素色羊毛，大部分的顏色都從花園"
+      ],
+      [
+       1041,
+       "我和姊姊以前都買全已染好的毛線。現在我們買素色羊毛，大部分的顏色都從花園弄來"
+      ],
+      [
+       1056,
+       "我和姊姊以前都買全已染好的毛線。現在我們買素色羊毛，大部分的顏色都從花園弄來。"
+      ]
+     ],
+     "value": "我和姊姊以前都買全已染好的毛線。現在我們買素色羊毛，大部分的顏色都從花園弄來。",
+     "box": [
+      59,
+      125,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      180,
+      760,
+      26
+     ],
+     "source": "My sister and I used to buy all our yarn already dyed. These days we buy plain wool and get most of our colours from the garden.",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "我和姊姊以前都買全已染好的毛線。現在我們買素色羊毛，大部分的顏色都從花園弄來。",
+     "ms": 1056
+    },
+    {
+     "k": "11",
+     "orig": "We save the outer skins every time we cook with onions. A paper bag holds enough for two small batches.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      151,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       533,
+       "每"
+      ],
+      [
+       572,
+       "每次用"
+      ],
+      [
+       612,
+       "每次用洋"
+      ],
+      [
+       652,
+       "每次用洋蔥烹"
+      ],
+      [
+       693,
+       "每次用洋蔥烹飪時"
+      ],
+      [
+       733,
+       "每次用洋蔥烹飪時，我們"
+      ],
+      [
+       774,
+       "每次用洋蔥烹飪時，我們都會"
+      ],
+      [
+       803,
+       "每次用洋蔥烹飪時，我們都會保留外皮。"
+      ],
+      [
+       843,
+       "每次用洋蔥烹飪時，我們都會保留外皮。一個"
+      ],
+      [
+       884,
+       "每次用洋蔥烹飪時，我們都會保留外皮。一個紙袋足"
+      ],
+      [
+       924,
+       "每次用洋蔥烹飪時，我們都會保留外皮。一個紙袋足以裝兩批"
+      ],
+      [
+       966,
+       "每次用洋蔥烹飪時，我們都會保留外皮。一個紙袋足以裝兩批小份"
+      ],
+      [
+       1006,
+       "每次用洋蔥烹飪時，我們都會保留外皮。一個紙袋足以裝兩批小份量的洋"
+      ],
+      [
+       1041,
+       "每次用洋蔥烹飪時，我們都會保留外皮。一個紙袋足以裝兩批小份量的洋蔥。"
+      ]
+     ],
+     "value": "每次用洋蔥烹飪時，我們都會保留外皮。一個紙袋足以裝兩批小份量的洋蔥。",
+     "box": [
+      59,
+      221,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      276,
+      760,
+      26
+     ],
+     "source": "We save the outer skins every time we cook with onions. A paper bag holds enough for two small batches.",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "每次用洋蔥烹飪時，我們都會保留外皮。一個紙袋足以裝兩批小份量的洋蔥。",
+     "ms": 1041
+    },
+    {
+     "k": "12",
+     "orig": "The first batch came out much paler than we expected. We had taken the wool out of the pot while the liquid was still hot.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      217,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1068,
+       "第"
+      ],
+      [
+       1273,
+       "第一批的洋蔥比預期淡得多。"
+      ],
+      [
+       1513,
+       "第一批的洋蔥比預期淡得多。我們在液體還熱的時候就把羊毛從鍋中取出了。"
+      ]
+     ],
+     "value": "第一批的洋蔥比預期淡得多。我們在液體還熱的時候就把羊毛從鍋中取出了。",
+     "box": [
+      59,
+      316,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      371,
+      760,
+      26
+     ],
+     "source": "The first batch came out much paler than we expected. We had taken the wool out of the pot while the liquid was still hot.",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "第一批的洋蔥比預期淡得多。我們在液體還熱的時候就把羊毛從鍋中取出了。",
+     "ms": 1513
+    },
+    {
+     "k": "13",
+     "orig": "For the next one we left it in overnight. By morning the water had almost no colour left, but the wool was a deep gold.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      282,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1513,
+       "下"
+      ],
+      [
+       1722,
+       "下一批的話，我們就把它留到隔夜。"
+      ],
+      [
+       1988,
+       "下一批的話，我們就把它留到隔夜。到了早上，水幾乎沒留下任何顏色，但羊毛卻是深金色的。"
+      ]
+     ],
+     "value": "下一批的話，我們就把它留到隔夜。到了早上，水幾乎沒留下任何顏色，但羊毛卻是深金色的。",
+     "box": [
+      59,
+      411,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      466,
+      760,
+      26
+     ],
+     "source": "For the next one we left it in overnight. By morning the water had almost no colour left, but the wool was a deep gold.",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "下一批的話，我們就把它留到隔夜。到了早上，水幾乎沒留下任何顏色，但羊毛卻是深金色的。",
+     "ms": 1988
+    },
+    {
+     "k": "14",
+     "orig": "Some people add salt at this stage. We tried that once and could see no difference at all.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      348,
+      760,
+      26
+     ],
+     "trace": [
+      [
+       1996,
+       "有些"
+      ],
+      [
+       2122,
+       "有些人會在這個階段加入鹽。"
+      ],
+      [
+       2275,
+       "有些人會在這個階段加入鹽。我們試過一次，完全沒發現任何差異。"
+      ]
+     ],
+     "value": "有些人會在這個階段加入鹽。我們試過一次，完全沒發現任何差異。",
+     "box": [
+      59,
+      507,
+      760,
+      56
+     ],
+     "line": [
+      59,
+      536,
+      760,
+      26
+     ],
+     "source": "Some people add salt at this stage. We tried that once and could see no difference at all.",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "有些人會在這個階段加入鹽。我們試過一次，完全沒發現任何差異。",
+     "ms": 2275
+    },
+    {
+     "k": "15",
+     "orig": "If you rinse it under a running tap, keep the temperature steady. A sudden change can make the fibres stick together.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      388,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       533,
+       "如果"
+      ],
+      [
+       872,
+       "如果你在流水龍頭下沖洗，請保持溫度穩定。"
+      ],
+      [
+       1055,
+       "如果你在流水龍頭下沖洗，請保持溫度穩定。突然的溫度變化可能會導致纖維黏在一起。"
+      ]
+     ],
+     "value": "如果你在流水龍頭下沖洗，請保持溫度穩定。突然的溫度變化可能會導致纖維黏在一起。",
+     "box": [
+      59,
+      576,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      631,
+      760,
+      26
+     ],
+     "source": "If you rinse it under a running tap, keep the temperature steady. A sudden change can make the fibres stick together.",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "如果你在流水龍頭下沖洗，請保持溫度穩定。突然的溫度變化可能會導致纖維黏在一起。",
+     "ms": 1055
+    },
+    {
+     "k": "16",
+     "orig": "We hang the wet yarn in the shade rather than in direct sunlight. It usually takes a full day to dry, sometimes longer in winter.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      453,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1056,
+       "我們"
+      ],
+      [
+       1305,
+       "我們將濕毛線掛在陰涼處，而非陽光直射下。"
+      ],
+      [
+       1513,
+       "我們將濕毛線掛在陰涼處，而非陽光直射下。通常需要一整天才能晾乾，冬天有時會更久。"
+      ]
+     ],
+     "value": "我們將濕毛線掛在陰涼處，而非陽光直射下。通常需要一整天才能晾乾，冬天有時會更久。",
+     "box": [
+      59,
+      672,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      727,
+      760,
+      26
+     ],
+     "source": "We hang the wet yarn in the shade rather than in direct sunlight. It usually takes a full day to dry, sometimes longer in winter.",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "我們將濕毛線掛在陰涼處，而非陽光直射下。通常需要一整天才能晾乾，冬天有時會更久。",
+     "ms": 1513
+    },
+    {
+     "k": "17",
+     "orig": "I tie a short sample to a card and write the date on the back. My sister keeps the rest until she has enough to knit a pair of gloves.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      519,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1513,
+       "我"
+      ],
+      [
+       1789,
+       "我將一個短樣品繫在卡片上，並在背面寫上日期。"
+      ],
+      [
+       2105,
+       "我將一個短樣品繫在卡片上，並在背面寫上日期。我妹妹則把剩下的留著，直到她編好一副手套就夠用。"
+      ]
+     ],
+     "value": "我將一個短樣品繫在卡片上，並在背面寫上日期。我妹妹則把剩下的留著，直到她編好一副手套就夠用。",
+     "box": [
+      59,
+      767,
+      760,
+      108
+     ],
+     "line": [
+      59,
+      822,
+      760,
+      53
+     ],
+     "source": "I tie a short sample to a card and write the date on the back. My sister keeps the rest until she has enough to knit a pair of gloves.",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "我將一個短樣品繫在卡片上，並在背面寫上日期。我妹妹則把剩下的留著，直到她編好一副手套就夠用。",
+     "ms": 2105
+    },
+    {
+     "k": "18",
+     "orig": "An order for matching scarves came in last week. We turned it down because we cannot promise the same shade twice.",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      585,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       2105,
+       "上"
+      ],
+      [
+       2322,
+       "上週收到了一份配套圍巾的訂單。"
+      ],
+      [
+       2455,
+       "上週收到了一份配套圍巾的訂單。我們婉拒了，因為無法保證同一種色調會重複出現。"
+      ]
+     ],
+     "value": "上週收到了一份配套圍巾的訂單。我們婉拒了，因為無法保證同一種色調會重複出現。",
+     "box": [
+      59,
+      889,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      944,
+      760,
+      26
+     ],
+     "source": "An order for matching scarves came in last week. We turned it down because we cannot promise the same shade twice.",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "上週收到了一份配套圍巾的訂單。我們婉拒了，因為無法保證同一種色調會重複出現。",
+     "ms": 2455
+    }
+   ],
+   "metrics": {
+    "coverage": 10,
+    "total": 10,
+    "preview": 649,
+    "first": 1056,
+    "screen": 2455,
+    "body": 2455,
+    "full": 2455
+   },
+   "overflow": [
+    1140,
+    1140,
+    null
+   ],
+   "diff": []
+  },
+  {
+   "name": "blind-three-3",
+   "start": 1797833212243,
+   "initial": {
+    "active": true,
+    "display": "bilingual",
+    "engine": null,
+    "pending": 10,
+    "done": 0,
+    "total": 10,
+    "host": "example.invalid",
+    "auto": "ask",
+    "targetLanguage": "zh-hant",
+    "pageLanguage": "ja",
+    "targetAdjusted": false,
+    "sameLanguage": false,
+    "tokensPerSecond": null,
+    "segmentsPerSecond": null,
+    "skipped": 0
+   },
+   "state": {
+    "active": true,
+    "display": "bilingual",
+    "engine": "plamo",
+    "pending": 0,
+    "done": 10,
+    "total": 10,
+    "host": "example.invalid",
+    "auto": "ask",
+    "targetLanguage": "zh-hant",
+    "pageLanguage": "ja",
+    "targetAdjusted": false,
+    "sameLanguage": false,
+    "tokensPerSecond": 71.3,
+    "segmentsPerSecond": 4.2,
+    "skipped": 0
+   },
+   "rows": [
+    {
+     "k": "h1",
+     "orig": "市民プールの利用方法が変わります",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      59,
+      33,
+      760,
+      34
+     ],
+     "trace": [
+      [
+       82,
+       "市民"
+      ],
+      [
+       168,
+       "市民泳池的使用方式將有所變更"
+      ]
+     ],
+     "value": "市民泳池的使用方式將有所變更",
+     "box": [
+      59,
+      73,
+      760,
+      34
+     ],
+     "line": null,
+     "source": "市民泳池的使用方式將有所變更",
+     "gap": null,
+     "clipped": [],
+     "lines": 0,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "市民泳池的使用方式將有所變更",
+     "ms": 168
+    },
+    {
+     "k": "19",
+     "orig": "来月から市民プールの開場時刻が一時間早くなります。ただし、日曜日はこれまでと同じ午前九時に開きます。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      85,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       545,
+       "從"
+      ],
+      [
+       585,
+       "從下個"
+      ],
+      [
+       626,
+       "從下個月起"
+      ],
+      [
+       666,
+       "從下個月起，市民泳池"
+      ],
+      [
+       706,
+       "從下個月起，市民泳池的開放"
+      ],
+      [
+       747,
+       "從下個月起，市民泳池的開放時間將"
+      ],
+      [
+       795,
+       "從下個月起，市民泳池的開放時間將提前一小時"
+      ],
+      [
+       837,
+       "從下個月起，市民泳池的開放時間將提前一小時。不"
+      ],
+      [
+       877,
+       "從下個月起，市民泳池的開放時間將提前一小時。不過，週日"
+      ],
+      [
+       919,
+       "從下個月起，市民泳池的開放時間將提前一小時。不過，週日仍將"
+      ],
+      [
+       960,
+       "從下個月起，市民泳池的開放時間將提前一小時。不過，週日仍將與以"
+      ],
+      [
+       1004,
+       "從下個月起，市民泳池的開放時間將提前一小時。不過，週日仍將與以往相同，於"
+      ],
+      [
+       1044,
+       "從下個月起，市民泳池的開放時間將提前一小時。不過，週日仍將與以往相同，於上午"
+      ],
+      [
+       1084,
+       "從下個月起，市民泳池的開放時間將提前一小時。不過，週日仍將與以往相同，於上午九點"
+      ],
+      [
+       1087,
+       "從下個月起，市民泳池的開放時間將提前一小時。不過，週日仍將與以往相同，於上午九點開放。"
+      ]
+     ],
+     "value": "從下個月起，市民泳池的開放時間將提前一小時。不過，週日仍將與以往相同，於上午九點開放。",
+     "box": [
+      59,
+      125,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      180,
+      760,
+      26
+     ],
+     "source": "来月から市民プールの開場時刻が一時間早くなります。ただし、日曜日はこれまでと同じ午前九時に開きます。",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "從下個月起，市民泳池的開放時間將提前一小時。不過，週日仍將與以往相同，於上午九點開放。",
+     "ms": 1087
+    },
+    {
+     "k": "20",
+     "orig": "玄関を入って右手に新しい券売機を設置しました。回数券をお持ちの方は、そのまま受付にお進みください。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      151,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       547,
+       "進入"
+      ],
+      [
+       586,
+       "進入玄關"
+      ],
+      [
+       631,
+       "進入玄關後，"
+      ],
+      [
+       672,
+       "進入玄關後，右手邊設有新的"
+      ],
+      [
+       712,
+       "進入玄關後，右手邊設有新的自動售"
+      ],
+      [
+       754,
+       "進入玄關後，右手邊設有新的自動售票機。持"
+      ],
+      [
+       795,
+       "進入玄關後，右手邊設有新的自動售票機。持有多次"
+      ],
+      [
+       837,
+       "進入玄關後，右手邊設有新的自動售票機。持有多次票的"
+      ],
+      [
+       877,
+       "進入玄關後，右手邊設有新的自動售票機。持有多次票的人請直接前往"
+      ],
+      [
+       919,
+       "進入玄關後，右手邊設有新的自動售票機。持有多次票的人請直接前往櫃"
+      ],
+      [
+       950,
+       "進入玄關後，右手邊設有新的自動售票機。持有多次票的人請直接前往櫃檯。"
+      ]
+     ],
+     "value": "進入玄關後，右手邊設有新的自動售票機。持有多次票的人請直接前往櫃檯。",
+     "box": [
+      59,
+      221,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      276,
+      760,
+      26
+     ],
+     "source": "玄関を入って右手に新しい券売機を設置しました。回数券をお持ちの方は、そのまま受付にお進みください。",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "進入玄關後，右手邊設有新的自動售票機。持有多次票的人請直接前往櫃檯。",
+     "ms": 950
+    },
+    {
+     "k": "21",
+     "orig": "この機械では紙幣も使えますが、おつりはすべて硬貨で出ます。両替だけのご利用はご遠慮ください。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      217,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       978,
+       "此"
+      ],
+      [
+       1256,
+       "此機台雖可使用紙幣，但找零全部以硬幣形式發放。"
+      ],
+      [
+       1352,
+       "此機台雖可使用紙幣，但找零全部以硬幣形式發放。請勿僅用於換錢。"
+      ]
+     ],
+     "value": "此機台雖可使用紙幣，但找零全部以硬幣形式發放。請勿僅用於換錢。",
+     "box": [
+      59,
+      316,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      371,
+      760,
+      26
+     ],
+     "source": "この機械では紙幣も使えますが、おつりはすべて硬貨で出ます。両替だけのご利用はご遠慮ください。",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "此機台雖可使用紙幣，但找零全部以硬幣形式發放。請勿僅用於換錢。",
+     "ms": 1352
+    },
+    {
+     "k": "22",
+     "orig": "更衣室のロッカーを使うには百円玉が一枚必要です。鍵を差し込んで扉を開けると、お金が戻ります。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      282,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1352,
+       "使用"
+      ],
+      [
+       1539,
+       "使用更衣室的置物櫃需要一枚百日圓硬幣。"
+      ],
+      [
+       1776,
+       "使用更衣室的置物櫃需要一枚百日圓硬幣。將鑰匙插入後開門，即可取回錢幣。"
+      ]
+     ],
+     "value": "使用更衣室的置物櫃需要一枚百日圓硬幣。將鑰匙插入後開門，即可取回錢幣。",
+     "box": [
+      59,
+      411,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      466,
+      760,
+      26
+     ],
+     "source": "更衣室のロッカーを使うには百円玉が一枚必要です。鍵を差し込んで扉を開けると、お金が戻ります。",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "使用更衣室的置物櫃需要一枚百日圓硬幣。將鑰匙插入後開門，即可取回錢幣。",
+     "ms": 1776
+    },
+    {
+     "k": "23",
+     "orig": "その鍵は手首につけたまま泳いでください。プールの端に置いたままにすると、ほかの人のものと区別がつきません。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      348,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1776,
+       "請"
+      ],
+      [
+       1956,
+       "請將鑰匙戴在手腕上游泳。"
+      ],
+      [
+       2312,
+       "請將鑰匙戴在手腕上游泳。若將鑰匙留在泳池邊，將無法與他人的鑰匙區分開來。"
+      ]
+     ],
+     "value": "請將鑰匙戴在手腕上游泳。若將鑰匙留在泳池邊，將無法與他人的鑰匙區分開來。",
+     "box": [
+      59,
+      507,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      562,
+      760,
+      26
+     ],
+     "source": "その鍵は手首につけたまま泳いでください。プールの端に置いたままにすると、ほかの人のものと区別がつきません。",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "請將鑰匙戴在手腕上游泳。若將鑰匙留在泳池邊，將無法與他人的鑰匙區分開來。",
+     "ms": 2312
+    },
+    {
+     "k": "24",
+     "orig": "平日の夕方は手前の二つのコースを子どもの教室に使います。教室が終わるまでは奥のコースで泳いでください。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      414,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       548,
+       "平日"
+      ],
+      [
+       856,
+       "平日傍晚，會將前面的兩條泳道用於孩子的教室。"
+      ],
+      [
+       1101,
+       "平日傍晚，會將前面的兩條泳道用於孩子的教室。在教室結束前，請沿著後面的泳道游泳。"
+      ]
+     ],
+     "value": "平日傍晚，會將前面的兩條泳道用於孩子的教室。在教室結束前，請沿著後面的泳道游泳。",
+     "box": [
+      59,
+      602,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      657,
+      760,
+      26
+     ],
+     "source": "平日の夕方は手前の二つのコースを子どもの教室に使います。教室が終わるまでは奥のコースで泳いでください。",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "平日傍晚，會將前面的兩條泳道用於孩子的教室。在教室結束前，請沿著後面的泳道游泳。",
+     "ms": 1101
+    },
+    {
+     "k": "25",
+     "orig": "水の中を歩きたい方のために、壁に沿って手すりを取り付けました。そこでは泳いだり、立ち止まって話をしたりしないでください。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      479,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1101,
+       "為了"
+      ],
+      [
+       1389,
+       "為了方便想在水中行走的人，我們在牆邊安裝了扶手。"
+      ],
+      [
+       1570,
+       "為了方便想在水中行走的人，我們在牆邊安裝了扶手。請不要在那裡游泳，或停下來聊天。"
+      ]
+     ],
+     "value": "為了方便想在水中行走的人，我們在牆邊安裝了扶手。請不要在那裡游泳，或停下來聊天。",
+     "box": [
+      59,
+      698,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      753,
+      760,
+      26
+     ],
+     "source": "水の中を歩きたい方のために、壁に沿って手すりを取り付けました。そこでは泳いだり、立ち止まって話をしたりしないでください。",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "為了方便想在水中行走的人，我們在牆邊安裝了扶手。請不要在那裡游泳，或停下來聊天。",
+     "ms": 1570
+    },
+    {
+     "k": "26",
+     "orig": "雷が聞こえた場合は、係員の指示に従って水から上がってください。雨が降っていなくても同じです。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      545,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1570,
+       "若"
+      ],
+      [
+       1805,
+       "若聽到雷聲，請依照工作人員的指示離開水中。"
+      ],
+      [
+       1896,
+       "若聽到雷聲，請依照工作人員的指示離開水中。即使沒有下雨也一樣。"
+      ]
+     ],
+     "value": "若聽到雷聲，請依照工作人員的指示離開水中。即使沒有下雨也一樣。",
+     "box": [
+      59,
+      793,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      848,
+      760,
+      26
+     ],
+     "source": "雷が聞こえた場合は、係員の指示に従って水から上がってください。雨が降っていなくても同じです。",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "若聽到雷聲，請依照工作人員的指示離開水中。即使沒有下雨也一樣。",
+     "ms": 1896
+    },
+    {
+     "k": "27",
+     "orig": "忘れ物は受付で二週間お預かりします。水着に名前が書いてあっても、こちらから連絡することはありません。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      610,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1896,
+       "遺"
+      ],
+      [
+       2090,
+       "遺忘物品將在櫃檯寄放兩週。"
+      ],
+      [
+       2313,
+       "遺忘物品將在櫃檯寄放兩週。即使泳衣上有寫上姓名，我們也不會主動聯絡。"
+      ]
+     ],
+     "value": "遺忘物品將在櫃檯寄放兩週。即使泳衣上有寫上姓名，我們也不會主動聯絡。",
+     "box": [
+      59,
+      888,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      943,
+      760,
+      26
+     ],
+     "source": "忘れ物は受付で二週間お預かりします。水着に名前が書いてあっても、こちらから連絡することはありません。",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "遺忘物品將在櫃檯寄放兩週。即使泳衣上有寫上姓名，我們也不會主動聯絡。",
+     "ms": 2313
+    }
+   ],
+   "metrics": {
+    "coverage": 10,
+    "total": 10,
+    "preview": 626,
+    "first": 1087,
+    "screen": 2313,
+    "body": 2313,
+    "full": 2313
+   },
+   "overflow": [
+    1140,
+    1140,
+    null
+   ],
+   "diff": []
+  },
+  {
+   "name": "blind-three-4",
+   "start": 1797833215395,
+   "initial": {
+    "active": true,
+    "display": "bilingual",
+    "engine": null,
+    "pending": 10,
+    "done": 0,
+    "total": 10,
+    "host": "example.invalid",
+    "auto": "ask",
+    "targetLanguage": "zh-hant",
+    "pageLanguage": "ja",
+    "targetAdjusted": false,
+    "sameLanguage": false,
+    "tokensPerSecond": null,
+    "segmentsPerSecond": null,
+    "skipped": 0
+   },
+   "state": {
+    "active": true,
+    "display": "bilingual",
+    "engine": "plamo",
+    "pending": 0,
+    "done": 10,
+    "total": 10,
+    "host": "example.invalid",
+    "auto": "ask",
+    "targetLanguage": "zh-hant",
+    "pageLanguage": "ja",
+    "targetAdjusted": false,
+    "sameLanguage": false,
+    "tokensPerSecond": 66.5,
+    "segmentsPerSecond": 3.8,
+    "skipped": 0
+   },
+   "rows": [
+    {
+     "k": "h1",
+     "orig": "港で小さな船を直した夏",
+     "prose": false,
+     "visible": true,
+     "initial": [
+      59,
+      33,
+      760,
+      34
+     ],
+     "trace": [
+      [
+       157,
+       "在"
+      ],
+      [
+       247,
+       "在港口修理小船的夏天"
+      ]
+     ],
+     "value": "在港口修理小船的夏天",
+     "box": [
+      59,
+      73,
+      760,
+      34
+     ],
+     "line": null,
+     "source": "在港口修理小船的夏天",
+     "gap": null,
+     "clipped": [],
+     "lines": 0,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "在港口修理小船的夏天",
+     "ms": 247
+    },
+    {
+     "k": "28",
+     "orig": "叔父が漁をやめた年に、木でできた小さな船を譲ってくれました。夏休みの間に父と二人で直すことにしました。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      85,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       605,
+       "在"
+      ],
+      [
+       642,
+       "在我叔"
+      ],
+      [
+       682,
+       "在我叔叔停止"
+      ],
+      [
+       726,
+       "在我叔叔停止捕魚的那"
+      ],
+      [
+       766,
+       "在我叔叔停止捕魚的那一年"
+      ],
+      [
+       807,
+       "在我叔叔停止捕魚的那一年，他"
+      ],
+      [
+       852,
+       "在我叔叔停止捕魚的那一年，他把一艘木製"
+      ],
+      [
+       893,
+       "在我叔叔停止捕魚的那一年，他把一艘木製的小"
+      ],
+      [
+       934,
+       "在我叔叔停止捕魚的那一年，他把一艘木製的小船讓給了"
+      ],
+      [
+       959,
+       "在我叔叔停止捕魚的那一年，他把一艘木製的小船讓給了我。"
+      ],
+      [
+       1000,
+       "在我叔叔停止捕魚的那一年，他把一艘木製的小船讓給了我。暑假"
+      ],
+      [
+       1041,
+       "在我叔叔停止捕魚的那一年，他把一艘木製的小船讓給了我。暑假期間，"
+      ],
+      [
+       1081,
+       "在我叔叔停止捕魚的那一年，他把一艘木製的小船讓給了我。暑假期間，我和"
+      ],
+      [
+       1126,
+       "在我叔叔停止捕魚的那一年，他把一艘木製的小船讓給了我。暑假期間，我和父親決定一起修理"
+      ],
+      [
+       1146,
+       "在我叔叔停止捕魚的那一年，他把一艘木製的小船讓給了我。暑假期間，我和父親決定一起修理。"
+      ]
+     ],
+     "value": "在我叔叔停止捕魚的那一年，他把一艘木製的小船讓給了我。暑假期間，我和父親決定一起修理。",
+     "box": [
+      59,
+      125,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      180,
+      760,
+      26
+     ],
+     "source": "叔父が漁をやめた年に、木でできた小さな船を譲ってくれました。夏休みの間に父と二人で直すことにしました。",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "在我叔叔停止捕魚的那一年，他把一艘木製的小船讓給了我。暑假期間，我和父親決定一起修理。",
+     "ms": 1146
+    },
+    {
+     "k": "29",
+     "orig": "船底には思ったより深い傷がありました。そこから水が入らないかどうか、まず港で確かめました。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      151,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       606,
+       "船"
+      ],
+      [
+       645,
+       "船底有"
+      ],
+      [
+       689,
+       "船底有比想像"
+      ],
+      [
+       729,
+       "船底有比想像中更深的"
+      ],
+      [
+       771,
+       "船底有比想像中更深的傷痕"
+      ],
+      [
+       811,
+       "船底有比想像中更深的傷痕。我先在"
+      ],
+      [
+       852,
+       "船底有比想像中更深的傷痕。我先在港口"
+      ],
+      [
+       893,
+       "船底有比想像中更深的傷痕。我先在港口確認是否"
+      ],
+      [
+       934,
+       "船底有比想像中更深的傷痕。我先在港口確認是否有水進去"
+      ],
+      [
+       959,
+       "船底有比想像中更深的傷痕。我先在港口確認是否有水進去。"
+      ]
+     ],
+     "value": "船底有比想像中更深的傷痕。我先在港口確認是否有水進去。",
+     "box": [
+      59,
+      221,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      276,
+      760,
+      26
+     ],
+     "source": "船底には思ったより深い傷がありました。そこから水が入らないかどうか、まず港で確かめました。",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "船底有比想像中更深的傷痕。我先在港口確認是否有水進去。",
+     "ms": 959
+    },
+    {
+     "k": "30",
+     "orig": "その日は風が強く、岸に結んだままでも船が大きく揺れました。結局、調べられたのは片側だけでした。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      217,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       974,
+       "那"
+      ],
+      [
+       1288,
+       "那天風很大，即使繫在岸邊，船也會大幅搖晃。"
+      ],
+      [
+       1378,
+       "那天風很大，即使繫在岸邊，船也會大幅搖晃。結果只檢查了一側。"
+      ]
+     ],
+     "value": "那天風很大，即使繫在岸邊，船也會大幅搖晃。結果只檢查了一側。",
+     "box": [
+      59,
+      316,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      371,
+      760,
+      26
+     ],
+     "source": "その日は風が強く、岸に結んだままでも船が大きく揺れました。結局、調べられたのは片側だけでした。",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "那天風很大，即使繫在岸邊，船也會大幅搖晃。結果只檢查了一側。",
+     "ms": 1378
+    },
+    {
+     "k": "31",
+     "orig": "翌朝、近所の人が古い板を何枚か持ってきてくれました。以前は家の床に使っていたものだそうです。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      282,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1378,
+       "隔"
+      ],
+      [
+       1621,
+       "隔天早上，鄰居帶來了幾塊舊木板。"
+      ],
+      [
+       1760,
+       "隔天早上，鄰居帶來了幾塊舊木板。據說以前是用在家裡地板上的。"
+      ]
+     ],
+     "value": "隔天早上，鄰居帶來了幾塊舊木板。據說以前是用在家裡地板上的。",
+     "box": [
+      59,
+      411,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      466,
+      760,
+      26
+     ],
+     "source": "翌朝、近所の人が古い板を何枚か持ってきてくれました。以前は家の床に使っていたものだそうです。",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "隔天早上，鄰居帶來了幾塊舊木板。據說以前是用在家裡地板上的。",
+     "ms": 1760
+    },
+    {
+     "k": "32",
+     "orig": "この中から節の少ないものを選び、傷んだ部分と同じ形に切りました。一枚目は少し短くなってしまいました。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      348,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1760,
+       "我"
+      ],
+      [
+       2088,
+       "我從中挑選節數較少的，並裁剪成與受損部分的相同形狀。"
+      ],
+      [
+       2230,
+       "我從中挑選節數較少的，並裁剪成與受損部分的相同形狀。第一塊稍微短了一點。"
+      ]
+     ],
+     "value": "我從中挑選節數較少的，並裁剪成與受損部分的相同形狀。第一塊稍微短了一點。",
+     "box": [
+      59,
+      507,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      562,
+      760,
+      26
+     ],
+     "source": "この中から節の少ないものを選び、傷んだ部分と同じ形に切りました。一枚目は少し短くなってしまいました。",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "我從中挑選節數較少的，並裁剪成與受損部分的相同形狀。第一塊稍微短了一點。",
+     "ms": 2230
+    },
+    {
+     "k": "33",
+     "orig": "父が板を押さえている間に、私が下からねじを締めました。最後の一本を締め終えたころには、もう昼を過ぎていました。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      414,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       607,
+       "在"
+      ],
+      [
+       954,
+       "在父親按住板子的時候，我從下面擰緊螺絲。"
+      ],
+      [
+       1172,
+       "在父親按住板子的時候，我從下面擰緊螺絲。等擰完了最後一根時，已經過了中午。"
+      ]
+     ],
+     "value": "在父親按住板子的時候，我從下面擰緊螺絲。等擰完了最後一根時，已經過了中午。",
+     "box": [
+      59,
+      602,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      657,
+      760,
+      26
+     ],
+     "source": "父が板を押さえている間に、私が下からねじを締めました。最後の一本を締め終えたころには、もう昼を過ぎていました。",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "在父親按住板子的時候，我從下面擰緊螺絲。等擰完了最後一根時，已經過了中午。",
+     "ms": 1172
+    },
+    {
+     "k": "34",
+     "orig": "塗料が乾くまで三日はかかると言われました。それでも待ちきれず、毎朝作業場をのぞきに行きました。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      479,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1172,
+       "有人"
+      ],
+      [
+       1354,
+       "有人告訴我，塗料需要三天才能乾。"
+      ],
+      [
+       1627,
+       "有人告訴我，塗料需要三天才能乾。即便如此，我還是等不及，每天早上都會去工作室看看。"
+      ]
+     ],
+     "value": "有人告訴我，塗料需要三天才能乾。即便如此，我還是等不及，每天早上都會去工作室看看。",
+     "box": [
+      59,
+      698,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      753,
+      760,
+      26
+     ],
+     "source": "塗料が乾くまで三日はかかると言われました。それでも待ちきれず、毎朝作業場をのぞきに行きました。",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "有人告訴我，塗料需要三天才能乾。即便如此，我還是等不及，每天早上都會去工作室看看。",
+     "ms": 1627
+    },
+    {
+     "k": "35",
+     "orig": "ようやく海に出たとき、最初に乗せたのは叔父でした。船の色が変わったことには、しばらく気づかなかったようです。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      545,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       1627,
+       "終"
+      ],
+      [
+       1871,
+       "終於出海時，第一個上船的是我叔叔。"
+      ],
+      [
+       2088,
+       "終於出海時，第一個上船的是我叔叔。他似乎有一陣子沒發現船的顏色變了。"
+      ]
+     ],
+     "value": "終於出海時，第一個上船的是我叔叔。他似乎有一陣子沒發現船的顏色變了。",
+     "box": [
+      59,
+      793,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      848,
+      760,
+      26
+     ],
+     "source": "ようやく海に出たとき、最初に乗せたのは叔父でした。船の色が変わったことには、しばらく気づかなかったようです。",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "終於出海時，第一個上船的是我叔叔。他似乎有一陣子沒發現船的顏色變了。",
+     "ms": 2088
+    },
+    {
+     "k": "36",
+     "orig": "今でも船を使った日は必ず真水で洗っています。次に直すときは、父に頼らず自分でやってみたいと思います。",
+     "prose": true,
+     "visible": true,
+     "initial": [
+      59,
+      610,
+      760,
+      52
+     ],
+     "trace": [
+      [
+       2091,
+       "現在"
+      ],
+      [
+       2304,
+       "現在每次使用船的日子，我一定會用清水清洗。"
+      ],
+      [
+       2486,
+       "現在每次使用船的日子，我一定會用清水清洗。下次修理時，我想不求父親，自己試試看。"
+      ]
+     ],
+     "value": "現在每次使用船的日子，我一定會用清水清洗。下次修理時，我想不求父親，自己試試看。",
+     "box": [
+      59,
+      888,
+      760,
+      81
+     ],
+     "line": [
+      59,
+      943,
+      760,
+      26
+     ],
+     "source": "今でも船を使った日は必ず真水で洗っています。次に直すときは、父に頼らず自分でやってみたいと思います。",
+     "gap": 7,
+     "clipped": [],
+     "lines": 1,
+     "engine": "plamo",
+     "links": [],
+     "verbatim": "現在每次使用船的日子，我一定會用清水清洗。下次修理時，我想不求父親，自己試試看。",
+     "ms": 2486
+    }
+   ],
+   "metrics": {
+    "coverage": 10,
+    "total": 10,
+    "preview": 682,
+    "first": 1146,
+    "screen": 2486,
+    "body": 2486,
+    "full": 2486
+   },
+   "overflow": [
+    1140,
+    1140,
+    null
+   ],
+   "diff": []
+  }
+ ],
+ "network": [
+  "https://example.invalid/fixture",
+  "https://example.invalid/fixture",
+  "https://example.invalid/fixture",
+  "https://example.invalid/fixture"
+ ],
+ "errors": [],
+ "activity": [
+  [
+   5030,
+   156,
+   0
+  ],
+  [
+   10033,
+   160,
+   0
+  ],
+  [
+   15032,
+   167,
+   0
+  ],
+  [
+   20042,
+   334,
+   0
+  ],
+  [
+   25033,
+   260,
+   0
+  ],
+  [
+   30044,
+   260,
+   0
+  ]
+ ],
+ "functional": false,
+ "load": [
+  4.546875,
+  4.97607421875,
+  6.2099609375
+ ],
+ "pressure": [
+  [
+   5030,
+   4.5029296875,
+   false
+  ],
+  [
+   10033,
+   4.30224609375,
+   false
+  ],
+  [
+   15032,
+   4.11767578125,
+   false
+  ],
+  [
+   20042,
+   4.34814453125,
+   false
+  ],
+  [
+   25033,
+   4.23974609375,
+   false
+  ],
+  [
+   30044,
+   4.14013671875,
+   false
+  ]
+ ],
+ "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/145.0.0.0 Safari/537.36",
+ "settings": [
+  "bilingual",
+  "zh-hant",
+  true,
+  "plamo-3-translate-0.8b-q4_k_m",
+  "in-browser",
+  {
+   "origins": [
+    "https://example.invalid/*"
+   ],
+   "permissions": [
+    "activeTab",
+    "contextMenus",
+    "storage",
+    "unlimitedStorage",
+    "scripting",
+    "offscreen"
+   ]
+  }
+ ],
+ "backend": {
+  "model": {
+   "id": "plamo-3-translate-0.8b-q4_k_m",
+   "state": "loaded",
+   "received": 573123200,
+   "total": 573123200,
+   "progress": 1
+  },
+  "backend": "webgpu",
+  "tier": "g",
+  "threads": 1,
+  "parallel": 4,
+  "gpuFallback": false,
+  "gpuDiagnostic": {
+   "vendor": null,
+   "architecture": null,
+   "device": null,
+   "description": null,
+   "fallbackAdapter": null,
+   "shaderF16": null,
+   "subgroups": null,
+   "subgroupMinSize": null,
+   "subgroupMaxSize": null,
+   "features": [],
+   "maxBufferSize": null,
+   "maxStorageBufferBindingSize": null,
+   "maxComputeWorkgroupStorageSize": null,
+   "maxComputeInvocationsPerWorkgroup": null,
+   "adapterAttempts": [],
+   "deviceStage": "adapter-max-limits optional-features",
+   "deviceFeatures": [
+    "shader-f16",
+    "subgroups"
+   ],
+   "deviceMaxBufferSize": 4294967296,
+   "deviceMaxStorageBufferBindingSize": 4294967292,
+   "hint": null,
+   "error": null,
+   "debugProfile": null,
+   "correctnessProbe": null,
+   "correctnessProbeMs": null,
+   "correctnessProbeSubgroupSize": null,
+   "correctnessProbeWideShuffle": "skip",
+   "correctnessProbeVec": "on"
+  },
+  "plamoReady": true,
+  "chromeSupported": true,
+  "active": "plamo",
+  "engineSource": "in-browser",
+  "sharedFolder": {
+   "supported": true,
+   "configured": false,
+   "permission": "unknown",
+   "opfsCopies": [],
+   "integrityIssues": []
+  }
+ }
+}

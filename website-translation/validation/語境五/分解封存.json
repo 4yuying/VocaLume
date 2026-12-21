@@ -1,0 +1,30 @@
+{
+ "plan": [
+  "000",
+  "111",
+  "101",
+  "010",
+  "011",
+  "100",
+  "110",
+  "001"
+ ],
+ "scripts": {
+  "clone.sh": "4a9182cb10911ec42b7b1d97605de83637a23d0803213413dcc53199e88762e0",
+  "lab.py": "084ec12692399cfcaecfe48b79a1cc2ca54938850d0fea60e5a51c4adf85dd97",
+  "separate.py": "af6174147b71b5944cb91deebac4acd210be9ec46ebfe50a07e45d354916e164",
+  "watch.py": "c06599c69fc7717d480191abc1b8b246d62ec126a28a864e94f6f316396759c1",
+  "分解規則.md": "92f7ddf18c4ff837dc8b3efb3c66901da3dbddb64f1664f8285793f914ab4f59"
+ },
+ "prior": "c0ab57e56f06cb7fa9c7dcef3ed0dac65b05466553de784d47df376c9539c677",
+ "changed": {
+  "00/reader/content.js": "69d1c5c2f488bc7ad9033d54fca29bc039e80a9ae9d50df7d035e71ccefee18e",
+  "00/reader/text-tools.js": "ed326d569635d4fd3cca4a851797a4cadf0d9b1eac1c3cb825036958468c441b",
+  "01/reader/content.js": "69d1c5c2f488bc7ad9033d54fca29bc039e80a9ae9d50df7d035e71ccefee18e",
+  "01/reader/text-tools.js": "74a68a7efd4c349de62e6bb9c0a1387b8946b92bcafd646e9c78fde3d48aacd5",
+  "10/reader/content.js": "6f44ecb4181e1c2328c7784632071a2309bb7ec184e003b6f3da555805c77481",
+  "10/reader/text-tools.js": "ed326d569635d4fd3cca4a851797a4cadf0d9b1eac1c3cb825036958468c441b",
+  "11/reader/content.js": "6f44ecb4181e1c2328c7784632071a2309bb7ec184e003b6f3da555805c77481",
+  "11/reader/text-tools.js": "74a68a7efd4c349de62e6bb9c0a1387b8946b92bcafd646e9c78fde3d48aacd5"
+ }
+}

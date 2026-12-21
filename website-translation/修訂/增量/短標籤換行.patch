@@ -1,0 +1,55 @@
+diff --git a/extension/reader/content.js b/extension/reader/content.js
+--- a/extension/reader/content.js
++++ b/extension/reader/content.js
+@@ -473,7 +473,12 @@
+       element.matches('header a,nav a,aside p,h1,h2,h3,th,td,[role="heading"],[role="log"] > div') &&
+       !element.querySelector('br,input,button,[contenteditable],a,[role="button"]'));
+     output.lang = settings.target === 'zh' ? 'zh-Hant' : settings.target;
+-    output.textContent = text;
++    if (output.hasAttribute('data-vlr-label')) {
++      const phrase = document.createElement('span');
++      phrase.setAttribute('data-vlr-phrase', '');
++      phrase.textContent = text;
++      output.replaceChildren(phrase);
++    } else output.textContent = text;
+   }
+   async function translateBlock(element) {
+     const entry = page.blocks.get(element);
+diff --git a/extension/reader/content.css b/extension/reader/content.css
+--- a/extension/reader/content.css
++++ b/extension/reader/content.css
+@@ -54,15 +54,26 @@
+   line-height: max(1.4em, 1lh);
+ }
+ 
+-/* Short labels keep the original typography. An atomic inline box moves to
+-   the next line when it no longer fits, including after text zoom. */
++/* The separator collapses at a line break. Keep each short translation
++   together when the remaining part of the source line is too narrow. */
+ [data-vlr-block]:not([data-vlr-wrap]) > .vlr-tr[data-vlr][data-vlr-label] {
+-  display: inline-block !important;
+-  vertical-align: baseline !important;
+-  box-sizing: border-box !important;
+-  max-inline-size: 100% !important;
++  display: inline !important;
++  line-height: inherit !important;
++  white-space: normal !important;
+   margin: 0 !important;
+-  padding-inline-start: .65em !important;
+-  text-align: start !important;
+   font-size: inherit !important;
+ }
++[data-vlr-block]:not([data-vlr-wrap]) > .vlr-tr[data-vlr][data-vlr-label]::before {
++  content: ' ' !important;
++  white-space: normal !important;
++  word-spacing: .35em !important;
++}
++[data-vlr-block] > .vlr-tr[data-vlr][data-vlr-label] > [data-vlr-phrase] {
++  all: unset !important;
++  line-height: max(1.4em, 1lh) !important;
++  display: inline-block !important;
++  max-inline-size: 100% !important;
++  overflow-wrap: anywhere !important;
++  white-space: pre-wrap !important;
++  text-align: start !important;
++}

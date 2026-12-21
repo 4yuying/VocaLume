@@ -1,0 +1,44 @@
+diff --git a/extension/reader/content.js b/extension/reader/content.js
+--- a/extension/reader/content.js
++++ b/extension/reader/content.js
+@@ -43,13 +43,16 @@
+   // Interactive requests get one reserved slot even during a full-page job.
+   const urgent = [];
+   // Finish the original viewport without starving a reader who jumps down.
+-  // After roughly two paragraphs, admit a newly visible block. Short
+-  // navigation labels do not each cost an entire paragraph.
+-  let running = 0, burst = 0;
++  // Share the engine during sustained scrolling. Finish a short remaining
++  // tail of headings/metadata together. A page jump still takes the next slot.
++  let running = 0, burst = 0, jumped = false, lastScrollTop = 0;
+   function nextReadingJob() {
+-    if (burst >= 2) {
++    if (jumped || burst >= 4) {
+       const fresh = queue.findIndex(job => job.visible && !job.initial);
+-      if (fresh >= 0) { burst = 0; return queue.splice(fresh, 1)[0]; }
++      if (fresh >= 0 && (jumped || queue.some(job => job.initial && job.cost >= .7))) {
++        burst = 0; jumped = false;
++        return queue.splice(fresh, 1)[0];
++      }
+     }
+     const job = queue.shift();
+     burst = job.initial ? burst + job.cost : 0;
+@@ -561,7 +564,7 @@
+     if (page.active) { if (mode) setPageMode(mode); return; }
+     restoreSelections();
+     page.active = true; page.done = 0; page.failed = 0; page.pending = 0; page.skipped = 0; page.error = '';
+-    page.atEnd = false; page.dismissed = false; burst = 0; page.scanned = false; page.startedAt = Date.now();
++    page.atEnd = false; page.dismissed = false; burst = 0; jumped = false; lastScrollTop = scrollY; page.scanned = false; page.startedAt = Date.now();
+     // Redraw once the engine has had time to answer, so a slow start says so.
+     clearTimeout(page.slowTimer);
+     page.slowTimer = setTimeout(throttledPill, T.SLOW_ENGINE_MS + 100);
+@@ -590,7 +593,8 @@
+   function reorderPending() {
+     const ranks = new Map();
+     const atEnd = scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 3;
+-    if (atEnd && !page.atEnd) burst = 2;
++    if (Math.abs(scrollY - lastScrollTop) > innerHeight) jumped = true;
++    lastScrollTop = scrollY;
+     page.atEnd = atEnd;
+     for (const job of queue) {
+       const {owner} = job;

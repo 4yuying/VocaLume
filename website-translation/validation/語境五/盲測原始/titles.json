@@ -1,0 +1,258 @@
+[
+ [
+  "vl",
+  1,
+  "A night at the hilltop observatory",
+  "在山頂天文臺的夜晚",
+  2736,
+  {
+   "coverage": 10,
+   "total": 10,
+   "preview": 1426,
+   "first": 1585,
+   "screen": 2736,
+   "body": 2671,
+   "full": 2736
+  }
+ ],
+ [
+  "candidate",
+  1,
+  "A night at the hilltop observatory",
+  "在山頂天文臺的夜晚",
+  8306,
+  {
+   "coverage": 10,
+   "total": 10,
+   "preview": 7055,
+   "first": 7220,
+   "screen": 8306,
+   "body": 8245,
+   "full": 8306
+  }
+ ],
+ [
+  "contrast",
+  1,
+  "A night at the hilltop observatory",
+  "在山頂天文臺的夜晚",
+  7102,
+  {
+   "coverage": 10,
+   "total": 10,
+   "preview": 5769,
+   "first": 5964,
+   "screen": 7102,
+   "body": 7042,
+   "full": 7102
+  }
+ ],
+ [
+  "sak",
+  1,
+  "A night at the hilltop observatory",
+  "在山頂天文台的夜晚",
+  16505,
+  {
+   "coverage": 10,
+   "total": 10,
+   "preview": 16985,
+   "first": 17350,
+   "screen": 18676,
+   "body": 18676,
+   "full": 18676
+  }
+ ],
+ [
+  "vl",
+  2,
+  "How we dye wool with plants",
+  "我們如何用植物染羊毛",
+  1508,
+  {
+   "coverage": 10,
+   "total": 10,
+   "preview": 90,
+   "first": 252,
+   "screen": 1508,
+   "body": 1453,
+   "full": 1508
+  }
+ ],
+ [
+  "candidate",
+  2,
+  "How we dye wool with plants",
+  "我們如何用植物染羊毛",
+  1411,
+  {
+   "coverage": 10,
+   "total": 10,
+   "preview": 88,
+   "first": 241,
+   "screen": 1411,
+   "body": 1357,
+   "full": 1411
+  }
+ ],
+ [
+  "contrast",
+  2,
+  "How we dye wool with plants",
+  "我們如何用植物染羊毛",
+  1525,
+  {
+   "coverage": 10,
+   "total": 10,
+   "preview": 110,
+   "first": 261,
+   "screen": 1525,
+   "body": 1475,
+   "full": 1525
+  }
+ ],
+ [
+  "sak",
+  2,
+  "How we dye wool with plants",
+  "我們如何用植物染羊毛",
+  128,
+  {
+   "coverage": 10,
+   "total": 10,
+   "preview": 649,
+   "first": 1056,
+   "screen": 2455,
+   "body": 2455,
+   "full": 2455
+  }
+ ],
+ [
+  "vl",
+  3,
+  "市民プールの利用方法が変わります",
+  "市民泳池的使用方式將有所變更",
+  1704,
+  {
+   "coverage": 10,
+   "total": 10,
+   "preview": 213,
+   "first": 312,
+   "screen": 1704,
+   "body": 1627,
+   "full": 1704
+  }
+ ],
+ [
+  "candidate",
+  3,
+  "市民プールの利用方法が変わります",
+  "市民泳池的使用方式將有所變更",
+  1421,
+  {
+   "coverage": 10,
+   "total": 10,
+   "preview": 143,
+   "first": 318,
+   "screen": 1443,
+   "body": 1443,
+   "full": 1443
+  }
+ ],
+ [
+  "contrast",
+  3,
+  "市民プールの利用方法が変わります",
+  "市民泳池的使用方式將有所變更",
+  1410,
+  {
+   "coverage": 10,
+   "total": 10,
+   "preview": 137,
+   "first": 310,
+   "screen": 1516,
+   "body": 1516,
+   "full": 1516
+  }
+ ],
+ [
+  "sak",
+  3,
+  "市民プールの利用方法が変わります",
+  "市民泳池的使用方式將有所變更",
+  168,
+  {
+   "coverage": 10,
+   "total": 10,
+   "preview": 626,
+   "first": 1087,
+   "screen": 2313,
+   "body": 2313,
+   "full": 2313
+  }
+ ],
+ [
+  "vl",
+  4,
+  "港で小さな船を直した夏",
+  "在港口修理小船的夏天",
+  1481,
+  {
+   "coverage": 10,
+   "total": 10,
+   "preview": 102,
+   "first": 277,
+   "screen": 1481,
+   "body": 1414,
+   "full": 1481
+  }
+ ],
+ [
+  "candidate",
+  4,
+  "港で小さな船を直した夏",
+  "在港口修理小船的夏天",
+  1415,
+  {
+   "coverage": 10,
+   "total": 10,
+   "preview": 88,
+   "first": 262,
+   "screen": 1415,
+   "body": 1371,
+   "full": 1415
+  }
+ ],
+ [
+  "contrast",
+  4,
+  "港で小さな船を直した夏",
+  "在港口修理小船的夏天",
+  1433,
+  {
+   "coverage": 10,
+   "total": 10,
+   "preview": 88,
+   "first": 265,
+   "screen": 1433,
+   "body": 1391,
+   "full": 1433
+  }
+ ],
+ [
+  "sak",
+  4,
+  "港で小さな船を直した夏",
+  "在港口修理小船的夏天",
+  247,
+  {
+   "coverage": 10,
+   "total": 10,
+   "preview": 682,
+   "first": 1146,
+   "screen": 2486,
+   "body": 2486,
+   "full": 2486
+  }
+ ]
+]

@@ -1,0 +1,89 @@
+測試	版本	頁	正文數	總數	原文顯示改變	改變且對應該元素譯文	原文顯示改變編號	還原HTML差異	裁切	重複	四字早於完稿	原文序列指紋
+盲評	candidate	blind-three-1	9	10	0	0		0	0	0	1	9ffb8cb989d3f8cf9bfef620d4698e5060045487084b7de0a7e1ae224765b0df
+盲評	candidate	blind-three-2	9	10	0	0		0	0	0	1	04e024192dab8eacb28afda9f482da600466162438dda073280cf8d36a966ba8
+盲評	candidate	blind-three-3	9	10	0	0		0	0	0	1	bcbc3979e4c8da2ea610cfc38945ca05f94a1bd6aa8b812db452c08ea7e2bcfa
+盲評	candidate	blind-three-4	9	10	0	0		0	0	0	1	7c39eb6c102e9c3edc64f2ca23204f4dbe049e0930d0d0a5afdec9336db5f6a6
+盲評	contrast	blind-three-1	9	10	0	0		0	0	0	1	9ffb8cb989d3f8cf9bfef620d4698e5060045487084b7de0a7e1ae224765b0df
+盲評	contrast	blind-three-2	9	10	0	0		0	0	0	1	04e024192dab8eacb28afda9f482da600466162438dda073280cf8d36a966ba8
+盲評	contrast	blind-three-3	9	10	0	0		0	0	0	1	bcbc3979e4c8da2ea610cfc38945ca05f94a1bd6aa8b812db452c08ea7e2bcfa
+盲評	contrast	blind-three-4	9	10	0	0		0	0	0	1	7c39eb6c102e9c3edc64f2ca23204f4dbe049e0930d0d0a5afdec9336db5f6a6
+盲評	sak	blind-three-1	9	10	1	1	h1	0	0	0	1	9ffb8cb989d3f8cf9bfef620d4698e5060045487084b7de0a7e1ae224765b0df
+盲評	sak	blind-three-2	9	10	1	1	h1	0	0	0	1	04e024192dab8eacb28afda9f482da600466162438dda073280cf8d36a966ba8
+盲評	sak	blind-three-3	9	10	1	1	h1	0	0	0	1	bcbc3979e4c8da2ea610cfc38945ca05f94a1bd6aa8b812db452c08ea7e2bcfa
+盲評	sak	blind-three-4	9	10	1	1	h1	0	0	0	1	7c39eb6c102e9c3edc64f2ca23204f4dbe049e0930d0d0a5afdec9336db5f6a6
+盲評	vl	blind-three-1	9	10	0	0		0	0	0	1	9ffb8cb989d3f8cf9bfef620d4698e5060045487084b7de0a7e1ae224765b0df
+盲評	vl	blind-three-2	9	10	0	0		0	0	0	1	04e024192dab8eacb28afda9f482da600466162438dda073280cf8d36a966ba8
+盲評	vl	blind-three-3	9	10	0	0		0	0	0	1	bcbc3979e4c8da2ea610cfc38945ca05f94a1bd6aa8b812db452c08ea7e2bcfa
+盲評	vl	blind-three-4	9	10	0	0		0	0	0	1	7c39eb6c102e9c3edc64f2ca23204f4dbe049e0930d0d0a5afdec9336db5f6a6
+交錯	1-candidate	cold	2	2	0	0		0	0	0	1	1da7ac9eafa7182d0f22b47f7faa7cfa2b3adb371fecf7c33214f43192ba5c96
+交錯	1-candidate	blind-three-1	9	10	0	0		0	0	0	1	aa7e175ee2e56572e856a75aac5341ed7752babf4804e77e99badf77a028c156
+交錯	1-candidate	blind-three-2	9	10	0	0		0	0	0	1	8ead64b742cb9bce48556ad1e00b8f71287bd5d9412eda32b4d411c9f9be4f6b
+交錯	1-candidate	long	22	44	0	0		0	0	0	1	55f9576bd58c600679c2b8dd33c0143a59e165a9fd6e4b3018b145780baa4a95
+交錯	1-candidate	en	6	9	0	0		0	0	0	1	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+交錯	1-candidate	enCache	6	9	0	0		0	0	0	0	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+交錯	1-contrast	cold	2	2	0	0		0	0	0	1	1da7ac9eafa7182d0f22b47f7faa7cfa2b3adb371fecf7c33214f43192ba5c96
+交錯	1-contrast	blind-three-1	9	10	0	0		0	0	0	1	aa7e175ee2e56572e856a75aac5341ed7752babf4804e77e99badf77a028c156
+交錯	1-contrast	blind-three-2	9	10	0	0		0	0	0	1	8ead64b742cb9bce48556ad1e00b8f71287bd5d9412eda32b4d411c9f9be4f6b
+交錯	1-contrast	long	22	44	0	0		0	0	0	1	55f9576bd58c600679c2b8dd33c0143a59e165a9fd6e4b3018b145780baa4a95
+交錯	1-contrast	en	6	9	0	0		0	0	0	1	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+交錯	1-contrast	enCache	6	9	0	0		0	0	0	0	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+交錯	1-sak	cold	2	2	0	0		0	0	0	1	1da7ac9eafa7182d0f22b47f7faa7cfa2b3adb371fecf7c33214f43192ba5c96
+交錯	1-sak	blind-three-1	9	10	1	1	h1	0	0	0	1	aa7e175ee2e56572e856a75aac5341ed7752babf4804e77e99badf77a028c156
+交錯	1-sak	blind-three-2	9	10	1	1	h1	0	0	0	1	8ead64b742cb9bce48556ad1e00b8f71287bd5d9412eda32b4d411c9f9be4f6b
+交錯	1-sak	long	22	44	23	23	nav-1,nav-2,nav-3,nav-4,nav-5,nav-6,title,h2-1,h2-2,figure,h2-3,h2-4,rail-title,rail-1,rail-2,rail-3,rail-4,rail-5,rail-data-title,rail-d1,rail-d2,rail-d3,foot-1	0	0	0	1	55f9576bd58c600679c2b8dd33c0143a59e165a9fd6e4b3018b145780baa4a95
+交錯	1-sak	en	6	9	3	3	nav,aside,title	0	0	0	1	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+交錯	1-sak	enCache	6	9	3	3	nav,aside,title	0	0	0	0	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+交錯	2-candidate	cold	2	2	0	0		0	0	0	1	1da7ac9eafa7182d0f22b47f7faa7cfa2b3adb371fecf7c33214f43192ba5c96
+交錯	2-candidate	blind-three-1	9	10	0	0		0	0	0	1	aa7e175ee2e56572e856a75aac5341ed7752babf4804e77e99badf77a028c156
+交錯	2-candidate	blind-three-2	9	10	0	0		0	0	0	1	8ead64b742cb9bce48556ad1e00b8f71287bd5d9412eda32b4d411c9f9be4f6b
+交錯	2-candidate	long	22	44	0	0		0	0	0	1	55f9576bd58c600679c2b8dd33c0143a59e165a9fd6e4b3018b145780baa4a95
+交錯	2-candidate	en	6	9	0	0		0	0	0	1	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+交錯	2-candidate	enCache	6	9	0	0		0	0	0	0	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+交錯	2-contrast	cold	2	2	0	0		0	0	0	1	1da7ac9eafa7182d0f22b47f7faa7cfa2b3adb371fecf7c33214f43192ba5c96
+交錯	2-contrast	blind-three-1	9	10	0	0		0	0	0	1	aa7e175ee2e56572e856a75aac5341ed7752babf4804e77e99badf77a028c156
+交錯	2-contrast	blind-three-2	9	10	0	0		0	0	0	1	8ead64b742cb9bce48556ad1e00b8f71287bd5d9412eda32b4d411c9f9be4f6b
+交錯	2-contrast	long	22	44	0	0		0	0	0	1	55f9576bd58c600679c2b8dd33c0143a59e165a9fd6e4b3018b145780baa4a95
+交錯	2-contrast	en	6	9	0	0		0	0	0	1	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+交錯	2-contrast	enCache	6	9	0	0		0	0	0	0	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+交錯	2-sak	cold	2	2	0	0		0	0	0	1	1da7ac9eafa7182d0f22b47f7faa7cfa2b3adb371fecf7c33214f43192ba5c96
+交錯	2-sak	blind-three-1	9	10	1	1	h1	0	0	0	1	aa7e175ee2e56572e856a75aac5341ed7752babf4804e77e99badf77a028c156
+交錯	2-sak	blind-three-2	9	10	1	1	h1	0	0	0	1	8ead64b742cb9bce48556ad1e00b8f71287bd5d9412eda32b4d411c9f9be4f6b
+交錯	2-sak	long	22	44	23	23	nav-1,nav-2,nav-3,nav-4,nav-5,nav-6,title,h2-1,h2-2,figure,h2-3,h2-4,rail-title,rail-1,rail-2,rail-3,rail-4,rail-5,rail-data-title,rail-d1,rail-d2,rail-d3,foot-1	0	0	0	1	55f9576bd58c600679c2b8dd33c0143a59e165a9fd6e4b3018b145780baa4a95
+交錯	2-sak	en	6	9	3	3	nav,aside,title	0	0	0	1	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+交錯	2-sak	enCache	6	9	3	3	nav,aside,title	0	0	0	0	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+交錯	3-candidate	cold	2	2	0	0		0	0	0	1	1da7ac9eafa7182d0f22b47f7faa7cfa2b3adb371fecf7c33214f43192ba5c96
+交錯	3-candidate	blind-three-1	9	10	0	0		0	0	0	1	aa7e175ee2e56572e856a75aac5341ed7752babf4804e77e99badf77a028c156
+交錯	3-candidate	blind-three-2	9	10	0	0		0	0	0	1	8ead64b742cb9bce48556ad1e00b8f71287bd5d9412eda32b4d411c9f9be4f6b
+交錯	3-candidate	long	22	44	0	0		0	0	0	1	55f9576bd58c600679c2b8dd33c0143a59e165a9fd6e4b3018b145780baa4a95
+交錯	3-candidate	en	6	9	0	0		0	0	0	1	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+交錯	3-candidate	enCache	6	9	0	0		0	0	0	0	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+交錯	3-contrast	cold	2	2	0	0		0	0	0	1	1da7ac9eafa7182d0f22b47f7faa7cfa2b3adb371fecf7c33214f43192ba5c96
+交錯	3-contrast	blind-three-1	9	10	0	0		0	0	0	1	aa7e175ee2e56572e856a75aac5341ed7752babf4804e77e99badf77a028c156
+交錯	3-contrast	blind-three-2	9	10	0	0		0	0	0	1	8ead64b742cb9bce48556ad1e00b8f71287bd5d9412eda32b4d411c9f9be4f6b
+交錯	3-contrast	long	22	44	0	0		0	0	0	1	55f9576bd58c600679c2b8dd33c0143a59e165a9fd6e4b3018b145780baa4a95
+交錯	3-contrast	en	6	9	0	0		0	0	0	1	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+交錯	3-contrast	enCache	6	9	0	0		0	0	0	0	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+交錯	3-sak	cold	2	2	0	0		0	0	0	1	1da7ac9eafa7182d0f22b47f7faa7cfa2b3adb371fecf7c33214f43192ba5c96
+交錯	3-sak	blind-three-1	9	10	1	1	h1	0	0	0	1	aa7e175ee2e56572e856a75aac5341ed7752babf4804e77e99badf77a028c156
+交錯	3-sak	blind-three-2	9	10	1	1	h1	0	0	0	1	8ead64b742cb9bce48556ad1e00b8f71287bd5d9412eda32b4d411c9f9be4f6b
+交錯	3-sak	long	22	44	23	23	nav-1,nav-2,nav-3,nav-4,nav-5,nav-6,title,h2-1,h2-2,figure,h2-3,h2-4,rail-title,rail-1,rail-2,rail-3,rail-4,rail-5,rail-data-title,rail-d1,rail-d2,rail-d3,foot-1	0	0	0	1	55f9576bd58c600679c2b8dd33c0143a59e165a9fd6e4b3018b145780baa4a95
+交錯	3-sak	en	6	9	3	3	nav,aside,title	0	0	0	1	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+交錯	3-sak	enCache	6	9	3	3	nav,aside,title	0	0	0	0	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+補測	q-candidate	cold	2	2	0	0		0	0	0	1	1da7ac9eafa7182d0f22b47f7faa7cfa2b3adb371fecf7c33214f43192ba5c96
+補測	q-candidate	blind-three-1	9	10	0	0		0	0	0	1	aa7e175ee2e56572e856a75aac5341ed7752babf4804e77e99badf77a028c156
+補測	q-candidate	blind-three-2	9	10	0	0		0	0	0	1	8ead64b742cb9bce48556ad1e00b8f71287bd5d9412eda32b4d411c9f9be4f6b
+補測	q-candidate	long	22	44	0	0		0	0	0	1	55f9576bd58c600679c2b8dd33c0143a59e165a9fd6e4b3018b145780baa4a95
+補測	q-candidate	en	6	9	0	0		0	0	0	1	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+補測	q-candidate	enCache	6	9	0	0		0	0	0	0	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+補測	q-contrast	cold	2	2	0	0		0	0	0	1	1da7ac9eafa7182d0f22b47f7faa7cfa2b3adb371fecf7c33214f43192ba5c96
+補測	q-contrast	blind-three-1	9	10	0	0		0	0	0	1	aa7e175ee2e56572e856a75aac5341ed7752babf4804e77e99badf77a028c156
+補測	q-contrast	blind-three-2	9	10	0	0		0	0	0	1	8ead64b742cb9bce48556ad1e00b8f71287bd5d9412eda32b4d411c9f9be4f6b
+補測	q-contrast	long	22	44	0	0		0	0	0	1	55f9576bd58c600679c2b8dd33c0143a59e165a9fd6e4b3018b145780baa4a95
+補測	q-contrast	en	6	9	0	0		0	0	0	1	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+補測	q-contrast	enCache	6	9	0	0		0	0	0	0	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+補測	q-sak	cold	2	2	0	0		0	0	0	1	1da7ac9eafa7182d0f22b47f7faa7cfa2b3adb371fecf7c33214f43192ba5c96
+補測	q-sak	blind-three-1	9	10	1	1	h1	0	0	0	1	aa7e175ee2e56572e856a75aac5341ed7752babf4804e77e99badf77a028c156
+補測	q-sak	blind-three-2	9	10	1	1	h1	0	0	0	1	8ead64b742cb9bce48556ad1e00b8f71287bd5d9412eda32b4d411c9f9be4f6b
+補測	q-sak	long	22	44	23	23	nav-1,nav-2,nav-3,nav-4,nav-5,nav-6,title,h2-1,h2-2,figure,h2-3,h2-4,rail-title,rail-1,rail-2,rail-3,rail-4,rail-5,rail-data-title,rail-d1,rail-d2,rail-d3,foot-1	0	0	0	1	55f9576bd58c600679c2b8dd33c0143a59e165a9fd6e4b3018b145780baa4a95
+補測	q-sak	en	6	9	3	3	nav,aside,title	0	0	0	1	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64
+補測	q-sak	enCache	6	9	3	3	nav,aside,title	0	0	0	0	5d8606f1288e88d52e76151fef802c9777e2d6dd70175f71d9604a41accb6a64

@@ -1,0 +1,1068 @@
+diff --git a/extension/tests/page-group.test.mjs b/extension/tests/page-group.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/extension/tests/page-group.test.mjs
+@@ -0,0 +1,57 @@
++import {matchingYoutubeGlossary} from '../youtube-glossary.mjs';
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import vm from 'node:vm';
++import {protectNames,TranslationMemo} from '../translation-policy.mjs';
++import {installReaderTools} from '../reader-background.mjs';
++const source=fs.readFileSync(new URL('../background.js',import.meta.url),'utf8');
++const body=source.slice(source.indexOf('let translationEnabled=true'),source.indexOf('const publicTranslations=new Map'))+
++ source.slice(source.indexOf('async function localTranslation('),source.indexOf('async function makeDraft('));
++function harness(){
++ const calls=[];
++ const ctx={matchingYoutubeGlossary,settings:async()=>({writingQuality:'fast'}),localTranslationMemo:new TranslationMemo(),protectNames,checkedTranslation:x=>x,taiwanProviderOutput:(_text,_direction,output)=>output,desktop:{request:(kind,m,budget)=>new Promise((resolve,reject)=>calls.push({kind,m:{...m},budget,resolve,reject}))}};
++ return {...vm.runInNewContext(body+';({localTranslation,off:()=>{translationEnabled=false;translationEpoch++}})',ctx),calls};
++}
++const flush=()=>new Promise(r=>setImmediate(r));
++const ask=(h,id)=>h.localTranslation('A question for the travel agent.','en-zh',60000,[],false,false,undefined,id);
++test('page generation, untagged and other document do not share pending or complete results',async()=>{
++ const h=harness(), requests=['doc:1','doc:1','doc:2',undefined,'new:1'].map(id=>ask(h,id));
++ await flush();
++ assert.equal(h.calls.length,4);
++ for(const i of [3,1,2,0])h.calls[i].resolve({text:String(i)});
++ assert.deepEqual(await Promise.all(requests),['0','0','1','2','3']);
++ assert.equal(await ask(h,'doc:2'),'1');
++});
++test('an unavailable pair retries only once as a single operation on the same local connection',async()=>{
++ const h=harness(),result=ask(h,'doc:1');
++ await flush();h.calls[0].reject(new Error('PAGE_RETRY_SINGLE'));
++ await flush();
++ assert.equal(h.calls.length,2);
++ const {pageRun,...first}=h.calls[0].m;
++ assert.equal(pageRun,'doc:1');
++ assert.deepEqual(first,h.calls[1].m);
++ assert.ok(h.calls[1].budget<=h.calls[0].budget);
++ h.calls[1].reject(new Error('PAGE_RETRY_SINGLE'));
++ await assert.rejects(result,/PAGE_RETRY_SINGLE/);
++ assert.equal(h.calls.length,2);
++});
++test('disabling while in flight forbids fallback and late final results',async()=>{
++ for(const failure of [true,false]){
++  const h=harness(),result=ask(h,'doc:2');
++  await flush();h.off();
++  if(failure)h.calls[0].reject(new Error('PAGE_RETRY_SINGLE'));
++  else h.calls[0].resolve({text:'晚到'});
++  await assert.rejects(result,/TRANSLATION_DISABLED/);
++  assert.equal(h.calls.length,1);
++ }
++});
++test('the browser supplies the document and selection requests are never tagged',async()=>{
++ let listener;const calls=[];
++ const inert={addListener(){}};
++ installReaderTools({chrome:{contextMenus:{onClicked:inert},storage:{onChanged:inert},runtime:{id:'test',onMessage:{addListener:f=>listener=f}}},translate:async(...args)=>{calls.push(args);return '結果';}});
++ for(const [documentId,pageRun,priority] of [['a',1,false],['b',1,false],['a',2,false],['a',1,true],['a','bad',false],[undefined,2,false]]){
++  await new Promise(reply=>listener({type:'reader-translate',text:'Hello',direction:'en-zh',pageRun,priority,documentId:'ignored'},{id:'test',documentId},reply));
++ }
++ assert.deepEqual(calls.map(row=>row[6]),['a:1','b:1','a:2',undefined,undefined,undefined]);
++});
+diff --git a/extension/background.js b/extension/background.js
+--- a/extension/background.js
++++ b/extension/background.js
+@@ -169,16 +169,16 @@
+ }
+ const textMemo=new TranslationMemo();
+ const localTranslationMemo=new TranslationMemo();
+-async function localTranslation(text,direction,timeout=60000,glossary=[],liveCaption=false,interactive=false,onPreview){
++async function localTranslation(text,direction,timeout=60000,glossary=[],liveCaption=false,interactive=false,onPreview,pageRun){
+  const epoch=translationEpoch;
+  const configured=await settings();checkTranslation(epoch);
+  const style=configured.writingStyle||'general';
+  const quality=!liveCaption&&['zh-ja','ja-zh'].includes(direction)&&configured.writingQuality==='quality'?'quality':'fast';
+  const terms=matchingYoutubeGlossary(text,glossary);
+- const key=JSON.stringify([direction,style,quality,text.trim(),terms,liveCaption]);
++ const key=JSON.stringify([direction,style,quality,text.trim(),terms,liveCaption,pageRun]);
+  return localTranslationMemo.run(key,async()=>{
+   const protectedText=protectNames(text,terms);
+-  const fields={text:protectedText.text,direction,writingStyle:style,quality,liveCaption,...(interactive&&{interactive:true}),...(onPreview&&{streamOutput:true}),...(terms.length&&{youtubeGlossary:terms})};
++  const fields={text:protectedText.text,direction,writingStyle:style,quality,liveCaption,...(pageRun&&{pageRun}),...(interactive&&{interactive:true}),...(onPreview&&{streamOutput:true}),...(terms.length&&{youtubeGlossary:terms})};
+   const started=Date.now();
+   let received=false;
+   const request=async budget=>{
+@@ -191,6 +191,13 @@
+    let result;
+    try{result=await desktop.request('translate',fields,budget,progress);}
+    catch(error){
++    if(fields.pageRun&&error.message==='PAGE_RETRY_SINGLE'){
++     checkTranslation(epoch);
++     delete fields.pageRun;
++     const remaining=timeout-(Date.now()-started);
++     if(remaining<250)throw error;
++     return request(remaining);
++    }
+     if(epoch===translationEpoch&&error.message==='TRANSLATION_DISABLED')desktopPaused=true;
+     throw error;
+    }
+@@ -316,14 +323,14 @@
+  for(const run of providers){try{const d=await run();if(d.choices?.[0]?.finish_reason==='length')throw new Error('翻譯被截斷');const value=checkedTranslation(protectedText.restore(d.choices?.[0]?.message?.content),direction,text,glossary);if(value)return value;}catch(error){if(signal?.aborted)throw error;}}
+  throw new Error('情境翻譯目前無法使用');
+ }
+-async function translateSingle(text,direction,priority=false,configured,glossary=[],onPreview){
++async function translateSingle(text,direction,priority=false,configured,glossary=[],onPreview,pageRun){
+  const terms=matchingYoutubeGlossary(text,glossary);
+  const phrase=(fixedGlossaryTranslation(text,terms)??(!greetingTerm(terms)&&phraseTranslation(text,direction,glossaryNames(glossary),terms.length>0)));if(phrase)return phrase;
+  if(direction.startsWith('ja-')&&!greetingTerm(terms))text=normalizeGreetingSource(text,glossaryNames(glossary));
+  configured ||= await settings();
+  if(selectedApi(configured)!=='auto')return styledTranslation(text,direction,undefined,configured,terms);
+  if(direction==='zh-ja')return (await makeDraft(text,direction,configured,terms)).draft;
+- if(configured.speechMode==='desktop')return localTranslation(text,direction,LOCAL_LOAD_MS,terms,false,priority,onPreview);
++ if(configured.speechMode==='desktop')return localTranslation(text,direction,LOCAL_LOAD_MS,terms,false,priority,onPreview,pageRun);
+  // Chat, titles, posts and pages all go to the on-device model, also beside live captions: the
+  // desktop app answers captions first and fits text in between. Page text may wait longer.
+  let asked=false;
+@@ -368,13 +375,13 @@
+ async function translateText(text,direction,priority,glossary,onPreview,reading){
+  const epoch=translationEpoch;
+  const configured=await settings();checkTranslation(epoch);
+- return textMemo.run(JSON.stringify(matchingYoutubeGlossary(text,glossary))+':'+apiCacheScope(configured)+':'+direction+':'+priority+':'+(configured.speechMode||'browser')+':'+(configured.writingStyle||'general')+':'+(configured.writingQuality||'fast')+':'+text,async()=>{
++ return textMemo.run((typeof reading==="string"?reading+":":"")+JSON.stringify(matchingYoutubeGlossary(text,glossary))+':'+apiCacheScope(configured)+':'+direction+':'+priority+':'+(configured.speechMode||'browser')+':'+(configured.writingStyle||'general')+':'+(configured.writingQuality||'fast')+':'+text,async()=>{
+   // A Latin prose paragraph often exceeds the chat budget. Keep its
+   // sentences together on the local model. Retry in smaller parts only
+   // if validation rejected the paragraph.
+   checkTranslation(epoch);
+   if(reading&&text.length>240&&text.length<=420&&!/[\r\n]/u.test(text)&&configured.speechMode==='desktop'&&selectedApi(configured)==='auto'){
+-   try{return await localTranslation(text,direction,LOCAL_LOAD_MS,glossary,false,priority,onPreview);}
++   try{return await localTranslation(text,direction,LOCAL_LOAD_MS,glossary,false,priority,onPreview,typeof reading==="string"?reading:undefined);}
+    catch(error){checkTranslation(epoch);if(!/^翻譯/u.test(error.message))throw error;}
+   }
+   // Only the leading part can preview. Later parts may finish out of order.
+@@ -383,7 +390,7 @@
+    checkTranslation(epoch);
+    const show=first?onPreview:undefined;
+    first=false;
+-   return translateSingle(part,direction,priority,configured,glossary,show);
++   return translateSingle(part,direction,priority,configured,glossary,show,typeof reading==="string"?reading:undefined);
+   });
+  });
+ }
+@@ -1188,5 +1195,5 @@
+ // Reading tools (page and novel, selection, subtitles, manga OCR, PDF) use the same translator:
+ // the on-device model (PLaMo 3) first unless the user chose an API. Page text may wait longer for it.
+ // typeof keeps the source runnable by tests that strip imports.
+-const readerTranslation=(text,direction,glossary,priority,_local,onPreview)=>permitted(()=>translate(text,direction,priority,false,glossary,onPreview,true));
++const readerTranslation=(text,direction,glossary,priority,_local,onPreview,pageRun)=>permitted(()=>translate(text,direction,priority,false,glossary,onPreview,pageRun||true));
+ if(typeof installReaderTools==='function')installReaderTools({chrome,translate:readerTranslation});
+diff --git a/extension/reader-background.mjs b/extension/reader-background.mjs
+--- a/extension/reader-background.mjs
++++ b/extension/reader-background.mjs
+@@ -159,11 +159,13 @@
+       const present = editorialName(text, direction, message.prose === true, glossary);
+       // Address the originating document only. A navigation can reuse both
+       // the tab id and the frame id before an older inference finishes.
++      const run = sender.documentId && Number.isSafeInteger(message.pageRun) && !message.priority
++        ? sender.documentId + ':' + message.pageRun : undefined;
+       const progress = Number.isSafeInteger(message.previewId) && sender.documentId && Number.isInteger(sender.tab?.id)
+         ? [value => api.tabs.sendMessage(sender.tab.id, {type: 'reader-preview', id: message.previewId, value: present(value)},
+           {documentId: sender.documentId}).catch(() => {})] : [];
+       Promise.resolve()
+-        .then(() => translate(text, direction, glossary, message.priority === true, message.local === true, ...progress))
++        .then(() => translate(text, direction, glossary, message.priority === true, message.local === true, ...(run ? [progress[0], run] : progress)))
+         .then(result => reply({ok: true, text: present(result)}), error => reply({ok: false, error: error?.message || String(error)}));
+       return true;
+     }
+diff --git a/extension/reader/content.js b/extension/reader/content.js
+--- a/extension/reader/content.js
++++ b/extension/reader/content.js
+@@ -70,13 +70,13 @@
+     (priority ? urgent : queue).push(job);
+     pump();
+   });
+-  async function request(text, direction, priority, local, glossary, onPreview, prose) {
++  async function request(text, direction, priority, local, glossary, onPreview, prose, pageRun) {
+     if (!extensionOn) throw new Error('cancelled');
+     if (contextLost) throw new Error('reload');
+     const previewId = onPreview ? ++nextPreview : undefined;
+     if (onPreview) previews.set(previewId, onPreview);
+     try {
+-      const response = await T.requestTranslation(chrome.runtime, {text, direction, priority, local, ...(prose && {prose}), ...(previewId && {previewId}), glossary: T.matchingTerms(text, glossary)});
++      const response = await T.requestTranslation(chrome.runtime, {text, direction, priority, local, ...(pageRun && {pageRun}), ...(prose && {prose}), ...(previewId && {previewId}), glossary: T.matchingTerms(text, glossary)});
+       if (!response?.ok) throw new Error(response?.error || 'failed');
+       return String(response.text || '').trim();
+     } catch (error) {
+@@ -89,7 +89,7 @@
+     const source = String(text || '').trim();
+     const direction = T.directionFor(plain, settings.target, lang);
+     if (!direction || !T.isTranslatable(plain)) return Promise.resolve('');
+-    const generation = epoch;
++    const generation = epoch, run = page.run;
+     const user = T.matchingTerms(source, settings.glossary);
+     const nearby = owner?.previousElementSibling;
+     const context = nearby?.matches('p,h1,h2,h3,h4,blockquote') && !nearby.matches(SKIP_SELECTOR) &&
+@@ -111,7 +111,9 @@
+         const preview = !index && onPreview && (!rect || rect.top < innerHeight && rect.bottom > 0);
+         return request(part, direction, priority, local, glossary, preview ? value => {
+           if (generation === epoch && extensionOn) onPreview(value);
+-        } : undefined, prose);
++        } : undefined, prose,
++          !priority && owner?.matches('p') && page.lead && page.run === run && page.blocks.size >= 8 && part.length >= 60 &&
++          !owner.closest('[role="log"],[role="feed"],[aria-live],[contenteditable],aside,nav,footer,blockquote,[class*="chat" i],[class*="comment" i],[itemprop="comment"]') ? run : undefined);
+       }, priority, owner, part.length)))
+         .then(results => results.join(/-(?:zh|ja)$/u.test(direction) ? '' : ' ').trim());
+       task.catch(() => { if (memo.get(key) === task) memo.delete(key); });
+@@ -524,6 +526,7 @@
+         else { element.querySelector(':scope > .vlr-tr')?.remove(); page.skipped++; }
+       }
+       entry.state = 'done'; page.done++;
++      if (element.matches('p')) page.lead = true;
+     } catch (error) {
+       if (page.blocks.get(element) === entry) { element.querySelector(':scope > .vlr-tr')?.remove(); entry.state = 'failed'; page.failed++; page.error = String(error?.message || error || ''); }
+     } finally {
+@@ -578,7 +581,7 @@
+     if (!extensionOn) return;
+     if (page.active) { if (mode) setPageMode(mode); return; }
+     restoreSelections();
+-    page.active = true; page.done = 0; page.failed = 0; page.pending = 0; page.skipped = 0; page.error = '';
++    page.run = (page.run || 0) + 1; page.lead = false; page.active = true; page.done = 0; page.failed = 0; page.pending = 0; page.skipped = 0; page.error = '';
+     page.atEnd = false; page.dismissed = false; burst = 0; jumped = false; lastScrollTop = scrollY; page.scanned = false; page.startedAt = Date.now();
+     // Redraw once the engine has had time to answer, so a slow start says so.
+     clearTimeout(page.slowTimer);
+diff --git a/desktop-app/scripts/build-plamo-metal.cjs b/desktop-app/scripts/build-plamo-metal.cjs
+--- a/desktop-app/scripts/build-plamo-metal.cjs
++++ b/desktop-app/scripts/build-plamo-metal.cjs
+@@ -14,9 +14,10 @@
+   execFileSync('git', ['-C', src, 'checkout', '-q', 'HEAD', '--', 'include/', 'ggml/include/'])
+   const bin = path.join(resources, 'bridge-scripts/bin')
+   fs.mkdirSync(bin, { recursive: true })
+-  execFileSync('/usr/bin/xcrun', ['clang++', '-O3', '-std=c++17', '-fobjc-arc', '-target', 'arm64-apple-macos14.0',
++  const helpers = process.env.VL_PAGE_PAIR === '1' ? ['plamo-metal', 'plamo-page'] : ['plamo-metal']
++  for (const name of helpers) execFileSync('/usr/bin/xcrun', ['clang++', '-O3', '-std=c++17', '-fobjc-arc', '-target', 'arm64-apple-macos14.0',
+     '-framework', 'Accelerate', '-framework', 'Foundation', '-I' + src + '/include', '-I' + src + '/ggml/include',
+     '-L' + path.join(resources, lib), '-lllama.metal.v0.9.0', '-lggml-base', '-lggml.metal.v0.9.0',
+-    '-Wl,-rpath,@executable_path/../../' + lib, path.join(__dirname, 'plamo-metal.mm'), '-o', path.join(bin, 'plamo-metal')], { stdio: 'inherit' })
++    '-Wl,-rpath,@executable_path/../../' + lib, path.join(__dirname, name + '.mm'), '-o', path.join(bin, name)], { stdio: 'inherit' })
+ }
+ if (require.main === module) module.exports(process.argv[2])
+diff --git a/desktop-app/scripts/build-provenance.cjs b/desktop-app/scripts/build-provenance.cjs
+--- a/desktop-app/scripts/build-provenance.cjs
++++ b/desktop-app/scripts/build-provenance.cjs
+@@ -35,7 +35,7 @@
+     }
+   }
+   for (const name of ['package.json', 'package-lock.json', 'electron.vite.config.ts', 'electron-builder.yml', 'tsconfig.json', 'tsconfig.node.json', 'tsconfig.web.json',
+-    'scripts/after-pack.js', 'scripts/before-pack.cjs', 'scripts/build-app.cjs', 'scripts/build-provenance.cjs', 'scripts/build-plamo-metal.cjs', 'scripts/plamo-metal.mm', 'scripts/live-speaker.swift', 'scripts/voice-tone.swift', 'scripts/capture-claim.swift', 'scripts/apple-stt/Sources/main.swift']) {
++    'scripts/after-pack.js', 'scripts/before-pack.cjs', 'scripts/build-app.cjs', 'scripts/build-provenance.cjs', 'scripts/build-plamo-metal.cjs', 'scripts/plamo-metal.mm', 'scripts/plamo-page.mm', 'scripts/live-speaker.swift', 'scripts/voice-tone.swift', 'scripts/capture-claim.swift', 'scripts/apple-stt/Sources/main.swift']) {
+     const file = path.join(root, name)
+     if (fs.existsSync(file)) files.push({ path: name, sha256: digest(fs.readFileSync(file)) })
+   }
+diff --git a/desktop-app/scripts/plamo-page.mm b/desktop-app/scripts/plamo-page.mm
+new file mode 100644
+--- /dev/null
++++ b/desktop-app/scripts/plamo-page.mm
+@@ -0,0 +1,239 @@
++// Page pilot. Use the exact local tokenizer, with separate KV IDs and cancellation.
++#define main reference_main
++#include "plamo-metal.mm"
++#undef main
++#include <chrono>
++#include <stdexcept>
++#include <string>
++#include <unistd.h>
++#include <poll.h>
++static void require(bool good) {
++    if (!good) throw std::runtime_error("invalid job, KV state or decoder failure");
++}
++struct Lane {
++    int id=-1, limit=0, count=0, output=-1;
++
++    Tokens cached, prompt;
++    size_t header=0;
++    std::chrono::steady_clock::time_point start;
++    long worst=0;
++    float minMargin=INFINITY;
++    int marginAt=0;
++    int checks=0, changed=0;
++    Tokens replay;
++    size_t cursor=0, verified=0;
++    bool verify=false;
++    llama_token original=0;
++
++    llama_token next=0;
++    bool feed=false;
++};
++struct PageDecoder {
++    llama_context *ctx;
++    const llama_vocab *v;
++    llama_token tag, bos;
++
++    Lane stream[2];
++    llama_batch batch=llama_batch_init(512,0,1);
++    ~PageDecoder(){ llama_batch_free(batch); }
++    bool start(int s, NSDictionary *job) {
++        Lane &q=stream[s];
++        q.id=[job[@"id"] intValue];
++        q.limit=[job[@"limit"] intValue];
++
++        require(q.id>=0 && q.limit>0 && q.limit<=512);
++        q.feed=false; q.count=0;
++        q.start=std::chrono::steady_clock::now(); q.worst=0;
++        q.verify=false; q.verified=0; q.replay.clear();
++        q.checks=q.changed=0; q.minMargin=INFINITY; q.marginAt=0;
++        q.prompt.clear();
++        if (llama_vocab_get_add_bos(v)) q.prompt.push_back(llama_vocab_bos(v));
++        q.header=q.prompt.size();
++        bool header=true;
++        for (NSArray *part in job[@"parts"]) {
++            if (![part isKindOfClass:NSArray.class] || part.count!=2 ||
++                ![part[0] isKindOfClass:NSString.class]) return false;
++            if (![part[0] length]) continue;
++            auto tokens=encode(v,part[0],[part[1] boolValue]);
++            if(tokens.empty())return false;
++            q.prompt.insert(q.prompt.end(),tokens.begin(),tokens.end());
++            header=header && [part[1] boolValue];
++            if(header) q.header=q.prompt.size();
++        }
++        if(q.prompt.empty() || q.prompt.size()>1536 || q.prompt.size()+q.limit>2048)return false;
++        // Cache only the static leading template, never user text.
++        if(q.header>=q.prompt.size())q.header=0;
++        size_t prefix=0;
++        while(prefix<q.header && prefix<q.cached.size() &&
++              q.cached[prefix]==q.prompt[prefix]) ++prefix;
++        require(llama_memory_seq_rm(llama_get_memory(ctx),s,(int)prefix,-1));
++        q.cached.resize(prefix);
++        return true;
++    }
++    void add(int s, llama_token token, bool sample) {
++        int b=batch.n_tokens++;
++        require(b<512);
++        auto &q=stream[s];
++        batch.token[b]=token;
++        batch.pos[b]=(llama_pos)q.cached.size();
++        batch.n_seq_id[b]=1;
++        batch.seq_id[b][0]=s;
++        batch.logits[b]=sample;
++        if (sample) q.output=b;
++        q.cached.push_back(token);
++    }
++    int calls=0, shared=0;
++    void reply(int s,const char *status) {
++        auto &q=stream[s];
++        size_t keep=std::string(status)=="done"?q.header:0;
++        require(llama_memory_seq_rm(llama_get_memory(ctx),s,(int)keep,-1));
++        q.cached.resize(keep);
++        q.prompt.clear();
++        q.replay.clear();
++        auto elapsed=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-q.start).count();
++        std::cout<<q.id<<" "<<status<<" "<<calls<<" "<<shared<<" "<<s<<" "<<elapsed<<" "<<q.worst<<" "<<q.minMargin<<" "<<q.marginAt<<" "<<q.checks<<" "<<q.changed<<std::endl;
++        q.id=-1;
++    }
++    bool idle() const {return stream[0].id<0 && stream[1].id<0;}
++    void accept(const std::string &line) {
++        NSData *data=[NSData dataWithBytes:line.data() length:line.size()];
++        NSDictionary *job=[NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
++        require([job isKindOfClass:NSDictionary.class]);
++        int id=[job[@"id"] intValue];
++        if ([job[@"cancel"] boolValue]) {
++            for(int s=0;s<2;++s) if(stream[s].id==id) reply(s,"cancelled");
++            return;
++        }
++        require(id>0 && stream[0].id!=id && stream[1].id!=id);
++        int s=stream[0].id<0 ? 0 : 1;
++        require(stream[s].id<0);
++        const auto &parts=job[@"parts"];
++        require([parts isKindOfClass:NSArray.class]);
++        if(!start(s,job))reply(s,"standard");
++    }
++    void step() {
++        batch.n_tokens=0;
++        int prep=-1;
++        for(int s=0;s<2;++s)if(stream[s].id>=0 && (!stream[s].feed||stream[s].verify)){prep=s;break;}
++        int active=0;
++        for(int s=0;s<2;++s){
++            auto &q=stream[s]; q.output=-1;
++            if(q.id<0 || (prep>=0 && prep!=s))continue;
++            ++active;
++            if(q.verify){
++                // Preserve already emitted text. Replay this lane only, never
++                // decode the other lane against these tokens.
++                require(q.cursor<q.replay.size());
++                auto token=q.replay[q.cursor++];
++                add(s,token,q.cursor==q.replay.size());
++            }
++            else if(q.feed)add(s,q.next,true);
++            else{
++                auto end=std::min(q.prompt.size(),q.cached.size()+512);
++                if(q.cached.size()<q.header)end=std::min(end,q.header);
++                for(auto i=q.cached.size();i<end;++i)add(s,q.prompt[i],i+1==q.prompt.size());
++            }
++        }
++        const auto t=std::chrono::steady_clock::now();
++        require(batch.n_tokens>0 && llama_decode(ctx,batch)==0);
++        ++calls; shared+=(active==2);
++        for(int s=0;s<2;++s){
++            auto &q=stream[s]; if(q.output<0)continue;
++            auto *scores=llama_get_logits_ith(ctx,q.output); require(scores!=nullptr);
++            float best; vDSP_Length index;
++            vDSP_maxvi(scores,1,&best,&index,llama_vocab_n_tokens(v));
++            require(std::isfinite(best));
++            long micros=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-t).count();
++            q.worst=std::max(q.worst,micros);
++            float left=-INFINITY, right=-INFINITY;
++            auto count=(vDSP_Length)llama_vocab_n_tokens(v);
++            if(index) vDSP_maxv(scores,1,&left,index);
++            if(index+1<count) vDSP_maxv(scores+index+1,1,&right,count-index-1);
++            float margin=best-std::max(left,right);
++            if(margin<q.minMargin){q.minMargin=margin;q.marginAt=q.count;}
++            // On a close decision, replay the generated prefix serially,
++            // one token at a time. Keep earlier validated KV positions and
++            // check only before a token is emitted, never after it.
++            // A logit difference of 0.04 means the two predicted
++            // probabilities are within roughly 4% of each other.
++            if(active==2 && margin<0.04f){
++                size_t offset=q.prompt.size()+q.verified;
++                require(q.feed && offset<q.cached.size() && q.cached.back()==q.next);
++                q.verify=true;
++                q.original=(llama_token)index;
++                ++q.checks;
++                q.replay.assign(q.cached.begin()+offset,q.cached.end());
++                q.cursor=0;
++                q.cached.resize(offset);
++                require(llama_memory_seq_rm(llama_get_memory(ctx),s,(int)offset,-1));
++                continue;
++            }
++            if(q.verify) {
++                q.changed+=(q.original!=(llama_token)index);
++                q.verified+=q.replay.size();
++                q.replay.clear();
++            }
++            q.verify=false;
++            q.next=(llama_token)index; q.feed=true;
++            if(q.next==tag||q.next==bos||llama_vocab_is_eog(v,q.next)){reply(s,"done");continue;}
++            char part[1024];
++            int n=llama_token_to_piece(v,q.next,part,sizeof(part),0,false); require(n>=0);
++            if(n>0){
++                NSData *piece=[NSData dataWithBytes:part length:n];
++                std::cout<<q.id<<" t"<<[piece base64EncodedStringWithOptions:0].UTF8String<<std::endl;
++            }
++            if(++q.count>=q.limit)reply(s,"limit");
++        }
++    }
++};
++int main(int argc,char **argv){
++    @autoreleasepool {
++        if(argc!=4)return 1;
++        ggml_backend_load_all_from_path(argv[2]);
++        if(!ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_GPU))return 2;
++        llama_backend_init();
++        auto mp=llama_model_default_params();mp.n_gpu_layers=99;
++        auto *model=llama_model_load_from_file(argv[1],mp);
++        if(!model||llama_model_n_layer(model)!=16)return 3;
++        auto *v=llama_model_get_vocab(model);
++        auto tag=encode(v,@"<|plamo:tag|>",true),bos=encode(v,@"<|plamo:bos|>",true);
++        if(tag.size()!=1||bos.size()!=1)return 4;
++        auto cp=llama_context_default_params();
++        cp.n_ctx=4096;cp.n_seq_max=2;cp.kv_unified=true;
++        cp.n_batch=cp.n_ubatch=512;cp.n_threads=cp.n_threads_batch=1;
++        cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;
++        if(std::string(argv[3])=="q8")cp.type_k=cp.type_v=GGML_TYPE_Q8_0;
++        auto *ctx=llama_init_from_model(model,cp);
++        if(!ctx||llama_n_ctx(ctx)<4096)return 5;
++        int rc=0;
++        try {
++            PageDecoder trial{ctx,v,tag[0],bos[0]};
++            std::string input;
++            std::cout<<"ready"<<std::endl;
++            while(true){
++                @autoreleasepool {
++                    pollfd fd{STDIN_FILENO,POLLIN,0};
++                    int ready=poll(&fd,1,trial.idle()?-1:0);
++                    if(ready<0&&errno==EINTR)continue;
++                    require(ready>=0);
++                    if(ready>0){
++                        char block[16384];
++                        ssize_t n=read(STDIN_FILENO,block,sizeof(block));
++                        if(!n)break;
++                        if(n<0 && (errno==EAGAIN||errno==EINTR))continue;
++                        require(n>0);
++                        input.append(block,n);
++                        while(true){
++                            auto i=input.find('\n'); if(i==std::string::npos)break;
++                            trial.accept(input.substr(0,i)); input.erase(0,i+1);
++                        }
++                        require(input.size()<262144);
++                    }
++                    if(!trial.idle())trial.step();
++                }
++            }
++        }catch(const std::exception& e){std::cerr<<e.what()<<std::endl;rc=7;}
++        llama_free(ctx);llama_model_free(model);llama_backend_free();
++        return rc;
++    }
++}
+diff --git a/desktop-app/src/engines/types.ts b/desktop-app/src/engines/types.ts
+--- a/desktop-app/src/engines/types.ts
++++ b/desktop-app/src/engines/types.ts
+@@ -342,6 +342,7 @@
+ 
+ /** Context passed to translators that support context-aware translation */
+ export interface TranslateContext {
++  webGroup?: string
+   /** Rewrite spoken Cantonese into standard written Traditional Chinese. */
+   cantoneseToWrittenChinese?: boolean
+   /** One validated, adjacent source utterance for a spoken reply or explicit reference. */
+diff --git a/desktop-app/src/engines/translator/LlamaWorkerTranslator.ts b/desktop-app/src/engines/translator/LlamaWorkerTranslator.ts
+--- a/desktop-app/src/engines/translator/LlamaWorkerTranslator.ts
++++ b/desktop-app/src/engines/translator/LlamaWorkerTranslator.ts
+@@ -217,7 +217,7 @@
+     const protectedText = protectNames(text, namingGlossary, lockedTerms)
+     // Exact text, direction, model options, register and terminology all belong
+     // to the key. Nothing is normalized away from what the model sees.
+-    const key = JSON.stringify([this.workerOptions, text, from, to, serialContext])
++    const key = JSON.stringify([this.workerOptions, text, from, to, serialContext, context?.webGroup])
+     // Validate inside the cache task: rejecting only at the browser leaves the
+     // bad native result cached, so retrying the same caption can never recover.
+     const result = await this.translationRequests.run(key, async (signal, onPartial) => {
+@@ -225,7 +225,7 @@
+       const checkLoop = this.id === 'plamo-3' && from === 'ja' && to === 'zh' && !!history?.length
+       const looping = (value: string): boolean => checkLoop && unpromptedCaptionLoop(text, value)
+       const request = (requestContext: typeof serialContext, requestSignal = signal): Promise<string> => this.pool.sendRequest(
+-        { type: 'translate', text: protectedText.text, from: rewriteCantonese ? 'yue' : from, to, context: requestContext },
++        { type: 'translate', text: protectedText.text, from: rewriteCantonese ? 'yue' : from, to, context: requestContext, ...(context?.webGroup && { webGroup: context.webGroup }) },
+         'translate', this.workerOptions, requestSignal,
+         context?.onPartial ? value => { if (!requestSignal.aborted && !looping(value)) onPartial(value) } : undefined
+       )
+diff --git a/desktop-app/src/main/slm-worker.ts b/desktop-app/src/main/slm-worker.ts
+--- a/desktop-app/src/main/slm-worker.ts
++++ b/desktop-app/src/main/slm-worker.ts
+@@ -1,6 +1,7 @@
+ import { japaneseChineseInstruction, type WritingStyle } from './japanese-chinese-prompt'
+ import { multilingualTranslationInstruction } from './multilingual-prompt'
+ import { boundedTranslation, TranslationCancelledError } from './bounded-translation'
++import { PageMetal } from './page-metal'
+ import { PlamoMetal, StandardContextRequired, GenerationLimitReached } from './plamo-metal'
+ import { buildPlamo3Parts, buildPlamo3Prompt, normalizeWrittenCantonese } from './plamo-3-prompt'
+ /**
+@@ -156,7 +157,7 @@
+ let prefixCacheSequence: LlamaContextSequence | null = null
+ let prefixCacheSystemPrompt: string | undefined = undefined
+ let plamo3Completion: LlamaCompletion | null = null
+-let direct: PlamoMetal | null = null
++let direct: PlamoMetal | PageMetal | null = null
+ let standardOptions: { modelPath: string; kvCacheQuant?: boolean } | undefined
+ let plamoStops: Token[][] | undefined
+ 
+@@ -175,13 +176,14 @@
+   activeModelType = modelType ?? 'translategemma'
+   if (activeModelType === 'plamo-3' && !draftModelPath && !resume) {
+     try {
+-      direct = await PlamoMetal.open(modelPath, !!kvCacheQuant)
++      direct = await PageMetal.open(modelPath, !!kvCacheQuant) ?? await PlamoMetal.open(modelPath, !!kvCacheQuant)
+       if (direct) {
+         standardOptions = { modelPath, kvCacheQuant }
++        if (direct instanceof PageMetal) direct.onTiming = line => log.info('Model phase native-timing', line)
+         await direct.exchange(buildPlamo3Parts('こんばんは。', 'ja', 'ko'), 64)
+-        log.info('Model loaded (backend=metal, decoder=direct, PLaMo 3)')
++        log.info('Model loaded (backend=metal, decoder=direct, PLaMo 3)' + (direct instanceof PageMetal ? ' paired-capable' : ''))
+         stage('ready')
+-        process.parentPort!.postMessage({ type: 'ready' })
++        process.parentPort!.postMessage({ type: 'ready', paired: direct instanceof PageMetal })
+         return
+       }
+     } catch {
+@@ -524,8 +526,7 @@
+   }
+ }
+ 
+-function createPartialEmitter(target?: string): ((chunk: string) => void) | undefined {
+-  const request = activeRequest
++function createPartialEmitter(target?: string, request = activeRequest): ((chunk: string) => void) | undefined {
+   if (!request?.streamOutput) return undefined
+   let partial = '', lastPartialAt = -Infinity
+   return (chunk: string) => {
+@@ -542,6 +543,16 @@
+ }
+ 
+ async function runPlamo3Inference(text: string, from: string, to: string, translateContext?: TranslateContextPayload): Promise<string> {
++  if (direct instanceof PageMetal && direct.unavailable && standardOptions) {
++    const { modelPath, kvCacheQuant } = standardOptions
++    await direct.close()
++    direct = await PlamoMetal.open(modelPath, !!kvCacheQuant).catch(() => null)
++    if (!direct) {
++      standardOptions = undefined
++      await handleInit(modelPath, kvCacheQuant, 'plamo-3', undefined, true)
++    }
++    activeRequest?.controller.signal.throwIfAborted()
++  }
+   if (direct && standardOptions) {
+     const parts = buildPlamo3Parts(text, from, to, translateContext?.glossary, { history: translateContext?.previousSegments })
+     const signal = activeRequest?.controller.signal
+@@ -550,6 +561,9 @@
+       return finishTranslationResult(text, from, to, response)
+     } catch (error) {
+       if (error instanceof TranslationCancelledError || error instanceof GenerationLimitReached) throw error
++      if (direct instanceof PageMetal && direct.unavailable) {
++        return runPlamo3Inference(text, from, to, translateContext)
++      }
+       // A large document needs the standard context-shift implementation.
+       // Release the only model before switching. Never switch to a network provider.
+       const { modelPath, kvCacheQuant } = standardOptions
+@@ -1248,15 +1262,38 @@
+   }
+ }
+ 
++// The parent holds the existing model lease while these two IDs run.
++const pageJobs = new Map<string, AbortController>()
++async function pageJob(engine: PageMetal, msg: Extract<WorkerInboundMessage, {type:'translate'}>): Promise<void> {
++  const controller = new AbortController()
++  pageJobs.set(msg.id, controller)
++  try {
++    const emit = createPartialEmitter(msg.to, { id: msg.id, controller, streamOutput: 'streamOutput' in msg && Boolean(msg.streamOutput) })
++    const parts = buildPlamo3Parts(msg.text, msg.from, msg.to, msg.context?.glossary, { history: msg.context?.previousSegments })
++    const result = await engine.exchange(parts, Math.min(512, Math.max(64, msg.text.length * 4 + 32)), controller.signal, emit)
++    controller.signal.throwIfAborted()
++    const text = finishTranslationResult(msg.text, msg.from, msg.to, result)
++    if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Model phase page-batch', engine.steps, engine.paired)
++    process.parentPort!.postMessage({ type: 'result', id: msg.id, text })
++  } catch (error) {
++    process.parentPort!.postMessage({ type: 'error', id: msg.id, message: controller.signal.aborted ? 'Translation cancelled' : 'PAGE_RETRY_SINGLE' })
++  } finally { pageJobs.delete(msg.id) }
++}
++
+ // Listen for messages from main process
+ // Serialize translate/summarize requests to prevent concurrent context access
+ process.parentPort!.on('message', (e: { data: WorkerInboundMessage }) => {
+   const msg = e.data
+   if (msg.type === 'cancel') {
++    pageJobs.get(msg.id)?.abort()
+     if (activeRequest?.id === msg.id) activeRequest.controller.abort()
+     return
+   }
+ 
++  if (msg.type === 'translate' && 'webGroup' in msg && direct instanceof PageMetal && !direct.unavailable && !activeRequest && pageJobs.size < 2) {
++    void pageJob(direct, msg)
++    return
++  }
+   const handleMessage = async (): Promise<void> => {
+     activeRequest = 'id' in msg ? {id:msg.id,controller:new AbortController(),streamOutput:'streamOutput' in msg && Boolean(msg.streamOutput)} : null
+     try {
+diff --git a/desktop-app/src/main/extension-companion.ts b/desktop-app/src/main/extension-companion.ts
+--- a/desktop-app/src/main/extension-companion.ts
++++ b/desktop-app/src/main/extension-companion.ts
+@@ -1,3 +1,4 @@
++import { PagePair } from './page-pair'
+ import { performanceState, pressureEscalation, subscribePerformanceState } from './performance-state'
+ import { power, DISABLED, disabledReply } from './translation-power'
+ import { prepareTextModel } from './prepare-text-model'
+@@ -6,7 +7,7 @@
+ /** Private local adapter for the existing browser UI; uses the production pipeline. */
+ import { createServer, type Server, type Socket } from 'net'
+ import { mkdirSync, chmodSync, existsSync, unlinkSync, writeFileSync, renameSync } from 'fs'
+-import { endianness, homedir } from 'os'
++import { endianness, homedir, totalmem } from 'os'
+ import { join, posix } from 'path'
+ import { createHash } from 'crypto'
+ import { ALL_LANGUAGES, type Language, type TranslationResult, type TranslatorEngine } from '../engines/types'
+@@ -200,6 +201,7 @@
+     socket.setEncoding('utf8')
+     let buffer = '', pending = 0, closed = false
+     const queue = new CompanionScheduler()
++    const pages = new PagePair()
+     // Equivalent reads can share both a queue slot and a model result. Keep
+     // written drafts separate because their fallback and repair are per request.
+     const pendingReads = new Map<string, { ids: Array<number | undefined>; promote: AbortController }>()
+@@ -461,7 +463,7 @@
+       for (;;) {
+         const newline = buffer.indexOf('\n'); if (newline < 0) break
+         const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1)
+-        let m: { id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
++        let m: { pageRun?: string; id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
+         try { m = JSON.parse(line) } catch { send({ ok: false, error: 'Invalid request' }); continue }
+         if (!m || typeof m !== 'object') { send({ ok: false, error: 'Invalid request' }); continue }
+         if (m.op === 'cancel-translation') {
+@@ -498,10 +500,20 @@
+           ? mergeGlossaries(mergeGlossaries(store.get('glossaryTerms') || [], store.get('orgGlossaryTerms') || []), youtubeTerms)
+             .filter(term => term.source && m.text!.includes(term.source))
+           : []
+-        const key = m.op === 'translate' && !writtenRequest && typeof m.text === 'string' && m.text.length <= 3000
++        let key = m.op === 'translate' && !writtenRequest && typeof m.text === 'string' && m.text.length <= 3000
+           ? JSON.stringify([m.text, from, to, store.get('translationEngine'), requestTerms])
+           : undefined
+         const interactive = m.op === 'translate' && m.interactive === true
++        const enabled = process.env.VL_PAGE_PAIR === '1' && process.platform === 'darwin' && process.arch === 'arm64' &&
++          totalmem() >= 12 * 1024 ** 3 && store.get('slmKvCacheQuant') !== false &&
++          !!process.resourcesPath && existsSync(join(process.resourcesPath, 'bridge-scripts/bin/plamo-page'))
++        const webGroup = enabled && key && !writtenRequest && !liveCaption && !interactive && !ctx.pipeline?.active &&
++          !ctx.pipeline?.running && !performanceState().speculativeTranslationPaused && !requestTerms.length &&
++          store.get('translationEngine') === 'offline-plamo3' && typeof m.pageRun === 'string' &&
++          /^[0-9a-f-]{32,36}:[0-9]{1,12}$/i.test(m.pageRun) && to === 'zh' && (from === 'ja' || from === 'en') &&
++          typeof m.text === 'string' && m.text.length >= 60 && m.text.length <= 420 ? JSON.stringify([m.pageRun, direction, m.quality, m.writingStyle]) : undefined
++        if (webGroup) key = webGroup + ':' + key
++        if (!webGroup && (audioPriority || interactive || m.op === 'translate')) pages.stop()
+         const existing = key === undefined ? undefined : pendingReads.get(key)
+         if (existing && existing.ids.length < 16) {
+           existing.ids.push(m.id)
+@@ -528,7 +540,7 @@
+         const priority = m.op === 'translate' && !liveCaption ? 'background'
+           : m.op === 'decode' && !m.final && !!m.segment ? 'preview' : 'final'
+         let retried = false
+-        const run = async (localPreempt: AbortSignal): Promise<boolean> => {
++        const run = async (localPreempt: AbortSignal, joined = false): Promise<boolean> => {
+           // Wait before reserving the shared slot: prior teardown may still
+           // need that slot to finish draining its accepted messages.
+           await previousTeardown
+@@ -733,7 +745,7 @@
+                       for (const id of read?.ids ?? [m.id]) send({ id, event: 'text-preview', text: value })
+                     }
+                     result = { text: await active.translate(m.text, from, to, {
+-                      signal: preempt, previousSegments: [], ...(youtubeGlossary.length && { glossary: youtubeGlossary }),
++                      signal: preempt, previousSegments: [], ...(webGroup && { webGroup }), ...(youtubeGlossary.length && { glossary: youtubeGlossary }),
+                       ...(m.streamOutput === true && { onPartial })
+                     }) }
+                   }
+@@ -753,11 +765,14 @@
+               }
+             }
+           }
+-          if (m.op === 'status' || m.op === 'settings' || !['translate', 'decode', 'init', 'stop', 'release-capture'].includes(m.op || '')) {
++          if (joined || m.op === 'status' || m.op === 'settings' || !['translate', 'decode', 'init', 'stop', 'release-capture'].includes(m.op || '')) {
+             await operate(localPreempt)
+           } else {
+             try {
+-              await work.run(priority, globalPreempt => operate(AbortSignal.any([localPreempt, globalPreempt])),
++              await work.run(priority, globalPreempt => {
++                const signal = AbortSignal.any([localPreempt, globalPreempt])
++                return webGroup && !signal.aborted ? pages.own(webGroup, signal, operate) : operate(signal)
++              },
+                 priority === 'background' && work.hasDetachedFinals && turn ? AbortSignal.any([localPreempt, turn]) : turn, read?.promote.signal)
+             } catch (error) {
+               retryRead = canRetry(localPreempt)
+@@ -771,7 +786,8 @@
+           return retryRead
+         }
+         const schedule = (): void => {
+-          void queue.run(audioPriority, run, read?.promote.signal, interactive, turn).then(retryRead => {
++          const sibling = webGroup && !retried ? pages.join(webGroup, signal => run(signal, true)) : undefined
++          void (sibling ?? queue.run(audioPriority, run, read?.promote.signal, interactive, turn)).then(retryRead => {
+             // A caption may interrupt an unrelated read. Give its waiters one
+             // chance to finish after the caption, without reserving a second slot.
+             if (retryRead) {
+diff --git a/desktop-app/src/main/worker-pool.ts b/desktop-app/src/main/worker-pool.ts
+--- a/desktop-app/src/main/worker-pool.ts
++++ b/desktop-app/src/main/worker-pool.ts
+@@ -19,13 +19,14 @@
+   WORKER_SUMMARIZE_TIMEOUT_MS
+ } from '../engines/constants'
+ import { createLogger } from './logger'
++import { PagePair } from './page-pair'
+ import { SerialTaskQueue } from './serial-task-queue'
+ 
+ const log = createLogger('worker-pool')
+ 
+ /** Messages received from the slm-worker UtilityProcess */
+ export type WorkerMessage =
+-  | { type: 'ready' }
++  | { type: 'ready'; paired?: boolean }
+   | { type: 'partial'; id: string; text: string }
+   | { type: 'result'; id: string; text: string }
+   | { type: 'error'; id?: string; message: string }
+@@ -83,6 +84,8 @@
+   private opLock: Promise<void> = Promise.resolve()
+   private requestQueue = new SerialTaskQueue()
+   private queuedRequests = 0
++  private pages = new PagePair()
++  private pairReady = false
+   private currentOptionsKey: string | null = null
+   /** Rejects the model load in progress, if any. A load waits for a `ready`
+    * message, so without this a worker that dies mid-load would hold the request
+@@ -160,6 +163,28 @@
+       return Promise.reject(new Error('Translation queue is full; please retry'))
+     }
+     this.queuedRequests++
++    const group = this.pairReady && options?.modelType === 'plamo-3' && message.type === 'translate' &&
++      typeof message.webGroup === 'string' ? JSON.stringify([message.webGroup, message.from, message.to, options]) : undefined
++    if (group && options) {
++      const send = async (): Promise<string> => {
++        signal?.throwIfAborted()
++        if (!this.refCount) throw new Error('Translation engine was released')
++        return this.dispatchRequest(message, type, signal, onPartial)
++      }
++      const joined = this.pages.join(group, send)
++      if (joined) return joined.finally(() => { this.queuedRequests-- })
++      // Resolve the first caller as soon as its own work completes. Hold
++      // the model lease until the final job in this window has finished.
++      return new Promise<string>((resolve, reject) => {
++        void this.requestQueue.run(async () => {
++          signal?.throwIfAborted()
++          if (!this.refCount) throw new Error('Translation engine was released')
++          await this.ensureModel(options)
++          await this.pages.own(group, signal ?? new AbortController().signal, () => send().then(resolve, reject))
++        }, signal).catch(reject)
++      }).finally(() => { this.queuedRequests-- })
++    }
++    this.pages.stop()
+     return this.requestQueue.run(async () => {
+       if (signal?.aborted) throw new Error('Translation cancelled')
+       if (this.refCount === 0) throw new Error('Translation engine was released')
+@@ -388,6 +413,7 @@
+               clearTimeout(timeout)
+               cleanup()
+               this.currentModelPath = options.modelPath
++              this.pairReady = msg.paired === true
+               resolve()
+             } else if (msg.type === 'error') {
+               settled = true
+@@ -484,6 +510,7 @@
+         return
+       }
+       if (msg.type === 'error' && msg.id) {
++        if (msg.message === 'PAGE_RETRY_SINGLE') { this.pairReady = false; this.pages.stop() }
+         const req = this.pending.get(msg.id)
+         if (req) {
+           clearTimeout(req.timer)
+diff --git a/desktop-app/src/main/page-metal.ts b/desktop-app/src/main/page-metal.ts
+new file mode 100644
+--- /dev/null
++++ b/desktop-app/src/main/page-metal.ts
+@@ -0,0 +1,93 @@
++// Experimental transport. A bounded ID map, never a shared active request.
++import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
++import { existsSync } from 'node:fs'
++import { join } from 'node:path'
++import { totalmem } from 'node:os'
++import { createInterface } from 'node:readline'
++import { StringDecoder } from 'node:string_decoder'
++import type { PlamoPart } from './plamo-3-prompt'
++import { TranslationCancelledError } from './bounded-translation'
++import { GenerationLimitReached, StandardContextRequired } from './plamo-metal'
++
++type Item = { receive(message: string): void; fail(reason: Error): void }
++
++export class PageMetal {
++  private jobs = new Map<number, Item>()
++  private next = 0
++  private ended: Promise<void>
++  private closed = false
++  get unavailable(): boolean { return this.closed }
++  onTiming?: (timing: string) => void
++  steps = 0
++  paired = 0
++
++  private constructor(private readonly child: ChildProcessWithoutNullStreams) {
++    const error = () => {
++      this.closed = true
++      for (const job of this.jobs.values()) job.fail(new Error('Page decoder unavailable'))
++    }
++    this.ended = new Promise(resolve => child.once('close', () => { error(); resolve() }))
++    child.on('error', error)
++    child.stdin.on('error', error)
++    child.stderr.resume()
++    createInterface({ input: child.stdout }).on('line', line => {
++      const [id, message, steps, paired] = line.split(' ')
++      if (steps) {
++        this.steps = Number(steps); this.paired = Number(paired)
++        if (process.env.VOCALUME_CAPTION_TIMING === '1') this.onTiming?.(line)
++      }
++      this.jobs.get(id === 'ready' ? 0 : Number(id))?.receive(message || id)
++    })
++  }
++
++  static async open(model: string, quant: boolean, root = process.resourcesPath): Promise<PageMetal | null> {
++    if (process.env.VL_PAGE_PAIR !== '1' || process.platform !== 'darwin' || process.arch !== 'arm64' ||
++        !root || !quant || totalmem() < 12 * 1024 ** 3 || !model.endsWith('/plamo-3-translate-0.8b-Q4_K_M.gguf')) return null
++    const bin = join(root, 'bridge-scripts/bin/plamo-page')
++    const lib = join(root, 'app.asar.unpacked/node_modules/@node-llama-cpp/mac-arm64-metal/bins/mac-arm64-metal')
++    if (!existsSync(model) || !existsSync(bin) || !existsSync(join(lib, 'libllama.metal.v0.9.0.dylib'))) return null
++    const decoder = new PageMetal(spawn(bin, [model, lib, 'q8']))
++    try { await decoder.exchange(null); return decoder }
++    catch { await decoder.close(); return null }
++  }
++
++  exchange(parts: PlamoPart[] | null, limit = 0, signal?: AbortSignal, onChunk?: (text: string) => void): Promise<string> {
++    if (signal?.aborted) return Promise.reject(new TranslationCancelledError())
++    if (this.closed || this.jobs.size >= 2) return Promise.reject(new Error('Page decoder unavailable'))
++    const id = parts ? ++this.next : 0
++    const data = parts && JSON.stringify({ id, parts: parts.map(p => typeof p === 'string' ? [p, false] : [p.special, true]), limit })
++    if (data && Buffer.byteLength(data) > 65536) return Promise.reject(new StandardContextRequired())
++    return new Promise((resolve, reject) => {
++      const utf8 = new StringDecoder('utf8')
++      let value = ''
++      const cancel = (): void => { this.child.stdin.write(JSON.stringify({ id, cancel: true }) + '\n') }
++      const timer = setTimeout(() => { this.closed = true; this.child.kill(); finish(new Error('Page decoder timeout')) }, parts ? 15000 : 60000)
++      const finish = (error?: Error): void => {
++        if (!this.jobs.delete(id)) return
++        clearTimeout(timer)
++        signal?.removeEventListener('abort', cancel)
++        if (signal?.aborted) reject(new TranslationCancelledError())
++        else if (error) reject(error)
++        else resolve(value + utf8.end())
++      }
++      this.jobs.set(id, { fail: finish, receive: message => {
++        if (parts && message.startsWith('t')) {
++          const chunk = utf8.write(Buffer.from(message.slice(1), 'base64'))
++          value += chunk
++          if (chunk && !signal?.aborted) onChunk?.(chunk)
++        } else if (message === (parts ? 'done' : 'ready')) finish()
++        else if (message === 'cancelled') finish(new TranslationCancelledError())
++        else if (message === 'limit') finish(new GenerationLimitReached('Translation exceeded its output limit'))
++        else finish(new StandardContextRequired())
++      } })
++      signal?.addEventListener('abort', cancel, { once: true })
++      if (data) this.child.stdin.write(data + '\n')
++    })
++  }
++
++  async close(): Promise<void> {
++    if (!this.closed) { this.closed = true; this.child.stdin.end() }
++    const timer = setTimeout(() => this.child.kill(), 1200)
++    try { await this.ended } finally { clearTimeout(timer) }
++  }
++}
+diff --git a/desktop-app/src/main/page-pair.ts b/desktop-app/src/main/page-pair.ts
+new file mode 100644
+--- /dev/null
++++ b/desktop-app/src/main/page-pair.ts
+@@ -0,0 +1,42 @@
++// A page owns the existing serial lease until both in-flight jobs settle.
++// No coalescing delay. Anything else closes admission and follows the
++// original priority queue. A joining request keeps its own operation and ID.
++export class PagePair {
++  private current?: {
++    key: string
++    signal: AbortSignal
++    running: Set<Promise<void>>
++    open: boolean
++  }
++
++  stop(): void {
++    if (this.current) this.current.open = false
++  }
++
++  join<T>(key: string | undefined, task: (signal: AbortSignal) => Promise<T>): Promise<T> | undefined {
++    const slot = this.current
++    if (!slot || !slot.open) return
++    if (!key || key !== slot.key || slot.signal.aborted) {
++      this.stop()
++      return
++    }
++    if (slot.running.size >= 2) return
++    const result = Promise.resolve().then(() => task(slot.signal))
++    const settled = result.then(() => {}, () => {}).finally(() => slot.running.delete(settled))
++    slot.running.add(settled)
++    return result
++  }
++
++  async own<T>(key: string, signal: AbortSignal, operation: (signal: AbortSignal) => Promise<T>): Promise<T> {
++    const slot = { key, signal, running: new Set<Promise<void>>(), open: true }
++    this.current = slot
++    try {
++      const lead = this.join(key, operation)
++      if (!lead) throw new Error('Translation cancelled')
++      return await lead
++    } finally {
++      while (slot.running.size) await Promise.all(slot.running)
++      this.current = undefined
++    }
++  }
++}
+diff --git a/desktop-app/src/main/page-pair.test.ts b/desktop-app/src/main/page-pair.test.ts
+new file mode 100644
+--- /dev/null
++++ b/desktop-app/src/main/page-pair.test.ts
+@@ -0,0 +1,104 @@
++import { expect, it, vi } from 'vitest'
++import { PagePair } from './page-pair'
++import { PageMetal } from './page-metal'
++import { EventEmitter } from 'node:events'
++import { PassThrough } from 'node:stream'
++
++function gate() {
++  let release!: () => void
++  const work = new Promise<void>(resolve => { release = resolve })
++  return { work, release }
++}
++
++it('starts immediately and holds at most two jobs until the last one settles', async () => {
++  const q = new PagePair(), first = gate(), second = gate()
++  expect(q.join('A', () => first.work)).toBeUndefined()
++  const work = vi.fn(() => first.work)
++  const a = q.own('A', new AbortController().signal, work)
++  await Promise.resolve()
++  expect(work).toHaveBeenCalledTimes(1)
++  const b = q.join('A', () => second.work)
++  expect(b).toBeDefined()
++  expect(q.join('A', () => first.work)).toBeUndefined()
++  const finished = vi.fn()
++  void a.then(finished)
++  first.release()
++  await new Promise(resolve => setImmediate(resolve))
++  expect(finished).not.toHaveBeenCalled()
++  second.release()
++  await Promise.all([a, b])
++  expect(finished).toHaveBeenCalledOnce()
++})
++
++it.each(['other-page', 'other-direction', 'other-style', undefined])('closes admission for %s and respects priority', async other => {
++  const q = new PagePair(), a = gate()
++  const job = q.own('A', new AbortController().signal, () => a.work)
++  expect(q.join(other, () => a.work)).toBeUndefined()
++  expect(q.join('A', () => a.work)).toBeUndefined()
++  a.release()
++  await job
++})
++
++it('does not reuse rejected jobs, admit work after cancellation or break the next group', async () => {
++  const q = new PagePair(), a = gate(), signal = new AbortController()
++  const lead = q.own('A', signal.signal, () => a.work)
++  const second = q.join('A', async () => { throw Error('failed') })
++  await expect(second).rejects.toThrow('failed')
++  signal.abort()
++  expect(q.join('A', () => a.work)).toBeUndefined()
++  a.release()
++  await lead
++  await expect(q.own('B', new AbortController().signal, async () => 'new')).resolves.toBe('new')
++})
++
++function testPipe() {
++  const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
++    kill: vi.fn(() => { queueMicrotask(() => child.emit('close')); return true }) })
++  const decoder = Reflect.construct(PageMetal, [child]) as PageMetal
++  const emit = (id: number, text: string) => child.stdout.write(id + ' t' + Buffer.from(text).toString('base64') + '\n')
++  return { child, decoder, emit }
++}
++
++it('keeps partials, late chunks, cancellation, full results and next request isolated', async () => {
++  const { child, decoder, emit } = testPipe()
++  const first = new AbortController(), progress = vi.fn()
++  const a = decoder.exchange(['A'], 64, first.signal, progress)
++  const b = decoder.exchange(['B'], 64)
++  await expect(decoder.exchange(['C'], 64)).rejects.toThrow('unavailable')
++  emit(2, '乙')
++  emit(1, '甲')
++  first.abort()
++  emit(1, '晚')
++  child.stdout.write('1 cancelled\n')
++  await expect(a).rejects.toThrow()
++  expect(progress.mock.calls).toEqual([['甲']])
++  const c = decoder.exchange(['C'], 64)
++  emit(1, '遲到')
++  emit(3, '丙')
++  emit(2, '完成')
++  child.stdout.write('3 done\n2 done\n')
++  await expect(Promise.all([b,c])).resolves.toEqual(['乙完成', '丙'])
++  child.emit('close')
++})
++
++it('retires a hung helper and rejects every outstanding request without accepting partials', async () => {
++  vi.useFakeTimers()
++  try {
++    const { decoder, child, emit } = testPipe()
++    const results = Promise.allSettled([decoder.exchange(['A'], 64), decoder.exchange(['B'], 64)])
++    emit(1,'未完')
++    await vi.advanceTimersByTimeAsync(15001)
++    expect((await results).map(r => r.status)).toEqual(['rejected','rejected'])
++    expect(decoder.unavailable).toBe(true)
++    expect(child.kill).toHaveBeenCalledOnce()
++    await decoder.close()
++  } finally { vi.useRealTimers() }
++})
++
++it('does not start a helper for a missing model or executable', async () => {
++  vi.stubEnv('VL_PAGE_PAIR', '1')
++  try {
++    expect(await PageMetal.open('/does-not-exist/plamo-3-translate-0.8b-Q4_K_M.gguf', true, '/nonexistent')).toBeNull()
++    expect(await PageMetal.open('/other.gguf', true)).toBeNull()
++  } finally { vi.unstubAllEnvs() }
++})
