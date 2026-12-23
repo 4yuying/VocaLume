@@ -98,6 +98,9 @@ async function main() {
     assert.ok(new FileList().include(fixtureGlob).toArray().some(file => file.endsWith('index.js')))
     const ejs = require('ejs')
     assert.equal(ejs.render('<%= name %>', { name: 'VocaLume' }), 'VocaLume')
+    const plist = require('plist')
+    const info = { CFBundleName: 'VocaLume', MinimumSystemVersion: '12.0', Features: ['音量', 'OBS'] }
+    assert.deepEqual(plist.parse(plist.build(info)), info)
     const universal = await import('@electron/universal')
     assert.equal(typeof universal.makeUniversalApp, 'function')
     // Exercise electron-winstaller's callback consumer and both cleanup paths.

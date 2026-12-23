@@ -7,6 +7,9 @@ const fs = require('fs')
 const path = require('path')
 const { execSync } = require('child_process')
 
+// This entry point runs both during postinstall and in Windows CI.
+require('./fix-universal-plist.cjs')
+
 const addonDist = path.join(__dirname, '..', 'node_modules', '@kutalia', 'whisper-node-addon', 'dist')
 
 if (!fs.existsSync(addonDist)) {
