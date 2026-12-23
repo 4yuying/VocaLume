@@ -1,3 +1,4 @@
+import { literalSpans, termBoundary } from '../../../extension/translation-guards.mjs'
 import { LANG_NAMES_EN, LANG_NAMES_ZH } from '../engines/language-names'
 import { selectApplicableGlossary } from '../engines/translator/glossary-utils'
 import { buildJaZhFidelityGuidance } from '../engines/translator/ja-zh-fidelity'
@@ -17,6 +18,36 @@ interface HyMt3Context {
   writingStyle?: WritingStyle
 }
 
+const han = /\p{Script=Han}/u
+let japaneseWords: Intl.Segmenter | undefined
+
+// A partial match can steer the whole translation. In 理科中心 the alias
+// 理科中 ends inside 中心. Only pay for segmentation at adjacent kanji.
+function personalTerms(text: string, from: string, glossary?: Term[]): Term[] {
+  const present = selectApplicableGlossary(text, glossary)
+  if (!present?.length) return []
+  const protectedSpans = literalSpans(text)
+  for (const match of text.matchAll(/\[V*NAME\d+\]/gu)) {
+    protectedSpans.push({ index: match.index, text: match[0] })
+  }
+  let words: Intl.Segments | undefined
+  const splitsWord = (at: number): boolean => {
+    if (from !== 'ja' || !han.test(text[at - 1] ?? '') || !han.test(text[at] ?? '')) return false
+    japaneseWords ??= new Intl.Segmenter('ja', { granularity: 'word' })
+    words ??= japaneseWords.segment(text)
+    return words.containing(at)?.index !== at
+  }
+  return present.filter(({ source }) => {
+    for (let start = text.indexOf(source); start >= 0; start = text.indexOf(source, start + 1)) {
+      const end = start + source.length
+      if (!termBoundary(text, start, end)) continue
+      if (protectedSpans.some(span => span.index < end && span.index + span.text.length > start)) continue
+      if (!splitsWord(start) && !splitsWord(end)) return true
+    }
+    return false
+  })
+}
+
 /** Keep the prompt local to this cue. The small model can translate a
  * previous utterance if it appears next to the current one. */
 export function buildHyMt3Prompt(text: string, from: string, to: string, context?: HyMt3Context): string {
@@ -26,7 +57,7 @@ export function buildHyMt3Prompt(text: string, from: string, to: string, context
   const target = traditional ? '台湾繁体中文' : names[to]
   if (!target) throw new Error('Unsupported Hy-MT3 target language')
   const markers = /\[V*NAME\d+\]/u.test(text)
-  const custom = selectApplicableGlossary(text, context?.glossary) ?? []
+  const custom = personalTerms(text, from, context?.glossary)
   const terms: Term[] = []
   let budget = 320
   // A personal translation wins over any overlapping built-in term.

@@ -22,6 +22,27 @@ function harness(){
  return {call,fire,speech,workers,messages,advance:ms=>{now+=ms;},get capture(){return capture;}};
 }
 
+test('stale controls cannot stop a replacement capture, even after a seek',async()=>{
+ const h=harness();
+ const open=session=>h.call({type:'offscreen-start',session,mode:'desktop',streamId:'fake'});
+ await open('a');await open('b');
+ const current=h.speech.at(-1);
+ assert.equal(h.speech[0].terminated,true);
+ const reset=await h.call({type:'offscreen-reset',owner:'a',session:'late'});
+ assert.equal(reset.stale,true);
+ assert.equal(reset.ok,false);
+ const stop=await h.call({type:'offscreen-stop',owner:'a'});
+ assert.equal(stop.stale,true);
+ assert.equal(stop.ok,true);
+ assert.ok(!current.terminated);
+ assert.equal((await h.call({type:'offscreen-reset',owner:'b',session:'after-seek'})).ok,true);
+ assert.equal((await h.call({type:'offscreen-stop',owner:'b'})).ok,true);
+ assert.ok(current.terminated);
+ await open('legacy');
+ assert.equal((await h.call({type:'offscreen-stop'})).ok,true);
+ assert.ok(h.speech.at(-1).terminated);
+});
+
 test('slow and hot workers skip queued previews but decode every accepted final in order',async()=>{
  const h=harness();await h.call({type:'offscreen-start',session:'thermal',streamId:'test',mode:'desktop'});
  const vad=h.workers.find(w=>w.url.startsWith('vad')),worker=h.speech[0];
@@ -195,4 +216,128 @@ test('optional FP16 failure terminates its worker before loading FP32',async()=>
  await fallback.onmessage({data:{type:'ready',model:'whisper-small',dtype:'fp32'}});
  assert.ok(h.messages.some(m=>m.type==='model-status'&&m.text.includes('已回到 FP32')));
  await h.call({type:'offscreen-stop'});
+});
+
+const invalidGpu='failed to call OrtRun(). ERROR_CODE: 1, ERROR_MESSAGE: WebGPU validation failed. [Invalid Buffer (unlabeled)] is invalid due to a previous error. While calling [Device].CreateBindGroup([BindGroupDescriptor "Div"]).';
+async function browserSession(options={}){
+ const h=harness();
+ const start=()=>h.call({type:'offscreen-start',mode:'browser',streamId:'fake',session:'gpu',sourceLanguage:'ja',...options});
+ await start();
+ const vad=h.workers.find(w=>w.url.startsWith('vad'));
+ vad.onmessage({data:{type:'ready'}});
+ const speech=()=>h.workers.filter(w=>w.url.startsWith('speech-worker'));
+ const current=()=>speech().at(-1);
+ const message=(data,w=current())=>w.onmessage({data});
+ const ready=()=>message({type:'ready',model:current().posts[0].model||'whisper-small',dtype:'fp32'});
+ const fail=(error=invalidGpu)=>message({type:'error',error});
+ const job=(id,final=true,age=0,epoch=0)=>vad.onmessage({data:{type:'segment',job:{
+  id,utteranceId:id,epoch,final,utteranceEnd:final,voicedSeconds:1,speechSeconds:1,
+  audioEndAt:Date.now()-age,speechAt:Date.now()-age-1000,sampleCount:16000,audio:new Float32Array(16000).fill(.1)
+ }}});
+ return {h,start,vad,speech,current,message,ready,fail,job};
+}
+
+test('#75 replaces the rejected GPU worker, replays a fresh final once, and clears CPU mode on manual start',async()=>{
+ const {h,start,current,ready,fail,job,message,speech}=await browserSession();
+ const old=current();await ready();job(21);await fail();
+ assert.equal(old.terminated,true);
+ await message({type:'result',id:21,text:'舊字幕'},old);
+ h.fire(250);
+ assert.equal(current().posts[0].device,'wasm');
+ assert.equal(current().posts[0].model,'whisper-base');
+ assert.equal(current().posts[0].profile,'default');
+ await message({type:'progress',progress:100});
+ await ready();
+ assert.equal(current().posts.at(-1).id,21);
+ await message({type:'result',id:21,text:'今日は晴れです。'});
+ assert.deepEqual(h.messages.filter(m=>m.type==='speech-result'&&m.final).map(m=>m.text),['今日は晴れです。']);
+ job(22,false);
+ assert.equal(current().posts.at(-1).id,21,'a speculative decode must not block the next final on CPU');
+ job(22,true);
+ assert.equal(current().posts.at(-1).id,22);
+ assert.ok(h.messages.some(m=>m.text?.includes('(CPU)')));
+ assert.equal(h.messages.some(m=>m.type==='speech-error'||m.text?.includes('100%')||m.text?.includes('OrtRun')),false);
+ await h.call({type:'offscreen-stop'});await start();
+ assert.equal(speech().length,3);
+ assert.notEqual(current().posts[0].device,'wasm');
+});
+
+test('#75 falls back during initialization, including missing adapters and a broken FP16 device',async()=>{
+ for(const error of ['WebGPU not available on this browser','Unsupported device: "webgpu". Should be one of: wasm.','no available backend found. ERR: [webgpu] failed','Failed to get GPU adapter.', 'GPUValidationError','GPUDeviceLost','WebGPU device was lost',invalidGpu]){
+  const {h,current,fail}=await browserSession();
+  await fail(error);h.fire(250);assert.equal(current().posts[0].device,'wasm',error);
+ }
+ const {h,current,message}=await browserSession({speechProfile:'small-fp16'});
+ await message({type:'profile-fallback',error:invalidGpu});h.fire(250);
+ assert.equal(current().posts[0].profile,'default');
+ assert.equal(current().posts[0].device,'wasm');
+});
+
+test('#75 recording retries interrupted finals in order without the live freshness cutoff',async()=>{
+ const {h,current,ready,fail,job,message}=await browserSession({recording:true});
+ await ready();job(10,true,8000);job(11,true,7000);await fail();job(12);
+ h.fire(250);await ready();
+ for(const id of [10,11,12]){
+  assert.equal(current().posts.at(-1).id,id);
+  await message({type:'result',id,text:'段落です。'});
+ }
+ assert.deepEqual(current().posts.filter(m=>m.type==='decode').map(m=>m.id),[10,11,12]);
+});
+
+test('#75 a newer final replaces an interrupted preview and no old timeline returns',async()=>{
+ const {h,current,message,ready,fail,job}=await browserSession();
+ await ready();job(4,false);job(4,true);await fail();job(5,true);
+ h.fire(250);await ready();
+ assert.equal(current().posts.at(-1).final,true);
+ await message({type:'result',id:4,text:'第一段です。'});
+ assert.deepEqual(current().posts.filter(m=>m.type==='decode').map(m=>m.id),[4,5]);
+ const second=await browserSession();await second.ready();second.job(10);await second.fail();
+ await second.h.call({type:'offscreen-reset',session:'seek'});
+ second.h.fire(250);await second.ready();
+ assert.equal(second.current().posts.some(m=>m.type==='decode'),false);
+});
+
+test('#75 fresh browser finals survive warmup but expired live audio is skipped',async()=>{
+ const {h,current,ready,job,fail}=await browserSession();
+ await ready();job(2);await fail();job(3,true,9000);job(4);
+ h.fire(250);await ready();
+ assert.equal(current().posts.at(-1).id,4);
+});
+
+test('#75 the CPU route has a bounded restart budget and never loops to the failed GPU',async()=>{
+ const {h,current,fail,speech}=await browserSession();
+ await fail();h.fire(250);await fail('WASM failed');h.fire(500);
+ assert.equal(current().posts[0].device,'wasm');
+ await fail('WASM failed');
+ assert.equal(speech().length,3);
+ assert.equal(h.messages.filter(m=>m.type==='speech-error').length,1);
+ assert.ok(current().terminated);
+});
+
+test('#75 ordinary errors keep their existing backend and a stopped capture cannot resurrect a worker',async()=>{
+ for(const reason of ['NetworkError: model download failed','failed to call OrtRun(). Invalid input dimensions','辨識逾時']){
+  const {h,current,fail}=await browserSession();
+  await fail(reason);h.fire(250);assert.notEqual(current().posts[0].device,'wasm');
+ }
+ const {h,fail,speech}=await browserSession();
+ await fail();await h.call({type:'offscreen-stop'});
+ assert.throws(()=>h.fire(250),/missing/);
+ assert.equal(speech().length,1);
+});
+
+test('#75 a late progress event cannot cancel a decode timeout or show a download after readiness',async()=>{
+ const {h,ready,job,message}=await browserSession();
+ await ready();job(1);await message({type:'progress',progress:98});
+ assert.equal(h.messages.some(m=>m.text?.includes('98%')),false);
+ h.fire(15000);h.fire(250);
+});
+
+test('#75 an error from Desktop or Korean Zipformer cannot select the Whisper CPU backend directly',async()=>{
+ const d=harness();
+ await d.call({type:'offscreen-start',session:'desktop',mode:'desktop',sourceLanguage:'ja',streamId:'test'});
+ d.speech[0].onmessage({data:{type:'error',error:invalidGpu}});
+ d.fire(250);assert.equal(d.speech.length,2);assert.equal(d.speech[1].posts[0].device,undefined);
+ const {h,current}=await browserSession({sourceLanguage:'ko'});
+ h.workers.find(w=>w.url.includes('zipformer')).onmessage({data:{type:'error',error:invalidGpu}});
+ h.fire(250);assert.equal(current().posts[0].device,undefined);
 });

@@ -1,5 +1,9 @@
 // Browser extension interface strings.
 export const UI_KO = {
+  "Tab volume": "탭 음량",
+  "Mute": "음소거",
+  "Unmute": "음소거 해제",
+  "Only playback changes. Caption recognition is unaffected.": "재생 음량만 조절합니다. 자막 음성 인식에는 영향을 주지 않습니다.",
   "Caption preview, size & colors": "자막 미리보기, 글자 크기 및 색상",
   "Choose models in the App": "앱에서 모델 설정",
   "Official website": "공식 웹사이트",
@@ -180,7 +184,9 @@ export const UI_KO = {
   "Loading desktop models…": "데스크톱 모델을 불러오는 중…",
   "Capturing tab audio": "탭 오디오 캡처 중",
   "Loading speech recognition and detection models…": "음성 인식 및 감지 모델을 불러오는 중…",
+  "WebGPU failed. Switching to local CPU recognition. Whisper Base needs a 294 MB download on first use.": "WebGPU를 사용할 수 없어 이 기기의 CPU로 전환합니다. 처음 사용 시 Whisper Base 모델을 약 294 MB 다운로드합니다.",
   "Downloading speech recognition model {0}%…": "음성 인식 모델 다운로드 중 {0}%…",
+  "Loading speech recognition model {0}%…": "음성 인식 모델을 불러오는 중 {0}%…",
   "{0} is ready; waiting for speech": "{0} 준비 완료. 말소리 대기 중",
   "Speech detection ready": "음성 감지 준비 완료",
   "Speech recognized": "음성 인식 완료",

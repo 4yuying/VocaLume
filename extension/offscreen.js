@@ -10,7 +10,7 @@ const send=(s,type,extra={})=>{if(type==='speech-error')s.stopFailure=extra.erro
 function stop(){
  const s=active;active=null;if(!s)return;
  clearInterval(s.monitor);clearTimeout(s.timeout);clearTimeout(s.vadTimeout);clearTimeout(s.flushTimeout);clearTimeout(s.restartTimer);
- s.worker?.terminate();s.vad?.terminate();s.node?.disconnect();s.source?.disconnect();
+ s.worker?.terminate();s.vad?.terminate();s.node?.disconnect();s.source?.disconnect();s.playback?.disconnect();
  s.stream?.getTracks().forEach(t=>{t.onended=null;t.stop();});s.context?.close().catch(()=>{});
  s.stopResolve?.({ok:!s.stopFailure,error:s.stopFailure});
 }
@@ -49,8 +49,8 @@ function resetAudio(s){
  s.vad?.postMessage({type:'reset',epoch:s.epoch,origin:s.origin,rate:s.context.sampleRate,desktop:s.desktop});
 }
 function decode(s,job){
- if(job.epoch!==s.epoch||(s.recording&&!s.desktop&&!job.final))return;
- if(!s.ready){if(s.recording||s.desktop){try{s.queue.push(job);}catch(error){send(s,'speech-error',{error:error.message});stop();}}return;}
+ if(job.epoch!==s.epoch||((s.recording||s.cpu)&&!s.desktop&&!job.final))return;
+ if(!s.ready){if(s.recording||s.desktop||(s.switchingToCpu&&job.final)){try{s.queue.push(job);}catch(error){send(s,'speech-error',{error:error.message});stop();}}return;}
  if(s.busy){try{s.queue.push(job);}catch(error){send(s,'speech-error',{error:error.message});stop();}return;}
  // The rolling VAD buffer keeps all speech. Skip only speculative revisions;
  // completed utterances bypass the cooldown and retain their queue order.
@@ -74,19 +74,25 @@ function drainVad(s){
  s.vadBusy=true;s.vadTimeout=setTimeout(()=>{if(active===s){send(s,'speech-error',{error:'人聲偵測無回應，請重新開始'});stop();}},5000);
  // Gate before the VAD worker copies and transfers a rolling PCM window.
  // VAD still sees every frame and emits final windows independently.
- const allowPreview=batch.length===1&&!s.stopping&&s.ready&&!(s.recording&&!s.desktop)&&!s.busy&&!s.queue.jobs.length&&s.previewBudget.remainingMs(performance.now(),s.performance)===0;
+ const allowPreview=batch.length===1&&!s.stopping&&s.ready&&!s.cpu&&!(s.recording&&!s.desktop)&&!s.busy&&!s.queue.jobs.length&&s.previewBudget.remainingMs(performance.now(),s.performance)===0;
  s.vad.postMessage({type:'audio',batch,epoch:s.epoch,interval:s.previewBudget.intervalMs(s.performance)/1000,allowPreview},batch.map(audio=>audio.buffer));
 }
 function sample(s,data){
  if(active!==s||s.inputFlushed)return;
  s.frames++;let energy=0;for(const v of data)energy+=v*v;s.level=Math.sqrt(energy/data.length);
- if(!s.vadReady||(!s.ready&&!(s.recording&&s.receiving)))return;
+ if(!s.vadReady||(!s.ready&&!((s.recording||s.switchingToCpu)&&s.receiving)))return;
  if(!s.receiving){s.receiving=true;resetAudio(s);}
  if(s.vadQueue.length>=(s.recording?120:LIVE_VAD_BACKLOG)){if(s.recording){send(s,'speech-error',{error:'收音處理積壓，已停止收音；已辨識文字仍保留'});stop();return;}s.overruns++;resetAudio(s);}
  s.vadQueue.push(data);drainVad(s);
 }
+// A rejected ONNX run can leave the GPU session unusable. Keep the user's
+// language and run Whisper Base on the bundled CPU backend for this capture.
+function gpuFailure(reason){
+ return /WebGPU (?:validation failed|(?:is )?not supported|(?:is )?not available|is unavailable|device (?:was )?lost)|(?:no available backend|unsupported device|device not supported|failed to (?:initialize|create))[^\n]{0,160}webgpu|\bGPU(?:ValidationError|DeviceLost|OutOfMemoryError)\b|failed to get GPU adapter|\[Invalid Buffer[^\n]{0,250}is invalid due to a previous error|\[Device\]\.CreateBindGroup/i.test(String(reason));
+}
 function restartWorker(s,reason){
  if(active!==s||s.restartTimer)return;
+ const switchToCpu=!s.desktop&&!s.workerUsesZipformer&&!s.cpu&&gpuFailure(reason);
  if(s.workerUsesZipformer){
   s.zipformerUnavailable=true;s.workerUsesZipformer=false;
   reason='韓文 Zipformer 無法使用，切換到 Whisper';
@@ -94,11 +100,23 @@ function restartWorker(s,reason){
  if(s.restarts>=MAX_WORKER_RESTARTS){send(s,'speech-error',{error:reason+'；自動復原已達上限，請按停止後再開始'});stop();return;}
  const attempt=++s.restarts,delay=restartDelay(attempt);
  clearTimeout(s.timeout);
+ if(switchToCpu){
+  s.cpu=true;s.switchingToCpu=true;s.profile='default';s.profileFallback=false;
+  // Recording uses the lossless retry queue below. In live mode retain
+  // only fresh work in cue order, dropping revisions superseded by a final.
+  if(!s.recording)s.queue.jobs=s.queue.jobs.filter(job=>job.final);
+  if(!s.recording&&s.busy?.epoch===s.epoch&&s.busy.final){
+   const job=s.busy,later=s.queue.jobs;
+   if(!later.some(x=>x.id===job.id)){
+    if(later.length<2)later.unshift(job);else s.queue.dropped++;
+   }
+  }
+ }
  if(!s.ready&&s.profile==='small-fp16'){s.profile='default';s.profileFallback=true;}
  if(s.busy?.epoch===s.epoch&&(s.recording||s.desktop))s.queue.retry(s.busy);
  const failed=s.worker;s.worker=null;failed?.terminate();s.ready=false;s.busy=null;
- if(!s.recording&&!s.desktop){s.receiving=false;resetAudio(s);}
- send(s,'model-status',{text:`${reason}，${delay} 毫秒後進行第 ${attempt}/${MAX_WORKER_RESTARTS} 次復原…`});
+ if(!s.recording&&!s.desktop&&!switchToCpu){s.switchingToCpu=false;s.receiving=false;resetAudio(s);}
+ send(s,'model-status',{text:switchToCpu?'WebGPU 無法使用，改用本機 CPU 辨識。首次載入 Whisper Base 需下載約 294 MB。':`${reason}，${delay} 毫秒後進行第 ${attempt}/${MAX_WORKER_RESTARTS} 次復原…`});
  s.restartTimer=setTimeout(()=>{s.restartTimer=null;if(active===s)initializeWorker(s);},delay);
 }
 function initializeWorker(s){
@@ -108,14 +126,24 @@ function initializeWorker(s){
  s.timeout=setTimeout(()=>restartWorker(s,'模型載入逾時'),120000);
  worker.onmessage=async({data})=>{
   if(active!==s||s.worker!==worker)return;
-  if(data.type==='progress'){clearTimeout(s.timeout);s.timeout=setTimeout(()=>restartWorker(s,'模型載入逾時'),120000);if(Date.now()-(s.lastProgress||0)>1000){s.lastProgress=Date.now();send(s,'model-status',{text:'下載辨識模型 '+data.progress+'%…'});}return;}
+  if(data.type==='progress'){
+   if(s.ready)return;
+   clearTimeout(s.timeout);s.timeout=setTimeout(()=>restartWorker(s,'模型載入逾時'),120000);
+   const whisper=!s.desktop&&!s.workerUsesZipformer;
+   if(!s.cpu&&Number.isFinite(data.progress)&&data.progress>=0&&(data.progress<100||!whisper)&&Date.now()-(s.lastProgress||0)>1000){
+    const label=whisper?'載入辨識模型 ':'下載辨識模型 ';
+    s.lastProgress=Date.now();send(s,'model-status',{text:label+data.progress+'%…'});
+   }
+   return;
+  }
   if(data.type==='profile-fallback'&&s.profile==='small-fp16'){
+   if(gpuFailure(data.error)){restartWorker(s,data.error);return;}
    clearTimeout(s.timeout);worker.terminate();s.profile='default';s.profileFallback=true;
    initializeWorker(s);return;
   }
   if(data.type==='ready'){
-   clearTimeout(s.timeout);s.ready=true;s.model=data.model;s.dtype=data.dtype;
-   const status=s.profileFallback||data.fallback?'，已回到 FP32':'';
+   clearTimeout(s.timeout);s.ready=true;s.switchingToCpu=false;s.model=data.model;s.dtype=data.dtype;
+   const status=s.cpu?' (CPU)':s.profileFallback||data.fallback?'，已回到 FP32':'';
    send(s,'model-status',{text:data.model+(data.dtype?' '+data.dtype:'')+status+' 已就緒，等待人聲'});
    const next=s.queue.takeFresh(Date.now(),s.epoch);if(next)decode(s,next);return;
   }
@@ -156,7 +184,7 @@ function initializeWorker(s){
   if(active!==s||s.worker!==worker)return;
   s.busy=null;const next=s.queue.takeFresh(Date.now(),s.epoch);if(next)decode(s,next);else finishDrain(s);
  };
- worker.postMessage({type:'init',sourceLanguage:s.sourceLanguage,profile:s.profile});
+ worker.postMessage({type:'init',sourceLanguage:s.sourceLanguage,profile:s.profile,...(s.cpu&&{device:'wasm',model:'whisper-base'})});
 }
 function initializeVad(s){
  s.vad=new Worker('vad-worker.js?v=4.6.8',{type:'module'});
@@ -176,7 +204,7 @@ function initializeVad(s){
  s.vad.postMessage({type:'init',epoch:s.epoch,origin:Date.now(),rate:s.context.sampleRate,desktop:s.desktop});
 }
 async function start(m){
- stop();const s=active={session:m.session,epoch:0,ready:false,vadReady:false,restarts:0,restartTimer:null,frames:0,level:0,decodeMs:500,previewBudget:new PreviewBudget(),previewsSkipped:0,recording:Boolean(m.recording),queue:new DecodeQueue({retainFinals:Boolean(m.recording)||m.mode==='desktop',retainInterim:m.mode==='desktop'}),vadQueue:[],filter:new SpeechResultFilter(),agreement:new Agreement(),metrics:new Measurements(),expired:0,rejected:0,overruns:0,finalRecognition:{emitted:0,accepted:0,rejected:0}};
+ stop();const s=active={session:m.session,owner:m.session,epoch:0,ready:false,vadReady:false,restarts:0,restartTimer:null,frames:0,level:0,decodeMs:500,previewBudget:new PreviewBudget(),previewsSkipped:0,recording:Boolean(m.recording),queue:new DecodeQueue({retainFinals:Boolean(m.recording)||m.mode==='desktop',retainInterim:m.mode==='desktop'}),vadQueue:[],filter:new SpeechResultFilter(),agreement:new Agreement(),metrics:new Measurements(),expired:0,rejected:0,overruns:0,finalRecognition:{emitted:0,accepted:0,rejected:0}};
  try{
   s.desktop=m.mode==='desktop';s.sourceLanguage=m.sourceLanguage;
   s.profile=!s.desktop&&m.speechProfile==='small-fp16'?'small-fp16':'default';
@@ -184,7 +212,13 @@ async function start(m){
   if(s.desktop)s.performance=m.performance;
   s.stream=await navigator.mediaDevices.getUserMedia({audio:{mandatory:{chromeMediaSource:'tab',chromeMediaSourceId:m.streamId}},video:false});
   if(active!==s){s.stream.getTracks().forEach(t=>t.stop());return;}
-  s.context=new AudioContext();await s.context.resume();s.source=s.context.createMediaStreamSource(s.stream);s.source.connect(s.context.destination);
+  s.context=new AudioContext();await s.context.resume();if(active!==s)return;
+  s.source=s.context.createMediaStreamSource(s.stream);
+  // Only the listening branch changes level. VAD and ASR always get the original stream.
+  if(s.context.createGain){
+   s.playback=s.context.createGain();s.playbackLevel=100;s.lastAudible=100;s.tabId=m.tabId;
+   s.source.connect(s.playback);s.playback.connect(s.context.destination);
+  }else s.source.connect(s.context.destination);
   await s.context.audioWorklet.addModule('audio-worklet.js');if(active!==s)return;
   s.node=new AudioWorkletNode(s.context,'subtitle-capture');s.node.port.onmessage=e=>{if(e.data?.type==='flushed')finishInput(s);else sample(s,e.data);};s.source.connect(s.node);s.node.connect(s.context.destination);
   s.stream.getAudioTracks()[0].onended=()=>{if(active===s){send(s,'speech-error',{error:'分頁音訊已中斷，請重新開始'});stop();}};
@@ -194,6 +228,25 @@ async function start(m){
  }catch(error){send(s,'speech-error',{error:error.message});stop();throw error;}
 }
 chrome.runtime.onMessage.addListener((m,s,reply)=>{
+ if(m.type==='tab-playback'){
+  if(!s.id||s.id!==chrome.runtime.id||s.url!==chrome.runtime.getURL('popup.html'))return;
+  const a=active;
+  if(!a?.playback||a.stopping||!Number.isSafeInteger(m.tabId)||m.tabId!==a.tabId){
+   reply({ok:false});return;
+  }
+  if(m.action!=='read'){
+   if(!a.session||m.session!==a.session){reply({ok:false});return;}
+   const level=m.action==='toggle'?(a.playbackLevel===0?a.lastAudible:0):m.action==='set'?m.level:null;
+   if(!Number.isInteger(level)||level<0||level>100){reply({ok:false});return;}
+   const gain=a.playback.gain,now=a.context.currentTime;
+   if(gain.cancelAndHoldAtTime)gain.cancelAndHoldAtTime(now);
+   else{const current=gain.value;gain.cancelScheduledValues(now);gain.setValueAtTime(current,now);}
+   gain.linearRampToValueAtTime(level/100,now+0.015);
+   if(level>0)a.lastAudible=level;
+   a.playbackLevel=level;
+  }
+  reply({ok:true,text:{session:a.session,level:a.playbackLevel}});return;
+ }
  if(m.type==='offscreen-performance'){
   if(s.id===chrome.runtime.id&&active?.desktop&&m.session===active.session){
    active.performance=m.performance;active.performanceRevision++;
@@ -207,6 +260,10 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
   reply({ok:true});return;
  }
  if(m.type==='offscreen-start'){start(m).then(()=>reply({ok:true}),e=>reply({ok:false,error:e.message}));return true;}
+ // Delayed controls from another capture cannot reset or terminate this one.
+ if((m.type==='offscreen-reset'||m.type==='offscreen-stop')&&m.owner!==undefined&&m.owner!==active?.owner){
+  reply({ok:m.type==='offscreen-stop',stale:true});return;
+ }
  if(m.type==='offscreen-reset'){if(active){active.session=m.session;resetAudio(active);}reply({ok:Boolean(active)});return;}
  if(m.type==='offscreen-stop'){stopCapture(m.drain).then(reply,e=>reply({ok:false,error:e.message}));return true;}
 });

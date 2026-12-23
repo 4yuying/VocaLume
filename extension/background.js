@@ -21,6 +21,8 @@ const DESKTOP_INIT_MS=15*60_000; // Match the desktop first-download deadline.
 const desktopSegments=new Map();
 let engineMode='browser';
 let captureRole=null, coordinatedCapture=false, sharedTimestamp=0;
+// The audio graph survives seeks. Its owner stays fixed even though caption IDs change.
+let audioOwner=null;
 const sharedRevisions=new Map();
 let pendingSharedEvents=[];
 let desktopPerformance;
@@ -788,7 +790,8 @@ function acceptRollingNativeCaption(text,youtubeChannelId) {
 function stopCapture(){
  if(stopPromise)return stopPromise;
  stopPromise=(async()=>{
-  const role=captureRole,subscription=gate.session,wasCoordinated=coordinatedCapture;
+  const role=captureRole,subscription=gate.session,wasCoordinated=coordinatedCapture,owner=audioOwner||gate.session;
+  audioOwner=null;
   captureRole=null;coordinatedCapture=false;sharedTimestamp=0;sharedRevisions.clear();pendingSharedEvents=[];
   if(captionMode==='record'){
    if(nativeText){const text=nativeText;nativeText='';emitNativeCaption(text,nativeChannelId);}
@@ -802,7 +805,7 @@ function stopCapture(){
    await chrome.storage.local.set({captionsHidden:true});
    if(role==='desktop'||role==='browser'){
     try {
-     const response=await chrome.runtime.sendMessage({type:'offscreen-stop',drain:!!drainingSession});
+     const response=await chrome.runtime.sendMessage({type:'offscreen-stop',owner,drain:!!drainingSession});
      if(response?.ok===false)lastError=response.error||'部分字幕未完成，請檢查記錄';
     }finally{
      if(role==='desktop'&&desktopClient)await desktop.request('stop',{},60000);
@@ -833,7 +836,7 @@ async function resetCapture(revision){
  items.length=0;translationPending=null;pushSubtitle(null);
  if(captionInput==='youtube')return {running,nativeRevision};
  const session=gate.session;
- const response=await chrome.runtime.sendMessage({type:'offscreen-reset',session});
+ const response=await chrome.runtime.sendMessage({type:'offscreen-reset',session,...(audioOwner&&{owner:audioOwner})});
  if(!response?.ok&&gate.session===session){await stopCapture();lastError='音訊連線已中斷，請重新開始';}
  return {running,nativeRevision};
 }
@@ -904,7 +907,8 @@ async function startCapture(tabId){
  const streamId=await chrome.tabCapture.getMediaStreamId({targetTabId:tabId});
  running=true;modelStatus='正在擷取分頁聲音';
  pushSubtitle(null);
- const reply=await chrome.runtime.sendMessage({type:'offscreen-start',streamId,mode:engineMode,sourceLanguage:speechFrom,
+ audioOwner=gate.session;
+ const reply=await chrome.runtime.sendMessage({type:'offscreen-start',tabId,streamId,mode:engineMode,sourceLanguage:speechFrom,
   speechProfile:configured.browserSpeechProfile==='small-fp16'?'small-fp16':'default',recording:captionMode==='record',session:gate.session,performance:desktopPerformance});
  if(!reply?.ok){running=false;throw new Error(reply?.error||'無法擷取分頁聲音');}
  await chrome.storage.local.set({captionsHidden:false});

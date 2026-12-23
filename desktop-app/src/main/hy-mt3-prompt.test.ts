@@ -38,6 +38,28 @@ describe('Hy-MT3 single-turn instructions', () => {
     expect(buildHyMt3Prompt('メン限です', 'ja', 'en')).toContain('メン限 translates to members-only stream')
   })
 
+  it.each([
+    ['AI', 'TRAIN と MAIL', 'AI の研究'],
+    ['AI', 'https://example.org/AI', 'https://example.org/AI と AI'],
+    ['AI', '@AI の配信', 'AIの配信'],
+    ['マイク', 'マイクロ波を測る', '新しいマイクを使う'],
+    ['理科中', 'この学校は理科中心の授業です。', '理科中はまだ倒れていません。'],
+    ['日語', '毎日語学を学びます。', '日語の辞書です。'],
+    ['NAME0', '[NAME0]はまだです。', 'NAME0を選択']
+  ])('only offers the personal term %s for a whole occurrence in %s', (source, other, text) => {
+    const context = { glossary: [{ source, target: '指定譯詞' }] }
+    const prompt = buildHyMt3Prompt(other, 'ja', 'zh', context)
+    expect(prompt).not.toContain('指定譯詞')
+    expect(prompt.endsWith('\n\n' + other)).toBe(true)
+    expect(buildHyMt3Prompt(text, 'ja', 'zh', context)).toContain(source + ' 翻译成 指定譯詞')
+  })
+
+  it('honors Japanese compounds at word boundaries and keeps Chinese language rules independent', () => {
+    const glossary = [{ source: '東京', target: '東京市' }, { source: '理科中', target: '理科老師' }]
+    expect(buildHyMt3Prompt('東京大学です。', 'ja', 'zh', { glossary })).toContain('東京 翻译成 東京市')
+    expect(buildHyMt3Prompt('理科中心', 'zh', 'ja', { glossary })).toContain('理科中 翻译成 理科老師')
+  })
+
   it('bounds glossary data and omits entries that would create extra instruction lines', () => {
     const glossary = Array.from({ length: 12 }, (_, index) => ({ source: 'term_' + index + '_', target: 'word' }))
     const text = glossary.map(entry => entry.source).join(' ')

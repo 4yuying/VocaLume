@@ -9,3 +9,5 @@ export function shouldTranslateWriting(text:string, from:string):boolean;
 export function isNonLinguisticText(text:string):boolean;
 /** Script evidence only; not a classifier for languages sharing an alphabet. */
 export function hasLanguageText(text:string, language:string):boolean;
+export function termBoundary(text:string, start:number, end:number):boolean;
+export function literalSpans(text:string):Array<{index:number;text:string}>;

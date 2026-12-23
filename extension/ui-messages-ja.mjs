@@ -1,5 +1,9 @@
 // Browser extension interface strings.
 export const UI_JA = {
+  "Tab volume": "タブ音量",
+  "Mute": "ミュート",
+  "Unmute": "ミュート解除",
+  "Only playback changes. Caption recognition is unaffected.": "再生音量だけを調整します。字幕の音声認識には影響しません。",
   "Caption preview, size & colors": "字幕プレビュー・文字サイズ・色",
   "Choose models in the App": "アプリでモデルを設定",
   "Official website": "公式サイト",
@@ -180,7 +184,9 @@ export const UI_JA = {
   "Loading desktop models…": "デスクトップのモデルを読み込み中…",
   "Capturing tab audio": "タブの音声を収音中",
   "Loading speech recognition and detection models…": "音声認識と検出モデルを読み込み中…",
+  "WebGPU failed. Switching to local CPU recognition. Whisper Base needs a 294 MB download on first use.": "WebGPU を利用できないため、端末の CPU に切り替えます。初回は Whisper Base（約 294 MB）をダウンロードします。",
   "Downloading speech recognition model {0}%…": "音声認識モデルをダウンロード中 {0}%…",
+  "Loading speech recognition model {0}%…": "音声認識モデルを読み込み中 {0}%…",
   "{0} is ready; waiting for speech": "{0} の準備完了。音声待ち",
   "Speech detection ready": "音声検出の準備完了",
   "Speech recognized": "音声認識完了",

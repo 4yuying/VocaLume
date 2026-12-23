@@ -141,3 +141,23 @@ test('a restarted worker or a failed tab capture reclaims the orphaned offscreen
  await failed.runTimers(10000);await failed.runTimers(15000);
  assert.equal(failed.closed,1);assert.equal(failed.nativeClosed,1);
 });
+
+test('stop and seek keep the audio owner distinct from the rotating caption session',async()=>{
+ const state=setup('browser',()=>{throw Error('Specified native messaging host not found.');});
+ await state.call({type:'subtitle-control',action:'start',tabId:8});
+ const original=state.offscreen.at(-1).session;
+ assert.ok(original);
+ for(let i=0;i<2;i++){
+  const result=await state.call({type:'subtitle-reset'},{tab:{id:8}});
+  assert.ok(result.ok);
+  const change=state.offscreen.at(-1);
+  assert.equal(change.type,'offscreen-reset');
+  assert.equal(change.owner,original);
+  assert.notEqual(change.session,original);
+ }
+ await state.call({type:'subtitle-control',action:'stop'});
+ assert.equal(state.offscreen.at(-1).owner,original);
+ await state.call({type:'subtitle-control',action:'start',tabId:9});
+ assert.notEqual(state.offscreen.at(-1).session,original);
+ await state.call({type:'subtitle-control',action:'stop'});
+});

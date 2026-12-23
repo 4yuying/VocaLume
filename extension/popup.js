@@ -25,6 +25,7 @@ const dedicatedHosts = ['youtube.com', 'x.com', 'twitter.com', 'bilibili.com', '
 const isDedicatedHost = host => dedicatedHosts.some(domain => host === domain || host.endsWith('.' + domain));
 let currentSiteHost = '';
 let supportedTab = false;
+let popupTabId, playbackSession, playbackRevision = 0, playbackWriting = false;
 let initialized = false;
 let navigated = false;
 let healthReady = false;
@@ -210,6 +211,7 @@ async function loadCurrentSiteAccess() {
   const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
   let url;
   try { url = new URL(tab?.url || ''); } catch { /* Internal pages have no usable URL. */ }
+  popupTabId = tab?.id;
   supportedTab = Boolean(url && ['http:', 'https:'].includes(url.protocol));
   currentSiteHost = supportedTab ? url.hostname.toLowerCase() : '';
   const {genericSiteAccess = {}} = await chrome.storage.local.get('genericSiteAccess');
@@ -288,7 +290,49 @@ listen('#engineMode', 'change', async () => {
 listen('#writingStyle', 'change', () => savePreferences({writingStyle: $('#writingStyle').value}));
 listen('#browserSpeechProfile','change',()=>savePreferences({browserSpeechProfile:$('#browserSpeechProfile').value},'翻譯方式已儲存；下次開始時套用'));
 
+function showPlayback(level) {
+  $('#playbackLevel').value = String(level);
+  $('#playbackValue').textContent = level + '%';
+  $('#playbackToggle').textContent = level === 0 ? '取消靜音' : '靜音';
+}
+function playbackAvailable() {
+  return supportedTab && Number.isSafeInteger(popupTabId) && lastHealth.captureTabId === popupTabId &&
+    lastHealth.running && !lastHealth.draining && !lastHealth.controlBusy && !pendingAction &&
+    !connectionError && ['browser', 'desktop'].includes(lastHealth.captureRole);
+}
+async function playback(action, level) {
+  if (!playbackAvailable()) {
+    playbackRevision++;
+    playbackSession = undefined;
+    playbackWriting = false;
+    $('#tabPlayback').hidden = true;
+    return;
+  }
+  const write = action !== 'read';
+  if (write ? !playbackSession : playbackWriting) return;
+  const revision = ++playbackRevision;
+  playbackWriting = write;
+  if (action === 'set') showPlayback(level);
+  try {
+    const state = await send({type: 'tab-playback', action, tabId: popupTabId, session: playbackSession, level});
+    if (revision !== playbackRevision || !playbackAvailable()) return;
+    playbackSession = state.session;
+    showPlayback(state.level);
+    $('#tabPlayback').hidden = false;
+  } catch {
+    if (revision === playbackRevision) {
+      playbackSession = undefined;
+      $('#tabPlayback').hidden = true;
+    }
+  } finally {
+    if (revision === playbackRevision) playbackWriting = false;
+  }
+}
+listen('#playbackLevel', 'input', e => playback('set', Number(e.target.value)));
+listen('#playbackToggle', 'click', () => playback('toggle'));
+
 function renderSpeech() {
+  void playback('read');
   const d = lastHealth;
   const busy = Boolean(pendingAction || d.controlBusy || d.draining);
   $('#speechDock').hidden = activePanel !== 'speech' && !d.running && !busy && !actionError;
