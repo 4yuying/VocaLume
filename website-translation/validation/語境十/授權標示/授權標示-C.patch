@@ -1,0 +1,149 @@
+diff --git a/desktop-app/src/main/page-prompt.ts b/desktop-app/src/main/page-prompt.ts
+index 8c753ef689d13eb164ef0f0562934a3e3105fd4f..36b40d128d97d51b61716d2338e89e22dfe3b65d 100644
+--- a/desktop-app/src/main/page-prompt.ts
++++ b/desktop-app/src/main/page-prompt.ts
+@@ -1,5 +1,8 @@
+ // VocaLume website adapter for Sakutto's PFML3 builder. The decoder still
+ // receives literal user text and template-only special tokens separately.
++// Based in part on Sakutto 1.15.2, Copyright (c) 2026 jammaru, under the MIT
++// license. Source: https://github.com/jammaru/sakutto/tree/v1.15.2
++// The full license text is in the header of page-pfml3.ts.
+ import type { PlamoPart } from './plamo-3-prompt'
+ import { buildTranslationPrompt, cleanModelOutput, PFML3, sanitizeGlossary } from './page-pfml3'
+ import { hasTranslatableText, isInvisibleRunawayOutput, sanitizeTranslationInput } from './page-sanitize'
+@@ -53,6 +56,8 @@ export function pageParts(
+ 
+ export function pageOutput(source: string, raw: string): string {
+   const cleaned = cleanModelOutput(raw)
++  // The condition below is adapted from these Sakutto 1.15.2 functions
++  // (MIT, see the file header):
+   // Sakutto engine.ts isBroken and salvageInvisible.
+   if (!cleaned || isBrokenTranslation(source, raw) || isBrokenTranslation(source, cleaned) ||
+       (isInvisibleRunawayOutput(source, raw) &&
+diff --git a/docs/legal/third-party-notices.md b/docs/legal/third-party-notices.md
+index 4895a682ee47563722fbb52463d7f06ca399cc15..2489a0418e4476f45f2f8f4e69a163b0a0b106d9 100644
+--- a/docs/legal/third-party-notices.md
++++ b/docs/legal/third-party-notices.md
+@@ -98,6 +98,47 @@ Copyright (c) 2026 jammaru, under the MIT license. The full notice is bundled
+ in `reader/vendor/ocr/SAKUTTO-LICENSE.txt` in the extension. VocaLume retains
+ pending text through a window shift and translates it at a sentence boundary.
+ 
++## Website translation
++
++Website translation uses code from [Sakutto 1.15.2](https://github.com/jammaru/sakutto/tree/v1.15.2),
++Copyright (c) 2026 jammaru, under the MIT license. No Sakutto model weights are included.
++
++| VocaLume file | Sakutto source | Use |
++| --- | --- | --- |
++| `desktop-app/src/main/page-pfml3.ts` | [`prompt/pfml3.ts`](https://github.com/jammaru/sakutto/blob/v1.15.2/packages/core/src/engine/prompt/pfml3.ts) | Copied, imports replaced |
++| `desktop-app/src/main/page-sanitize.ts` | [`text/sanitize.ts`](https://github.com/jammaru/sakutto/blob/v1.15.2/packages/core/src/engine/text/sanitize.ts) | Copied |
++| `desktop-app/src/main/page-degenerate.ts` | [`text/degenerate.ts`](https://github.com/jammaru/sakutto/blob/v1.15.2/packages/core/src/engine/text/degenerate.ts) | Ported |
++| `desktop-app/src/main/page-prompt.ts` | `isBroken` and `salvageInvisible` in `engine.ts` | Output check adapted |
++| `extension/reader/text-tools.js`, `sakutto` section | [`text/sentences.ts`](https://github.com/jammaru/sakutto/blob/v1.15.2/packages/core/src/engine/text/sentences.ts), [`text/tokens.ts`](https://github.com/jammaru/sakutto/blob/v1.15.2/packages/core/src/engine/text/tokens.ts), [`text/plan.ts`](https://github.com/jammaru/sakutto/blob/v1.15.2/packages/core/src/engine/text/plan.ts) | Bundled with esbuild |
++| `extension/reader/text-tools.js`, `lineBatch` | `takeBatch` in [`src/dom/session.ts`](https://github.com/jammaru/sakutto/blob/f7ee8bc6d0f6d61a779ec4033042a9d3ad2ea141/src/dom/session.ts) | Adapted |
++| `extension/reader/text-tools.js`, `articlePieces` | `pieceChars` in `in-browser/engine.ts` | Adapted |
++| `extension/reader/text-tools.js`, `acceptLines` | `runBatch` in `engine.ts` | Behaviour followed |
++| `extension/reader/content.js`, paragraph grouping | `takeBatch` in [`src/dom/session.ts`](https://github.com/jammaru/sakutto/blob/f7ee8bc6d0f6d61a779ec4033042a9d3ad2ea141/src/dom/session.ts) | Behaviour adapted |
++
++```text
++MIT License
++
++Copyright (c) 2026 jammaru
++
++Permission is hereby granted, free of charge, to any person obtaining a copy
++of this software and associated documentation files (the "Software"), to deal
++in the Software without restriction, including without limitation the rights
++to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++copies of the Software, and to permit persons to whom the Software is
++furnished to do so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in all
++copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++SOFTWARE.
++```
++
+ ## Optional speech separation on Apple Silicon
+ 
+ The Apple Silicon package includes the unmodified ConvTasNet Libri2Mix
+diff --git a/extension/reader/content.js b/extension/reader/content.js
+index e64b41de2be60f9bb5cf2f0361840ba39263e163..9427d83b86a9b77224b120f874798853bb19b68e 100644
+--- a/extension/reader/content.js
++++ b/extension/reader/content.js
+@@ -86,6 +86,11 @@
+       blockSource(job.owner) === p.text && automaticPageAllowed(job.owner, p.text) &&
+       T.directionFor(p.text, settings.target, job.owner.closest('[lang]')?.lang || pageLang()) === p.direction;
+   }
++  // Paragraph grouping: paragraphStarted and takeLines are adapted from the
++  // grouping behaviour of takeBatch in Sakutto 1.15.2,
++  // Copyright (c) 2026 jammaru, under the MIT license.
++  // Source: https://github.com/jammaru/sakutto/blob/f7ee8bc6d0f6d61a779ec4033042a9d3ad2ea141/src/dom/session.ts
++  // License: reader/vendor/ocr/SAKUTTO-LICENSE.txt.
+   function paragraphStarted(owner) {
+     return followsParagraph(owner) && ['busy', 'done'].includes(page.blocks.get(owner.previousElementSibling)?.state);
+   }
+diff --git a/extension/reader/text-tools.js b/extension/reader/text-tools.js
+index aab10666ff05d44296d0bbe215a7d04f2b3d882e..3739c0283286f247dfb35c760ddf2424462d7307 100644
+--- a/extension/reader/text-tools.js
++++ b/extension/reader/text-tools.js
+@@ -1111,6 +1111,13 @@
+     return { chunkForTranslation, joinTranslatedSentences, planWork, estimateTokens, expectedCompletionTokens };
+   })();
+ 
++  // articlePieces, lineBatch and acceptLines below are VocaLume code based on
++  // Sakutto 1.15.2, Copyright (c) 2026 jammaru, under the MIT license.
++  // Source: https://github.com/jammaru/sakutto/tree/v1.15.2
++  // The full license text is in the page planner header above and in
++  // reader/vendor/ocr/SAKUTTO-LICENSE.txt.
++  //
++  // articlePieces: adapted from pieceChars in in-browser/engine.ts.
+   // Match Sakutto 1.15.2 in-browser/engine.ts pieceChars with VocaLume's
+   // smaller page envelope (the existing helper has 2,048 tokens per lane).
+   function articlePieces(source, direction) {
+@@ -1128,6 +1135,8 @@
+   }
+   const joinArticle = values => sakutto.joinTranslatedSentences(values, 'zh-hant');
+ 
++  // lineBatch: adapted from takeBatch in Sakutto 1.15.2 (MIT, jammaru).
++  // Source: https://github.com/jammaru/sakutto/blob/f7ee8bc6d0f6d61a779ec4033042a9d3ad2ea141/src/dom/session.ts
+   // Sakutto v1.15.2 session.takeBatch: short neighbours share one prompt,
+   // joined by a plain newline. No marker is added, so the model reads the
+   // same input as upstream. Limits per line and per request are upstream's.
+@@ -1143,6 +1152,8 @@
+     return lines.length < 2 ? null : {segments: lines, text: lines.join('\n')};
+   }
+ 
++  // acceptLines: the line-count and empty-line check follows the behaviour of
++  // runBatch in Sakutto 1.15.2 engine.ts (MIT, jammaru).
+   // Lines are matched by position only. A missing, extra or empty line
+   // rejects the whole answer and every member is translated on its own.
+   function acceptLines(text, sources) {
+diff --git a/extension/reader/vendor/NOTICE.md b/extension/reader/vendor/NOTICE.md
+index e87ff3a714f478157a587768c347fef3857d7d7e..84e645908e78b72ef3104e93c74f85857d26114d 100644
+--- a/extension/reader/vendor/NOTICE.md
++++ b/extension/reader/vendor/NOTICE.md
+@@ -3,10 +3,18 @@
+ | Component | Version | License | Files |
+ | --- | --- | --- | --- |
+ | Sakutto OCR pipeline (jammaru/sakutto) | pinned commit, see banner | MIT | `ocr/sakutto-ocr.mjs`, `ocr/SAKUTTO-LICENSE.txt` |
++| Sakutto page planner and paragraph grouping (jammaru/sakutto) | 1.15.2 | MIT | `../text-tools.js`, `../content.js`, license text in `ocr/SAKUTTO-LICENSE.txt` |
+ | PaddleOCR PP-OCRv6 dictionary and models | models fetched at runtime, pinned by commit and SHA-256 in `../ocr-engine.mjs` | Apache-2.0 | `ocr/pp-ocrv6-chars.txt`, `ocr/PADDLEOCR-LICENSE.txt` |
+ | onnxruntime-web | 1.31.1 | MIT | `ort/` |
+ | pdf.js (pdfjs-dist) | 4.10.38 | Apache-2.0 | `pdfjs/` |
+ 
+ The OCR models are not bundled; they are downloaded once on first use into the browser's Cache Storage and checked against the pinned SHA-256 before use.
+ 
++The page translation code uses Sakutto 1.15.2, Copyright (c) 2026 jammaru, under the MIT license:
++
++- `../text-tools.js`, `sakutto` section: `sentences.ts`, `tokens.ts` and `plan.ts` from [`packages/core/src/engine/text`](https://github.com/jammaru/sakutto/tree/v1.15.2/packages/core/src/engine/text), bundled with esbuild.
++- `../text-tools.js`, `lineBatch`: adapted from `takeBatch` in [`src/dom/session.ts`](https://github.com/jammaru/sakutto/blob/f7ee8bc6d0f6d61a779ec4033042a9d3ad2ea141/src/dom/session.ts).
++- `../text-tools.js`, `articlePieces`: adapted from `pieceChars` in `in-browser/engine.ts`. `acceptLines` follows the line check of `runBatch` in `engine.ts`. See the [1.15.2 source](https://github.com/jammaru/sakutto/tree/v1.15.2).
++- `../content.js`, `paragraphStarted` and `takeLines`: adapted from the grouping behaviour of `takeBatch` in [`src/dom/session.ts`](https://github.com/jammaru/sakutto/blob/f7ee8bc6d0f6d61a779ec4033042a9d3ad2ea141/src/dom/session.ts).
++
+ The subtitle sound-tag and entity cleanup in `reader/text-tools.js` (`cleanSubtitle`) is an original implementation of an idea from jammaru/sakutto `src/captions/text-cleanup.ts` (MIT); no code was copied.

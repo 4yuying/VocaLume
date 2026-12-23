@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data:">
+<title>VocaLume 網站翻譯 · 逐段對照</title>
+<style>
+:root{font:16px/1.66 system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;color:#172934;background:#fbfcfd;--key:#006959;--ink:#4a5d6e;--line:#dbe3e9;--spot:#e9f7f4;--panel:#fff;--warn:#a34317;--focus:#2268c2}
+*{box-sizing:border-box}body{margin:0}main,header,footer{max-width:1190px;margin:auto;padding:0 clamp(14px,3vw,38px)}header{padding-top:34px}
+a,button{color:var(--key);font:inherit}a{margin-inline-end:20px;text-underline-offset:4px}a:hover{text-decoration-thickness:2px}a:focus-visible,button:focus-visible{outline:3px solid var(--focus);outline-offset:3px}h1{font-size:clamp(1.6rem,3.7vw,2.4rem);margin:12px 0;line-height:1.28;letter-spacing:-.04em}h2{font-size:1.32rem;margin:28px 0 10px}h3{font-size:1.06rem;line-height:1.55;margin:7px 0 12px}
+p{margin:6px 0}small,.muted,footer{color:var(--ink);font-size:.88rem}.label{font-weight:730;color:var(--key);letter-spacing:.025em}
+nav{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:16px 0}
+.two,.trio{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.trio{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:16px 0 7px;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.trans{padding:14px 16px;overflow-wrap:anywhere}.trans+.trans{border-inline-start:1px solid var(--line)}.main{background:var(--spot)}.trans p{font-size:1.03em;margin:8px 0 12px}.trans b{font-size:.9em}.trans small{float:right}.ok,.fast{color:var(--key)}.lost,.slow{color:var(--warn)}.stat{font-size:.84rem;font-weight:650;display:inline-block;margin-inline-end:12px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;font-size:.94rem;white-space:nowrap}td:first-child,th:first-child{text-align:left}th{font-size:.82rem;color:var(--ink)}.scroll{overflow:auto}details{margin:18px 0;border-block:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-weight:680;min-height:36px;line-height:36px}
+.filter{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}.filter button{min-height:39px;padding:5px 14px;cursor:pointer;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:inherit;font-size:.9rem}.filter [aria-pressed=true]{color:var(--panel);background:var(--key);border-color:var(--key)}article{border-top:1px solid var(--line);padding:24px 0;break-inside:avoid}.idx{color:var(--key);font-weight:720;font-size:.9rem}article p{overflow-wrap:anywhere}.note{font-size:.92rem}.item{color:var(--ink);font-size:.94rem}footer{padding-top:12px;padding-bottom:42px}
+@media(max-width:820px){.trio,.two{grid-template-columns:1fr}.two{gap:8px}.trans+.trans{border-inline-start:0;border-top:1px solid var(--line)}.trans{padding:12px}.trans p{margin:5px 0}.filter{gap:7px}td,th{padding:8px}.filter button{padding:5px 11px}}
+@media(prefers-color-scheme:dark){:root{background:#1d2022;color:#eee;--key:#7ae1c6;--ink:#bdc9d1;--spot:#173c36;--line:#3e4a50;--panel:#24282c;--warn:#ffb881;--focus:#8abaff}}
+@media print{.filter,nav,footer{display:none}body{font-size:10pt;color:#111;background:#fff}.trio{grid-template-columns:repeat(3,minmax(0,1fr))}.scroll{overflow:visible}td,th{font-size:8pt;padding:4px}}
+figure{margin:16px auto;max-width:320px;min-width:0}figure img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:7px}figcaption{font-weight:650;margin-bottom:8px}
+.proof{max-width:730px;margin:auto}.scroll{min-width:0}p,h1,h2,h3,.idx{overflow-wrap:anywhere}
+@media(max-width:420px){.two td,.two th{font-size:.82rem;padding:8px 4px}.two td:first-child{white-space:normal}}
+</style>
+</head>
+<body>
+<header>
+<div class="label">VocaLume　/　網站翻譯研究</div>
+<h1>英文、日文翻成台灣繁中</h1>
+<p class="muted" id="intro"></p>
+<nav><a href="#quality">盲測結果</a><a href="#speed">實機速度</a><a href="#pairs">逐段對照</a></nav>
+</header>
+<main>
+<section id="quality"><h2>盲測結果</h2>
+<p>四篇新文章，每種語言各 18 段。每段兩項語意要點，另評自然度。三個版本逐段隨機排列，由同一位 AI 評閱，封存後解盲。沒有獨立人類複評。</p>
+<div id="score" class="two"></div></section>
+<section id="speed"><h2>實機速度</h2>
+<p class="muted">四趟交錯實測中位數，單位為毫秒。時間越短越好。差值為研究版減對照，負值表示較快。每趟分別計算首段後的時間，再取中位數。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="可水平捲動的速度比較"><table id="mainTable"></table></div>
+<details><summary>其他速度項目與舊版紀錄</summary>
+<div class="scroll" tabindex="0" role="region" aria-label="歷史耗時"><table id="extra"></table></div></details>
+<details id="kv"><summary>F16 與 Q8 的速度、記憶體及譯文差異</summary>
+<p class="muted" id="changes"></p>
+<div class="scroll" tabindex="0" role="region" aria-label="兩種 KV 格式比較"><table id="kvTable"></table></div>
+<p class="muted">同一個 App、模型與測試頁。RSS 為桌面程序群組各趟取樣峰值的中位數，可能重複計入共享記憶體。盲測只用事前選定的 KV 格式。</p>
+</details>
+<details id="positions"><summary>版位比較與窄版畫面</summary>
+<p class="muted">每種寬度有 13 個位置。兩組均確認由雙語模式開始。只比較這張合成頁的呈現方式。</p>
+<div class="scroll" tabindex="0" role="region" aria-label="雙語版位實測"><table id="layout"></table></div>
+<div class="two proof" id="shots"></div></details>
+</section>
+<section id="pairs"><h2>逐段對照</h2>
+<p class="muted">A、B、C 是當段的匿名代號，每段順序不同。各譯文下方分別標示兩項語意和自然度的得分。</p>
+<div class="filter" id="filters"><button data-lang="all" aria-pressed="true">全部</button><button data-lang="en" aria-pressed="false">英文</button><button data-lang="ja" aria-pressed="false">日文</button><button data-diff="yes" aria-pressed="false">只看研究版與 Sakutto 分數不同</button><span id="count" class="muted" role="status"></span></div>
+<div id="list"></div></section>
+</main>
+<footer>本機離線查閱。結果只代表本次樣本及測試環境。　<a href="#quality">回到頂端</a></footer>
+<script>
+'use strict'
+const set={{DATA}}
+const by=id=>document.getElementById(id)
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const head=c=>'<thead><tr>'+c.map(n=>'<th scope="col">'+esc(n)+'</th>').join('')+'</tr></thead>'
+const td=(s,c='')=>'<td class="'+c+'">'+esc(s===''?'—':s)+'</td>'
+const diff=n=>td(n===''?'':(+n>0?'+':'')+n,n<0?'fast':n>0?'slow':'')
+const line=a=>a.map((v,j)=>td(v,j===1?'main':'')).join('')
+const names=set.titles
+by('intro').textContent='4.7.2 UI2　·　M5 16 GB　·　Chromium 145　·　PLaMo 3 Translate 0.8B Q4_K_M　·　主測 KV '+set.primary
+by('score').innerHTML=['en','ja'].map(lang=>'<div class="scroll"><table>'+head([lang==='en'?'英文':'日文','語意 / 36','自然度 / 18'])+'<tbody>'+set.score.filter(v=>v[0]===lang).map((v,i)=>'<tr class="'+(i===1?'main':'')+'">'+td(names[i])+td(v[2])+td(v[3])+'</tr>').join('')+'</tbody></table></div>').join('')
+by('mainTable').innerHTML=head(['耗時 (ms)',...names,'與第六輪差','與 Sakutto 差'])+'<tbody>'+set.times.filter(v=>/^(英文|日文)(首段|後續|全文)$|^長頁全文$/.test(v.label)).map(v=>'<tr>'+td(v.label)+line(v.values)+v.diff.map(diff).join('')+'</tr>').join('')+'</tbody>'
+by('extra').innerHTML=head(['耗時 (ms)','第五輪低負載','原第六輪',...names])+'<tbody>'+set.times.map(v=>'<tr>'+td(v.label)+v.historical.map(s=>td(s))+line(v.values)+'</tr>').join('')+'</tbody>'
+by('changes').textContent='固定頁面共 '+set.kv.n+' 個位置，4 輪內共比較 '+(set.kv.n*4)+' 次。F16 與 Q8 逐字不同 '+set.kv.changes+' 次。不同措辭不一定是翻譯錯誤。'
+const kvRow=(k,v)=>'<tr>'+td(k)+v.map(x=>td(x)).join('')+'</tr>'
+by('kvTable').innerHTML=head(['項目','F16','Q8'])+'<tbody>'+kvRow('RSS 峰值 (MiB)',set.kv.rss)+kvRow('各輪譯文有變化的位置數',set.kv.unstable)+set.times.filter(v=>/^(英文|日文)(首段|後續|全文)$|^長頁全文$|^冷頁首段$|^忙碌選取$/.test(v.label)).map(v=>kvRow(v.label+' (ms)',v.kv)).join('')+'</tbody>'
+by('layout').innerHTML=head(['組別','寬度 px','有譯文','保留原文','字形重疊','雙語裁切','還原差異'])+'<tbody>'+set.layout.map(v=>kvRow(v[0]==='第七輪'?'VocaLume':v[0],[1,3,4,6,7,16].map(i=>v[i]))).join('')+'</tbody>'
+by('shots').innerHTML=set.shots.map((src,i)=>'<figure><figcaption>'+esc(names[i+1])+'　320 px</figcaption><img alt="'+(i?'部分短標籤換成譯文，雙欄卡片內文被裁切':'原文及譯文保留在相同卡片與表格內')+'" src="'+src+'"></figure>').join('')
+let lang='all',only=false
+const match=d=>d.scores[1]!==d.scores[2]
+function render(){
+ const data=set.data.filter(d=>(lang==='all'||lang===d.lang)&&(!only||match(d)))
+ by('count').textContent=data.length+' / 36 段'
+ by('list').innerHTML=data.map(d=>'<article><div class="idx">'+String(d.i).padStart(2,'0')+'　<span lang="'+d.lang+'">'+esc(d.title)+'</span></div><h3 lang="'+d.lang+'">'+esc(d.source)+'</h3>'+d.items.map((s,i)=>'<div class="item">要點 '+(i+1)+'　'+esc(s)+'</div>').join('')+'<div class="trio">'+d.values.map((s,j)=>'<div class="trans '+(j===1?'main':'')+'"><small>'+d.order[j]+'</small><b>'+esc(names[j])+'</b><p>'+esc(s)+'</p>'+[...d.scores[j]].map((v,k)=>'<span class="stat '+(+v?'ok':'lost')+'">'+['要點一','要點二','自然度'][k]+' '+v+'</span>').join('')+'</div>').join('')+'</div><p class="note"><b>盲評紀錄　</b>'+esc(d.note)+'</p></article>').join('') || '<p>這個篩選條件下沒有差異。</p>'
+}
+by('filters').addEventListener('click',e=>{
+ const t=e.target.closest('button')
+ if(!t)return
+ if(t.dataset.lang){lang=t.dataset.lang;for(const b of document.querySelectorAll('[data-lang]'))b.setAttribute('aria-pressed',String(b===t))}
+ else{only=!only;t.setAttribute('aria-pressed',String(only))}
+ render()
+})
+render()
+</script></body></html>

@@ -1,0 +1,9 @@
+測次	驗證內容	結果
+devlex-fallback-solo-v0	英日各 9 段、三處稱謂、44/44 長頁、快取與原文還原	通過
+devlex-fallback-paired-v0	英日各 9 段、三處稱謂、44/44 長頁、快取與原文還原	通過
+devlex-fallback-interrupt-v1	雙分頁執行中停用、未送出輸入、重新啟用與站內換頁	通過
+devlex-fallback-interruptSingle-v0	雙分頁執行中停用、未送出輸入、重新啟用與站內換頁	通過
+devlex-fallback-private-v0	15 項語境來源與隱私檢查	通過
+devlex-fallback-compat-v0	自訂詞庫、輸入、跨段選取及總開關	通過
+devlex-fallback-layout-v0	三種寬度、雙語與替換、選取浮窗	通過
+devlex-fallback-scroll-v0	58 個位置與動態改文	通過

@@ -1,0 +1,109 @@
+版本	段	來源	傳入原生端	對應先前段號	是否同組	是否含詞庫	完稿 ms	譯行	間隙	原文保留	譯文範圍	解碼端確認前文	實際通道	解碼端詞條數	輸入詞元數	實際參照片段 SHA256
+第七輪 UI2 F16	1	For the first time in a decade, volunteers counted the seabirds on both sides of the headland on the same morning.	False		False	False	3510	1	8	True	[59, 195, 760, 26]	False	0	0	37	
+第七輪 UI2 F16	2	They used to visit the eastern cliffs a day after they had finished counting on the western side.	False		True	False	3763	1	8	True	[59, 265, 760, 26]	False	0	0	36	
+第七輪 UI2 F16	3	That gave birds that moved overnight a chance to turn up in both sets of figures.	True	2	True	False	4018	1	8	True	[59, 335, 760, 26]	True	1	0	52	a59d399cbfc2d054ea569d07880b9ee4d4900ef6d99bd3dbd597f65df3fe4773
+第七輪 UI2 F16	4	A photograph of each occupied ledge now goes to a second observer, who has no access to the first count.	True	2	True	False	4299	1	8	True	[59, 430, 760, 26]	True	2	0	55	a59d399cbfc2d054ea569d07880b9ee4d4900ef6d99bd3dbd597f65df3fe4773
+第七輪 UI2 F16	5	If the two estimates differ by more than ten birds, neither is entered in the log until the pair have compared notes.	True	4	True	False	4301	1	8	True	[59, 526, 760, 26]	True	3	0	61	3ac72c3bb3499a36a85392deb7eb5960df5abc89b3518eac4645f2a0c71014c7
+第七輪 UI2 F16	6	This happened twice on the north face, where patches of white rock looked like nesting gulls from a distance.	False		True	False	5489	1	8	True	[59, 622, 760, 26]	False	0	0	39	
+第七輪 UI2 F16	7	Even after the correction, the team found nearly twice as many nests there as it did last spring.	True	6	True	False	5508	1	8	True	[59, 692, 760, 26]	True	1	0	59	2b05c797a17f247d11aa9cccd6a367ef2e5126439895405603d0347fc5a5150e
+第七輪 UI2 F16	8	The researchers caution that a rise in the number of nests does not necessarily mean that more chicks survived.	True	7	True	False	5583	1	8	True	[59, 788, 760, 26]	True	2	0	58	93e398982ebea3b104c70808d21fd74aff12c9366219bc36ea5401a7ecad5c4f
+第七輪 UI2 F16	9	To find out how many left the colony, the volunteers will return just before the young birds start to fly.	True	8	True	False	5647	1	8	True	[59, 883, 760, 26]	True	3	0	57	40b114d01e8975e9ab204447591abc5bf86495431ce13f496089bf7f88e7f729
+第七輪 UI2 F16	10	The film club has set aside the front two rows of its new theatre for guests who need a clear view of the interpreter.	False		False	False	224	1	8	True	[59, 195, 760, 26]	False	0	0	41	
+第七輪 UI2 F16	11	Those seats will not appear on the public booking site until the evening before each screening.	False		True	False	464	1	8	True	[59, 265, 760, 26]	False	0	0	35	
+第七輪 UI2 F16	12	Anyone who needs one sooner can contact the box office, even if the rest of the show has sold out.	False		True	False	815	1	8	True	[59, 335, 760, 26]	False	1	0	38	
+第七輪 UI2 F16	13	A companion may sit next to the guest at no extra charge, but both names must be on the reservation.	False		True	False	633	1	8	True	[59, 430, 760, 26]	False	2	0	38	
+第七輪 UI2 F16	14	Until last month, the form allowed only the person who had paid for the ticket to change either name.	True	13	True	False	687	1	8	True	[59, 526, 760, 26]	True	3	0	56	d350e134a71cecf3a5115352aac95f2519efc22fee7d6fb48292a79ac8531fb0
+第七輪 UI2 F16	15	It now lets each guest correct their own details without asking the purchaser to sign in again.	True	14	True	False	1108	1	8	True	[59, 596, 760, 26]	True	0	0	55	adde50b8dd2deec91514e8866831c2adec7d3e7283c174cd0149ded33905e961
+第七輪 UI2 F16	16	Changing the name on a ticket does not transfer the right to a refund.	True	15	True	False	1293	1	8	True	[59, 666, 760, 26]	True	2	0	51	b04cae6452a2135ddf88943dc3626c0b9bb58563df20feace658e29224b3a599
+第七輪 UI2 F16	17	If the club cancels a screening, the money goes back to the original card, not to the person holding the ticket.	True	16	True	False	1675	1	8	True	[59, 762, 760, 26]	True	3	0	55	39fad7485c49517e07b37f5293b83b87ace85776b5b4a2ab1891758f227332a7
+第七輪 UI2 F16	18	Viewers joining the live discussion online will still need a separate link, which the club sends out after the credits roll.	True	17	True	False	2024	1	8	True	[59, 857, 760, 26]	True	1	0	63	e6a9aaa64926df7e67c12f44c4861bd9ebbe3e3db12a9e9e0a60250909b993bc
+第七輪 UI2 F16	19	商店街の外れにある銭湯では、去年の冬から日曜日に限って、朝六時にのれんを出している。	False		False	False	390	1	8	True	[59, 169, 760, 26]	False	0	0	41	
+第七輪 UI2 F16	20	きっかけは、夜勤明けの看護師たちが、帰りにひと風呂浴びたいと店主に話したことだった。	True	19	True	False	935	1	8	True	[59, 239, 760, 26]	True	0	0	60	856ef8356201f801919625e6aaddd988586779e66401edde22a04696586bf9cf
+第七輪 UI2 F16	21	初めのうちは、その時間に来る客の半分以上が病院の関係者だった。	False		True	False	1264	1	8	True	[59, 309, 760, 26]	False	1	0	34	
+第七輪 UI2 F16	22	ところが、近くの市場が朝市を始めてからは、買い物のついでに立ち寄る親子のほうが多い。	True	21	True	False	1773	1	8	True	[59, 379, 760, 26]	True	2	0	55	ad383571d451fe5944b88e33e5e261eb3f6de10b1511757df1b2fbd54a8941ed
+第七輪 UI2 F16	23	湯を沸かす時刻を早めた分だけ、燃料代が増えたわけではない。	True	22	True	False	831	1	8	True	[59, 449, 760, 26]	True	3	0	56	87190f88947769389e454620a23f94551e43b117aa1e7ac57b12626c63c38c5d
+第七輪 UI2 F16	24	閉店後も浴槽にふたをしておけば、翌朝まで湯が冷めにくいと分かったからだ。	False		True	False	2590	1	8	True	[59, 519, 760, 26]	False	0	0	37	
+第七輪 UI2 F16	25	ただ、ふたが重いため、店主の母親が一人で店番をする土曜の夜だけは、この方法が使えない。	True	24	True	False	2472	1	8	True	[59, 589, 760, 26]	True	3	0	60	5b9c5371258f8b6ce22eacbaa9ac86f9f58b2d27fa5f48d6f01e2180e4310e1f
+第七輪 UI2 F16	26	そこで常連の二人が、最後の客が帰るのを待ってから、交代で手を貸すようになった。	True	25	True	False	2494	1	8	True	[59, 658, 760, 26]	True	1	0	64	2006cb736f1d50450f48ea1034c84016ee803c55bf63d5bec99621a19970ed6b
+第七輪 UI2 F16	27	店主は、お礼にと渡した回数券を二人がまだ一度も使っていないことを、少し気にしている。	True	26	True	False	2677	1	8	True	[59, 728, 760, 26]	True	2	0	63	001df18f97b450426c0c699c24db93d221f1df314e5702e62d4af0e389fbcf4e
+第七輪 UI2 F16	28	市立美術館は、絵を見ながら聞く音声ガイドを、小学生と一緒に作り直した。	False		False	False	209	1	8	True	[59, 169, 760, 26]	False	0	0	36	
+第七輪 UI2 F16	29	以前の解説は、画家の生い立ちに触れるだけで、画面のどこに何が描かれているかには触れていなかった。	False		True	False	718	1	8	True	[59, 265, 760, 26]	False	0	0	42	
+第七輪 UI2 F16	30	試しにそれを聞いた子どもから、題名にある船がどうしても見つからないという声が上がった。	True	28	True	False	936	1	8	True	[59, 335, 760, 26]	True	1	0	52	b22187efc0c8185684803f611ee76ddf32bce7005f04edac923a606e5ff50dd2
+第七輪 UI2 F16	31	実は、右下の白い点が帆の先で、船体は手前の岩に隠れている。	True	28	True	False	1407	1	8	True	[59, 405, 760, 26]	True	2	0	58	b22187efc0c8185684803f611ee76ddf32bce7005f04edac923a606e5ff50dd2
+第七輪 UI2 F16	32	学芸員はその答えを先に教えず、水平線を右へたどってみてくださいと呼びかけることにした。	True	28	True	False	1409	1	8	True	[59, 475, 760, 26]	True	3	0	58	b22187efc0c8185684803f611ee76ddf32bce7005f04edac923a606e5ff50dd2
+第七輪 UI2 F16	33	その一言のあとに、子どもたちの希望で十秒間の無音の部分を設けた。	True	32	True	False	2219	1	8	True	[59, 544, 760, 26]	True	0	0	62	6b36d76b7cf4a0b1838b7c4864c55ba558a67429be3723a4ac1161ffe7d28e3e
+第七輪 UI2 F16	34	録音の失敗だと思って再生を止めてしまう人もいたので、今は間を置く前に短い合図が入る。	True	28	True	False	2319	1	8	True	[59, 614, 760, 26]	True	1	0	56	b22187efc0c8185684803f611ee76ddf32bce7005f04edac923a606e5ff50dd2
+第七輪 UI2 F16	35	合図を入れたのはこの作品だけで、ほかの解説まで録り直したわけではない。	False		True	False	2322	1	8	True	[59, 684, 760, 26]	False	2	0	34	
+第七輪 UI2 F16	36	来月の休館日には、参加した児童が今度は案内役となり、家族を展示室に招く予定だ。	True	28	True	False	2435	1	8	True	[59, 754, 760, 26]	True	3	0	58	b22187efc0c8185684803f611ee76ddf32bce7005f04edac923a606e5ff50dd2
+Sakutto 1.15.2	1	For the first time in a decade, volunteers counted the seabirds on both sides of the headland on the same morning.					16027	1	7	True	[59, 180, 760, 26]					
+Sakutto 1.15.2	2	They used to visit the eastern cliffs a day after they had finished counting on the western side.					15951	1	7	True	[59, 250, 760, 26]					
+Sakutto 1.15.2	3	That gave birds that moved overnight a chance to turn up in both sets of figures.					16186	1	7	True	[59, 319, 760, 26]					
+Sakutto 1.15.2	4	A photograph of each occupied ledge now goes to a second observer, who has no access to the first count.					16534	1	7	True	[59, 415, 760, 26]					
+Sakutto 1.15.2	5	If the two estimates differ by more than ten birds, neither is entered in the log until the pair have compared notes.					16873	1	7	True	[59, 510, 760, 26]					
+Sakutto 1.15.2	6	This happened twice on the north face, where patches of white rock looked like nesting gulls from a distance.					16136	1	7	True	[59, 606, 760, 26]					
+Sakutto 1.15.2	7	Even after the correction, the team found nearly twice as many nests there as it did last spring.					16430	1	7	True	[59, 675, 760, 26]					
+Sakutto 1.15.2	8	The researchers caution that a rise in the number of nests does not necessarily mean that more chicks survived.					16677	1	7	True	[59, 771, 760, 26]					
+Sakutto 1.15.2	9	To find out how many left the colony, the volunteers will return just before the young birds start to fly.					16921	1	7	True	[59, 866, 760, 26]					
+Sakutto 1.15.2	10	The film club has set aside the front two rows of its new theatre for guests who need a clear view of the interpreter.					2497	1	7	True	[59, 180, 760, 26]					
+Sakutto 1.15.2	11	Those seats will not appear on the public booking site until the evening before each screening.					2362	1	7	True	[59, 250, 760, 26]					
+Sakutto 1.15.2	12	Anyone who needs one sooner can contact the box office, even if the rest of the show has sold out.					2919	1	7	True	[59, 319, 760, 26]					
+Sakutto 1.15.2	13	A companion may sit next to the guest at no extra charge, but both names must be on the reservation.					3269	1	7	True	[59, 415, 760, 26]					
+Sakutto 1.15.2	14	Until last month, the form allowed only the person who had paid for the ticket to change either name.					3717	1	7	True	[59, 510, 760, 26]					
+Sakutto 1.15.2	15	It now lets each guest correct their own details without asking the purchaser to sign in again.					2395	1	7	True	[59, 580, 760, 26]					
+Sakutto 1.15.2	16	Changing the name on a ticket does not transfer the right to a refund.					2686	1	7	True	[59, 649, 760, 26]					
+Sakutto 1.15.2	17	If the club cancels a screening, the money goes back to the original card, not to the person holding the ticket.					3102	1	7	True	[59, 745, 760, 26]					
+Sakutto 1.15.2	18	Viewers joining the live discussion online will still need a separate link, which the club sends out after the credits roll.					3583	1	7	True	[59, 840, 760, 26]					
+Sakutto 1.15.2	19	商店街の外れにある銭湯では、去年の冬から日曜日に限って、朝六時にのれんを出している。					1485	1	7	True	[59, 154, 760, 26]					
+Sakutto 1.15.2	20	きっかけは、夜勤明けの看護師たちが、帰りにひと風呂浴びたいと店主に話したことだった。					1260	1	7	True	[59, 224, 760, 26]					
+Sakutto 1.15.2	21	初めのうちは、その時間に来る客の半分以上が病院の関係者だった。					1791	1	7	True	[59, 294, 760, 26]					
+Sakutto 1.15.2	22	ところが、近くの市場が朝市を始めてからは、買い物のついでに立ち寄る親子のほうが多い。					2390	1	7	True	[59, 363, 760, 26]					
+Sakutto 1.15.2	23	湯を沸かす時刻を早めた分だけ、燃料代が増えたわけではない。					2751	1	7	True	[59, 433, 760, 26]					
+Sakutto 1.15.2	24	閉店後も浴槽にふたをしておけば、翌朝まで湯が冷めにくいと分かったからだ。					1382	1	7	True	[59, 502, 760, 26]					
+Sakutto 1.15.2	25	ただ、ふたが重いため、店主の母親が一人で店番をする土曜の夜だけは、この方法が使えない。					2074	1	7	True	[59, 572, 760, 26]					
+Sakutto 1.15.2	26	そこで常連の二人が、最後の客が帰るのを待ってから、交代で手を貸すようになった。					2590	1	7	True	[59, 641, 760, 26]					
+Sakutto 1.15.2	27	店主は、お礼にと渡した回数券を二人がまだ一度も使っていないことを、少し気にしている。					3035	1	7	True	[59, 711, 760, 26]					
+Sakutto 1.15.2	28	市立美術館は、絵を見ながら聞く音声ガイドを、小学生と一緒に作り直した。					1256	1	7	True	[59, 154, 760, 26]					
+Sakutto 1.15.2	29	以前の解説は、画家の生い立ちに触れるだけで、画面のどこに何が描かれているかには触れていなかった。					1477	1	7	True	[59, 250, 760, 26]					
+Sakutto 1.15.2	30	試しにそれを聞いた子どもから、題名にある船がどうしても見つからないという声が上がった。					2020	1	7	True	[59, 319, 760, 26]					
+Sakutto 1.15.2	31	実は、右下の白い点が帆の先で、船体は手前の岩に隠れている。					2570	1	7	True	[59, 389, 760, 26]					
+Sakutto 1.15.2	32	学芸員はその答えを先に教えず、水平線を右へたどってみてくださいと呼びかけることにした。					3097	1	7	True	[59, 459, 760, 26]					
+Sakutto 1.15.2	33	その一言のあとに、子どもたちの希望で十秒間の無音の部分を設けた。					1327	1	7	True	[59, 528, 760, 26]					
+Sakutto 1.15.2	34	録音の失敗だと思って再生を止めてしまう人もいたので、今は間を置く前に短い合図が入る。					2004	1	7	True	[59, 598, 760, 26]					
+Sakutto 1.15.2	35	合図を入れたのはこの作品だけで、ほかの解説まで録り直したわけではない。					2503	1	7	True	[59, 667, 760, 26]					
+Sakutto 1.15.2	36	来月の休館日には、参加した児童が今度は案内役となり、家族を展示室に招く予定だ。					3098	1	7	True	[59, 737, 760, 26]					
+第六輪移植 UI2 F16	1	For the first time in a decade, volunteers counted the seabirds on both sides of the headland on the same morning.	False		False	False	4921	1	8	True	[59, 195, 760, 26]	False	0	0	37	
+第六輪移植 UI2 F16	2	They used to visit the eastern cliffs a day after they had finished counting on the western side.	False		True	False	5070	1	8	True	[59, 265, 760, 26]	False	0	0	36	
+第六輪移植 UI2 F16	3	That gave birds that moved overnight a chance to turn up in both sets of figures.	True	2	True	False	5138	1	8	True	[59, 335, 760, 26]	True	1	0	52	a59d399cbfc2d054ea569d07880b9ee4d4900ef6d99bd3dbd597f65df3fe4773
+第六輪移植 UI2 F16	4	A photograph of each occupied ledge now goes to a second observer, who has no access to the first count.	True	3	True	False	5782	1	8	True	[59, 430, 760, 26]	True	0	0	53	acbe969866dfc9d86e616e784d103065e56319c2d079076dae860b3e99565bc9
+第六輪移植 UI2 F16	5	If the two estimates differ by more than ten birds, neither is entered in the log until the pair have compared notes.	True	4	True	False	5635	1	8	True	[59, 526, 760, 26]	True	1	0	61	3ac72c3bb3499a36a85392deb7eb5960df5abc89b3518eac4645f2a0c71014c7
+第六輪移植 UI2 F16	6	This happened twice on the north face, where patches of white rock looked like nesting gulls from a distance.	False		True	False	5742	1	8	True	[59, 622, 760, 26]	False	2	0	39	
+第六輪移植 UI2 F16	7	Even after the correction, the team found nearly twice as many nests there as it did last spring.	True	6	True	False	6550	1	8	True	[59, 692, 760, 26]	True	0	0	59	2b05c797a17f247d11aa9cccd6a367ef2e5126439895405603d0347fc5a5150e
+第六輪移植 UI2 F16	8	The researchers caution that a rise in the number of nests does not necessarily mean that more chicks survived.	True	7	True	False	7654	1	8	True	[59, 788, 760, 26]	True	0	0	58	93e398982ebea3b104c70808d21fd74aff12c9366219bc36ea5401a7ecad5c4f
+第六輪移植 UI2 F16	9	To find out how many left the colony, the volunteers will return just before the young birds start to fly.	True	8	True	False	6769	1	8	True	[59, 883, 760, 26]	True	1	0	57	40b114d01e8975e9ab204447591abc5bf86495431ce13f496089bf7f88e7f729
+第六輪移植 UI2 F16	10	The film club has set aside the front two rows of its new theatre for guests who need a clear view of the interpreter.	False		False	False	314	1	8	True	[59, 195, 760, 26]	False	0	0	41	
+第六輪移植 UI2 F16	11	Those seats will not appear on the public booking site until the evening before each screening.	False		True	False	597	1	8	True	[59, 265, 760, 26]	False	0	0	35	
+第六輪移植 UI2 F16	12	Anyone who needs one sooner can contact the box office, even if the rest of the show has sold out.	False		True	False	715	1	8	True	[59, 335, 760, 26]	False	1	0	38	
+第六輪移植 UI2 F16	13	A companion may sit next to the guest at no extra charge, but both names must be on the reservation.	False		True	False	1005	1	8	True	[59, 430, 760, 26]	False	0	0	38	
+第六輪移植 UI2 F16	14	Until last month, the form allowed only the person who had paid for the ticket to change either name.	True	13	True	False	1058	1	8	True	[59, 526, 760, 26]	True	2	0	56	d350e134a71cecf3a5115352aac95f2519efc22fee7d6fb48292a79ac8531fb0
+第六輪移植 UI2 F16	15	It now lets each guest correct their own details without asking the purchaser to sign in again.	True	14	True	False	1068	1	8	True	[59, 596, 760, 26]	True	1	0	55	adde50b8dd2deec91514e8866831c2adec7d3e7283c174cd0149ded33905e961
+第六輪移植 UI2 F16	16	Changing the name on a ticket does not transfer the right to a refund.	True	15	True	False	1508	1	8	True	[59, 666, 760, 26]	True	0	0	51	b04cae6452a2135ddf88943dc3626c0b9bb58563df20feace658e29224b3a599
+第六輪移植 UI2 F16	17	If the club cancels a screening, the money goes back to the original card, not to the person holding the ticket.	True	16	True	False	1744	1	8	True	[59, 762, 760, 26]	True	1	0	55	39fad7485c49517e07b37f5293b83b87ace85776b5b4a2ab1891758f227332a7
+第六輪移植 UI2 F16	18	Viewers joining the live discussion online will still need a separate link, which the club sends out after the credits roll.	True	17	True	False	1868	1	8	True	[59, 857, 760, 26]	True	2	0	63	e6a9aaa64926df7e67c12f44c4861bd9ebbe3e3db12a9e9e0a60250909b993bc
+第六輪移植 UI2 F16	19	商店街の外れにある銭湯では、去年の冬から日曜日に限って、朝六時にのれんを出している。	False		True	False	399	1	8	True	[59, 169, 760, 26]	False	0	0	41	
+第六輪移植 UI2 F16	20	きっかけは、夜勤明けの看護師たちが、帰りにひと風呂浴びたいと店主に話したことだった。	True	19	True	False	356	1	8	True	[59, 239, 760, 26]	True	1	0	60	856ef8356201f801919625e6aaddd988586779e66401edde22a04696586bf9cf
+第六輪移植 UI2 F16	21	初めのうちは、その時間に来る客の半分以上が病院の関係者だった。	False		True	False	611	1	8	True	[59, 309, 760, 26]	False	0	0	34	
+第六輪移植 UI2 F16	22	ところが、近くの市場が朝市を始めてからは、買い物のついでに立ち寄る親子のほうが多い。	True	21	True	False	776	1	8	True	[59, 379, 760, 26]	True	1	0	55	ad383571d451fe5944b88e33e5e261eb3f6de10b1511757df1b2fbd54a8941ed
+第六輪移植 UI2 F16	23	湯を沸かす時刻を早めた分だけ、燃料代が増えたわけではない。	True	19	True	False	915	1	8	True	[59, 449, 760, 26]	True	0	0	58	856ef8356201f801919625e6aaddd988586779e66401edde22a04696586bf9cf
+第六輪移植 UI2 F16	24	閉店後も浴槽にふたをしておけば、翌朝まで湯が冷めにくいと分かったからだ。	False		True	False	1453	1	8	True	[59, 519, 760, 26]	False	1	0	37	
+第六輪移植 UI2 F16	25	ただ、ふたが重いため、店主の母親が一人で店番をする土曜の夜だけは、この方法が使えない。	True	24	True	False	1654	1	8	True	[59, 589, 760, 26]	True	0	0	60	5b9c5371258f8b6ce22eacbaa9ac86f9f58b2d27fa5f48d6f01e2180e4310e1f
+第六輪移植 UI2 F16	26	そこで常連の二人が、最後の客が帰るのを待ってから、交代で手を貸すようになった。	True	25	True	False	2218	1	8	True	[59, 658, 760, 26]	True	0	0	64	2006cb736f1d50450f48ea1034c84016ee803c55bf63d5bec99621a19970ed6b
+第六輪移植 UI2 F16	27	店主は、お礼にと渡した回数券を二人がまだ一度も使っていないことを、少し気にしている。	True	26	True	False	2326	1	8	True	[59, 728, 760, 26]	True	1	0	63	001df18f97b450426c0c699c24db93d221f1df314e5702e62d4af0e389fbcf4e
+第六輪移植 UI2 F16	28	市立美術館は、絵を見ながら聞く音声ガイドを、小学生と一緒に作り直した。	False		True	False	311	1	8	True	[59, 169, 760, 26]	False	0	0	36	
+第六輪移植 UI2 F16	29	以前の解説は、画家の生い立ちに触れるだけで、画面のどこに何が描かれているかには触れていなかった。	False		True	False	408	1	8	True	[59, 265, 760, 26]	False	1	0	42	
+第六輪移植 UI2 F16	30	試しにそれを聞いた子どもから、題名にある船がどうしても見つからないという声が上がった。	True	28	True	False	708	1	8	True	[59, 335, 760, 26]	True	0	0	52	b22187efc0c8185684803f611ee76ddf32bce7005f04edac923a606e5ff50dd2
+第六輪移植 UI2 F16	31	実は、右下の白い点が帆の先で、船体は手前の岩に隠れている。	True	28	True	False	915	1	8	True	[59, 405, 760, 26]	True	1	0	58	b22187efc0c8185684803f611ee76ddf32bce7005f04edac923a606e5ff50dd2
+第六輪移植 UI2 F16	32	学芸員はその答えを先に教えず、水平線を右へたどってみてくださいと呼びかけることにした。	True	28	True	False	1188	1	8	True	[59, 475, 760, 26]	True	0	0	58	b22187efc0c8185684803f611ee76ddf32bce7005f04edac923a606e5ff50dd2
+第六輪移植 UI2 F16	33	その一言のあとに、子どもたちの希望で十秒間の無音の部分を設けた。	True	28	True	False	1505	1	8	True	[59, 544, 760, 26]	True	1	0	58	b22187efc0c8185684803f611ee76ddf32bce7005f04edac923a606e5ff50dd2
+第六輪移植 UI2 F16	34	録音の失敗だと思って再生を止めてしまう人もいたので、今は間を置く前に短い合図が入る。	True	28	True	False	1903	1	8	True	[59, 614, 760, 26]	True	0	0	56	b22187efc0c8185684803f611ee76ddf32bce7005f04edac923a606e5ff50dd2
+第六輪移植 UI2 F16	35	合図を入れたのはこの作品だけで、ほかの解説まで録り直したわけではない。	False		True	False	2147	1	8	True	[59, 684, 760, 26]	False	1	0	34	
+第六輪移植 UI2 F16	36	来月の休館日には、参加した児童が今度は案内役となり、家族を展示室に招く予定だ。	True	28	True	False	2446	1	8	True	[59, 754, 760, 26]	True	0	0	58	b22187efc0c8185684803f611ee76ddf32bce7005f04edac923a606e5ff50dd2

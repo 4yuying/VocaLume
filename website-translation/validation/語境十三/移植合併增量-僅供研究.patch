@@ -1,0 +1,271 @@
+diff --git a/extension/reader/content.js b/extension/reader/content.js
+--- a/extension/reader/content.js
++++ b/extension/reader/content.js
+@@ -43,6 +43,10 @@
+   let nextPreview = 0, epoch = 0;
+   // Interactive requests get one reserved slot even during a full-page job.
+   const urgent = [];
++  // Adapted from Sakutto 1.15.2 src/dom/session.ts (selectionBusy, pump).
++  // Copyright (c) 2026 jammaru. MIT, see vendor/SAKUTTO-LICENSE.txt.
++  const activeSelections = new Set();
++  function selectionBusy() { return activeSelections.size > 0; }
+   // Finish the original viewport without starving a reader who jumps down.
+   // Share the engine during sustained scrolling. Finish a short remaining
+   // tail of headings/metadata together. A page jump still takes the next slot.
+@@ -156,7 +160,11 @@
+       return 4;
+     };
+     while ((running < 5 && urgent.length) || (running < available() && queue.length)) {
++      // A selection can start while a page batch is in flight. Let the batch
++      // finish but do not fill more page slots until the selection settles.
++      if (selectionBusy() && !urgent.length) break;
+       const job = urgent.shift() || nextReadingJob();
++      if (job.selection) activeSelections.add(job);
+       // The first completion releases its job before the browser paints.
+       // A queued follower that can already join the same article need not
+       // block the rest of the group until its own translation has finished.
+@@ -168,6 +176,7 @@
+         for (const member of pack.jobs) member.reject(error);
+       }) : job.run().then(job.resolve, job.reject);
+       pending.finally(() => {
++        if (job.selection) activeSelections.delete(job);
+         if (separate) single--;
+         running--;
+         pump();
+@@ -175,8 +184,8 @@
+     }
+   }
+   let gathering = false;
+-  const schedule = (run, priority = false, owner, size = 120, wide = false, pack, key) => new Promise((resolve, reject) => {
+-    const job = {run, resolve, reject, owner, wide, pack, key, cost: Math.min(1, Math.max(.2, size / 120)), initial: owner && page.blocks.get(owner)?.initial};
++  const schedule = (run, priority = false, owner, size = 120, wide = false, pack, key, selection = false) => new Promise((resolve, reject) => {
++    const job = {run, resolve, reject, owner, wide, pack, key, selection, cost: Math.min(1, Math.max(.2, size / 120)), initial: owner && page.blocks.get(owner)?.initial};
+     (priority ? urgent : queue).push(job);
+     if (pack && !priority && !page.lead && followsParagraph(owner)) {
+       if (gathering) return;
+@@ -312,7 +321,7 @@
+         owner?.matches(':is(article,article > section) > :is(p,h1,h2,h3)') && parts.length === 1 &&
+         !owner.querySelector('input,button,textarea,a,[contenteditable]') && !prose &&
+         !owner.closest('[role],[aria-live],[contenteditable],form,aside,nav,footer,blockquote,[class*="chat" i],[class*="comment" i],[itemprop="comment"]') &&
+-        part.length >= 10 && part.length <= 420 && !glossary.length && !settings.glossary.length, parts.length === 1 ? pack : undefined, key)))
++        part.length >= 10 && part.length <= 420 && !glossary.length && !settings.glossary.length, parts.length === 1 ? pack : undefined, key, priority && local === true)))
+         .then(results => article ? T.joinArticle(results) : results.join(/-(?:zh|ja)$/u.test(direction) ? '' : ' ').trim());
+       task.catch(() => { if (memo.get(key) === task) memo.delete(key); });
+       memo.set(key, task);
+@@ -1051,7 +1060,43 @@
+   // ---------- selection ----------
+   let fab, bubble, selectionAnchor;
+   const removeSelectionUi = () => { fab?.remove(); fab = null; };
+-  function closeBubble() { bubble?.remove(); bubble = null; }
++  let bubbleResize;
++  function closeBubble() {
++    bubbleResize?.disconnect();
++    bubbleResize = null;
++    bubble?.remove();
++    bubble = null;
++  }
++  // Adapted from Sakutto 1.15.2 src/dom/overlay.ts (place).
++  // Copyright (c) 2026 jammaru. MIT, see vendor/SAKUTTO-LICENSE.txt.
++  // Our article changes size while the card is open. Keep a live Range, not
++  // a one-off client rectangle. Never write selection data into the page.
++  function positionCard(card, anchor, initial) {
++    if (card !== bubble || !card.isConnected) return;
++    if (anchor && (!anchor.commonAncestorContainer.isConnected || anchor.collapsed)) {
++      closeBubble();
++      return;
++    }
++    const rect = anchor?.getBoundingClientRect() || initial || {left: innerWidth / 2 - 200, top: 80, bottom: 80};
++    const width = innerWidth, height = innerHeight;
++    const below = height - rect.bottom - 20, above = rect.top - 20;
++    const available = Math.max(below, above);
++    const limit = Math.max(52, Math.min(height / 2, available));
++    if (card.style.maxHeight !== limit + 'px') card.style.maxHeight = limit + 'px';
++    const {width: cardWidth, height: cardHeight} = card.getBoundingClientRect();
++    let left = rect.left;
++    if (left + cardWidth > width - 12) left = width - cardWidth - 12;
++    let top = rect.bottom + 8;
++    if (top + cardHeight > height - 12 && above >= below)
++      top = Math.max(12, rect.top - cardHeight - 8);
++    if (cardHeight > 0 && top + cardHeight > height - 12) top = height - cardHeight - 12;
++    if (available < cardHeight) {
++      if (rect.left >= cardWidth + 20) left = rect.left - cardWidth - 8;
++      else if (width - rect.right >= cardWidth + 20) left = rect.right + 8;
++    }
++    card.style.left = Math.max(12, left) + 'px';
++    card.style.top = Math.max(12, top) + 'px';
++  }
+   function selectionRect() {
+     const selection = getSelection();
+     if (!selection?.rangeCount) return null;
+@@ -1065,7 +1110,7 @@
+     if (anchor?.closest('input,textarea,[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"],vocalume-reader-ui')) return '';
+     return text;
+   }
+-  async function showTranslation(text, rect) {
++  async function showTranslation(text, rect, anchor) {
+     closeBubble();
+     const {shadow} = uiRoot();
+     bubble = document.createElement('div');
+@@ -1085,15 +1130,17 @@
+     bar.append(copy, button(t('關閉'), closeBubble));
+     bubble.append(source, body, bar);
+     shadow.append(bubble);
+-    const left = Math.max(12, Math.min((rect?.left ?? innerWidth / 2 - 200), innerWidth - 432));
+-    const below = (rect?.bottom ?? 80) + 8;
+-    const above = (rect?.top ?? 80) - 8;
+-    const down = innerHeight - below >= above;
+-    const room = down ? innerHeight - below : above;
+-    bubble.style.maxHeight = Math.max(52, Math.min(innerHeight / 2, room - 12)) + 'px';
+-    bubble.style.left = left + 'px';
+-    if (down) bubble.style.top = Math.max(12, Math.min(innerHeight - 64, below)) + 'px';
+-    else bubble.style.bottom = Math.max(12, Math.min(innerHeight - 64, innerHeight - above)) + 'px';
++    const place = () => positionCard(owner, anchor, rect);
++    place();
++    if (owner !== bubble) return;
++    if (typeof ResizeObserver === 'function') {
++      bubbleResize = new ResizeObserver(place);
++      bubbleResize.observe(owner);
++      bubbleResize.observe(document.documentElement);
++      if (document.body) bubbleResize.observe(document.body);
++      const parent = anchor?.startContainer.parentElement;
++      if (parent) bubbleResize.observe(parent);
++    }
+     try {
+       const translated = await translate(text, {priority: true, local: true, onPreview: value => {
+         if (owner === bubble && owner.isConnected) body.textContent = value + '…';
+@@ -1101,6 +1148,7 @@
+       if (owner !== bubble || !bubble?.isConnected) return;
+       copy.disabled = !translated;
+       body.textContent = translated || t('已經是目標語言。');
++      place();
+     } catch (_error) {
+       body.textContent = t(_error.message?.includes('TRANSLATION_DISABLED') ? '請在 VocaLume 桌面 App 開啟翻譯。' : '翻譯失敗，請再試一次。');
+     }
+@@ -1177,8 +1225,59 @@
+     removeSelectionUi();
+     // Without a live selection there is nothing to replace, so show the floating card.
+     if (groups.length && !page.active && !range.commonAncestorContainer.parentElement?.closest('[contenteditable]')) replaceSelection(groups);
+-    else showTranslation(value, range?.getBoundingClientRect() || selectionRect());
++    else showTranslation(value, selectionRect(), range ? range.cloneRange() : null);
+     return true;
++  }
++  // Adapted from Sakutto 1.15.2 src/dom/overlay.ts (selectionIconBox).
++  // Copyright (c) 2026 jammaru. MIT, see vendor/SAKUTTO-LICENSE.txt.
++  function selectionIconBox(anchor, viewport) {
++    const size = 28; // VocaLume .fab
++    if (viewport.width < size || viewport.height < size) return null;
++    const gap = 6;
++    const margin = Math.min(8, (viewport.width - size) / 2, (viewport.height - size) / 2);
++    const width = Math.max(viewport.width, size + margin * 2);
++    const height = Math.max(viewport.height, size + margin * 2);
++    const overlaps = (left, top) =>
++      left < anchor.right &&
++      left + size > anchor.left &&
++      top < anchor.bottom &&
++      top + size > anchor.top;
++
++    let left = anchor.right + gap;
++    let top = anchor.top + (anchor.height - size) / 2;
++
++    if (left + size > width - margin || overlaps(left, top)) {
++      left = anchor.right - size;
++      top = anchor.bottom + gap;
++    }
++    if (top + size > height - margin) {
++      const above = anchor.top - size - gap;
++      top = above >= margin ? above : anchor.bottom + gap;
++    }
++
++    left = Math.min(Math.max(left, margin), width - size - margin);
++    top = Math.min(Math.max(top, margin), height - size - margin);
++
++    if (overlaps(left, top)) {
++      const below = anchor.bottom + gap;
++      const above = anchor.top - size - gap;
++      if (below + size <= height - margin) top = below;
++      else if (above >= margin) top = above;
++      left = Math.min(Math.max(anchor.left, margin), width - size - margin);
++      top = Math.min(Math.max(top, margin), height - size - margin);
++    }
++
++    // Tall selections may have no vertical gap. Try the left edge as well.
++    if (overlaps(left, top)) {
++      if (anchor.left - gap - size >= margin) left = anchor.left - gap - size;
++      else if (anchor.right + gap + size <= width - margin) left = anchor.right + gap;
++      else if (anchor.bottom + size <= viewport.height) top = anchor.bottom;
++      else if (anchor.top >= size) top = anchor.top - size;
++      else if (anchor.left >= size) left = anchor.left - size;
++      else if (anchor.right + size <= viewport.width) left = anchor.right;
++      else return null; // Keep the selection legible, menu and keyboard remain available.
++    }
++    return { left, top };
+   }
+   document.addEventListener('mouseup', event => {
+     if (event.button !== 0 || event.composedPath().includes(ui?.host)) return;
+@@ -1188,11 +1287,13 @@
+       const text = selectedText();
+       const rect = text && selectionRect();
+       if (!rect || !T.directionFor(text, settings.target, pageLang())) return;
++      const position = selectionIconBox(rect, {width: innerWidth, height: innerHeight});
++      if (!position) return;
+       fab = document.createElement('button');
+       fab.className = 'fab'; fab.type = 'button'; fab.textContent = '譯';
+       fab.title = t('翻譯選取文字');
+-      fab.style.left = Math.max(4, Math.min(innerWidth - 36, rect.right + 4)) + 'px';
+-      fab.style.top = Math.max(4, rect.bottom + 4 > innerHeight - 32 ? rect.top - 32 : rect.bottom + 4) + 'px';
++      fab.style.left = position.left + 'px';
++      fab.style.top = position.top + 'px';
+       fab.addEventListener('mousedown', event2 => event2.preventDefault());
+       fab.addEventListener('click', () => translateSelection(text));
+       uiRoot().shadow.append(fab);
+@@ -1640,7 +1741,7 @@
+ 
+     }
+     if (profileChanged || targetChanged || changes.readerGlossary || changes.extensionEnabled || changes.translationEnabled) {
+-      epoch++; memo.clear(); previews.clear(); restoreSelections(); clearManga();
++      epoch++; activeSelections.clear(); memo.clear(); previews.clear(); restoreSelections(); clearManga();
+       for (const job of urgent.splice(0)) job.reject(new Error('cancelled'));
+     }
+     if (changes.extensionEnabled && extensionOn && settings.autoSites[host] && !page.active && (top || document.body?.innerText?.length > 200)) startPage();
+diff --git a/extension/reader/vendor/NOTICE.md b/extension/reader/vendor/NOTICE.md
+--- a/extension/reader/vendor/NOTICE.md
++++ b/extension/reader/vendor/NOTICE.md
+@@ -10,3 +10,12 @@
+ The OCR models are not bundled; they are downloaded once on first use into the browser's Cache Storage and checked against the pinned SHA-256 before use.
+ 
+ The subtitle sound-tag and entity cleanup in `reader/text-tools.js` (`cleanSubtitle`) is an original implementation of an idea from jammaru/sakutto `src/captions/text-cleanup.ts` (MIT); no code was copied.
++
++## Website translation
++
++Portions of page segmentation, batching, selection priority and icon placement
++are adapted from [Sakutto 1.15.2](https://github.com/jammaru/sakutto/tree/v1.15.2)
++at f7ee8bc6d0f6d61a779ec4033042a9d3ad2ea141, Copyright (c) 2026 jammaru.
++See [MIT license](SAKUTTO-LICENSE.txt). The scheduler in reader/content.js
++adapts src/dom/session.ts and the button geometry uses src/dom/overlay.ts.
++Model weights are not bundled.
+diff --git a/extension/reader/vendor/SAKUTTO-LICENSE.txt b/extension/reader/vendor/SAKUTTO-LICENSE.txt
+new file mode 100644
+--- /dev/null
++++ b/extension/reader/vendor/SAKUTTO-LICENSE.txt
+@@ -0,0 +1,21 @@
++MIT License
++
++Copyright (c) 2026 jammaru
++
++Permission is hereby granted, free of charge, to any person obtaining a copy
++of this software and associated documentation files (the "Software"), to deal
++in the Software without restriction, including without limitation the rights
++to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++copies of the Software, and to permit persons to whom the Software is
++furnished to do so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in all
++copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++SOFTWARE.

@@ -1,0 +1,7 @@
+測次	條件	英文正文完稿	英文與候選譯文不同	日文正文完稿	日文含多餘假名	稱謂保留	指紋驗證	還原差異
+post-candidate	正式候選	9	0	9	8	3	9	0
+post-lexicalb	僅改擴充，已淘汰	9	0	7	5	2	9	0
+devlex-paired-v0	兩端一致	9	0	9	0	3	9	0
+devlex-old-v0	新擴充配原桌面	9	0	9	6	3	9	0
+devlex-reader-v0	原擴充配新桌面	9	0	9	8	3	9	0
+devlex-solo-v0	停用雙路	9	8	9	6	3	9	0

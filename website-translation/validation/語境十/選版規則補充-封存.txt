@@ -1,0 +1,3 @@
+候選封存 08c30a8899adb56f1e040d88f01af85f7cb49005590657c7cb61fb18594c00ee  birch/候選封存.json
+題目封存 44c3a9d0a0f550fca46cd38bbf6d8e78a50a34deae63f147c74a4c5264aa6c21  birch/題目封存.json
+補充 4ef2cf86b7ae24fbba695e67ac84b21996bcc09b6de201a136960a28802b4f43  選版規則補充.md

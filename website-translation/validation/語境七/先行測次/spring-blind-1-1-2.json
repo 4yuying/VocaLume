@@ -1,0 +1,13 @@
+{
+ "role": "sak",
+ "mode": "blind",
+ "slot": 1,
+ "seq": 1,
+ "attempt": 2,
+ "label": "spring-blind-1-1-2",
+ "accepted": false,
+ "reason": "記憶體壓力",
+ "load": "388bc7122a8f3c512568182ba55dba60898c05633b855c010e179921565fee99",
+ "sha": "9b176314f9971c5f7416f2c689a9b274cd5f74ae47e60cafb77e42eefb316482",
+ "audit": {}
+}

@@ -1,0 +1,189 @@
+diff --git a/desktop-app/scripts/build-plamo-metal.cjs b/desktop-app/scripts/build-plamo-metal.cjs
+index fa5bdd7..61dcfa6 100644
+--- a/desktop-app/scripts/build-plamo-metal.cjs
++++ b/desktop-app/scripts/build-plamo-metal.cjs
+@@ -16,10 +16,20 @@ module.exports = function buildLocalHelpers(resources) {
+   const bin = path.join(resources, 'bridge-scripts/bin')
+   fs.mkdirSync(bin, { recursive: true })
+   const helpers = process.env.VL_PAGE_PAIR === '0' ? ['plamo-metal'] : ['plamo-metal', 'plamo-page']
++  // An identifier gives each decoder its own Metal cache. Programs without one share a cache that
++  // others fill, and compiling the kernels again takes 4 to 6 seconds.
++  const identify = name => {
++    const file = path.join(src, name + '.plist')
++    fs.writeFileSync(file, `<?xml version="1.0" encoding="UTF-8"?>
++<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
++<plist version="1.0"><dict><key>CFBundleIdentifier</key><string>org.jtl.desktop.${name}</string><key>CFBundleName</key><string>${name}</string></dict></plist>
++`)
++    return '-Wl,-sectcreate,__TEXT,__info_plist,' + file
++  }
+   for (const name of helpers) execFileSync('/usr/bin/xcrun', ['clang++', '-O3', '-std=c++17', '-fobjc-arc', '-target', 'arm64-apple-macos14.0',
+     '-framework', 'Accelerate', '-framework', 'Foundation', '-I' + src + '/include', '-I' + src + '/ggml/include',
+     '-L' + path.join(resources, lib), '-lllama.metal.v0.9.0', '-lggml-base', '-lggml.metal.v0.9.0',
+-    '-Wl,-rpath,@executable_path/../../' + lib, path.join(__dirname, name + '.mm'), '-o', path.join(bin, name)], { stdio: 'inherit' })
++    '-Wl,-rpath,@executable_path/../../' + lib, identify(name), path.join(__dirname, name + '.mm'), '-o', path.join(bin, name)], { stdio: 'inherit' })
+   const modelDir = path.join(__dirname, '../resources/overlap')
+   const model = fs.readFileSync(path.join(modelDir, 'convtasnet_sepnoisy_16k.onnx'))
+   if (crypto.createHash('sha256').update(model).digest('hex') !== '3fa85c7bb2537ced4bb7acb2ea91255c7d6b222fd3d0fae5088e8a3999a963fd') throw Error('Unexpected separation model')
+diff --git a/desktop-app/src/main/extension-companion.ts b/desktop-app/src/main/extension-companion.ts
+index eb124e9..8a5c0b5 100644
+--- a/desktop-app/src/main/extension-companion.ts
++++ b/desktop-app/src/main/extension-companion.ts
+@@ -45,6 +45,8 @@ const OWNER_RELEASE_GRACE_MS = 2000
+  * idle native port after 15 s, and on a busy Mac reloading PLaMo 3 for the next
+  * message took 5-66 s, while the loaded model answered in about 0.1 s. */
+ const TRANSLATOR_IDLE_MS = 10 * 60_000
++/** A model loaded at browser start is released after five unused minutes, as in Sakutto. */
++const STARTUP_LEASE_MS = 5 * 60_000
+ 
+ /** Windows requires a named pipe; Unix systems use a protected domain socket. */
+ export function companionEndpoint(directory: string, platform = process.platform, languageOnly = false): string {
+@@ -476,7 +478,7 @@ export async function startExtensionCompanion(
+       for (;;) {
+         const newline = buffer.indexOf('\n'); if (newline < 0) break
+         const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1)
+-        let m: { pagePrompt?: boolean; pageHeading?: string; pageRun?: string; pageRetryRun?: string; id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
++        let m: { startup?: boolean; pagePrompt?: boolean; pageHeading?: string; pageRun?: string; pageRetryRun?: string; id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
+         try { m = JSON.parse(line) } catch { send({ ok: false, error: 'Invalid request' }); continue }
+         if (!m || typeof m !== 'object') { send({ ok: false, error: 'Invalid request' }); continue }
+         // Snapshot only. Health polling must not wait behind cold model startup
+@@ -597,7 +599,7 @@ export async function startExtensionCompanion(
+               if (m.op === 'prepare-text') {
+                 // Do not hold the companion command queue while warming up.
+                 void prepareTextModel(ctx, () => !turn?.aborted && !closed && !textRequests && !pipeline.running &&
+-                  isLocalCaptionMode(store.get('translationEngine'))).catch(() => {})
++                  isLocalCaptionMode(store.get('translationEngine')), m.startup === true ? STARTUP_LEASE_MS : undefined).catch(() => {})
+                 result = { accepted: true }
+               } else if (m.op === 'settings') {
+                 if (ctx.openSettings) ctx.openSettings()
+diff --git a/desktop-app/src/main/prepare-text-model.ts b/desktop-app/src/main/prepare-text-model.ts
+index 694d0e7..414c60e 100644
+--- a/desktop-app/src/main/prepare-text-model.ts
++++ b/desktop-app/src/main/prepare-text-model.ts
+@@ -9,7 +9,7 @@ import type { AppContext } from './app-context'
+ 
+ /** A short, shared lease while the user chooses text or enters a reply.
+  * Never download a model, displace an active one, or start a second load. */
+-export async function prepareTextModel(ctx: AppContext, wanted: () => boolean): Promise<boolean> {
++export async function prepareTextModel(ctx: AppContext, wanted: () => boolean, leaseMs?: number): Promise<boolean> {
+   if (!power.enabled) return false
+   const turn = power.signal
+   const hyMt3 = store.get('translationEngine') === 'offline-hymt3'
+@@ -29,7 +29,7 @@ export async function prepareTextModel(ctx: AppContext, wanted: () => boolean):
+   if (!eligible()) return false
+   await workerPool.warmIfIdle({
+     modelPath, modelType: hyMt3 ? 'hunyuan-mt-3' : 'plamo-3', kvCacheQuant: store.get('slmKvCacheQuant') ?? true
+-  }, eligible).catch(() => {}) // A foreground request owns any load error.
++  }, eligible, leaseMs).catch(() => {}) // A foreground request owns any load error.
+   return workerPool.isAlive && workerPool.loadedModelPath === modelPath
+ }
+ 
+diff --git a/desktop-app/src/main/slm-worker.ts b/desktop-app/src/main/slm-worker.ts
+index 7009627..4951be4 100644
+--- a/desktop-app/src/main/slm-worker.ts
++++ b/desktop-app/src/main/slm-worker.ts
+@@ -182,6 +182,9 @@ async function handleInit(
+   stage('init')
+   activeModelType = modelType ?? 'translategemma'
+   if (activeModelType === 'plamo-3' && !draftModelPath && !resume) {
++    // The character tables (Simplified and Traditional input) are slow on first use. Read them while the
++    // decoder process loads the model, not after the first selection is decoded.
++    setImmediate(() => { for (const script of ['内', '內']) normalizeTaiwanChinese(script) })
+     try {
+       direct = await PageMetal.open(modelPath, !!kvCacheQuant) ?? await PlamoMetal.open(modelPath, !!kvCacheQuant)
+       if (direct) {
+diff --git a/extension/background.js b/extension/background.js
+index f4e1e3d..4f33185 100644
+--- a/extension/background.js
++++ b/extension/background.js
+@@ -1035,15 +1035,7 @@ chrome.runtime.onMessage.addListener(function receiveMessage(m,s,send){
+  }
+  if(m.type==='health'&&s.url&&s.url===chrome.runtime.getURL('popup.html'))refreshDesktopStatus();
+  if(m.type==='prepare-text' && s.id===chrome.runtime.id && s.url===chrome.runtime.getURL('popup.html')){
+-  const epoch=translationEpoch;
+-  chrome.storage.local.get(['extensionEnabled','translationEnabled','speechMode']).then(async saved=>{
+-   if(!canTranslate()||saved.speechMode!=='desktop'||running||drainingSession)return;
+-   lastStatusAt=Date.now();
+-   await supportsSourceOnly();
+-   if(epoch!==translationEpoch||desktopPaused)return;
+-   if(canTranslate()&&saved.translationEnabled!==false&&saved.extensionEnabled!==false&&saved.speechMode==='desktop'&&!running&&!drainingSession)
+-    return desktop.request('prepare-text',{launch:false},4000);
+-  }).catch(()=>{}); // Optional on 4.7.0 and when the desktop app is closed.
++  prepareDesktopText();
+   send({ok:true});return;
+  }
+  if(m.type==='desktop-settings' && s.url===chrome.runtime.getURL('popup.html')){
+@@ -1214,6 +1206,26 @@ chrome.storage?.onChanged?.addListener((changes,area)=>{
+  if(!on&&(running||captureRole))void stopCapture();
+ });
+ 
++// Loads the desktop text model only. No page is read and no text is sent.
++function prepareDesktopText(startup=false){
++ const epoch=translationEpoch;
++ return chrome.storage.local.get(['extensionEnabled','translationEnabled','speechMode']).then(async saved=>{
++  if(!canTranslate()||saved.speechMode!=='desktop'||running||drainingSession)return;
++  lastStatusAt=Date.now();
++  await supportsSourceOnly();
++  if(epoch!==translationEpoch||desktopPaused)return;
++  if(canTranslate()&&saved.translationEnabled!==false&&saved.extensionEnabled!==false&&saved.speechMode==='desktop'&&!running&&!drainingSession)
++   return desktop.request('prepare-text',{launch:false,...(startup&&{startup:true})},4000);
++ }).catch(()=>{}); // Optional on 4.7.0 and when the desktop app is closed.
++}
++// As in Sakutto (MIT, warmStoredModel): browser start, install and update load the model,
++// a worker restart or a page load does not. Choosing the desktop engine counts as a start.
++chrome.runtime.onStartup?.addListener(()=>{void prepareDesktopText(true);});
++chrome.runtime.onInstalled?.addListener(()=>{void prepareDesktopText(true);});
++chrome.storage.onChanged?.addListener((changes,area)=>{
++ if(area==='local'&&changes.speechMode?.newValue==='desktop'&&changes.speechMode.oldValue!=='desktop')void prepareDesktopText(true);
++});
++
+ // A restarted service worker no longer owns any previous capture.
+ if(chrome.offscreen?.closeDocument)chrome.offscreen.hasDocument().then(exists=>{if(exists)scheduleOffscreenIdle();}).catch(()=>{});
+ 
+diff --git a/extension/tests/startup-load.test.mjs b/extension/tests/startup-load.test.mjs
+new file mode 100644
+index 0000000..c59c0e5
+--- /dev/null
++++ b/extension/tests/startup-load.test.mjs
+@@ -0,0 +1,42 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import vm from 'node:vm';
++import fs from 'node:fs';
++import * as cloud from '../cloud-api.mjs';
++import * as policy from '../translation-policy.mjs';
++import * as taiwan from '../taiwan-chinese.mjs';
++import * as youtubeGlossary from '../youtube-glossary.mjs';
++import {RecordingQueue} from '../recording-queue.mjs';
++import {ResultGate} from '../stream-core.mjs';
++import {CueCursor} from '../cue-cursor.mjs';
++const source=fs.readFileSync(new URL('../background.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
++const settle=async()=>{for(let i=0;i<20;i++)await new Promise(r=>setImmediate(r));};
++function worker(saved={}){
++ const h={sent:[],changed:[]};
++ class NativeClient{async request(op,f){h.sent.push([op,f]);return op==='status'?{translationEnabled:true,supportsTranscriptionOnly:true}:{accepted:true};}close(){}}
++ const event=name=>({addListener:f=>{if(name)h[name]=f;}});
++ const chrome={storage:{local:{get:async()=>({speechMode:'desktop',...saved}),set:async()=>{}},onChanged:{addListener:f=>h.changed.push(f)}},
++  tabs:{sendMessage:async()=>{},onRemoved:event(),onUpdated:event('updated')},
++  runtime:{id:'vl',getURL:p=>'x/'+p,onMessage:event('message'),onStartup:event('startup'),onInstalled:event('installed'),sendMessage:async()=>({ok:true})}};
++ vm.runInNewContext(source,{...cloud,...policy,...taiwan,...youtubeGlossary,NativeClient,RecordingQueue,ResultGate,CueCursor,chrome,URLSearchParams,AbortSignal,AbortController,Date,console,setTimeout:()=>1,clearTimeout(){},setInterval:()=>1,clearInterval(){}});
++ h.loads=()=>h.sent.filter(([op])=>op==='prepare-text').map(([,f])=>({...f}));
++ return h;
++}
++test('browser start, install and choosing the desktop engine load the model without any text',async()=>{
++ for(const act of [h=>h.startup(),h=>h.installed({reason:'update'}),h=>h.changed.forEach(f=>f({speechMode:{newValue:'desktop'}},'local'))]){
++  const h=worker();await settle();assert.deepEqual(h.loads(),[],'a worker restart alone loads nothing');
++  act(h);await settle();assert.deepEqual(h.loads(),[{launch:false,startup:true}]);
++ }
++});
++test('nothing is loaded for the browser engine, a paused translator, a page load or an unrelated change',async()=>{
++ for(const saved of [{speechMode:'browser'},{translationEnabled:false},{extensionEnabled:false}]){
++  const h=worker(saved);h.startup();h.installed({reason:'install'});await settle();assert.deepEqual(h.loads(),[],JSON.stringify(saved));
++ }
++ const h=worker();h.updated?.(3,{status:'complete'},{url:'https://a.example/'});
++ h.changed.forEach(f=>{f({speechMode:{newValue:'desktop',oldValue:'desktop'}},'local');f({speechMode:{newValue:'desktop'}},'sync');});
++ await settle();assert.deepEqual(h.loads(),[]);
++});
++test('opening the panel keeps its short lease',async()=>{
++ const h=worker();h.message({type:'prepare-text'},{id:'vl',url:'x/popup.html'},()=>{});await settle();
++ assert.deepEqual(h.loads(),[{launch:false}]);
++});

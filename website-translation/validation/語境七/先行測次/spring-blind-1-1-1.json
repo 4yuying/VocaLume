@@ -1,0 +1,13 @@
+{
+ "role": "sak",
+ "mode": "blind",
+ "slot": 1,
+ "seq": 1,
+ "attempt": 1,
+ "label": "spring-blind-1-1-1",
+ "accepted": false,
+ "reason": "執行失敗",
+ "load": "48208db81e4f668e5d09750fb4742adb0fc9a550bbc7ed10699ee5873b5a9220",
+ "sha": "4d2cb9350ce182fd7b7c3fff1c2b815c55d6c47a04cbdfb16da8d6b88bcd71b8",
+ "audit": {}
+}

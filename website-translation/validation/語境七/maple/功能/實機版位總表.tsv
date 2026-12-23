@@ -1,0 +1,10 @@
+對照	寬度	雙語位置數	有譯文	保留原文	原譯並列或分行	字形重疊	雙語裁切	重複譯行	同列	同列最小間隔	換行最小間隔	替換非空	替換裁切	版寬超出	輸入內容原樣	還原差異	跨段選取兩段均在原位	跨段選取還原	跨段選取兩段均在浮窗	跨段選取完整	實際起始模式	切換後模式
+第六輪	320	13	13	13	13	0	0	0	4	9	1	13	0	0	True	0	True	True	False	True	雙語指令	
+第六輪	390	13	13	13	13	0	0	0	6	9	1	13	0	0	True	0	True	True	False	True	雙語指令	
+第六輪	1140	13	13	13	13	0	0	0	8	10	10	13	0	0	True	0	True	True	False	True	雙語指令	
+第七輪	320	13	13	13	13	0	0	0	4	9	1	13	0	0	True	0	True	True	False	True	雙語指令	
+第七輪	390	13	13	13	13	0	0	0	6	9	1	13	0	0	True	0	True	True	False	True	雙語指令	
+第七輪	1140	13	13	13	13	0	0	0	8	10	10	13	0	0	True	0	True	True	False	True	雙語指令	
+Sakutto	320	13	13	5	5	0	2	0	0		10	13	0	0	True	0	False	True	True	True	bilingual	replace
+Sakutto	390	13	13	5	5	0	0	0	0		10	13	0	0	True	0	False	True	True	True	bilingual	replace
+Sakutto	1140	13	13	5	5	0	2	0	0		10	13	0	0	True	0	False	True	True	True	bilingual	replace

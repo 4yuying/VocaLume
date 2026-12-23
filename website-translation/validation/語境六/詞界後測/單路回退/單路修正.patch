@@ -1,0 +1,94 @@
+--- a/desktop-app/src/main/extension-companion.ts
++++ b/desktop-app/src/main/extension-companion.ts
+@@ -469,7 +469,7 @@
+       for (;;) {
+         const newline = buffer.indexOf('\n'); if (newline < 0) break
+         const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1)
+-        let m: { pageHeading?: string; pageRun?: string; id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
++        let m: { pageHeading?: string; pageRun?: string; pageRetryRun?: string; id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
+         try { m = JSON.parse(line) } catch { send({ ok: false, error: 'Invalid request' }); continue }
+         if (!m || typeof m !== 'object') { send({ ok: false, error: 'Invalid request' }); continue }
+         if (m.op === 'cancel-translation') {
+@@ -514,13 +514,19 @@
+           !requestTerms.length && !youtubeTerms.length &&
+           !store.get('glossaryTerms')?.length && !store.get('orgGlossaryTerms')?.length &&
+           validExcerpt(m.pageHeading, from) ? m.pageHeading : undefined
+-        const webGroup = pageHelper && store.get('slmKvCacheQuant') !== false && key && !writtenRequest && !liveCaption && !interactive && !ctx.pipeline?.active &&
+-          !ctx.pipeline?.running && !performanceState().speculativeTranslationPaused && !requestTerms.length &&
+-          store.get('translationEngine') === 'offline-plamo3' && typeof m.pageRun === 'string' &&
+-          /^[0-9a-f-]{32,36}:[0-9]{1,12}$/i.test(m.pageRun) && to === 'zh' && (from === 'ja' || from === 'en') &&
++        // A local single request still needs the page spelling rules. A retry
++        // cannot enter a page group or provide context to another request.
++        const documentRun = m.pageRun ?? m.pageRetryRun
++        const pageRead = !!key && !writtenRequest && !liveCaption && !interactive && !requestTerms.length &&
++          store.get('translationEngine') === 'offline-plamo3' && typeof documentRun === 'string' &&
++          /^[0-9a-f-]{32,36}:[0-9]{1,12}$/i.test(documentRun) && to === 'zh' && (from === 'ja' || from === 'en')
++        const pageNames = pageRead && from === 'ja'
++        const webGroup = pageRead && m.pageRetryRun === undefined && pageHelper && store.get('slmKvCacheQuant') !== false &&
++          !ctx.pipeline?.active && !ctx.pipeline?.running && !performanceState().speculativeTranslationPaused &&
+           typeof m.text === 'string' && m.text.length >= 10 && m.text.length <= 420 ? JSON.stringify([m.pageRun, direction, m.quality, m.writingStyle]) : undefined
+         const pageHeading = webGroup ? excerpt : undefined
+         if (webGroup) key = JSON.stringify([webGroup, pageHeading, key])
++        else if (pageNames) key = JSON.stringify(['page-names', documentRun, key])
+         if (!webGroup && (audioPriority || interactive || m.op === 'translate')) pages.stop()
+         const existing = key === undefined ? undefined : pendingReads.get(key)
+         if (existing && existing.ids.length < 16) {
+@@ -753,7 +759,7 @@
+                       for (const id of read?.ids ?? [m.id]) send({ id, event: 'text-preview', text: value })
+                     }
+                     result = { text: await active.translate(m.text, from, to, {
+-                      signal: preempt, previousSegments: [], ...(webGroup && { webGroup, pageHeading }), ...(youtubeGlossary.length && { glossary: youtubeGlossary }),
++                      signal: preempt, previousSegments: [], ...(pageNames && { pageNames }), ...(webGroup && { webGroup, pageHeading }), ...(youtubeGlossary.length && { glossary: youtubeGlossary }),
+                       ...(m.streamOutput === true && { onPartial })
+                     }) }
+                   }
+--- a/desktop-app/src/engines/translator/LlamaWorkerTranslator.ts
++++ b/desktop-app/src/engines/translator/LlamaWorkerTranslator.ts
+@@ -132,7 +132,7 @@
+   private serialContext(text: string, from: Language, to: Language, context?: TranslateContext): Omit<TranslateContext, 'signal' | 'onPartial'> | undefined {
+     const terms = selectGameTerminology(text, from, to, context?.glossary)
+     if (!context && !terms.length) return undefined
+-    const {signal: _signal, onPartial: _onPartial, ...value} = context || {previousSegments: []}
++    const {signal: _signal, onPartial: _onPartial, pageNames: _pageNames, ...value} = context || {previousSegments: []}
+     return { ...value, previousSegments: value.previousSegments || [], ...(terms.length && {glossary:[...(context?.glossary || []), ...terms]}) }
+   }
+ 
+@@ -165,7 +165,7 @@
+       : []
+     const namingGlossary = plamoTerms.length ? [...personalGlossary, ...plamoTerms] : context?.glossary
+     const japanesePage = this.id === 'plamo-3' && from === 'ja' && to === 'zh' &&
+-      !!context?.webGroup && !personalGlossary.length
++      !!(context?.pageNames || context?.webGroup) && !personalGlossary.length
+     const protectedSource = protectNames(text, namingGlossary, [], japanesePage)
+     if (!rewriteCantonese && alreadyTargetLanguage(text, from, to) && !hasGlossary) return text
+     if (protectedSource.entries.length && !/[\p{L}\p{N}]/u.test(protectedSource.body)) return protectedSource.restore(protectedSource.text)
+@@ -219,7 +219,7 @@
+     const protectedText = protectNames(text, namingGlossary, lockedTerms, japanesePage)
+     // Exact text, direction, model options, register and terminology all belong
+     // to the key. Nothing is normalized away from what the model sees.
+-    const key = JSON.stringify([this.workerOptions, text, from, to, serialContext, context?.webGroup, context?.pageHeading])
++    const key = JSON.stringify([this.workerOptions, text, from, to, serialContext, context?.webGroup, context?.pageHeading, japanesePage])
+     // Validate inside the cache task: rejecting only at the browser leaves the
+     // bad native result cached, so retrying the same caption can never recover.
+     const result = await this.translationRequests.run(key, async (signal, onPartial) => {
+--- a/desktop-app/src/engines/types.ts
++++ b/desktop-app/src/engines/types.ts
+@@ -342,6 +342,8 @@
+ 
+ /** Context passed to translators that support context-aware translation */
+ export interface TranslateContext {
++  /** Japanese page name boundaries also apply to a single local request. */
++  pageNames?: boolean
+   webGroup?: string
+   pageHeading?: string
+   /** Rewrite spoken Cantonese into standard written Traditional Chinese. */
+--- a/extension/background.js
++++ b/extension/background.js
+@@ -195,6 +195,7 @@
+    catch(error){
+     if(fields.pageRun&&error.message==='PAGE_RETRY_SINGLE'){
+      checkTranslation(epoch);
++     if(japanesePage && typeof fields.pageRun==='string')fields.pageRetryRun=fields.pageRun;
+      delete fields.pageRun; delete fields.pageHeading;
+      const remaining=timeout-(Date.now()-started);
+      if(remaining<250)throw error;

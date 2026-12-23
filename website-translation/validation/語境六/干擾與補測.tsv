@@ -1,0 +1,11 @@
+測次	是否完整	判定	起跑CPU最高	執行CPU最高	壓力峰值	其他推論程序最高	英後續	日後續	長頁全文
+speed-1-candidate-a0	True	納入	272	357	1	0	958	1050	7629
+speed-1-sak-a0	True	納入	213	521	1	0	1068	1060	10352
+speed-1-base-a0	True	納入	257	974	1	0	1188	1200	8080
+speed-2-sak-a0	True	納入	365	265	1	0	1081	1021	10189
+speed-2-base-a0	True	納入	167	395	1	0	1187	1122	7889
+speed-2-candidate-a0	True	納入	193	973	1	0	972	1037	7715
+speed-3-base-a0	True	納入	204	955	1	0	1190	1185	7716
+speed-3-candidate-a0	True	納入	211	928	1	0	2547	1436	9061
+speed-3-sak-a0	False	未完整	188	296	1	0			
+speed-3-sak-a1	True	納入	188	255	1	0	1029	1066	9823

@@ -1,0 +1,158 @@
+--- a/extension/translation-guards.js
++++ b/extension/translation-guards.js
+@@ -68,10 +68,16 @@
+     /(?:제 이름은|이름은)\s+(?<name>\p{Script=Hangul}{2,4})(?=(?:입니다|이에요|예요)(?!\p{Script=Hangul}))/dgu
+   ];
+ 
+-  function inferredNames(text) {
++  function inferredNames(text, japanesePage = false) {
+     const spans = [];
++    // Keep the original text and offsets. Only the inferred-name matcher sees a boundary
++    // where an ordinary Japanese compound starts. A real preceding honorific can still match.
++    const scan = japanesePage ? text.replace(
++      /(?<=[のながはにをとでも]|ている|ていた|した)様(?=(?:子|式|相|態|々|変わり)(?:$|[\s\p{P}がをにはでもとかのなだらる見し]))/gu,
++      '\u0000'
++    ) : text;
+     for (const pattern of namePatterns) {
+-      for (const match of text.matchAll(pattern)) {
++      for (const match of scan.matchAll(pattern)) {
+         const {name, suffix = '', chineseIntroduction, japaneseIntroduction} = match.groups;
+         const [start, nameEnd] = match.indices.groups.name;
+         if (!/^[\p{L}\p{M}\p{N}@＠][\p{L}\p{M}\p{N}_・.'’° \t-]*$/u.test(name) ||
+@@ -124,7 +130,7 @@
+     return !/\p{L}/u.test(stripLiterals(text));
+   }
+ 
+-  function nameSpans(value, glossary = []) {
++  function nameSpans(value, glossary = [], japanesePage = false) {
+     const text = String(value || '');
+     // Explicit preserve-as-written entries also work for other personal names.
+     const preserved = glossary.filter(entry => entry.source?.trim() && entry.source === entry.target);
+@@ -154,7 +160,7 @@
+       if (['まほろ','マホロ'].includes(source) && !suffix && /^[\u3040-\u30ff]/u.test(tail) && !/^(?:の|は|が|を|に|と|も|で|へ|って|より|から|です|だ[よねっ]|だった|じゃ)/u.test(tail)) continue;
+       addName(start, start + source.length, start + source.length + suffix.length);
+     }
+-    for (const {start,nameEnd,end} of inferredNames(text)) {
++    for (const {start,nameEnd,end} of inferredNames(text, japanesePage)) {
+       if (!spans.some(span => start < span.end && end > span.start)) addName(start,nameEnd,end);
+     }
+     for (const {index, text: literal} of literals) {
+@@ -165,8 +171,8 @@
+ 
+   const withoutSpans = (source, spans) => spans.reduceRight((text,span) => text.slice(0,span.start) + text.slice(span.end), source);
+ 
+-  function protectNames(value, glossary = [], terminology = []) {
+-    const source = String(value || ''), spans = nameSpans(source, glossary);
++  function protectNames(value, glossary = [], terminology = [], japanesePage = false) {
++    const source = String(value || ''), spans = nameSpans(source, glossary, japanesePage);
+     // Selected unambiguous terms use the same lossless markers as names.
+     // A glossary hint alone is advisory and small models may transliterate it.
+     for (const entry of terminology) {
+--- a/extension/translation-guards.d.mts
++++ b/extension/translation-guards.d.mts
+@@ -1,4 +1,4 @@
+-export function protectNames(text: string, glossary?: Array<{source:string;target:string}>, terminology?: Array<{source:string;target:string}>): {
++export function protectNames(text: string, glossary?: Array<{source:string;target:string}>, terminology?: Array<{source:string;target:string}>, japanesePage?: boolean): {
+   text: string; body: string;
+   entries: Array<{source:string;target:string;token:string;start:number;end:number}>;
+   restore(value:string):string; restorePartial(value:string):string;
+--- a/extension/translation-policy.mjs
++++ b/extension/translation-policy.mjs
+@@ -204,7 +204,7 @@
+     !/(?:詞|語|稱|用法|表達|說法|字尾|字首|後綴|前綴|擬聲|形容)/u.test(rest))return body;
+  return rest;
+ }
+-export function validateTranslation(value,direction,source='',glossary=[],liveCaption=false){
++export function validateTranslation(value,direction,source='',glossary=[],liveCaption=false,japanesePage=false){
+  let text=String(value||'').trim();
+  // PLaMo 3 can end its answer with the first byte of a character it never finishes, which
+  // decodes as U+FFFD ("I LOVE THIS VIDEOOOO" → 我超愛這支影片的啦啦�). The text before it
+@@ -228,7 +228,7 @@
+  // Retained names cannot stand in for the translated sentence, and their
+  // original script must not trigger a false wrong-language failure.
+  let body=text;
+- const protectedSource=protectNames(source,glossary);
++ const protectedSource=protectNames(source,glossary,[],japanesePage&&from==='ja'&&to==='zh'&&!liveCaption);
+  for(const entry of [...protectedSource.entries].sort((a,b)=>b.target.length-a.target.length))body=body.replaceAll(entry.target,'');
+  if(protectedSource.entries.length&&!/[\p{L}\p{N}]/u.test(protectedSource.body)&&text===source.trim())return text;
+  for(const name of creatorNames)if(source.includes(name))body=body.replaceAll(name,'');
+--- a/extension/translation-policy.d.mts
++++ b/extension/translation-policy.d.mts
+@@ -1,7 +1,7 @@
+ export class TranslationValidationError extends Error {}
+ export function polishChinese(source: string, translated: string): string;
+ export function validateTranslation(value: string, direction: string, source?: string,
+-  glossary?: Array<{source:string;target:string}>): string;
++  glossary?: Array<{source:string;target:string}>, liveCaption?: boolean, japanesePage?: boolean): string;
+ export function phraseTranslation(text: string, direction: string, knownNames?: readonly string[], greetingOnly?: boolean): string | undefined;
+ export function englishShortChatTranslation(text: string): string | undefined;
+ export function splitTranslationText(value: string, maxLength?: number): string[];
+--- a/extension/background.js
++++ b/extension/background.js
+@@ -177,7 +177,9 @@
+  const terms=matchingYoutubeGlossary(text,glossary);
+  const key=JSON.stringify([direction,style,quality,text.trim(),terms,liveCaption,pageRun,pageHeading]);
+  return localTranslationMemo.run(key,async()=>{
+-  const protectedText=protectNames(text,terms);
++  const japanesePage=!!pageRun && direction==='ja-zh' && !interactive && !liveCaption && !terms.length;
++  let protectedText=protectNames(text,terms,[],japanesePage);
++  let checkAsPage=japanesePage;
+   const fields={text:protectedText.text,direction,writingStyle:style,quality,liveCaption,...(pageRun&&{pageRun}),...(pageRun&&pageHeading&&!terms.length&&!interactive&&!liveCaption&&{pageHeading}),...(interactive&&{interactive:true}),...(onPreview&&{streamOutput:true}),...(terms.length&&{youtubeGlossary:terms})};
+   const started=Date.now();
+   let received=false;
+@@ -204,7 +206,8 @@
+    checkTranslation(epoch);
+    desktopPaused=false;
+    received=true;
+-   const translated=checkedTranslation(protectedText.restore(taiwanProviderOutput(text,direction,result?.text)),direction,text,terms);
++   const restored=protectedText.restore(taiwanProviderOutput(text,direction,result?.text));
++   const translated=checkAsPage?validateTranslation(restored,direction,text,terms,false,true):checkedTranslation(restored,direction,text,terms);
+    if(!translated)throw new Error('翻譯回應為空');
+    return translated;
+   };
+@@ -213,6 +216,14 @@
+    // already handles transport recovery, so do not replay transport errors.
+    const invalidNativeResult=/^翻譯(?:服務(?:回傳格式不正確|未回傳(?:繁體中文|日文|目標語言))|(?:重複了人名|遺漏人名|人名標記不完整|回應過長)，請重試)$/u.test(error?.message);
+    if(!received&&!invalidNativeResult)throw error;
++   // A desktop predating the page guard may have inferred the old span.
++   // Keep the existing one-retry budget. Do not relax output checks.
++   if(checkAsPage){
++    const legacy=protectNames(text,terms);
++    if(legacy.text!==protectedText.text){
++     protectedText=legacy;fields.text=legacy.text;checkAsPage=false;
++    }
++   }
+    const remaining=timeout-(Date.now()-started);
+    if(remaining<250)throw error;
+    return request(remaining);
+--- a/desktop-app/src/engines/translator/LlamaWorkerTranslator.ts
++++ b/desktop-app/src/engines/translator/LlamaWorkerTranslator.ts
+@@ -164,7 +164,9 @@
+       ? plamoTraditionalCaptionTerms(text, from, to).filter(term => !personalGlossary.some(entry => entry.source === term.source))
+       : []
+     const namingGlossary = plamoTerms.length ? [...personalGlossary, ...plamoTerms] : context?.glossary
+-    const protectedSource = protectNames(text, namingGlossary)
++    const japanesePage = this.id === 'plamo-3' && from === 'ja' && to === 'zh' &&
++      !!context?.webGroup && !personalGlossary.length
++    const protectedSource = protectNames(text, namingGlossary, [], japanesePage)
+     if (!rewriteCantonese && alreadyTargetLanguage(text, from, to) && !hasGlossary) return text
+     if (protectedSource.entries.length && !/[\p{L}\p{N}]/u.test(protectedSource.body)) return protectedSource.restore(protectedSource.text)
+     if (!hasGlossary) {
+@@ -214,7 +216,7 @@
+           (user.source.includes(entry.source) || entry.source.includes(user.source))))
+       lockedTerms.push(...precise)
+     }
+-    const protectedText = protectNames(text, namingGlossary, lockedTerms)
++    const protectedText = protectNames(text, namingGlossary, lockedTerms, japanesePage)
+     // Exact text, direction, model options, register and terminology all belong
+     // to the key. Nothing is normalized away from what the model sees.
+     const key = JSON.stringify([this.workerOptions, text, from, to, serialContext, context?.webGroup, context?.pageHeading])
+@@ -230,7 +232,7 @@
+         context?.onPartial ? value => { if (!requestSignal.aborted && !looping(value)) onPartial(value) } : undefined
+       )
+       const accept = (output: string): string =>
+-        validateTranslation(protectedText.restore(output), `${from}-${to}`, text, serialContext?.glossary)
++        validateTranslation(protectedText.restore(output), `${from}-${to}`, text, serialContext?.glossary, false, japanesePage)
+       const output = await request(serialContext)
+       let validated: string
+       try {

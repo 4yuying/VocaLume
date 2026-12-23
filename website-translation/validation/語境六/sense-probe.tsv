@@ -1,0 +1,33 @@
+題	方案	原文	譯文
+1	solo	借りた本人が返しに来られない場合は、別の部員に頼んでもよい。	若借款人無法回來還款，也可以請其他部員幫忙。
+1	context	借りた本人が返しに来られない場合は、別の部員に頼んでもよい。	若借用者無法親自回收，也可以請其他部員幫忙。
+1	glossary	借りた本人が返しに来られない場合は、別の部員に頼んでもよい。	若借款人無法親自來歸還，也可以請其他部員幫忙。
+1	both	借りた本人が返しに来られない場合は、別の部員に頼んでもよい。	若借用者無法親自來歸還，也可以請其他部員幫忙。
+2	solo	ただ、返す時に傷が見つかっても、必ずしも弁償を求められるわけではない。	不過，即便在退貨時發現有傷痕，也不一定會被要求賠償。
+2	context	ただ、返す時に傷が見つかっても、必ずしも弁償を求められるわけではない。	不過，即便在還貨時發現有傷痕，也不一定會被要求賠償。
+2	glossary	ただ、返す時に傷が見つかっても、必ずしも弁償を求められるわけではない。	不過，即便在歸還時發現有損毀，也不一定會被要求賠償。
+2	both	ただ、返す時に傷が見つかっても、必ずしも弁償を求められるわけではない。	不過，即便在歸還時發現有損毀，也不一定會被要求賠償。
+3	solo	傘を借りたら、どこに返せばよいのでしょうか。	借了傘後，應該把它還給哪裡呢？
+3	context	傘を借りたら、どこに返せばよいのでしょうか。	借了傘後，應該把它還給哪裡呢？
+3	glossary	傘を借りたら、どこに返せばよいのでしょうか。	借了傘後，應該歸還在哪裡呢？
+3	both	傘を借りたら、どこに返せばよいのでしょうか。	借了傘後，應該歸還在哪裡呢？
+4	solo	翌週までに返す必要があるので忘れないでください。	請記得，必須在下週前還清。
+4	context	翌週までに返す必要があるので忘れないでください。	請記得，必須在下週前還回去。
+4	glossary	翌週までに返す必要があるので忘れないでください。	請記得，必須在下週前歸還。
+4	both	翌週までに返す必要があるので忘れないでください。	請記得，必須在下週前歸還。
+5	solo	傷んだ器具を返却する時はひと言添えてください。	將損壞的器具退還時，請附上一段話。
+5	context	傷んだ器具を返却する時はひと言添えてください。	將損壞的器材歸還時，請附上一段話。
+5	glossary	傷んだ器具を返却する時はひと言添えてください。	將損壞的器具歸還時，請附上一段話。
+5	both	傷んだ器具を返却する時はひと言添えてください。	歸還損壞的器材時，請附上一段話。
+6	solo	Two now stand in the courtyard, where the cast sometimes eats lunch.	兩人現在站在庭院裡，那裡的演員們偶爾會在那裡吃午餐。
+6	context	Two now stand in the courtyard, where the cast sometimes eats lunch.	現在兩人站在中庭，演員們有時會在那裡吃午餐。
+6	glossary	Two now stand in the courtyard, where the cast sometimes eats lunch.	兩人現在站在中庭，演員們有時會在那裡吃午餐。
+6	both	Two now stand in the courtyard, where the cast sometimes eats lunch.	現在兩人站在中庭，演員們有時會在那裡吃午餐。
+7	solo	Both members of the cast stayed after the show.	兩位演員在演出結束後都留下來了。
+7	context	Both members of the cast stayed after the show.	兩位演員在演出結束後都留了下來。
+7	glossary	Both members of the cast stayed after the show.	兩位演員在演出結束後都留下來了。
+7	both	Both members of the cast stayed after the show.	兩位演員在演出結束後都留了下來。
+8	solo	The cast only gets a few days to rehearse.	演員們只有幾天時間可以排練。
+8	context	The cast only gets a few days to rehearse.	演員們只有幾天時間可以排練。
+8	glossary	The cast only gets a few days to rehearse.	演員只有幾天時間可以排練。
+8	both	The cast only gets a few days to rehearse.	演員們只有幾天時間可以排練。

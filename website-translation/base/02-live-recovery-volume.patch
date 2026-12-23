@@ -1,0 +1,891 @@
+diff --git a/extension/background.js b/extension/background.js
+index 359b173b853f6488c58c5e51e40356593a91f368..d700f358cc185d018a13e4b3ff44e78e27d662a6 100644
+--- a/extension/background.js
++++ b/extension/background.js
+@@ -21,6 +21,8 @@ const DESKTOP_INIT_MS=15*60_000; // Match the desktop first-download deadline.
+ const desktopSegments=new Map();
+ let engineMode='browser';
+ let captureRole=null, coordinatedCapture=false, sharedTimestamp=0;
++// The audio graph survives seeks. Its owner stays fixed even though caption IDs change.
++let audioOwner=null;
+ const sharedRevisions=new Map();
+ let pendingSharedEvents=[];
+ let desktopPerformance;
+@@ -788,7 +790,8 @@ function acceptRollingNativeCaption(text,youtubeChannelId) {
+ function stopCapture(){
+  if(stopPromise)return stopPromise;
+  stopPromise=(async()=>{
+-  const role=captureRole,subscription=gate.session,wasCoordinated=coordinatedCapture;
++  const role=captureRole,subscription=gate.session,wasCoordinated=coordinatedCapture,owner=audioOwner||gate.session;
++  audioOwner=null;
+   captureRole=null;coordinatedCapture=false;sharedTimestamp=0;sharedRevisions.clear();pendingSharedEvents=[];
+   if(captionMode==='record'){
+    if(nativeText){const text=nativeText;nativeText='';emitNativeCaption(text,nativeChannelId);}
+@@ -802,7 +805,7 @@ function stopCapture(){
+    await chrome.storage.local.set({captionsHidden:true});
+    if(role==='desktop'||role==='browser'){
+     try {
+-     const response=await chrome.runtime.sendMessage({type:'offscreen-stop',drain:!!drainingSession});
++     const response=await chrome.runtime.sendMessage({type:'offscreen-stop',owner,drain:!!drainingSession});
+      if(response?.ok===false)lastError=response.error||'部分字幕未完成，請檢查記錄';
+     }finally{
+      if(role==='desktop'&&desktopClient)await desktop.request('stop',{},60000);
+@@ -833,7 +836,7 @@ async function resetCapture(revision){
+  items.length=0;translationPending=null;pushSubtitle(null);
+  if(captionInput==='youtube')return {running,nativeRevision};
+  const session=gate.session;
+- const response=await chrome.runtime.sendMessage({type:'offscreen-reset',session});
++ const response=await chrome.runtime.sendMessage({type:'offscreen-reset',session,...(audioOwner&&{owner:audioOwner})});
+  if(!response?.ok&&gate.session===session){await stopCapture();lastError='音訊連線已中斷，請重新開始';}
+  return {running,nativeRevision};
+ }
+@@ -904,7 +907,8 @@ async function startCapture(tabId){
+  const streamId=await chrome.tabCapture.getMediaStreamId({targetTabId:tabId});
+  running=true;modelStatus='正在擷取分頁聲音';
+  pushSubtitle(null);
+- const reply=await chrome.runtime.sendMessage({type:'offscreen-start',streamId,mode:engineMode,sourceLanguage:speechFrom,
++ audioOwner=gate.session;
++ const reply=await chrome.runtime.sendMessage({type:'offscreen-start',tabId,streamId,mode:engineMode,sourceLanguage:speechFrom,
+   speechProfile:configured.browserSpeechProfile==='small-fp16'?'small-fp16':'default',recording:captionMode==='record',session:gate.session,performance:desktopPerformance});
+  if(!reply?.ok){running=false;throw new Error(reply?.error||'無法擷取分頁聲音');}
+  await chrome.storage.local.set({captionsHidden:false});
+diff --git a/extension/offscreen.js b/extension/offscreen.js
+index d976b253188f3aa5619842dae522bf4e1c9d202f..50a84fddb4ca5371ea083eddd5450f3120ea1e8c 100644
+--- a/extension/offscreen.js
++++ b/extension/offscreen.js
+@@ -10,7 +10,7 @@ const send=(s,type,extra={})=>{if(type==='speech-error')s.stopFailure=extra.erro
+ function stop(){
+  const s=active;active=null;if(!s)return;
+  clearInterval(s.monitor);clearTimeout(s.timeout);clearTimeout(s.vadTimeout);clearTimeout(s.flushTimeout);clearTimeout(s.restartTimer);
+- s.worker?.terminate();s.vad?.terminate();s.node?.disconnect();s.source?.disconnect();
++ s.worker?.terminate();s.vad?.terminate();s.node?.disconnect();s.source?.disconnect();s.playback?.disconnect();
+  s.stream?.getTracks().forEach(t=>{t.onended=null;t.stop();});s.context?.close().catch(()=>{});
+  s.stopResolve?.({ok:!s.stopFailure,error:s.stopFailure});
+ }
+@@ -49,8 +49,8 @@ function resetAudio(s){
+  s.vad?.postMessage({type:'reset',epoch:s.epoch,origin:s.origin,rate:s.context.sampleRate,desktop:s.desktop});
+ }
+ function decode(s,job){
+- if(job.epoch!==s.epoch||(s.recording&&!s.desktop&&!job.final))return;
+- if(!s.ready){if(s.recording||s.desktop){try{s.queue.push(job);}catch(error){send(s,'speech-error',{error:error.message});stop();}}return;}
++ if(job.epoch!==s.epoch||((s.recording||s.cpu)&&!s.desktop&&!job.final))return;
++ if(!s.ready){if(s.recording||s.desktop||(s.switchingToCpu&&job.final)){try{s.queue.push(job);}catch(error){send(s,'speech-error',{error:error.message});stop();}}return;}
+  if(s.busy){try{s.queue.push(job);}catch(error){send(s,'speech-error',{error:error.message});stop();}return;}
+  // The rolling VAD buffer keeps all speech. Skip only speculative revisions;
+  // completed utterances bypass the cooldown and retain their queue order.
+@@ -74,19 +74,25 @@ function drainVad(s){
+  s.vadBusy=true;s.vadTimeout=setTimeout(()=>{if(active===s){send(s,'speech-error',{error:'人聲偵測無回應，請重新開始'});stop();}},5000);
+  // Gate before the VAD worker copies and transfers a rolling PCM window.
+  // VAD still sees every frame and emits final windows independently.
+- const allowPreview=batch.length===1&&!s.stopping&&s.ready&&!(s.recording&&!s.desktop)&&!s.busy&&!s.queue.jobs.length&&s.previewBudget.remainingMs(performance.now(),s.performance)===0;
++ const allowPreview=batch.length===1&&!s.stopping&&s.ready&&!s.cpu&&!(s.recording&&!s.desktop)&&!s.busy&&!s.queue.jobs.length&&s.previewBudget.remainingMs(performance.now(),s.performance)===0;
+  s.vad.postMessage({type:'audio',batch,epoch:s.epoch,interval:s.previewBudget.intervalMs(s.performance)/1000,allowPreview},batch.map(audio=>audio.buffer));
+ }
+ function sample(s,data){
+  if(active!==s||s.inputFlushed)return;
+  s.frames++;let energy=0;for(const v of data)energy+=v*v;s.level=Math.sqrt(energy/data.length);
+- if(!s.vadReady||(!s.ready&&!(s.recording&&s.receiving)))return;
++ if(!s.vadReady||(!s.ready&&!((s.recording||s.switchingToCpu)&&s.receiving)))return;
+  if(!s.receiving){s.receiving=true;resetAudio(s);}
+  if(s.vadQueue.length>=(s.recording?120:LIVE_VAD_BACKLOG)){if(s.recording){send(s,'speech-error',{error:'收音處理積壓，已停止收音；已辨識文字仍保留'});stop();return;}s.overruns++;resetAudio(s);}
+  s.vadQueue.push(data);drainVad(s);
+ }
++// A rejected ONNX run can leave the GPU session unusable. Keep the user's
++// language and run Whisper Base on the bundled CPU backend for this capture.
++function gpuFailure(reason){
++ return /WebGPU (?:validation failed|(?:is )?not supported|(?:is )?not available|is unavailable|device (?:was )?lost)|(?:no available backend|unsupported device|device not supported|failed to (?:initialize|create))[^\n]{0,160}webgpu|\bGPU(?:ValidationError|DeviceLost|OutOfMemoryError)\b|failed to get GPU adapter|\[Invalid Buffer[^\n]{0,250}is invalid due to a previous error|\[Device\]\.CreateBindGroup/i.test(String(reason));
++}
+ function restartWorker(s,reason){
+  if(active!==s||s.restartTimer)return;
++ const switchToCpu=!s.desktop&&!s.workerUsesZipformer&&!s.cpu&&gpuFailure(reason);
+  if(s.workerUsesZipformer){
+   s.zipformerUnavailable=true;s.workerUsesZipformer=false;
+   reason='韓文 Zipformer 無法使用，切換到 Whisper';
+@@ -94,11 +100,23 @@ function restartWorker(s,reason){
+  if(s.restarts>=MAX_WORKER_RESTARTS){send(s,'speech-error',{error:reason+'；自動復原已達上限，請按停止後再開始'});stop();return;}
+  const attempt=++s.restarts,delay=restartDelay(attempt);
+  clearTimeout(s.timeout);
++ if(switchToCpu){
++  s.cpu=true;s.switchingToCpu=true;s.profile='default';s.profileFallback=false;
++  // Recording uses the lossless retry queue below. In live mode retain
++  // only fresh work in cue order, dropping revisions superseded by a final.
++  if(!s.recording)s.queue.jobs=s.queue.jobs.filter(job=>job.final);
++  if(!s.recording&&s.busy?.epoch===s.epoch&&s.busy.final){
++   const job=s.busy,later=s.queue.jobs;
++   if(!later.some(x=>x.id===job.id)){
++    if(later.length<2)later.unshift(job);else s.queue.dropped++;
++   }
++  }
++ }
+  if(!s.ready&&s.profile==='small-fp16'){s.profile='default';s.profileFallback=true;}
+  if(s.busy?.epoch===s.epoch&&(s.recording||s.desktop))s.queue.retry(s.busy);
+  const failed=s.worker;s.worker=null;failed?.terminate();s.ready=false;s.busy=null;
+- if(!s.recording&&!s.desktop){s.receiving=false;resetAudio(s);}
+- send(s,'model-status',{text:`${reason}，${delay} 毫秒後進行第 ${attempt}/${MAX_WORKER_RESTARTS} 次復原…`});
++ if(!s.recording&&!s.desktop&&!switchToCpu){s.switchingToCpu=false;s.receiving=false;resetAudio(s);}
++ send(s,'model-status',{text:switchToCpu?'WebGPU 無法使用，改用本機 CPU 辨識。首次載入 Whisper Base 需下載約 294 MB。':`${reason}，${delay} 毫秒後進行第 ${attempt}/${MAX_WORKER_RESTARTS} 次復原…`});
+  s.restartTimer=setTimeout(()=>{s.restartTimer=null;if(active===s)initializeWorker(s);},delay);
+ }
+ function initializeWorker(s){
+@@ -108,14 +126,24 @@ function initializeWorker(s){
+  s.timeout=setTimeout(()=>restartWorker(s,'模型載入逾時'),120000);
+  worker.onmessage=async({data})=>{
+   if(active!==s||s.worker!==worker)return;
+-  if(data.type==='progress'){clearTimeout(s.timeout);s.timeout=setTimeout(()=>restartWorker(s,'模型載入逾時'),120000);if(Date.now()-(s.lastProgress||0)>1000){s.lastProgress=Date.now();send(s,'model-status',{text:'下載辨識模型 '+data.progress+'%…'});}return;}
++  if(data.type==='progress'){
++   if(s.ready)return;
++   clearTimeout(s.timeout);s.timeout=setTimeout(()=>restartWorker(s,'模型載入逾時'),120000);
++   const whisper=!s.desktop&&!s.workerUsesZipformer;
++   if(!s.cpu&&Number.isFinite(data.progress)&&data.progress>=0&&(data.progress<100||!whisper)&&Date.now()-(s.lastProgress||0)>1000){
++    const label=whisper?'載入辨識模型 ':'下載辨識模型 ';
++    s.lastProgress=Date.now();send(s,'model-status',{text:label+data.progress+'%…'});
++   }
++   return;
++  }
+   if(data.type==='profile-fallback'&&s.profile==='small-fp16'){
++   if(gpuFailure(data.error)){restartWorker(s,data.error);return;}
+    clearTimeout(s.timeout);worker.terminate();s.profile='default';s.profileFallback=true;
+    initializeWorker(s);return;
+   }
+   if(data.type==='ready'){
+-   clearTimeout(s.timeout);s.ready=true;s.model=data.model;s.dtype=data.dtype;
+-   const status=s.profileFallback||data.fallback?'，已回到 FP32':'';
++   clearTimeout(s.timeout);s.ready=true;s.switchingToCpu=false;s.model=data.model;s.dtype=data.dtype;
++   const status=s.cpu?' (CPU)':s.profileFallback||data.fallback?'，已回到 FP32':'';
+    send(s,'model-status',{text:data.model+(data.dtype?' '+data.dtype:'')+status+' 已就緒，等待人聲'});
+    const next=s.queue.takeFresh(Date.now(),s.epoch);if(next)decode(s,next);return;
+   }
+@@ -156,7 +184,7 @@ function initializeWorker(s){
+   if(active!==s||s.worker!==worker)return;
+   s.busy=null;const next=s.queue.takeFresh(Date.now(),s.epoch);if(next)decode(s,next);else finishDrain(s);
+  };
+- worker.postMessage({type:'init',sourceLanguage:s.sourceLanguage,profile:s.profile});
++ worker.postMessage({type:'init',sourceLanguage:s.sourceLanguage,profile:s.profile,...(s.cpu&&{device:'wasm',model:'whisper-base'})});
+ }
+ function initializeVad(s){
+  s.vad=new Worker('vad-worker.js?v=4.6.8',{type:'module'});
+@@ -176,7 +204,7 @@ function initializeVad(s){
+  s.vad.postMessage({type:'init',epoch:s.epoch,origin:Date.now(),rate:s.context.sampleRate,desktop:s.desktop});
+ }
+ async function start(m){
+- stop();const s=active={session:m.session,epoch:0,ready:false,vadReady:false,restarts:0,restartTimer:null,frames:0,level:0,decodeMs:500,previewBudget:new PreviewBudget(),previewsSkipped:0,recording:Boolean(m.recording),queue:new DecodeQueue({retainFinals:Boolean(m.recording)||m.mode==='desktop',retainInterim:m.mode==='desktop'}),vadQueue:[],filter:new SpeechResultFilter(),agreement:new Agreement(),metrics:new Measurements(),expired:0,rejected:0,overruns:0,finalRecognition:{emitted:0,accepted:0,rejected:0}};
++ stop();const s=active={session:m.session,owner:m.session,epoch:0,ready:false,vadReady:false,restarts:0,restartTimer:null,frames:0,level:0,decodeMs:500,previewBudget:new PreviewBudget(),previewsSkipped:0,recording:Boolean(m.recording),queue:new DecodeQueue({retainFinals:Boolean(m.recording)||m.mode==='desktop',retainInterim:m.mode==='desktop'}),vadQueue:[],filter:new SpeechResultFilter(),agreement:new Agreement(),metrics:new Measurements(),expired:0,rejected:0,overruns:0,finalRecognition:{emitted:0,accepted:0,rejected:0}};
+  try{
+   s.desktop=m.mode==='desktop';s.sourceLanguage=m.sourceLanguage;
+   s.profile=!s.desktop&&m.speechProfile==='small-fp16'?'small-fp16':'default';
+@@ -184,7 +212,13 @@ async function start(m){
+   if(s.desktop)s.performance=m.performance;
+   s.stream=await navigator.mediaDevices.getUserMedia({audio:{mandatory:{chromeMediaSource:'tab',chromeMediaSourceId:m.streamId}},video:false});
+   if(active!==s){s.stream.getTracks().forEach(t=>t.stop());return;}
+-  s.context=new AudioContext();await s.context.resume();s.source=s.context.createMediaStreamSource(s.stream);s.source.connect(s.context.destination);
++  s.context=new AudioContext();await s.context.resume();if(active!==s)return;
++  s.source=s.context.createMediaStreamSource(s.stream);
++  // Only the listening branch changes level. VAD and ASR always get the original stream.
++  if(s.context.createGain){
++   s.playback=s.context.createGain();s.playbackLevel=100;s.lastAudible=100;s.tabId=m.tabId;
++   s.source.connect(s.playback);s.playback.connect(s.context.destination);
++  }else s.source.connect(s.context.destination);
+   await s.context.audioWorklet.addModule('audio-worklet.js');if(active!==s)return;
+   s.node=new AudioWorkletNode(s.context,'subtitle-capture');s.node.port.onmessage=e=>{if(e.data?.type==='flushed')finishInput(s);else sample(s,e.data);};s.source.connect(s.node);s.node.connect(s.context.destination);
+   s.stream.getAudioTracks()[0].onended=()=>{if(active===s){send(s,'speech-error',{error:'分頁音訊已中斷，請重新開始'});stop();}};
+@@ -194,6 +228,25 @@ async function start(m){
+  }catch(error){send(s,'speech-error',{error:error.message});stop();throw error;}
+ }
+ chrome.runtime.onMessage.addListener((m,s,reply)=>{
++ if(m.type==='tab-playback'){
++  if(!s.id||s.id!==chrome.runtime.id||s.url!==chrome.runtime.getURL('popup.html'))return;
++  const a=active;
++  if(!a?.playback||a.stopping||!Number.isSafeInteger(m.tabId)||m.tabId!==a.tabId){
++   reply({ok:false});return;
++  }
++  if(m.action!=='read'){
++   if(!a.session||m.session!==a.session){reply({ok:false});return;}
++   const level=m.action==='toggle'?(a.playbackLevel===0?a.lastAudible:0):m.action==='set'?m.level:null;
++   if(!Number.isInteger(level)||level<0||level>100){reply({ok:false});return;}
++   const gain=a.playback.gain,now=a.context.currentTime;
++   if(gain.cancelAndHoldAtTime)gain.cancelAndHoldAtTime(now);
++   else{const current=gain.value;gain.cancelScheduledValues(now);gain.setValueAtTime(current,now);}
++   gain.linearRampToValueAtTime(level/100,now+0.015);
++   if(level>0)a.lastAudible=level;
++   a.playbackLevel=level;
++  }
++  reply({ok:true,text:{session:a.session,level:a.playbackLevel}});return;
++ }
+  if(m.type==='offscreen-performance'){
+   if(s.id===chrome.runtime.id&&active?.desktop&&m.session===active.session){
+    active.performance=m.performance;active.performanceRevision++;
+@@ -207,6 +260,10 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
+   reply({ok:true});return;
+  }
+  if(m.type==='offscreen-start'){start(m).then(()=>reply({ok:true}),e=>reply({ok:false,error:e.message}));return true;}
++ // Delayed controls from another capture cannot reset or terminate this one.
++ if((m.type==='offscreen-reset'||m.type==='offscreen-stop')&&m.owner!==undefined&&m.owner!==active?.owner){
++  reply({ok:m.type==='offscreen-stop',stale:true});return;
++ }
+  if(m.type==='offscreen-reset'){if(active){active.session=m.session;resetAudio(active);}reply({ok:Boolean(active)});return;}
+  if(m.type==='offscreen-stop'){stopCapture(m.drain).then(reply,e=>reply({ok:false,error:e.message}));return true;}
+ });
+diff --git a/extension/popup.css b/extension/popup.css
+index 79dd6245ddda894d1e409ca2efbe32da52b417ce..c9dc2da1faca41ebce2bb07b5484cfecc9daa2f0 100644
+--- a/extension/popup.css
++++ b/extension/popup.css
+@@ -133,6 +133,16 @@ h1 { font-size: 18px; }
+ .task-tabs button { min-height: 30px; padding: 4px 5px; }
+ .workspace { padding: 14px; }
+ .speech-dock { display: flex; align-items: center; gap: 10px; padding: 8px 14px; }
++.tab-playback {
++  display: grid; grid-template-columns: auto minmax(0, 1fr) 5ch auto;
++  gap: 4px 10px; align-items: center; padding: 8px 14px;
++  flex-shrink: 0; border-top: 1px solid var(--line); background: var(--ink);
++}
++.tab-playback label { margin: 0; font-weight: 600; }
++.tab-playback input[type=range] { min-width: 0; margin: 0; height: 32px; }
++.tab-playback output { text-align: right; font-variant-numeric: tabular-nums; color: var(--mint); }
++.tab-playback button { min-width: 64px; min-height: 32px; padding: 4px 8px; }
++.tab-playback span { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+ .speech-status { flex: 1 1 auto; min-width: 0; margin: 0; }
+ .speech-dock .actions { flex: 0 1 auto; }
+ .speech-dock .primary, .speech-dock .stop { min-height: 34px; padding: 6px 14px; white-space: nowrap; }
+diff --git a/extension/popup.html b/extension/popup.html
+index 1b1d83f62e093368a4de4ec2076910d28e6cd0a2..8e92ee45deed382cd09846e798ca3d3797f9b04a 100644
+--- a/extension/popup.html
++++ b/extension/popup.html
+@@ -182,6 +182,13 @@
+       </section>
+     </fieldset>
+   </div>
++  <div class="tab-playback" id="tabPlayback" hidden>
++    <label for="playbackLevel">分頁音量</label>
++    <input type="range" id="playbackLevel" min="0" max="100" step="1" value="100" aria-describedby="playbackHint">
++    <output for="playbackLevel" id="playbackValue">100%</output>
++    <button type="button" id="playbackToggle">靜音</button>
++    <span id="playbackHint">只調整播放音量，不影響字幕辨識。</span>
++  </div>
+   <section id="speechDock" class="speech-dock" aria-label="語音字幕控制" hidden>
+     <div class="speech-status"><span id="captureDot" class="status-dot" aria-hidden="true"></span><p id="status" role="status" aria-live="polite">正在確認字幕狀態…</p></div>
+     <div class="actions"><button id="start" class="primary" type="button" disabled>開始語音字幕</button><button id="stop" class="stop" type="button" disabled hidden>停止收音</button></div>
+diff --git a/extension/popup.js b/extension/popup.js
+index 6bad9c2461478f7912059a734a3b8f103f01632c..49440c9769480a96a362930e4795c5bb4d00cf18 100644
+--- a/extension/popup.js
++++ b/extension/popup.js
+@@ -25,6 +25,7 @@ const dedicatedHosts = ['youtube.com', 'x.com', 'twitter.com', 'bilibili.com', '
+ const isDedicatedHost = host => dedicatedHosts.some(domain => host === domain || host.endsWith('.' + domain));
+ let currentSiteHost = '';
+ let supportedTab = false;
++let popupTabId, playbackSession, playbackRevision = 0, playbackWriting = false;
+ let initialized = false;
+ let navigated = false;
+ let healthReady = false;
+@@ -210,6 +211,7 @@ async function loadCurrentSiteAccess() {
+   const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
+   let url;
+   try { url = new URL(tab?.url || ''); } catch { /* Internal pages have no usable URL. */ }
++  popupTabId = tab?.id;
+   supportedTab = Boolean(url && ['http:', 'https:'].includes(url.protocol));
+   currentSiteHost = supportedTab ? url.hostname.toLowerCase() : '';
+   const {genericSiteAccess = {}} = await chrome.storage.local.get('genericSiteAccess');
+@@ -288,7 +290,49 @@ listen('#engineMode', 'change', async () => {
+ listen('#writingStyle', 'change', () => savePreferences({writingStyle: $('#writingStyle').value}));
+ listen('#browserSpeechProfile','change',()=>savePreferences({browserSpeechProfile:$('#browserSpeechProfile').value},'翻譯方式已儲存；下次開始時套用'));
+ 
++function showPlayback(level) {
++  $('#playbackLevel').value = String(level);
++  $('#playbackValue').textContent = level + '%';
++  $('#playbackToggle').textContent = level === 0 ? '取消靜音' : '靜音';
++}
++function playbackAvailable() {
++  return supportedTab && Number.isSafeInteger(popupTabId) && lastHealth.captureTabId === popupTabId &&
++    lastHealth.running && !lastHealth.draining && !lastHealth.controlBusy && !pendingAction &&
++    !connectionError && ['browser', 'desktop'].includes(lastHealth.captureRole);
++}
++async function playback(action, level) {
++  if (!playbackAvailable()) {
++    playbackRevision++;
++    playbackSession = undefined;
++    playbackWriting = false;
++    $('#tabPlayback').hidden = true;
++    return;
++  }
++  const write = action !== 'read';
++  if (write ? !playbackSession : playbackWriting) return;
++  const revision = ++playbackRevision;
++  playbackWriting = write;
++  if (action === 'set') showPlayback(level);
++  try {
++    const state = await send({type: 'tab-playback', action, tabId: popupTabId, session: playbackSession, level});
++    if (revision !== playbackRevision || !playbackAvailable()) return;
++    playbackSession = state.session;
++    showPlayback(state.level);
++    $('#tabPlayback').hidden = false;
++  } catch {
++    if (revision === playbackRevision) {
++      playbackSession = undefined;
++      $('#tabPlayback').hidden = true;
++    }
++  } finally {
++    if (revision === playbackRevision) playbackWriting = false;
++  }
++}
++listen('#playbackLevel', 'input', e => playback('set', Number(e.target.value)));
++listen('#playbackToggle', 'click', () => playback('toggle'));
++
+ function renderSpeech() {
++  void playback('read');
+   const d = lastHealth;
+   const busy = Boolean(pendingAction || d.controlBusy || d.draining);
+   $('#speechDock').hidden = activePanel !== 'speech' && !d.running && !busy && !actionError;
+diff --git a/extension/speech-worker.js b/extension/speech-worker.js
+index 3f4c30f5339c4525d78fa556e759acb7de0ccfd7..944ea54d6490949d045c2bc522f6aea1e80672f2 100644
+--- a/extension/speech-worker.js
++++ b/extension/speech-worker.js
+@@ -5,14 +5,35 @@ env.useBrowserCache = true;
+ env.backends.onnx.wasm.wasmPaths = new URL('./ort/', import.meta.url).href;
+ const supportedLanguages=new Set(['ja','en','zh','ko','es','fr','de','pt','it','ru','th','vi','id','ar']);
+ let model, sourceLanguage;
++// Transformers reports each file separately, including cache reads. A
++// tokenizer at 100% says nothing about either ONNX model or GPU readiness.
++function loadProgress(){
++ const parts=new Map();
++ return p=>{
++  if(p.status!=='progress')return;
++  const name=/(?:^|\/)(encoder_model|decoder_model_merged)(?:_fp16)?\.onnx$/.exec(p.file||'')?.[1];
++  if(name&&p.total>0&&Number.isFinite(p.total)&&Number.isFinite(p.loaded)){
++   const loaded=Math.min(p.total,Math.max(parts.get(name)?.loaded||0,p.loaded));
++   parts.set(name,{loaded,total:p.total});
++  }
++  // Keep the watchdog alive while the total is still unknown.
++  let progress;
++  if(parts.size===2){
++   const [a,b]=parts.values();
++   progress=Math.floor(100*(a.loaded+b.loaded)/(a.total+b.total));
++  }
++  postMessage({type:'progress',progress});
++ };
++}
+ self.onmessage = async ({data}) => {
+   try {
+     if (data.type === 'init') {
+       if (!supportedLanguages.has(data.sourceLanguage)) throw new Error('瀏覽器語音模型不支援這個來源語言');
+       sourceLanguage=data.sourceLanguage;
+       const modelId=['whisper-tiny','whisper-base','whisper-small'].includes(data.model)?data.model:'whisper-small';
++      const device=data.device==='wasm'?'wasm':'webgpu';
+       let dtype='fp32',fallback=false;
+-      if(data.profile==='small-fp16'){
++      if(device==='webgpu'&&data.profile==='small-fp16'){
+         let adapter;
+         try{adapter=await globalThis.navigator?.gpu?.requestAdapter();}catch{/* Use the established profile. */}
+         if(adapter?.features.has('shader-f16'))dtype='fp16';
+@@ -20,19 +41,19 @@ self.onmessage = async ({data}) => {
+       }
+       try{
+         model=await pipeline('automatic-speech-recognition','onnx-community/'+modelId,{
+-          device:'webgpu',dtype,progress_callback:p=>{if(p.status==='progress')postMessage({type:'progress',progress:Math.round(p.progress||0)});}
++          device,dtype,progress_callback:loadProgress()
+         });
+       }catch(error){
+         if(dtype!=='fp16')throw error;
+         // The host restarts in a clean worker before allocating FP32 buffers.
+-        postMessage({type:'profile-fallback'});
++        postMessage({type:'profile-fallback',error:String(error?.message||error)});
+         return;
+       }
+-      postMessage({type:'ready',model:modelId,dtype,fallback});
++      postMessage({type:'ready',model:modelId,dtype,fallback,device});
+     } else if (data.type === 'decode') {
+       const streamer=data.stream===false?undefined:new CaptionTokenStream(model.tokenizer,text=>postMessage({type:'partial',id:data.id,text}));
+       const result = await model(data.audio, {language:sourceLanguage, task:'transcribe', max_new_tokens:128,streamer});
+       postMessage({type:'result', id:data.id, text:result.text || ''});
+     }
+-  } catch(error) { postMessage({type:'error', error:error.message}); }
++  } catch(error) { postMessage({type:'error',error:String(error?.message||error)}); }
+ };
+diff --git a/extension/tests/offscreen-recovery.test.mjs b/extension/tests/offscreen-recovery.test.mjs
+index 8adfed24d4d354409a3409a682832829ddf2a4a8..37e16b661f94f890ebf3073d358f2f6783c26ba9 100644
+--- a/extension/tests/offscreen-recovery.test.mjs
++++ b/extension/tests/offscreen-recovery.test.mjs
+@@ -22,6 +22,27 @@ function harness(){
+  return {call,fire,speech,workers,messages,advance:ms=>{now+=ms;},get capture(){return capture;}};
+ }
+ 
++test('stale controls cannot stop a replacement capture, even after a seek',async()=>{
++ const h=harness();
++ const open=session=>h.call({type:'offscreen-start',session,mode:'desktop',streamId:'fake'});
++ await open('a');await open('b');
++ const current=h.speech.at(-1);
++ assert.equal(h.speech[0].terminated,true);
++ const reset=await h.call({type:'offscreen-reset',owner:'a',session:'late'});
++ assert.equal(reset.stale,true);
++ assert.equal(reset.ok,false);
++ const stop=await h.call({type:'offscreen-stop',owner:'a'});
++ assert.equal(stop.stale,true);
++ assert.equal(stop.ok,true);
++ assert.ok(!current.terminated);
++ assert.equal((await h.call({type:'offscreen-reset',owner:'b',session:'after-seek'})).ok,true);
++ assert.equal((await h.call({type:'offscreen-stop',owner:'b'})).ok,true);
++ assert.ok(current.terminated);
++ await open('legacy');
++ assert.equal((await h.call({type:'offscreen-stop'})).ok,true);
++ assert.ok(h.speech.at(-1).terminated);
++});
++
+ test('slow and hot workers skip queued previews but decode every accepted final in order',async()=>{
+  const h=harness();await h.call({type:'offscreen-start',session:'thermal',streamId:'test',mode:'desktop'});
+  const vad=h.workers.find(w=>w.url.startsWith('vad')),worker=h.speech[0];
+@@ -196,3 +217,127 @@ test('optional FP16 failure terminates its worker before loading FP32',async()=>
+  assert.ok(h.messages.some(m=>m.type==='model-status'&&m.text.includes('已回到 FP32')));
+  await h.call({type:'offscreen-stop'});
+ });
++
++const invalidGpu='failed to call OrtRun(). ERROR_CODE: 1, ERROR_MESSAGE: WebGPU validation failed. [Invalid Buffer (unlabeled)] is invalid due to a previous error. While calling [Device].CreateBindGroup([BindGroupDescriptor "Div"]).';
++async function browserSession(options={}){
++ const h=harness();
++ const start=()=>h.call({type:'offscreen-start',mode:'browser',streamId:'fake',session:'gpu',sourceLanguage:'ja',...options});
++ await start();
++ const vad=h.workers.find(w=>w.url.startsWith('vad'));
++ vad.onmessage({data:{type:'ready'}});
++ const speech=()=>h.workers.filter(w=>w.url.startsWith('speech-worker'));
++ const current=()=>speech().at(-1);
++ const message=(data,w=current())=>w.onmessage({data});
++ const ready=()=>message({type:'ready',model:current().posts[0].model||'whisper-small',dtype:'fp32'});
++ const fail=(error=invalidGpu)=>message({type:'error',error});
++ const job=(id,final=true,age=0,epoch=0)=>vad.onmessage({data:{type:'segment',job:{
++  id,utteranceId:id,epoch,final,utteranceEnd:final,voicedSeconds:1,speechSeconds:1,
++  audioEndAt:Date.now()-age,speechAt:Date.now()-age-1000,sampleCount:16000,audio:new Float32Array(16000).fill(.1)
++ }}});
++ return {h,start,vad,speech,current,message,ready,fail,job};
++}
++
++test('#75 replaces the rejected GPU worker, replays a fresh final once, and clears CPU mode on manual start',async()=>{
++ const {h,start,current,ready,fail,job,message,speech}=await browserSession();
++ const old=current();await ready();job(21);await fail();
++ assert.equal(old.terminated,true);
++ await message({type:'result',id:21,text:'舊字幕'},old);
++ h.fire(250);
++ assert.equal(current().posts[0].device,'wasm');
++ assert.equal(current().posts[0].model,'whisper-base');
++ assert.equal(current().posts[0].profile,'default');
++ await message({type:'progress',progress:100});
++ await ready();
++ assert.equal(current().posts.at(-1).id,21);
++ await message({type:'result',id:21,text:'今日は晴れです。'});
++ assert.deepEqual(h.messages.filter(m=>m.type==='speech-result'&&m.final).map(m=>m.text),['今日は晴れです。']);
++ job(22,false);
++ assert.equal(current().posts.at(-1).id,21,'a speculative decode must not block the next final on CPU');
++ job(22,true);
++ assert.equal(current().posts.at(-1).id,22);
++ assert.ok(h.messages.some(m=>m.text?.includes('(CPU)')));
++ assert.equal(h.messages.some(m=>m.type==='speech-error'||m.text?.includes('100%')||m.text?.includes('OrtRun')),false);
++ await h.call({type:'offscreen-stop'});await start();
++ assert.equal(speech().length,3);
++ assert.notEqual(current().posts[0].device,'wasm');
++});
++
++test('#75 falls back during initialization, including missing adapters and a broken FP16 device',async()=>{
++ for(const error of ['WebGPU not available on this browser','Unsupported device: "webgpu". Should be one of: wasm.','no available backend found. ERR: [webgpu] failed','Failed to get GPU adapter.', 'GPUValidationError','GPUDeviceLost','WebGPU device was lost',invalidGpu]){
++  const {h,current,fail}=await browserSession();
++  await fail(error);h.fire(250);assert.equal(current().posts[0].device,'wasm',error);
++ }
++ const {h,current,message}=await browserSession({speechProfile:'small-fp16'});
++ await message({type:'profile-fallback',error:invalidGpu});h.fire(250);
++ assert.equal(current().posts[0].profile,'default');
++ assert.equal(current().posts[0].device,'wasm');
++});
++
++test('#75 recording retries interrupted finals in order without the live freshness cutoff',async()=>{
++ const {h,current,ready,fail,job,message}=await browserSession({recording:true});
++ await ready();job(10,true,8000);job(11,true,7000);await fail();job(12);
++ h.fire(250);await ready();
++ for(const id of [10,11,12]){
++  assert.equal(current().posts.at(-1).id,id);
++  await message({type:'result',id,text:'段落です。'});
++ }
++ assert.deepEqual(current().posts.filter(m=>m.type==='decode').map(m=>m.id),[10,11,12]);
++});
++
++test('#75 a newer final replaces an interrupted preview and no old timeline returns',async()=>{
++ const {h,current,message,ready,fail,job}=await browserSession();
++ await ready();job(4,false);job(4,true);await fail();job(5,true);
++ h.fire(250);await ready();
++ assert.equal(current().posts.at(-1).final,true);
++ await message({type:'result',id:4,text:'第一段です。'});
++ assert.deepEqual(current().posts.filter(m=>m.type==='decode').map(m=>m.id),[4,5]);
++ const second=await browserSession();await second.ready();second.job(10);await second.fail();
++ await second.h.call({type:'offscreen-reset',session:'seek'});
++ second.h.fire(250);await second.ready();
++ assert.equal(second.current().posts.some(m=>m.type==='decode'),false);
++});
++
++test('#75 fresh browser finals survive warmup but expired live audio is skipped',async()=>{
++ const {h,current,ready,job,fail}=await browserSession();
++ await ready();job(2);await fail();job(3,true,9000);job(4);
++ h.fire(250);await ready();
++ assert.equal(current().posts.at(-1).id,4);
++});
++
++test('#75 the CPU route has a bounded restart budget and never loops to the failed GPU',async()=>{
++ const {h,current,fail,speech}=await browserSession();
++ await fail();h.fire(250);await fail('WASM failed');h.fire(500);
++ assert.equal(current().posts[0].device,'wasm');
++ await fail('WASM failed');
++ assert.equal(speech().length,3);
++ assert.equal(h.messages.filter(m=>m.type==='speech-error').length,1);
++ assert.ok(current().terminated);
++});
++
++test('#75 ordinary errors keep their existing backend and a stopped capture cannot resurrect a worker',async()=>{
++ for(const reason of ['NetworkError: model download failed','failed to call OrtRun(). Invalid input dimensions','辨識逾時']){
++  const {h,current,fail}=await browserSession();
++  await fail(reason);h.fire(250);assert.notEqual(current().posts[0].device,'wasm');
++ }
++ const {h,fail,speech}=await browserSession();
++ await fail();await h.call({type:'offscreen-stop'});
++ assert.throws(()=>h.fire(250),/missing/);
++ assert.equal(speech().length,1);
++});
++
++test('#75 a late progress event cannot cancel a decode timeout or show a download after readiness',async()=>{
++ const {h,ready,job,message}=await browserSession();
++ await ready();job(1);await message({type:'progress',progress:98});
++ assert.equal(h.messages.some(m=>m.text?.includes('98%')),false);
++ h.fire(15000);h.fire(250);
++});
++
++test('#75 an error from Desktop or Korean Zipformer cannot select the Whisper CPU backend directly',async()=>{
++ const d=harness();
++ await d.call({type:'offscreen-start',session:'desktop',mode:'desktop',sourceLanguage:'ja',streamId:'test'});
++ d.speech[0].onmessage({data:{type:'error',error:invalidGpu}});
++ d.fire(250);assert.equal(d.speech.length,2);assert.equal(d.speech[1].posts[0].device,undefined);
++ const {h,current}=await browserSession({sourceLanguage:'ko'});
++ h.workers.find(w=>w.url.includes('zipformer')).onmessage({data:{type:'error',error:invalidGpu}});
++ h.fire(250);assert.equal(current().posts[0].device,undefined);
++});
+diff --git a/extension/tests/shared-capture.test.mjs b/extension/tests/shared-capture.test.mjs
+index bcc3962b629051c614be4999df93474f6d65707f..ec9e7b0aba492a1bc686d6fcc120918463c4f0a4 100644
+--- a/extension/tests/shared-capture.test.mjs
++++ b/extension/tests/shared-capture.test.mjs
+@@ -141,3 +141,23 @@ test('a restarted worker or a failed tab capture reclaims the orphaned offscreen
+  await failed.runTimers(10000);await failed.runTimers(15000);
+  assert.equal(failed.closed,1);assert.equal(failed.nativeClosed,1);
+ });
++
++test('stop and seek keep the audio owner distinct from the rotating caption session',async()=>{
++ const state=setup('browser',()=>{throw Error('Specified native messaging host not found.');});
++ await state.call({type:'subtitle-control',action:'start',tabId:8});
++ const original=state.offscreen.at(-1).session;
++ assert.ok(original);
++ for(let i=0;i<2;i++){
++  const result=await state.call({type:'subtitle-reset'},{tab:{id:8}});
++  assert.ok(result.ok);
++  const change=state.offscreen.at(-1);
++  assert.equal(change.type,'offscreen-reset');
++  assert.equal(change.owner,original);
++  assert.notEqual(change.session,original);
++ }
++ await state.call({type:'subtitle-control',action:'stop'});
++ assert.equal(state.offscreen.at(-1).owner,original);
++ await state.call({type:'subtitle-control',action:'start',tabId:9});
++ assert.notEqual(state.offscreen.at(-1).session,original);
++ await state.call({type:'subtitle-control',action:'stop'});
++});
+diff --git a/extension/tests/tab-playback.test.mjs b/extension/tests/tab-playback.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..6c746809f90208b1a7e8101943d6745e371a3be6
+--- /dev/null
++++ b/extension/tests/tab-playback.test.mjs
+@@ -0,0 +1,96 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import vm from 'node:vm';
++import fs from 'node:fs';
++import {SpeechResultFilter,cleanText} from '../stream-core.mjs';
++import {Agreement,DecodeQueue,Measurements} from '../streaming.mjs';
++import {PreviewBudget} from '../preview-budget.mjs';
++
++function graph(hold=true) {
++  const popup = {id:'vl',url:'chrome-extension://vl/popup.html'};
++  const contexts=[],automations=[];
++  let listen;
++  const chrome={runtime:{id:'vl',getURL:path=>'chrome-extension://vl/'+path,sendMessage:async()=>({ok:true}),onMessage:{addListener:fn=>listen=fn}}};
++  class Worker {postMessage(){} terminate(){}}
++  class Node {
++    connections=[];
++    connect(target){this.connections.push(target);return target;}
++    disconnect(){this.stopped=true;}
++  }
++  class AudioWorkletNode extends Node {port={};}
++  class AudioContext {
++    constructor(){contexts.push(this);this.sampleRate=48000;this.currentTime=6;this.destination={};this.audioWorklet={addModule:async()=>{}};}
++    resume(){}
++    async close(){this.closed=true;}
++    createMediaStreamSource(){return this.source=new Node();}
++    createGain(){
++      const effect=this.effect=new Node();
++      effect.gain={value:1,
++        ...(hold&&{cancelAndHoldAtTime:t=>automations.push(['hold',t])}),
++        cancelScheduledValues:t=>automations.push(['cancel',t]),
++        setValueAtTime:(v,t)=>automations.push(['anchor',v,t]),
++        linearRampToValueAtTime:(v,t)=>{automations.push(['ramp',v,t]);effect.gain.value=v;}};
++      return effect;
++    }
++  }
++  const stream=async()=>{const track={stop(){this.stopped=true;}};return {getTracks:()=>[track],getAudioTracks:()=>[track]};};
++  const src=fs.readFileSync(new URL('../offscreen.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
++  vm.runInNewContext(src,{chrome,Worker,DesktopWorker:Worker,AudioContext,AudioWorkletNode,navigator:{mediaDevices:{getUserMedia:stream}},
++    SpeechResultFilter,cleanText,Agreement,DecodeQueue,Measurements,PreviewBudget,performance:{now:()=>0},
++    setTimeout:()=>1,clearTimeout(){},setInterval:()=>1,clearInterval(){}});
++  const call=m=>new Promise(reply=>listen(m,{},reply));
++  const start=(session='A',mode='browser')=>call({type:'offscreen-start',streamId:'fake',mode,session,tabId:9});
++  const adjust=(action='read',options={},sender=popup)=>{
++    let result;
++    listen({type:'tab-playback',action,tabId:9,session:'A',...options},sender,x=>result=x);
++    return result;
++  };
++  return {adjust,start,call,automations,contexts,popup,AudioWorkletNode};
++}
++for(const mode of ['browser','desktop']){
++  test(mode+' changes only playback gain, recovers the last level and stops cleanly',async()=>{
++    const h=graph();
++    assert.equal(h.adjust().ok,false);
++    assert.equal((await h.start('A',mode)).ok,true);
++    const {source,effect,destination}=h.contexts[0];
++    assert.equal(source.connections.length,2);
++    assert.equal(source.connections[0],effect);
++    assert.ok(source.connections[1] instanceof h.AudioWorkletNode);
++    assert.deepEqual(effect.connections,[destination]);
++    assert.equal(h.adjust().text.level,100);
++    for(const [op,level,expected] of [['set',34,34],['toggle',null,0],['toggle',null,34],['set',0,0],['toggle',null,34],['set',100,100]]){
++      assert.equal(h.adjust(op,{level}).text.level,expected);
++      assert.equal(h.adjust().text.level,expected);
++      assert.deepEqual(h.automations.slice(-2),[['hold',6],['ramp',expected/100,6.015]]);
++    }
++    await h.call({type:'offscreen-stop'});
++    assert.ok(effect.stopped&&source.stopped&&h.contexts[0].closed);
++    assert.equal(h.adjust('toggle').ok,false);
++  });
++}
++test('only own popup, matching tab and current session may change volume',async()=>{
++  const h=graph();
++  await h.start();
++  for(const sender of [{},{...h.popup,id:'other'},{...h.popup,url:'https://example.invalid/'},{...h.popup,url:h.popup.url+'?fake'}])
++    assert.equal(h.adjust('set',{level:9},sender),undefined);
++  for(const level of [NaN,-5,101,null,undefined,1.1,'50',Infinity])
++    assert.equal(h.adjust('set',{level}).ok,false);
++  for(const opt of [{tabId:8},{tabId:'9'},{session:'old'},{session:null}])
++    assert.equal(h.adjust('toggle',opt).ok,false);
++  assert.equal(h.adjust('fake').ok,false);
++  assert.equal(h.automations.length,0);
++  h.adjust('set',{level:70});
++  await h.call({type:'offscreen-reset',session:'B'});
++  assert.equal(h.adjust('toggle').ok,false);
++  assert.equal(h.adjust('read').text.level,70);
++  assert.equal(h.adjust('toggle',{session:'B'}).text.level,0);
++  await h.start('C');
++  assert.equal(h.adjust('read').text.level,100);
++  assert.equal(h.adjust('toggle',{session:'B'}).ok,false);
++});
++test('rapid slider changes replace scheduled ramps on older audio engines',async()=>{
++  const h=graph(false);await h.start();
++  for(let level=1;level<=90;level++)h.adjust('set',{level});
++  assert.equal(h.adjust().text.level,90);
++  assert.deepEqual(h.automations.slice(-3),[['cancel',6],['anchor',.89,6],['ramp',.90,6.015]]);
++});
+diff --git a/extension/tests/whisper-cpu.test.mjs b/extension/tests/whisper-cpu.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..5a37ae4a24a63f17851cdf103f6bdd2211ff9409
+--- /dev/null
++++ b/extension/tests/whisper-cpu.test.mjs
+@@ -0,0 +1,97 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import vm from 'node:vm';
++import {translateUiText} from '../ui-language.mjs';
++
++const src=fs.readFileSync(new URL('../speech-worker.js',import.meta.url),'utf8')
++ .replace(/^import .*;\n/gm,'').replace("new URL('./ort/', import.meta.url).href","'local-ort/'");
++
++function run(fault=''){
++ const out=[],calls=[],env={backends:{onnx:{wasm:{}}}},self={};
++ let progress;
++ let adapters=0;
++ const navigator={gpu:{requestAdapter:async()=>{adapters++;return{features:new Set(['shader-f16'])};}}};
++ const pipeline=async(task,id,config)=>{
++  progress=config.progress_callback;
++  calls.push({task,id,device:config.device,dtype:config.dtype});
++  if(fault==='load')throw new Error('WebGPU validation failed');
++  return async(_,opts)=>{
++   if(fault==='decode')throw 'failed to call OrtRun(). WebGPU validation failed.';
++   calls.push({language:opts.language,task:opts.task});
++   return {text:'テスト'};
++  };
++ };
++ vm.runInNewContext(src,{self,pipeline,navigator,env,postMessage:m=>out.push(m)});
++ return{out,calls,env,adapters:()=>adapters,progress:p=>progress(p),send:data=>self.onmessage({data})};
++}
++
++test('file progress is byte-weighted across both ONNX files, never the tokenizer percentage',async()=>{
++ const w=run();
++ await w.send({type:'init',sourceLanguage:'ja'});
++ const part=(file,loaded,total)=>w.progress({status:'progress',file,loaded,total,progress:100*loaded/total});
++ part('tokenizer.json',3,3);
++ assert.equal(w.out.at(-1).progress,undefined);
++ part('onnx/encoder_model.onnx',20,20);
++ assert.equal(w.out.at(-1).progress,undefined);
++ part('onnx/decoder_model_merged.onnx',4,80);
++ assert.equal(w.out.at(-1).progress,24);
++ part('onnx/decoder_model_merged.onnx',0,80);
++ assert.equal(w.out.at(-1).progress,24);
++ part('onnx/decoder_model_merged.onnx',80,80);
++ assert.equal(w.out.at(-1).progress,100);
++});
++
++test('fallback uses the local WASM runtime and full precision without requesting another GPU',async()=>{
++ const w=run();
++ await w.send({type:'init',sourceLanguage:'ja',profile:'small-fp16',device:'wasm',model:'whisper-base'});
++ assert.deepEqual(w.calls,[{task:'automatic-speech-recognition',id:'onnx-community/whisper-base',device:'wasm',dtype:'fp32'}]);
++ assert.equal(w.env.backends.onnx.wasm.wasmPaths,'local-ort/');
++ assert.equal(w.env.useBrowserCache,true);
++ assert.equal(w.adapters(),0);
++ assert.equal(w.out[0].device,'wasm');
++ await w.send({type:'decode',id:7,audio:new Float32Array(16),stream:false});
++ assert.deepEqual(w.calls.at(-1),{language:'ja',task:'transcribe'});
++ assert.equal(w.out.at(-1).text,'テスト');
++ assert.equal(w.out.at(-1).id,7);
++});
++
++test('default GPU, supported FP16, language validation and non-requested devices are unchanged',async()=>{
++ for(const device of [undefined,'webgpu','remote','webnn']){
++  const w=run();
++  await w.send({type:'init',sourceLanguage:'en',profile:'small-fp16',device});
++  assert.equal(w.calls[0].device,'webgpu');
++  assert.equal(w.calls[0].dtype,'fp16');
++  assert.equal(w.adapters(),1);
++ }
++ const w=run();
++ await w.send({type:'init',sourceLanguage:'invalid',device:'wasm'});
++ assert.equal(w.calls.length,0);
++ assert.equal(w.out[0].type,'error');
++});
++
++test('GPU failure detail reaches the host for both FP16 initialization and streaming decode',async()=>{
++ const a=run('load');
++ await a.send({type:'init',sourceLanguage:'ja',profile:'small-fp16'});
++ assert.equal(a.out[0].type,'profile-fallback');
++ assert.match(a.out[0].error,/WebGPU validation failed/);
++ const b=run('decode');
++ await b.send({type:'init',sourceLanguage:'ja'});
++ await b.send({type:'decode',id:9,stream:false});
++ assert.equal(b.out.at(-1).type,'error');
++ assert.match(b.out.at(-1).error,/WebGPU validation failed/);
++});
++
++test('fallback is localized and the CPU remains visible once ready',()=>{
++ const status='WebGPU 無法使用，改用本機 CPU 辨識。首次載入 Whisper Base 需下載約 294 MB。';
++ const labels=new Set();
++ for(const language of ['zh-TW','zh-CN','en','ja','ko']){
++  const label=translateUiText(status,language);
++  assert.match(label,/WebGPU.*CPU/);
++  labels.add(label);
++  const ready=translateUiText('whisper-small fp32 (CPU) 已就緒，等待人聲',language);
++  assert.match(ready,/whisper-small fp32 \(CPU\)/);
++  if(language!=='zh-TW')assert.ok(!ready.includes('已就緒'));
++ }
++ assert.equal(labels.size,5);
++});
+diff --git a/extension/ui-messages-ja.mjs b/extension/ui-messages-ja.mjs
+index 8602494a58f2250f9b31ec97f0f7037084a24aa8..ac6e4145b04a447bf0523304c448f638bf0e3ffc 100644
+--- a/extension/ui-messages-ja.mjs
++++ b/extension/ui-messages-ja.mjs
+@@ -1,5 +1,9 @@
+ // Browser extension interface strings.
+ export const UI_JA = {
++  "Tab volume": "タブ音量",
++  "Mute": "ミュート",
++  "Unmute": "ミュート解除",
++  "Only playback changes. Caption recognition is unaffected.": "再生音量だけを調整します。字幕の音声認識には影響しません。",
+   "Caption preview, size & colors": "字幕プレビュー・文字サイズ・色",
+   "Choose models in the App": "アプリでモデルを設定",
+   "Official website": "公式サイト",
+@@ -180,7 +184,9 @@ export const UI_JA = {
+   "Loading desktop models…": "デスクトップのモデルを読み込み中…",
+   "Capturing tab audio": "タブの音声を収音中",
+   "Loading speech recognition and detection models…": "音声認識と検出モデルを読み込み中…",
++  "WebGPU failed. Switching to local CPU recognition. Whisper Base needs a 294 MB download on first use.": "WebGPU を利用できないため、端末の CPU に切り替えます。初回は Whisper Base（約 294 MB）をダウンロードします。",
+   "Downloading speech recognition model {0}%…": "音声認識モデルをダウンロード中 {0}%…",
++  "Loading speech recognition model {0}%…": "音声認識モデルを読み込み中 {0}%…",
+   "{0} is ready; waiting for speech": "{0} の準備完了。音声待ち",
+   "Speech detection ready": "音声検出の準備完了",
+   "Speech recognized": "音声認識完了",
+diff --git a/extension/ui-messages-ko.mjs b/extension/ui-messages-ko.mjs
+index 96f8d280aa192c9fb12d20e1fe39ed88f2e6042d..313315616201d27eba982a9afe74d3e2fb1631ce 100644
+--- a/extension/ui-messages-ko.mjs
++++ b/extension/ui-messages-ko.mjs
+@@ -1,5 +1,9 @@
+ // Browser extension interface strings.
+ export const UI_KO = {
++  "Tab volume": "탭 음량",
++  "Mute": "음소거",
++  "Unmute": "음소거 해제",
++  "Only playback changes. Caption recognition is unaffected.": "재생 음량만 조절합니다. 자막 음성 인식에는 영향을 주지 않습니다.",
+   "Caption preview, size & colors": "자막 미리보기, 글자 크기 및 색상",
+   "Choose models in the App": "앱에서 모델 설정",
+   "Official website": "공식 웹사이트",
+@@ -180,7 +184,9 @@ export const UI_KO = {
+   "Loading desktop models…": "데스크톱 모델을 불러오는 중…",
+   "Capturing tab audio": "탭 오디오 캡처 중",
+   "Loading speech recognition and detection models…": "음성 인식 및 감지 모델을 불러오는 중…",
++  "WebGPU failed. Switching to local CPU recognition. Whisper Base needs a 294 MB download on first use.": "WebGPU를 사용할 수 없어 이 기기의 CPU로 전환합니다. 처음 사용 시 Whisper Base 모델을 약 294 MB 다운로드합니다.",
+   "Downloading speech recognition model {0}%…": "음성 인식 모델 다운로드 중 {0}%…",
++  "Loading speech recognition model {0}%…": "음성 인식 모델을 불러오는 중 {0}%…",
+   "{0} is ready; waiting for speech": "{0} 준비 완료. 말소리 대기 중",
+   "Speech detection ready": "음성 감지 준비 완료",
+   "Speech recognized": "음성 인식 완료",
+diff --git a/extension/ui-messages-zh-cn.mjs b/extension/ui-messages-zh-cn.mjs
+index b54366b03cff10bf53ef4b1360a7689fcde434cd..014ff073d2c9b1c260c35a0b133d1799284d4e5b 100644
+--- a/extension/ui-messages-zh-cn.mjs
++++ b/extension/ui-messages-zh-cn.mjs
+@@ -1,5 +1,9 @@
+ // Interface copy only; never convert user text or interpolation values.
+ export const UI_ZH_CN = {
++  "分頁音量": "分页音量",
++  "靜音": "静音",
++  "取消靜音": "取消静音",
++  "只調整播放音量，不影響字幕辨識。": "只调整播放音量，不影响字幕识别。",
+   "字幕預覽、文字大小與顏色": "字幕预览、文字大小与颜色",
+   "開啟 App 調整模型": "打开 App 调整模型",
+   "官方網站": "官方网站",
+@@ -1398,7 +1402,9 @@ Object.assign(UI_ZH_CN, {
+   "正在載入桌面模型": "正在加载桌面模型",
+   "正在擷取分頁聲音": "正在获取标签页声音",
+   "正在載入人聲與辨識模型…": "正在加载人声和识别模型…",
++  "WebGPU 無法使用，改用本機 CPU 辨識。首次載入 Whisper Base 需下載約 294 MB。": "WebGPU 无法使用，改用本机 CPU 识别语音。首次加载 Whisper Base 需下载约 294 MB。",
+   "下載辨識模型 {0}%…": "下载识别模型 {0}%…",
++  "載入辨識模型 {0}%…": "加载识别模型 {0}%…",
+   "{0} 已就緒，等待人聲": "{0} 已就绪，等待人声",
+   "人聲偵測已就緒": "人声检测已就绪",
+   "已辨識語音": "已识别语音",
+diff --git a/extension/ui-messages.mjs b/extension/ui-messages.mjs
+index 1b12ca8a6a586cf85d4a50a055cbf7c703fb78e6..bd85bc5d71274c7f551cb9c89512f8d5a21b103a 100644
+--- a/extension/ui-messages.mjs
++++ b/extension/ui-messages.mjs
+@@ -565,6 +565,10 @@ Object.assign(UI_EN, {
+   '測試只送出一句示範文字，會使用你的 API 額度。': 'The test sends one sample sentence and uses your API quota.',
+   '連線與執行資訊': 'Connection & diagnostics', '遇到問題時，可提供下方資訊協助排查。': 'If something goes wrong, these details can help troubleshoot it.',
+   '等待資料': 'Waiting for details', '語音字幕控制': 'Live caption controls',
++  "分頁音量": "Tab volume",
++  "靜音": "Mute",
++  "取消靜音": "Unmute",
++  "只調整播放音量，不影響字幕辨識。": "Only playback changes. Caption recognition is unaffected.",
+   '正在確認字幕狀態…': 'Checking caption status…', '開始語音字幕': 'Start captions', '停止收音': 'Stop capture',
+   '正在讀取設定…': 'Loading settings…', '跟隨系統 / Auto': 'Follow system / Auto',
+   '日文': 'Japanese', '英文': 'English', '繁體中文': 'Chinese (Traditional)', '韓文': 'Korean',
+@@ -661,7 +665,9 @@ Object.assign(UI_EN, {
+   "正在載入桌面模型": "Loading desktop models…",
+   "正在擷取分頁聲音": "Capturing tab audio",
+   "正在載入人聲與辨識模型…": "Loading speech recognition and detection models…",
++  "WebGPU 無法使用，改用本機 CPU 辨識。首次載入 Whisper Base 需下載約 294 MB。": "WebGPU failed. Switching to local CPU recognition. Whisper Base needs a 294 MB download on first use.",
+   "下載辨識模型 {0}%…": "Downloading speech recognition model {0}%…",
++  "載入辨識模型 {0}%…": "Loading speech recognition model {0}%…",
+   "{0} 已就緒，等待人聲": "{0} is ready; waiting for speech",
+   "人聲偵測已就緒": "Speech detection ready",
+   "已辨識語音": "Speech recognized",

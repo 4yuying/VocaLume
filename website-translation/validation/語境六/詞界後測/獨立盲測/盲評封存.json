@@ -1,0 +1,11 @@
+{
+ "time": "2026-12-21T09:27:50.179389+00:00",
+ "items": {
+  "validation/語境六/詞界後測/獨立盲測/匿名逐句.tsv": "ce2204035082d489739661c33087cf10c6b383380a1eda7eccad309ee6815349",
+  "validation/語境六/詞界後測/獨立盲測/試題封存.json": "c59bdbe258336cb234ee9096f968adadd155b6b426fda6f368e6cdf236744c9c",
+  "VLWeb471/study6/runs/confirm-external-candidate-v0.json": "560517c3b5ff590090d79da017a3b0bae3ace9cacdb3a4897cc43104ed1480db",
+  "VLWeb471/study6/runs/confirm-external-lexicalc-v0.json": "a7c31a7038425c19cf16f62feeaac5d8563375ea99b8747d7b5fe222965ccf17",
+  "VLWeb471/study6/runs/confirm-external-sak-v0.json": "057928034e2bd49b9653f15ab8b771dc6706b33afd0a4844282267f32c7bb428",
+  "VLWeb471/study6/sealed-lexical/order.json": "226ac0d9bfe4ac254cf80fbab496564eaa31ef80d56cfdb03339607f6bde25ae"
+ }
+}

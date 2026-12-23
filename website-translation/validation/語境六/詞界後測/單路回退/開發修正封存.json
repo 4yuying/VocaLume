@@ -1,0 +1,14 @@
+{
+ "items": {
+  "bench/context6/fallback.py": "87c7cc36d25a0f86a3ed5a81b9f14954b4c10c77d975e88446f9ef02b740b47a",
+  "bench/context6/worker.inc": "e31033ca02f909ed723fb75f2c2a8b9aefcefa6e7b6e60071976269171f80fff",
+  "bench/context6/browser.inc": "7383eaedc69a6143cf39d36bb63b3a2d4dd7bd07057f373f898fb529299aea07",
+  "bench/context6/socket.inc": "7c4f137320c28ebc1d7b9705b34a7d2cca47642556bfc0bf805ba269a763c6ad",
+  "bench/context6/additional.json": "3e5de00770b173780f75575b2678695a4de4aeff0546e8e058564a8566b2c602",
+  "validation/語境六/詞界後測/單路回退/單路修正.patch": "c372e3b9332cfb793bdb0d2152151cff73043ece860d0d4a7f760b75971e062c",
+  "validation/語境六/詞界後測/單路回退/單路前後原始碼.zip": "9475105ca30a3f540f77819f9b3dc22ccfb48d72991b056cbfdadd33906507f0"
+ },
+ "desktop": "246f9a4a8301e40c561905f06644639afa860a90351641bbcc4f6eda883f2a7a",
+ "reader": "3de6e81e1ee42d7c97c07f355f1aa2f731774e77108d7ab61070f1ede76b1ed3",
+ "decoder": "99cde03432164863c45b66bbedc8d9cdb9dc4f985de6a67e0af88307d344f306"
+}

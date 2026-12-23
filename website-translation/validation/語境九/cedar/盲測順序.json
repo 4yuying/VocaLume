@@ -1,0 +1,63 @@
+[
+ {
+  "role": "c",
+  "mode": "blind",
+  "slot": 1,
+  "seq": 1,
+  "attempt": 1,
+  "label": "cedar-blind-1-1-1",
+  "accepted": true,
+  "reason": "",
+  "load": "596bb6cbb3aa6c8a7d916bf4892b202db7bba506d37c5560b02bb6f227a004f2",
+  "sha": "ceb9c83f94351e2bf90632bee71a8e0eee6b740da881312a4a655c7184315a73",
+  "audit": {
+   "native": "b9fa1963957bfbde32240f35544ef15e36e932b93da3abc0652e8191526f0112",
+   "prompt": "fab85f072cba30efcfc4e7e207f0d819cb448c6fda85cfe05b9f33485a60cb30"
+  }
+ },
+ {
+  "role": "b",
+  "mode": "blind",
+  "slot": 1,
+  "seq": 2,
+  "attempt": 1,
+  "label": "cedar-blind-1-2-1",
+  "accepted": true,
+  "reason": "",
+  "load": "5f3746377a5635e0538dfd852ce0a010cb79db28bfa622baf4529dfdd6113b08",
+  "sha": "85e279c7b55ef768bf35ffd3b3ce08e54e12fcb7b01ddd01b031914688c88e93",
+  "audit": {
+   "native": "e5f177d097566f547feca4c9fe5eb3c3ce2c4b6e7f60e8593b567ac5603595b4",
+   "prompt": "3fd81eeb5de7d8ca4f77f1bf3b48bec796bc4e867268be215672a1ffec2324a2"
+  }
+ },
+ {
+  "role": "sak",
+  "mode": "blind",
+  "slot": 1,
+  "seq": 3,
+  "attempt": 2,
+  "label": "cedar-blind-1-3-2",
+  "accepted": true,
+  "reason": "",
+  "load": "5d3527ced7d2469f3a57b35d55ae9e0e1575fc82472d3757cd05013dc06e7717",
+  "sha": "00fadd5eb5a9eaec97ea15dddc10468d61cdfe778f0e5c24b6b45e9fc128754a",
+  "audit": {}
+ },
+ {
+  "role": "v7",
+  "mode": "blind",
+  "slot": 1,
+  "seq": 4,
+  "attempt": 1,
+  "label": "cedar-blind-1-4-1",
+  "accepted": true,
+  "reason": "",
+  "load": "2da38318608e0ced5197d63cafdf9ad3102dc62f1ef4d25531679ffffe0a0ccb",
+  "sha": "46b259c68327abc30030ac92a8d9aec6afbd3417c0f3d85a1039ad22a26ae9a5",
+  "audit": {
+   "native": "ec36d81c8fec3c425711fc156b0df8a64d03a409bd8e242c42792d36ab1a4ce1",
+   "prompt": "3dcdefa819c550a779918f9bcf96581d426f525778b87e5f31d37e02975c2a12"
+  }
+ }
+]

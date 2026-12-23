@@ -1,0 +1,11 @@
+{
+ "time": "2026-12-21T08:30:31.999535+00:00",
+ "items": {
+  "validation/語境六/匿名逐句.tsv": "1f3c84d9b13d8d20d8d14a5361327f3126d565551712f88e2661e73a9cdc789d",
+  "validation/語境六/試題封存.json": "b1035137d3dba3819ed6c2cd76275ff8d4fbfd47538d2bc640076aebb817ed60",
+  "VLWeb471/study6/runs/blind-base-a0.json": "954c5bf215653e99a8b4bd079989e38e82b0987e9c17cce5caadea8591e0c9fc",
+  "VLWeb471/study6/runs/blind-candidate-a0.json": "b71a60e901069b4a4ede85174232e3ded331afa8c35739c754c540a344639cf7",
+  "VLWeb471/study6/runs/blind-sak-a0.json": "bd6f860ffbb3ccd2f764819b27c1d7d7852799f27e2b38aa5e52b3c0cc6e99b1",
+  "VLWeb471/study6/sealed/key.json": "65e0df395e1a60cfadd8d501271c91da21fa4a9cab1a024c670b23cf7b0ffbe8"
+ }
+}

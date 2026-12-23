@@ -1,0 +1,757 @@
+篇組	段	引擎	已送前文	前文段	同組	詞庫	原文	譯文
+1	1	ui-packed	False		False	False	The island post office used to close before the fishing boats came in.	以前，島上的郵局在漁船抵達前就已關閉。
+1	2	ui-packed	True	1	True	False	That left the crews with nowhere to collect their parcels until the next morning.	這使得工作人員直到隔天早上才有地方收取包裹。
+1	3	ui-packed	True	1	True	False	An extra clerk now stays on duty for an hour after the last boat docks.	現在有一名額外職員在最後一艘船靠岸後繼續值班一小時。
+1	4	ui-packed	True	3	True	False	Nobody has to pay more for the service, even if a crossing is late.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+1	5	ui-packed	True	4	True	False	Residents can have a neighbour sign for a parcel on their behalf.	居民可以由鄰居代為在包裹上簽名。
+1	6	ui-packed	True	5	True	False	Last summer the crew returned twice as many damaged boxes as before.	去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+1	7	ui-packed	True	6	True	False	The change did not take effect until the council found room for a second counter.	直到議會找到了設定第二個櫃檯的空間，變更才生效。
+1	8	ui-packed	True	7	True	False	Only the small items fit through the slot, and the larger ones stay inside.	只有小件物品能穿過槽口，而較大的則留在裡面。
+1	9	ui-packed	True	8	True	False	The office will keep its longer hours unless the cost of heating rises again.	除非暖氣價格再次上漲，否則辦公室將維持較長的營業時間。
+1	10	ui-packed	False		False	False	The local paper asked two photographers to teach a class in the old market.	當地報紙邀請兩位攝影師在舊市場開課。
+1	11	ui-packed	True	10	True	False	They had planned to lend out cameras, but most visitors brought their own.	他們原計劃出借相機，但大多數訪客都自備了。
+1	12	ui-packed	True	11	True	False	Of the twelve students who attended, all but one had never developed film before.	在參加的十二名學生中，除一人外，其餘人都從未接觸過底片。
+1	13	ui-packed	True	12	True	False	Each student was given a roll of film and a set of printed instructions.	每位學生都獲發一捲底片和一套印刷說明書。
+1	14	ui-packed	True	13	True	False	They were told not to open the door until the red light went out.	他們被告知在紅燈熄滅前不要開門。
+1	15	ui-packed	True	14	True	False	The first print came out too dark, so the teacher suggested a shorter exposure.	第一幅印品顏色太深，老師建議縮短曝光時間。
+1	16	ui-packed	True	15	True	False	She let the students try again rather than doing the work for them.	她讓學生們重新嘗試，而非替他們做作業。
+1	17	ui-packed	True	16	True	False	The youngest took twice as long as his sister to get a clear picture.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+1	18	ui-packed	True	17	True	False	Several people have since come back to help with the evening class.	隨後有幾個人回來幫忙上晚課。
+1	19	ui-packed	False		False	False	小さなバス会社では毎年春に停留所の案内図を作り直している。	小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+1	20	ui-packed	True	19	True	False	今年は新人の運転手がその仕事を任された。	今年由一名新進司機接手了這項工作。
+1	21	ui-packed	True	20	True	False	まず古い地図を持って終点まで歩いてみた。	首先拿著舊地圖，走到終點站看看。
+1	22	ui-packed	True	19	True	False	橋の手前で道が二つに分かれていることに気づいた。	在橋前，發現道路分成了兩條。
+1	23	ui-packed	True	22	True	False	そのうち片方はバスが通れないほど狭かった。	其中一條路窄到巴士無法通行。
+1	24	ui-packed	True	19	True	False	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	回到公司後，詢問前輩要走哪條路。
+1	25	ui-packed	True	19	True	False	雨の日に限って広い道が使えなくなることもあるという。	據說唯有在下雨天，寬闊的道路有時會無法通行。
+1	26	ui-packed	True	19	True	False	そこで地図には別の道も載せることにした。	因此，決定在地圖上標示另一條路。
+1	27	ui-packed	True	19	True	False	印刷を頼む前に、同僚にも一度確かめてもらった。	在要求列印之前，我也請同事先確認了一下。
+1	28	ui-packed	False		False	False	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	我們的動物園直到去年為止，都會在天黑前關閉大門。
+1	29	ui-packed	False		True	False	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	由於有許多人表示想看看夜晚的情況，因此決定將閉園時間延後一小時。
+1	30	ui-packed	False		True	False	初めのうちは、夕方になると私が入り口で整理券を配りました。	起初，每到傍晚，我就會在入口處發放號碼牌。
+1	31	ui-packed	True	30	True	False	ところが券を受け取った人が全員入れるわけではありません。	然而，並非所有領取票券的人都能進入。
+1	32	ui-packed	False		True	False	動物が落ち着くまでは、外で待っていただくこともあります。	在動物安定下來之前，您有時可能需要在室外等待。
+1	33	ui-packed	True	32	True	False	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	上週，飼養員借給孩子們一盞小燈。
+1	34	ui-packed	True	33	True	False	それを使っても、木の上の鳥はなかなか見つかりませんでした。	即便使用了它，樹上的鳥也很難被發現。
+1	35	ui-packed	True	34	True	False	ようやく姿を見せたのは帰る時間になってからです。	直到回家的時間，牠才終於現身。
+1	36	ui-packed	False		True	False	次の日、森さんが撮った写真を届けに来てくれました。	隔天，森先生來送我拍的照片。
+1	1	ui-v6	False		False	False	The island post office used to close before the fishing boats came in.	島上的郵局在漁船抵達前就已關閉。
+1	2	ui-v6	True	1	True	False	That left the crews with nowhere to collect their parcels until the next morning.	這使得工作人員直到隔天早上才有地方收取包裹。
+1	3	ui-v6	True	2	True	False	An extra clerk now stays on duty for an hour after the last boat docks.	最後一艘船靠岸後，一名額外員工會繼續值班一小時。
+1	4	ui-v6	True	3	True	False	Nobody has to pay more for the service, even if a crossing is late.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+1	5	ui-v6	True	4	True	False	Residents can have a neighbour sign for a parcel on their behalf.	居民可以由鄰居代為在地塊上簽名。
+1	6	ui-v6	True	5	True	False	Last summer the crew returned twice as many damaged boxes as before.	去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+1	7	ui-v6	True	6	True	False	The change did not take effect until the council found room for a second counter.	直到議會找到了設定第二個櫃檯的空間，變更才生效。
+1	8	ui-v6	True	7	True	False	Only the small items fit through the slot, and the larger ones stay inside.	只有小件物品能穿過槽口，而較大的則留在裡面。
+1	9	ui-v6	True	8	True	False	The office will keep its longer hours unless the cost of heating rises again.	除非暖氣價格再次上漲，否則辦公室將維持較長的營業時間。
+1	10	ui-v6	False		False	False	The local paper asked two photographers to teach a class in the old market.	當地報紙邀請兩位攝影師在舊市場開課。
+1	11	ui-v6	True	10	True	False	They had planned to lend out cameras, but most visitors brought their own.	他們原計劃出借相機，但大多數訪客都自備了。
+1	12	ui-v6	True	11	True	False	Of the twelve students who attended, all but one had never developed film before.	在參加的十二名學生中，除一人外，其餘人都從未接觸過底片。
+1	13	ui-v6	True	12	True	False	Each student was given a roll of film and a set of printed instructions.	每位學生都獲發一捲底片和一套印刷說明書。
+1	14	ui-v6	True	13	True	False	They were told not to open the door until the red light went out.	他們被告知在紅燈熄滅前不要開門。
+1	15	ui-v6	True	14	True	False	The first print came out too dark, so the teacher suggested a shorter exposure.	第一幅印品顏色太深，老師建議縮短曝光時間。
+1	16	ui-v6	True	15	True	False	She let the students try again rather than doing the work for them.	她讓學生們重新嘗試，而非替他們做作業。
+1	17	ui-v6	True	16	True	False	The youngest took twice as long as his sister to get a clear picture.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+1	18	ui-v6	True	17	True	False	Several people have since come back to help with the evening class.	隨後有幾個人回來幫忙上晚課。
+1	19	ui-v6	False		True	False	小さなバス会社では毎年春に停留所の案内図を作り直している。	小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+1	20	ui-v6	True	19	True	False	今年は新人の運転手がその仕事を任された。	今年由一名新進司機接手了這項工作。
+1	21	ui-v6	False		True	False	まず古い地図を持って終点まで歩いてみた。	首先拿著舊地圖，走到終點。
+1	22	ui-v6	True	19	True	False	橋の手前で道が二つに分かれていることに気づいた。	在橋前，我發現道路分成了兩條。
+1	23	ui-v6	True	19	True	False	そのうち片方はバスが通れないほど狭かった。	其中一個甚至狹窄到巴士無法通行。
+1	24	ui-v6	True	19	True	False	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	回到公司後，我詢問前輩要走哪條路。
+1	25	ui-v6	True	19	True	False	雨の日に限って広い道が使えなくなることもあるという。	據說唯有在下雨天，寬闊的道路有時會無法通行。
+1	26	ui-v6	True	19	True	False	そこで地図には別の道も載せることにした。	因此，我決定在地圖上標示另一條路。
+1	27	ui-v6	True	19	True	False	印刷を頼む前に、同僚にも一度確かめてもらった。	在要求列印之前，我也請同事先確認了一下。
+1	28	ui-v6	False		True	False	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	我們的動物園直到去年為止，都會在天黑前關閉大門。
+1	29	ui-v6	False		True	False	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	由於有許多人表示想看看夜晚的情況，因此決定將閉園時間延後一小時。
+1	30	ui-v6	False		True	False	初めのうちは、夕方になると私が入り口で整理券を配りました。	起初，每到傍晚，我就會在入口處發放號碼牌。
+1	31	ui-v6	True	30	True	False	ところが券を受け取った人が全員入れるわけではありません。	然而，並非所有領取票券的人都能進入。
+1	32	ui-v6	False		True	False	動物が落ち着くまでは、外で待っていただくこともあります。	在動物安定下來之前，您有時可能需要在室外等待。
+1	33	ui-v6	True	32	True	False	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	上週，飼養員借給孩子們一盞小燈。
+1	34	ui-v6	True	33	True	False	それを使っても、木の上の鳥はなかなか見つかりませんでした。	即便使用了它，樹上的鳥也很難被發現。
+1	35	ui-v6	True	34	True	False	ようやく姿を見せたのは帰る時間になってからです。	直到回家的時間，牠才終於現身。
+1	36	ui-v6	False		True	False	次の日、森さんが撮った写真を届けに来てくれました。	隔天，森先生來送我拍的照片。
+1	1	sak					The island post office used to close before the fishing boats came in.	島上的郵局在漁船抵達前就已關閉。
+1	2	sak					That left the crews with nowhere to collect their parcels until the next morning.	這使得工作人員在隔天早晨之前沒有地方收取包裹。
+1	3	sak					An extra clerk now stays on duty for an hour after the last boat docks.	現在在最後一艘船靠岸後，會有額外的一名員工值班一小時。
+1	4	sak					Nobody has to pay more for the service, even if a crossing is late.	即使渡口延遲，也無需再支付更多服務費用。
+1	5	sak					Residents can have a neighbour sign for a parcel on their behalf.	居民可以由鄰居代為在包裹上簽名。
+1	6	sak					Last summer the crew returned twice as many damaged boxes as before.	去年夏天，工作人員找回的損壞箱子數量是之前的兩倍。
+1	7	sak					The change did not take effect until the council found room for a second counter.	直到議會找到了放置第二個櫃檯的空間，這項變更才生效。
+1	8	sak					Only the small items fit through the slot, and the larger ones stay inside.	只有小件物品能穿過槽口，而較大的東西則留在裡面。
+1	9	sak					The office will keep its longer hours unless the cost of heating rises again.	除非暖氣成本再次上漲，否則辦公室的營業時間將維持不變。
+1	10	sak					The local paper asked two photographers to teach a class in the old market.	當地報紙邀請兩位攝影師在舊市場開課。
+1	11	sak					They had planned to lend out cameras, but most visitors brought their own.	他們原計劃出借攝影機，但大多數訪客都自備了。
+1	12	sak					Of the twelve students who attended, all but one had never developed film before.	在參加的十二名學生中，除一人外，其餘人都從未接觸過底片。
+1	13	sak					Each student was given a roll of film and a set of printed instructions.	每位學生都獲發一捲底片和一套印刷的說明書。
+1	14	sak					They were told not to open the door until the red light went out.	他們被告知在紅燈熄滅前不得開門。
+1	15	sak					The first print came out too dark, so the teacher suggested a shorter exposure.	第一幅印品顏色太深，老師建議縮短曝光時間。
+1	16	sak					She let the students try again rather than doing the work for them.	她讓學生們重新嘗試，而非幫他們做作業。
+1	17	sak					The youngest took twice as long as his sister to get a clear picture.	最小的孩子花了比妹妹兩倍的時間才拍出清晰的照片。
+1	18	sak					Several people have since come back to help with the evening class.	之後有好幾個人回來幫忙上晚課。
+1	19	sak					小さなバス会社では毎年春に停留所の案内図を作り直している。	小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+1	20	sak					今年は新人の運転手がその仕事を任された。	今年由一名新進司機負責這項工作。
+1	21	sak					まず古い地図を持って終点まで歩いてみた。	首先拿著舊地圖，走到終點站。
+1	22	sak					橋の手前で道が二つに分かれていることに気づいた。	在橋樑前，發現路分成了兩條。
+1	23	sak					そのうち片方はバスが通れないほど狭かった。	其中一條窄到巴士無法通行。
+1	24	sak					会社に戻ると、先輩にどちらの道を使うのか尋ねた。	回到公司後，我詢問前輩要選擇哪條路。
+1	25	sak					雨の日に限って広い道が使えなくなることもあるという。	據說唯獨在下雨天，有時會無法使用寬闊的道路。
+1	26	sak					そこで地図には別の道も載せることにした。	因此，我決定在地圖上標記另一條路。
+1	27	sak					印刷を頼む前に、同僚にも一度確かめてもらった。	在要求列印之前，我也請同事先確認了一下。
+1	28	sak					私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	我們的動物園直到去年為止，都會在天黑前關閉大門。
+1	29	sak					夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	由於許多人表示想看看夜晚的情況，因此決定將閉園時間延後一小時。
+1	30	sak					初めのうちは、夕方になると私が入り口で整理券を配りました。	起初，每到傍晚，我就會在入口處發放號碼牌。
+1	31	sak					ところが券を受け取った人が全員入れるわけではありません。	然而，並非所有領到票的人都能進去。
+1	32	sak					動物が落ち着くまでは、外で待っていただくこともあります。	在動物安定下來之前，有時也會請大家在室外等待。
+1	33	sak					先週は飼育員が子どもたちに小さな明かりを貸してくれました。	上週，飼養員借給孩子們一盞小燈。
+1	34	sak					それを使っても、木の上の鳥はなかなか見つかりませんでした。	即便使用了，樹上的鳥也很難被發現。
+1	35	sak					ようやく姿を見せたのは帰る時間になってからです。	直到回家的時間，牠才終於現身。
+1	36	sak					次の日、森さんが撮った写真を届けに来てくれました。	隔天，森先生來送來他拍的照片。
+1	1	ui-grammar	False		False	False	The island post office used to close before the fishing boats came in.	以前，島上的郵局在漁船抵達前就已關閉。
+1	2	ui-grammar	True	1	True	False	That left the crews with nowhere to collect their parcels until the next morning.	這使得工作人員直到隔天早上才有地方收取包裹。
+1	3	ui-grammar	True	1	True	False	An extra clerk now stays on duty for an hour after the last boat docks.	現在有一名額外職員在最後一艘船靠岸後繼續值班一小時。
+1	4	ui-grammar	True	3	True	False	Nobody has to pay more for the service, even if a crossing is late.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+1	5	ui-grammar	True	4	True	False	Residents can have a neighbour sign for a parcel on their behalf.	居民可以由鄰居代為在包裹上簽名。
+1	6	ui-grammar	True	5	True	False	Last summer the crew returned twice as many damaged boxes as before.	去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+1	7	ui-grammar	True	6	True	False	The change did not take effect until the council found room for a second counter.	直到議會找到了設定第二個櫃檯的空間，變更才生效。
+1	8	ui-grammar	True	7	True	False	Only the small items fit through the slot, and the larger ones stay inside.	只有小件物品能穿過槽口，而較大的則留在裡面。
+1	9	ui-grammar	True	8	True	False	The office will keep its longer hours unless the cost of heating rises again.	除非暖氣價格再次上漲，否則辦公室將維持較長的營業時間。
+1	10	ui-grammar	False		False	False	The local paper asked two photographers to teach a class in the old market.	當地報紙邀請兩位攝影師在舊市場開課。
+1	11	ui-grammar	True	10	True	False	They had planned to lend out cameras, but most visitors brought their own.	他們原計劃出借相機，但大多數訪客都自備了。
+1	12	ui-grammar	True	11	True	False	Of the twelve students who attended, all but one had never developed film before.	在參加的十二名學生中，除一人外，其餘人都從未接觸過底片。
+1	13	ui-grammar	True	12	True	False	Each student was given a roll of film and a set of printed instructions.	每位學生都獲發一捲底片和一套印刷說明書。
+1	14	ui-grammar	True	13	True	False	They were told not to open the door until the red light went out.	他們被告知在紅燈熄滅前不要開門。
+1	15	ui-grammar	True	14	True	False	The first print came out too dark, so the teacher suggested a shorter exposure.	第一幅印品顏色太深，老師建議縮短曝光時間。
+1	16	ui-grammar	True	15	True	False	She let the students try again rather than doing the work for them.	她讓學生們重新嘗試，而非替他們做作業。
+1	17	ui-grammar	True	16	True	False	The youngest took twice as long as his sister to get a clear picture.	最小的孩子花了妹妹兩倍的時間，才能清晰地看清畫面。
+1	18	ui-grammar	True	17	True	False	Several people have since come back to help with the evening class.	隨後有幾個人回來幫忙上晚課。
+1	19	ui-grammar	False		False	False	小さなバス会社では毎年春に停留所の案内図を作り直している。	小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+1	20	ui-grammar	True	19	True	False	今年は新人の運転手がその仕事を任された。	今年由一名新進司機接手了這項工作。
+1	21	ui-grammar	True	20	True	False	まず古い地図を持って終点まで歩いてみた。	首先拿著舊地圖，走到終點站看看。
+1	22	ui-grammar	True	19	True	False	橋の手前で道が二つに分かれていることに気づいた。	在橋前，發現道路分成了兩條。
+1	23	ui-grammar	True	22	True	False	そのうち片方はバスが通れないほど狭かった。	其中一條路窄到巴士無法通行。
+1	24	ui-grammar	True	19	True	False	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	回到公司後，詢問前輩要走哪條路。
+1	25	ui-grammar	True	19	True	False	雨の日に限って広い道が使えなくなることもあるという。	據說唯有在下雨天，寬闊的道路有時會無法通行。
+1	26	ui-grammar	True	19	True	False	そこで地図には別の道も載せることにした。	因此，決定在地圖上標示另一條路。
+1	27	ui-grammar	True	19	True	False	印刷を頼む前に、同僚にも一度確かめてもらった。	在要求列印之前，我也請同事先確認了一下。
+1	28	ui-grammar	False		False	False	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	我們的動物園直到去年為止，都會在天黑前關閉大門。
+1	29	ui-grammar	False		True	False	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	由於有許多人表示想看看夜晚的情況，因此決定將閉園時間延後一小時。
+1	30	ui-grammar	False		True	False	初めのうちは、夕方になると私が入り口で整理券を配りました。	起初，每到傍晚，我就會在入口處發放號碼牌。
+1	31	ui-grammar	True	30	True	False	ところが券を受け取った人が全員入れるわけではありません。	然而，並非所有領取票券的人都能進入。
+1	32	ui-grammar	False		True	False	動物が落ち着くまでは、外で待っていただくこともあります。	在動物安定下來之前，您有時可能需要在室外等待。
+1	33	ui-grammar	True	32	True	False	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	上週，飼養員借給孩子們一盞小燈。
+1	34	ui-grammar	True	33	True	False	それを使っても、木の上の鳥はなかなか見つかりませんでした。	即便使用了它，樹上的鳥也很難被發現。
+1	35	ui-grammar	True	34	True	False	ようやく姿を見せたのは帰る時間になってからです。	直到回家的時間，牠才終於現身。
+1	36	ui-grammar	False		True	False	次の日、森さんが撮った写真を届けに来てくれました。	隔天，森先生來送我拍的照片。
+1	1	ui-count	False		False	False	The island post office used to close before the fishing boats came in.	以前，島上的郵局在漁船抵達前就已關閉。
+1	2	ui-count	True	1	True	False	That left the crews with nowhere to collect their parcels until the next morning.	這使得工作人員直到隔天早上才有地方收取包裹。
+1	3	ui-count	True	1	True	False	An extra clerk now stays on duty for an hour after the last boat docks.	現在有一名額外職員在最後一艘船靠岸後繼續值班一小時。
+1	4	ui-count	True	3	True	False	Nobody has to pay more for the service, even if a crossing is late.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+1	5	ui-count	True	4	True	False	Residents can have a neighbour sign for a parcel on their behalf.	居民可以由鄰居代為在包裹上簽名。
+1	6	ui-count	True	5	True	False	Last summer the crew returned twice as many damaged boxes as before.	去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+1	7	ui-count	True	6	True	False	The change did not take effect until the council found room for a second counter.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+1	8	ui-count	True	7	True	False	Only the small items fit through the slot, and the larger ones stay inside.	只有小件物品能穿過槽口，而較大的則留在裡面。
+1	9	ui-count	True	8	True	False	The office will keep its longer hours unless the cost of heating rises again.	除非暖氣價格再次上漲，否則辦公室將維持較長的營業時間。
+1	10	ui-count	False		False	False	The local paper asked two photographers to teach a class in the old market.	當地報紙邀請兩位攝影師在舊市場開課。
+1	11	ui-count	True	10	True	False	They had planned to lend out cameras, but most visitors brought their own.	他們原計劃出借相機，但大多數訪客都自備了。
+1	12	ui-count	True	11	True	False	Of the twelve students who attended, all but one had never developed film before.	在參加的十二名學生中，除一人外，其餘人都從未接觸過底片。
+1	13	ui-count	True	12	True	False	Each student was given a roll of film and a set of printed instructions.	每位學生都獲發一捲底片和一套印刷說明書。
+1	14	ui-count	True	13	True	False	They were told not to open the door until the red light went out.	他們被告知在紅燈熄滅前不要開門。
+1	15	ui-count	True	14	True	False	The first print came out too dark, so the teacher suggested a shorter exposure.	第一幅印品顏色太深，老師建議縮短曝光時間。
+1	16	ui-count	True	15	True	False	She let the students try again rather than doing the work for them.	她讓學生們重新嘗試，而非替他們做作業。
+1	17	ui-count	True	16	True	False	The youngest took twice as long as his sister to get a clear picture.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+1	18	ui-count	True	17	True	False	Several people have since come back to help with the evening class.	隨後有幾個人回來幫忙上晚課。
+1	19	ui-count	False		False	False	小さなバス会社では毎年春に停留所の案内図を作り直している。	小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+1	20	ui-count	True	19	True	False	今年は新人の運転手がその仕事を任された。	今年由一名新進司機接手了這項工作。
+1	21	ui-count	True	20	True	False	まず古い地図を持って終点まで歩いてみた。	首先拿著舊地圖，走到終點站看看。
+1	22	ui-count	True	19	True	False	橋の手前で道が二つに分かれていることに気づいた。	在橋前，發現道路分成了兩條。
+1	23	ui-count	True	22	True	False	そのうち片方はバスが通れないほど狭かった。	其中一條路窄到巴士無法通行。
+1	24	ui-count	True	19	True	False	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	回到公司後，詢問前輩要走哪條路。
+1	25	ui-count	True	19	True	False	雨の日に限って広い道が使えなくなることもあるという。	據說唯有在下雨天，寬闊的道路有時會無法通行。
+1	26	ui-count	True	19	True	False	そこで地図には別の道も載せることにした。	因此，決定在地圖上標示另一條路。
+1	27	ui-count	True	19	True	False	印刷を頼む前に、同僚にも一度確かめてもらった。	在要求列印之前，我也請同事先確認了一下。
+1	28	ui-count	False		False	False	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	我們的動物園直到去年為止，都會在天黑前關閉大門。
+1	29	ui-count	False		True	False	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	由於有許多人表示想看看夜晚的情況，因此決定將閉園時間延後一小時。
+1	30	ui-count	False		True	False	初めのうちは、夕方になると私が入り口で整理券を配りました。	起初，每到傍晚，我就會在入口處發放號碼牌。
+1	31	ui-count	True	30	True	False	ところが券を受け取った人が全員入れるわけではありません。	然而，並非所有領取票券的人都能進入。
+1	32	ui-count	False		True	False	動物が落ち着くまでは、外で待っていただくこともあります。	在動物安定下來之前，您有時可能需要在室外等待。
+1	33	ui-count	True	32	True	False	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	上週，飼養員借給孩子們一盞小燈。
+1	34	ui-count	True	33	True	False	それを使っても、木の上の鳥はなかなか見つかりませんでした。	即便使用了它，樹上的鳥也很難被發現。
+1	35	ui-count	True	34	True	False	ようやく姿を見せたのは帰る時間になってからです。	直到回家的時間，牠才終於現身。
+1	36	ui-count	False		True	False	次の日、森さんが撮った写真を届けに来てくれました。	隔天，森先生來送我拍的照片。
+1	1	ui-chain	False		False	False	The island post office used to close before the fishing boats came in.	以前，島上的郵局在漁船抵達前就已關閉。
+1	2	ui-chain	True	1	True	False	That left the crews with nowhere to collect their parcels until the next morning.	這使得工作人員直到隔天早上才有地方收取包裹。
+1	3	ui-chain	True	1	True	False	An extra clerk now stays on duty for an hour after the last boat docks.	現在有一名額外職員在最後一艘船靠岸後繼續值班一小時。
+1	4	ui-chain	True	3	True	False	Nobody has to pay more for the service, even if a crossing is late.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+1	5	ui-chain	True	4	True	False	Residents can have a neighbour sign for a parcel on their behalf.	居民可以由鄰居代為在包裹上簽名。
+1	6	ui-chain	True	2	True	False	Last summer the crew returned twice as many damaged boxes as before.	去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+1	7	ui-chain	True	6	True	False	The change did not take effect until the council found room for a second counter.	直到議會找到了設定第二個櫃檯的空間，變更才生效。
+1	8	ui-chain	True	7	True	False	Only the small items fit through the slot, and the larger ones stay inside.	只有小件物品能穿過槽口，而較大的則留在裡面。
+1	9	ui-chain	True	1	True	False	The office will keep its longer hours unless the cost of heating rises again.	除非暖氣價格再次上漲，否則辦公室將維持較長的營業時間。
+1	10	ui-chain	False		False	False	The local paper asked two photographers to teach a class in the old market.	當地報紙邀請兩位攝影師在舊市場開課。
+1	11	ui-chain	True	10	True	False	They had planned to lend out cameras, but most visitors brought their own.	他們原計劃出借相機，但大多數訪客都自備了。
+1	12	ui-chain	True	11	True	False	Of the twelve students who attended, all but one had never developed film before.	在參加的十二名學生中，除一人外，其餘人都從未接觸過底片。
+1	13	ui-chain	True	12	True	False	Each student was given a roll of film and a set of printed instructions.	每位學生都獲發一捲底片和一套印刷說明書。
+1	14	ui-chain	True	13	True	False	They were told not to open the door until the red light went out.	他們被告知在紅燈熄滅前不要開門。
+1	15	ui-chain	True	14	True	False	The first print came out too dark, so the teacher suggested a shorter exposure.	第一幅印品顏色太深，老師建議縮短曝光時間。
+1	16	ui-chain	True	15	True	False	She let the students try again rather than doing the work for them.	她讓學生們重新嘗試，而非替他們做作業。
+1	17	ui-chain	True	16	True	False	The youngest took twice as long as his sister to get a clear picture.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+1	18	ui-chain	True	17	True	False	Several people have since come back to help with the evening class.	隨後有幾個人回來幫忙上晚課。
+1	19	ui-chain	False		False	False	小さなバス会社では毎年春に停留所の案内図を作り直している。	小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+1	20	ui-chain	True	19	True	False	今年は新人の運転手がその仕事を任された。	今年由一名新進司機接手了這項工作。
+1	21	ui-chain	True	20	True	False	まず古い地図を持って終点まで歩いてみた。	首先拿著舊地圖，走到終點站看看。
+1	22	ui-chain	True	19	True	False	橋の手前で道が二つに分かれていることに気づいた。	在橋前，發現道路分成了兩條。
+1	23	ui-chain	True	22	True	False	そのうち片方はバスが通れないほど狭かった。	其中一條路窄到巴士無法通行。
+1	24	ui-chain	True	19	True	False	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	回到公司後，詢問前輩要走哪條路。
+1	25	ui-chain	True	19	True	False	雨の日に限って広い道が使えなくなることもあるという。	據說唯有在下雨天，寬闊的道路有時會無法通行。
+1	26	ui-chain	True	19	True	False	そこで地図には別の道も載せることにした。	因此，決定在地圖上標示另一條路。
+1	27	ui-chain	True	19	True	False	印刷を頼む前に、同僚にも一度確かめてもらった。	在要求列印之前，我也請同事先確認了一下。
+1	28	ui-chain	False		False	False	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	我們的動物園直到去年為止，都會在天黑前關閉大門。
+1	29	ui-chain	False		True	False	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	由於有許多人表示想看看夜晚的情況，因此決定將閉園時間延後一小時。
+1	30	ui-chain	False		True	False	初めのうちは、夕方になると私が入り口で整理券を配りました。	起初，每到傍晚，我就會在入口處發放號碼牌。
+1	31	ui-chain	True	30	True	False	ところが券を受け取った人が全員入れるわけではありません。	然而，並非所有領取票券的人都能進入。
+1	32	ui-chain	False		True	False	動物が落ち着くまでは、外で待っていただくこともあります。	在動物安定下來之前，您有時可能需要在室外等待。
+1	33	ui-chain	True	32	True	False	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	上週，飼養員借給孩子們一盞小燈。
+1	34	ui-chain	True	33	True	False	それを使っても、木の上の鳥はなかなか見つかりませんでした。	即便使用了它，樹上的鳥也很難被發現。
+1	35	ui-chain	True	34	True	False	ようやく姿を見せたのは帰る時間になってからです。	直到回家的時間，牠才終於現身。
+1	36	ui-chain	False		True	False	次の日、森さんが撮った写真を届けに来てくれました。	隔天，森先生來送我拍的照片。
+1	1	ui-joined	False		False	False	The island post office used to close before the fishing boats came in.	以前，島上的郵局在漁船抵達前就已關閉。
+1	2	ui-joined	True	1	True	False	That left the crews with nowhere to collect their parcels until the next morning.	這使得工作人員直到隔天早上才有地方收取包裹。
+1	3	ui-joined	True	1	True	False	An extra clerk now stays on duty for an hour after the last boat docks.	現在有一名額外職員在最後一艘船靠岸後繼續值班一小時。
+1	4	ui-joined	True	3	True	False	Nobody has to pay more for the service, even if a crossing is late.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+1	5	ui-joined	True	4	True	False	Residents can have a neighbour sign for a parcel on their behalf.	居民可以由鄰居代為在包裹上簽名。
+1	6	ui-joined	True	2	True	False	Last summer the crew returned twice as many damaged boxes as before.	去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+1	7	ui-joined	True	6	True	False	The change did not take effect until the council found room for a second counter.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+1	8	ui-joined	True	7	True	False	Only the small items fit through the slot, and the larger ones stay inside.	只有小件物品能穿過槽口，而較大的則留在裡面。
+1	9	ui-joined	True	1	True	False	The office will keep its longer hours unless the cost of heating rises again.	除非暖氣價格再次上漲，否則辦公室將維持較長的營業時間。
+1	10	ui-joined	False		False	False	The local paper asked two photographers to teach a class in the old market.	當地報紙邀請兩位攝影師在舊市場開課。
+1	11	ui-joined	True	10	True	False	They had planned to lend out cameras, but most visitors brought their own.	他們原計劃出借相機，但大多數訪客都自備了。
+1	12	ui-joined	True	11	True	False	Of the twelve students who attended, all but one had never developed film before.	在參加的十二名學生中，除一人外，其餘人都從未接觸過底片。
+1	13	ui-joined	True	12	True	False	Each student was given a roll of film and a set of printed instructions.	每位學生都獲發一捲底片和一套印刷說明書。
+1	14	ui-joined	True	13	True	False	They were told not to open the door until the red light went out.	他們被告知在紅燈熄滅前不要開門。
+1	15	ui-joined	True	14	True	False	The first print came out too dark, so the teacher suggested a shorter exposure.	第一幅印品顏色太深，老師建議縮短曝光時間。
+1	16	ui-joined	True	15	True	False	She let the students try again rather than doing the work for them.	她讓學生們重新嘗試，而非替他們做作業。
+1	17	ui-joined	True	16	True	False	The youngest took twice as long as his sister to get a clear picture.	最小的孩子花了妹妹兩倍的時間，才能清晰地看清畫面。
+1	18	ui-joined	True	17	True	False	Several people have since come back to help with the evening class.	隨後有幾個人回來幫忙上晚課。
+1	19	ui-joined	False		False	False	小さなバス会社では毎年春に停留所の案内図を作り直している。	小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+1	20	ui-joined	True	19	True	False	今年は新人の運転手がその仕事を任された。	今年由一名新進司機接手了這項工作。
+1	21	ui-joined	True	20	True	False	まず古い地図を持って終点まで歩いてみた。	首先拿著舊地圖，走到終點站看看。
+1	22	ui-joined	True	19	True	False	橋の手前で道が二つに分かれていることに気づいた。	在橋前，發現道路分成了兩條。
+1	23	ui-joined	True	22	True	False	そのうち片方はバスが通れないほど狭かった。	其中一條路窄到巴士無法通行。
+1	24	ui-joined	True	19	True	False	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	回到公司後，詢問前輩要走哪條路。
+1	25	ui-joined	True	19	True	False	雨の日に限って広い道が使えなくなることもあるという。	據說唯有在下雨天，寬闊的道路有時會無法通行。
+1	26	ui-joined	True	19	True	False	そこで地図には別の道も載せることにした。	因此，決定在地圖上標示另一條路。
+1	27	ui-joined	True	19	True	False	印刷を頼む前に、同僚にも一度確かめてもらった。	在要求列印之前，我也請同事先確認了一下。
+1	28	ui-joined	False		False	False	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	我們的動物園直到去年為止，都會在天黑前關閉大門。
+1	29	ui-joined	False		True	False	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	由於有許多人表示想看看夜晚的情況，因此決定將閉園時間延後一小時。
+1	30	ui-joined	False		True	False	初めのうちは、夕方になると私が入り口で整理券を配りました。	起初，每到傍晚，我就會在入口處發放號碼牌。
+1	31	ui-joined	True	30	True	False	ところが券を受け取った人が全員入れるわけではありません。	然而，並非所有領取票券的人都能進入。
+1	32	ui-joined	False		True	False	動物が落ち着くまでは、外で待っていただくこともあります。	在動物安定下來之前，您有時可能需要在室外等待。
+1	33	ui-joined	True	32	True	False	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	上週，飼養員借給孩子們一盞小燈。
+1	34	ui-joined	True	33	True	False	それを使っても、木の上の鳥はなかなか見つかりませんでした。	即便使用了它，樹上的鳥也很難被發現。
+1	35	ui-joined	True	34	True	False	ようやく姿を見せたのは帰る時間になってからです。	直到回家的時間，牠才終於現身。
+1	36	ui-joined	False		True	False	次の日、森さんが撮った写真を届けに来てくれました。	隔天，森先生來送我拍的照片。
+2	1	ui-packed	False		False	False	We used to practise in the basement of a bakery. Every note could be heard upstairs.	我們以前在一家麵包店的地下室練習。樓上都能聽到每一個音符。
+2	2	ui-packed	True		True	False	Our conductor now shares a rehearsal room with a group from the evening school.	我們的指揮員現在與晚校的一組學生共用一間排練室。
+2	3	ui-packed	True	2	True	False	The rooms are used to teach music on weekdays and to hold meetings on Sundays.	這些房間在平日用於教授音樂，並在週日舉行會議。
+2	4	ui-packed	True	3	True	False	It took our youngest singer a month to get used to the sound of the new piano.	我們最小的歌手花了一個月的時間才習慣新鋼琴的聲音。
+2	5	ui-packed	False		True	False	We turn off the fans just before the audience comes in.	我們就在觀眾進場前關掉風扇。
+2	6	ui-packed	True	5	True	False	Even with the windows open, the room holds twice as much heat as the hall downstairs.	即便窗戶敞開，房間內的熱量仍是樓下大廳的兩倍。
+2	7	ui-packed	True	6	True	False	Those who wish to play the drums must wait until both classes have finished.	想要打鼓的人必須等到兩堂課都結束後再去。
+2	8	ui-packed	True	7	True	False	Our neighbours did not complain until a second group started rehearsing at night.	我們的鄰居直到第二組在晚上開始排練，才開始抱怨。
+2	9	ui-packed	True	8	True	False	Now that they know when we will finish, they sometimes stay for the last song.	既然他們知道我們何時會結束，有時會留到最後一首歌為止。
+2	10	ui-packed	False		False	False	Two friends run a shop where people bring in old cameras and damaged lenses.	兩位朋友經營著一家店，店裡的人們會帶來舊相機和損壞的鏡頭。
+2	11	ui-packed	True	10	True	False	The pair used to fix watches, but hardly anyone brought one in last year.	那對人以前會修理手錶，但去年幾乎沒人帶來。
+2	12	ui-packed	True	11	True	False	A tool used to open the back of a watch can also loosen the smallest screws on a camera.	用來開啟手錶背面的工具，也可能會鬆開相機上最細小的螺絲。
+2	13	ui-packed	True	12	True	False	Some of their customers still develop their own film.	有些客戶仍會自行沖洗底片。
+2	14	ui-packed	True	13	True	False	Others ask for a print and leave the negatives behind.	有些人則要求列印，並留下底片。
+2	15	ui-packed	True	14	True	False	The shop will post small items to customers who cannot return before the weekend.	店家會將小件商品寄給週末前無法退貨的顧客。
+2	16	ui-packed	False		True	False	A person over eighteen must sign for the delivery, even if the parcel is empty.	超過十八歲的人必須簽收包裹，即使包裹是空的。
+2	17	ui-packed	True	16	True	False	The same volunteers who collected the cameras last year now bring them back.	去年收集相機的那些志工，現在又將其帶回來了。
+2	18	ui-packed	True	17	True	False	Only after the doors are locked do the owners have time to go through the receipts.	只有在門鎖上後，屋主才有時間查閱收據。
+2	19	ui-packed	False		False	False	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。	為了製作一輛耐雪的腳踏車，市內的技師們聚集在工廠裡。
+2	20	ui-packed	True	19	True	False	初めに、去年使ったタイヤを一本ずつ調べた。	首先，逐一檢查了去年使用過的輪胎。
+2	21	ui-packed	True	19	True	False	路面が凍ると、荷物がなくても坂を上れないことが分かった。	發現路面結冰後，即使沒有行李也無法爬坡。
+2	22	ui-packed	True	19	True	False	そこで、車輪の幅を変えてみることにした。	於是，決定嘗試改變輪子的寬度。
+2	23	ui-packed	False		True	False	雨が降り出す前に、郵便局までの坂を三度往復した。	在下雨之前，我往返郵局的斜坡三次。
+2	24	ui-packed	False		True	False	戻ってから運転手に、どちらが曲がりやすいかを聞いた。	回來後，我問司機哪一個比較容易轉彎。
+2	25	ui-packed	False		True	False	前のものより軽くなったわけではないが、止まるまでの距離は短くなった。	雖然沒有比之前的更輕，但停下來所需的距離變短了。
+2	26	ui-packed	True	25	True	False	その結果を見た店主は、翌月から試しに使ってみたいと答えた。	看到結果後，店主表示下個月起想試試看。
+2	27	ui-packed	True	26	True	False	一方、市では今年中に坂の下に駐輪場を設けることにしている。	另一方面，市政府計畫在今年內於坡道下方設置腳踏車停放處。
+2	28	ui-packed	False		False	False	子どものころ、私は波の音が苦手でした。	小時候，我不喜歡海浪的聲音。
+2	29	ui-packed	True	28	True	False	それでも夏になるたび、父に連れられて海へ出かけました。	即便如此，每到夏天，我總是被父親帶著去海邊。
+2	30	ui-packed	True	28	True	False	ある日、浜に置いてあった貝殻を拾って耳に当ててみました。	有一天，我撿了一顆放在海邊的貝殼，試著把它放在耳邊。
+2	31	ui-packed	False		True	False	遠くの船の音まで聞こえたような気がしました。	我覺得好像連遠處的船聲都聽到了。
+2	32	ui-packed	True	28	True	False	今では私たちの学校に小さな放送室があります。	現在我們學校裡有一間小型廣播室。
+2	33	ui-packed	True	28	True	False	そこで、朝の海と夜の海の音を比べてみることにしました。	於是，我決定試著比較早晨與夜晚的海聲。
+2	34	ui-packed	True	28	True	False	友達は風の音しか聞こえないと言いましたが、私には違いが分かりました。	朋友說他只聽到風聲，但我卻能分辨出差異。
+2	35	ui-packed	False		True	False	何度も聞いているうちに、船が通る時刻まで当てられるようになりました。	經過多次聆聽後，我甚至能猜出船隻通過的時間了。
+2	36	ui-packed	True	28	True	False	次は、海に行ったことのない人にも聞いてもらいたいです。	接下來，我也想請沒去過海的人聽聽看。
+2	1	ui-v6	False		False	False	We used to practise in the basement of a bakery. Every note could be heard upstairs.	我們以前在一家麵包店的地下室練習。樓上都能聽到每一個音符。
+2	2	ui-v6	True		True	False	Our conductor now shares a rehearsal room with a group from the evening school.	我們的指揮員現在與晚校的一組學生共用一間排練室。
+2	3	ui-v6	True	2	True	False	The rooms are used to teach music on weekdays and to hold meetings on Sundays.	這些房間在平日用於教授音樂，並在週日舉行會議。
+2	4	ui-v6	True	3	True	False	It took our youngest singer a month to get used to the sound of the new piano.	我們最小的歌手花了一個月的時間才習慣新鋼琴的聲音。
+2	5	ui-v6	False		False	False	We turn off the fans just before the audience comes in.	我們在觀眾進場前關掉風扇。
+2	6	ui-v6	True	5	True	False	Even with the windows open, the room holds twice as much heat as the hall downstairs.	即便窗戶敞開，房間內的熱量仍是樓下大廳的兩倍。
+2	7	ui-v6	True	6	True	False	Those who wish to play the drums must wait until both classes have finished.	想要打鼓的人必須等到兩堂課都結束後再去。
+2	8	ui-v6	True	7	True	False	Our neighbours did not complain until a second group started rehearsing at night.	我們的鄰居直到第二組在晚上開始排練，才開始抱怨。
+2	9	ui-v6	True	8	True	False	Now that they know when we will finish, they sometimes stay for the last song.	既然他們知道我們何時會結束，有時會留到最後一首歌為止。
+2	10	ui-v6	False		False	False	Two friends run a shop where people bring in old cameras and damaged lenses.	兩位朋友經營著一家店，店裡的人們會帶來舊相機和損壞的鏡頭。
+2	11	ui-v6	True	10	True	False	The pair used to fix watches, but hardly anyone brought one in last year.	那對人以前會修理手錶，但去年幾乎沒人帶來。
+2	12	ui-v6	True	11	True	False	A tool used to open the back of a watch can also loosen the smallest screws on a camera.	用來開啟手錶背面的工具，也可能會鬆開相機上最細小的螺絲。
+2	13	ui-v6	False		False	False	Some of their customers still develop their own film.	有些客戶至今仍自行製作電影。
+2	14	ui-v6	False		False	False	Others ask for a print and leave the negatives behind.	有些人要求列印，並留下陰片。
+2	15	ui-v6	True	14	True	False	The shop will post small items to customers who cannot return before the weekend.	店家會將小件商品寄給週末前無法退貨的顧客。
+2	16	ui-v6	True	15	True	False	A person over eighteen must sign for the delivery, even if the parcel is empty.	未滿 18 歲者，即使包裹為空，亦須簽收。
+2	17	ui-v6	True	16	True	False	The same volunteers who collected the cameras last year now bring them back.	去年收集相機的那些志工，現在又將其帶回來了。
+2	18	ui-v6	True	17	True	False	Only after the doors are locked do the owners have time to go through the receipts.	只有在門鎖上後，屋主才有時間查閱收據。
+2	19	ui-v6	False		True	False	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。	為了製作一輛耐雪的腳踏車，市內的技師們聚集在工廠裡。
+2	20	ui-v6	True	19	True	False	初めに、去年使ったタイヤを一本ずつ調べた。	首先，逐一檢查了去年使用過的輪胎。
+2	21	ui-v6	True	19	True	False	路面が凍ると、荷物がなくても坂を上れないことが分かった。	發現路面結冰後，即使沒有行李也無法爬坡。
+2	22	ui-v6	True	19	True	False	そこで、車輪の幅を変えてみることにした。	於是，決定嘗試改變輪子的寬度。
+2	23	ui-v6	False		True	False	雨が降り出す前に、郵便局までの坂を三度往復した。	在下雨之前，我往返郵局的斜坡三次。
+2	24	ui-v6	False		True	False	戻ってから運転手に、どちらが曲がりやすいかを聞いた。	回來後，我問司機哪一個比較容易轉彎。
+2	25	ui-v6	False		True	False	前のものより軽くなったわけではないが、止まるまでの距離は短くなった。	雖然沒有比之前的更輕，但停下來所需的距離變短了。
+2	26	ui-v6	True	25	True	False	その結果を見た店主は、翌月から試しに使ってみたいと答えた。	看到結果後，店主表示下個月起想試試看。
+2	27	ui-v6	True	26	True	False	一方、市では今年中に坂の下に駐輪場を設けることにしている。	另一方面，市政府計畫在今年內於坡道下方設定腳踏車停放處。
+2	28	ui-v6	False		True	False	子どものころ、私は波の音が苦手でした。	小時候，我不喜歡海浪的聲音。
+2	29	ui-v6	True	28	True	False	それでも夏になるたび、父に連れられて海へ出かけました。	即便如此，每到夏天，我總是被父親帶著去海邊。
+2	30	ui-v6	True	28	True	False	ある日、浜に置いてあった貝殻を拾って耳に当ててみました。	有一天，我撿了一顆放在海邊的貝殼，試著把它放在耳邊。
+2	31	ui-v6	False		True	False	遠くの船の音まで聞こえたような気がしました。	我覺得好像連遠處的船聲都聽到了。
+2	32	ui-v6	True	28	True	False	今では私たちの学校に小さな放送室があります。	現在我們學校裡有一間小型廣播室。
+2	33	ui-v6	True	28	True	False	そこで、朝の海と夜の海の音を比べてみることにしました。	於是，我決定試著比較早晨與夜晚的海聲。
+2	34	ui-v6	True	28	True	False	友達は風の音しか聞こえないと言いましたが、私には違いが分かりました。	朋友說他只聽到風聲，但我卻能分辨出差異。
+2	35	ui-v6	False		True	False	何度も聞いているうちに、船が通る時刻まで当てられるようになりました。	經過多次聆聽後，我甚至能猜出船隻通過的時間了。
+2	36	ui-v6	True	28	True	False	次は、海に行ったことのない人にも聞いてもらいたいです。	接下來，我也想請沒去過海的人聽聽看。
+2	1	sak					We used to practise in the basement of a bakery. Every note could be heard upstairs.	我們以前在一家麵包店的地下室練習。樓上都能聽到每一個音符。
+2	2	sak					Our conductor now shares a rehearsal room with a group from the evening school.	我們的指揮員現在與晚校的一組學生共用一間排練室。
+2	3	sak					The rooms are used to teach music on weekdays and to hold meetings on Sundays.	這些房間在平日用於教音樂，週日則用於開會。
+2	4	sak					It took our youngest singer a month to get used to the sound of the new piano.	我們最小的歌手花了一個月的時間才習慣新鋼琴的聲音。
+2	5	sak					We turn off the fans just before the audience comes in.	我們在觀眾進場前關掉風扇。
+2	6	sak					Even with the windows open, the room holds twice as much heat as the hall downstairs.	即使窗戶開著，房間內的熱量也比樓下的大廳多出一倍。
+2	7	sak					Those who wish to play the drums must wait until both classes have finished.	想要打鼓的人必須等到兩班都結束後才行。
+2	8	sak					Our neighbours did not complain until a second group started rehearsing at night.	我們的鄰居直到晚上第二組開始排練，才開始抱怨。
+2	9	sak					Now that they know when we will finish, they sometimes stay for the last song.	現在他們知道我們何時會結束，有時會留到最後一首歌。
+2	10	sak					Two friends run a shop where people bring in old cameras and damaged lenses.	兩位朋友經營著一家店，店裡的人們會帶來舊相機和損壞的鏡頭。
+2	11	sak					The pair used to fix watches, but hardly anyone brought one in last year.	這對人以前常用來修理手錶，但去年幾乎沒人帶來。
+2	12	sak					A tool used to open the back of a watch can also loosen the smallest screws on a camera.	用來打開手錶背面的工具，也能鬆開相機上最細小的螺絲。
+2	13	sak					Some of their customers still develop their own film.	有些客戶仍會自行製作底片。
+2	14	sak					Others ask for a print and leave the negatives behind.	另一些人則要求列印，並留下底片。
+2	15	sak					The shop will post small items to customers who cannot return before the weekend.	店家會將小件商品寄給週末前無法退貨的顧客。
+2	16	sak					A person over eighteen must sign for the delivery, even if the parcel is empty.	十八歲以上的人必須簽收，即使包裹是空的也一樣。
+2	17	sak					The same volunteers who collected the cameras last year now bring them back.	去年收集相機的志工現在也會將其帶回來。
+2	18	sak					Only after the doors are locked do the owners have time to go through the receipts.	只有在門鎖上後，店主才有時間查閱收據。
+2	19	sak					雪に強い自転車を作ろうと、市内の整備士が工場に集まった。	為了製作一輛耐雪的自行車，市內的技師們聚集在工廠裡。
+2	20	sak					初めに、去年使ったタイヤを一本ずつ調べた。	首先，我逐一檢查了去年用過的輪胎。
+2	21	sak					路面が凍ると、荷物がなくても坂を上れないことが分かった。	發現路面結冰後，即使沒有行李也無法爬坡。
+2	22	sak					そこで、車輪の幅を変えてみることにした。	於是，我決定嘗試改變輪圈的寬度。
+2	23	sak					雨が降り出す前に、郵便局までの坂を三度往復した。	在下雨之前，我往返郵局的坡道三次。
+2	24	sak					戻ってから運転手に、どちらが曲がりやすいかを聞いた。	回來後，我問司機哪一個比較容易轉彎。
+2	25	sak					前のものより軽くなったわけではないが、止まるまでの距離は短くなった。	雖然沒有比之前的更輕，但停下來的距離變短了。
+2	26	sak					その結果を見た店主は、翌月から試しに使ってみたいと答えた。	店主看到結果後表示，下個月起想試試看。
+2	27	sak					一方、市では今年中に坂の下に駐輪場を設けることにしている。	另一方面，市府決定在今年內於坡道下方設置單車停放處。
+2	28	sak					子どものころ、私は波の音が苦手でした。	小時候，我不喜歡海浪的聲音。
+2	29	sak					それでも夏になるたび、父に連れられて海へ出かけました。	即便如此，每到夏天，我總是被父親帶著去海邊。
+2	30	sak					ある日、浜に置いてあった貝殻を拾って耳に当ててみました。	有一天，我撿了一顆放在海邊的貝殼，試著把它放在耳邊。
+2	31	sak					遠くの船の音まで聞こえたような気がしました。	我覺得彷彿連遠處的船聲都能聽到。
+2	32	sak					今では私たちの学校に小さな放送室があります。	現在我們的學校裡有一間小型廣播室。
+2	33	sak					そこで、朝の海と夜の海の音を比べてみることにしました。	於是，我決定試著比較早晨與夜晚的海聲。
+2	34	sak					友達は風の音しか聞こえないと言いましたが、私には違いが分かりました。	朋友說只能聽到風聲，但我卻能分辨出差異。
+2	35	sak					何度も聞いているうちに、船が通る時刻まで当てられるようになりました。	在反覆聆聽後，我甚至能猜出船隻通過的時間。
+2	36	sak					次は、海に行ったことのない人にも聞いてもらいたいです。	下次，我也想讓沒去過海的人也聽聽看。
+2	1	ui-grammar	False		False	False	We used to practise in the basement of a bakery. Every note could be heard upstairs.	我們以前在一家麵包店的地下室練習。樓上都能聽到每一個音符。
+2	2	ui-grammar	True		True	False	Our conductor now shares a rehearsal room with a group from the evening school.	我們的指揮員現在與晚校的一組學生共用一間排練室。
+2	3	ui-grammar	True	2	True	False	The rooms are used to teach music on weekdays and to hold meetings on Sundays.	這些房間在平日用於教授音樂，並在週日舉行會議。
+2	4	ui-grammar	True	3	True	False	It took our youngest singer a month to get used to the sound of the new piano.	我們最小的歌手花了一個月的時間才習慣新鋼琴的聲音。
+2	5	ui-grammar	False		True	False	We turn off the fans just before the audience comes in.	我們就在觀眾進場前關掉風扇。
+2	6	ui-grammar	True	5	True	False	Even with the windows open, the room holds twice as much heat as the hall downstairs.	即便窗戶敞開，房間內的熱量仍是樓下大廳的兩倍。
+2	7	ui-grammar	True	6	True	False	Those who wish to play the drums must wait until both classes have finished.	想要打鼓的人必須等到兩堂課都結束後再去。
+2	8	ui-grammar	True	7	True	False	Our neighbours did not complain until a second group started rehearsing at night.	我們的鄰居直到第二組在晚上開始排練，才開始抱怨。
+2	9	ui-grammar	True	8	True	False	Now that they know when we will finish, they sometimes stay for the last song.	既然他們知道我們何時會結束，有時會留到最後一首歌為止。
+2	10	ui-grammar	False		False	False	Two friends run a shop where people bring in old cameras and damaged lenses.	兩位朋友經營著一家店，店裡的人們會帶來舊相機和損壞的鏡頭。
+2	11	ui-grammar	True	10	True	False	The pair used to fix watches, but hardly anyone brought one in last year.	那對人以前會修理手錶，但去年幾乎沒人帶來。
+2	12	ui-grammar	True	11	True	False	A tool used to open the back of a watch can also loosen the smallest screws on a camera.	用來開啟手錶背面的工具，也可能會鬆開相機上最細小的螺絲。
+2	13	ui-grammar	True	12	True	False	Some of their customers still develop their own film.	有些客戶仍會自行沖洗底片。
+2	14	ui-grammar	True	13	True	False	Others ask for a print and leave the negatives behind.	有些人則要求列印，並留下底片。
+2	15	ui-grammar	True	14	True	False	The shop will post small items to customers who cannot return before the weekend.	店家會將小件商品寄給週末前無法退貨的顧客。
+2	16	ui-grammar	False		True	False	A person over eighteen must sign for the delivery, even if the parcel is empty.	超過十八歲的人必須簽收包裹，即使包裹是空的。
+2	17	ui-grammar	True	16	True	False	The same volunteers who collected the cameras last year now bring them back.	去年收集相機的那些志工，現在又將其帶回來了。
+2	18	ui-grammar	True	17	True	False	Only after the doors are locked do the owners have time to go through the receipts.	只有在門鎖上後，屋主才有時間查閱收據。
+2	19	ui-grammar	False		False	False	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。	為了製作一輛耐雪的腳踏車，市內的技師們聚集在工廠裡。
+2	20	ui-grammar	True	19	True	False	初めに、去年使ったタイヤを一本ずつ調べた。	首先，逐一檢查了去年使用過的輪胎。
+2	21	ui-grammar	True	19	True	False	路面が凍ると、荷物がなくても坂を上れないことが分かった。	發現路面結冰後，即使沒有行李也無法爬坡。
+2	22	ui-grammar	True	19	True	False	そこで、車輪の幅を変えてみることにした。	於是，決定嘗試改變輪子的寬度。
+2	23	ui-grammar	False		True	False	雨が降り出す前に、郵便局までの坂を三度往復した。	在下雨之前，我往返郵局的斜坡三次。
+2	24	ui-grammar	False		True	False	戻ってから運転手に、どちらが曲がりやすいかを聞いた。	回來後，我問司機哪一個比較容易轉彎。
+2	25	ui-grammar	False		True	False	前のものより軽くなったわけではないが、止まるまでの距離は短くなった。	雖然沒有比之前的更輕，但停下來所需的距離變短了。
+2	26	ui-grammar	True	25	True	False	その結果を見た店主は、翌月から試しに使ってみたいと答えた。	看到結果後，店主表示下個月起想試試看。
+2	27	ui-grammar	True	26	True	False	一方、市では今年中に坂の下に駐輪場を設けることにしている。	另一方面，市政府計畫在今年內於坡道下方設置腳踏車停放處。
+2	28	ui-grammar	False		False	False	子どものころ、私は波の音が苦手でした。	小時候，我不喜歡海浪的聲音。
+2	29	ui-grammar	True	28	True	False	それでも夏になるたび、父に連れられて海へ出かけました。	即便如此，每到夏天，我總是被父親帶著去海邊。
+2	30	ui-grammar	True	28	True	False	ある日、浜に置いてあった貝殻を拾って耳に当ててみました。	有一天，我撿了一顆放在海邊的貝殼，試著把它放在耳邊。
+2	31	ui-grammar	False		True	False	遠くの船の音まで聞こえたような気がしました。	我覺得好像連遠處的船聲都聽到了。
+2	32	ui-grammar	True	28	True	False	今では私たちの学校に小さな放送室があります。	現在我們學校裡有一間小型廣播室。
+2	33	ui-grammar	True	28	True	False	そこで、朝の海と夜の海の音を比べてみることにしました。	於是，我決定試著比較早晨與夜晚的海聲。
+2	34	ui-grammar	True	28	True	False	友達は風の音しか聞こえないと言いましたが、私には違いが分かりました。	朋友說他只聽到風聲，但我卻能分辨出差異。
+2	35	ui-grammar	False		True	False	何度も聞いているうちに、船が通る時刻まで当てられるようになりました。	經過多次聆聽後，我甚至能猜出船隻通過的時間了。
+2	36	ui-grammar	True	28	True	False	次は、海に行ったことのない人にも聞いてもらいたいです。	接下來，我也想請沒去過海的人聽聽看。
+2	1	ui-count	False		False	False	We used to practise in the basement of a bakery. Every note could be heard upstairs.	我們以前在一家麵包店的地下室練習。樓上都能聽到每一個音符。
+2	2	ui-count	True		True	False	Our conductor now shares a rehearsal room with a group from the evening school.	我們的指揮員現在與晚校的一組學生共用一間排練室。
+2	3	ui-count	True	2	True	False	The rooms are used to teach music on weekdays and to hold meetings on Sundays.	這些房間在平日用於教授音樂，並在週日舉行會議。
+2	4	ui-count	True	3	True	False	It took our youngest singer a month to get used to the sound of the new piano.	我們最小的歌手花了一個月的時間才習慣新鋼琴的聲音。
+2	5	ui-count	False		True	False	We turn off the fans just before the audience comes in.	我們就在觀眾進場前關掉風扇。
+2	6	ui-count	True	5	True	False	Even with the windows open, the room holds twice as much heat as the hall downstairs.	即便窗戶敞開，房間內的熱量仍是樓下大廳的兩倍。
+2	7	ui-count	True	6	True	False	Those who wish to play the drums must wait until both classes have finished.	想要打鼓的人必須等到兩堂課都結束後再去。
+2	8	ui-count	True	7	True	False	Our neighbours did not complain until a second group started rehearsing at night.	我們的鄰居直到第二組在晚上開始排練，才開始抱怨。
+2	9	ui-count	True	8	True	False	Now that they know when we will finish, they sometimes stay for the last song.	既然他們知道我們何時會結束，有時會留到最後一首歌為止。
+2	10	ui-count	False		False	False	Two friends run a shop where people bring in old cameras and damaged lenses.	兩位朋友經營著一家店，店裡的人們會帶來舊相機和損壞的鏡頭。
+2	11	ui-count	True	10	True	False	The pair used to fix watches, but hardly anyone brought one in last year.	那對人以前會修理手錶，但去年幾乎沒人帶來。
+2	12	ui-count	True	11	True	False	A tool used to open the back of a watch can also loosen the smallest screws on a camera.	用來開啟手錶背面的工具，也可能會鬆開相機上最細小的螺絲。
+2	13	ui-count	True	12	True	False	Some of their customers still develop their own film.	有些客戶仍會自行沖洗底片。
+2	14	ui-count	True	13	True	False	Others ask for a print and leave the negatives behind.	有些人則要求列印，並留下底片。
+2	15	ui-count	True	14	True	False	The shop will post small items to customers who cannot return before the weekend.	店家會將小件商品寄給週末前無法退貨的顧客。
+2	16	ui-count	False		True	False	A person over eighteen must sign for the delivery, even if the parcel is empty.	超過十八歲的人必須簽收包裹，即使包裹是空的。
+2	17	ui-count	True	16	True	False	The same volunteers who collected the cameras last year now bring them back.	去年收集相機的那些志工，現在又將其帶回來了。
+2	18	ui-count	True	17	True	False	Only after the doors are locked do the owners have time to go through the receipts.	只有在門鎖上後，屋主才有時間查閱收據。
+2	19	ui-count	False		False	False	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。	為了製作一輛耐雪的腳踏車，市內的技師們聚集在工廠裡。
+2	20	ui-count	True	19	True	False	初めに、去年使ったタイヤを一本ずつ調べた。	首先，逐一檢查了去年使用過的輪胎。
+2	21	ui-count	True	19	True	False	路面が凍ると、荷物がなくても坂を上れないことが分かった。	發現路面結冰後，即使沒有行李也無法爬坡。
+2	22	ui-count	True	19	True	False	そこで、車輪の幅を変えてみることにした。	於是，決定嘗試改變輪子的寬度。
+2	23	ui-count	False		True	False	雨が降り出す前に、郵便局までの坂を三度往復した。	在下雨之前，我往返郵局的斜坡三次。
+2	24	ui-count	False		True	False	戻ってから運転手に、どちらが曲がりやすいかを聞いた。	回來後，我問司機哪一個比較容易轉彎。
+2	25	ui-count	False		True	False	前のものより軽くなったわけではないが、止まるまでの距離は短くなった。	雖然沒有比之前的更輕，但停下來所需的距離變短了。
+2	26	ui-count	True	25	True	False	その結果を見た店主は、翌月から試しに使ってみたいと答えた。	看到結果後，店主表示下個月起想試試看。
+2	27	ui-count	True	26	True	False	一方、市では今年中に坂の下に駐輪場を設けることにしている。	另一方面，市政府計畫在今年內於坡道下方設置腳踏車停放處。
+2	28	ui-count	False		False	False	子どものころ、私は波の音が苦手でした。	小時候，我不喜歡海浪的聲音。
+2	29	ui-count	True	28	True	False	それでも夏になるたび、父に連れられて海へ出かけました。	即便如此，每到夏天，我總是被父親帶著去海邊。
+2	30	ui-count	True	28	True	False	ある日、浜に置いてあった貝殻を拾って耳に当ててみました。	有一天，我撿了一顆放在海邊的貝殼，試著把它放在耳邊。
+2	31	ui-count	False		True	False	遠くの船の音まで聞こえたような気がしました。	我覺得好像連遠處的船聲都聽到了。
+2	32	ui-count	True	28	True	False	今では私たちの学校に小さな放送室があります。	現在我們學校裡有一間小型廣播室。
+2	33	ui-count	True	28	True	False	そこで、朝の海と夜の海の音を比べてみることにしました。	於是，我決定試著比較早晨與夜晚的海聲。
+2	34	ui-count	True	28	True	False	友達は風の音しか聞こえないと言いましたが、私には違いが分かりました。	朋友說他只聽到風聲，但我卻能分辨出差異。
+2	35	ui-count	False		True	False	何度も聞いているうちに、船が通る時刻まで当てられるようになりました。	經過多次聆聽後，我甚至能猜出船隻通過的時間了。
+2	36	ui-count	True	28	True	False	次は、海に行ったことのない人にも聞いてもらいたいです。	接下來，我也想請沒去過海的人聽聽看。
+2	1	ui-chain	False		False	False	We used to practise in the basement of a bakery. Every note could be heard upstairs.	我們以前在一家麵包店的地下室練習。樓上都能聽到每一個音符。
+2	2	ui-chain	True		True	False	Our conductor now shares a rehearsal room with a group from the evening school.	我們的指揮員現在與晚校的一組學生共用一間排練室。
+2	3	ui-chain	True	2	True	False	The rooms are used to teach music on weekdays and to hold meetings on Sundays.	這些房間在平日用於教授音樂，並在週日舉行會議。
+2	4	ui-chain	True	3	True	False	It took our youngest singer a month to get used to the sound of the new piano.	我們最小的歌手花了一個月的時間才習慣新鋼琴的聲音。
+2	5	ui-chain	False		True	False	We turn off the fans just before the audience comes in.	我們就在觀眾進場前關掉風扇。
+2	6	ui-chain	True	5	True	False	Even with the windows open, the room holds twice as much heat as the hall downstairs.	即便窗戶敞開，房間內的熱量仍是樓下大廳的兩倍。
+2	7	ui-chain	True	6	True	False	Those who wish to play the drums must wait until both classes have finished.	想要打鼓的人必須等到兩堂課都結束後再去。
+2	8	ui-chain	True	7	True	False	Our neighbours did not complain until a second group started rehearsing at night.	我們的鄰居直到第二組在晚上開始排練，才開始抱怨。
+2	9	ui-chain	True	8	True	False	Now that they know when we will finish, they sometimes stay for the last song.	既然他們知道我們何時會結束，有時會留到最後一首歌為止。
+2	10	ui-chain	False		False	False	Two friends run a shop where people bring in old cameras and damaged lenses.	兩位朋友經營著一家店，店裡的人們會帶來舊相機和損壞的鏡頭。
+2	11	ui-chain	True	10	True	False	The pair used to fix watches, but hardly anyone brought one in last year.	那對人以前會修理手錶，但去年幾乎沒人帶來。
+2	12	ui-chain	True	11	True	False	A tool used to open the back of a watch can also loosen the smallest screws on a camera.	用來開啟手錶背面的工具，也可能會鬆開相機上最細小的螺絲。
+2	13	ui-chain	True	12	True	False	Some of their customers still develop their own film.	有些客戶仍會自行沖洗底片。
+2	14	ui-chain	True	13	True	False	Others ask for a print and leave the negatives behind.	有些人則要求列印，並留下底片。
+2	15	ui-chain	True	10	True	False	The shop will post small items to customers who cannot return before the weekend.	店家會將小件商品寄給無法在週末前退貨的顧客。
+2	16	ui-chain	False		True	False	A person over eighteen must sign for the delivery, even if the parcel is empty.	超過十八歲的人必須簽收包裹，即使包裹是空的。
+2	17	ui-chain	True	16	True	False	The same volunteers who collected the cameras last year now bring them back.	去年收集相機的那些志工，現在又將其帶回來了。
+2	18	ui-chain	True	15	True	False	Only after the doors are locked do the owners have time to go through the receipts.	只有在門鎖上後，店主才有時間核對收據。
+2	19	ui-chain	False		False	False	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。	為了製作一輛耐雪的腳踏車，市內的技師們聚集在工廠裡。
+2	20	ui-chain	True	19	True	False	初めに、去年使ったタイヤを一本ずつ調べた。	首先，逐一檢查了去年使用過的輪胎。
+2	21	ui-chain	True	19	True	False	路面が凍ると、荷物がなくても坂を上れないことが分かった。	發現路面結冰後，即使沒有行李也無法爬坡。
+2	22	ui-chain	True	19	True	False	そこで、車輪の幅を変えてみることにした。	於是，決定嘗試改變輪子的寬度。
+2	23	ui-chain	False		True	False	雨が降り出す前に、郵便局までの坂を三度往復した。	在下雨之前，我往返郵局的斜坡三次。
+2	24	ui-chain	False		True	False	戻ってから運転手に、どちらが曲がりやすいかを聞いた。	回來後，我問司機哪一個比較容易轉彎。
+2	25	ui-chain	False		True	False	前のものより軽くなったわけではないが、止まるまでの距離は短くなった。	雖然沒有比之前的更輕，但停下來所需的距離變短了。
+2	26	ui-chain	True	25	True	False	その結果を見た店主は、翌月から試しに使ってみたいと答えた。	看到結果後，店主表示下個月起想試試看。
+2	27	ui-chain	True	26	True	False	一方、市では今年中に坂の下に駐輪場を設けることにしている。	另一方面，市政府計畫在今年內於坡道下方設置腳踏車停放處。
+2	28	ui-chain	False		False	False	子どものころ、私は波の音が苦手でした。	小時候，我不喜歡海浪的聲音。
+2	29	ui-chain	True	28	True	False	それでも夏になるたび、父に連れられて海へ出かけました。	即便如此，每到夏天，我總是被父親帶著去海邊。
+2	30	ui-chain	True	28	True	False	ある日、浜に置いてあった貝殻を拾って耳に当ててみました。	有一天，我撿了一顆放在海邊的貝殼，試著把它放在耳邊。
+2	31	ui-chain	False		True	False	遠くの船の音まで聞こえたような気がしました。	我覺得好像連遠處的船聲都聽到了。
+2	32	ui-chain	True	28	True	False	今では私たちの学校に小さな放送室があります。	現在我們學校裡有一間小型廣播室。
+2	33	ui-chain	True	28	True	False	そこで、朝の海と夜の海の音を比べてみることにしました。	於是，我決定試著比較早晨與夜晚的海聲。
+2	34	ui-chain	True	28	True	False	友達は風の音しか聞こえないと言いましたが、私には違いが分かりました。	朋友說他只聽到風聲，但我卻能分辨出差異。
+2	35	ui-chain	False		True	False	何度も聞いているうちに、船が通る時刻まで当てられるようになりました。	經過多次聆聽後，我甚至能猜出船隻通過的時間了。
+2	36	ui-chain	True	28	True	False	次は、海に行ったことのない人にも聞いてもらいたいです。	接下來，我也想請沒去過海的人聽聽看。
+2	1	ui-joined	False		False	False	We used to practise in the basement of a bakery. Every note could be heard upstairs.	我們以前在一家麵包店的地下室練習。樓上都能聽到每一個音符。
+2	2	ui-joined	True		True	False	Our conductor now shares a rehearsal room with a group from the evening school.	我們的指揮員現在與晚校的一組學生共用一間排練室。
+2	3	ui-joined	True	2	True	False	The rooms are used to teach music on weekdays and to hold meetings on Sundays.	這些房間在平日用於教授音樂，並在週日舉行會議。
+2	4	ui-joined	True	3	True	False	It took our youngest singer a month to get used to the sound of the new piano.	我們最小的歌手花了一個月的時間才習慣新鋼琴的聲音。
+2	5	ui-joined	False		True	False	We turn off the fans just before the audience comes in.	我們就在觀眾進場前關掉風扇。
+2	6	ui-joined	True	5	True	False	Even with the windows open, the room holds twice as much heat as the hall downstairs.	即便窗戶敞開，房間內的熱量仍是樓下大廳的兩倍。
+2	7	ui-joined	True	6	True	False	Those who wish to play the drums must wait until both classes have finished.	想要打鼓的人必須等到兩堂課都結束後再去。
+2	8	ui-joined	True	7	True	False	Our neighbours did not complain until a second group started rehearsing at night.	我們的鄰居直到第二組在晚上開始排練，才開始抱怨。
+2	9	ui-joined	True	8	True	False	Now that they know when we will finish, they sometimes stay for the last song.	既然他們知道我們何時會結束，有時會留到最後一首歌為止。
+2	10	ui-joined	False		False	False	Two friends run a shop where people bring in old cameras and damaged lenses.	兩位朋友經營著一家店，店裡的人們會帶來舊相機和損壞的鏡頭。
+2	11	ui-joined	True	10	True	False	The pair used to fix watches, but hardly anyone brought one in last year.	那對人以前會修理手錶，但去年幾乎沒人帶來。
+2	12	ui-joined	True	11	True	False	A tool used to open the back of a watch can also loosen the smallest screws on a camera.	用來開啟手錶背面的工具，也可能會鬆開相機上最細小的螺絲。
+2	13	ui-joined	True	12	True	False	Some of their customers still develop their own film.	有些客戶仍會自行沖洗底片。
+2	14	ui-joined	True	13	True	False	Others ask for a print and leave the negatives behind.	有些人則要求列印，並留下底片。
+2	15	ui-joined	True	10	True	False	The shop will post small items to customers who cannot return before the weekend.	店家會將小件商品寄給無法在週末前退貨的顧客。
+2	16	ui-joined	False		True	False	A person over eighteen must sign for the delivery, even if the parcel is empty.	超過十八歲的人必須簽收包裹，即使包裹是空的。
+2	17	ui-joined	True	16	True	False	The same volunteers who collected the cameras last year now bring them back.	去年收集相機的那些志工，現在又將其帶回來了。
+2	18	ui-joined	True	15	True	False	Only after the doors are locked do the owners have time to go through the receipts.	只有在門鎖上後，店主才有時間核對收據。
+2	19	ui-joined	False		False	False	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。	為了製作一輛耐雪的腳踏車，市內的技師們聚集在工廠裡。
+2	20	ui-joined	True	19	True	False	初めに、去年使ったタイヤを一本ずつ調べた。	首先，逐一檢查了去年使用過的輪胎。
+2	21	ui-joined	True	19	True	False	路面が凍ると、荷物がなくても坂を上れないことが分かった。	發現路面結冰後，即使沒有行李也無法爬坡。
+2	22	ui-joined	True	19	True	False	そこで、車輪の幅を変えてみることにした。	於是，決定嘗試改變輪子的寬度。
+2	23	ui-joined	False		True	False	雨が降り出す前に、郵便局までの坂を三度往復した。	在下雨之前，我往返郵局的斜坡三次。
+2	24	ui-joined	False		True	False	戻ってから運転手に、どちらが曲がりやすいかを聞いた。	回來後，我問司機哪一個比較容易轉彎。
+2	25	ui-joined	False		True	False	前のものより軽くなったわけではないが、止まるまでの距離は短くなった。	雖然沒有比之前的更輕，但停下來所需的距離變短了。
+2	26	ui-joined	True	25	True	False	その結果を見た店主は、翌月から試しに使ってみたいと答えた。	看到結果後，店主表示下個月起想試試看。
+2	27	ui-joined	True	26	True	False	一方、市では今年中に坂の下に駐輪場を設けることにしている。	另一方面，市政府計畫在今年內於坡道下方設置腳踏車停放處。
+2	28	ui-joined	False		False	False	子どものころ、私は波の音が苦手でした。	小時候，我不喜歡海浪的聲音。
+2	29	ui-joined	True	28	True	False	それでも夏になるたび、父に連れられて海へ出かけました。	即便如此，每到夏天，我總是被父親帶著去海邊。
+2	30	ui-joined	True	28	True	False	ある日、浜に置いてあった貝殻を拾って耳に当ててみました。	有一天，我撿了一顆放在海邊的貝殼，試著把它放在耳邊。
+2	31	ui-joined	False		True	False	遠くの船の音まで聞こえたような気がしました。	我覺得好像連遠處的船聲都聽到了。
+2	32	ui-joined	True	28	True	False	今では私たちの学校に小さな放送室があります。	現在我們學校裡有一間小型廣播室。
+2	33	ui-joined	True	28	True	False	そこで、朝の海と夜の海の音を比べてみることにしました。	於是，我決定試著比較早晨與夜晚的海聲。
+2	34	ui-joined	True	28	True	False	友達は風の音しか聞こえないと言いましたが、私には違いが分かりました。	朋友說他只聽到風聲，但我卻能分辨出差異。
+2	35	ui-joined	False		True	False	何度も聞いているうちに、船が通る時刻まで当てられるようになりました。	經過多次聆聽後，我甚至能猜出船隻通過的時間了。
+2	36	ui-joined	True	28	True	False	次は、海に行ったことのない人にも聞いてもらいたいです。	接下來，我也想請沒去過海的人聽聽看。
+3	1	ui-packed	False		False	False	Until this spring the owners of the covered market rented out every stall.	直到今年春天，蓋屋市場的老闆們都出租了每一個攤位。
+3	2	ui-packed	True	1	True	False	They gave up two of them so that people could bring in broken appliances.	他們放棄了其中兩間，好讓人們能把損壞的電器搬進來。
+3	3	ui-packed	False		True	False	At first a repair took twice as long as a replacement.	起初，維修花的時間是更換的兩倍。
+3	4	ui-packed	True	3	True	False	There are now three electricians on duty, but only one can sign off the work.	目前有三名電工值班，但只有一人能簽收工程。
+3	5	ui-packed	True	4	True	False	Those who lend a hand do not have to pay for the parts.	提供協助的人無需支付零件費用。
+3	6	ui-packed	True	5	True	False	The others are charged for the parts alone.	其他人僅需支付零件費用。
+3	7	ui-packed	False		True	False	The owners have yet to decide whether to extend the trial.	業主尚未決定是否延長審理期限。
+3	8	ui-packed	True	7	True	False	The work costs less than it used to, even after the increase in rent.	即便租金上漲，工程成本仍比以往低。
+3	9	ui-packed	True	8	True	False	Nobody expects the counter to break even before the end of next year.	沒有人預期櫃檯在明年年底前就能回本。
+3	10	ui-packed	False		False	False	The ferry company sets aside the upper deck for a school concert each month.	渡輪公司每個月都會將上層甲板撥出來舉辦學校音樂會。
+3	11	ui-packed	True	10	True	False	Its crew turn off the loudspeakers just before the first song.	船員們在第一首歌之前就關掉喇叭。
+3	12	ui-packed	True	11	True	False	Only when the conductor lowers her hand do the children start to sing.	直到指揮家放下手時，孩子們才開始唱歌。
+3	13	ui-packed	True	12	True	False	Passengers on the lower deck say the music sounds twice as loud as it does upstairs.	下層甲板的乘客說，音樂的音量比上層大兩倍。
+3	14	ui-packed	False		True	False	The company has not raised fares since the concerts began.	自演唱會開始以來，該公司就未調漲票價。
+3	15	ui-packed	True	14	True	False	The first return trip takes three times as long as the last one.	第一次回程的時間是上次的三倍。
+3	16	ui-packed	False		True	False	On the way back, the crew are free to join in.	回程時，工作人員可自由加入。
+3	17	ui-packed	True	16	True	False	They do not have to stay on board unless another group is due to arrive.	除非有其他團體即將抵達，否則他們無需留在船上。
+3	18	ui-packed	True	17	True	False	The teachers have asked for an extra crossing, but none has been added yet.	老師們要求增加一次過境，但至今尚未增加。
+3	19	ui-packed	False		False	False	山道に雪が積もる前に、町の職員が診療所を訪ねた。	在山路積雪之前，鎮上的職員造訪了診所。
+3	20	ui-packed	False		True	False	所長が書いた手紙を預かり、ふもとの郵便局へ向かった。	接過所長寫的信，前往山腳下的郵局。
+3	21	ui-packed	False		True	False	そこで、局員の一人に箱を二つ渡された。	於是，他從一名局員那裡接過了兩個箱子。
+3	22	ui-packed	True	21	True	False	先に届いた方には、医師が頼んだ薬が入っていた。	先到的那位，裡面有醫生開的藥。
+3	23	ui-packed	True	22	True	False	もう一つは、看護師が自分で注文したものではなかった。	另一件，則是護士自行訂購的。
+3	24	ui-packed	True	23	True	False	村の学校で使う教材を、先生が受け取りに来ることになっていた。	老師原定會來領取村裡學校使用的教材。
+3	25	ui-packed	True	24	True	False	先生に連絡してから、箱を渡す場所を決めた。	聯絡老師後，決定了交接箱的地點。
+3	26	ui-packed	True	25	True	False	ところが、約束の時刻になっても先生は現れなかった。	然而，即便到了約定的時間，老師也沒有出現。
+3	27	ui-packed	True	26	True	False	仕方なく翌朝もう一度行くことにした。	只好決定隔天早上再去一次。
+3	28	ui-packed	False		False	False	妹が作った椅子を、父が会場まで運んでくれた。	父親把妹妹做的椅子搬到了會場。
+3	29	ui-packed	True	28	True	False	私はその隣に、自分で直した棚を置いた。	我在旁邊放了一個自己修理好的架子。
+3	30	ui-packed	True	28	True	False	初めて見た人は、どちらも父が作ったと思うらしい。	第一次看到的人，聽說都覺得都是父親做的。
+3	31	ui-packed	True	30	True	False	父は家具を作るのが得意なわけではない。	我父親並不擅長製作傢俱。
+3	32	ui-packed	True	28	True	False	むしろ私たちが困ったときに、材料を探してきてくれる。	倒不如說，在我們遇到困難時，他會幫我們找材料。
+3	33	ui-packed	False		True	False	去年までは、展示が終わるとすぐに家に持ち帰っていた。	直到去年為止，展覽結束後我都會立刻把它帶回家。
+3	34	ui-packed	True	28	True	False	今年は、希望者に限って作品を貸し出すことになった。	今年，決定僅限有需求者出借作品。
+3	35	ui-packed	True	28	True	False	私が借りたのは、小学生が彫った小さな鳥だ。	我借的是一隻由小學生雕刻的小鳥。
+3	36	ui-packed	True	35	True	False	返す前に、作った本人に感想を伝えておきたい。	在還回去之前，我想先向創作者表達我的感想。
+3	1	ui-v6	False		False	False	Until this spring the owners of the covered market rented out every stall.	直到今年春天，蓋屋市場的老闆們都出租了每一個攤位。
+3	2	ui-v6	True	1	True	False	They gave up two of them so that people could bring in broken appliances.	他們放棄了其中兩間，好讓人們能把損壞的電器搬進來。
+3	3	ui-v6	False		False	False	At first a repair took twice as long as a replacement.	起初，維修花的時間是更換的兩倍。
+3	4	ui-v6	True	3	True	False	There are now three electricians on duty, but only one can sign off the work.	目前有三名電工值班，但只有一人能簽收工程。
+3	5	ui-v6	False		False	False	Those who lend a hand do not have to pay for the parts.	提供協助的人無需支付零件費用。
+3	6	ui-v6	False		False	False	The others are charged for the parts alone.	其他人僅需支付零件費用。
+3	7	ui-v6	False		False	False	The owners have yet to decide whether to extend the trial.	業主尚未決定是否延長審理期限。
+3	8	ui-v6	True	7	True	False	The work costs less than it used to, even after the increase in rent.	即便租金上漲，工程成本仍比以往低。
+3	9	ui-v6	True	8	True	False	Nobody expects the counter to break even before the end of next year.	沒有人預期櫃檯在明年年底前就能回本。
+3	10	ui-v6	False		False	False	The ferry company sets aside the upper deck for a school concert each month.	渡輪公司每個月都會將上層甲板撥出來舉辦學校音樂會。
+3	11	ui-v6	True	10	True	False	Its crew turn off the loudspeakers just before the first song.	船員們在第一首歌之前就關掉喇叭。
+3	12	ui-v6	True	11	True	False	Only when the conductor lowers her hand do the children start to sing.	直到指揮家放下手時，孩子們才開始唱歌。
+3	13	ui-v6	True	12	True	False	Passengers on the lower deck say the music sounds twice as loud as it does upstairs.	下層甲板的乘客說，音樂的音量比上層大兩倍。
+3	14	ui-v6	False		False	False	The company has not raised fares since the concerts began.	自演唱會開始以來，該公司就未調漲票價。
+3	15	ui-v6	True	14	True	False	The first return trip takes three times as long as the last one.	第一次回程的時間是上次的三倍。
+3	16	ui-v6	False		False	False	On the way back, the crew are free to join in.	回程時，工作人員可自由加入。
+3	17	ui-v6	True	16	True	False	They do not have to stay on board unless another group is due to arrive.	除非有其他團體即將抵達，否則他們無需留在船上。
+3	18	ui-v6	True	17	True	False	The teachers have asked for an extra crossing, but none has been added yet.	老師們要求增加一次過境，但至今尚未增加。
+3	19	ui-v6	False		True	False	山道に雪が積もる前に、町の職員が診療所を訪ねた。	在山路積雪之前，鎮上的職員造訪了診所。
+3	20	ui-v6	False		True	False	所長が書いた手紙を預かり、ふもとの郵便局へ向かった。	接過所長寫的信，前往山腳下的郵局。
+3	21	ui-v6	False		True	False	そこで、局員の一人に箱を二つ渡された。	於是，他從一名局員那裡接過了兩個箱子。
+3	22	ui-v6	True	21	True	False	先に届いた方には、医師が頼んだ薬が入っていた。	先到的那位，裡面有醫生開的藥。
+3	23	ui-v6	True	22	True	False	もう一つは、看護師が自分で注文したものではなかった。	另一件，則是護士自行訂購的。
+3	24	ui-v6	True	23	True	False	村の学校で使う教材を、先生が受け取りに来ることになっていた。	老師原定會來領取村裡學校使用的教材。
+3	25	ui-v6	True	24	True	False	先生に連絡してから、箱を渡す場所を決めた。	聯絡老師後，決定了交接箱的地點。
+3	26	ui-v6	True	25	True	False	ところが、約束の時刻になっても先生は現れなかった。	然而，即便到了約定的時間，老師也沒有出現。
+3	27	ui-v6	True	26	True	False	仕方なく翌朝もう一度行くことにした。	只好決定隔天早上再去一次。
+3	28	ui-v6	False		True	False	妹が作った椅子を、父が会場まで運んでくれた。	父親把妹妹做的椅子搬到了會場。
+3	29	ui-v6	True	28	True	False	私はその隣に、自分で直した棚を置いた。	我在旁邊放了一個自己修理好的架子。
+3	30	ui-v6	True	28	True	False	初めて見た人は、どちらも父が作ったと思うらしい。	第一次看到的人，聽說都覺得都是父親做的。
+3	31	ui-v6	True	28	True	False	父は家具を作るのが得意なわけではない。	我父親並不擅長製作傢俱。
+3	32	ui-v6	True	28	True	False	むしろ私たちが困ったときに、材料を探してきてくれる。	倒不如說，在我們遇到困難時，他會幫我們找材料。
+3	33	ui-v6	False		True	False	去年までは、展示が終わるとすぐに家に持ち帰っていた。	直到去年為止，展覽結束後我都會立刻把它帶回家。
+3	34	ui-v6	True	28	True	False	今年は、希望者に限って作品を貸し出すことになった。	今年，決定僅限有需求者出借作品。
+3	35	ui-v6	True	28	True	False	私が借りたのは、小学生が彫った小さな鳥だ。	我借的是一隻由小學生雕刻的小鳥。
+3	36	ui-v6	True	28	True	False	返す前に、作った本人に感想を伝えておきたい。	在還回去之前，我想先向做出的人表達我的感想。
+3	1	sak					Until this spring the owners of the covered market rented out every stall.	直到今年春天，蓋屋市場的老闆們都出租了每一個攤位。
+3	2	sak					They gave up two of them so that people could bring in broken appliances.	他們放棄了其中兩件，好讓人們能把損壞的電器送進來。
+3	3	sak					At first a repair took twice as long as a replacement.	起初，維修的時間是更換的兩倍。
+3	4	sak					There are now three electricians on duty, but only one can sign off the work.	現在有三名電工在值班，但只有一人能簽收工程。
+3	5	sak					Those who lend a hand do not have to pay for the parts.	幫忙的人不需要支付零件費用。
+3	6	sak					The others are charged for the parts alone.	其他人僅需支付零件費用。
+3	7	sak					The owners have yet to decide whether to extend the trial.	業主尚未決定是否延長審理期限。
+3	8	sak					The work costs less than it used to, even after the increase in rent.	即便租金上漲，工程成本仍比以往低。
+3	9	sak					Nobody expects the counter to break even before the end of next year.	沒人預期櫃檯在明年年底前就能回本。
+3	10	sak					The ferry company sets aside the upper deck for a school concert each month.	渡輪公司每個月都會將上層甲板撥出來舉辦學校音樂會。
+3	11	sak					Its crew turn off the loudspeakers just before the first song.	劇團在第一首歌之前就關掉喇叭。
+3	12	sak					Only when the conductor lowers her hand do the children start to sing.	直到指揮員放手，孩子們才開始唱歌。
+3	13	sak					Passengers on the lower deck say the music sounds twice as loud as it does upstairs.	下層甲板的乘客說，音樂的音量比上層大兩倍。
+3	14	sak					The company has not raised fares since the concerts began.	自音樂會開始以來，劇團就沒有調漲票價。
+3	15	sak					The first return trip takes three times as long as the last one.	第一次回程的時間是上次的三倍。
+3	16	sak					On the way back, the crew are free to join in.	回程時，船員可以自由加入。
+3	17	sak					They do not have to stay on board unless another group is due to arrive.	除非有其他團體即將抵達，否則無需留在船上。
+3	18	sak					The teachers have asked for an extra crossing, but none has been added yet.	老師們要求增加一次過渡，但至今尚未增加。
+3	19	sak					山道に雪が積もる前に、町の職員が診療所を訪ねた。	在山路積雪之前，鎮上的職員造訪了診所。
+3	20	sak					所長が書いた手紙を預かり、ふもとの郵便局へ向かった。	接過所長寫的信，前往山腳下的郵局。
+3	21	sak					そこで、局員の一人に箱を二つ渡された。	在那裡，一名職員遞給我兩個箱子。
+3	22	sak					先に届いた方には、医師が頼んだ薬が入っていた。	先到的那個裡面，是醫生要求的藥。
+3	23	sak					もう一つは、看護師が自分で注文したものではなかった。	另一個則不是護士親自訂購的。
+3	24	sak					村の学校で使う教材を、先生が受け取りに来ることになっていた。	老師原定會來領取村裡學校使用的教材。
+3	25	sak					先生に連絡してから、箱を渡す場所を決めた。	在聯絡老師後，決定好交接箱子的地點。
+3	26	sak					ところが、約束の時刻になっても先生は現れなかった。	然而，到了約定的時間，老師仍未現身。
+3	27	sak					仕方なく翌朝もう一度行くことにした。	只好決定隔天早上再去一次。
+3	28	sak					妹が作った椅子を、父が会場まで運んでくれた。	父親把妹妹做的椅子搬到了會場。
+3	29	sak					私はその隣に、自分で直した棚を置いた。	我在旁邊放了一個自己修理好的架子。
+3	30	sak					初めて見た人は、どちらも父が作ったと思うらしい。	第一次看到的人，似乎都覺得都是父親做的。
+3	31	sak					父は家具を作るのが得意なわけではない。	父親並不擅長製作家具。
+3	32	sak					むしろ私たちが困ったときに、材料を探してきてくれる。	相反地，每當我們遇到困難時，他都會幫我們找材料。
+3	33	sak					去年までは、展示が終わるとすぐに家に持ち帰っていた。	直到去年為止，展覽結束後我都會立刻把作品帶回家。
+3	34	sak					今年は、希望者に限って作品を貸し出すことになった。	今年，則決定僅限有需求的人可借閱作品。
+3	35	sak					私が借りたのは、小学生が彫った小さな鳥だ。	我借的是一隻由小學生雕刻的小鳥。
+3	36	sak					返す前に、作った本人に感想を伝えておきたい。	在還回去之前，我想先向創作者傳達我的感想。
+3	1	ui-grammar	False		False	False	Until this spring the owners of the covered market rented out every stall.	直到今年春天，蓋屋市場的老闆們都出租了每一個攤位。
+3	2	ui-grammar	True	1	True	False	They gave up two of them so that people could bring in broken appliances.	他們放棄了其中兩間，好讓人們能把損壞的電器搬進來。
+3	3	ui-grammar	False		True	False	At first a repair took twice as long as a replacement.	起初，維修花的時間是更換的兩倍。
+3	4	ui-grammar	True	3	True	False	There are now three electricians on duty, but only one can sign off the work.	目前有三名電工值班，但只有一人能簽收工程。
+3	5	ui-grammar	True	4	True	False	Those who lend a hand do not have to pay for the parts.	提供協助的人無需支付零件費用。
+3	6	ui-grammar	True	5	True	False	The others are charged for the parts alone.	其他人僅需支付零件費用。
+3	7	ui-grammar	False		True	False	The owners have yet to decide whether to extend the trial.	業主尚未決定是否延長審理期限。
+3	8	ui-grammar	True	7	True	False	The work costs less than it used to, even after the increase in rent.	即便租金上漲，工程成本仍比以往低。
+3	9	ui-grammar	True	8	True	False	Nobody expects the counter to break even before the end of next year.	沒有人預期櫃檯在明年年底前就能回本。
+3	10	ui-grammar	False		False	False	The ferry company sets aside the upper deck for a school concert each month.	渡輪公司每個月都會將上層甲板撥出來舉辦學校音樂會。
+3	11	ui-grammar	True	10	True	False	Its crew turn off the loudspeakers just before the first song.	船員們在第一首歌之前就關掉喇叭。
+3	12	ui-grammar	True	11	True	False	Only when the conductor lowers her hand do the children start to sing.	直到指揮家放下手時，孩子們才開始唱歌。
+3	13	ui-grammar	True	12	True	False	Passengers on the lower deck say the music sounds twice as loud as it does upstairs.	下層甲板的乘客說，音樂的音量比上層大兩倍。
+3	14	ui-grammar	False		True	False	The company has not raised fares since the concerts began.	自演唱會開始以來，該公司就未調漲票價。
+3	15	ui-grammar	True	14	True	False	The first return trip takes three times as long as the last one.	第一次回程的時間是上次的三倍。
+3	16	ui-grammar	False		True	False	On the way back, the crew are free to join in.	回程時，工作人員可自由加入。
+3	17	ui-grammar	True	16	True	False	They do not have to stay on board unless another group is due to arrive.	除非有其他團體即將抵達，否則他們無需留在船上。
+3	18	ui-grammar	True	17	True	False	The teachers have asked for an extra crossing, but none has been added yet.	老師們要求增加一次過境，但至今尚未增加。
+3	19	ui-grammar	False		False	False	山道に雪が積もる前に、町の職員が診療所を訪ねた。	在山路積雪之前，鎮上的職員造訪了診所。
+3	20	ui-grammar	False		True	False	所長が書いた手紙を預かり、ふもとの郵便局へ向かった。	接過所長寫的信，前往山腳下的郵局。
+3	21	ui-grammar	False		True	False	そこで、局員の一人に箱を二つ渡された。	於是，他從一名局員那裡接過了兩個箱子。
+3	22	ui-grammar	True	21	True	False	先に届いた方には、医師が頼んだ薬が入っていた。	先到的那位，裡面有醫生開的藥。
+3	23	ui-grammar	True	22	True	False	もう一つは、看護師が自分で注文したものではなかった。	另一件，則是護士自行訂購的。
+3	24	ui-grammar	True	23	True	False	村の学校で使う教材を、先生が受け取りに来ることになっていた。	老師原定會來領取村裡學校使用的教材。
+3	25	ui-grammar	True	24	True	False	先生に連絡してから、箱を渡す場所を決めた。	聯絡老師後，決定了交接箱的地點。
+3	26	ui-grammar	True	25	True	False	ところが、約束の時刻になっても先生は現れなかった。	然而，即便到了約定的時間，老師也沒有出現。
+3	27	ui-grammar	True	26	True	False	仕方なく翌朝もう一度行くことにした。	只好決定隔天早上再去一次。
+3	28	ui-grammar	False		False	False	妹が作った椅子を、父が会場まで運んでくれた。	父親把妹妹做的椅子搬到了會場。
+3	29	ui-grammar	True	28	True	False	私はその隣に、自分で直した棚を置いた。	我在旁邊放了一個自己修理好的架子。
+3	30	ui-grammar	True	28	True	False	初めて見た人は、どちらも父が作ったと思うらしい。	第一次看到的人，聽說都覺得都是父親做的。
+3	31	ui-grammar	True	30	True	False	父は家具を作るのが得意なわけではない。	我父親並不擅長製作傢俱。
+3	32	ui-grammar	True	28	True	False	むしろ私たちが困ったときに、材料を探してきてくれる。	倒不如說，在我們遇到困難時，他會幫我們找材料。
+3	33	ui-grammar	False		True	False	去年までは、展示が終わるとすぐに家に持ち帰っていた。	直到去年為止，展覽結束後我都會立刻把它帶回家。
+3	34	ui-grammar	True	28	True	False	今年は、希望者に限って作品を貸し出すことになった。	今年，決定僅限有需求者出借作品。
+3	35	ui-grammar	True	28	True	False	私が借りたのは、小学生が彫った小さな鳥だ。	我借的是一隻由小學生雕刻的小鳥。
+3	36	ui-grammar	True	35	True	False	返す前に、作った本人に感想を伝えておきたい。	在還回去之前，我想先向創作者表達我的感想。
+3	1	ui-count	False		False	False	Until this spring the owners of the covered market rented out every stall.	直到今年春天，蓋屋市場的老闆們都出租了每一個攤位。
+3	2	ui-count	True	1	True	False	They gave up two of them so that people could bring in broken appliances.	他們放棄了其中兩間，好讓人們能把損壞的電器搬進來。
+3	3	ui-count	False		True	False	At first a repair took twice as long as a replacement.	起初，維修花的時間是更換的兩倍。
+3	4	ui-count	True	3	True	False	There are now three electricians on duty, but only one can sign off the work.	目前有三名電工值班，但只有一人能簽收工程。
+3	5	ui-count	True	4	True	False	Those who lend a hand do not have to pay for the parts.	提供協助的人無需支付零件費用。
+3	6	ui-count	True	5	True	False	The others are charged for the parts alone.	其他人僅需支付零件費用。
+3	7	ui-count	False		True	False	The owners have yet to decide whether to extend the trial.	業主尚未決定是否延長審理期限。
+3	8	ui-count	True	7	True	False	The work costs less than it used to, even after the increase in rent.	即便租金上漲，工程成本仍比以往低。
+3	9	ui-count	True	8	True	False	Nobody expects the counter to break even before the end of next year.	沒有人預期櫃檯在明年年底前就能回本。
+3	10	ui-count	False		False	False	The ferry company sets aside the upper deck for a school concert each month.	渡輪公司每個月都會將上層甲板撥出來舉辦學校音樂會。
+3	11	ui-count	True	10	True	False	Its crew turn off the loudspeakers just before the first song.	船員們在第一首歌之前就關掉喇叭。
+3	12	ui-count	True	11	True	False	Only when the conductor lowers her hand do the children start to sing.	直到指揮家放下手時，孩子們才開始唱歌。
+3	13	ui-count	True	12	True	False	Passengers on the lower deck say the music sounds twice as loud as it does upstairs.	下層甲板的乘客說，音樂的音量比上層大兩倍。
+3	14	ui-count	False		True	False	The company has not raised fares since the concerts began.	自演唱會開始以來，該公司就未調漲票價。
+3	15	ui-count	True	14	True	False	The first return trip takes three times as long as the last one.	第一次回程的時間是上次的三倍。
+3	16	ui-count	False		True	False	On the way back, the crew are free to join in.	回程時，工作人員可自由加入。
+3	17	ui-count	True	16	True	False	They do not have to stay on board unless another group is due to arrive.	除非有其他團體即將抵達，否則他們無需留在船上。
+3	18	ui-count	True	17	True	False	The teachers have asked for an extra crossing, but none has been added yet.	老師們要求增加一次過境，但至今尚未增加。
+3	19	ui-count	False		False	False	山道に雪が積もる前に、町の職員が診療所を訪ねた。	在山路積雪之前，鎮上的職員造訪了診所。
+3	20	ui-count	False		True	False	所長が書いた手紙を預かり、ふもとの郵便局へ向かった。	接過所長寫的信，前往山腳下的郵局。
+3	21	ui-count	False		True	False	そこで、局員の一人に箱を二つ渡された。	於是，他從一名局員那裡接過了兩個箱子。
+3	22	ui-count	True	21	True	False	先に届いた方には、医師が頼んだ薬が入っていた。	先到的那位，裡面有醫生開的藥。
+3	23	ui-count	True	22	True	False	もう一つは、看護師が自分で注文したものではなかった。	另一件，則是護士自行訂購的。
+3	24	ui-count	True	23	True	False	村の学校で使う教材を、先生が受け取りに来ることになっていた。	老師原定會來領取村裡學校使用的教材。
+3	25	ui-count	True	24	True	False	先生に連絡してから、箱を渡す場所を決めた。	聯絡老師後，決定了交接箱的地點。
+3	26	ui-count	True	25	True	False	ところが、約束の時刻になっても先生は現れなかった。	然而，即便到了約定的時間，老師也沒有出現。
+3	27	ui-count	True	26	True	False	仕方なく翌朝もう一度行くことにした。	只好決定隔天早上再去一次。
+3	28	ui-count	False		False	False	妹が作った椅子を、父が会場まで運んでくれた。	父親把妹妹做的椅子搬到了會場。
+3	29	ui-count	True	28	True	False	私はその隣に、自分で直した棚を置いた。	我在旁邊放了一個自己修理好的架子。
+3	30	ui-count	True	28	True	False	初めて見た人は、どちらも父が作ったと思うらしい。	第一次看到的人，聽說都覺得都是父親做的。
+3	31	ui-count	True	30	True	False	父は家具を作るのが得意なわけではない。	我父親並不擅長製作傢俱。
+3	32	ui-count	True	28	True	False	むしろ私たちが困ったときに、材料を探してきてくれる。	倒不如說，在我們遇到困難時，他會幫我們找材料。
+3	33	ui-count	False		True	False	去年までは、展示が終わるとすぐに家に持ち帰っていた。	直到去年為止，展覽結束後我都會立刻把它帶回家。
+3	34	ui-count	True	28	True	False	今年は、希望者に限って作品を貸し出すことになった。	今年，決定僅限有需求者出借作品。
+3	35	ui-count	True	28	True	False	私が借りたのは、小学生が彫った小さな鳥だ。	我借的是一隻由小學生雕刻的小鳥。
+3	36	ui-count	True	35	True	False	返す前に、作った本人に感想を伝えておきたい。	在還回去之前，我想先向創作者表達我的感想。
+3	1	ui-chain	False		False	False	Until this spring the owners of the covered market rented out every stall.	直到今年春天，蓋屋市場的老闆們都出租了每一個攤位。
+3	2	ui-chain	True	1	True	False	They gave up two of them so that people could bring in broken appliances.	他們放棄了其中兩間，好讓人們能把損壞的電器搬進來。
+3	3	ui-chain	False		True	False	At first a repair took twice as long as a replacement.	起初，維修花的時間是更換的兩倍。
+3	4	ui-chain	True	3	True	False	There are now three electricians on duty, but only one can sign off the work.	目前有三名電工值班，但只有一人能簽收工程。
+3	5	ui-chain	True	4	True	False	Those who lend a hand do not have to pay for the parts.	提供協助的人無需支付零件費用。
+3	6	ui-chain	True	5	True	False	The others are charged for the parts alone.	其他人僅需支付零件費用。
+3	7	ui-chain	False		True	False	The owners have yet to decide whether to extend the trial.	業主尚未決定是否延長審理期限。
+3	8	ui-chain	True	7	True	False	The work costs less than it used to, even after the increase in rent.	即便租金上漲，工程成本仍比以往低。
+3	9	ui-chain	True	8	True	False	Nobody expects the counter to break even before the end of next year.	沒有人預期櫃檯在明年年底前就能回本。
+3	10	ui-chain	False		False	False	The ferry company sets aside the upper deck for a school concert each month.	渡輪公司每個月都會將上層甲板撥出來舉辦學校音樂會。
+3	11	ui-chain	True	10	True	False	Its crew turn off the loudspeakers just before the first song.	船員們在第一首歌之前就關掉喇叭。
+3	12	ui-chain	True	11	True	False	Only when the conductor lowers her hand do the children start to sing.	直到指揮家放下手時，孩子們才開始唱歌。
+3	13	ui-chain	True	12	True	False	Passengers on the lower deck say the music sounds twice as loud as it does upstairs.	下層甲板的乘客說，音樂的音量比上層大兩倍。
+3	14	ui-chain	False		True	False	The company has not raised fares since the concerts began.	自演唱會開始以來，該公司就未調漲票價。
+3	15	ui-chain	True	14	True	False	The first return trip takes three times as long as the last one.	第一次回程的時間是上次的三倍。
+3	16	ui-chain	False		True	False	On the way back, the crew are free to join in.	回程時，工作人員可自由加入。
+3	17	ui-chain	True	16	True	False	They do not have to stay on board unless another group is due to arrive.	除非有其他團體即將抵達，否則他們無需留在船上。
+3	18	ui-chain	True	17	True	False	The teachers have asked for an extra crossing, but none has been added yet.	老師們要求增加一次過境，但至今尚未增加。
+3	19	ui-chain	False		False	False	山道に雪が積もる前に、町の職員が診療所を訪ねた。	在山路積雪之前，鎮上的職員造訪了診所。
+3	20	ui-chain	False		True	False	所長が書いた手紙を預かり、ふもとの郵便局へ向かった。	接過所長寫的信，前往山腳下的郵局。
+3	21	ui-chain	False		True	False	そこで、局員の一人に箱を二つ渡された。	於是，他從一名局員那裡接過了兩個箱子。
+3	22	ui-chain	True	21	True	False	先に届いた方には、医師が頼んだ薬が入っていた。	先到的那位，裡面有醫生開的藥。
+3	23	ui-chain	True	22	True	False	もう一つは、看護師が自分で注文したものではなかった。	另一件，則是護士自行訂購的。
+3	24	ui-chain	True	23	True	False	村の学校で使う教材を、先生が受け取りに来ることになっていた。	老師原定會來領取村裡學校使用的教材。
+3	25	ui-chain	True	24	True	False	先生に連絡してから、箱を渡す場所を決めた。	聯絡老師後，決定了交接箱的地點。
+3	26	ui-chain	True	25	True	False	ところが、約束の時刻になっても先生は現れなかった。	然而，即便到了約定的時間，老師也沒有出現。
+3	27	ui-chain	True	26	True	False	仕方なく翌朝もう一度行くことにした。	只好決定隔天早上再去一次。
+3	28	ui-chain	False		False	False	妹が作った椅子を、父が会場まで運んでくれた。	父親把妹妹做的椅子搬到了會場。
+3	29	ui-chain	True	28	True	False	私はその隣に、自分で直した棚を置いた。	我在旁邊放了一個自己修理好的架子。
+3	30	ui-chain	True	28	True	False	初めて見た人は、どちらも父が作ったと思うらしい。	第一次看到的人，聽說都覺得都是父親做的。
+3	31	ui-chain	True	30	True	False	父は家具を作るのが得意なわけではない。	我父親並不擅長製作傢俱。
+3	32	ui-chain	True	28	True	False	むしろ私たちが困ったときに、材料を探してきてくれる。	倒不如說，在我們遇到困難時，他會幫我們找材料。
+3	33	ui-chain	False		True	False	去年までは、展示が終わるとすぐに家に持ち帰っていた。	直到去年為止，展覽結束後我都會立刻把它帶回家。
+3	34	ui-chain	True	28	True	False	今年は、希望者に限って作品を貸し出すことになった。	今年，決定僅限有需求者出借作品。
+3	35	ui-chain	True	28	True	False	私が借りたのは、小学生が彫った小さな鳥だ。	我借的是一隻由小學生雕刻的小鳥。
+3	36	ui-chain	True	35	True	False	返す前に、作った本人に感想を伝えておきたい。	在還回去之前，我想先向創作者表達我的感想。
+3	1	ui-joined	False		False	False	Until this spring the owners of the covered market rented out every stall.	直到今年春天，蓋屋市場的老闆們都出租了每一個攤位。
+3	2	ui-joined	True	1	True	False	They gave up two of them so that people could bring in broken appliances.	他們放棄了其中兩間，好讓人們能把損壞的電器搬進來。
+3	3	ui-joined	False		True	False	At first a repair took twice as long as a replacement.	起初，維修花的時間是更換的兩倍。
+3	4	ui-joined	True	3	True	False	There are now three electricians on duty, but only one can sign off the work.	目前有三名電工值班，但只有一人能簽收工程。
+3	5	ui-joined	True	4	True	False	Those who lend a hand do not have to pay for the parts.	提供協助的人無需支付零件費用。
+3	6	ui-joined	True	5	True	False	The others are charged for the parts alone.	其他人僅需支付零件費用。
+3	7	ui-joined	False		True	False	The owners have yet to decide whether to extend the trial.	業主尚未決定是否延長審理期限。
+3	8	ui-joined	True	7	True	False	The work costs less than it used to, even after the increase in rent.	即便租金上漲，工程成本仍比以往低。
+3	9	ui-joined	True	8	True	False	Nobody expects the counter to break even before the end of next year.	沒有人預期櫃檯在明年年底前就能回本。
+3	10	ui-joined	False		False	False	The ferry company sets aside the upper deck for a school concert each month.	渡輪公司每個月都會將上層甲板撥出來舉辦學校音樂會。
+3	11	ui-joined	True	10	True	False	Its crew turn off the loudspeakers just before the first song.	船員們在第一首歌之前就關掉喇叭。
+3	12	ui-joined	True	11	True	False	Only when the conductor lowers her hand do the children start to sing.	直到指揮家放下手時，孩子們才開始唱歌。
+3	13	ui-joined	True	12	True	False	Passengers on the lower deck say the music sounds twice as loud as it does upstairs.	下層甲板的乘客說，音樂的音量比上層大兩倍。
+3	14	ui-joined	False		True	False	The company has not raised fares since the concerts began.	自演唱會開始以來，該公司就未調漲票價。
+3	15	ui-joined	True	14	True	False	The first return trip takes three times as long as the last one.	第一次回程的時間是上次的三倍。
+3	16	ui-joined	False		True	False	On the way back, the crew are free to join in.	回程時，工作人員可自由加入。
+3	17	ui-joined	True	16	True	False	They do not have to stay on board unless another group is due to arrive.	除非有其他團體即將抵達，否則他們無需留在船上。
+3	18	ui-joined	True	17	True	False	The teachers have asked for an extra crossing, but none has been added yet.	老師們要求增加一次過境，但至今尚未增加。
+3	19	ui-joined	False		False	False	山道に雪が積もる前に、町の職員が診療所を訪ねた。	在山路積雪之前，鎮上的職員造訪了診所。
+3	20	ui-joined	False		True	False	所長が書いた手紙を預かり、ふもとの郵便局へ向かった。	接過所長寫的信，前往山腳下的郵局。
+3	21	ui-joined	False		True	False	そこで、局員の一人に箱を二つ渡された。	於是，他從一名局員那裡接過了兩個箱子。
+3	22	ui-joined	True	21	True	False	先に届いた方には、医師が頼んだ薬が入っていた。	先到的那位，裡面有醫生開的藥。
+3	23	ui-joined	True	22	True	False	もう一つは、看護師が自分で注文したものではなかった。	另一件，則是護士自行訂購的。
+3	24	ui-joined	True	23	True	False	村の学校で使う教材を、先生が受け取りに来ることになっていた。	老師原定會來領取村裡學校使用的教材。
+3	25	ui-joined	True	24	True	False	先生に連絡してから、箱を渡す場所を決めた。	聯絡老師後，決定了交接箱的地點。
+3	26	ui-joined	True	25	True	False	ところが、約束の時刻になっても先生は現れなかった。	然而，即便到了約定的時間，老師也沒有出現。
+3	27	ui-joined	True	26	True	False	仕方なく翌朝もう一度行くことにした。	只好決定隔天早上再去一次。
+3	28	ui-joined	False		False	False	妹が作った椅子を、父が会場まで運んでくれた。	父親把妹妹做的椅子搬到了會場。
+3	29	ui-joined	True	28	True	False	私はその隣に、自分で直した棚を置いた。	我在旁邊放了一個自己修理好的架子。
+3	30	ui-joined	True	28	True	False	初めて見た人は、どちらも父が作ったと思うらしい。	第一次看到的人，聽說都覺得都是父親做的。
+3	31	ui-joined	True	30	True	False	父は家具を作るのが得意なわけではない。	我父親並不擅長製作傢俱。
+3	32	ui-joined	True	28	True	False	むしろ私たちが困ったときに、材料を探してきてくれる。	倒不如說，在我們遇到困難時，他會幫我們找材料。
+3	33	ui-joined	False		True	False	去年までは、展示が終わるとすぐに家に持ち帰っていた。	直到去年為止，展覽結束後我都會立刻把它帶回家。
+3	34	ui-joined	True	28	True	False	今年は、希望者に限って作品を貸し出すことになった。	今年，決定僅限有需求者出借作品。
+3	35	ui-joined	True	28	True	False	私が借りたのは、小学生が彫った小さな鳥だ。	我借的是一隻由小學生雕刻的小鳥。
+3	36	ui-joined	True	35	True	False	返す前に、作った本人に感想を伝えておきたい。	在還回去之前，我想先向創作者表達我的感想。

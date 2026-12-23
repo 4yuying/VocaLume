@@ -1,0 +1,47 @@
+[
+ {
+  "role": "f16",
+  "mode": "blind",
+  "slot": 1,
+  "seq": 1,
+  "attempt": 2,
+  "label": "maple-blind-1-1-2",
+  "accepted": true,
+  "reason": "",
+  "load": "6f6d99117d3afadec5e4170e72dec63bce414225b76a7042013c79259e77bf1a",
+  "sha": "103b2d055ac26386156beea3b585ea2d174295c4378e9779189f682656027499",
+  "audit": {
+   "native": "0b388995107db6825b2be7dd66d0f0c5b42e4cd498b7a1a0bfd6785d29aac5d9",
+   "prompt": "be6cba73fffeb6d65237a00d8a7316f73894360dfca0b248b1a26c27bb186f00"
+  }
+ },
+ {
+  "role": "sak",
+  "mode": "blind",
+  "slot": 1,
+  "seq": 2,
+  "attempt": 2,
+  "label": "maple-blind-1-2-2",
+  "accepted": true,
+  "reason": "",
+  "load": "2108d8a8c8430576d2d053c17521d8618e1bd641715614754eef1f97f7c7a43a",
+  "sha": "e93aac8d332805a545dba79477eb51377a1e8745cc476fb2a710d95e3a776537",
+  "audit": {}
+ },
+ {
+  "role": "v6",
+  "mode": "blind",
+  "slot": 1,
+  "seq": 3,
+  "attempt": 1,
+  "label": "maple-blind-1-3-1",
+  "accepted": true,
+  "reason": "",
+  "load": "c24a9353b8d0425ea59ee27159bdd9a0a724ce95b1d2b9b9bcf089b142311067",
+  "sha": "004e75fa265a2297c827a7cf30cff0774fe842ff26c028bd93a83b52d4338a19",
+  "audit": {
+   "native": "b0e6cf8e456bc9f68eb366d54adaae951f02ac34726ac8bf0faa1150d2145a34",
+   "prompt": "8a509e398f85ba688e3d9b37d38b38e7121b7ccdf7a2c99a9beea3c4a0c33ab2"
+  }
+ }
+]

@@ -1,0 +1,46 @@
+[
+ {"lang":"en","title":"A workshop for the town clocks","paras":[
+  "The town has moved its clock repair workshop into a former bakery.",
+  "It used to send every faulty clock to a specialist across the river.",
+  "That meant the smallest repair could take as long as a month.",
+  "The new workshop has yet to find a permanent home for its largest tools.",
+  "In the meantime, they are kept under the bench where the bakers used to weigh flour.",
+  "Only the clock above the courthouse still has to make the trip across the river.",
+  "Its hands are too long to fit through the bakery door.",
+  "Replacing them would cost twice as much as making the door wider.",
+  "Even if the town pays for the work today, it will be another year before the clock is back."
+ ]},
+ {"lang":"en","title":"When the last bus leaves the airport","paras":[
+  "The last bus from the airport no longer waits for delayed flights.",
+  "The operator changed the timetable after a driver ran out of hours on the way home.",
+  "On weekdays the bus now leaves half an hour earlier than it did last summer.",
+  "That change does not apply to the service in the opposite direction.",
+  "Travellers arriving late can share a taxi at no extra charge.",
+  "They must ask for a voucher before leaving the terminal.",
+  "It covers the ride as far as the central station but no further.",
+  "Not all of the drivers are willing to accept one.",
+  "Those who do can take up to four passengers at a time."
+ ]},
+ {"lang":"ja","title":"商店街で始めた靴の預かりサービス","paras":[
+  "商店街の靴店では、雨の日に限って革靴を預かっている。",
+  "もとは常連客の一人が、ぬれた靴を乾かしてほしいと頼んだのが始まりだ。",
+  "店員はその間に履く長靴を、客の足に合わせて選んでくれる。",
+  "最初は翌日に取りに来てもらうことにしていた。",
+  "ところが、雨がやむまで待ちたいという声が相次いだ。",
+  "そこで、一週間以内ならいつ引き取りに来てもいいことにした。",
+  "長靴を借りなければ、預かり料もかからない。",
+  "だからといって、靴を磨いてもらえるわけではない。",
+  "閉店後に受け取りたい人には、隣の花屋が鍵を預かることになった。"
+ ]},
+ {"lang":"ja","title":"市民農園で見直された水やり","paras":[
+  "市民農園の利用者は、去年まで毎朝交代で畑に水をまいていた。",
+  "今年は土の状態を調べてから、必要な場所だけにまくようになった。",
+  "そのために市が購入したのは、手のひらに収まる小さな計測器だ。",
+  "使い方を覚えるのにそれほど時間はかからなかった。",
+  "むしろ、当番を決め直す方がずっと大変だったという。",
+  "仕事を終えてからでないと来られない人も少なくない。",
+  "そうした人には、翌朝の分を前の晩に調べてもらっている。",
+  "夜のうちに雨が降った場合は、朝もう一度測り直す。",
+  "手間は増えたが、去年の半分の水で済むようになった。"
+ ]}
+]

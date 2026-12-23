@@ -1,0 +1,325 @@
+diff --git a/extension/background.js b/extension/background.js
+--- a/extension/background.js
++++ b/extension/background.js
+@@ -904,7 +904,7 @@
+  const streamId=await chrome.tabCapture.getMediaStreamId({targetTabId:tabId});
+  running=true;modelStatus='正在擷取分頁聲音';
+  pushSubtitle(null);
+- const reply=await chrome.runtime.sendMessage({type:'offscreen-start',streamId,mode:engineMode,sourceLanguage:speechFrom,
++ const reply=await chrome.runtime.sendMessage({type:'offscreen-start',tabId,streamId,mode:engineMode,sourceLanguage:speechFrom,
+   speechProfile:configured.browserSpeechProfile==='small-fp16'?'small-fp16':'default',recording:captionMode==='record',session:gate.session,performance:desktopPerformance});
+  if(!reply?.ok){running=false;throw new Error(reply?.error||'無法擷取分頁聲音');}
+  await chrome.storage.local.set({captionsHidden:false});
+diff --git a/extension/offscreen.js b/extension/offscreen.js
+--- a/extension/offscreen.js
++++ b/extension/offscreen.js
+@@ -10,7 +10,7 @@
+ function stop(){
+  const s=active;active=null;if(!s)return;
+  clearInterval(s.monitor);clearTimeout(s.timeout);clearTimeout(s.vadTimeout);clearTimeout(s.flushTimeout);clearTimeout(s.restartTimer);
+- s.worker?.terminate();s.vad?.terminate();s.node?.disconnect();s.source?.disconnect();
++ s.worker?.terminate();s.vad?.terminate();s.node?.disconnect();s.source?.disconnect();s.playback?.disconnect();
+  s.stream?.getTracks().forEach(t=>{t.onended=null;t.stop();});s.context?.close().catch(()=>{});
+  s.stopResolve?.({ok:!s.stopFailure,error:s.stopFailure});
+ }
+@@ -184,7 +184,13 @@
+   if(s.desktop)s.performance=m.performance;
+   s.stream=await navigator.mediaDevices.getUserMedia({audio:{mandatory:{chromeMediaSource:'tab',chromeMediaSourceId:m.streamId}},video:false});
+   if(active!==s){s.stream.getTracks().forEach(t=>t.stop());return;}
+-  s.context=new AudioContext();await s.context.resume();s.source=s.context.createMediaStreamSource(s.stream);s.source.connect(s.context.destination);
++  s.context=new AudioContext();await s.context.resume();if(active!==s)return;
++  s.source=s.context.createMediaStreamSource(s.stream);
++  // Only the listening branch changes level. VAD and ASR always get the original stream.
++  if(s.context.createGain){
++   s.playback=s.context.createGain();s.playbackLevel=100;s.lastAudible=100;s.tabId=m.tabId;
++   s.source.connect(s.playback);s.playback.connect(s.context.destination);
++  }else s.source.connect(s.context.destination);
+   await s.context.audioWorklet.addModule('audio-worklet.js');if(active!==s)return;
+   s.node=new AudioWorkletNode(s.context,'subtitle-capture');s.node.port.onmessage=e=>{if(e.data?.type==='flushed')finishInput(s);else sample(s,e.data);};s.source.connect(s.node);s.node.connect(s.context.destination);
+   s.stream.getAudioTracks()[0].onended=()=>{if(active===s){send(s,'speech-error',{error:'分頁音訊已中斷，請重新開始'});stop();}};
+@@ -194,6 +200,25 @@
+  }catch(error){send(s,'speech-error',{error:error.message});stop();throw error;}
+ }
+ chrome.runtime.onMessage.addListener((m,s,reply)=>{
++ if(m.type==='tab-playback'){
++  if(!s.id||s.id!==chrome.runtime.id||s.url!==chrome.runtime.getURL('popup.html'))return;
++  const a=active;
++  if(!a?.playback||a.stopping||!Number.isSafeInteger(m.tabId)||m.tabId!==a.tabId){
++   reply({ok:false});return;
++  }
++  if(m.action!=='read'){
++   if(!a.session||m.session!==a.session){reply({ok:false});return;}
++   const level=m.action==='toggle'?(a.playbackLevel===0?a.lastAudible:0):m.action==='set'?m.level:null;
++   if(!Number.isInteger(level)||level<0||level>100){reply({ok:false});return;}
++   const gain=a.playback.gain,now=a.context.currentTime;
++   if(gain.cancelAndHoldAtTime)gain.cancelAndHoldAtTime(now);
++   else{const current=gain.value;gain.cancelScheduledValues(now);gain.setValueAtTime(current,now);}
++   gain.linearRampToValueAtTime(level/100,now+0.015);
++   if(level>0)a.lastAudible=level;
++   a.playbackLevel=level;
++  }
++  reply({ok:true,text:{session:a.session,level:a.playbackLevel}});return;
++ }
+  if(m.type==='offscreen-performance'){
+   if(s.id===chrome.runtime.id&&active?.desktop&&m.session===active.session){
+    active.performance=m.performance;active.performanceRevision++;
+diff --git a/extension/popup.css b/extension/popup.css
+--- a/extension/popup.css
++++ b/extension/popup.css
+@@ -133,6 +133,16 @@
+ .task-tabs button { min-height: 30px; padding: 4px 5px; }
+ .workspace { padding: 14px; }
+ .speech-dock { display: flex; align-items: center; gap: 10px; padding: 8px 14px; }
++.tab-playback {
++  display: grid; grid-template-columns: auto minmax(0, 1fr) 5ch auto;
++  gap: 4px 10px; align-items: center; padding: 8px 14px;
++  flex-shrink: 0; border-top: 1px solid var(--line); background: var(--ink);
++}
++.tab-playback label { margin: 0; font-weight: 600; }
++.tab-playback input[type=range] { min-width: 0; margin: 0; height: 32px; }
++.tab-playback output { text-align: right; font-variant-numeric: tabular-nums; color: var(--mint); }
++.tab-playback button { min-width: 64px; min-height: 32px; padding: 4px 8px; }
++.tab-playback span { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+ .speech-status { flex: 1 1 auto; min-width: 0; margin: 0; }
+ .speech-dock .actions { flex: 0 1 auto; }
+ .speech-dock .primary, .speech-dock .stop { min-height: 34px; padding: 6px 14px; white-space: nowrap; }
+diff --git a/extension/popup.html b/extension/popup.html
+--- a/extension/popup.html
++++ b/extension/popup.html
+@@ -182,6 +182,13 @@
+       </section>
+     </fieldset>
+   </div>
++  <div class="tab-playback" id="tabPlayback" hidden>
++    <label for="playbackLevel">分頁音量</label>
++    <input type="range" id="playbackLevel" min="0" max="100" step="1" value="100" aria-describedby="playbackHint">
++    <output for="playbackLevel" id="playbackValue">100%</output>
++    <button type="button" id="playbackToggle">靜音</button>
++    <span id="playbackHint">只調整播放音量，不影響字幕辨識。</span>
++  </div>
+   <section id="speechDock" class="speech-dock" aria-label="語音字幕控制" hidden>
+     <div class="speech-status"><span id="captureDot" class="status-dot" aria-hidden="true"></span><p id="status" role="status" aria-live="polite">正在確認字幕狀態…</p></div>
+     <div class="actions"><button id="start" class="primary" type="button" disabled>開始語音字幕</button><button id="stop" class="stop" type="button" disabled hidden>停止收音</button></div>
+diff --git a/extension/popup.js b/extension/popup.js
+--- a/extension/popup.js
++++ b/extension/popup.js
+@@ -25,6 +25,7 @@
+ const isDedicatedHost = host => dedicatedHosts.some(domain => host === domain || host.endsWith('.' + domain));
+ let currentSiteHost = '';
+ let supportedTab = false;
++let popupTabId, playbackSession, playbackRevision = 0, playbackWriting = false;
+ let initialized = false;
+ let navigated = false;
+ let healthReady = false;
+@@ -210,6 +211,7 @@
+   const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
+   let url;
+   try { url = new URL(tab?.url || ''); } catch { /* Internal pages have no usable URL. */ }
++  popupTabId = tab?.id;
+   supportedTab = Boolean(url && ['http:', 'https:'].includes(url.protocol));
+   currentSiteHost = supportedTab ? url.hostname.toLowerCase() : '';
+   const {genericSiteAccess = {}} = await chrome.storage.local.get('genericSiteAccess');
+@@ -288,7 +290,49 @@
+ listen('#writingStyle', 'change', () => savePreferences({writingStyle: $('#writingStyle').value}));
+ listen('#browserSpeechProfile','change',()=>savePreferences({browserSpeechProfile:$('#browserSpeechProfile').value},'翻譯方式已儲存；下次開始時套用'));
+ 
++function showPlayback(level) {
++  $('#playbackLevel').value = String(level);
++  $('#playbackValue').textContent = level + '%';
++  $('#playbackToggle').textContent = level === 0 ? '取消靜音' : '靜音';
++}
++function playbackAvailable() {
++  return supportedTab && Number.isSafeInteger(popupTabId) && lastHealth.captureTabId === popupTabId &&
++    lastHealth.running && !lastHealth.draining && !lastHealth.controlBusy && !pendingAction &&
++    !connectionError && ['browser', 'desktop'].includes(lastHealth.captureRole);
++}
++async function playback(action, level) {
++  if (!playbackAvailable()) {
++    playbackRevision++;
++    playbackSession = undefined;
++    playbackWriting = false;
++    $('#tabPlayback').hidden = true;
++    return;
++  }
++  const write = action !== 'read';
++  if (write ? !playbackSession : playbackWriting) return;
++  const revision = ++playbackRevision;
++  playbackWriting = write;
++  if (action === 'set') showPlayback(level);
++  try {
++    const state = await send({type: 'tab-playback', action, tabId: popupTabId, session: playbackSession, level});
++    if (revision !== playbackRevision || !playbackAvailable()) return;
++    playbackSession = state.session;
++    showPlayback(state.level);
++    $('#tabPlayback').hidden = false;
++  } catch {
++    if (revision === playbackRevision) {
++      playbackSession = undefined;
++      $('#tabPlayback').hidden = true;
++    }
++  } finally {
++    if (revision === playbackRevision) playbackWriting = false;
++  }
++}
++listen('#playbackLevel', 'input', e => playback('set', Number(e.target.value)));
++listen('#playbackToggle', 'click', () => playback('toggle'));
++
+ function renderSpeech() {
++  void playback('read');
+   const d = lastHealth;
+   const busy = Boolean(pendingAction || d.controlBusy || d.draining);
+   $('#speechDock').hidden = activePanel !== 'speech' && !d.running && !busy && !actionError;
+diff --git a/extension/tests/tab-playback.test.mjs b/extension/tests/tab-playback.test.mjs
+new file mode 100644
+--- /dev/null
++++ b/extension/tests/tab-playback.test.mjs
+@@ -0,0 +1,96 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import vm from 'node:vm';
++import fs from 'node:fs';
++import {SpeechResultFilter,cleanText} from '../stream-core.mjs';
++import {Agreement,DecodeQueue,Measurements} from '../streaming.mjs';
++import {PreviewBudget} from '../preview-budget.mjs';
++
++function graph(hold=true) {
++  const popup = {id:'vl',url:'chrome-extension://vl/popup.html'};
++  const contexts=[],automations=[];
++  let listen;
++  const chrome={runtime:{id:'vl',getURL:path=>'chrome-extension://vl/'+path,sendMessage:async()=>({ok:true}),onMessage:{addListener:fn=>listen=fn}}};
++  class Worker {postMessage(){} terminate(){}}
++  class Node {
++    connections=[];
++    connect(target){this.connections.push(target);return target;}
++    disconnect(){this.stopped=true;}
++  }
++  class AudioWorkletNode extends Node {port={};}
++  class AudioContext {
++    constructor(){contexts.push(this);this.sampleRate=48000;this.currentTime=6;this.destination={};this.audioWorklet={addModule:async()=>{}};}
++    resume(){}
++    async close(){this.closed=true;}
++    createMediaStreamSource(){return this.source=new Node();}
++    createGain(){
++      const effect=this.effect=new Node();
++      effect.gain={value:1,
++        ...(hold&&{cancelAndHoldAtTime:t=>automations.push(['hold',t])}),
++        cancelScheduledValues:t=>automations.push(['cancel',t]),
++        setValueAtTime:(v,t)=>automations.push(['anchor',v,t]),
++        linearRampToValueAtTime:(v,t)=>{automations.push(['ramp',v,t]);effect.gain.value=v;}};
++      return effect;
++    }
++  }
++  const stream=async()=>{const track={stop(){this.stopped=true;}};return {getTracks:()=>[track],getAudioTracks:()=>[track]};};
++  const src=fs.readFileSync(new URL('../offscreen.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
++  vm.runInNewContext(src,{chrome,Worker,DesktopWorker:Worker,AudioContext,AudioWorkletNode,navigator:{mediaDevices:{getUserMedia:stream}},
++    SpeechResultFilter,cleanText,Agreement,DecodeQueue,Measurements,PreviewBudget,performance:{now:()=>0},
++    setTimeout:()=>1,clearTimeout(){},setInterval:()=>1,clearInterval(){}});
++  const call=m=>new Promise(reply=>listen(m,{},reply));
++  const start=(session='A',mode='browser')=>call({type:'offscreen-start',streamId:'fake',mode,session,tabId:9});
++  const adjust=(action='read',options={},sender=popup)=>{
++    let result;
++    listen({type:'tab-playback',action,tabId:9,session:'A',...options},sender,x=>result=x);
++    return result;
++  };
++  return {adjust,start,call,automations,contexts,popup,AudioWorkletNode};
++}
++for(const mode of ['browser','desktop']){
++  test(mode+' changes only playback gain, recovers the last level and stops cleanly',async()=>{
++    const h=graph();
++    assert.equal(h.adjust().ok,false);
++    assert.equal((await h.start('A',mode)).ok,true);
++    const {source,effect,destination}=h.contexts[0];
++    assert.equal(source.connections.length,2);
++    assert.equal(source.connections[0],effect);
++    assert.ok(source.connections[1] instanceof h.AudioWorkletNode);
++    assert.deepEqual(effect.connections,[destination]);
++    assert.equal(h.adjust().text.level,100);
++    for(const [op,level,expected] of [['set',34,34],['toggle',null,0],['toggle',null,34],['set',0,0],['toggle',null,34],['set',100,100]]){
++      assert.equal(h.adjust(op,{level}).text.level,expected);
++      assert.equal(h.adjust().text.level,expected);
++      assert.deepEqual(h.automations.slice(-2),[['hold',6],['ramp',expected/100,6.015]]);
++    }
++    await h.call({type:'offscreen-stop'});
++    assert.ok(effect.stopped&&source.stopped&&h.contexts[0].closed);
++    assert.equal(h.adjust('toggle').ok,false);
++  });
++}
++test('only own popup, matching tab and current session may change volume',async()=>{
++  const h=graph();
++  await h.start();
++  for(const sender of [{},{...h.popup,id:'other'},{...h.popup,url:'https://example.invalid/'},{...h.popup,url:h.popup.url+'?fake'}])
++    assert.equal(h.adjust('set',{level:9},sender),undefined);
++  for(const level of [NaN,-5,101,null,undefined,1.1,'50',Infinity])
++    assert.equal(h.adjust('set',{level}).ok,false);
++  for(const opt of [{tabId:8},{tabId:'9'},{session:'old'},{session:null}])
++    assert.equal(h.adjust('toggle',opt).ok,false);
++  assert.equal(h.adjust('fake').ok,false);
++  assert.equal(h.automations.length,0);
++  h.adjust('set',{level:70});
++  await h.call({type:'offscreen-reset',session:'B'});
++  assert.equal(h.adjust('toggle').ok,false);
++  assert.equal(h.adjust('read').text.level,70);
++  assert.equal(h.adjust('toggle',{session:'B'}).text.level,0);
++  await h.start('C');
++  assert.equal(h.adjust('read').text.level,100);
++  assert.equal(h.adjust('toggle',{session:'B'}).ok,false);
++});
++test('rapid slider changes replace scheduled ramps on older audio engines',async()=>{
++  const h=graph(false);await h.start();
++  for(let level=1;level<=90;level++)h.adjust('set',{level});
++  assert.equal(h.adjust().text.level,90);
++  assert.deepEqual(h.automations.slice(-3),[['cancel',6],['anchor',.89,6],['ramp',.90,6.015]]);
++});
+diff --git a/extension/ui-messages-ja.mjs b/extension/ui-messages-ja.mjs
+--- a/extension/ui-messages-ja.mjs
++++ b/extension/ui-messages-ja.mjs
+@@ -1,5 +1,9 @@
+ // Browser extension interface strings.
+ export const UI_JA = {
++  "Tab volume": "タブ音量",
++  "Mute": "ミュート",
++  "Unmute": "ミュート解除",
++  "Only playback changes. Caption recognition is unaffected.": "再生音量だけを調整します。字幕の音声認識には影響しません。",
+   "Caption preview, size & colors": "字幕プレビュー・文字サイズ・色",
+   "Choose models in the App": "アプリでモデルを設定",
+   "Official website": "公式サイト",
+diff --git a/extension/ui-messages-ko.mjs b/extension/ui-messages-ko.mjs
+--- a/extension/ui-messages-ko.mjs
++++ b/extension/ui-messages-ko.mjs
+@@ -1,5 +1,9 @@
+ // Browser extension interface strings.
+ export const UI_KO = {
++  "Tab volume": "탭 음량",
++  "Mute": "음소거",
++  "Unmute": "음소거 해제",
++  "Only playback changes. Caption recognition is unaffected.": "재생 음량만 조절합니다. 자막 음성 인식에는 영향을 주지 않습니다.",
+   "Caption preview, size & colors": "자막 미리보기, 글자 크기 및 색상",
+   "Choose models in the App": "앱에서 모델 설정",
+   "Official website": "공식 웹사이트",
+diff --git a/extension/ui-messages-zh-cn.mjs b/extension/ui-messages-zh-cn.mjs
+--- a/extension/ui-messages-zh-cn.mjs
++++ b/extension/ui-messages-zh-cn.mjs
+@@ -1,5 +1,9 @@
+ // Interface copy only; never convert user text or interpolation values.
+ export const UI_ZH_CN = {
++  "分頁音量": "分页音量",
++  "靜音": "静音",
++  "取消靜音": "取消静音",
++  "只調整播放音量，不影響字幕辨識。": "只调整播放音量，不影响字幕识别。",
+   "字幕預覽、文字大小與顏色": "字幕预览、文字大小与颜色",
+   "開啟 App 調整模型": "打开 App 调整模型",
+   "官方網站": "官方网站",
+diff --git a/extension/ui-messages.mjs b/extension/ui-messages.mjs
+--- a/extension/ui-messages.mjs
++++ b/extension/ui-messages.mjs
+@@ -565,6 +565,10 @@
+   '測試只送出一句示範文字，會使用你的 API 額度。': 'The test sends one sample sentence and uses your API quota.',
+   '連線與執行資訊': 'Connection & diagnostics', '遇到問題時，可提供下方資訊協助排查。': 'If something goes wrong, these details can help troubleshoot it.',
+   '等待資料': 'Waiting for details', '語音字幕控制': 'Live caption controls',
++  "分頁音量": "Tab volume",
++  "靜音": "Mute",
++  "取消靜音": "Unmute",
++  "只調整播放音量，不影響字幕辨識。": "Only playback changes. Caption recognition is unaffected.",
+   '正在確認字幕狀態…': 'Checking caption status…', '開始語音字幕': 'Start captions', '停止收音': 'Stop capture',
+   '正在讀取設定…': 'Loading settings…', '跟隨系統 / Auto': 'Follow system / Auto',
+   '日文': 'Japanese', '英文': 'English', '繁體中文': 'Chinese (Traditional)', '韓文': 'Korean',

@@ -1,0 +1,2057 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 81a1cd7e9b4c1ebd883740e94058012673d586de..67e592d1409b49711436a181534d54fd8bd6f63c 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -5,7 +5,7 @@ This file records user-facing changes. Public previews use `beta-vX.Y.Z` tags. S
+ ## 4.7.2 - 2026-12-20
+ 
+ - Integrate the Build 10 interface, separate desktop and browser translation switches, and transcription-only capture. Drop pending work on switch-off. Register only explicitly configured global shortcuts.
+-- Suppress repeated phrases in Japanese captions with PLaMo 3.
++- Translate eligible web paragraphs in pairs on supported Apple Silicon Macs with PLaMo 3. Improve quote and name handling and suppress repeated phrases in Japanese captions.
+ - Choose local Hy-MT3 1.8B for desktop captions, text translation and connected browser requests. It shares the existing spoken Cantonese download. PLaMo 3 stays the offline default.
+ - Give personal terms priority in Hy-MT3 prompts and filter repeated instructions from model output.
+ - Match YouTube glossary entries across Latin case, character widths and half-width katakana. Channel entries take priority over global entries. Skip protected text such as URLs.
+diff --git a/desktop-app/scripts/build-plamo-metal.cjs b/desktop-app/scripts/build-plamo-metal.cjs
+index 43f9095967bbe16e59623f6b311424fed5fd9d1e..fa5bdd780216b1ed6b3e1db68f8bdb73540cfbac 100644
+--- a/desktop-app/scripts/build-plamo-metal.cjs
++++ b/desktop-app/scripts/build-plamo-metal.cjs
+@@ -15,10 +15,11 @@ module.exports = function buildLocalHelpers(resources) {
+   execFileSync('git', ['-C', src, 'checkout', '-q', 'HEAD', '--', 'include/', 'ggml/include/'])
+   const bin = path.join(resources, 'bridge-scripts/bin')
+   fs.mkdirSync(bin, { recursive: true })
+-  execFileSync('/usr/bin/xcrun', ['clang++', '-O3', '-std=c++17', '-fobjc-arc', '-target', 'arm64-apple-macos14.0',
++  const helpers = process.env.VL_PAGE_PAIR === '0' ? ['plamo-metal'] : ['plamo-metal', 'plamo-page']
++  for (const name of helpers) execFileSync('/usr/bin/xcrun', ['clang++', '-O3', '-std=c++17', '-fobjc-arc', '-target', 'arm64-apple-macos14.0',
+     '-framework', 'Accelerate', '-framework', 'Foundation', '-I' + src + '/include', '-I' + src + '/ggml/include',
+     '-L' + path.join(resources, lib), '-lllama.metal.v0.9.0', '-lggml-base', '-lggml.metal.v0.9.0',
+-    '-Wl,-rpath,@executable_path/../../' + lib, path.join(__dirname, 'plamo-metal.mm'), '-o', path.join(bin, 'plamo-metal')], { stdio: 'inherit' })
++    '-Wl,-rpath,@executable_path/../../' + lib, path.join(__dirname, name + '.mm'), '-o', path.join(bin, name)], { stdio: 'inherit' })
+   const modelDir = path.join(__dirname, '../resources/overlap')
+   const model = fs.readFileSync(path.join(modelDir, 'convtasnet_sepnoisy_16k.onnx'))
+   if (crypto.createHash('sha256').update(model).digest('hex') !== '3fa85c7bb2537ced4bb7acb2ea91255c7d6b222fd3d0fae5088e8a3999a963fd') throw Error('Unexpected separation model')
+diff --git a/desktop-app/scripts/build-provenance.cjs b/desktop-app/scripts/build-provenance.cjs
+index 7e5236af5dff53bbd0c862f835d0164eaf00ffb8..1a0f7ac4cf3187965341478955f10743539900e3 100644
+--- a/desktop-app/scripts/build-provenance.cjs
++++ b/desktop-app/scripts/build-provenance.cjs
+@@ -35,7 +35,7 @@ function sourceFiles(root) {
+     }
+   }
+   for (const name of ['package.json', 'package-lock.json', 'electron.vite.config.ts', 'electron-builder.yml', 'tsconfig.json', 'tsconfig.node.json', 'tsconfig.web.json',
+-    'scripts/after-pack.js', 'scripts/before-pack.cjs', 'scripts/build-app.cjs', 'scripts/build-provenance.cjs', 'scripts/build-plamo-metal.cjs', 'scripts/plamo-metal.mm', 'scripts/live-speaker.swift', 'scripts/voice-tone.swift', 'scripts/capture-claim.swift', 'scripts/apple-stt/Sources/main.swift']) {
++    'scripts/after-pack.js', 'scripts/before-pack.cjs', 'scripts/build-app.cjs', 'scripts/build-provenance.cjs', 'scripts/build-plamo-metal.cjs', 'scripts/plamo-metal.mm', 'scripts/plamo-page.mm', 'scripts/live-speaker.swift', 'scripts/voice-tone.swift', 'scripts/capture-claim.swift', 'scripts/apple-stt/Sources/main.swift']) {
+     const file = path.join(root, name)
+     if (fs.existsSync(file)) files.push({ path: name, sha256: digest(fs.readFileSync(file)) })
+   }
+diff --git a/desktop-app/scripts/plamo-page.mm b/desktop-app/scripts/plamo-page.mm
+new file mode 100644
+index 0000000000000000000000000000000000000000..87b4818e8e8b4f7be32f9882a12c984836141d72
+--- /dev/null
++++ b/desktop-app/scripts/plamo-page.mm
+@@ -0,0 +1,239 @@
++// Page pilot. Use the exact local tokenizer, with separate KV IDs and cancellation.
++#define main reference_main
++#include "plamo-metal.mm"
++#undef main
++#include <chrono>
++#include <stdexcept>
++#include <string>
++#include <unistd.h>
++#include <poll.h>
++static void require(bool good) {
++    if (!good) throw std::runtime_error("invalid job, KV state or decoder failure");
++}
++struct Lane {
++    int id=-1, limit=0, count=0, output=-1;
++
++    Tokens cached, prompt;
++    size_t header=0;
++    std::chrono::steady_clock::time_point start;
++    long worst=0;
++    float minMargin=INFINITY;
++    int marginAt=0;
++    int checks=0, changed=0;
++    Tokens replay;
++    size_t cursor=0, verified=0;
++    bool verify=false;
++    llama_token original=0;
++
++    llama_token next=0;
++    bool feed=false;
++};
++struct PageDecoder {
++    llama_context *ctx;
++    const llama_vocab *v;
++    llama_token tag, bos;
++
++    Lane stream[2];
++    llama_batch batch=llama_batch_init(512,0,1);
++    ~PageDecoder(){ llama_batch_free(batch); }
++    bool start(int s, NSDictionary *job) {
++        Lane &q=stream[s];
++        q.id=[job[@"id"] intValue];
++        q.limit=[job[@"limit"] intValue];
++
++        require(q.id>=0 && q.limit>0 && q.limit<=512);
++        q.feed=false; q.count=0;
++        q.start=std::chrono::steady_clock::now(); q.worst=0;
++        q.verify=false; q.verified=0; q.replay.clear();
++        q.checks=q.changed=0; q.minMargin=INFINITY; q.marginAt=0;
++        q.prompt.clear();
++        if (llama_vocab_get_add_bos(v)) q.prompt.push_back(llama_vocab_bos(v));
++        q.header=q.prompt.size();
++        bool header=true;
++        for (NSArray *part in job[@"parts"]) {
++            if (![part isKindOfClass:NSArray.class] || part.count!=2 ||
++                ![part[0] isKindOfClass:NSString.class]) return false;
++            if (![part[0] length]) continue;
++            auto tokens=encode(v,part[0],[part[1] boolValue]);
++            if(tokens.empty())return false;
++            q.prompt.insert(q.prompt.end(),tokens.begin(),tokens.end());
++            header=header && [part[1] boolValue];
++            if(header) q.header=q.prompt.size();
++        }
++        if(q.prompt.empty() || q.prompt.size()>1536 || q.prompt.size()+q.limit>2048)return false;
++        // Cache only the static leading template, never user text.
++        if(q.header>=q.prompt.size())q.header=0;
++        size_t prefix=0;
++        while(prefix<q.header && prefix<q.cached.size() &&
++              q.cached[prefix]==q.prompt[prefix]) ++prefix;
++        require(llama_memory_seq_rm(llama_get_memory(ctx),s,(int)prefix,-1));
++        q.cached.resize(prefix);
++        return true;
++    }
++    void add(int s, llama_token token, bool sample) {
++        int b=batch.n_tokens++;
++        require(b<512);
++        auto &q=stream[s];
++        batch.token[b]=token;
++        batch.pos[b]=(llama_pos)q.cached.size();
++        batch.n_seq_id[b]=1;
++        batch.seq_id[b][0]=s;
++        batch.logits[b]=sample;
++        if (sample) q.output=b;
++        q.cached.push_back(token);
++    }
++    int calls=0, shared=0;
++    void reply(int s,const char *status) {
++        auto &q=stream[s];
++        size_t keep=std::string(status)=="done"?q.header:0;
++        require(llama_memory_seq_rm(llama_get_memory(ctx),s,(int)keep,-1));
++        q.cached.resize(keep);
++        q.prompt.clear();
++        q.replay.clear();
++        auto elapsed=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-q.start).count();
++        std::cout<<q.id<<" "<<status<<" "<<calls<<" "<<shared<<" "<<s<<" "<<elapsed<<" "<<q.worst<<" "<<q.minMargin<<" "<<q.marginAt<<" "<<q.checks<<" "<<q.changed<<std::endl;
++        q.id=-1;
++    }
++    bool idle() const {return stream[0].id<0 && stream[1].id<0;}
++    void accept(const std::string &line) {
++        NSData *data=[NSData dataWithBytes:line.data() length:line.size()];
++        NSDictionary *job=[NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
++        require([job isKindOfClass:NSDictionary.class]);
++        int id=[job[@"id"] intValue];
++        if ([job[@"cancel"] boolValue]) {
++            for(int s=0;s<2;++s) if(stream[s].id==id) reply(s,"cancelled");
++            return;
++        }
++        require(id>0 && stream[0].id!=id && stream[1].id!=id);
++        int s=stream[0].id<0 ? 0 : 1;
++        require(stream[s].id<0);
++        const auto &parts=job[@"parts"];
++        require([parts isKindOfClass:NSArray.class]);
++        if(!start(s,job))reply(s,"standard");
++    }
++    void step() {
++        batch.n_tokens=0;
++        int prep=-1;
++        for(int s=0;s<2;++s)if(stream[s].id>=0 && (!stream[s].feed||stream[s].verify)){prep=s;break;}
++        int active=0;
++        for(int s=0;s<2;++s){
++            auto &q=stream[s]; q.output=-1;
++            if(q.id<0 || (prep>=0 && prep!=s))continue;
++            ++active;
++            if(q.verify){
++                // Preserve already emitted text. Replay this lane only, never
++                // decode the other lane against these tokens.
++                require(q.cursor<q.replay.size());
++                auto token=q.replay[q.cursor++];
++                add(s,token,q.cursor==q.replay.size());
++            }
++            else if(q.feed)add(s,q.next,true);
++            else{
++                auto end=std::min(q.prompt.size(),q.cached.size()+512);
++                if(q.cached.size()<q.header)end=std::min(end,q.header);
++                for(auto i=q.cached.size();i<end;++i)add(s,q.prompt[i],i+1==q.prompt.size());
++            }
++        }
++        const auto t=std::chrono::steady_clock::now();
++        require(batch.n_tokens>0 && llama_decode(ctx,batch)==0);
++        ++calls; shared+=(active==2);
++        for(int s=0;s<2;++s){
++            auto &q=stream[s]; if(q.output<0)continue;
++            auto *scores=llama_get_logits_ith(ctx,q.output); require(scores!=nullptr);
++            float best; vDSP_Length index;
++            vDSP_maxvi(scores,1,&best,&index,llama_vocab_n_tokens(v));
++            require(std::isfinite(best));
++            long micros=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-t).count();
++            q.worst=std::max(q.worst,micros);
++            float left=-INFINITY, right=-INFINITY;
++            auto count=(vDSP_Length)llama_vocab_n_tokens(v);
++            if(index) vDSP_maxv(scores,1,&left,index);
++            if(index+1<count) vDSP_maxv(scores+index+1,1,&right,count-index-1);
++            float margin=best-std::max(left,right);
++            if(margin<q.minMargin){q.minMargin=margin;q.marginAt=q.count;}
++            // On a close decision, replay the generated prefix serially,
++            // one token at a time. Keep earlier validated KV positions and
++            // check only before a token is emitted, never after it.
++            // A logit difference of 0.04 means the two predicted
++            // probabilities are within roughly 4% of each other.
++            if(active==2 && margin<0.04f){
++                size_t offset=q.prompt.size()+q.verified;
++                require(q.feed && offset<q.cached.size() && q.cached.back()==q.next);
++                q.verify=true;
++                q.original=(llama_token)index;
++                ++q.checks;
++                q.replay.assign(q.cached.begin()+offset,q.cached.end());
++                q.cursor=0;
++                q.cached.resize(offset);
++                require(llama_memory_seq_rm(llama_get_memory(ctx),s,(int)offset,-1));
++                continue;
++            }
++            if(q.verify) {
++                q.changed+=(q.original!=(llama_token)index);
++                q.verified+=q.replay.size();
++                q.replay.clear();
++            }
++            q.verify=false;
++            q.next=(llama_token)index; q.feed=true;
++            if(q.next==tag||q.next==bos||llama_vocab_is_eog(v,q.next)){reply(s,"done");continue;}
++            char part[1024];
++            int n=llama_token_to_piece(v,q.next,part,sizeof(part),0,false); require(n>=0);
++            if(n>0){
++                NSData *piece=[NSData dataWithBytes:part length:n];
++                std::cout<<q.id<<" t"<<[piece base64EncodedStringWithOptions:0].UTF8String<<std::endl;
++            }
++            if(++q.count>=q.limit)reply(s,"limit");
++        }
++    }
++};
++int main(int argc,char **argv){
++    @autoreleasepool {
++        if(argc!=4)return 1;
++        ggml_backend_load_all_from_path(argv[2]);
++        if(!ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_GPU))return 2;
++        llama_backend_init();
++        auto mp=llama_model_default_params();mp.n_gpu_layers=99;
++        auto *model=llama_model_load_from_file(argv[1],mp);
++        if(!model||llama_model_n_layer(model)!=16)return 3;
++        auto *v=llama_model_get_vocab(model);
++        auto tag=encode(v,@"<|plamo:tag|>",true),bos=encode(v,@"<|plamo:bos|>",true);
++        if(tag.size()!=1||bos.size()!=1)return 4;
++        auto cp=llama_context_default_params();
++        cp.n_ctx=4096;cp.n_seq_max=2;cp.kv_unified=true;
++        cp.n_batch=cp.n_ubatch=512;cp.n_threads=cp.n_threads_batch=1;
++        cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;
++        if(std::string(argv[3])=="q8")cp.type_k=cp.type_v=GGML_TYPE_Q8_0;
++        auto *ctx=llama_init_from_model(model,cp);
++        if(!ctx||llama_n_ctx(ctx)<4096)return 5;
++        int rc=0;
++        try {
++            PageDecoder trial{ctx,v,tag[0],bos[0]};
++            std::string input;
++            std::cout<<"ready"<<std::endl;
++            while(true){
++                @autoreleasepool {
++                    pollfd fd{STDIN_FILENO,POLLIN,0};
++                    int ready=poll(&fd,1,trial.idle()?-1:0);
++                    if(ready<0&&errno==EINTR)continue;
++                    require(ready>=0);
++                    if(ready>0){
++                        char block[16384];
++                        ssize_t n=read(STDIN_FILENO,block,sizeof(block));
++                        if(!n)break;
++                        if(n<0 && (errno==EAGAIN||errno==EINTR))continue;
++                        require(n>0);
++                        input.append(block,n);
++                        while(true){
++                            auto i=input.find('\n'); if(i==std::string::npos)break;
++                            trial.accept(input.substr(0,i)); input.erase(0,i+1);
++                        }
++                        require(input.size()<262144);
++                    }
++                    if(!trial.idle())trial.step();
++                }
++            }
++        }catch(const std::exception& e){std::cerr<<e.what()<<std::endl;rc=7;}
++        llama_free(ctx);llama_model_free(model);llama_backend_free();
++        return rc;
++    }
++}
+diff --git a/desktop-app/scripts/verify-mac-package.cjs b/desktop-app/scripts/verify-mac-package.cjs
+index fdd0e0e784c1700dc287182247146a39c100cffd..e1bc852780f48f590739630b47483af54dfbbe74 100644
+--- a/desktop-app/scripts/verify-mac-package.cjs
++++ b/desktop-app/scripts/verify-mac-package.cjs
+@@ -75,7 +75,7 @@ if (arch === 'arm64') {
+ }
+ const diarizer = path.join(bridgeBin, 'fluid-audio-bridge')
+ assert.equal(fs.existsSync(diarizer), arch === 'arm64', 'FluidAudio must only ship with the Apple Silicon package')
+-for (const binary of [ortBinding, addon, ffmpeg, ...(arch === 'arm64' ? [diarizer, path.join(bridgeBin, 'live-speaker'), path.join(bridgeBin, 'plamo-metal')] : [])]) {
++for (const binary of [ortBinding, addon, ffmpeg, ...(arch === 'arm64' ? [diarizer, path.join(bridgeBin, 'live-speaker'), path.join(bridgeBin, 'plamo-metal'), ...(process.env.VL_PAGE_PAIR === '0' ? [] : [path.join(bridgeBin, 'plamo-page')])] : [])]) {
+   const architectures = execFileSync('lipo', ['-archs', binary], { encoding: 'utf8' }).trim().split(/\s+/)
+   assert(architectures.includes(appArchitectures), `Native architecture mismatch: ${binary} (${architectures.join(', ')})`)
+ }
+diff --git a/desktop-app/src/engines/translator/HunyuanMT3Translator.test.ts b/desktop-app/src/engines/translator/HunyuanMT3Translator.test.ts
+index 75d8d1985ce49e38c72968784804d46f1e9b6edd..447d51e54a8853e62150af66944f69334218a53a 100644
+--- a/desktop-app/src/engines/translator/HunyuanMT3Translator.test.ts
++++ b/desktop-app/src/engines/translator/HunyuanMT3Translator.test.ts
+@@ -50,6 +50,22 @@ it('isolates subtitle history, matches real word boundaries and discards obsolet
+   await engine.dispose()
+ })
+ 
++it('ignores a stale PLaMo page group after changing the browser engine', async () => {
++  const sendRequest = vi.fn(async (_message: unknown) => '明天不會直播。')
++  const pool = { acquire: vi.fn(), release: vi.fn(), sendRequest }
++  const engine = new HunyuanMT3Translator({ pool: pool as unknown as WorkerPool })
++  await engine.initialize()
++  try {
++    for (const webGroup of ['previous-page', undefined]) {
++      await expect(engine.translate('明日は配信しません。', 'ja', 'zh', { previousSegments: [], webGroup }))
++        .resolves.toBe('明天不會直播。')
++    }
++    expect(sendRequest).toHaveBeenCalledOnce()
++    expect(sendRequest.mock.calls[0][0]).not.toHaveProperty('webGroup')
++    expect(sendRequest.mock.calls[0][0]).not.toHaveProperty('context.webGroup')
++  } finally { await engine.dispose() }
++})
++
+ it('converts recognized spoken Cantonese to written Chinese only when requested', async () => {
+   const pool = { acquire: vi.fn(), release: vi.fn(), sendRequest: vi.fn(async () => '我今天不去。') }
+   const engine = new HunyuanMT3Translator({ pool: pool as unknown as WorkerPool })
+diff --git a/desktop-app/src/engines/translator/LlamaWorkerTranslator.ts b/desktop-app/src/engines/translator/LlamaWorkerTranslator.ts
+index 8a97cf1ca8a822cd3a95b817a5445c50715af585..36618d86775582043820909b47d87964cff0f298 100644
+--- a/desktop-app/src/engines/translator/LlamaWorkerTranslator.ts
++++ b/desktop-app/src/engines/translator/LlamaWorkerTranslator.ts
+@@ -134,7 +134,8 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
+   private serialContext(text: string, from: Language, to: Language, context?: TranslateContext): Omit<TranslateContext, 'signal' | 'onPartial'> | undefined {
+     const terms = selectGameTerminology(text, from, to, context?.glossary)
+     if (!context && !terms.length) return undefined
+-    const {signal: _signal, onPartial: _onPartial, ...value} = context || {previousSegments: []}
++    // A page group selects a PLaMo transport, never model context or a Hy-MT3 cache key.
++    const {signal: _signal, onPartial: _onPartial, webGroup: _webGroup, ...value} = context || {previousSegments: []}
+     return { ...value, previousSegments: value.previousSegments || [], ...(terms.length && {glossary:[...(context?.glossary || []), ...terms]}) }
+   }
+ 
+@@ -245,7 +246,8 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
+     const protectedText = protectNames(modelInput, namingGlossary, lockedTerms)
+     // Exact text, direction, model options, register and terminology all belong
+     // to the key. Nothing is normalized away from what the model sees.
+-    const key = JSON.stringify([this.workerOptions, text, from, to, serialContext])
++    const webGroup = this.id === 'plamo-3' ? context?.webGroup : undefined
++    const key = JSON.stringify([this.workerOptions, text, from, to, serialContext, webGroup])
+     // Validate inside the cache task: rejecting only at the browser leaves the
+     // bad native result cached, so retrying the same caption can never recover.
+     const result = await this.translationRequests.run(key, async (signal, onPartial) => {
+@@ -253,7 +255,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
+       const checkLoop = this.id === 'plamo-3' && from === 'ja' && to === 'zh' && !!history?.length
+       const looping = (value: string): boolean => checkLoop && unpromptedCaptionLoop(text, value)
+       const request = (requestContext: typeof serialContext, requestSignal = signal): Promise<string> => this.pool.sendRequest(
+-        { type: 'translate', text: protectedText.text, from: rewriteCantonese ? 'yue' : from, to, context: requestContext },
++        { type: 'translate', text: protectedText.text, from: rewriteCantonese ? 'yue' : from, to, context: requestContext, ...(webGroup && { webGroup }) },
+         'translate', this.workerOptions, requestSignal,
+         context?.onPartial ? value => { if (!requestSignal.aborted && !looping(value)) onPartial(value) } : undefined
+       )
+diff --git a/desktop-app/src/engines/types.ts b/desktop-app/src/engines/types.ts
+index 3973b172d8f6d39a2d757383cdb3121d12c23940..14dceec28db1aac9de3ebec831aa440f2f3a0f0b 100644
+--- a/desktop-app/src/engines/types.ts
++++ b/desktop-app/src/engines/types.ts
+@@ -357,6 +357,7 @@ export interface GlossaryEntry {
+ 
+ /** Context passed to translators that support context-aware translation */
+ export interface TranslateContext {
++  webGroup?: string
+   /** Rewrite spoken Cantonese into standard written Traditional Chinese. */
+   cantoneseToWrittenChinese?: boolean
+   /** One validated, adjacent source utterance for a spoken reply or explicit reference. */
+diff --git a/desktop-app/src/main/extension-companion.ts b/desktop-app/src/main/extension-companion.ts
+index 775e48f5f8eb8bcf6c34cabe76972b0ba1cf2fb2..bc1e79204189184ced4cbc76331e122db3521187 100644
+--- a/desktop-app/src/main/extension-companion.ts
++++ b/desktop-app/src/main/extension-companion.ts
+@@ -1,3 +1,5 @@
++import { PagePair } from './page-pair'
++import { pageSupported } from './page-metal'
+ import { performanceState, pressureEscalation, subscribePerformanceState } from './performance-state'
+ import { power, DISABLED, disabledReply } from './translation-power'
+ import { prepareTextModel } from './prepare-text-model'
+@@ -7,7 +9,7 @@ import { isSpeechToneMode } from '../pipeline/SpeechTone'
+ /** Private local adapter for the existing browser UI; uses the production pipeline. */
+ import { createServer, type Server, type Socket } from 'net'
+ import { mkdirSync, chmodSync, existsSync, unlinkSync, writeFileSync, renameSync } from 'fs'
+-import { endianness, homedir } from 'os'
++import { endianness, homedir, totalmem } from 'os'
+ import { join, posix } from 'path'
+ import { createHash } from 'crypto'
+ import { ALL_LANGUAGES, type Language, type TranslationResult, type TranslatorEngine } from '../engines/types'
+@@ -202,6 +204,9 @@ export async function startExtensionCompanion(
+     socket.setEncoding('utf8')
+     let buffer = '', pending = 0, closed = false
+     const queue = new CompanionScheduler()
++    const pages = new PagePair()
++    const pageHelper = pageSupported(process.platform, process.arch, totalmem(), true, process.env.VL_PAGE_PAIR) &&
++      !!process.resourcesPath && existsSync(join(process.resourcesPath, 'bridge-scripts/bin/plamo-page'))
+     // Equivalent reads can share both a queue slot and a model result. Keep
+     // written drafts separate because their fallback and repair are per request.
+     const pendingReads = new Map<string, { ids: Array<number | undefined>; promote: AbortController }>()
+@@ -217,6 +222,7 @@ export async function startExtensionCompanion(
+     const textEscalated = pressureEscalation()
+     const unsubscribePerformance = subscribePerformanceState(state => {
+       if (ownsSession) send({ event: 'performance', result: state })
++      if (state.speculativeTranslationPaused) pages.stop()
+       if (textEscalated(state) && translator) scheduleTranslatorRelease(0)
+     })
+     type LocalMode = 'offline-hymt2' | 'offline-hymt3' | 'offline-plamo3'
+@@ -442,6 +448,7 @@ export async function startExtensionCompanion(
+       current = {}; revisions.clear(); lastShown.clear()
+     }
+     const clearPending = (): void => {
++      pages.stop()
+       lastAudio = null; lastEvidence = undefined; current = {}
+       revisions.clear(); lastShown.clear(); pendingReads.clear()
+       queue.preemptActive(new Error(DISABLED))
+@@ -468,7 +475,7 @@ export async function startExtensionCompanion(
+       for (;;) {
+         const newline = buffer.indexOf('\n'); if (newline < 0) break
+         const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1)
+-        let m: { id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
++        let m: { pageRun?: string; id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
+         try { m = JSON.parse(line) } catch { send({ ok: false, error: 'Invalid request' }); continue }
+         if (!m || typeof m !== 'object') { send({ ok: false, error: 'Invalid request' }); continue }
+         // Snapshot only. Health polling must not wait behind cold model startup
+@@ -514,10 +521,17 @@ export async function startExtensionCompanion(
+           ? mergeGlossaries(mergeGlossaries(store.get('glossaryTerms') || [], store.get('orgGlossaryTerms') || []), youtubeTerms)
+             .filter(term => term.source && m.text!.includes(term.source))
+           : []
+-        const key = m.op === 'translate' && !writtenRequest && typeof m.text === 'string' && m.text.length <= 3000
++        let key = m.op === 'translate' && !writtenRequest && typeof m.text === 'string' && m.text.length <= 3000
+           ? JSON.stringify([m.text, from, to, store.get('translationEngine'), requestTerms])
+           : undefined
+         const interactive = m.op === 'translate' && m.interactive === true
++        const webGroup = pageHelper && store.get('slmKvCacheQuant') !== false && key && !writtenRequest && !liveCaption && !interactive && !ctx.pipeline?.active &&
++          !ctx.pipeline?.running && !performanceState().speculativeTranslationPaused && !requestTerms.length &&
++          store.get('translationEngine') === 'offline-plamo3' && typeof m.pageRun === 'string' &&
++          /^[0-9a-f-]{32,36}:[0-9]{1,12}$/i.test(m.pageRun) && to === 'zh' && (from === 'ja' || from === 'en') &&
++          typeof m.text === 'string' && m.text.length >= 60 && m.text.length <= 420 ? JSON.stringify([m.pageRun, direction, m.quality, m.writingStyle]) : undefined
++        if (webGroup) key = webGroup + ':' + key
++        if (!webGroup && (audioPriority || interactive || m.op === 'translate')) pages.stop()
+         const existing = key === undefined ? undefined : pendingReads.get(key)
+         if (existing && existing.ids.length < 16) {
+           existing.ids.push(m.id)
+@@ -544,7 +558,7 @@ export async function startExtensionCompanion(
+         const priority = m.op === 'translate' && !liveCaption ? 'background'
+           : m.op === 'decode' && !m.final && !!m.segment ? 'preview' : 'final'
+         let retried = false
+-        const run = async (localPreempt: AbortSignal): Promise<boolean> => {
++        const run = async (localPreempt: AbortSignal, joined = false): Promise<boolean> => {
+           // Wait before reserving the shared slot: prior teardown may still
+           // need that slot to finish draining its accepted messages.
+           await previousTeardown
+@@ -747,7 +761,7 @@ export async function startExtensionCompanion(
+                       for (const id of read?.ids ?? [m.id]) send({ id, event: 'text-preview', text: value })
+                     }
+                     result = { text: await active.translate(m.text, from, to, {
+-                      signal: preempt, previousSegments: [], ...(youtubeGlossary.length && { glossary: youtubeGlossary }),
++                      signal: preempt, previousSegments: [], ...(webGroup && { webGroup }), ...(youtubeGlossary.length && { glossary: youtubeGlossary }),
+                       ...(m.streamOutput === true && { onPartial })
+                     }) }
+                   }
+@@ -767,11 +781,14 @@ export async function startExtensionCompanion(
+               }
+             }
+           }
+-          if (m.op === 'settings' || !['translate', 'decode', 'init', 'stop', 'release-capture'].includes(m.op || '')) {
++          if (joined || m.op === 'settings' || !['translate', 'decode', 'init', 'stop', 'release-capture'].includes(m.op || '')) {
+             await operate(localPreempt)
+           } else {
+             try {
+-              await work.run(priority, globalPreempt => operate(AbortSignal.any([localPreempt, globalPreempt])),
++              await work.run(priority, globalPreempt => {
++                const signal = AbortSignal.any([localPreempt, globalPreempt])
++                return webGroup && !signal.aborted ? pages.own(webGroup, signal, operate) : operate(signal)
++              },
+                 priority === 'background' && work.hasDetachedFinals && turn ? AbortSignal.any([localPreempt, turn]) : turn, read?.promote.signal)
+             } catch (error) {
+               retryRead = canRetry(localPreempt)
+@@ -785,7 +802,8 @@ export async function startExtensionCompanion(
+           return retryRead
+         }
+         const schedule = (): void => {
+-          void queue.run(audioPriority, run, read?.promote.signal, interactive, turn).then(retryRead => {
++          const sibling = webGroup && !retried ? pages.join(webGroup, signal => run(signal, true)) : undefined
++          void (sibling ?? queue.run(audioPriority, run, read?.promote.signal, interactive, turn)).then(retryRead => {
+             // A caption may interrupt an unrelated read. Give its waiters one
+             // chance to finish after the caption, without reserving a second slot.
+             if (retryRead) {
+diff --git a/desktop-app/src/main/page-metal.ts b/desktop-app/src/main/page-metal.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..43082238b82640ef5dab0230ab793cf81a87c50c
+--- /dev/null
++++ b/desktop-app/src/main/page-metal.ts
+@@ -0,0 +1,98 @@
++// Experimental transport. A bounded ID map, never a shared active request.
++import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
++import { existsSync } from 'node:fs'
++import { join } from 'node:path'
++import { totalmem } from 'node:os'
++import { createInterface } from 'node:readline'
++import { StringDecoder } from 'node:string_decoder'
++import type { PlamoPart } from './plamo-3-prompt'
++import { TranslationCancelledError } from './bounded-translation'
++import { GenerationLimitReached, StandardContextRequired } from './plamo-metal'
++
++export function pageSupported(platform: string, arch: string, memory: number, quant: boolean, override?: string): boolean {
++  return override !== '0' && platform === 'darwin' && arch === 'arm64' && memory >= 12 * 1024 ** 3 && quant
++}
++
++type Item = { receive(message: string): void; fail(reason: Error): void }
++
++export class PageMetal {
++  private readonly jobs = new Map<number, Item>()
++  private next = 0
++  private ended: Promise<void>
++  private closed = false
++  get unavailable(): boolean { return this.closed }
++  onTiming?: (timing: string) => void
++  steps = 0
++  paired = 0
++
++  private constructor(private readonly child: ChildProcessWithoutNullStreams) {
++    const error = () => {
++      this.closed = true
++      for (const job of this.jobs.values()) job.fail(new Error('Page decoder unavailable'))
++    }
++    this.ended = new Promise(resolve => child.once('close', () => { error(); resolve() }))
++    child.on('error', error)
++    child.stdin.on('error', error)
++    child.stderr.resume()
++    createInterface({ input: child.stdout }).on('line', line => {
++      const [id, message, steps, paired] = line.split(' ')
++      if (steps) {
++        this.steps = Number(steps); this.paired = Number(paired)
++        // Only numeric diagnostics and final state. Never echo token data.
++        if (process.env.VOCALUME_CAPTION_TIMING === '1' && /^\d+ (?:done|limit|cancelled|standard) [0-9e+ .-]+$/u.test(line)) this.onTiming?.(line)
++      }
++      this.jobs.get(id === 'ready' ? 0 : Number(id))?.receive(message || id)
++    })
++  }
++
++  static async open(model: string, quant: boolean, root = process.resourcesPath): Promise<PageMetal | null> {
++    if (!pageSupported(process.platform, process.arch, totalmem(), quant, process.env.VL_PAGE_PAIR) ||
++        !root || !model.endsWith('/plamo-3-translate-0.8b-Q4_K_M.gguf')) return null
++    const bin = join(root, 'bridge-scripts/bin/plamo-page')
++    const lib = join(root, 'app.asar.unpacked/node_modules/@node-llama-cpp/mac-arm64-metal/bins/mac-arm64-metal')
++    if (!existsSync(model) || !existsSync(bin) || !existsSync(join(lib, 'libllama.metal.v0.9.0.dylib'))) return null
++    const decoder = new PageMetal(spawn(bin, [model, lib, 'q8']))
++    try { await decoder.exchange(null); return decoder }
++    catch { await decoder.close(); return null }
++  }
++
++  exchange(parts: PlamoPart[] | null, limit = 0, signal?: AbortSignal, onChunk?: (text: string) => void): Promise<string> {
++    if (signal?.aborted) return Promise.reject(new TranslationCancelledError())
++    if (this.closed || this.jobs.size >= 2) return Promise.reject(new Error('Page decoder unavailable'))
++    const id = parts ? ++this.next : 0
++    const data = parts && JSON.stringify({ id, parts: parts.map(p => typeof p === 'string' ? [p, false] : [p.special, true]), limit })
++    if (data && Buffer.byteLength(data) > 65536) return Promise.reject(new StandardContextRequired())
++    return new Promise((resolve, reject) => {
++      const utf8 = new StringDecoder('utf8')
++      let value = ''
++      const cancel = (): void => { this.child.stdin.write(JSON.stringify({ id, cancel: true }) + '\n') }
++      const timer = setTimeout(() => { this.closed = true; this.child.kill(); finish(new Error('Page decoder timeout')) }, parts ? 15000 : 60000)
++      const finish = (error?: Error): void => {
++        if (!this.jobs.delete(id)) return
++        clearTimeout(timer)
++        signal?.removeEventListener('abort', cancel)
++        if (signal?.aborted) reject(new TranslationCancelledError())
++        else if (error) reject(error)
++        else resolve(value + utf8.end())
++      }
++      this.jobs.set(id, { fail: finish, receive: message => {
++        if (parts && message.startsWith('t')) {
++          const chunk = utf8.write(Buffer.from(message.slice(1), 'base64'))
++          value += chunk
++          if (chunk && !signal?.aborted) onChunk?.(chunk)
++        } else if (message === (parts ? 'done' : 'ready')) finish()
++        else if (message === 'cancelled') finish(new TranslationCancelledError())
++        else if (message === 'limit') finish(new GenerationLimitReached('Translation exceeded its output limit'))
++        else finish(new StandardContextRequired())
++      } })
++      signal?.addEventListener('abort', cancel, { once: true })
++      if (data) this.child.stdin.write(data + '\n')
++    })
++  }
++
++  async close(): Promise<void> {
++    if (!this.closed) { this.closed = true; this.child.stdin.end() }
++    const timer = setTimeout(() => this.child.kill(), 1200)
++    try { await this.ended } finally { clearTimeout(timer) }
++  }
++}
+diff --git a/desktop-app/src/main/page-pair.test.ts b/desktop-app/src/main/page-pair.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..682fab85db95488e772df1de274436d1b80cba8b
+--- /dev/null
++++ b/desktop-app/src/main/page-pair.test.ts
+@@ -0,0 +1,115 @@
++import { expect, it, vi } from 'vitest'
++import { PagePair } from './page-pair'
++import { PageMetal, pageSupported } from './page-metal'
++import { EventEmitter } from 'node:events'
++import { PassThrough } from 'node:stream'
++
++it('limits the automatic helper to supported Macs with enough memory and quantized KV', () => {
++  const m = 1024 ** 3
++  expect(pageSupported('darwin', 'arm64', 16 * m, true)).toBe(true)
++  expect(pageSupported('darwin', 'arm64', 16 * m, true, '0')).toBe(false)
++  expect(pageSupported('darwin', 'arm64', 8 * m, true)).toBe(false)
++  expect(pageSupported('darwin', 'arm64', 16 * m, false)).toBe(false)
++  expect(pageSupported('darwin', 'x64', 16 * m, true)).toBe(false)
++  expect(pageSupported('linux', 'arm64', 16 * m, true, '1')).toBe(false)
++  expect(pageSupported('win32', 'x64', 32 * m, true, '1')).toBe(false)
++})
++
++function gate() {
++  let release!: () => void
++  const work = new Promise<void>(resolve => { release = resolve })
++  return { work, release }
++}
++
++it('starts immediately and holds at most two jobs until the last one settles', async () => {
++  const q = new PagePair(), first = gate(), second = gate()
++  expect(q.join('A', () => first.work)).toBeUndefined()
++  const work = vi.fn(() => first.work)
++  const a = q.own('A', new AbortController().signal, work)
++  await Promise.resolve()
++  expect(work).toHaveBeenCalledTimes(1)
++  const b = q.join('A', () => second.work)
++  expect(b).toBeDefined()
++  expect(q.join('A', () => first.work)).toBeUndefined()
++  const finished = vi.fn()
++  void a.then(finished)
++  first.release()
++  await new Promise(resolve => setImmediate(resolve))
++  expect(finished).not.toHaveBeenCalled()
++  second.release()
++  await Promise.all([a, b])
++  expect(finished).toHaveBeenCalledOnce()
++})
++
++it.each(['other-page', 'other-direction', 'other-style', undefined])('closes admission for %s and respects priority', async other => {
++  const q = new PagePair(), a = gate()
++  const job = q.own('A', new AbortController().signal, () => a.work)
++  expect(q.join(other, () => a.work)).toBeUndefined()
++  expect(q.join('A', () => a.work)).toBeUndefined()
++  a.release()
++  await job
++})
++
++it('does not reuse rejected jobs, admit work after cancellation or break the next group', async () => {
++  const q = new PagePair(), a = gate(), signal = new AbortController()
++  const lead = q.own('A', signal.signal, () => a.work)
++  const second = q.join('A', async () => { throw Error('failed') })
++  await expect(second).rejects.toThrow('failed')
++  signal.abort()
++  expect(q.join('A', () => a.work)).toBeUndefined()
++  a.release()
++  await lead
++  await expect(q.own('B', new AbortController().signal, async () => 'new')).resolves.toBe('new')
++})
++
++function testPipe() {
++  const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
++    kill: vi.fn(() => { queueMicrotask(() => child.emit('close')); return true }) })
++  const decoder = Reflect.construct(PageMetal, [child]) as PageMetal
++  const emit = (id: number, text: string) => child.stdout.write(id + ' t' + Buffer.from(text).toString('base64') + '\n')
++  return { child, decoder, emit }
++}
++
++it('keeps partials, late chunks, cancellation, full results and next request isolated', async () => {
++  const { child, decoder, emit } = testPipe()
++  const first = new AbortController(), progress = vi.fn()
++  const a = decoder.exchange(['A'], 64, first.signal, progress)
++  const b = decoder.exchange(['B'], 64)
++  await expect(decoder.exchange(['C'], 64)).rejects.toThrow('unavailable')
++  emit(2, '乙')
++  emit(1, '甲')
++  first.abort()
++  emit(1, '晚')
++  child.stdout.write('1 cancelled\n')
++  await expect(a).rejects.toThrow()
++  expect(progress.mock.calls).toEqual([['甲']])
++  const c = decoder.exchange(['C'], 64)
++  emit(1, '遲到')
++  emit(3, '丙')
++  emit(2, '完成')
++  child.stdout.write('3 done\n2 done\n')
++  await expect(Promise.all([b,c])).resolves.toEqual(['乙完成', '丙'])
++  child.emit('close')
++})
++
++it('retires a hung helper and rejects every outstanding request without accepting partials', async () => {
++  vi.useFakeTimers()
++  try {
++    const { decoder, child, emit } = testPipe()
++    const results = Promise.allSettled([decoder.exchange(['A'], 64), decoder.exchange(['B'], 64)])
++    emit(1,'未完')
++    await vi.advanceTimersByTimeAsync(15001)
++    expect((await results).map(r => r.status)).toEqual(['rejected','rejected'])
++    expect(decoder.unavailable).toBe(true)
++    expect(child.kill).toHaveBeenCalledOnce()
++    await decoder.close()
++  } finally { vi.useRealTimers() }
++})
++
++it('does not start a helper for a missing model or executable', async () => {
++  vi.stubEnv('VL_PAGE_PAIR', '1')
++  try {
++    expect(await PageMetal.open('/does-not-exist/plamo-3-translate-0.8b-Q4_K_M.gguf', true, '/nonexistent')).toBeNull()
++    expect(await PageMetal.open('/other.gguf', true)).toBeNull()
++  } finally { vi.unstubAllEnvs() }
++})
+diff --git a/desktop-app/src/main/page-pair.ts b/desktop-app/src/main/page-pair.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..218ec2a9a63097464b80c20895ec90ba0d509269
+--- /dev/null
++++ b/desktop-app/src/main/page-pair.ts
+@@ -0,0 +1,42 @@
++// A page owns the existing serial lease until both in-flight jobs settle.
++// No coalescing delay. Anything else closes admission and follows the
++// original priority queue. A joining request keeps its own operation and ID.
++export class PagePair {
++  private current?: {
++    key: string
++    signal: AbortSignal
++    running: Set<Promise<void>>
++    open: boolean
++  }
++
++  stop(): void {
++    if (this.current) this.current.open = false
++  }
++
++  join<T>(key: string | undefined, task: (signal: AbortSignal) => Promise<T>): Promise<T> | undefined {
++    const slot = this.current
++    if (!slot || !slot.open) return
++    if (!key || key !== slot.key || slot.signal.aborted) {
++      this.stop()
++      return
++    }
++    if (slot.running.size >= 2) return
++    const result = Promise.resolve().then(() => task(slot.signal))
++    const settled = result.then(() => {}, () => {}).finally(() => slot.running.delete(settled))
++    slot.running.add(settled)
++    return result
++  }
++
++  async own<T>(key: string, signal: AbortSignal, operation: (signal: AbortSignal) => Promise<T>): Promise<T> {
++    const slot = { key, signal, running: new Set<Promise<void>>(), open: true }
++    this.current = slot
++    try {
++      const lead = this.join(key, operation)
++      if (!lead) throw new Error('Translation cancelled')
++      return await lead
++    } finally {
++      while (slot.running.size) await Promise.all(slot.running)
++      this.current = undefined
++    }
++  }
++}
+diff --git a/desktop-app/src/main/slm-worker.ts b/desktop-app/src/main/slm-worker.ts
+index 87b4916ff0f9a7953216ebff9c6872f9e0154829..4bd955a8dcaa033c2796efa515198b71e983dae6 100644
+--- a/desktop-app/src/main/slm-worker.ts
++++ b/desktop-app/src/main/slm-worker.ts
+@@ -2,6 +2,7 @@ import { japaneseChineseInstruction, type WritingStyle } from './japanese-chines
+ import { buildHyMt3Prompt, hyMt3PromptEcho, HY_MT3_CAPTION_PARAMS } from './hy-mt3-prompt'
+ import { multilingualTranslationInstruction } from './multilingual-prompt'
+ import { boundedTranslation, TranslationCancelledError } from './bounded-translation'
++import { PageMetal } from './page-metal'
+ import { PlamoMetal, StandardContextRequired, GenerationLimitReached } from './plamo-metal'
+ import { buildPlamo3Parts, buildPlamo3Prompt, normalizeWrittenCantonese } from './plamo-3-prompt'
+ /**
+@@ -162,7 +163,7 @@ let prefixCacheSession: import('node-llama-cpp').LlamaChatSession | null = null
+ let prefixCacheSequence: LlamaContextSequence | null = null
+ let prefixCacheSystemPrompt: string | undefined = undefined
+ let plamo3Completion: LlamaCompletion | null = null
+-let direct: PlamoMetal | null = null
++let direct: PlamoMetal | PageMetal | null = null
+ let standardOptions: { modelPath: string; kvCacheQuant?: boolean } | undefined
+ let plamoStops: Token[][] | undefined
+ 
+@@ -181,13 +182,14 @@ async function handleInit(
+   activeModelType = modelType ?? 'translategemma'
+   if (activeModelType === 'plamo-3' && !draftModelPath && !resume) {
+     try {
+-      direct = await PlamoMetal.open(modelPath, !!kvCacheQuant)
++      direct = await PageMetal.open(modelPath, !!kvCacheQuant) ?? await PlamoMetal.open(modelPath, !!kvCacheQuant)
+       if (direct) {
+         standardOptions = { modelPath, kvCacheQuant }
++        if (direct instanceof PageMetal) direct.onTiming = line => log.info('Model phase native-timing', line)
+         await direct.exchange(buildPlamo3Parts('こんばんは。', 'ja', 'ko'), 64)
+-        log.info('Model loaded (backend=metal, decoder=direct, PLaMo 3)')
++        log.info('Model loaded (backend=metal, decoder=direct, PLaMo 3)' + (direct instanceof PageMetal ? ' paired-capable' : ''))
+         stage('ready')
+-        process.parentPort!.postMessage({ type: 'ready' })
++        process.parentPort!.postMessage({ type: 'ready', paired: direct instanceof PageMetal })
+         return
+       }
+     } catch {
+@@ -540,8 +542,7 @@ async function warmPrefixCache(): Promise<void> {
+   }
+ }
+ 
+-function createPartialEmitter(target?: string, sourceSize = 0): ((chunk: string) => void) | undefined {
+-  const request = activeRequest
++function createPartialEmitter(target?: string, sourceSize = 0, request = activeRequest): ((chunk: string) => void) | undefined {
+   if (!request?.streamOutput) return undefined
+   let partial = '', lastPartialAt = -Infinity
+   return (chunk: string) => {
+@@ -559,6 +560,16 @@ function createPartialEmitter(target?: string, sourceSize = 0): ((chunk: string)
+ }
+ 
+ async function runPlamo3Inference(text: string, from: string, to: string, translateContext?: TranslateContextPayload): Promise<string> {
++  if (direct instanceof PageMetal && direct.unavailable && standardOptions) {
++    const { modelPath, kvCacheQuant } = standardOptions
++    await direct.close()
++    direct = await PlamoMetal.open(modelPath, !!kvCacheQuant).catch(() => null)
++    if (!direct) {
++      standardOptions = undefined
++      await handleInit(modelPath, kvCacheQuant, 'plamo-3', undefined, true)
++    }
++    activeRequest?.controller.signal.throwIfAborted()
++  }
+   if (direct && standardOptions) {
+     const parts = buildPlamo3Parts(text, from, to, translateContext?.glossary, { history: translateContext?.previousSegments })
+     const signal = activeRequest?.controller.signal
+@@ -567,6 +578,9 @@ async function runPlamo3Inference(text: string, from: string, to: string, transl
+       return finishTranslationResult(text, from, to, response)
+     } catch (error) {
+       if (error instanceof TranslationCancelledError || error instanceof GenerationLimitReached) throw error
++      if (direct instanceof PageMetal && direct.unavailable) {
++        return runPlamo3Inference(text, from, to, translateContext)
++      }
+       // A large document needs the standard context-shift implementation.
+       // Release the only model before switching. Never switch to a network provider.
+       const { modelPath, kvCacheQuant } = standardOptions
+@@ -1266,15 +1280,38 @@ async function handleDispose(): Promise<void> {
+   }
+ }
+ 
++// The parent holds the existing model lease while these two IDs run.
++const pageJobs = new Map<string, AbortController>()
++async function pageJob(engine: PageMetal, msg: Extract<WorkerInboundMessage, {type:'translate'}>): Promise<void> {
++  const controller = new AbortController()
++  pageJobs.set(msg.id, controller)
++  try {
++    const emit = createPartialEmitter(msg.to, msg.text.length, { id: msg.id, controller, streamOutput: 'streamOutput' in msg && Boolean(msg.streamOutput) })
++    const parts = buildPlamo3Parts(msg.text, msg.from, msg.to, msg.context?.glossary, { history: msg.context?.previousSegments })
++    const result = await engine.exchange(parts, Math.min(512, Math.max(64, msg.text.length * 4 + 32)), controller.signal, emit)
++    controller.signal.throwIfAborted()
++    const text = finishTranslationResult(msg.text, msg.from, msg.to, result)
++    if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Model phase page-batch', engine.steps, engine.paired)
++    process.parentPort!.postMessage({ type: 'result', id: msg.id, text })
++  } catch {
++    process.parentPort!.postMessage({ type: 'error', id: msg.id, message: controller.signal.aborted ? 'Translation cancelled' : 'PAGE_RETRY_SINGLE' })
++  } finally { pageJobs.delete(msg.id) }
++}
++
+ // Listen for messages from main process
+ // Serialize translate/summarize requests to prevent concurrent context access
+ process.parentPort!.on('message', (e: { data: WorkerInboundMessage }) => {
+   const msg = e.data
+   if (msg.type === 'cancel') {
++    pageJobs.get(msg.id)?.abort()
+     if (activeRequest?.id === msg.id) activeRequest.controller.abort()
+     return
+   }
+ 
++  if (msg.type === 'translate' && activeModelType === 'plamo-3' && 'webGroup' in msg && direct instanceof PageMetal && !direct.unavailable && !activeRequest && pageJobs.size < 2) {
++    void pageJob(direct, msg)
++    return
++  }
+   const handleMessage = async (): Promise<void> => {
+     activeRequest = 'id' in msg ? {id:msg.id,controller:new AbortController(),streamOutput:'streamOutput' in msg && Boolean(msg.streamOutput)} : null
+     try {
+diff --git a/desktop-app/src/main/worker-pool.test.ts b/desktop-app/src/main/worker-pool.test.ts
+index b70e8dcf67a4abe3e16b83dcb3f8f27a395a596f..f5151f1ba0a6f5119d614011872652b53f8e6124 100644
+--- a/desktop-app/src/main/worker-pool.test.ts
++++ b/desktop-app/src/main/worker-pool.test.ts
+@@ -10,12 +10,13 @@ class FakeWorker extends EventEmitter {
+   messages: Array<Record<string, unknown>> = []
+   hold = false
+   failInit = false
++  paired = false
+   postMessage(message: Record<string, unknown>) {
+     this.messages.push(message)
+     queueMicrotask(() => {
+       if (message.type === 'init') {
+         this.model = String(message.modelPath)
+-        this.emit('message', this.failInit ? { type: 'error', message: 'load failed' } : { type: 'ready' })
++        this.emit('message', this.failInit ? { type: 'error', message: 'load failed' } : { type: 'ready', paired: this.paired })
+       } else if (message.type === 'dispose') this.emit('message', { type: 'disposed' })
+       else if (!this.hold) this.emit('message', { type: 'result', id: message.id, text: this.model })
+     })
+@@ -48,6 +49,52 @@ it('finishes an active request before switching models and restores each caller
+   expect(pool.references).toBe(0)
+ })
+ 
++it('keeps the paired model until both page requests finish, then swaps to unpaired Hy-MT3', async () => {
++  const pool = new WorkerPool()
++  const plamo = { modelPath: 'p', modelType: 'plamo-3' }
++  const hy = { modelPath: 'h', modelType: 'hunyuan-mt-3' }
++  const message = { type: 'translate', webGroup: 'page', from: 'ja', to: 'zh' }
++  const sent = () => worker.messages.filter(m => m.type === 'translate')
++  worker.paired = true
++  await pool.acquire(plamo)
++  worker.hold = true
++  const first = pool.sendRequest(message, 'translate', plamo)
++  await vi.waitFor(() => expect(sent()).toHaveLength(1))
++  const second = pool.sendRequest(message, 'translate', plamo)
++  await vi.waitFor(() => expect(sent()).toHaveLength(2))
++  expect(sent().map(m => m.webGroup)).toEqual(['page', 'page'])
++  const next = pool.sendRequest(message, 'translate', hy)
++  worker.emit('message', { type: 'result', id: sent()[0].id, text: '第一段' })
++  expect(await first).toBe('第一段')
++  expect(worker.model).toBe('p')
++  expect(pool.hasPendingRequests).toBe(true)
++  worker.paired = false
++  worker.hold = false
++  worker.emit('message', { type: 'result', id: sent()[1].id, text: '第二段' })
++  expect(await second).toBe('第二段')
++  expect(await next).toBe('h')
++  expect(sent()[2]).not.toHaveProperty('webGroup')
++  expect(pool.hasPendingRequests).toBe(false)
++  await pool.release()
++})
++
++it('does not submit more paired work after the helper requests a single retry', async () => {
++  const pool = new WorkerPool()
++  const plamo = { modelPath: 'p', modelType: 'plamo-3' }
++  const message = { type: 'translate', webGroup: 'page' }
++  worker.paired = true
++  await pool.acquire(plamo)
++  worker.hold = true
++  const failed = expect(pool.sendRequest(message, 'translate', plamo)).rejects.toThrow('PAGE_RETRY_SINGLE')
++  await vi.waitFor(() => expect(worker.messages.at(-1)?.webGroup).toBe('page'))
++  worker.hold = false
++  worker.emit('message', { type: 'error', id: worker.messages.at(-1)?.id, message: 'PAGE_RETRY_SINGLE' })
++  await failed
++  expect(await pool.sendRequest(message, 'translate', plamo)).toBe('p')
++  expect(worker.messages.at(-1)).not.toHaveProperty('webGroup')
++  await pool.release()
++})
++
+ it('does not leak references after failed initialization and allows retry', async () => {
+   const pool = new WorkerPool()
+   worker.failInit = true
+diff --git a/desktop-app/src/main/worker-pool.ts b/desktop-app/src/main/worker-pool.ts
+index ad8a07797714a983cf49f035f299aea724cb17d8..09e684c4c3c5036a04075003e203fdc489193b93 100644
+--- a/desktop-app/src/main/worker-pool.ts
++++ b/desktop-app/src/main/worker-pool.ts
+@@ -19,13 +19,14 @@ import {
+   WORKER_SUMMARIZE_TIMEOUT_MS
+ } from '../engines/constants'
+ import { createLogger } from './logger'
++import { PagePair } from './page-pair'
+ import { SerialTaskQueue } from './serial-task-queue'
+ 
+ const log = createLogger('worker-pool')
+ 
+ /** Messages received from the slm-worker UtilityProcess */
+ export type WorkerMessage =
+-  | { type: 'ready' }
++  | { type: 'ready'; paired?: boolean }
+   | { type: 'partial'; id: string; text: string }
+   | { type: 'result'; id: string; text: string }
+   | { type: 'error'; id?: string; message: string }
+@@ -83,6 +84,8 @@ export class WorkerPool {
+   private opLock: Promise<void> = Promise.resolve()
+   private requestQueue = new SerialTaskQueue()
+   private queuedRequests = 0
++  private pages = new PagePair()
++  private pairReady = false
+   private currentOptionsKey: string | null = null
+   /** Rejects the model load in progress, if any. A load waits for a `ready`
+    * message, so without this a worker that dies mid-load would hold the request
+@@ -160,12 +163,37 @@ export class WorkerPool {
+       return Promise.reject(new Error('Translation queue is full; please retry'))
+     }
+     this.queuedRequests++
++    const { webGroup, ...single } = message
++    const group = this.pairReady && options?.modelType === 'plamo-3' && message.type === 'translate' &&
++      typeof webGroup === 'string' ? JSON.stringify([webGroup, message.from, message.to, options]) : undefined
++    if (group && options) {
++      const send = async (): Promise<string> => {
++        signal?.throwIfAborted()
++        if (!this.refCount) throw new Error('Translation engine was released')
++        return this.dispatchRequest(this.pairReady ? message : single, type, signal, onPartial)
++      }
++      const joined = this.pages.join(group, send)
++      if (joined) return joined.finally(() => { this.queuedRequests-- })
++      // Resolve the first caller as soon as its own work completes. Hold
++      // the model lease until the final job in this window has finished.
++      return new Promise<string>((resolve, reject) => {
++        void this.requestQueue.run(async () => {
++          signal?.throwIfAborted()
++          if (!this.refCount) throw new Error('Translation engine was released')
++          await this.ensureModel(options)
++          await this.pages.own(group, signal ?? new AbortController().signal, () => send().then(resolve, reject))
++        }, signal).catch(reject)
++      }).finally(() => { this.queuedRequests-- })
++    }
++    this.pages.stop()
+     return this.requestQueue.run(async () => {
+       if (signal?.aborted) throw new Error('Translation cancelled')
+       if (this.refCount === 0) throw new Error('Translation engine was released')
+       if (options) await this.ensureModel(options)
+       if (signal?.aborted) throw new Error('Translation cancelled')
+-      return this.dispatchRequest(message, type, signal, onPartial)
++      // A failed helper or a different model must use the ordinary serial path,
++      // even if this page was submitted before the engine changed.
++      return this.dispatchRequest(single, type, signal, onPartial)
+     }, signal).finally(() => { this.queuedRequests-- })
+   }
+ 
+@@ -388,6 +416,7 @@ export class WorkerPool {
+               clearTimeout(timeout)
+               cleanup()
+               this.currentModelPath = options.modelPath
++              this.pairReady = msg.paired === true
+               resolve()
+             } else if (msg.type === 'error') {
+               settled = true
+@@ -484,6 +513,7 @@ export class WorkerPool {
+         return
+       }
+       if (msg.type === 'error' && msg.id) {
++        if (msg.message === 'PAGE_RETRY_SINGLE') { this.pairReady = false; this.pages.stop() }
+         const req = this.pending.get(msg.id)
+         if (req) {
+           clearTimeout(req.timer)
+diff --git a/docs/releases/4.7.2.md b/docs/releases/4.7.2.md
+index e232bbfce769cf2e32a4fd0d1d1cc52a8ffaece4..b7ce1f7d18e89717e5c3af94ecd515c5433fcebb 100644
+--- a/docs/releases/4.7.2.md
++++ b/docs/releases/4.7.2.md
+@@ -12,7 +12,7 @@
+ 
+ **建置 10 整合**　桌面版和擴充功能各有翻譯開關。關閉桌面翻譯後仍可只轉錄，關閉擴充翻譯會暫停所有分頁的翻譯。重新開啟只處理新工作。窄視窗可切換分頁，既有字幕位置與大小會保留。全域快捷鍵改為自行設定，已儲存的自訂鍵仍會沿用。
+ 
+-**直播字幕**　新增 PLaMo 3 重複片語防護。
++**網站翻譯**　使用 PLaMo 3 的 Apple Silicon Mac 在記憶體至少 12 GB、已開啟 KV 快取量化且沒有直播收音時，可同時處理兩段合適的日文或英文長文。Hy-MT3 走自己的單路翻譯。直播字幕新增 PLaMo 3 重複片語防護。
+ 
+ **術語與字幕**　Hy-MT3 優先參考個人詞彙，並過濾模型重複輸出的翻譯指令。YouTube 詞彙比對支援英文大小寫、全半形英數與半形片假名。頻道詞彙優先於全域詞彙，網址等受保護文字會跳過比對。
+ 
+@@ -45,7 +45,7 @@ Stop capture, open **Models → Translation Engine**, select **Hy-MT3 1.8B (Offl
+ 
+ The Build 10 interface has separate translation switches for the desktop app and the extension. Keep transcribing with desktop translation off. The browser switch pauses translation across tabs. Turning translation back on processes only new requests. Global shortcuts are now opt-in. Saved custom bindings are retained.
+ 
+-PLaMo 3 guards against repeated phrases in live Japanese captions.
++PLaMo 3 can translate two eligible web passages at once on Apple Silicon Macs with at least 12 GB of RAM, quantized KV cache and no active capture. PLaMo 3 also guards against repeated phrases in live Japanese captions. Hy-MT3 uses a separate path.
+ 
+ Hy-MT3 prioritizes personal terms and filters repeated instructions from translations. The YouTube glossary recognizes case and width variants, prefers channel entries and skips protected text such as URLs.
+ 
+diff --git a/extension/background.js b/extension/background.js
+index 433c3c53eea12e36fef9badf6c5bab103e15ff29..a618ed6cd6ba2a0dde4f0c10c38cdd24709ebb08 100644
+--- a/extension/background.js
++++ b/extension/background.js
+@@ -172,16 +172,16 @@ async function freeTranslate(text,direction,signal,protectedText=protectNames(te
+ }
+ let textMemo=new TranslationMemo();
+ let localTranslationMemo=new TranslationMemo();
+-async function localTranslation(text,direction,timeout=60000,glossary=[],liveCaption=false,interactive=false,onPreview){
++async function localTranslation(text,direction,timeout=60000,glossary=[],liveCaption=false,interactive=false,onPreview,pageRun){
+  const epoch=translationEpoch;
+  const configured=await settings();checkTranslation(epoch);
+  const style=configured.writingStyle||'general';
+  const quality=!liveCaption&&['zh-ja','ja-zh'].includes(direction)&&configured.writingQuality==='quality'?'quality':'fast';
+  const terms=matchingYoutubeGlossary(text,glossary);
+- const key=JSON.stringify([direction,style,quality,text.trim(),terms,liveCaption]);
++ const key=JSON.stringify([direction,style,quality,text.trim(),terms,liveCaption,pageRun]);
+  return localTranslationMemo.run(key,async()=>{
+   const protectedText=protectNames(text,terms);
+-  const fields={text:protectedText.text,direction,writingStyle:style,quality,liveCaption,...(interactive&&{interactive:true}),...(onPreview&&{streamOutput:true}),...(terms.length&&{youtubeGlossary:terms})};
++  const fields={text:protectedText.text,direction,writingStyle:style,quality,liveCaption,...(pageRun&&{pageRun}),...(interactive&&{interactive:true}),...(onPreview&&{streamOutput:true}),...(terms.length&&{youtubeGlossary:terms})};
+   const started=Date.now();
+   let received=false;
+   const request=async budget=>{
+@@ -194,6 +194,13 @@ async function localTranslation(text,direction,timeout=60000,glossary=[],liveCap
+    let result;
+    try{result=await desktop.request('translate',fields,budget,progress);}
+    catch(error){
++    if(fields.pageRun&&error.message==='PAGE_RETRY_SINGLE'){
++     checkTranslation(epoch);
++     delete fields.pageRun;
++     const remaining=timeout-(Date.now()-started);
++     if(remaining<250)throw error;
++     return request(remaining);
++    }
+     if(epoch===translationEpoch&&error.message==='TRANSLATION_DISABLED')desktopPaused=true;
+     throw error;
+    }
+@@ -318,14 +325,14 @@ async function styledTranslation(text,direction,signal,configured,glossary=[],re
+  for(const run of providers){try{const d=await run();if(d.choices?.[0]?.finish_reason==='length')throw new Error('翻譯被截斷');const value=checkedTranslation(protectedText.restore(d.choices?.[0]?.message?.content),direction,text,glossary);if(value)return value;}catch(error){if(signal?.aborted)throw error;}}
+  throw new Error('情境翻譯目前無法使用');
+ }
+-async function translateSingle(text,direction,priority=false,configured,glossary=[],onPreview){
++async function translateSingle(text,direction,priority=false,configured,glossary=[],onPreview,pageRun){
+  const terms=matchingYoutubeGlossary(text,glossary);
+  const phrase=(fixedGlossaryTranslation(text,terms)??(!greetingTerm(terms)&&phraseTranslation(text,direction,glossaryNames(glossary),terms.length>0)));if(phrase)return phrase;
+  if(direction.startsWith('ja-')&&!greetingTerm(terms))text=normalizeGreetingSource(text,glossaryNames(glossary));
+  configured ||= await settings();
+  if(selectedApi(configured)!=='auto')return styledTranslation(text,direction,undefined,configured,terms);
+  if(direction==='zh-ja')return (await makeDraft(text,direction,configured,terms)).draft;
+- if(configured.speechMode==='desktop')return localTranslation(text,direction,LOCAL_LOAD_MS,terms,false,priority,onPreview);
++ if(configured.speechMode==='desktop')return localTranslation(text,direction,LOCAL_LOAD_MS,terms,false,priority,onPreview,pageRun);
+  // Chat, titles, posts and pages all go to the on-device model, also beside live captions: the
+  // desktop app answers captions first and fits text in between. Page text may wait longer.
+  let asked=false;
+@@ -348,7 +355,7 @@ async function translateSingle(text,direction,priority=false,configured,glossary
+ // read 配信 as 交付 or スパチャ as 水療. Personal glossary entries come first.
+ // typeof keeps the source runnable by tests that inject only older policy helpers.
+ const protectChatTerms=(text,direction,terms)=>protectNames(text,terms,[...terms,...(typeof chatTerminology==='function'?chatTerminology(text,direction,terms):[])]);
+-async function translate(text,direction,priority=false,livestreamChat=false,glossary=[],onPreview){
++async function translate(text,direction,priority=false,livestreamChat=false,glossary=[],onPreview,reading=false){
+  parseDirection(direction);if(typeof text!=='string'||!text.trim()||text.length>3000)throw new Error('請輸入 1–3000 字');
+  text=text.trim();
+  if(livestreamChat){
+@@ -365,20 +372,27 @@ async function translate(text,direction,priority=false,livestreamChat=false,glos
+  if(slang.phrase)return slang.phrase;
+  if(!slang.text)return text;
+  text=slang.text;
+- return slang.finish(await translateText(text,direction,priority,glossary,onPreview));
++ return slang.finish(await translateText(text,direction,priority,glossary,onPreview,reading));
+ }
+-async function translateText(text,direction,priority,glossary,onPreview){
++async function translateText(text,direction,priority,glossary,onPreview,reading){
+  const epoch=translationEpoch;
+  const configured=await settings();checkTranslation(epoch);
+- return textMemo.run(JSON.stringify(matchingYoutubeGlossary(text,glossary))+':'+apiCacheScope(configured)+':'+direction+':'+priority+':'+(configured.speechMode||'browser')+':'+(configured.writingStyle||'general')+':'+(configured.writingQuality||'fast')+':'+text,async()=>{
++ return textMemo.run((typeof reading==="string"?reading+":":"")+JSON.stringify(matchingYoutubeGlossary(text,glossary))+':'+apiCacheScope(configured)+':'+direction+':'+priority+':'+(configured.speechMode||'browser')+':'+(configured.writingStyle||'general')+':'+(configured.writingQuality||'fast')+':'+text,async()=>{
++  // A Latin prose paragraph often exceeds the chat budget. Keep its
++  // sentences together on the local model. Retry in smaller parts only
++  // if validation rejected the paragraph.
+   checkTranslation(epoch);
++  if(reading&&text.length>240&&text.length<=420&&!/[\r\n]/u.test(text)&&configured.speechMode==='desktop'&&selectedApi(configured)==='auto'){
++   try{return await localTranslation(text,direction,LOCAL_LOAD_MS,glossary,false,priority,onPreview,typeof reading==="string"?reading:undefined);}
++   catch(error){checkTranslation(epoch);if(!/^翻譯/u.test(error.message))throw error;}
++  }
+   // Only the leading part can preview. Later parts may finish out of order.
+   let first=true;
+   return translateFormatted(text,parseDirection(direction).to,part=>{
+    checkTranslation(epoch);
+    const show=first?onPreview:undefined;
+    first=false;
+-   return translateSingle(part,direction,priority,configured,glossary,show);
++   return translateSingle(part,direction,priority,configured,glossary,show,typeof reading==="string"?reading:undefined);
+   });
+  });
+ }
+@@ -1209,5 +1223,5 @@ if(chrome.offscreen?.closeDocument)chrome.offscreen.hasDocument().then(exists=>{
+ // Reading tools (page and novel, selection, subtitles, manga OCR, PDF) use the same translator:
+ // the selected desktop model first unless the user chose an API. Page text may wait longer for it.
+ // typeof keeps the source runnable by tests that strip imports.
+-const readerTranslation=(text,direction,glossary,priority,_local,onPreview)=>permitted(()=>translate(text,direction,priority,false,glossary,onPreview));
++const readerTranslation=(text,direction,glossary,priority,_local,onPreview,pageRun)=>permitted(()=>translate(text,direction,priority,false,glossary,onPreview,pageRun||true));
+ if(typeof installReaderTools==='function')installReaderTools({chrome,translate:readerTranslation});
+diff --git a/extension/reader-background.mjs b/extension/reader-background.mjs
+index ae444894aa2f51ea01808771b16c75b4b6e710f2..d382753361592568523e25a09dad89f47bb14432 100644
+--- a/extension/reader-background.mjs
++++ b/extension/reader-background.mjs
+@@ -2,6 +2,39 @@
+ // background.js calls installReaderTools() with its own translate function so every
+ // reading tool uses the engine and API the user already chose in VocaLume.
+ 
++import {protectNames} from './translation-guards.mjs';
++import {creatorNames} from './streamer-vocabulary.mjs';
++
++// The default guard restores spelling and honorifics everywhere. Only a
++// Chinese article with an explicit role or biographical detail gets a local
++// presentation change. Never modify model input, shared cache or site text.
++export function editorialName(text, direction, prose, glossary) {
++  const unchanged = value => value;
++  if (!prose || direction !== 'ja-zh' || glossary.length || !text.includes('さん') ||
++      /[@＠#＃<>]|配信|実況|放送|ゲーム|視聴者|動画|ファン|推し|チャンネル|ニックネーム|愛称|あだ名|ハンドル|ペンネーム|芸名|仮名|アカウント|ユーザー|投稿|コメント|[VＶ]Tuber/iu.test(text)) return unchanged;
++  const {entries} = protectNames(text);
++  if (entries.length !== 1) return unchanged;
++  const {start, end, source} = entries[0];
++  if (!/^\p{Script=Han}{2,4}さん$/u.test(source)) return unchanged;
++  const before = text.slice(0,start), after = text.slice(end);
++  // Also recognize a role given after the name or a formal biographical
++  // apposition. A particle, a Han string or a polite tone alone is not evidence.
++  const role = /(?:記者|教授|研究員|研究者|講師|館長|校長|弁護士|医師|監督|代表取締役|部長|委員長|主催者|担当者)$/u;
++  const note = /^（([^（）\n]{1,20})）(?:は|が|に|を|と|の)/u.exec(after);
++  const introduced = before.endsWith('の') && role.test(before.slice(0,-1)) && /^(?:は|が|に|を|と|の)/u.test(after);
++  const profile = note && (role.test(note[1]) || /^[1-9１-９][0-9０-９]歳$/u.test(note[1]));
++  const elected = /^(?:は|が)(?:新たに)?(?:議長|校長|理事長|委員長|代表取締役|会長|市長|知事)に(?:就任|選出|任命)/u.test(after);
++  if (!introduced && !profile && !elected) return unchanged;
++  const name = source.slice(0,-2);
++  if (creatorNames.includes(name) || /(?:員|者|長|屋|士|師|官|生|社|店|様|君|様方|子供|家|職人|大工|役人|名人|商人|住民|住人|常連|新人|夫婦|家族|同僚|友達|仲間|旦那|奥様|近所|親戚|兄弟|姉妹|息子|娘|助手|代理|知人|友人|後任|上司|部下)$/u.test(name)) return unchanged;
++  return value => {
++    const pos = value.indexOf(source);
++    if (pos < 0 || pos !== value.lastIndexOf(source)) return value;
++    const tail = value.slice(pos + source.length);
++    return value.slice(0,pos) + name + tail.replace(/^[ \t]+(?=\p{Script=Han})/u, '');
++  };
++}
++
+ const MENU = {
+   page: ['翻譯此頁', '翻译此页', 'Translate this page', 'このページを翻訳', '이 페이지 번역'],
+   selection: ['翻譯「%s」', '翻译“%s”', 'Translate "%s"', '「%s」を翻訳', '"%s" 번역'],
+@@ -121,14 +154,19 @@ export function installReaderTools({translate, chrome: api = globalThis.chrome})
+     if (sender.id !== api.runtime.id) return;
+     if (message?.type === 'reader-translate') {
+       const text = typeof message.text === 'string' ? message.text : '';
++      const direction = String(message.direction || '');
++      const glossary = cleanReaderGlossary(message.glossary);
++      const present = editorialName(text, direction, message.prose === true, glossary);
+       // Address the originating document only. A navigation can reuse both
+       // the tab id and the frame id before an older inference finishes.
++      const run = sender.documentId && Number.isSafeInteger(message.pageRun) && !message.priority
++        ? sender.documentId + ':' + message.pageRun : undefined;
+       const progress = Number.isSafeInteger(message.previewId) && sender.documentId && Number.isInteger(sender.tab?.id)
+-        ? [value => api.tabs.sendMessage(sender.tab.id, {type: 'reader-preview', id: message.previewId, value},
++        ? [value => api.tabs.sendMessage(sender.tab.id, {type: 'reader-preview', id: message.previewId, value: present(value)},
+           {documentId: sender.documentId}).catch(() => {})] : [];
+       Promise.resolve()
+-        .then(() => translate(text, String(message.direction || ''), cleanReaderGlossary(message.glossary), message.priority === true, message.local === true, ...progress))
+-        .then(result => reply({ok: true, text: result}), error => reply({ok: false, error: error?.message || String(error)}));
++        .then(() => translate(text, direction, glossary, message.priority === true, message.local === true, ...(run ? [progress[0], run] : progress)))
++        .then(result => reply({ok: true, text: present(result)}), error => reply({ok: false, error: error?.message || String(error)}));
+       return true;
+     }
+     if (message?.type === 'reader-capture') {
+diff --git a/extension/reader/content.js b/extension/reader/content.js
+index d932b1e4cac955b7302da36c13adb9bf5fea6848..077afea8b32c6ee42cfc71d29f37cf96a3d7b4a8 100644
+--- a/extension/reader/content.js
++++ b/extension/reader/content.js
+@@ -31,7 +31,7 @@
+     if ('readerPageMode' in saved) settings.pageMode = saved.readerPageMode === 'replace' ? 'replace' : 'bilingual';
+   }
+   let masterOn = true, translateOn = true, extensionOn = true;
+-  const SETTING_KEYS = ['extensionEnabled', 'translationEnabled', 'languageSettings', 'readerGlossary', 'readerSelectionButton', 'readerSubtitles', 'readerAutoSites', 'readerPageMode'];
++  const SETTING_KEYS = ['extensionEnabled', 'translationEnabled', 'languageSettings', 'readerGlossary', 'readerSelectionButton', 'readerSubtitles', 'readerAutoSites', 'readerPageMode', 'writingQuality', 'writingStyle', 'speechMode'];
+   const ready = chrome.storage.local.get(SETTING_KEYS).then(applySettings).catch(() => { extensionOn = false; });
+ 
+   // ---------- translation client ----------
+@@ -42,26 +42,41 @@
+   let nextPreview = 0, epoch = 0;
+   // Interactive requests get one reserved slot even during a full-page job.
+   const urgent = [];
+-  let running = 0;
++  // Finish the original viewport without starving a reader who jumps down.
++  // Share the engine during sustained scrolling. Finish a short remaining
++  // tail of headings/metadata together. A page jump still takes the next slot.
++  let running = 0, burst = 0, jumped = false, lastScrollTop = 0;
++  function nextReadingJob() {
++    if (jumped || burst >= 4) {
++      const fresh = queue.findIndex(job => job.visible && !job.initial);
++      if (fresh >= 0 && (jumped || queue.some(job => job.initial && job.cost >= .7))) {
++        burst = 0; jumped = false;
++        return queue.splice(fresh, 1)[0];
++      }
++    }
++    const job = queue.shift();
++    burst = job.initial ? burst + job.cost : 0;
++    return job;
++  }
+   function pump() {
+-    while ((running < 4 && urgent.length) || (running < 3 && queue.length)) {
+-      const job = urgent.shift() || queue.shift();
++    while ((running < 4 && urgent.length) || (running < 2 && queue.length)) {
++      const job = urgent.shift() || nextReadingJob();
+       running++;
+       job.run().then(job.resolve, job.reject).finally(() => { running--; pump(); });
+     }
+   }
+-  const schedule = (run, priority = false) => new Promise((resolve, reject) => {
+-    const job = {run, resolve, reject};
++  const schedule = (run, priority = false, owner, size = 120) => new Promise((resolve, reject) => {
++    const job = {run, resolve, reject, owner, cost: Math.min(1, Math.max(.2, size / 120)), initial: owner && page.blocks.get(owner)?.initial};
+     (priority ? urgent : queue).push(job);
+     pump();
+   });
+-  async function request(text, direction, priority, local, onPreview) {
++  async function request(text, direction, priority, local, glossary, onPreview, prose, pageRun) {
+     if (!extensionOn) throw new Error('cancelled');
+     if (contextLost) throw new Error('reload');
+     const previewId = onPreview ? ++nextPreview : undefined;
+     if (onPreview) previews.set(previewId, onPreview);
+     try {
+-      const response = await T.requestTranslation(chrome.runtime, {text, direction, priority, local, ...(previewId && {previewId}), glossary: T.matchingTerms(text, settings.glossary)});
++      const response = await T.requestTranslation(chrome.runtime, {text, direction, priority, local, ...(pageRun && {pageRun}), ...(prose && {prose}), ...(previewId && {previewId}), glossary: T.matchingTerms(text, glossary)});
+       if (!response?.ok) throw new Error(response?.error || 'failed');
+       return String(response.text || '').trim();
+     } catch (error) {
+@@ -70,20 +85,44 @@
+     } finally { previews.delete(previewId); }
+   }
+   /** Translates one block of text into the reading language. Resolves '' when nothing to do. */
+-  function translate(text, {priority = false, local = false, lang = pageLang(), plain = text, onPreview} = {}) {
++  function translate(text, {priority = false, local = false, lang = pageLang(), plain = text, onPreview, owner} = {}) {
+     const source = String(text || '').trim();
+     const direction = T.directionFor(plain, settings.target, lang);
+     if (!direction || !T.isTranslatable(plain)) return Promise.resolve('');
+-    const generation = epoch;
+-    const key = JSON.stringify([direction, local, source, T.matchingTerms(source, settings.glossary)]);
++    // A same-document navigation can reuse sender.documentId. Keep the
++    // address private to this page. Only its numeric generation is sent.
++    if (owner && page.route !== location.href) {
++      page.route = location.href;
++      page.run = (page.run || 0) + 1;
++      page.lead = false;
++      memo.clear();
++    }
++    const generation = epoch, run = page.run;
++    const user = T.matchingTerms(source, settings.glossary);
++    const nearby = owner?.previousElementSibling;
++    const context = nearby?.matches('p,h1,h2,h3,h4,blockquote') && !nearby.matches(SKIP_SELECTOR) &&
++      !owner.closest('[role="log"],[role="feed"]') ? (page.blocks.get(nearby)?.source || T.elementText(nearby)).slice(-320) : '';
++    const figure = !!owner?.closest('figure,figcaption,[role="figure"]');
++    const glossary = T.readingTerms(source, direction, context, user, figure);
++    // Only editorial paragraphs qualify. Keep handles, creator and chat names intact.
++    const prose = direction === 'ja-zh' && source.includes('さん') && !user.length && !priority &&
++      !!owner?.matches('p') && !owner.closest('[role="log"],[role="feed"],[aria-live],[contenteditable],blockquote,aside,nav,footer,[class*="chat" i],[class*="comment" i],[id*="chat" i],[id*="comment" i],[itemprop="comment"]') &&
++      !/(?:^|\.)(?:youtube\.com|twitch\.tv|discord\.com|x\.com|twitter\.com|tiktok\.com|bilibili\.com)$/iu.test(host);
++    const key = JSON.stringify([direction, local, source, glossary, prose]);
+     if (!memo.has(key)) {
+-      const parts = T.splitLongText(source, 1500);
++      const parts = owner || priority ? T.readerParts(source, owner && /^(?:en|fr|es|it|pt|de)-/u.test(direction) ? 420 : 230) : T.splitLongText(source, 1500);
+       const task = Promise.all(parts.map((part, index) => schedule(() => {
+-        if (generation !== epoch || !extensionOn) return Promise.reject(new Error('cancelled'));
+-        return request(part, direction, priority, local, !index && onPreview ? value => {
++        if (generation !== epoch || !extensionOn || owner?.isConnected === false) return Promise.reject(new Error('cancelled'));
++        // The engine and native port can avoid emitting every partial token
++        // for offscreen prefetch. The final answer always comes through.
++        const rect = owner?.getBoundingClientRect();
++        const preview = !index && onPreview && (!rect || rect.top < innerHeight && rect.bottom > 0);
++        return request(part, direction, priority, local, glossary, preview ? value => {
+           if (generation === epoch && extensionOn) onPreview(value);
+-        } : undefined);
+-      }, priority)))
++        } : undefined, prose,
++          !priority && owner?.matches('p') && page.lead && page.run === run && page.blocks.size >= 8 && part.length >= 60 &&
++          !owner.closest('[role="log"],[role="feed"],[aria-live],[contenteditable],aside,nav,footer,blockquote,[class*="chat" i],[class*="comment" i],[itemprop="comment"]') ? run : undefined);
++      }, priority, owner, part.length)))
+         .then(results => results.join(/-(?:zh|ja)$/u.test(direction) ? '' : ' ').trim());
+       task.catch(() => { if (memo.get(key) === task) memo.delete(key); });
+       memo.set(key, task);
+@@ -174,7 +213,7 @@
+   // ---------- in-place replacement ----------
+   // The translation is written into the page's own text nodes. Links and emphasis travel with it
+   // as <i1>…</i1>, so they end up around the right words and keep working.
+-  const UNTOUCHED = 'script,style,noscript,template,svg,math,textarea,select,button,iframe,[data-vlr]:not([data-vlr-seg]),.vlr-tr';
++  const UNTOUCHED = 'script,style,noscript,template,svg,math,textarea,select,button,iframe,[contenteditable]:not([contenteditable="false"]),[data-vlr]:not([data-vlr-seg]),.vlr-tr';
+   const KEPT = 'code,kbd,samp,[translate="no"],.notranslate';
+   const INLINE_DISPLAY = /^(?:inline$|contents|ruby)/u;
+   function blockOf(element) {
+@@ -188,13 +227,18 @@
+     const add = node => {
+       const parent = node.parentElement;
+       if (!parent || parent.closest(UNTOUCHED) || !parent.getClientRects().length) return;
++      const keep = parent.closest(KEPT);
++      // Keep protected inline elements in the sentence as opaque positions.
++      // Never include their contents in a model request. A nested boundary
++      // that cannot be represented at this level ends the current run.
++      if (keep && (keep.parentElement !== blockOf(keep) || range)) { group = null; return; }
+       const start = range && node === range.startContainer ? range.startOffset : 0;
+       const end = range && node === range.endContainer ? range.endOffset : node.nodeValue.length;
+       if (end <= start) return;
+       const owner = blockOf(parent.closest('ruby') || parent);
+       if (!group || owner !== block) { group = []; groups.push(group); block = owner; }
+       // Furigana belongs to the original words, so it goes away with them.
+-      group.push({node, start, end, original: node.nodeValue, text: parent.closest('rt,rp') ? '' : node.nodeValue.slice(start, end)});
++      group.push({node, start, end, original: node.nodeValue, keep, text: keep || parent.closest('rt,rp') ? '' : node.nodeValue.slice(start, end)});
+     };
+     if (root.nodeType === 3) add(root);
+     else {
+@@ -207,7 +251,7 @@
+   }
+   /** Splits one group into plain runs and inline elements, and writes the text to translate. */
+   function layoutGroup(slots) {
+-    const words = slots.filter(slot => slot.text.trim());
++    const words = slots.filter(slot => slot.keep || slot.text.trim());
+     let base = words[0].node.parentElement;
+     while (!words.every(slot => base.contains(slot.node))) base = base.parentElement;
+     if (base.tagName === 'RUBY') base = base.parentElement;
+@@ -221,9 +265,10 @@
+       tags[tags.length - 1].slots.push(slot);
+     }
+     const textOf = list => list.map(slot => slot.text).join('');
++    const tagText = tag => tag.keep ? 'X' : textOf(tag.slots);
+     const pre = /^(?:pre|break)/u.test(getComputedStyle(base).whiteSpace);
+     const tidy = text => (pre ? text : text.replace(/\s+/gu, ' ')).trim();
+-    const source = tidy(gaps.map((gap, index) => textOf(gap) + (tags[index] ? `<i${index + 1}>${textOf(tags[index].slots)}</i${index + 1}>` : '')).join(''));
++    const source = tidy(gaps.map((gap, index) => textOf(gap) + (tags[index] ? `<i${index + 1}>${tagText(tags[index])}</i${index + 1}>` : '')).join(''));
+     return {slots, base, gaps, tags, source, plain: T.stripTags(source)};
+   }
+   /** Puts `elements` (siblings) into a new order without disturbing anything between them. */
+@@ -247,6 +292,7 @@
+     // An element that is only partly selected cannot move: its other half would move too.
+     const moved = order?.some((element, index) => element !== elements[index]);
+     if (moved && slots.some(slot => slot.start > 0 || slot.end < slot.original.length)) parsed = null;
++    if (!parsed && tags.some(tag => tag.keep)) return null;
+     const swap = {slots: gaps.concat(tags.map(tag => tag.slots)).flat(), elements, order: parsed ? order : elements, created: [], translated: T.stripTags(translated)};
+     const first = slots.find(slot => slot.text.trim()), last = slots.findLast(slot => slot.text.trim());
+     const lead = /^\s*/u.exec(first.text)[0], trail = /\s*$/u.exec(last.text)[0];
+@@ -278,12 +324,37 @@
+     const untouched = parent && swap.order.every((element, index, all) => element.parentNode === parent &&
+       (!index || all[index - 1].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING));
+     if (untouched) arrange(swap.order, swap.elements);
+-    for (const slot of swap.slots) if (slot.node.nodeValue === slot.written) slot.node.nodeValue = slot.original;
++    for (const slot of swap.slots) if (!slot.keep && slot.node.nodeValue === slot.written) slot.node.nodeValue = slot.original;
+   }
+   /** Translates one group and replaces it. Resolves null when it needs no translation. */
+   async function swapGroup(slots, options) {
+     const layout = layoutGroup(slots);
+-    const translated = await translate(layout.source, {...options, plain: layout.plain});
++    const lang = layout.base.closest('[lang]')?.lang || pageLang();
++    const config = {...options, lang, plain: layout.plain};
++    let translated;
++    // An unbalanced response must never empty or repurpose an interactive link.
++    // Preserve each boundary and translate its text in place on a failed alignment.
++    if (layout.tags.length) {
++      const aligned = layout.source.length <= 230
++        ? await translate(layout.source, config).catch(error => {
++          if (error.message === 'TRANSLATION_DISABLED' || options.cancelled?.()) throw error;
++          return '';
++        }) : '';
++      const parsed = T.parseTagged(aligned, layout.tags.length);
++      if (parsed && parsed.tags.every((tag, index) => layout.tags[tag.id - 1].keep
++        ? tag.id === index + 1 && tag.text.trim() === 'X' : tag.text.trim())) translated = aligned;
++      else {
++        const fragment = async slots => {
++          const original = slots.map(slot => slot.text).join('');
++          if (!original.trim() || options.cancelled?.()) return original;
++          const value = await translate(original, {...options, lang});
++          return value ? original.replace(original.trim(), () => value) : original;
++        };
++        const gaps = await Promise.all(layout.gaps.map(fragment));
++        const tags = await Promise.all(layout.tags.map(tag => tag.keep ? '' : fragment(tag.slots)));
++        translated = gaps.map((gap,i) => gap + (i < tags.length ? `<i${i+1}>${tags[i]}</i${i+1}>` : '')).join('');
++      }
++    } else translated = await translate(layout.source, config);
+     if (!translated || translated === layout.source || options.cancelled?.()) return null;
+     return applySwap(layout, translated);
+   }
+@@ -343,29 +414,40 @@
+   function collectBlocks(root = document.body) {
+     if (!root) return [];
+     const found = [];
++    const claimed = new WeakSet();
+     const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, {
+       acceptNode: element => element.matches(SKIP_SELECTOR) || element.closest?.('[aria-hidden="true"]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+     });
+     for (let element = walker.currentNode; element; element = walker.nextNode()) {
+       if (element.nodeType !== 1 || element === root && root === document.body) continue;
+-      if (element.hasAttribute('data-vlr-block')) continue;
+-      const text = elementLength(element);
+-      if (!text) continue;
++      if (element.closest('[data-vlr-block]') || element.closest('[contenteditable]:not([contenteditable="false"])')) continue;
++      if (claimed.has(element.parentElement)) { claimed.add(element); continue; }
++      if (!element.firstChild) continue;
+       if (element.hasAttribute('data-vlr-seg')) { found.push(element); continue; }
+-      if (BLOCK_TAGS.has(element.tagName) || (CONTAINER_TAGS.has(element.tagName) && directText(element))) {
+-        if (!hasBlockChild(element)) { found.push(element); continue; }
++      const inlineGroup = element.matches('a,span,[role="heading"],[role="listitem"]') &&
++        !element.closest('button,pre,code,ruby') && !element.querySelector('p,div,section,li');
++      if (BLOCK_TAGS.has(element.tagName) || CONTAINER_TAGS.has(element.tagName) || inlineGroup) {
++        if (!hasBlockChild(element)) {
++          // Keep separate controls apart in navigation and flex/grid rows.
++          if (!directText(element) && element.children.length &&
++              (element.matches('nav,header,footer') || /flex|grid/u.test(getComputedStyle(element).display))) continue;
++          found.push(element); claimed.add(element); continue;
++        }
+         if (directText(element) && element.querySelector(':scope > br')) {
+           for (const segment of splitBreaks(element)) found.push(segment);
+         }
+       }
+     }
+-    return found.filter(element => element.getClientRects().length && T.isTranslatable(T.elementText(element)));
++    return found.filter(element => !element.querySelector('[data-vlr-block]') && element.getClientRects().length &&
++      getComputedStyle(element).visibility === 'visible' && T.isTranslatable(T.elementText(element)));
+   }
+   function registerBlocks(elements) {
+     for (const element of elements) {
+       if (page.blocks.has(element)) continue;
+       element.setAttribute('data-vlr-block', '');
+-      page.blocks.set(element, {state: 'waiting', source: ''});
++      const rect = element.getBoundingClientRect();
++      const initial = !page.scanned && rect.top < innerHeight && rect.bottom > 0;
++      page.blocks.set(element, {state: 'waiting', source: '', initial});
+       page.observer.observe(element);
+     }
+     throttledPill();
+@@ -377,6 +459,7 @@
+     registerBlocks(collectBlocks(document.body));
+     if (!page.scanned) { page.scanned = true; throttledPill(); }
+   }
++  const blockSource = element => T.elementText(element, /^(?:pre|break)/u.test(getComputedStyle(element).whiteSpace));
+   function fontSizeOf(element) {
+     try { return getComputedStyle(element).fontSize; } catch { return ''; }
+   }
+@@ -411,20 +494,33 @@
+     const entry = page.blocks.get(element);
+     if (!entry || !page.active || entry.state === 'busy') return;
+     if (entry.swaps?.length && entry.swaps.every(swapAlive)) return;
+-    const source = T.elementText(element);
++    const source = blockSource(element);
+     if (entry.state === 'done' && entry.source === source) return;
+     entry.state = 'busy'; entry.source = source; page.pending++;
+     throttledPill();
+     try {
+       if (page.mode === 'replace') {
+         const cancelled = () => page.blocks.get(element) !== entry || page.mode !== 'replace';
+-        const swaps = await Promise.all(textGroups(element).map(slots => swapGroup(slots, {cancelled})));
+-        if (page.blocks.get(element) !== entry) return;
+-        entry.swaps = swaps.filter(Boolean);
++        const swaps = await Promise.allSettled(textGroups(element).map(slots => swapGroup(slots, {cancelled, owner: element})));
++        const applied = swaps.map(result => result.value).filter(Boolean);
++        const failed = swaps.find(result => result.status === 'rejected');
++        if (cancelled() || failed) {
++          applied.forEach(restoreSwap);
++          if (failed) throw failed.reason;
++          return;
++        }
++        if (entry.changed && (!applied.length || !applied.every(swapAlive))) {
++          applied.forEach(restoreSwap);
++          detachBlock(element, entry);
++          scanPage();
++          return;
++        }
++        entry.swaps = applied;
++        entry.rendered = blockSource(element);
+       } else {
+         const current = () => page.blocks.get(element) === entry && page.mode !== 'replace' &&
+-          element.isConnected && T.elementText(element) === source;
+-        const translated = await translate(source, {onPreview: value => {
++          element.isConnected && blockSource(element) === source;
++        const translated = await translate(source, {owner: element, lang: element.closest('[lang]')?.lang || pageLang(), onPreview: value => {
+           if (current()) renderBlock(element, value + '…');
+         }});
+         if (page.blocks.get(element) !== entry || page.mode === 'replace') return;
+@@ -438,6 +534,7 @@
+         else { element.querySelector(':scope > .vlr-tr')?.remove(); page.skipped++; }
+       }
+       entry.state = 'done'; page.done++;
++      if (element.matches('p')) page.lead = true;
+     } catch (error) {
+       if (page.blocks.get(element) === entry) { element.querySelector(':scope > .vlr-tr')?.remove(); entry.state = 'failed'; page.failed++; page.error = String(error?.message || error || ''); }
+     } finally {
+@@ -492,32 +589,62 @@
+     if (!extensionOn) return;
+     if (page.active) { if (mode) setPageMode(mode); return; }
+     restoreSelections();
++    page.run = (page.run || 0) + 1; page.route = location.href; page.lead = false;
+     page.active = true; page.done = 0; page.failed = 0; page.pending = 0; page.skipped = 0; page.error = '';
+-    page.dismissed = false; page.scanned = false; page.startedAt = Date.now();
++    page.atEnd = false; page.dismissed = false; burst = 0; jumped = false; lastScrollTop = scrollY; page.scanned = false; page.startedAt = Date.now();
+     // Redraw once the engine has had time to answer, so a slow start says so.
+     clearTimeout(page.slowTimer);
+     page.slowTimer = setTimeout(throttledPill, T.SLOW_ENGINE_MS + 100);
+     setPageMode(mode || settings.pageMode);
+     document.documentElement.classList.add('vlr-on');
+     page.observer = new IntersectionObserver(entries => {
+-      // The observer's margin includes two off-screen pages. Feed visible
+-      // prose to the model before nearby margins and navigation labels.
+-      const rank = entry => {
+-        const rect = entry.boundingClientRect;
+-        if (!rect) return 0;
+-        const visible = rect.bottom > 0 && rect.top < innerHeight;
+-        return (visible ? 0 : 2) + (entry.target.closest?.('nav,aside,footer,[role=navigation]') ? 1 : 0);
+-      };
+-      for (const entry of entries.filter(e => e.isIntersecting).sort((a,b) => rank(a)-rank(b))) translateBlock(entry.target);
++
++      const visible = entries.filter(e => e.isIntersecting).map(e => e.target);
++      const ranks = new Map(visible.map(el => [el, readingRank(el)]));
++      for (const el of visible.sort((a,b) => ranks.get(a)-ranks.get(b))) void translateBlock(el);
++      reorderPending();
+     }, {rootMargin: '800px 0px 1200px 0px'});
+-    page.mutations = new MutationObserver(records => {
+-      if (records.every(record => [...record.addedNodes].every(node => node.nodeType === 1 && node.hasAttribute?.('data-vlr')))) return;
+-      clearTimeout(page.scanTimer);
+-      page.scanTimer = setTimeout(scanPage, 500);
+-    });
+-    page.mutations.observe(document.body, {childList: true, subtree: true});
++    page.mutations = new MutationObserver(updateBlocks);
++    page.mutations.observe(document.body, {childList: true, characterData: true, subtree: true});
++    addEventListener('scroll', onPageScroll, {capture: true, passive: true});
+     scanPage();
+   }
++  function readingRank(element) {
++    if (!element?.isConnected) return Infinity;
++    const r = element.getBoundingClientRect();
++    const distance = Math.max(0, -r.bottom, r.top - innerHeight);
++    const peripheral = element.closest('nav,aside,footer,[role="navigation"]') || element.closest('body > header') && !element.matches('h1,h2');
++    const prose = element.matches('p,blockquote,[role="paragraph"]') && !peripheral;
++    return (distance ? 10 + distance / innerHeight : 0) + (peripheral ? 3 : prose ? 0 : 1);
++  }
++  function reorderPending() {
++    const ranks = new Map();
++    const atEnd = scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 3;
++    if (Math.abs(scrollY - lastScrollTop) > innerHeight) jumped = true;
++    lastScrollTop = scrollY;
++    page.atEnd = atEnd;
++    for (const job of queue) {
++      const {owner} = job;
++      if (!ranks.has(owner)) {
++        let rank = readingRank(owner);
++        // A jump to the end reveals an entire set of list items at once.
++        // Keep the newly exposed edge ahead of older prefetches.
++        if (atEnd && rank < 10) rank -= owner.getBoundingClientRect().bottom / innerHeight;
++        ranks.set(owner, rank);
++      }
++      const rank = ranks.get(owner);
++      job.visible = rank < 10;
++      job.rank = job.initial && Number.isFinite(rank) ? -10 + (rank < 10 ? rank : 4) : rank;
++    }
++    queue.sort((a,b) => a.rank - b.rank);
++  }
++  let scrollFrame = 0;
++  function onPageScroll() {
++    if (!scrollFrame) scrollFrame = requestAnimationFrame(() => {
++      scrollFrame = 0;
++      if (page.active) reorderPending();
++    });
++  }
+   function detachBlock(element, entry) {
+     page.observer?.unobserve(element);
+     page.blocks.delete(element);
+@@ -530,6 +657,42 @@
+     entry.swaps?.forEach(restoreSwap);
+     element.querySelector(':scope > .vlr-tr[data-vlr]')?.remove();
+   }
++  function updateBlocks(records) {
++    if (!page.active) return;
++    let scan = false;
++    const dirty = new Set();
++    for (const record of records) {
++      const parent = record.target.nodeType === 1 ? record.target : record.target.parentElement;
++      if (!parent || parent.closest('[data-vlr],vocalume-reader-ui,.jtl-social-translation')) continue;
++      if (record.type === 'childList' && [...record.addedNodes,...record.removedNodes].every(n => n.nodeType === 1 && n.hasAttribute('data-vlr'))) continue;
++      const owner = parent.closest('[data-vlr-block]');
++      if (owner) dirty.add(owner);
++      else scan = true;
++      for (const node of record.removedNodes) {
++        if (node.nodeType !== 1 || node.isConnected) continue;
++        if (page.blocks.has(node)) dirty.add(node);
++        for (const el of node.querySelectorAll('[data-vlr-block]')) dirty.add(el);
++      }
++    }
++    for (const el of dirty) {
++      const entry = page.blocks.get(el);
++      if (!entry || entry.state === 'waiting') {
++        if (entry && !el.isConnected) detachBlock(el,entry);
++        continue;
++      }
++      if (el.isConnected && blockSource(el) === (entry.rendered ?? entry.source) &&
++          (!entry.swaps || entry.swaps.every(swapAlive))) continue;
++      if (entry.state === 'busy' && page.mode === 'replace' && el.isConnected) {
++        // A write we own and an SPA edit can arrive in the same microtask.
++        // Recheck once all slots have either been written or invalidated.
++        entry.changed = true;
++        continue;
++      }
++      detachBlock(el,entry);
++      scan = true;
++    }
++    if (scan && !page.scanTimer) page.scanTimer = setTimeout(() => { page.scanTimer = 0; scanPage(); }, 75);
++  }
+   function clearPage() {
+     for (const job of queue.splice(0)) job.reject(new Error('cancelled'));
+     for (const [element, entry] of page.blocks) detachBlock(element, entry);
+@@ -542,6 +705,7 @@
+     restoreSelections();
+     if (!page.active) return;
+     page.active = false;
++    removeEventListener('scroll', onPageScroll, true);
+     page.observer?.disconnect(); page.mutations?.disconnect(); clearTimeout(page.scanTimer); page.scanTimer = 0; clearTimeout(page.slowTimer);
+     clearPage();
+     document.documentElement.classList.remove('vlr-on');
+@@ -1128,6 +1292,7 @@
+     if (area !== 'local' || !SETTING_KEYS.some(name => changes[name])) return;
+     const values = {};
+     for (const name of SETTING_KEYS) if (changes[name]) values[name] = changes[name].newValue;
++    const profileChanged = changes.writingQuality || changes.writingStyle || changes.speechMode;
+     const targetChanged = changes.languageSettings && changes.languageSettings.newValue?.readTarget !== changes.languageSettings.oldValue?.readTarget;
+     applySettings(values);
+     if (changes.extensionEnabled || changes.translationEnabled) {
+@@ -1139,12 +1304,13 @@
+       applySubtitleSettings();
+ 
+     }
+-    if (targetChanged || changes.readerGlossary || changes.extensionEnabled || changes.translationEnabled) {
++    if (profileChanged || targetChanged || changes.readerGlossary || changes.extensionEnabled || changes.translationEnabled) {
+       epoch++; memo.clear(); previews.clear(); restoreSelections(); clearManga();
+       for (const job of urgent.splice(0)) job.reject(new Error('cancelled'));
+     }
+     if (changes.extensionEnabled && extensionOn && settings.autoSites[host] && !page.active && (top || document.body?.innerText?.length > 200)) startPage();
+     if (changes.readerSubtitles || targetChanged || changes.readerGlossary) applySubtitleSettings();
++    if (profileChanged && page.active) stopPage();
+     if ((targetChanged || changes.readerGlossary) && page.active) { stopPage(); startPage(); }
+   });
+   ready.then(() => {
+diff --git a/extension/reader/text-tools.js b/extension/reader/text-tools.js
+index 5edab3cd664c03201102bf2e3be69380d8796607..9decd94eb74f69207c076f0fd667dde736424d16 100644
+--- a/extension/reader/text-tools.js
++++ b/extension/reader/text-tools.js
+@@ -62,13 +62,14 @@
+   const SKIP_TAGS = new Set(['RT', 'RP', 'SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'MATH', 'CODE', 'PRE', 'KBD', 'SAMP', 'TEXTAREA', 'INPUT', 'SELECT', 'BUTTON', 'IFRAME', 'CANVAS', 'VIDEO', 'AUDIO']);
+ 
+   /** Visible text of an element, reading ruby base text only (furigana in <rt> is dropped). */
+-  function elementText(element) {
++  function elementText(element, preserveLines = false) {
+     let out = '';
+     const walk = node => {
+-      if (node.nodeType === 3) { out += node.nodeValue; return; }
++      if (node.nodeType === 3) { out += preserveLines ? node.nodeValue : node.nodeValue.replace(/[\r\n\t]+/gu, ' '); return; }
+       if (node.nodeType !== 1) return;
+       if (SKIP_TAGS.has(node.tagName)) return;
+-      if (node.hasAttribute?.('data-vlr')) return;
++      if (node.hasAttribute?.('data-vlr') || node.hasAttribute?.('hidden') ||
++        node.matches?.('[translate="no"],.notranslate,[aria-hidden="true"],[contenteditable]:not([contenteditable="false"]),.jtl-social-translation,.jtl-social-controls')) return;
+       if (node.tagName === 'BR') { out += '\n'; return; }
+       for (const child of node.childNodes) walk(child);
+     };
+@@ -115,6 +116,70 @@
+     return parts.filter(part => part.trim());
+   }
+ 
++  // Keep sentence boundaries ahead of the general 240-character chat splitter.
++  // In particular, an HTML source line wrap and a decimal point are not stops.
++  function readerParts(source, limit = 230) {
++    if (source.length <= limit || /<i\d+>/iu.test(source)) return splitLongText(source, 1500);
++    const parts = [];
++    let rest = source;
++    while (rest.length > limit) {
++      const window = rest.slice(0, limit);
++      let cut = 0;
++      for (const m of window.matchAll(/(?:[。！？]|[.!?](?=\s)|\n)[”’」』"]?/gu)) {
++        if (m[0] === '.' && /\b(?:Dr|Ms|Mr|Mrs|Prof|St|e\.g|i\.e|[A-Z])$/u.test(window.slice(0,m.index))) continue;
++        cut = m.index + m[0].length;
++      }
++      if (!cut) {
++        cut = window.lastIndexOf(' ');
++        if (cut < limit / 2) cut = /[\uD800-\uDBFF]/u.test(window.at(-1)) ? limit - 1 : limit;
++        const token = /(?:https?:\/\/|www\.)\S*$/iu.exec(window);
++        if (token && cut > token.index) cut = token.index || Math.min(1500, /^\S+/u.exec(rest)[0].length);
++      }
++      parts.push(rest.slice(0, cut).trim());
++      rest = rest.slice(cut).trimStart();
++    }
++    if (rest) parts.push(rest);
++    return parts.filter(Boolean);
++  }
++
++  // Resolve ambiguous nouns within a single reading section. Nearby text
++  // is used here only, and never attached to requests or stored in settings.
++  function readingTerms(text, direction, context, user = [], figure = false) {
++    if ((!context && !figure) || user.length || !direction.endsWith('-zh')) return user;
++    const scope = context + ' ' + text;
++    const hints = [];
++    const add = (pattern, target) => {
++      const source = text.match(pattern)?.[0];
++      if (source && source !== text.trim()) hints.push({source, target});
++    };
++    if (direction === 'ja-zh') {
++      const books = /図書館|図書室|蔵書|貸出中の本|借りた本/u.test(scope);
++      const payment = /融資|銀行|借入|返済|ローン|債務|利息|借金|支払/u.test(scope);
++      const equipment = /端末|機器|機材|車両|備品|レンタル|タブレット|ノートパソコン|自転車/u.test(text);
++      if (equipment && !payment) {
++        add(/返却期限|返却期日/u, '歸還期限');
++      } else if (books && !payment && !/鍵/u.test(text)) {
++        if (/返却期限|返却期日/u.test(text)) add(/返却期限|返却期日/u, '還書期限');
++        else add(/返却日/u, '還書日');
++      }
++    } else if (direction === 'en-zh') {
++      // A series in a chart can have a band. Require both a figure and
++      // quantitative context. Do not change music, radio or age groups.
++      if (figure && /\b(?:shaded|percentile|quantile|axis|plotted|median|by (?:day|week|month|year|quarter))\b/iu.test(text) &&
++        /\b(?:narrow(?:er)?|wid(?:e|er|th)|thin(?:ner)?|thick(?:er)?|shaded|upper|lower|darker|lighter)\b/iu.test(text) &&
++        !/\b(?:rock|jazz|music\w*|concerts?|singers?|artists?|stage|songs?|albums?|tour|festival|perform\w*|play\w*|marching|age|salary|radio|frequency|spectrum|wavelength|rubber|wrist|watch|wedding|confidence)\b/iu.test(text)) {
++        add(/\bbands?\b/iu, '帶狀區域');
++      }
++      if (/\b(?:flights?|airports?|boarding pass|airline)\b/iu.test(scope) && !/\b(?:park|stadium|venue)\b/iu.test(scope)) {
++        add(/\bgate(?= [A-Z]?\d)/iu, '登機門');
++      }
++      if (/\b(?:railway|train station|railroad|trains?)\b/iu.test(scope) && !/\b(?:software|digital|online|app)\b/iu.test(scope)) {
++        add(/\bplatform(?= [A-Z]?\d)/iu, '月台');
++      }
++    }
++    return hints;
++  }
++
+   /** Terms from a glossary that appear in the text, longest first. */
+   function matchingTerms(text, glossary) {
+     if (!Array.isArray(glossary)) return [];
+@@ -426,7 +491,7 @@
+   }
+ 
+   root.VocaLumeReaderText = Object.freeze({
+-    cleanSubtitle, SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText,
++    cleanSubtitle, SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText, readerParts, readingTerms,
+     matchingTerms, requestTranslation, pageStatus, SLOW_ENGINE_MS, parseTagged, stripTags, parseGlossary, formatGlossary, quadBox, groupOcrRegions, groupPdfItems, findBubble
+   });
+ })(typeof globalThis !== 'undefined' ? globalThis : window);
+diff --git a/extension/tests/editorial-name.test.mjs b/extension/tests/editorial-name.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..47274ee1ab80ec8acf6cc9a8cff9650081416370
+--- /dev/null
++++ b/extension/tests/editorial-name.test.mjs
+@@ -0,0 +1,27 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import {editorialName} from '../reader-background.mjs';
++
++test('formal biographies and appointments can show the original Han name without assigning gender',()=>{
++ for(const [src,zh,value] of [
++  ['安西さん（大学教授）は調査結果を公表した。','安西さん（大學教授）公布了調查結果。','安西（大學教授）公布了調查結果。'],
++  ['大河内さん（４３歳）が首席で合格した。','大河内さん 以第一名通過。','大河内以第一名通過。'],
++  ['高瀬さんが議長に選出された。','高瀬さん 當選議長。','高瀬當選議長。'],
++  ['黒川さんは新たに理事長に就任した。','黑川さん上任了。','黑川さん上任了。']
++ ]) {
++  assert.equal(editorialName(src,'ja-zh',true,[])(zh),value);
++  for(const args of [['ja-en',true,[]],['ja-zh',false,[]],['ja-zh',true,[{source:src,target:zh}]]])
++   assert.equal(editorialName(src,...args)(zh),zh);
++ }
++});
++test('preserve roles, ordinary words, creator contexts, ambiguous names and repetition',()=>{
++ for(const src of [
++  '村野さんが訪問しました。','工藤さん（市民）が帰りました。','古川さん（ニックネーム）は元気です。',
++  '八百屋さん（４２歳）は移転した。','店員さんが議長に選出された。','職人さん（３５歳）は出展した。',
++  '農家さん（５２歳）は出荷した。','大工さんが市長に就任した。','皆さんが集まった。','ご近所さんが来た。',
++  '藤沢さんが議長に選出されたゲームです。','動画で西川さん（講師）は笑った。','千葉さん（弁護士）は配信中だ。',
++  '小松さんが市長に就任し、林田さんが辞めた。','平野さんが委員長に就任したと投稿した。'
++ ])assert.equal(editorialName(src,'ja-zh',true,[])(src),src);
++ for(const s of ['人人都會慢慢學。','線上上課。','黑田さん的話。','鈴原さん和鈴原さん。'])
++  assert.equal(editorialName('鈴原さんが会長に就任した。','ja-zh',true,[])(s),s);
++});
+diff --git a/extension/tests/page-group.test.mjs b/extension/tests/page-group.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..1c8c26164ec2c4c4f8db34c1e04cf2a2b7b39247
+--- /dev/null
++++ b/extension/tests/page-group.test.mjs
+@@ -0,0 +1,57 @@
++import {matchingYoutubeGlossary} from '../youtube-glossary.mjs';
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import fs from 'node:fs';
++import vm from 'node:vm';
++import {protectNames,TranslationMemo} from '../translation-policy.mjs';
++import {installReaderTools} from '../reader-background.mjs';
++const source=fs.readFileSync(new URL('../background.js',import.meta.url),'utf8');
++const body=source.slice(source.indexOf('let translationEnabled=true'),source.indexOf('const publicTranslations=new Map'))+
++ source.slice(source.indexOf('async function localTranslation('),source.indexOf('async function makeDraft('));
++function harness(){
++ const calls=[];
++ const ctx={matchingYoutubeGlossary,settings:async()=>({writingQuality:'fast'}),localTranslationMemo:new TranslationMemo(),protectNames,checkedTranslation:x=>x,taiwanProviderOutput:(_text,_direction,output)=>output,desktop:{request:(kind,m,budget)=>new Promise((resolve,reject)=>calls.push({kind,m:{...m},budget,resolve,reject}))}};
++ return {...vm.runInNewContext(body+';({localTranslation,off:()=>{translationEnabled=false;translationEpoch++}})',ctx),calls};
++}
++const flush=()=>new Promise(r=>setImmediate(r));
++const ask=(h,id)=>h.localTranslation('A question for the travel agent.','en-zh',60000,[],false,false,undefined,id);
++test('page generation, untagged and other document do not share pending or complete results',async()=>{
++ const h=harness(), requests=['doc:1','doc:1','doc:2',undefined,'new:1'].map(id=>ask(h,id));
++ await flush();
++ assert.equal(h.calls.length,4);
++ for(const i of [3,1,2,0])h.calls[i].resolve({text:String(i)});
++ assert.deepEqual(await Promise.all(requests),['0','0','1','2','3']);
++ assert.equal(await ask(h,'doc:2'),'1');
++});
++test('an unavailable pair retries only once as a single operation on the same local connection',async()=>{
++ const h=harness(),result=ask(h,'doc:1');
++ await flush();h.calls[0].reject(new Error('PAGE_RETRY_SINGLE'));
++ await flush();
++ assert.equal(h.calls.length,2);
++ const {pageRun,...first}=h.calls[0].m;
++ assert.equal(pageRun,'doc:1');
++ assert.deepEqual(first,h.calls[1].m);
++ assert.ok(h.calls[1].budget<=h.calls[0].budget);
++ h.calls[1].reject(new Error('PAGE_RETRY_SINGLE'));
++ await assert.rejects(result,/PAGE_RETRY_SINGLE/);
++ assert.equal(h.calls.length,2);
++});
++test('disabling while in flight forbids fallback and late final results',async()=>{
++ for(const failure of [true,false]){
++  const h=harness(),result=ask(h,'doc:2');
++  await flush();h.off();
++  if(failure)h.calls[0].reject(new Error('PAGE_RETRY_SINGLE'));
++  else h.calls[0].resolve({text:'晚到'});
++  await assert.rejects(result,/TRANSLATION_DISABLED/);
++  assert.equal(h.calls.length,1);
++ }
++});
++test('the browser supplies the document and selection requests are never tagged',async()=>{
++ let listener;const calls=[];
++ const inert={addListener(){}};
++ installReaderTools({chrome:{contextMenus:{onClicked:inert},storage:{onChanged:inert},runtime:{id:'test',onMessage:{addListener:f=>listener=f}}},translate:async(...args)=>{calls.push(args);return '結果';}});
++ for(const [documentId,pageRun,priority] of [['a',1,false],['b',1,false],['a',2,false],['a',1,true],['a','bad',false],[undefined,2,false]]){
++  await new Promise(reply=>listener({type:'reader-translate',text:'Hello',direction:'en-zh',pageRun,priority,documentId:'ignored'},{id:'test',documentId},reply));
++ }
++ assert.deepEqual(calls.map(row=>row[6]),['a:1','b:1','a:2',undefined,undefined,undefined]);
++});
+diff --git a/extension/tests/quoted-definition.test.mjs b/extension/tests/quoted-definition.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a3189ec73704b74671acfd6e1c6dc34a8238ba48
+--- /dev/null
++++ b/extension/tests/quoted-definition.test.mjs
+@@ -0,0 +1,45 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import {validateTranslation} from '../translation-policy.mjs';
++
++test('a short literal Japanese headword survives only in complete Chinese definitions',()=>{
++ for(const [source,answer] of [
++  ['「だれ」は人を尋ねる疑問詞です。','「だれ」是用來詢問人物的疑問詞。'],
++  ['『パソコン』とは外来語の略語である。','『パソコン』是外來語的縮略語。'],
++  ['「しとしと」は雨の様子を表す擬態語だ。','「しとしと」是形容雨勢的擬態詞。'],
++  ['「大きい」というのは形容詞です。','「大きい」是形容詞。']
++ ])assert.equal(validateTranslation(answer,'ja-zh',source),answer);
++});
++test('quoted narrative, missing or changed terms, extra kana, masks and partial definitions stay rejected',()=>{
++ const src='「ゆっくり」は速度を表す副詞です。', valid='「ゆっくり」是表示速度的副詞。';
++ assert.equal(validateTranslation(valid,'ja-zh',src),valid);
++ for(const output of [
++  src,valid+'�','「ゆっくり」','「ゆっくり」是','「ゆっくり」是表示速度的副詞…',valid.slice(0,-1),
++  '「ゆっくり」は表示速度的副詞。','「ゆっくり」是表示速度の副詞。','「ゆっくり」是副詞。まだ',
++  '「とても」是表示速度的副詞。','ゆっくり是表示速度的副詞。','「ゆっくり」是「ゆっくり」副詞。',
++  '「ゆっくり」是[NAME0]副詞。','「ゆっくり」是副詞です。','「ゆっくり」是個人。','「ゆっくり」是用法…',
++  '「ゆっくり」是說明用的 TERM_1 詞。','「ゆっくり」是[TERM0]的詞。','「ゆっくり」是表示速度的副詞。<think>'
++ ])assert.throws(()=>validateTranslation(output,'ja-zh',src),{name:'TranslationValidationError'},output);
++ for(const source of ['「ゆっくり」と言った。','彼は「ゆっくり」と答えた。','「ゆっくり」は合言葉だった。','「ゆっくり」は副詞です。次へ。','「とても」は副詞です。','『ゆっくり」は副詞です。','「ゆっくり」',''])
++  assert.throws(()=>validateTranslation(valid,'ja-zh',source));
++ assert.throws(()=>validateTranslation(valid,'ja-zh',src,[],true));
++ assert.throws(()=>validateTranslation(valid,'ja-zh',src,[{source:'速度',target:'速度'}]));
++ assert.throws(()=>validateTranslation('「あいうえおかきくけ」是表示順序的詞。','ja-zh','「あいうえおかきくけ」は順番を表す言葉です。'));
++ assert.throws(()=>validateTranslation('「だれ」是表示人物的詞。','ja-zh','「だれ」は名詞です。彼は「待て」と言った。'));
++ assert.equal(validateTranslation('「誰」是用來詢問人物的疑問詞。','ja-zh','「だれ」は疑問詞です。'),'「誰」是用來詢問人物的疑問詞。');
++});
++
++test('both quote styles must be complete pairs around the exact same word in a definition',()=>{
++ const src='『そろそろ』は副詞です。', answer='「そろそろ」是表示時間的副詞。';
++ assert.equal(validateTranslation(answer,'ja-zh',src),answer);
++ const other='『ゆっくり』は副詞です。', value='「ゆっくり」是表示速度的副詞。';
++ assert.equal(validateTranslation(value,'ja-zh',other),value);
++ const reverse='『だれ』是疑問詞。';
++ assert.equal(validateTranslation(reverse,'ja-zh','「だれ」は疑問詞です。'),reverse);
++ for(const changed of ['「ろそろそ」','『そろ』','「そろそろ』','『そろそろ」','「そろそろ','そろそろ」','「『そろそろ』」','「そろそろ」「そろそろ」','"そろそろ"'])
++  assert.throws(()=>validateTranslation(changed+'是表示時間的副詞。','ja-zh',src));
++ for(const changed of ['「そろそろ』は副詞です。','『そろそろは副詞です。','『「そろそろ」』は副詞です。','『そろそろ』と声をかけた。','『そろそろ』は副詞'])
++  assert.throws(()=>validateTranslation(answer,'ja-zh',changed));
++ for(const changed of ['「そろそろ」是表示時間的副詞…','「そろそろ」是副詞です。','「そろそろ」是副詞','「そろそろ」は副詞です。'])
++  assert.throws(()=>validateTranslation(changed,'ja-zh',src));
++});
+diff --git a/extension/tests/reader.test.mjs b/extension/tests/reader.test.mjs
+index 5db9344831ea67cc5aae9d41972d308db3ebeb05..4bdf2d3ec3232c2df23ce03de0e4991356106e00 100644
+--- a/extension/tests/reader.test.mjs
++++ b/extension/tests/reader.test.mjs
+@@ -550,3 +550,68 @@ test('a TextTrack cuechange translates immediately and stops listening when disa
+   reader.change({readerSubtitles:{newValue:{enabled:false}}});
+   assert.equal(listener,undefined);
+ });
++
++test('ambiguous reading terms require a local domain and always defer to personal terms',()=>{
++ const terms=(text,context,lang='ja',personal=[])=>Array.from(T.readingTerms(text,lang+'-zh',context,personal),x=>x.target);
++ assert.deepEqual(terms('返却期日を確認してください。','貸出中の本は三冊です。'),['還書期限']);
++ assert.deepEqual(terms('返却日をメモしました。','学校の図書室を利用しています。'),['還書日']);
++ for(const context of ['','銀行のローンに関する注意','図書館の融資について'])assert.deepEqual(terms('返却期限を確認したい。',context),[]);
++ assert.deepEqual(terms('端末の返却期限は来週です。','県立図書館で借りました。'),['歸還期限']);
++ assert.deepEqual(terms('自転車の返却期日が近づいています。','レンタル手続き'),['歸還期限']);
++ assert.deepEqual(terms('Use platform 6.','Trains leave hourly.','en'),['月台']);
++ assert.deepEqual(terms('Use platform 6.','Online software for trains.','en'),[]);
++ assert.deepEqual(terms('Proceed to gate 19.','Check your boarding pass.','en'),['登機門']);
++ assert.deepEqual(terms('Proceed to gate 19.','The park faces the airport.','en'),[]);
++ assert.deepEqual(terms('Proceed to gate 19.','Check your flight.','en',[{source:'gate',target:'閘口'}]),['閘口']);
++});
++test('reader preserves English sentence boundaries, decimal points and literal URLs',()=>{
++ const intro='Dr. Rivera paid 2.50 dollars for the bag.';
++ const link='https://www.example.org/a/b/c/d/e/f';
++ const parts=T.readerParts(intro+' Here is the article '+link+' about that event.',52);
++ assert.equal(parts[0],intro);
++ assert.ok(parts.some(part=>part.includes(link)));
++});
++
++test('chart terms require quantitative figure evidence and respect explicit choices',()=>{
++ const terms=(text,figure=true,custom=[])=>Array.from(T.readingTerms(text,'en-zh','',custom,figure),t=>t.target);
++ const sample='Ridership by quarter. The upper band grows wider.';
++ assert.deepEqual(terms(sample),['帶狀區域']);
++ assert.deepEqual(terms(sample,false),[]);
++ assert.deepEqual(terms(sample,true,[{source:'band',target:'區間'}]),['區間']);
++ assert.deepEqual(terms('The shaded band follows the median.'),['帶狀區域']);
++ for(const s of ['The jazz band will perform by the upper deck.','The band plays at a new festival by year end.','The darker radio band is plotted below.','A narrow age band is shown by month.','The confidence band is shaded.','The band will visit in spring.'])assert.deepEqual(terms(s),[]);
++});
++
++test('editorial display is neutral only for a single introduced person in Japanese prose', async () => {
++  const api = fakeChrome();
++  let result;
++  installReaderTools({chrome: api, translate: async (source, direction, terms, priority, local, emit) => {
++    emit?.(result);
++    return result;
++  }});
++  const send = async (text, translation, options = {}) => {
++    result = translation;
++    const answer = await call(api, {type: 'reader-translate', direction: 'ja-zh', prose: true, previewId: 18, text, ...options},
++      {id: 'self', tab: {id: 8}, documentId: 'news'});
++    assert.equal(answer.ok, true);
++    assert.equal(api.sent.at(-1).message.value, answer.text);
++    return answer.text;
++  };
++  assert.equal(await send('研究員の浅野さんは資料を配った。', '研究員浅野さん 發了資料。'), '研究員浅野發了資料。');
++  assert.equal(await send('講師の片岡さんに質問した。', '向讲师片岡さん提问了。'), '向讲师片岡提问了。');
++  for (const text of [
++    '森本さんが来た。','記者のみなさんは元気です。','教授の奥さんが来た。','教授のお母さんに質問した。',
++    '館長の助手さんが書いた。','担当者の店員さんに尋ねよう。','講師のまほろさんは配信中だ。',
++    '研究員の紺野ちゃんが来た。','講師の星街すいせいさんは来ます。','講師の南雲さんが動画を公開した。',
++    '講師の星野さんはニックネームです。','講師の真白さんが投稿した。','講師のLunaさんは留守だ。',
++    '監督の鈴原さんと村瀬さんに会う。','医師の林さんは休みだ。','担当者の花屋さんに聞いた。'
++  ]) assert.equal(await send(text, text), text);
++  const source = '校長の菊池さんが校庭に出た。', output = '校長菊池さん走到操場。';
++  for (const options of [{prose: false}, {prose: undefined}, {direction: 'ja-en'}, {direction: 'ja-ko'}, {direction: 'en-zh'},
++    {direction: 'zh-ja'}, {glossary: [{source: '菊池', target: '菊池'}]}, {glossary: [{source: '菊池さん', target: '小菊'}]}]) {
++    assert.equal(await send(source, output, options), output);
++  }
++  for (const text of ['菊池さん和菊池さん','菊池先生','線上上課、人人都知道。','一一確認，常常見面。','看看大家，慢慢走。']) {
++    assert.equal(await send(source, text), text);
++  }
++});
+diff --git a/extension/translation-policy.mjs b/extension/translation-policy.mjs
+index 1ca99a23a1466b1f95e9025fc096687b7a656709..773f45076c47435bc6ed4a37ba461691bb166db8 100644
+--- a/extension/translation-policy.mjs
++++ b/extension/translation-policy.mjs
+@@ -189,6 +189,21 @@ export const chinesePrompt = `Translate Japanese into fluent Taiwan Traditional
+ export class TranslationValidationError extends Error {
+  constructor(message){super(message);this.name='TranslationValidationError';}
+ }
++// Dictionaries and usage notes can quote the Japanese word they explain.
++// Limit this exception to one literal headword and a complete definition.
++// This view is for the language test only. Never change the answer or facts.
++function definitionBody(source,body){
++ const match=/^(「[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー]{1,8}」|『[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー]{1,8}』)(?:と?は|というのは)[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}ー、， ]*(?:言葉|表現|敬称|呼称|用語|略語|外来語|助詞|副詞|動詞|名詞|形容詞|接尾辞|接頭辞|疑問詞|擬音語|擬態語|敬語|方言)(?:です|だ|である)。$/u.exec(source.trim());
++ if(!match)return body;
++ // Allow a typographic change of quote pair only. The literal headword
++ // must still have exactly the same spelling, occurrence and order.
++ const word=match[1].slice(1,-1);
++ if(!body.startsWith('「'+word+'」')&&!body.startsWith('『'+word+'』'))return body;
++ const rest=body.slice(match[1].length);
++ if(!/^ *(?:是|指|意指|表示|代表|屬於)[\p{sc=Han}、， ]{2,}。$/u.test(rest)||
++    !/(?:詞|語|稱|用法|表達|說法|字尾|字首|後綴|前綴|擬聲|形容)/u.test(rest))return body;
++ return rest;
++}
+ export function validateTranslation(value,direction,source='',glossary=[],liveCaption=false){
+  let text=String(value||'').trim();
+  // PLaMo 3 can end its answer with the first byte of a character it never finishes, which
+@@ -219,7 +234,9 @@ export function validateTranslation(value,direction,source='',glossary=[],liveCa
+  for(const name of creatorNames)if(source.includes(name))body=body.replaceAll(name,'');
+  if(to==='zh'){
+   body=body.replace(/鹿乃まほろ|ミリプロ/g,'');
+-  if(!hasLanguageText(body,to)||(from==='ja'&&/[\u3040-\u30ff]/u.test(body)))throw new TranslationValidationError('翻譯服務未回傳繁體中文');
++  const check=from==='ja'&&!liveCaption&&!glossary?.length&&!protectedSource.entries.length&&body===text&&text===value&&
++   /^[「『]/u.test(body)&&/[\u3040-\u30ff]/u.test(body)?definitionBody(String(source),body):body;
++  if(!hasLanguageText(check,to)||(from==='ja'&&/[\u3040-\u30ff]/u.test(check)))throw new TranslationValidationError('翻譯服務未回傳繁體中文');
+  } else if(!hasLanguageText(body,to)&&!(to==='ja'&&hasLanguageText(body,'zh')))throw new TranslationValidationError(to==='ja'?'翻譯服務未回傳日文':'翻譯服務未回傳目標語言');
+  if(source && text.length>Math.max(100,source.length*5))throw new TranslationValidationError('翻譯回應過長，請重試');
+  const criticalFact=assessCriticalFacts(protectedSource.body,body,direction,liveCaption);

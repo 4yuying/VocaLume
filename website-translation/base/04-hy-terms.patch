@@ -1,0 +1,106 @@
+diff --git a/desktop-app/src/main/hy-mt3-prompt.test.ts b/desktop-app/src/main/hy-mt3-prompt.test.ts
+index e999107b38c7401f57858998231bba2e36d27b10..895a63cc8e4019caf82ca89736c8d80b295eb8c5 100644
+--- a/desktop-app/src/main/hy-mt3-prompt.test.ts
++++ b/desktop-app/src/main/hy-mt3-prompt.test.ts
+@@ -38,6 +38,28 @@ describe('Hy-MT3 single-turn instructions', () => {
+     expect(buildHyMt3Prompt('メン限です', 'ja', 'en')).toContain('メン限 translates to members-only stream')
+   })
+ 
++  it.each([
++    ['AI', 'TRAIN と MAIL', 'AI の研究'],
++    ['AI', 'https://example.org/AI', 'https://example.org/AI と AI'],
++    ['AI', '@AI の配信', 'AIの配信'],
++    ['マイク', 'マイクロ波を測る', '新しいマイクを使う'],
++    ['理科中', 'この学校は理科中心の授業です。', '理科中はまだ倒れていません。'],
++    ['日語', '毎日語学を学びます。', '日語の辞書です。'],
++    ['NAME0', '[NAME0]はまだです。', 'NAME0を選択']
++  ])('only offers the personal term %s for a whole occurrence in %s', (source, other, text) => {
++    const context = { glossary: [{ source, target: '指定譯詞' }] }
++    const prompt = buildHyMt3Prompt(other, 'ja', 'zh', context)
++    expect(prompt).not.toContain('指定譯詞')
++    expect(prompt.endsWith('\n\n' + other)).toBe(true)
++    expect(buildHyMt3Prompt(text, 'ja', 'zh', context)).toContain(source + ' 翻译成 指定譯詞')
++  })
++
++  it('honors Japanese compounds at word boundaries and keeps Chinese language rules independent', () => {
++    const glossary = [{ source: '東京', target: '東京市' }, { source: '理科中', target: '理科老師' }]
++    expect(buildHyMt3Prompt('東京大学です。', 'ja', 'zh', { glossary })).toContain('東京 翻译成 東京市')
++    expect(buildHyMt3Prompt('理科中心', 'zh', 'ja', { glossary })).toContain('理科中 翻译成 理科老師')
++  })
++
+   it('bounds glossary data and omits entries that would create extra instruction lines', () => {
+     const glossary = Array.from({ length: 12 }, (_, index) => ({ source: 'term_' + index + '_', target: 'word' }))
+     const text = glossary.map(entry => entry.source).join(' ')
+diff --git a/desktop-app/src/main/hy-mt3-prompt.ts b/desktop-app/src/main/hy-mt3-prompt.ts
+index 80d7765d74dcf4bc9ce61a8eb1e6758eb9bdf07f..79b28b7e845bde7e95cb24c4fe77c5a51c232912 100644
+--- a/desktop-app/src/main/hy-mt3-prompt.ts
++++ b/desktop-app/src/main/hy-mt3-prompt.ts
+@@ -1,3 +1,4 @@
++import { literalSpans, termBoundary } from '../../../extension/translation-guards.mjs'
+ import { LANG_NAMES_EN, LANG_NAMES_ZH } from '../engines/language-names'
+ import { selectApplicableGlossary } from '../engines/translator/glossary-utils'
+ import { buildJaZhFidelityGuidance } from '../engines/translator/ja-zh-fidelity'
+@@ -17,6 +18,36 @@ interface HyMt3Context {
+   writingStyle?: WritingStyle
+ }
+ 
++const han = /\p{Script=Han}/u
++let japaneseWords: Intl.Segmenter | undefined
++
++// A partial match can steer the whole translation. In 理科中心 the alias
++// 理科中 ends inside 中心. Only pay for segmentation at adjacent kanji.
++function personalTerms(text: string, from: string, glossary?: Term[]): Term[] {
++  const present = selectApplicableGlossary(text, glossary)
++  if (!present?.length) return []
++  const protectedSpans = literalSpans(text)
++  for (const match of text.matchAll(/\[V*NAME\d+\]/gu)) {
++    protectedSpans.push({ index: match.index, text: match[0] })
++  }
++  let words: Intl.Segments | undefined
++  const splitsWord = (at: number): boolean => {
++    if (from !== 'ja' || !han.test(text[at - 1] ?? '') || !han.test(text[at] ?? '')) return false
++    japaneseWords ??= new Intl.Segmenter('ja', { granularity: 'word' })
++    words ??= japaneseWords.segment(text)
++    return words.containing(at)?.index !== at
++  }
++  return present.filter(({ source }) => {
++    for (let start = text.indexOf(source); start >= 0; start = text.indexOf(source, start + 1)) {
++      const end = start + source.length
++      if (!termBoundary(text, start, end)) continue
++      if (protectedSpans.some(span => span.index < end && span.index + span.text.length > start)) continue
++      if (!splitsWord(start) && !splitsWord(end)) return true
++    }
++    return false
++  })
++}
++
+ /** Keep the prompt local to this cue. The small model can translate a
+  * previous utterance if it appears next to the current one. */
+ export function buildHyMt3Prompt(text: string, from: string, to: string, context?: HyMt3Context): string {
+@@ -26,7 +57,7 @@ export function buildHyMt3Prompt(text: string, from: string, to: string, context
+   const target = traditional ? '台湾繁体中文' : names[to]
+   if (!target) throw new Error('Unsupported Hy-MT3 target language')
+   const markers = /\[V*NAME\d+\]/u.test(text)
+-  const custom = selectApplicableGlossary(text, context?.glossary) ?? []
++  const custom = personalTerms(text, from, context?.glossary)
+   const terms: Term[] = []
+   let budget = 320
+   // A personal translation wins over any overlapping built-in term.
+diff --git a/extension/translation-guards.d.mts b/extension/translation-guards.d.mts
+index a38a564ad703054ad9ae03da5e506c86ede6506c..38b56f315d0edc22da0bbe148fe9fb110fc7a5ef 100644
+--- a/extension/translation-guards.d.mts
++++ b/extension/translation-guards.d.mts
+@@ -9,3 +9,5 @@ export function shouldTranslateWriting(text:string, from:string):boolean;
+ export function isNonLinguisticText(text:string):boolean;
+ /** Script evidence only; not a classifier for languages sharing an alphabet. */
+ export function hasLanguageText(text:string, language:string):boolean;
++export function termBoundary(text:string, start:number, end:number):boolean;
++export function literalSpans(text:string):Array<{index:number;text:string}>;
+diff --git a/extension/translation-guards.mjs b/extension/translation-guards.mjs
+index a1a06d3c53d9dd4fc01db9b8f709e43514d41a79..5b2b3891df24179baa19eeaeba4ae90b7565a62c 100644
+--- a/extension/translation-guards.mjs
++++ b/extension/translation-guards.mjs
+@@ -1,2 +1,2 @@
+ import './translation-guards.js';
+-export const {protectNames,alreadyTargetLanguage,shouldTranslateReading,shouldTranslateWriting,isNonLinguisticText,hasLanguageText} = globalThis.VocaLumeTranslationGuards;
++export const {protectNames,alreadyTargetLanguage,shouldTranslateReading,shouldTranslateWriting,isNonLinguisticText,hasLanguageText,termBoundary,literalSpans} = globalThis.VocaLumeTranslationGuards;

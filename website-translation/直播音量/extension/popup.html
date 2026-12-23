@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VocaLume</title>
+  <link rel="stylesheet" href="popup.css">
+  <link rel="stylesheet" href="reader/popup.css">
+</head>
+<body>
+<main aria-busy="true">
+  <header class="app-header">
+    <img src="icons/icon-128.png" width="32" height="32" alt="">
+    <div class="app-title"><h1>VocaLume</h1><span id="extensionVersion" class="version"></span></div>
+    <label class="power-switch" title="開啟或關閉 VocaLume"><input id="extensionEnabled" type="checkbox" role="switch" checked aria-label="開啟或關閉 VocaLume"><span aria-hidden="true"></span></label>
+    <label class="interface-language" for="uiLanguage" title="介面語言"><select id="uiLanguage" aria-label="介面語言"><option value="auto">自動（依 IP 地區）</option><option value="zh-TW" lang="zh-Hant">繁體中文</option><option value="zh-CN" lang="zh-Hans">简体中文</option><option value="en" lang="en">English</option><option value="ja" lang="ja">日本語</option><option value="ko" lang="ko">한국어</option></select></label>
+  </header>
+  <p id="powerOffNote" class="power-off-note" hidden>VocaLume 已關閉。所有網站的頁面翻譯、字幕與快捷鍵都已暫停。</p>
+  <nav class="task-tabs" role="tablist" aria-label="選擇翻譯功能">
+    <button id="tab-text" type="button" role="tab" aria-controls="panel-text" aria-selected="true" data-panel="text">文字翻譯</button>
+    <button id="tab-speech" type="button" role="tab" aria-controls="panel-speech" aria-selected="false" tabindex="-1" data-panel="speech">語音字幕</button>
+    <button id="tab-settings" type="button" role="tab" aria-controls="panel-settings" aria-selected="false" tabindex="-1" data-panel="settings">字幕與設定</button>
+  </nav>
+  <div class="workspace">
+    <fieldset id="controls" disabled>
+      <legend class="sr-only">翻譯設定</legend>
+      <section id="textControls" class="text-controls" aria-label="文字翻譯開關">
+        <label class="switch master-switch" for="websiteText">
+          <span><strong>網站文字翻譯</strong></span>
+          <input id="websiteText" type="checkbox" role="switch">
+          <span class="switch-track" aria-hidden="true"></span>
+        </label>
+        <div id="currentSiteSection" class="site-access" hidden>
+          <label id="currentSiteControl" class="switch" for="currentSiteTranslation" hidden>
+            <span id="currentSiteLabel">允許此網站翻譯</span>
+            <input id="currentSiteTranslation" type="checkbox" role="switch">
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+          <p id="currentSiteHint" class="site-status" role="status"></p>
+        </div>
+      </section>
+      <section id="panel-text" class="task-panel" role="tabpanel" aria-labelledby="tab-text" tabindex="0">
+        <div class="panel-heading"><h2>閱讀貼文與聊天室</h2></div>
+        <div class="language-pair">
+          <label for="readSource">原文語言<select id="readSource"></select></label>
+          <button class="swap" type="button" data-swap="read" aria-label="交換讀取語言" title="交換讀取語言"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5h11l-3-3M14 10.5H3l3 3"/></svg></button>
+          <label for="readTarget">翻譯成<select id="readTarget"></select></label>
+        </div>
+        <label class="switch" for="streamerChatMode">
+          <span><strong>自動翻譯直播留言</strong> <span class="platforms">YouTube / Twitch</span></span>
+          <input id="streamerChatMode" type="checkbox" role="switch">
+          <span class="switch-track" aria-hidden="true"></span>
+        </label>
+        <div class="section-divider"></div>
+        <section id="readerTools" class="reader-tools" aria-labelledby="readerToolsTitle">
+          <h2 id="readerToolsTitle" data-vlr-key="網頁・小說・漫畫・PDF・動畫字幕">網頁・小說・漫畫・PDF・動畫字幕</h2>
+          <div class="reader-actions">
+            <button type="button" id="readerPage" data-vlr-key="翻譯此頁">翻譯此頁</button>
+            <button type="button" id="readerManga" data-vlr-key="翻譯畫面上的漫畫">翻譯畫面上的漫畫</button>
+            <button type="button" id="readerPdf" data-vlr-key="翻譯 PDF">翻譯 PDF</button>
+          </div>
+          <label class="switch" for="readerReplace">
+            <span><strong data-vlr-key="只看譯文（隱藏原文）">只看譯文（隱藏原文）</strong></span>
+            <input id="readerReplace" type="checkbox" role="switch">
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+          <label class="switch" for="readerAuto">
+            <span><strong data-vlr-key="這個網站自動翻譯整頁">這個網站自動翻譯整頁</strong> <span class="platforms" data-vlr-key="適合連載小說">適合連載小說</span></span>
+            <input id="readerAuto" type="checkbox" role="switch">
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+          <label class="switch" for="readerSubtitles">
+            <span><strong data-vlr-key="影片字幕翻譯">影片字幕翻譯</strong> <span class="platforms">Netflix / Crunchyroll / Prime / Disney+ / Bilibili…</span></span>
+            <input id="readerSubtitles" type="checkbox" role="switch">
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+          <label class="switch" for="readerSubtitleReplace">
+            <span><strong data-vlr-key="字幕只顯示譯文">字幕只顯示譯文</strong></span>
+            <input id="readerSubtitleReplace" type="checkbox" role="switch">
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+          <label class="switch" for="readerSelection">
+            <span><strong data-vlr-key="反白文字時顯示「譯」按鈕">反白文字時顯示「譯」按鈕</strong></span>
+            <input id="readerSelection" type="checkbox" role="switch" checked>
+            <span class="switch-track" aria-hidden="true"></span>
+          </label>
+          <details id="readerGlossaryBox">
+            <summary data-vlr-key="小說・漫畫詞彙表（人名、專有名詞）">小說・漫畫詞彙表（人名、專有名詞）</summary>
+            <label for="readerGlossaryScope"><span data-vlr-key="套用範圍">套用範圍</span><select id="readerGlossaryScope"><option value="global" data-vlr-key="所有網站">所有網站</option><option value="site" data-vlr-key="只有這個網站">只有這個網站</option></select></label>
+            <textarea id="readerGlossary" rows="5" spellcheck="false" data-vlr-placeholder="每行一組：原文 → 譯文" placeholder="每行一組：原文 → 譯文"></textarea>
+            <button type="button" id="readerGlossarySave" data-vlr-key="儲存詞彙">儲存詞彙</button>
+            <p id="readerGlossaryStatus" class="site-status" role="status"></p>
+          </details>
+          <p class="reader-hint" data-vlr-key="快捷鍵：Alt+A 整頁、Alt+S 選取文字、Alt+M 漫畫。也可以按右鍵。">快捷鍵：Alt+A 整頁、Alt+S 選取文字、Alt+M 漫畫。也可以按右鍵。</p>
+          <p id="readerStatus" class="site-status" role="status"></p>
+        </section>
+        <div class="section-divider"></div>
+        <h2>翻譯我的留言</h2>
+        <label class="switch sync" for="syncTextLanguages">
+          <span><strong>自動反向回覆</strong><span id="syncSummary" class="direction" data-ui-pair></span></span>
+          <input id="syncTextLanguages" type="checkbox" role="switch" checked>
+          <span class="switch-track" aria-hidden="true"></span>
+        </label>
+        <div id="typingLanguages" class="language-pair" hidden>
+          <label for="typeSource">我用<select id="typeSource"></select></label>
+          <button class="swap" type="button" data-swap="type" aria-label="交換留言語言" title="交換留言語言"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5h11l-3-3M14 10.5H3l3 3"/></svg></button>
+          <label for="typeTarget">翻譯成<select id="typeTarget"></select></label>
+        </div>
+        <details id="writingOptions">
+          <summary>中翻日的語氣與品質</summary>
+          <label for="writingStyle">留言語氣<select id="writingStyle"><option value="general">自然 · 保留原文語氣</option><option value="viewer">直播留言 · 自然親切</option><option value="polite">禮貌 · です／ます</option></select></label>
+        </details>
+      </section>
+      <section id="panel-speech" class="task-panel" role="tabpanel" aria-labelledby="tab-speech" tabindex="0" hidden>
+        <div class="panel-heading"><h2>影片與直播字幕</h2></div>
+        <div class="language-pair">
+          <label for="speechSource">聽到的語言<select id="speechSource"></select></label>
+          <button class="swap" type="button" data-swap="speech" aria-label="交換語音語言" title="交換語音語言"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5h11l-3-3M14 10.5H3l3 3"/></svg></button>
+          <label for="speechTarget">翻譯成<select id="speechTarget"></select></label>
+        </div>
+        <div class="field-row">
+          <label for="captionInput" title="下次開始收音時套用">字幕來源<select id="captionInput"><option value="auto">自動</option><option value="audio">語音辨識</option><option value="youtube">YouTube CC</option></select></label>
+          <label for="captionMode">字幕顯示<select id="captionMode"><option value="realtime" title="單組字幕 · 等待完整譯文">單組字幕</option><option value="record" title="四組字幕 · 保留完整記錄">四組字幕</option></select></label>
+        </div>
+        <div class="field-row">
+          <label for="position">顯示位置<select id="position"><option value="6">靠近底部</option><option value="12">稍微提高</option><option value="20">畫面中下方</option></select></label>
+          <label for="holdSeconds" class="range-field" title="最後一組字幕停留時間"><span class="range-head">停留時間 <output id="holdSecondsValue">3 秒</output></span><input id="holdSeconds" type="range" min="1" max="6" step="1" value="3"></label>
+        </div>
+        <button id="openAppearance" class="text-button" type="button">字幕預覽、文字大小與顏色</button>
+        <details id="engineOptions"><summary id="engineSummary">翻譯方式</summary>
+          <label for="engineMode">使用<select id="engineMode"><option value="desktop">VocaLume 桌面程式 · 本機模型</option><option value="browser">瀏覽器 · 辨識＋網路翻譯</option></select></label>
+          <label id="browserSpeechOptions" for="browserSpeechProfile">瀏覽器辨識模型
+            <select id="browserSpeechProfile"><option value="default">Whisper Small · FP32（預設）</option><option value="small-fp16">Whisper Small · FP16（支援時試用）</option></select>
+          </label>
+          <button id="desktopSettings" class="text-button" type="button">開啟 App 調整模型</button>
+        </details>
+        <details id="speechToneOptions"><summary>語氣與笑聲</summary>
+          <label for="speechToneMode">笑聲顯示方式<select id="speechToneMode"><option value="off">關閉</option><option value="natural">自然標記（笑）</option><option value="ww">笑聲使用 ww</option><option value="笑">笑聲使用 笑</option><option value="草">笑聲使用 草</option></select></label>
+        </details>
+        <details id="recordings"><summary>字幕記錄</summary><p id="recordingStatus" class="feedback"></p><div class="actions"><button id="exportRecording" class="secondary" type="button">匯出記錄</button><button id="retryRecording" class="secondary" type="button">重試失敗翻譯</button></div><p id="recordingFeedback" class="feedback" role="status"></p></details>
+      </section>
+      <section id="panel-settings" class="task-panel" role="tabpanel" aria-labelledby="tab-settings" tabindex="0" hidden>
+        <div class="panel-heading"><h2>字幕外觀</h2></div>
+        <section id="appearance" class="caption-settings" aria-label="字幕外觀">
+          <div id="captionPreviewStage"><div id="captionPreview" aria-label="字幕外觀預覽"><span id="previewJa">原文字幕</span><span id="previewZh">翻譯字幕</span></div></div>
+          <label for="fontSize" class="range-field"><span class="range-head">文字大小 <output id="fontSizeValue">22 px</output></span><input id="fontSize" type="range" min="14" max="42" step="1" value="22"></label>
+          <div class="swatch-row"><label for="japaneseColor">原文顏色<input id="japaneseColor" type="color" value="#ffffff"></label><label for="chineseColor">譯文顏色<input id="chineseColor" type="color" value="#ffffff"></label><label for="outlineColor">描邊顏色<input id="outlineColor" type="color" value="#000000"></label></div>
+          <div class="field-row align-center"><label class="switch" for="showOutline"><span><strong>文字描邊</strong></span><input id="showOutline" type="checkbox" role="switch" checked><span class="switch-track" aria-hidden="true"></span></label><label for="outlineWidth" class="range-field"><span class="range-head">粗細 <output id="outlineWidthValue">1 px</output></span><input id="outlineWidth" type="range" min="0" max="4" step="0.5" value="1"></label></div>
+          <details class="nested"><summary>背景與透明度</summary>
+            <div class="swatch-row bg-row"><label for="backgroundColor">字幕背景顏色<input id="backgroundColor" type="color" value="#000000"></label><label for="backgroundOpacity" class="range-field"><span class="range-head">背景不透明度 <output id="backgroundOpacityValue">60%</output></span><input id="backgroundOpacity" type="range" min="0" max="100" step="5" value="60"></label></div>
+            <label for="captionOpacity" class="range-field"><span class="range-head">整體不透明度 <output id="captionOpacityValue">100%</output></span><input id="captionOpacity" type="range" min="0" max="100" step="5" value="100"></label>
+          </details>
+          <label class="switch outline-switch" for="hideOnHover" title="按住 Alt／Option 可拖曳或調整大小"><span><strong>滑鼠靠近時隱藏字幕</strong></span><input id="hideOnHover" type="checkbox" role="switch"><span class="switch-track" aria-hidden="true"></span></label>
+          <button id="reset" class="secondary full-width" type="button">恢復預設字幕設定</button>
+        </section>
+        <details id="youtubeGlossary"><summary>YouTube 詞彙表</summary>
+          <label for="youtubeGlossaryScope">套用範圍<select id="youtubeGlossaryScope"><option value="">所有 YouTube 頻道</option></select></label>
+          <p id="youtubeGlossaryChannel" class="feedback">開啟 YouTube 影片即可編輯該頻道的詞彙。</p>
+          <div class="color-row">
+            <label for="youtubeGlossaryFrom">原文語言<select id="youtubeGlossaryFrom"></select></label>
+            <label for="youtubeGlossaryTo">目標語言<select id="youtubeGlossaryTo"></select></label>
+          </div>
+          <label for="youtubeGlossaryTerms">每行一組「原文 → 譯文」
+            <textarea id="youtubeGlossaryTerms" rows="5" spellcheck="false" autocomplete="off" disabled></textarea>
+          </label>
+          <button id="saveYoutubeGlossary" type="button" class="secondary" disabled>儲存詞彙</button>
+          <p id="youtubeGlossaryStatus" class="feedback" role="status"></p>
+        </details>
+        <details id="apiSettings"><summary>網路翻譯服務（選用）</summary>
+          <label for="apiProvider">翻譯服務<select id="apiProvider"></select></label>
+          <div id="apiFields" hidden>
+            <label id="apiUrlField" for="apiBaseUrl" hidden>API 網址<input id="apiBaseUrl" type="url" autocomplete="off" placeholder="https://你的服務/v1"></label>
+            <label for="apiModel">模型名稱<input id="apiModel" type="text" autocomplete="off" spellcheck="false" placeholder="服務提供的模型 ID"></label>
+            <label for="apiKey">API Key<input id="apiKey" type="password" autocomplete="off" placeholder="尚未設定"></label>
+            <label id="apiClearLabel" class="key-removal" for="apiClearKey" hidden><input id="apiClearKey" type="checkbox">移除此服務已儲存的金鑰</label>
+          </div>
+          <div class="actions api-actions"><button id="saveTranslation" class="secondary" type="button">儲存服務</button><button id="testTranslation" class="secondary" type="button" title="測試只送出一句示範文字，會使用你的 API 額度。" disabled>測試 API 連線</button></div>
+          <p id="translationStatus" class="feedback" role="status"></p>
+        </details>
+        <details><summary>連線與執行資訊</summary><pre id="diagnostics" data-ui-lines>等待資料</pre></details>
+        <details class="legal"><summary>Copyright &amp; use</summary><p>© 2026 LOCAL · VocaLume</p><p>Free for noncommercial use. Commercial use and resale require permission. Derivative versions must credit VocaLume in their README and About interface. Third-party licenses remain unchanged.</p><a href="https://github.com/4yuying/VocaLume/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">授權條款</a></details>
+      </section>
+    </fieldset>
+  </div>
+  <div class="tab-playback" id="tabPlayback" hidden>
+    <label for="playbackLevel">分頁音量</label>
+    <input type="range" id="playbackLevel" min="0" max="100" step="1" value="100" aria-describedby="playbackHint">
+    <output for="playbackLevel" id="playbackValue">100%</output>
+    <button type="button" id="playbackToggle">靜音</button>
+    <span id="playbackHint">只調整播放音量，不影響字幕辨識。</span>
+  </div>
+  <section id="speechDock" class="speech-dock" aria-label="語音字幕控制" hidden>
+    <div class="speech-status"><span id="captureDot" class="status-dot" aria-hidden="true"></span><p id="status" role="status" aria-live="polite">正在確認字幕狀態…</p></div>
+    <div class="actions"><button id="start" class="primary" type="button" disabled>開始語音字幕</button><button id="stop" class="stop" type="button" disabled hidden>停止收音</button></div>
+  </section>
+  <footer><span class="save-dot" aria-hidden="true"></span><p id="languageStatus" role="status" aria-live="polite">正在讀取設定…</p><a id="officialWebsite" href="https://vocalume.4yuying.tech/" target="_blank" rel="noopener noreferrer">官方網站</a></footer>
+</main>
+<script type="module" src="popup-locale.mjs"></script>
+<script type="module" src="popup.js"></script>
+<script src="reader/text-tools.js"></script>
+<script src="reader/messages.js"></script>
+<script type="module" src="reader/popup.mjs"></script>
+</body>
+</html>

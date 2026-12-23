@@ -1,0 +1,4 @@
+測次	版本	有效	干擾或原因	起跑CPU峰值%	執行CPU峰值%	執行壓力	其他推論	長頁完成	長頁總數	長頁時間	紀錄 SHA256
+spring-blind-1-1-1	Sakutto 1.15.2	False	執行失敗	303	565	2	0				4d2cb9350ce182fd7b7c3fff1c2b815c55d6c47a04cbdfb16da8d6b88bcd71b8
+spring-blind-1-1-2	Sakutto 1.15.2	False	記憶體壓力	338	645	2	0				9b176314f9971c5f7416f2c689a9b274cd5f74ae47e60cafb77e42eefb316482
+spring-blind-1-1-3	Sakutto 1.15.2	False	記憶體壓力	329	543	2	0				a03532b03bae4865ff715939a80de7a6d41a4927f63f44283bab16bfb99700b4

@@ -1,0 +1,8 @@
+{
+ "time": "2026-12-21T09:31:21.180247+00:00",
+ "items": {
+  "validation/語境六/詞界後測/獨立盲測/匿名評分.tsv": "ddf9f88db3be486b3197fbff5fbb2033323d5dc0a057b06bd7f39778ee8832e0",
+  "validation/語境六/詞界後測/獨立盲測/匿名逐句.tsv": "ce2204035082d489739661c33087cf10c6b383380a1eda7eccad309ee6815349",
+  "validation/語境六/詞界後測/獨立盲測/盲評封存.json": "60cc9187eaecc7210b8a712391b17b66574caa93c8b5594c0aeb2595f97cdfd9"
+ }
+}

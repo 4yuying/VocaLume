@@ -1,0 +1,577 @@
+測次	語言	段	原文	可配對	前文 SHA256	第五輪	候選	變動
+dev-anchor	en	1	The old theatre used to lock its doors between performances. Now it opens before the first bus arrives.	False		舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	False
+dev-anchor	en	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	True	a1f526eb88019279b2b5673e6371c94baec92080777e26bcf7ae93b10216a6d2	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	False
+dev-anchor	en	3	She asked the council for benches but did not ask it to pay for heating.	True	816bb507c8dbae9922a6eaad56b55079bea01ebc25652538116b2016feee727e	她向議會申請了長椅，但沒有要求支付暖氣費。	她向議會申請了長椅，但沒有要求支付暖氣費。	False
+dev-anchor	en	4	The council turned down the request at first. A local carpenter offered to build the benches instead.	True	65fd3c8fb08aa22a1d892b2158eda0d2160f80e4ec48e2320c6dc21fb4b95674	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	False
+dev-anchor	en	5	He had enough wood for six benches, though the lobby could only hold four.	True	bcd64dd3ced7fbe3bb8b7b967a5dd09d0e794d2e1e9350d938993ff407fee103	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	False
+dev-anchor	en	6	Two now stand in the courtyard, where the cast sometimes eats lunch.	True	6e4a533f4e0102314e9e070c9b9926dc2dd702762f1e12fb2d300b49f06f5242	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	False
+dev-anchor	en	7	At first, volunteers were expected to make coffee for the passengers.	True	17c4adf9391e35f139ed3c7d5a8218e5af303dabffb035f96d7b0c61f7adfaa8	起初，志工被要求為乘客沖咖啡。	起初，志工被要求為乘客沖咖啡。	False
+dev-anchor	en	8	That changed when a cafe across the road offered tea at no charge.	True	f887008b69c3f2dd40986176b4811ff7519053115545794cfca842272abffcad	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	False
+dev-anchor	en	9	Nobody has to buy a ticket to sit inside, even on the day of a show.	True	6fe75b5b21c1d102b2fad76a420d530df4ad0129c0f95747105cbec456ce5c99	即使在演出當天，也不需要買票才能進去。	即使在演出當天，也不需要買票才能進去。	False
+dev-anchor	ja	10	廃校になった小学校の校庭に、近所の人たちが小さな畑を作った。	False		鄰居們在廢校的小學操場上開了一個小菜田。	鄰居們在廢校的小學操場上開了一個小菜田。	False
+dev-anchor	ja	11	きっかけは、通りがかりの子どもが土を掘ってみたいと言ったことだった。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	起因是一個路過的小孩說想試著挖土。	起因是一個路過的小孩說想試著挖土。	False
+dev-anchor	ja	12	そこで、元校長が道具を貸し出せないかと町に相談した。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	於是，前校長向鎮上詢問是否能借出工具。	於是，前校長向鎮上詢問是否能借出工具。	False
+dev-anchor	ja	13	ただし、道具を借りるには保護者の付き添いが必要だった。	True	b5f72dea7ebd4cc37c49ab9e8b45e7eea6781244a71e28360ffa39e4123f0862	不過，借用工具需要保護者陪同。	不過，借用工具需要家長陪同。	True
+dev-anchor	ja	14	一方で、畑を見に来るだけなら付き添いはいらない。	True	55efe1fa63d3e639d9994e59ff599282aba389812fed3d583fc429318eba50fa	另一方面，如果只是來看田地，就不需要陪同。	另一方面，如果只是來看田地，就不需要陪同。	False
+dev-anchor	ja	15	畑の隅には雨水をためる大きな桶が置かれている。	False		田間的角落裡放著一個用來收集雨水的大桶。	田間的角落裡放著一個用來收集雨水的大桶。	False
+dev-anchor	ja	16	これを運んできたのは、向かいの店で働く兄弟だ。	False		搬來這件東西的，是對麵店裡工作的兄弟。	搬來這件東西的，是對麵店裡工作的兄弟。	False
+dev-anchor	ja	17	二人とも店を休んだわけではなく、昼休みに手伝ってくれた。	True	97d2d18f308e08cffdba67ecdc9803569d2dcc899db430a02b9e917c657714ce	兩人並非請假，而是在午休時間幫忙。	兩人並非請假，而是在午休時間幫忙。	False
+dev-anchor	ja	18	今では雨が降らない日にも、子どもたちは交代で水やりに来ている。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	現在即使在不下雨的日子，孩子們也會輪流來澆水。	如今即使在不下雨的日子，孩子們也會輪流來澆水。	True
+dev-anchor-b	en	1	The new listening room at the harbour has no windows facing the water.	False		港口的新聆聽室沒有面向水的窗戶。	港口的新聆聽室沒有面向水的窗戶。	False
+dev-anchor-b	en	2	Visitors can hear the boats long before they can see them from the path outside.	True	3a756594365926b29cc13c81d9e4ca8a0f7170549ada25258d14eca537e89c19	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	False
+dev-anchor-b	en	3	Most assume the sounds are live, although only the bell is recorded in real time.	True	5405d4dd003c43ec2f166e3be90d4726f42d893a06837b51c9e5f3c5229551bd	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	False
+dev-anchor-b	en	4	The rest were collected last winter by a team of students from the music school.	True	2b19cac35ad93ed5a464097fa8700f5e2eda1ea8c3a4210108999a44a83af01f	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	False
+dev-anchor-b	en	5	Their teacher had wanted them to record the gulls as well as the engines.	True	a1b6eef47bd6dab1f5008184f3bb96d42e695aa51d0ec5ecf04557c8ed98b31a	他們的老師希望他們能錄下海鷗以及引擎的聲音。	他們的老師希望他們能錄下海鷗以及引擎的聲音。	False
+dev-anchor-b	en	6	It took three visits before anyone remembered to bring a second microphone.	True	eea52823129b504d5c583b6812c000084c1657ef4666d4ccbaaff466f04c63fb	花了三次去，才有人想起帶第二支麥克風。	花了三次去，才有人想起帶第二支麥克風。	False
+dev-anchor-b	en	7	By then, most of the gulls had moved to an empty warehouse across the bay.	True	9ad0b9e7001a7e9dc71e5b8494f7e06ddcbf151a0754afb46551e7eddeabe63d	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	False
+dev-anchor-b	en	8	The students left the recording as it was and printed a note explaining why.	True	4b7cf4a2884708dfdb5adad3399a0f9cd58d2774633ee5a0dfc0fa8004b368e6	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	False
+dev-anchor-b	en	9	On busy days a guide reads it aloud to people waiting near the entrance.	True	0deeaa12f86890e390d4fedcf999c783ac3a02fbc93ebc5c098f52ec44fca836	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	False
+dev-anchor-b	ja	10	市の音楽堂は、長い間倉庫に眠っていた楽器の貸し出しを始めた。	False		市的音樂廳開始出借積壓在倉庫裡的樂器。	市的音樂廳開始出借積壓在倉庫裡的樂器。	False
+dev-anchor-b	ja	11	貸し出しの対象は、地元で活動する学生や市民団体に限られる。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	借貸物件僅限於在當地活動的學生及公民團體。	借用物件僅限於在地活動的學生及公民團體。	True
+dev-anchor-b	ja	12	そのうち、修理が必要なものについては職員が専門店に持ち込む。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	其中，需要維修的專案將由工作人員送至專賣店。	其中，需要維修的物品由職員送至專賣店。	True
+dev-anchor-b	ja	13	修理を頼んでも、すぐに演奏できるようになるとは限らない。	True	6f046a1c25348314e31b86a3ce73dda68de1e33245104d133173cb919fad6797	即使請求維修，也不一定能立刻演奏出來。	即便請求維修，也不一定能立即恢復演奏。	True
+dev-anchor-b	ja	14	例えば、弦を張り替えたばかりの楽器は音が安定しにくい。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	例如，剛更換弦的樂器聲音較不穩定。	例如，剛更換弦的樂器，聲音較難穩定。	True
+dev-anchor-b	ja	15	そこで、演奏会の直前に初めて借りるのは避けてほしいという。	True		因此，對方表示希望我避免在音樂會前首次租用。	因此，對方表示希望我避免在音樂會前首次租用。	False
+dev-anchor-b	ja	16	借りた本人が返しに来られない場合は、別の部員に頼んでもよい。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	若借款人無法回來還款，也可以請其他部員幫忙。	若借用者無法親自回收，也可以請其他部員幫忙。	True
+dev-anchor-b	ja	17	ただ、返す時に傷が見つかっても、必ずしも弁償を求められるわけではない。	True	ba4428e0962121e486dd758355116c3c2300f563d8bda171f27ee329c9b30047	不過，即便在退貨時發現有傷痕，也不一定會被要求賠償。	不過，即便在還款時發現有傷痕，也不一定會被要求賠償。	True
+dev-anchor-b	ja	18	まずは担当者が貸し出す前に撮った写真と見比べて判断する。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	首先要與負責人在發放前拍的照片進行對比後再做判斷。	首先要與負責人在出借前拍攝的照片進行對比後再做判斷。	True
+dev-base	en	1	The old theatre used to lock its doors between performances. Now it opens before the first bus arrives.	False		舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	False
+dev-base	en	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	True	a1f526eb88019279b2b5673e6371c94baec92080777e26bcf7ae93b10216a6d2	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	False
+dev-base	en	3	She asked the council for benches but did not ask it to pay for heating.	True	816bb507c8dbae9922a6eaad56b55079bea01ebc25652538116b2016feee727e	她向議會申請了長椅，但沒有要求支付暖氣費。	她向議會申請了長椅，但沒有要求支付暖氣費。	False
+dev-base	en	4	The council turned down the request at first. A local carpenter offered to build the benches instead.	True	65fd3c8fb08aa22a1d892b2158eda0d2160f80e4ec48e2320c6dc21fb4b95674	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	False
+dev-base	en	5	He had enough wood for six benches, though the lobby could only hold four.	True	bcd64dd3ced7fbe3bb8b7b967a5dd09d0e794d2e1e9350d938993ff407fee103	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	False
+dev-base	en	6	Two now stand in the courtyard, where the cast sometimes eats lunch.	True	6e4a533f4e0102314e9e070c9b9926dc2dd702762f1e12fb2d300b49f06f5242	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	False
+dev-base	en	7	At first, volunteers were expected to make coffee for the passengers.	True	17c4adf9391e35f139ed3c7d5a8218e5af303dabffb035f96d7b0c61f7adfaa8	起初，志工被要求為乘客沖咖啡。	起初，志工被要求為乘客沖咖啡。	False
+dev-base	en	8	That changed when a cafe across the road offered tea at no charge.	True	f887008b69c3f2dd40986176b4811ff7519053115545794cfca842272abffcad	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	False
+dev-base	en	9	Nobody has to buy a ticket to sit inside, even on the day of a show.	True	6fe75b5b21c1d102b2fad76a420d530df4ad0129c0f95747105cbec456ce5c99	即使在演出當天，也不需要買票才能進去。	即使在演出當天，也不需要買票才能進去。	False
+dev-base	ja	10	廃校になった小学校の校庭に、近所の人たちが小さな畑を作った。	False		鄰居們在廢校的小學操場上開了一個小菜田。	鄰居們在廢校的小學操場上開了一個小菜田。	False
+dev-base	ja	11	きっかけは、通りがかりの子どもが土を掘ってみたいと言ったことだった。	True		起因是一個路過的小孩說想試著挖土。	起因是一個路過的小孩說想試著挖土。	False
+dev-base	ja	12	そこで、元校長が道具を貸し出せないかと町に相談した。	True		於是，前校長向鎮上詢問是否能借出工具。	於是，前校長向鎮上詢問是否能借出工具。	False
+dev-base	ja	13	ただし、道具を借りるには保護者の付き添いが必要だった。	True		不過，借用工具需要保護者陪同。	不過，借用工具需要保護者陪同。	False
+dev-base	ja	14	一方で、畑を見に来るだけなら付き添いはいらない。	True		另一方面，如果只是來看田地，就不需要陪同。	另一方面，如果只是來看田地，就不需要陪同。	False
+dev-base	ja	15	畑の隅には雨水をためる大きな桶が置かれている。	False		田間的角落裡放著一個用來收集雨水的大桶。	田間的角落裡放著一個用來收集雨水的大桶。	False
+dev-base	ja	16	これを運んできたのは、向かいの店で働く兄弟だ。	False		搬來這件東西的，是對麵店裡工作的兄弟。	搬來這件東西的，是對麵店裡工作的兄弟。	False
+dev-base	ja	17	二人とも店を休んだわけではなく、昼休みに手伝ってくれた。	True		兩人並非請假，而是在午休時間幫忙。	兩人並非請假，而是在午休時間幫忙。	False
+dev-base	ja	18	今では雨が降らない日にも、子どもたちは交代で水やりに来ている。	True		現在即使在不下雨的日子，孩子們也會輪流來澆水。	現在即使在不下雨的日子，孩子們也會輪流來澆水。	False
+dev-base-b	en	1	The new listening room at the harbour has no windows facing the water.	False		港口的新聆聽室沒有面向水的窗戶。	港口的新聆聽室沒有面向水的窗戶。	False
+dev-base-b	en	2	Visitors can hear the boats long before they can see them from the path outside.	True	3a756594365926b29cc13c81d9e4ca8a0f7170549ada25258d14eca537e89c19	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	False
+dev-base-b	en	3	Most assume the sounds are live, although only the bell is recorded in real time.	True	5405d4dd003c43ec2f166e3be90d4726f42d893a06837b51c9e5f3c5229551bd	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	False
+dev-base-b	en	4	The rest were collected last winter by a team of students from the music school.	True	2b19cac35ad93ed5a464097fa8700f5e2eda1ea8c3a4210108999a44a83af01f	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	False
+dev-base-b	en	5	Their teacher had wanted them to record the gulls as well as the engines.	True	a1b6eef47bd6dab1f5008184f3bb96d42e695aa51d0ec5ecf04557c8ed98b31a	他們的老師希望他們能錄下海鷗以及引擎的聲音。	他們的老師希望他們能錄下海鷗以及引擎的聲音。	False
+dev-base-b	en	6	It took three visits before anyone remembered to bring a second microphone.	True	eea52823129b504d5c583b6812c000084c1657ef4666d4ccbaaff466f04c63fb	花了三次去，才有人想起帶第二支麥克風。	花了三次去，才有人想起帶第二支麥克風。	False
+dev-base-b	en	7	By then, most of the gulls had moved to an empty warehouse across the bay.	True	9ad0b9e7001a7e9dc71e5b8494f7e06ddcbf151a0754afb46551e7eddeabe63d	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	False
+dev-base-b	en	8	The students left the recording as it was and printed a note explaining why.	True	4b7cf4a2884708dfdb5adad3399a0f9cd58d2774633ee5a0dfc0fa8004b368e6	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	False
+dev-base-b	en	9	On busy days a guide reads it aloud to people waiting near the entrance.	True	0deeaa12f86890e390d4fedcf999c783ac3a02fbc93ebc5c098f52ec44fca836	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	False
+dev-base-b	ja	10	市の音楽堂は、長い間倉庫に眠っていた楽器の貸し出しを始めた。	False		市的音樂廳開始出借積壓在倉庫裡的樂器。	市的音樂廳開始出借積壓在倉庫裡的樂器。	False
+dev-base-b	ja	11	貸し出しの対象は、地元で活動する学生や市民団体に限られる。	True		借貸物件僅限於在當地活動的學生及公民團體。	借貸物件僅限於在當地活動的學生及公民團體。	False
+dev-base-b	ja	12	そのうち、修理が必要なものについては職員が専門店に持ち込む。	True	7aca6c2208bfda7c867fe2330e546f515e96acb0b8b4c7c80adf27c2d1e6ec57	其中，需要維修的專案將由工作人員送至專賣店。	其中，需要維修的專案將由工作人員送至專賣店。	False
+dev-base-b	ja	13	修理を頼んでも、すぐに演奏できるようになるとは限らない。	True		即使請求維修，也不一定能立刻演奏出來。	即使請求維修，也不一定能立刻演奏出來。	False
+dev-base-b	ja	14	例えば、弦を張り替えたばかりの楽器は音が安定しにくい。	True		例如，剛更換弦的樂器聲音較不穩定。	例如，剛更換弦的樂器聲音較不穩定。	False
+dev-base-b	ja	15	そこで、演奏会の直前に初めて借りるのは避けてほしいという。	True		因此，對方表示希望我避免在音樂會前首次租用。	因此，對方表示希望我避免在音樂會前首次租用。	False
+dev-base-b	ja	16	借りた本人が返しに来られない場合は、別の部員に頼んでもよい。	True		若借款人無法回來還款，也可以請其他部員幫忙。	若借款人無法回來還款，也可以請其他部員幫忙。	False
+dev-base-b	ja	17	ただ、返す時に傷が見つかっても、必ずしも弁償を求められるわけではない。	True		不過，即便在退貨時發現有傷痕，也不一定會被要求賠償。	不過，即便在退貨時發現有傷痕，也不一定會被要求賠償。	False
+dev-base-b	ja	18	まずは担当者が貸し出す前に撮った写真と見比べて判断する。	True		首先要與負責人在發放前拍的照片進行對比後再做判斷。	首先要與負責人在發放前拍的照片進行對比後再做判斷。	False
+dev-candidate	en	1	The old theatre used to lock its doors between performances. Now it opens before the first bus arrives.	False		舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	False
+dev-candidate	en	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	True	a1f526eb88019279b2b5673e6371c94baec92080777e26bcf7ae93b10216a6d2	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	False
+dev-candidate	en	3	She asked the council for benches but did not ask it to pay for heating.	True	816bb507c8dbae9922a6eaad56b55079bea01ebc25652538116b2016feee727e	她向議會申請了長椅，但沒有要求支付暖氣費。	她向議會申請了長椅，但沒有要求支付暖氣費。	False
+dev-candidate	en	4	The council turned down the request at first. A local carpenter offered to build the benches instead.	True	65fd3c8fb08aa22a1d892b2158eda0d2160f80e4ec48e2320c6dc21fb4b95674	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	False
+dev-candidate	en	5	He had enough wood for six benches, though the lobby could only hold four.	True	bcd64dd3ced7fbe3bb8b7b967a5dd09d0e794d2e1e9350d938993ff407fee103	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	False
+dev-candidate	en	6	Two now stand in the courtyard, where the cast sometimes eats lunch.	True	6e4a533f4e0102314e9e070c9b9926dc2dd702762f1e12fb2d300b49f06f5242	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	False
+dev-candidate	en	7	At first, volunteers were expected to make coffee for the passengers.	True	17c4adf9391e35f139ed3c7d5a8218e5af303dabffb035f96d7b0c61f7adfaa8	起初，志工被要求為乘客沖咖啡。	起初，志工被要求為乘客沖咖啡。	False
+dev-candidate	en	8	That changed when a cafe across the road offered tea at no charge.	True	f887008b69c3f2dd40986176b4811ff7519053115545794cfca842272abffcad	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	False
+dev-candidate	en	9	Nobody has to buy a ticket to sit inside, even on the day of a show.	True	6fe75b5b21c1d102b2fad76a420d530df4ad0129c0f95747105cbec456ce5c99	即使在演出當天，也不需要買票才能進去。	即使在演出當天，也不需要買票才能進去。	False
+dev-candidate	ja	10	廃校になった小学校の校庭に、近所の人たちが小さな畑を作った。	True		鄰居們在廢校的小學操場上開了一個小菜田。	鄰居們在廢校的小學操場上開了一個小菜田。	False
+dev-candidate	ja	11	きっかけは、通りがかりの子どもが土を掘ってみたいと言ったことだった。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	起因是一個路過的小孩說想試著挖土。	起因是一個路過的小孩說想試著挖土。	False
+dev-candidate	ja	12	そこで、元校長が道具を貸し出せないかと町に相談した。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	於是，前校長向鎮上詢問是否能借出工具。	於是，前校長向鎮上詢問是否能借出工具。	False
+dev-candidate	ja	13	ただし、道具を借りるには保護者の付き添いが必要だった。	True	b5f72dea7ebd4cc37c49ab9e8b45e7eea6781244a71e28360ffa39e4123f0862	不過，借用工具需要保護者陪同。	不過，借用工具需要家長陪同。	True
+dev-candidate	ja	14	一方で、畑を見に来るだけなら付き添いはいらない。	True	55efe1fa63d3e639d9994e59ff599282aba389812fed3d583fc429318eba50fa	另一方面，如果只是來看田地，就不需要陪同。	另一方面，如果只是來看田地，就不需要陪同。	False
+dev-candidate	ja	15	畑の隅には雨水をためる大きな桶が置かれている。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	田間的角落裡放著一個用來收集雨水的大桶。	田地的角落裡放著一個用來收集雨水的大桶。	True
+dev-candidate	ja	16	これを運んできたのは、向かいの店で働く兄弟だ。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	搬來這件東西的，是對麵店裡工作的兄弟。	搬來這件東西的，是對面店裡工作的兄弟。	True
+dev-candidate	ja	17	二人とも店を休んだわけではなく、昼休みに手伝ってくれた。	True	97d2d18f308e08cffdba67ecdc9803569d2dcc899db430a02b9e917c657714ce	兩人並非請假，而是在午休時間幫忙。	兩人並非請假，而是在午休時間幫忙。	False
+dev-candidate	ja	18	今では雨が降らない日にも、子どもたちは交代で水やりに来ている。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	現在即使在不下雨的日子，孩子們也會輪流來澆水。	如今即使在不下雨的日子，孩子們也會輪流來澆水。	True
+dev-candidate-b	en	1	The new listening room at the harbour has no windows facing the water.	False		港口的新聆聽室沒有面向水的窗戶。	港口的新聆聽室沒有面向水的窗戶。	False
+dev-candidate-b	en	2	Visitors can hear the boats long before they can see them from the path outside.	True	3a756594365926b29cc13c81d9e4ca8a0f7170549ada25258d14eca537e89c19	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	False
+dev-candidate-b	en	3	Most assume the sounds are live, although only the bell is recorded in real time.	True	5405d4dd003c43ec2f166e3be90d4726f42d893a06837b51c9e5f3c5229551bd	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	False
+dev-candidate-b	en	4	The rest were collected last winter by a team of students from the music school.	True	2b19cac35ad93ed5a464097fa8700f5e2eda1ea8c3a4210108999a44a83af01f	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	False
+dev-candidate-b	en	5	Their teacher had wanted them to record the gulls as well as the engines.	True	a1b6eef47bd6dab1f5008184f3bb96d42e695aa51d0ec5ecf04557c8ed98b31a	他們的老師希望他們能錄下海鷗以及引擎的聲音。	他們的老師希望他們能錄下海鷗以及引擎的聲音。	False
+dev-candidate-b	en	6	It took three visits before anyone remembered to bring a second microphone.	True	eea52823129b504d5c583b6812c000084c1657ef4666d4ccbaaff466f04c63fb	花了三次去，才有人想起帶第二支麥克風。	花了三次去，才有人想起帶第二支麥克風。	False
+dev-candidate-b	en	7	By then, most of the gulls had moved to an empty warehouse across the bay.	True	9ad0b9e7001a7e9dc71e5b8494f7e06ddcbf151a0754afb46551e7eddeabe63d	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	False
+dev-candidate-b	en	8	The students left the recording as it was and printed a note explaining why.	True	4b7cf4a2884708dfdb5adad3399a0f9cd58d2774633ee5a0dfc0fa8004b368e6	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	False
+dev-candidate-b	en	9	On busy days a guide reads it aloud to people waiting near the entrance.	True	0deeaa12f86890e390d4fedcf999c783ac3a02fbc93ebc5c098f52ec44fca836	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	False
+dev-candidate-b	ja	10	市の音楽堂は、長い間倉庫に眠っていた楽器の貸し出しを始めた。	True		市的音樂廳開始出借積壓在倉庫裡的樂器。	市的音樂廳開始出借積壓在倉庫裡的樂器。	False
+dev-candidate-b	ja	11	貸し出しの対象は、地元で活動する学生や市民団体に限られる。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	借貸物件僅限於在當地活動的學生及公民團體。	借用對象僅限於在地活動的學生及公民團體。	True
+dev-candidate-b	ja	12	そのうち、修理が必要なものについては職員が専門店に持ち込む。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	其中，需要維修的專案將由工作人員送至專賣店。	其中，需要維修的物品由職員送至專賣店。	True
+dev-candidate-b	ja	13	修理を頼んでも、すぐに演奏できるようになるとは限らない。	True	6f046a1c25348314e31b86a3ce73dda68de1e33245104d133173cb919fad6797	即使請求維修，也不一定能立刻演奏出來。	即便請求維修，也不一定能立即恢復演奏。	True
+dev-candidate-b	ja	14	例えば、弦を張り替えたばかりの楽器は音が安定しにくい。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	例如，剛更換弦的樂器聲音較不穩定。	例如，剛更換弦的樂器，聲音較難穩定。	True
+dev-candidate-b	ja	15	そこで、演奏会の直前に初めて借りるのは避けてほしいという。	True		因此，對方表示希望我避免在音樂會前首次租用。	因此，對方表示希望我避免在音樂會前首次租用。	False
+dev-candidate-b	ja	16	借りた本人が返しに来られない場合は、別の部員に頼んでもよい。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	若借款人無法回來還款，也可以請其他部員幫忙。	若借用者無法親自來歸還，也可以請其他部員幫忙。	True
+dev-candidate-b	ja	17	ただ、返す時に傷が見つかっても、必ずしも弁償を求められるわけではない。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	不過，即便在退貨時發現有傷痕，也不一定會被要求賠償。	不過，即便在歸還時發現有損毀，也不一定會被要求賠償。	True
+dev-candidate-b	ja	18	まずは担当者が貸し出す前に撮った写真と見比べて判断する。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	首先要與負責人在發放前拍的照片進行對比後再做判斷。	首先要與負責人在出借前拍攝的照片進行對比後再做判斷。	True
+dev-combined	en	1	The old theatre used to lock its doors between performances. Now it opens before the first bus arrives.	False		舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	False
+dev-combined	en	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	True	a1f526eb88019279b2b5673e6371c94baec92080777e26bcf7ae93b10216a6d2	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	False
+dev-combined	en	3	She asked the council for benches but did not ask it to pay for heating.	True	816bb507c8dbae9922a6eaad56b55079bea01ebc25652538116b2016feee727e	她向議會申請了長椅，但沒有要求支付暖氣費。	她向議會申請了長椅，但沒有要求支付暖氣費。	False
+dev-combined	en	4	The council turned down the request at first. A local carpenter offered to build the benches instead.	True	65fd3c8fb08aa22a1d892b2158eda0d2160f80e4ec48e2320c6dc21fb4b95674	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	False
+dev-combined	en	5	He had enough wood for six benches, though the lobby could only hold four.	True	bcd64dd3ced7fbe3bb8b7b967a5dd09d0e794d2e1e9350d938993ff407fee103	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	False
+dev-combined	en	6	Two now stand in the courtyard, where the cast sometimes eats lunch.	True	6e4a533f4e0102314e9e070c9b9926dc2dd702762f1e12fb2d300b49f06f5242	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	False
+dev-combined	en	7	At first, volunteers were expected to make coffee for the passengers.	True	17c4adf9391e35f139ed3c7d5a8218e5af303dabffb035f96d7b0c61f7adfaa8	起初，志工被要求為乘客沖咖啡。	起初，志工被要求為乘客沖咖啡。	False
+dev-combined	en	8	That changed when a cafe across the road offered tea at no charge.	True	f887008b69c3f2dd40986176b4811ff7519053115545794cfca842272abffcad	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	False
+dev-combined	en	9	Nobody has to buy a ticket to sit inside, even on the day of a show.	True	6fe75b5b21c1d102b2fad76a420d530df4ad0129c0f95747105cbec456ce5c99	即使在演出當天，也不需要買票才能進去。	即使在演出當天，也不需要買票才能進去。	False
+dev-combined	ja	10	廃校になった小学校の校庭に、近所の人たちが小さな畑を作った。	False		鄰居們在廢校的小學操場上開了一個小菜田。	鄰居們在廢校的小學操場上開了一個小菜田。	False
+dev-combined	ja	11	きっかけは、通りがかりの子どもが土を掘ってみたいと言ったことだった。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	起因是一個路過的小孩說想試著挖土。	起因是一個路過的小孩說想試著挖土。	False
+dev-combined	ja	12	そこで、元校長が道具を貸し出せないかと町に相談した。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	於是，前校長向鎮上詢問是否能借出工具。	於是，前校長向鎮上詢問是否能借出工具。	False
+dev-combined	ja	13	ただし、道具を借りるには保護者の付き添いが必要だった。	True	b5f72dea7ebd4cc37c49ab9e8b45e7eea6781244a71e28360ffa39e4123f0862	不過，借用工具需要保護者陪同。	不過，借用工具需要家長陪同。	True
+dev-combined	ja	14	一方で、畑を見に来るだけなら付き添いはいらない。	True	55efe1fa63d3e639d9994e59ff599282aba389812fed3d583fc429318eba50fa	另一方面，如果只是來看田地，就不需要陪同。	另一方面，如果只是來看田地，就不需要陪同。	False
+dev-combined	ja	15	畑の隅には雨水をためる大きな桶が置かれている。	False		田間的角落裡放著一個用來收集雨水的大桶。	田間的角落裡放著一個用來收集雨水的大桶。	False
+dev-combined	ja	16	これを運んできたのは、向かいの店で働く兄弟だ。	False		搬來這件東西的，是對麵店裡工作的兄弟。	搬來這件東西的，是對面店裡工作的兄弟。	True
+dev-combined	ja	17	二人とも店を休んだわけではなく、昼休みに手伝ってくれた。	True	97d2d18f308e08cffdba67ecdc9803569d2dcc899db430a02b9e917c657714ce	兩人並非請假，而是在午休時間幫忙。	兩人並非請假，而是在午休時間幫忙。	False
+dev-combined	ja	18	今では雨が降らない日にも、子どもたちは交代で水やりに来ている。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	現在即使在不下雨的日子，孩子們也會輪流來澆水。	如今即使在不下雨的日子，孩子們也會輪流來澆水。	True
+dev-combined-b	en	1	The new listening room at the harbour has no windows facing the water.	False		港口的新聆聽室沒有面向水的窗戶。	港口的新聆聽室沒有面向水的窗戶。	False
+dev-combined-b	en	2	Visitors can hear the boats long before they can see them from the path outside.	True	3a756594365926b29cc13c81d9e4ca8a0f7170549ada25258d14eca537e89c19	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	False
+dev-combined-b	en	3	Most assume the sounds are live, although only the bell is recorded in real time.	True	5405d4dd003c43ec2f166e3be90d4726f42d893a06837b51c9e5f3c5229551bd	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	False
+dev-combined-b	en	4	The rest were collected last winter by a team of students from the music school.	True	2b19cac35ad93ed5a464097fa8700f5e2eda1ea8c3a4210108999a44a83af01f	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	False
+dev-combined-b	en	5	Their teacher had wanted them to record the gulls as well as the engines.	True	a1b6eef47bd6dab1f5008184f3bb96d42e695aa51d0ec5ecf04557c8ed98b31a	他們的老師希望他們能錄下海鷗以及引擎的聲音。	他們的老師希望他們能錄下海鷗以及引擎的聲音。	False
+dev-combined-b	en	6	It took three visits before anyone remembered to bring a second microphone.	True	eea52823129b504d5c583b6812c000084c1657ef4666d4ccbaaff466f04c63fb	花了三次去，才有人想起帶第二支麥克風。	花了三次去，才有人想起帶第二支麥克風。	False
+dev-combined-b	en	7	By then, most of the gulls had moved to an empty warehouse across the bay.	True	9ad0b9e7001a7e9dc71e5b8494f7e06ddcbf151a0754afb46551e7eddeabe63d	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	False
+dev-combined-b	en	8	The students left the recording as it was and printed a note explaining why.	True	4b7cf4a2884708dfdb5adad3399a0f9cd58d2774633ee5a0dfc0fa8004b368e6	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	False
+dev-combined-b	en	9	On busy days a guide reads it aloud to people waiting near the entrance.	True	0deeaa12f86890e390d4fedcf999c783ac3a02fbc93ebc5c098f52ec44fca836	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	False
+dev-combined-b	ja	10	市の音楽堂は、長い間倉庫に眠っていた楽器の貸し出しを始めた。	False		市的音樂廳開始出借積壓在倉庫裡的樂器。	市的音樂廳開始出借積壓在倉庫裡的樂器。	False
+dev-combined-b	ja	11	貸し出しの対象は、地元で活動する学生や市民団体に限られる。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	借貸物件僅限於在當地活動的學生及公民團體。	借用對象僅限於在地活動的學生及公民團體。	True
+dev-combined-b	ja	12	そのうち、修理が必要なものについては職員が専門店に持ち込む。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	其中，需要維修的專案將由工作人員送至專賣店。	其中，需要維修的物品由職員送至專賣店。	True
+dev-combined-b	ja	13	修理を頼んでも、すぐに演奏できるようになるとは限らない。	True	6f046a1c25348314e31b86a3ce73dda68de1e33245104d133173cb919fad6797	即使請求維修，也不一定能立刻演奏出來。	即便請求維修，也不一定能立即恢復演奏。	True
+dev-combined-b	ja	14	例えば、弦を張り替えたばかりの楽器は音が安定しにくい。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	例如，剛更換弦的樂器聲音較不穩定。	例如，剛更換弦的樂器，聲音較難穩定。	True
+dev-combined-b	ja	15	そこで、演奏会の直前に初めて借りるのは避けてほしいという。	True		因此，對方表示希望我避免在音樂會前首次租用。	因此，對方表示希望我避免在音樂會前首次租用。	False
+dev-combined-b	ja	16	借りた本人が返しに来られない場合は、別の部員に頼んでもよい。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	若借款人無法回來還款，也可以請其他部員幫忙。	若借用者無法親自回收，也可以請其他部員幫忙。	True
+dev-combined-b	ja	17	ただ、返す時に傷が見つかっても、必ずしも弁償を求められるわけではない。	True	ba4428e0962121e486dd758355116c3c2300f563d8bda171f27ee329c9b30047	不過，即便在退貨時發現有傷痕，也不一定會被要求賠償。	不過，即便在還款時發現有傷痕，也不一定會被要求賠償。	True
+dev-combined-b	ja	18	まずは担当者が貸し出す前に撮った写真と見比べて判断する。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	首先要與負責人在發放前拍的照片進行對比後再做判斷。	首先要與負責人在出借前拍攝的照片進行對比後再做判斷。	True
+dev-cue	en	1	The old theatre used to lock its doors between performances. Now it opens before the first bus arrives.	False		舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	False
+dev-cue	en	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	True	a1f526eb88019279b2b5673e6371c94baec92080777e26bcf7ae93b10216a6d2	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	False
+dev-cue	en	3	She asked the council for benches but did not ask it to pay for heating.	True	816bb507c8dbae9922a6eaad56b55079bea01ebc25652538116b2016feee727e	她向議會申請了長椅，但沒有要求支付暖氣費。	她向議會申請了長椅，但沒有要求支付暖氣費。	False
+dev-cue	en	4	The council turned down the request at first. A local carpenter offered to build the benches instead.	True	65fd3c8fb08aa22a1d892b2158eda0d2160f80e4ec48e2320c6dc21fb4b95674	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	False
+dev-cue	en	5	He had enough wood for six benches, though the lobby could only hold four.	True	bcd64dd3ced7fbe3bb8b7b967a5dd09d0e794d2e1e9350d938993ff407fee103	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	False
+dev-cue	en	6	Two now stand in the courtyard, where the cast sometimes eats lunch.	True	6e4a533f4e0102314e9e070c9b9926dc2dd702762f1e12fb2d300b49f06f5242	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	False
+dev-cue	en	7	At first, volunteers were expected to make coffee for the passengers.	True	17c4adf9391e35f139ed3c7d5a8218e5af303dabffb035f96d7b0c61f7adfaa8	起初，志工被要求為乘客沖咖啡。	起初，志工被要求為乘客沖咖啡。	False
+dev-cue	en	8	That changed when a cafe across the road offered tea at no charge.	True	f887008b69c3f2dd40986176b4811ff7519053115545794cfca842272abffcad	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	False
+dev-cue	en	9	Nobody has to buy a ticket to sit inside, even on the day of a show.	True	6fe75b5b21c1d102b2fad76a420d530df4ad0129c0f95747105cbec456ce5c99	即使在演出當天，也不需要買票才能進去。	即使在演出當天，也不需要買票才能進去。	False
+dev-cue	ja	10	廃校になった小学校の校庭に、近所の人たちが小さな畑を作った。	False		鄰居們在廢校的小學操場上開了一個小菜田。	鄰居們在廢校的小學操場上開了一個小菜田。	False
+dev-cue	ja	11	きっかけは、通りがかりの子どもが土を掘ってみたいと言ったことだった。	True		起因是一個路過的小孩說想試著挖土。	起因是一個路過的小孩說想試著挖土。	False
+dev-cue	ja	12	そこで、元校長が道具を貸し出せないかと町に相談した。	True	ddd331df85902e70aeb18ad9c738d7adde5cad7e9c0d8d319ee1d2fa1fa0d350	於是，前校長向鎮上詢問是否能借出工具。	於是，前校長向鎮上詢問是否能借出工具。	False
+dev-cue	ja	13	ただし、道具を借りるには保護者の付き添いが必要だった。	True	b5f72dea7ebd4cc37c49ab9e8b45e7eea6781244a71e28360ffa39e4123f0862	不過，借用工具需要保護者陪同。	不過，借用工具需要家長陪同。	True
+dev-cue	ja	14	一方で、畑を見に来るだけなら付き添いはいらない。	True	55efe1fa63d3e639d9994e59ff599282aba389812fed3d583fc429318eba50fa	另一方面，如果只是來看田地，就不需要陪同。	另一方面，如果只是來看田地，就不需要陪同。	False
+dev-cue	ja	15	畑の隅には雨水をためる大きな桶が置かれている。	False		田間的角落裡放著一個用來收集雨水的大桶。	田間的角落裡放著一個用來收集雨水的大桶。	False
+dev-cue	ja	16	これを運んできたのは、向かいの店で働く兄弟だ。	False		搬來這件東西的，是對麵店裡工作的兄弟。	搬來這件東西的，是對麵店裡工作的兄弟。	False
+dev-cue	ja	17	二人とも店を休んだわけではなく、昼休みに手伝ってくれた。	True		兩人並非請假，而是在午休時間幫忙。	兩人並非請假，而是在午休時間幫忙。	False
+dev-cue	ja	18	今では雨が降らない日にも、子どもたちは交代で水やりに来ている。	True		現在即使在不下雨的日子，孩子們也會輪流來澆水。	現在即使在不下雨的日子，孩子們也會輪流來澆水。	False
+dev-cue-b	en	1	The new listening room at the harbour has no windows facing the water.	False		港口的新聆聽室沒有面向水的窗戶。	港口的新聆聽室沒有面向水的窗戶。	False
+dev-cue-b	en	2	Visitors can hear the boats long before they can see them from the path outside.	True	3a756594365926b29cc13c81d9e4ca8a0f7170549ada25258d14eca537e89c19	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	False
+dev-cue-b	en	3	Most assume the sounds are live, although only the bell is recorded in real time.	True	5405d4dd003c43ec2f166e3be90d4726f42d893a06837b51c9e5f3c5229551bd	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	False
+dev-cue-b	en	4	The rest were collected last winter by a team of students from the music school.	True	2b19cac35ad93ed5a464097fa8700f5e2eda1ea8c3a4210108999a44a83af01f	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	False
+dev-cue-b	en	5	Their teacher had wanted them to record the gulls as well as the engines.	True	a1b6eef47bd6dab1f5008184f3bb96d42e695aa51d0ec5ecf04557c8ed98b31a	他們的老師希望他們能錄下海鷗以及引擎的聲音。	他們的老師希望他們能錄下海鷗以及引擎的聲音。	False
+dev-cue-b	en	6	It took three visits before anyone remembered to bring a second microphone.	True	eea52823129b504d5c583b6812c000084c1657ef4666d4ccbaaff466f04c63fb	花了三次去，才有人想起帶第二支麥克風。	花了三次去，才有人想起帶第二支麥克風。	False
+dev-cue-b	en	7	By then, most of the gulls had moved to an empty warehouse across the bay.	True	9ad0b9e7001a7e9dc71e5b8494f7e06ddcbf151a0754afb46551e7eddeabe63d	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	False
+dev-cue-b	en	8	The students left the recording as it was and printed a note explaining why.	True	4b7cf4a2884708dfdb5adad3399a0f9cd58d2774633ee5a0dfc0fa8004b368e6	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	False
+dev-cue-b	en	9	On busy days a guide reads it aloud to people waiting near the entrance.	True	0deeaa12f86890e390d4fedcf999c783ac3a02fbc93ebc5c098f52ec44fca836	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	False
+dev-cue-b	ja	10	市の音楽堂は、長い間倉庫に眠っていた楽器の貸し出しを始めた。	False		市的音樂廳開始出借積壓在倉庫裡的樂器。	市的音樂廳開始出借積壓在倉庫裡的樂器。	False
+dev-cue-b	ja	11	貸し出しの対象は、地元で活動する学生や市民団体に限られる。	True		借貸物件僅限於在當地活動的學生及公民團體。	借貸物件僅限於在當地活動的學生及公民團體。	False
+dev-cue-b	ja	12	そのうち、修理が必要なものについては職員が専門店に持ち込む。	True	7aca6c2208bfda7c867fe2330e546f515e96acb0b8b4c7c80adf27c2d1e6ec57	其中，需要維修的專案將由工作人員送至專賣店。	其中，需要維修的專案將由工作人員送至專賣店。	False
+dev-cue-b	ja	13	修理を頼んでも、すぐに演奏できるようになるとは限らない。	True	6f046a1c25348314e31b86a3ce73dda68de1e33245104d133173cb919fad6797	即使請求維修，也不一定能立刻演奏出來。	即便請求維修，也不一定能立即恢復演奏。	True
+dev-cue-b	ja	14	例えば、弦を張り替えたばかりの楽器は音が安定しにくい。	True		例如，剛更換弦的樂器聲音較不穩定。	例如，剛更換弦的樂器聲音較不穩定。	False
+dev-cue-b	ja	15	そこで、演奏会の直前に初めて借りるのは避けてほしいという。	True		因此，對方表示希望我避免在音樂會前首次租用。	因此，對方表示希望我避免在音樂會前首次租用。	False
+dev-cue-b	ja	16	借りた本人が返しに来られない場合は、別の部員に頼んでもよい。	True		若借款人無法回來還款，也可以請其他部員幫忙。	若借款人無法回來還款，也可以請其他部員幫忙。	False
+dev-cue-b	ja	17	ただ、返す時に傷が見つかっても、必ずしも弁償を求められるわけではない。	True	ba4428e0962121e486dd758355116c3c2300f563d8bda171f27ee329c9b30047	不過，即便在退貨時發現有傷痕，也不一定會被要求賠償。	不過，即便在還款時發現有傷痕，也不一定會被要求賠償。	True
+dev-cue-b	ja	18	まずは担当者が貸し出す前に撮った写真と見比べて判断する。	True		首先要與負責人在發放前拍的照片進行對比後再做判斷。	首先要與負責人在發放前拍的照片進行對比後再做判斷。	False
+dev-focus	en	1	The old theatre used to lock its doors between performances. Now it opens before the first bus arrives.	False		舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	False
+dev-focus	en	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	True	a1f526eb88019279b2b5673e6371c94baec92080777e26bcf7ae93b10216a6d2	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	False
+dev-focus	en	3	She asked the council for benches but did not ask it to pay for heating.	True	816bb507c8dbae9922a6eaad56b55079bea01ebc25652538116b2016feee727e	她向議會申請了長椅，但沒有要求支付暖氣費。	她向議會申請了長椅，但沒有要求支付暖氣費。	False
+dev-focus	en	4	The council turned down the request at first. A local carpenter offered to build the benches instead.	True	65fd3c8fb08aa22a1d892b2158eda0d2160f80e4ec48e2320c6dc21fb4b95674	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	False
+dev-focus	en	5	He had enough wood for six benches, though the lobby could only hold four.	True	bcd64dd3ced7fbe3bb8b7b967a5dd09d0e794d2e1e9350d938993ff407fee103	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	False
+dev-focus	en	6	Two now stand in the courtyard, where the cast sometimes eats lunch.	True	6e4a533f4e0102314e9e070c9b9926dc2dd702762f1e12fb2d300b49f06f5242	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	False
+dev-focus	en	7	At first, volunteers were expected to make coffee for the passengers.	True	17c4adf9391e35f139ed3c7d5a8218e5af303dabffb035f96d7b0c61f7adfaa8	起初，志工被要求為乘客沖咖啡。	起初，志工被要求為乘客沖咖啡。	False
+dev-focus	en	8	That changed when a cafe across the road offered tea at no charge.	True	f887008b69c3f2dd40986176b4811ff7519053115545794cfca842272abffcad	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	False
+dev-focus	en	9	Nobody has to buy a ticket to sit inside, even on the day of a show.	True	6fe75b5b21c1d102b2fad76a420d530df4ad0129c0f95747105cbec456ce5c99	即使在演出當天，也不需要買票才能進去。	即使在演出當天，也不需要買票才能進去。	False
+dev-focus	ja	10	廃校になった小学校の校庭に、近所の人たちが小さな畑を作った。	False		鄰居們在廢校的小學操場上開了一個小菜田。	鄰居們在廢校的小學操場上開了一個小菜田。	False
+dev-focus	ja	11	きっかけは、通りがかりの子どもが土を掘ってみたいと言ったことだった。	True		起因是一個路過的小孩說想試著挖土。	起因是一個路過的小孩說想試著挖土。	False
+dev-focus	ja	12	そこで、元校長が道具を貸し出せないかと町に相談した。	True	ddd331df85902e70aeb18ad9c738d7adde5cad7e9c0d8d319ee1d2fa1fa0d350	於是，前校長向鎮上詢問是否能借出工具。	於是，前校長向鎮上詢問是否能借出工具。	False
+dev-focus	ja	13	ただし、道具を借りるには保護者の付き添いが必要だった。	True	b5f72dea7ebd4cc37c49ab9e8b45e7eea6781244a71e28360ffa39e4123f0862	不過，借用工具需要保護者陪同。	不過，借用工具需要家長陪同。	True
+dev-focus	ja	14	一方で、畑を見に来るだけなら付き添いはいらない。	True	55efe1fa63d3e639d9994e59ff599282aba389812fed3d583fc429318eba50fa	另一方面，如果只是來看田地，就不需要陪同。	另一方面，如果只是來看田地，就不需要陪同。	False
+dev-focus	ja	15	畑の隅には雨水をためる大きな桶が置かれている。	False		田間的角落裡放著一個用來收集雨水的大桶。	田間的角落裡放著一個用來收集雨水的大桶。	False
+dev-focus	ja	16	これを運んできたのは、向かいの店で働く兄弟だ。	False		搬來這件東西的，是對麵店裡工作的兄弟。	搬來這件東西的，是對麵店裡工作的兄弟。	False
+dev-focus	ja	17	二人とも店を休んだわけではなく、昼休みに手伝ってくれた。	True		兩人並非請假，而是在午休時間幫忙。	兩人並非請假，而是在午休時間幫忙。	False
+dev-focus	ja	18	今では雨が降らない日にも、子どもたちは交代で水やりに来ている。	True		現在即使在不下雨的日子，孩子們也會輪流來澆水。	現在即使在不下雨的日子，孩子們也會輪流來澆水。	False
+dev-focus-b	en	1	The new listening room at the harbour has no windows facing the water.	False		港口的新聆聽室沒有面向水的窗戶。	港口的新聆聽室沒有面向水的窗戶。	False
+dev-focus-b	en	2	Visitors can hear the boats long before they can see them from the path outside.	True	3a756594365926b29cc13c81d9e4ca8a0f7170549ada25258d14eca537e89c19	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	False
+dev-focus-b	en	3	Most assume the sounds are live, although only the bell is recorded in real time.	True	5405d4dd003c43ec2f166e3be90d4726f42d893a06837b51c9e5f3c5229551bd	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	False
+dev-focus-b	en	4	The rest were collected last winter by a team of students from the music school.	True	2b19cac35ad93ed5a464097fa8700f5e2eda1ea8c3a4210108999a44a83af01f	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	False
+dev-focus-b	en	5	Their teacher had wanted them to record the gulls as well as the engines.	True	a1b6eef47bd6dab1f5008184f3bb96d42e695aa51d0ec5ecf04557c8ed98b31a	他們的老師希望他們能錄下海鷗以及引擎的聲音。	他們的老師希望他們能錄下海鷗以及引擎的聲音。	False
+dev-focus-b	en	6	It took three visits before anyone remembered to bring a second microphone.	True	eea52823129b504d5c583b6812c000084c1657ef4666d4ccbaaff466f04c63fb	花了三次去，才有人想起帶第二支麥克風。	花了三次去，才有人想起帶第二支麥克風。	False
+dev-focus-b	en	7	By then, most of the gulls had moved to an empty warehouse across the bay.	True	9ad0b9e7001a7e9dc71e5b8494f7e06ddcbf151a0754afb46551e7eddeabe63d	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	False
+dev-focus-b	en	8	The students left the recording as it was and printed a note explaining why.	True	4b7cf4a2884708dfdb5adad3399a0f9cd58d2774633ee5a0dfc0fa8004b368e6	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	False
+dev-focus-b	en	9	On busy days a guide reads it aloud to people waiting near the entrance.	True	0deeaa12f86890e390d4fedcf999c783ac3a02fbc93ebc5c098f52ec44fca836	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	False
+dev-focus-b	ja	10	市の音楽堂は、長い間倉庫に眠っていた楽器の貸し出しを始めた。	False		市的音樂廳開始出借積壓在倉庫裡的樂器。	市的音樂廳開始出借積壓在倉庫裡的樂器。	False
+dev-focus-b	ja	11	貸し出しの対象は、地元で活動する学生や市民団体に限られる。	True		借貸物件僅限於在當地活動的學生及公民團體。	借貸物件僅限於在當地活動的學生及公民團體。	False
+dev-focus-b	ja	12	そのうち、修理が必要なものについては職員が専門店に持ち込む。	True	7aca6c2208bfda7c867fe2330e546f515e96acb0b8b4c7c80adf27c2d1e6ec57	其中，需要維修的專案將由工作人員送至專賣店。	其中，需要維修的專案將由工作人員送至專賣店。	False
+dev-focus-b	ja	13	修理を頼んでも、すぐに演奏できるようになるとは限らない。	True		即使請求維修，也不一定能立刻演奏出來。	即使請求維修，也不一定能立刻演奏出來。	False
+dev-focus-b	ja	14	例えば、弦を張り替えたばかりの楽器は音が安定しにくい。	True		例如，剛更換弦的樂器聲音較不穩定。	例如，剛更換弦的樂器聲音較不穩定。	False
+dev-focus-b	ja	15	そこで、演奏会の直前に初めて借りるのは避けてほしいという。	True		因此，對方表示希望我避免在音樂會前首次租用。	因此，對方表示希望我避免在音樂會前首次租用。	False
+dev-focus-b	ja	16	借りた本人が返しに来られない場合は、別の部員に頼んでもよい。	True		若借款人無法回來還款，也可以請其他部員幫忙。	若借款人無法回來還款，也可以請其他部員幫忙。	False
+dev-focus-b	ja	17	ただ、返す時に傷が見つかっても、必ずしも弁償を求められるわけではない。	True	ba4428e0962121e486dd758355116c3c2300f563d8bda171f27ee329c9b30047	不過，即便在退貨時發現有傷痕，也不一定會被要求賠償。	不過，即便在還款時發現有傷痕，也不一定會被要求賠償。	True
+dev-focus-b	ja	18	まずは担当者が貸し出す前に撮った写真と見比べて判断する。	True		首先要與負責人在發放前拍的照片進行對比後再做判斷。	首先要與負責人在發放前拍的照片進行對比後再做判斷。	False
+dev-group	en	1	The old theatre used to lock its doors between performances. Now it opens before the first bus arrives.	False		舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	False
+dev-group	en	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	True	a1f526eb88019279b2b5673e6371c94baec92080777e26bcf7ae93b10216a6d2	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	False
+dev-group	en	3	She asked the council for benches but did not ask it to pay for heating.	True	816bb507c8dbae9922a6eaad56b55079bea01ebc25652538116b2016feee727e	她向議會申請了長椅，但沒有要求支付暖氣費。	她向議會申請了長椅，但沒有要求支付暖氣費。	False
+dev-group	en	4	The council turned down the request at first. A local carpenter offered to build the benches instead.	True	65fd3c8fb08aa22a1d892b2158eda0d2160f80e4ec48e2320c6dc21fb4b95674	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	False
+dev-group	en	5	He had enough wood for six benches, though the lobby could only hold four.	True	bcd64dd3ced7fbe3bb8b7b967a5dd09d0e794d2e1e9350d938993ff407fee103	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	False
+dev-group	en	6	Two now stand in the courtyard, where the cast sometimes eats lunch.	True	6e4a533f4e0102314e9e070c9b9926dc2dd702762f1e12fb2d300b49f06f5242	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	False
+dev-group	en	7	At first, volunteers were expected to make coffee for the passengers.	True	17c4adf9391e35f139ed3c7d5a8218e5af303dabffb035f96d7b0c61f7adfaa8	起初，志工被要求為乘客沖咖啡。	起初，志工被要求為乘客沖咖啡。	False
+dev-group	en	8	That changed when a cafe across the road offered tea at no charge.	True	f887008b69c3f2dd40986176b4811ff7519053115545794cfca842272abffcad	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	False
+dev-group	en	9	Nobody has to buy a ticket to sit inside, even on the day of a show.	True	6fe75b5b21c1d102b2fad76a420d530df4ad0129c0f95747105cbec456ce5c99	即使在演出當天，也不需要買票才能進去。	即使在演出當天，也不需要買票才能進去。	False
+dev-group	ja	10	廃校になった小学校の校庭に、近所の人たちが小さな畑を作った。	False		鄰居們在廢校的小學操場上開了一個小菜田。	鄰居們在廢校的小學操場上開了一個小菜田。	False
+dev-group	ja	11	きっかけは、通りがかりの子どもが土を掘ってみたいと言ったことだった。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	起因是一個路過的小孩說想試著挖土。	起因是一個路過的小孩說想試著挖土。	False
+dev-group	ja	12	そこで、元校長が道具を貸し出せないかと町に相談した。	True	ddd331df85902e70aeb18ad9c738d7adde5cad7e9c0d8d319ee1d2fa1fa0d350	於是，前校長向鎮上詢問是否能借出工具。	於是，前校長向鎮上詢問是否能借出工具。	False
+dev-group	ja	13	ただし、道具を借りるには保護者の付き添いが必要だった。	True	b5f72dea7ebd4cc37c49ab9e8b45e7eea6781244a71e28360ffa39e4123f0862	不過，借用工具需要保護者陪同。	不過，借用工具需要家長陪同。	True
+dev-group	ja	14	一方で、畑を見に来るだけなら付き添いはいらない。	True	55efe1fa63d3e639d9994e59ff599282aba389812fed3d583fc429318eba50fa	另一方面，如果只是來看田地，就不需要陪同。	另一方面，如果只是來看田地，就不需要陪同。	False
+dev-group	ja	15	畑の隅には雨水をためる大きな桶が置かれている。	False		田間的角落裡放著一個用來收集雨水的大桶。	田間的角落裡放著一個用來收集雨水的大桶。	False
+dev-group	ja	16	これを運んできたのは、向かいの店で働く兄弟だ。	False		搬來這件東西的，是對麵店裡工作的兄弟。	搬來這件東西的，是對麵店裡工作的兄弟。	False
+dev-group	ja	17	二人とも店を休んだわけではなく、昼休みに手伝ってくれた。	True	97d2d18f308e08cffdba67ecdc9803569d2dcc899db430a02b9e917c657714ce	兩人並非請假，而是在午休時間幫忙。	兩人並非請假，而是在午休時間幫忙。	False
+dev-group	ja	18	今では雨が降らない日にも、子どもたちは交代で水やりに来ている。	True	2ac197a763cdbc30485519c8059df23ea16200970f5aacab0f47e7b7149aaae3	現在即使在不下雨的日子，孩子們也會輪流來澆水。	現在即使在不下雨的日子，孩子們也會輪流來澆水。	False
+dev-group-b	en	1	The new listening room at the harbour has no windows facing the water.	False		港口的新聆聽室沒有面向水的窗戶。	港口的新聆聽室沒有面向水的窗戶。	False
+dev-group-b	en	2	Visitors can hear the boats long before they can see them from the path outside.	True	3a756594365926b29cc13c81d9e4ca8a0f7170549ada25258d14eca537e89c19	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	False
+dev-group-b	en	3	Most assume the sounds are live, although only the bell is recorded in real time.	True	5405d4dd003c43ec2f166e3be90d4726f42d893a06837b51c9e5f3c5229551bd	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	False
+dev-group-b	en	4	The rest were collected last winter by a team of students from the music school.	True	2b19cac35ad93ed5a464097fa8700f5e2eda1ea8c3a4210108999a44a83af01f	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	False
+dev-group-b	en	5	Their teacher had wanted them to record the gulls as well as the engines.	True	a1b6eef47bd6dab1f5008184f3bb96d42e695aa51d0ec5ecf04557c8ed98b31a	他們的老師希望他們能錄下海鷗以及引擎的聲音。	他們的老師希望他們能錄下海鷗以及引擎的聲音。	False
+dev-group-b	en	6	It took three visits before anyone remembered to bring a second microphone.	True	eea52823129b504d5c583b6812c000084c1657ef4666d4ccbaaff466f04c63fb	花了三次去，才有人想起帶第二支麥克風。	花了三次去，才有人想起帶第二支麥克風。	False
+dev-group-b	en	7	By then, most of the gulls had moved to an empty warehouse across the bay.	True	9ad0b9e7001a7e9dc71e5b8494f7e06ddcbf151a0754afb46551e7eddeabe63d	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	False
+dev-group-b	en	8	The students left the recording as it was and printed a note explaining why.	True	4b7cf4a2884708dfdb5adad3399a0f9cd58d2774633ee5a0dfc0fa8004b368e6	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	False
+dev-group-b	en	9	On busy days a guide reads it aloud to people waiting near the entrance.	True	0deeaa12f86890e390d4fedcf999c783ac3a02fbc93ebc5c098f52ec44fca836	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	False
+dev-group-b	ja	10	市の音楽堂は、長い間倉庫に眠っていた楽器の貸し出しを始めた。	False		市的音樂廳開始出借積壓在倉庫裡的樂器。	市的音樂廳開始出借積壓在倉庫裡的樂器。	False
+dev-group-b	ja	11	貸し出しの対象は、地元で活動する学生や市民団体に限られる。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	借貸物件僅限於在當地活動的學生及公民團體。	借用物件僅限於在地活動的學生及公民團體。	True
+dev-group-b	ja	12	そのうち、修理が必要なものについては職員が専門店に持ち込む。	True	7aca6c2208bfda7c867fe2330e546f515e96acb0b8b4c7c80adf27c2d1e6ec57	其中，需要維修的專案將由工作人員送至專賣店。	其中，需要維修的專案將由工作人員送至專賣店。	False
+dev-group-b	ja	13	修理を頼んでも、すぐに演奏できるようになるとは限らない。	True	6f046a1c25348314e31b86a3ce73dda68de1e33245104d133173cb919fad6797	即使請求維修，也不一定能立刻演奏出來。	即便請求維修，也不一定能立即恢復演奏。	True
+dev-group-b	ja	14	例えば、弦を張り替えたばかりの楽器は音が安定しにくい。	True	722c90dfbf203891e5c4d1c0194a2689fe4e58c19861ae25bc82ac5d1653ad09	例如，剛更換弦的樂器聲音較不穩定。	例如，剛更換琴絃的樂器，聲音較難穩定。	True
+dev-group-b	ja	15	そこで、演奏会の直前に初めて借りるのは避けてほしいという。	True		因此，對方表示希望我避免在音樂會前首次租用。	因此，對方表示希望我避免在音樂會前首次租用。	False
+dev-group-b	ja	16	借りた本人が返しに来られない場合は、別の部員に頼んでもよい。	True	ce1de05c75a0bf50cc39b3ec90f3406db1f73396983971e49ac444d498a8e7fb	若借款人無法回來還款，也可以請其他部員幫忙。	若借用者無法親自回收，也可以請其他部員幫忙。	True
+dev-group-b	ja	17	ただ、返す時に傷が見つかっても、必ずしも弁償を求められるわけではない。	True	ba4428e0962121e486dd758355116c3c2300f563d8bda171f27ee329c9b30047	不過，即便在退貨時發現有傷痕，也不一定會被要求賠償。	不過，即便在還款時發現有傷痕，也不一定會被要求賠償。	True
+dev-group-b	ja	18	まずは担当者が貸し出す前に撮った写真と見比べて判断する。	True	e0bb539cacb28be8e64896d9dd2e1dc22acda71b3637cee30261057d86f9b3c8	首先要與負責人在發放前拍的照片進行對比後再做判斷。	首先要與負責人在發放前拍攝的照片進行對比後再做判斷。	True
+dev-guard	en	1	The old theatre used to lock its doors between performances. Now it opens before the first bus arrives.	False		舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	False
+dev-guard	en	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	True	a1f526eb88019279b2b5673e6371c94baec92080777e26bcf7ae93b10216a6d2	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	False
+dev-guard	en	3	She asked the council for benches but did not ask it to pay for heating.	True	816bb507c8dbae9922a6eaad56b55079bea01ebc25652538116b2016feee727e	她向議會申請了長椅，但沒有要求支付暖氣費。	她向議會申請了長椅，但沒有要求支付暖氣費。	False
+dev-guard	en	4	The council turned down the request at first. A local carpenter offered to build the benches instead.	True	65fd3c8fb08aa22a1d892b2158eda0d2160f80e4ec48e2320c6dc21fb4b95674	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	False
+dev-guard	en	5	He had enough wood for six benches, though the lobby could only hold four.	True	bcd64dd3ced7fbe3bb8b7b967a5dd09d0e794d2e1e9350d938993ff407fee103	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	False
+dev-guard	en	6	Two now stand in the courtyard, where the cast sometimes eats lunch.	True	6e4a533f4e0102314e9e070c9b9926dc2dd702762f1e12fb2d300b49f06f5242	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	False
+dev-guard	en	7	At first, volunteers were expected to make coffee for the passengers.	True	17c4adf9391e35f139ed3c7d5a8218e5af303dabffb035f96d7b0c61f7adfaa8	起初，志工被要求為乘客沖咖啡。	起初，志工被要求為乘客沖咖啡。	False
+dev-guard	en	8	That changed when a cafe across the road offered tea at no charge.	True	f887008b69c3f2dd40986176b4811ff7519053115545794cfca842272abffcad	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	False
+dev-guard	en	9	Nobody has to buy a ticket to sit inside, even on the day of a show.	True	6fe75b5b21c1d102b2fad76a420d530df4ad0129c0f95747105cbec456ce5c99	即使在演出當天，也不需要買票才能進去。	即使在演出當天，也不需要買票才能進去。	False
+dev-guard	ja	10	廃校になった小学校の校庭に、近所の人たちが小さな畑を作った。	False		鄰居們在廢校的小學操場上開了一個小菜田。	鄰居們在廢校的小學操場上開了一個小菜田。	False
+dev-guard	ja	11	きっかけは、通りがかりの子どもが土を掘ってみたいと言ったことだった。	True		起因是一個路過的小孩說想試著挖土。	起因是一個路過的小孩說想試著挖土。	False
+dev-guard	ja	12	そこで、元校長が道具を貸し出せないかと町に相談した。	True		於是，前校長向鎮上詢問是否能借出工具。	於是，前校長向鎮上詢問是否能借出工具。	False
+dev-guard	ja	13	ただし、道具を借りるには保護者の付き添いが必要だった。	True		不過，借用工具需要保護者陪同。	不過，借用工具需要保護者陪同。	False
+dev-guard	ja	14	一方で、畑を見に来るだけなら付き添いはいらない。	True		另一方面，如果只是來看田地，就不需要陪同。	另一方面，如果只是來看田地，就不需要陪同。	False
+dev-guard	ja	15	畑の隅には雨水をためる大きな桶が置かれている。	False		田間的角落裡放著一個用來收集雨水的大桶。	田間的角落裡放著一個用來收集雨水的大桶。	False
+dev-guard	ja	16	これを運んできたのは、向かいの店で働く兄弟だ。	False		搬來這件東西的，是對麵店裡工作的兄弟。	搬來這件東西的，是對麵店裡工作的兄弟。	False
+dev-guard	ja	17	二人とも店を休んだわけではなく、昼休みに手伝ってくれた。	True		兩人並非請假，而是在午休時間幫忙。	兩人並非請假，而是在午休時間幫忙。	False
+dev-guard	ja	18	今では雨が降らない日にも、子どもたちは交代で水やりに来ている。	True		現在即使在不下雨的日子，孩子們也會輪流來澆水。	現在即使在不下雨的日子，孩子們也會輪流來澆水。	False
+dev-guard-b	en	1	The new listening room at the harbour has no windows facing the water.	False		港口的新聆聽室沒有面向水的窗戶。	港口的新聆聽室沒有面向水的窗戶。	False
+dev-guard-b	en	2	Visitors can hear the boats long before they can see them from the path outside.	True	3a756594365926b29cc13c81d9e4ca8a0f7170549ada25258d14eca537e89c19	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	False
+dev-guard-b	en	3	Most assume the sounds are live, although only the bell is recorded in real time.	True	5405d4dd003c43ec2f166e3be90d4726f42d893a06837b51c9e5f3c5229551bd	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	False
+dev-guard-b	en	4	The rest were collected last winter by a team of students from the music school.	True	2b19cac35ad93ed5a464097fa8700f5e2eda1ea8c3a4210108999a44a83af01f	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	False
+dev-guard-b	en	5	Their teacher had wanted them to record the gulls as well as the engines.	True	a1b6eef47bd6dab1f5008184f3bb96d42e695aa51d0ec5ecf04557c8ed98b31a	他們的老師希望他們能錄下海鷗以及引擎的聲音。	他們的老師希望他們能錄下海鷗以及引擎的聲音。	False
+dev-guard-b	en	6	It took three visits before anyone remembered to bring a second microphone.	True	eea52823129b504d5c583b6812c000084c1657ef4666d4ccbaaff466f04c63fb	花了三次去，才有人想起帶第二支麥克風。	花了三次去，才有人想起帶第二支麥克風。	False
+dev-guard-b	en	7	By then, most of the gulls had moved to an empty warehouse across the bay.	True	9ad0b9e7001a7e9dc71e5b8494f7e06ddcbf151a0754afb46551e7eddeabe63d	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	False
+dev-guard-b	en	8	The students left the recording as it was and printed a note explaining why.	True	4b7cf4a2884708dfdb5adad3399a0f9cd58d2774633ee5a0dfc0fa8004b368e6	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	False
+dev-guard-b	en	9	On busy days a guide reads it aloud to people waiting near the entrance.	True	0deeaa12f86890e390d4fedcf999c783ac3a02fbc93ebc5c098f52ec44fca836	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	False
+dev-guard-b	ja	10	市の音楽堂は、長い間倉庫に眠っていた楽器の貸し出しを始めた。	False		市的音樂廳開始出借積壓在倉庫裡的樂器。	市的音樂廳開始出借積壓在倉庫裡的樂器。	False
+dev-guard-b	ja	11	貸し出しの対象は、地元で活動する学生や市民団体に限られる。	True		借貸物件僅限於在當地活動的學生及公民團體。	借貸物件僅限於在當地活動的學生及公民團體。	False
+dev-guard-b	ja	12	そのうち、修理が必要なものについては職員が専門店に持ち込む。	True	7aca6c2208bfda7c867fe2330e546f515e96acb0b8b4c7c80adf27c2d1e6ec57	其中，需要維修的專案將由工作人員送至專賣店。	其中，需要維修的專案將由工作人員送至專賣店。	False
+dev-guard-b	ja	13	修理を頼んでも、すぐに演奏できるようになるとは限らない。	True		即使請求維修，也不一定能立刻演奏出來。	即使請求維修，也不一定能立刻演奏出來。	False
+dev-guard-b	ja	14	例えば、弦を張り替えたばかりの楽器は音が安定しにくい。	True		例如，剛更換弦的樂器聲音較不穩定。	例如，剛更換弦的樂器聲音較不穩定。	False
+dev-guard-b	ja	15	そこで、演奏会の直前に初めて借りるのは避けてほしいという。	True		因此，對方表示希望我避免在音樂會前首次租用。	因此，對方表示希望我避免在音樂會前首次租用。	False
+dev-guard-b	ja	16	借りた本人が返しに来られない場合は、別の部員に頼んでもよい。	True		若借款人無法回來還款，也可以請其他部員幫忙。	若借款人無法回來還款，也可以請其他部員幫忙。	False
+dev-guard-b	ja	17	ただ、返す時に傷が見つかっても、必ずしも弁償を求められるわけではない。	True		不過，即便在退貨時發現有傷痕，也不一定會被要求賠償。	不過，即便在退貨時發現有傷痕，也不一定會被要求賠償。	False
+dev-guard-b	ja	18	まずは担当者が貸し出す前に撮った写真と見比べて判断する。	True		首先要與負責人在發放前拍的照片進行對比後再做判斷。	首先要與負責人在發放前拍的照片進行對比後再做判斷。	False
+dev-linked	en	1	The old theatre used to lock its doors between performances. Now it opens before the first bus arrives.	False		舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	False
+dev-linked	en	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	True	a1f526eb88019279b2b5673e6371c94baec92080777e26bcf7ae93b10216a6d2	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	False
+dev-linked	en	3	She asked the council for benches but did not ask it to pay for heating.	True	816bb507c8dbae9922a6eaad56b55079bea01ebc25652538116b2016feee727e	她向議會申請了長椅，但沒有要求支付暖氣費。	她向議會申請了長椅，但沒有要求支付暖氣費。	False
+dev-linked	en	4	The council turned down the request at first. A local carpenter offered to build the benches instead.	True	65fd3c8fb08aa22a1d892b2158eda0d2160f80e4ec48e2320c6dc21fb4b95674	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	False
+dev-linked	en	5	He had enough wood for six benches, though the lobby could only hold four.	True	bcd64dd3ced7fbe3bb8b7b967a5dd09d0e794d2e1e9350d938993ff407fee103	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	False
+dev-linked	en	6	Two now stand in the courtyard, where the cast sometimes eats lunch.	True	6e4a533f4e0102314e9e070c9b9926dc2dd702762f1e12fb2d300b49f06f5242	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	False
+dev-linked	en	7	At first, volunteers were expected to make coffee for the passengers.	True	17c4adf9391e35f139ed3c7d5a8218e5af303dabffb035f96d7b0c61f7adfaa8	起初，志工被要求為乘客沖咖啡。	起初，志工被要求為乘客沖咖啡。	False
+dev-linked	en	8	That changed when a cafe across the road offered tea at no charge.	True	f887008b69c3f2dd40986176b4811ff7519053115545794cfca842272abffcad	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	False
+dev-linked	en	9	Nobody has to buy a ticket to sit inside, even on the day of a show.	True	6fe75b5b21c1d102b2fad76a420d530df4ad0129c0f95747105cbec456ce5c99	即使在演出當天，也不需要買票才能進去。	即使在演出當天，也不需要買票才能進去。	False
+dev-linked	ja	10	廃校になった小学校の校庭に、近所の人たちが小さな畑を作った。	False		鄰居們在廢校的小學操場上開了一個小菜田。	鄰居們在廢校的小學操場上開了一個小菜田。	False
+dev-linked	ja	11	きっかけは、通りがかりの子どもが土を掘ってみたいと言ったことだった。	True		起因是一個路過的小孩說想試著挖土。	起因是一個路過的小孩說想試著挖土。	False
+dev-linked	ja	12	そこで、元校長が道具を貸し出せないかと町に相談した。	True		於是，前校長向鎮上詢問是否能借出工具。	於是，前校長向鎮上詢問是否能借出工具。	False
+dev-linked	ja	13	ただし、道具を借りるには保護者の付き添いが必要だった。	True	b5f72dea7ebd4cc37c49ab9e8b45e7eea6781244a71e28360ffa39e4123f0862	不過，借用工具需要保護者陪同。	不過，借用工具需要家長陪同。	True
+dev-linked	ja	14	一方で、畑を見に来るだけなら付き添いはいらない。	True		另一方面，如果只是來看田地，就不需要陪同。	另一方面，如果只是來看田地，就不需要陪同。	False
+dev-linked	ja	15	畑の隅には雨水をためる大きな桶が置かれている。	False		田間的角落裡放著一個用來收集雨水的大桶。	田間的角落裡放著一個用來收集雨水的大桶。	False
+dev-linked	ja	16	これを運んできたのは、向かいの店で働く兄弟だ。	False		搬來這件東西的，是對麵店裡工作的兄弟。	搬來這件東西的，是對麵店裡工作的兄弟。	False
+dev-linked	ja	17	二人とも店を休んだわけではなく、昼休みに手伝ってくれた。	True		兩人並非請假，而是在午休時間幫忙。	兩人並非請假，而是在午休時間幫忙。	False
+dev-linked	ja	18	今では雨が降らない日にも、子どもたちは交代で水やりに来ている。	True		現在即使在不下雨的日子，孩子們也會輪流來澆水。	現在即使在不下雨的日子，孩子們也會輪流來澆水。	False
+dev-linked-b	en	1	The new listening room at the harbour has no windows facing the water.	False		港口的新聆聽室沒有面向水的窗戶。	港口的新聆聽室沒有面向水的窗戶。	False
+dev-linked-b	en	2	Visitors can hear the boats long before they can see them from the path outside.	True	3a756594365926b29cc13c81d9e4ca8a0f7170549ada25258d14eca537e89c19	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	False
+dev-linked-b	en	3	Most assume the sounds are live, although only the bell is recorded in real time.	True	5405d4dd003c43ec2f166e3be90d4726f42d893a06837b51c9e5f3c5229551bd	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	False
+dev-linked-b	en	4	The rest were collected last winter by a team of students from the music school.	True	2b19cac35ad93ed5a464097fa8700f5e2eda1ea8c3a4210108999a44a83af01f	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	False
+dev-linked-b	en	5	Their teacher had wanted them to record the gulls as well as the engines.	True	a1b6eef47bd6dab1f5008184f3bb96d42e695aa51d0ec5ecf04557c8ed98b31a	他們的老師希望他們能錄下海鷗以及引擎的聲音。	他們的老師希望他們能錄下海鷗以及引擎的聲音。	False
+dev-linked-b	en	6	It took three visits before anyone remembered to bring a second microphone.	True	eea52823129b504d5c583b6812c000084c1657ef4666d4ccbaaff466f04c63fb	花了三次去，才有人想起帶第二支麥克風。	花了三次去，才有人想起帶第二支麥克風。	False
+dev-linked-b	en	7	By then, most of the gulls had moved to an empty warehouse across the bay.	True	9ad0b9e7001a7e9dc71e5b8494f7e06ddcbf151a0754afb46551e7eddeabe63d	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	False
+dev-linked-b	en	8	The students left the recording as it was and printed a note explaining why.	True	4b7cf4a2884708dfdb5adad3399a0f9cd58d2774633ee5a0dfc0fa8004b368e6	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	False
+dev-linked-b	en	9	On busy days a guide reads it aloud to people waiting near the entrance.	True	0deeaa12f86890e390d4fedcf999c783ac3a02fbc93ebc5c098f52ec44fca836	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	False
+dev-linked-b	ja	10	市の音楽堂は、長い間倉庫に眠っていた楽器の貸し出しを始めた。	False		市的音樂廳開始出借積壓在倉庫裡的樂器。	市的音樂廳開始出借積壓在倉庫裡的樂器。	False
+dev-linked-b	ja	11	貸し出しの対象は、地元で活動する学生や市民団体に限られる。	True		借貸物件僅限於在當地活動的學生及公民團體。	借貸物件僅限於在當地活動的學生及公民團體。	False
+dev-linked-b	ja	12	そのうち、修理が必要なものについては職員が専門店に持ち込む。	True	7aca6c2208bfda7c867fe2330e546f515e96acb0b8b4c7c80adf27c2d1e6ec57	其中，需要維修的專案將由工作人員送至專賣店。	其中，需要維修的專案將由工作人員送至專賣店。	False
+dev-linked-b	ja	13	修理を頼んでも、すぐに演奏できるようになるとは限らない。	True	6f046a1c25348314e31b86a3ce73dda68de1e33245104d133173cb919fad6797	即使請求維修，也不一定能立刻演奏出來。	即便請求維修，也不一定能立即恢復演奏。	True
+dev-linked-b	ja	14	例えば、弦を張り替えたばかりの楽器は音が安定しにくい。	True		例如，剛更換弦的樂器聲音較不穩定。	例如，剛更換弦的樂器聲音較不穩定。	False
+dev-linked-b	ja	15	そこで、演奏会の直前に初めて借りるのは避けてほしいという。	True		因此，對方表示希望我避免在音樂會前首次租用。	因此，對方表示希望我避免在音樂會前首次租用。	False
+dev-linked-b	ja	16	借りた本人が返しに来られない場合は、別の部員に頼んでもよい。	True		若借款人無法回來還款，也可以請其他部員幫忙。	若借款人無法回來還款，也可以請其他部員幫忙。	False
+dev-linked-b	ja	17	ただ、返す時に傷が見つかっても、必ずしも弁償を求められるわけではない。	True		不過，即便在退貨時發現有傷痕，也不一定會被要求賠償。	不過，即便在退貨時發現有傷痕，也不一定會被要求賠償。	False
+dev-linked-b	ja	18	まずは担当者が貸し出す前に撮った写真と見比べて判断する。	True		首先要與負責人在發放前拍的照片進行對比後再做判斷。	首先要與負責人在發放前拍的照片進行對比後再做判斷。	False
+dev-near	en	1	The old theatre used to lock its doors between performances. Now it opens before the first bus arrives.	False		舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	False
+dev-near	en	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	True	a1f526eb88019279b2b5673e6371c94baec92080777e26bcf7ae93b10216a6d2	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	False
+dev-near	en	3	She asked the council for benches but did not ask it to pay for heating.	True	816bb507c8dbae9922a6eaad56b55079bea01ebc25652538116b2016feee727e	她向議會申請了長椅，但沒有要求支付暖氣費。	她向議會申請了長椅，但沒有要求支付暖氣費。	False
+dev-near	en	4	The council turned down the request at first. A local carpenter offered to build the benches instead.	True	65fd3c8fb08aa22a1d892b2158eda0d2160f80e4ec48e2320c6dc21fb4b95674	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	False
+dev-near	en	5	He had enough wood for six benches, though the lobby could only hold four.	True	bcd64dd3ced7fbe3bb8b7b967a5dd09d0e794d2e1e9350d938993ff407fee103	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	False
+dev-near	en	6	Two now stand in the courtyard, where the cast sometimes eats lunch.	True	6e4a533f4e0102314e9e070c9b9926dc2dd702762f1e12fb2d300b49f06f5242	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	False
+dev-near	en	7	At first, volunteers were expected to make coffee for the passengers.	True	17c4adf9391e35f139ed3c7d5a8218e5af303dabffb035f96d7b0c61f7adfaa8	起初，志工被要求為乘客沖咖啡。	起初，志工被要求為乘客沖咖啡。	False
+dev-near	en	8	That changed when a cafe across the road offered tea at no charge.	True	f887008b69c3f2dd40986176b4811ff7519053115545794cfca842272abffcad	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	False
+dev-near	en	9	Nobody has to buy a ticket to sit inside, even on the day of a show.	True	6fe75b5b21c1d102b2fad76a420d530df4ad0129c0f95747105cbec456ce5c99	即使在演出當天，也不需要買票才能進去。	即使在演出當天，也不需要買票才能進去。	False
+dev-near	ja	10	廃校になった小学校の校庭に、近所の人たちが小さな畑を作った。	False		鄰居們在廢校的小學操場上開了一個小菜田。	鄰居們在廢校的小學操場上開了一個小菜田。	False
+dev-near	ja	11	きっかけは、通りがかりの子どもが土を掘ってみたいと言ったことだった。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	起因是一個路過的小孩說想試著挖土。	起因是一個路過的小孩說想試著挖土。	False
+dev-near	ja	12	そこで、元校長が道具を貸し出せないかと町に相談した。	True	ddd331df85902e70aeb18ad9c738d7adde5cad7e9c0d8d319ee1d2fa1fa0d350	於是，前校長向鎮上詢問是否能借出工具。	於是，前校長向鎮上詢問是否能借出工具。	False
+dev-near	ja	13	ただし、道具を借りるには保護者の付き添いが必要だった。	True	b5f72dea7ebd4cc37c49ab9e8b45e7eea6781244a71e28360ffa39e4123f0862	不過，借用工具需要保護者陪同。	不過，借用工具需要家長陪同。	True
+dev-near	ja	14	一方で、畑を見に来るだけなら付き添いはいらない。	True	55efe1fa63d3e639d9994e59ff599282aba389812fed3d583fc429318eba50fa	另一方面，如果只是來看田地，就不需要陪同。	另一方面，如果只是來看田地，就不需要陪同。	False
+dev-near	ja	15	畑の隅には雨水をためる大きな桶が置かれている。	False		田間的角落裡放著一個用來收集雨水的大桶。	田間的角落裡放著一個用來收集雨水的大桶。	False
+dev-near	ja	16	これを運んできたのは、向かいの店で働く兄弟だ。	False		搬來這件東西的，是對麵店裡工作的兄弟。	搬來這件東西的，是對麵店裡工作的兄弟。	False
+dev-near	ja	17	二人とも店を休んだわけではなく、昼休みに手伝ってくれた。	True	97d2d18f308e08cffdba67ecdc9803569d2dcc899db430a02b9e917c657714ce	兩人並非請假，而是在午休時間幫忙。	兩人並非請假，而是在午休時間幫忙。	False
+dev-near	ja	18	今では雨が降らない日にも、子どもたちは交代で水やりに来ている。	True	73ddd107ae43429a05eb8a7f93aedf7cfb2324fb5c948a6e2790799c97a18707	現在即使在不下雨的日子，孩子們也會輪流來澆水。	現在即使在不下雨的日子，孩子們也會輪流來澆水。	False
+dev-near-b	en	1	The new listening room at the harbour has no windows facing the water.	False		港口的新聆聽室沒有面向水的窗戶。	港口的新聆聽室沒有面向水的窗戶。	False
+dev-near-b	en	2	Visitors can hear the boats long before they can see them from the path outside.	True	3a756594365926b29cc13c81d9e4ca8a0f7170549ada25258d14eca537e89c19	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	False
+dev-near-b	en	3	Most assume the sounds are live, although only the bell is recorded in real time.	True	5405d4dd003c43ec2f166e3be90d4726f42d893a06837b51c9e5f3c5229551bd	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	False
+dev-near-b	en	4	The rest were collected last winter by a team of students from the music school.	True	2b19cac35ad93ed5a464097fa8700f5e2eda1ea8c3a4210108999a44a83af01f	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	False
+dev-near-b	en	5	Their teacher had wanted them to record the gulls as well as the engines.	True	a1b6eef47bd6dab1f5008184f3bb96d42e695aa51d0ec5ecf04557c8ed98b31a	他們的老師希望他們能錄下海鷗以及引擎的聲音。	他們的老師希望他們能錄下海鷗以及引擎的聲音。	False
+dev-near-b	en	6	It took three visits before anyone remembered to bring a second microphone.	True	eea52823129b504d5c583b6812c000084c1657ef4666d4ccbaaff466f04c63fb	花了三次去，才有人想起帶第二支麥克風。	花了三次去，才有人想起帶第二支麥克風。	False
+dev-near-b	en	7	By then, most of the gulls had moved to an empty warehouse across the bay.	True	9ad0b9e7001a7e9dc71e5b8494f7e06ddcbf151a0754afb46551e7eddeabe63d	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	False
+dev-near-b	en	8	The students left the recording as it was and printed a note explaining why.	True	4b7cf4a2884708dfdb5adad3399a0f9cd58d2774633ee5a0dfc0fa8004b368e6	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	False
+dev-near-b	en	9	On busy days a guide reads it aloud to people waiting near the entrance.	True	0deeaa12f86890e390d4fedcf999c783ac3a02fbc93ebc5c098f52ec44fca836	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	False
+dev-near-b	ja	10	市の音楽堂は、長い間倉庫に眠っていた楽器の貸し出しを始めた。	False		市的音樂廳開始出借積壓在倉庫裡的樂器。	市的音樂廳開始出借積壓在倉庫裡的樂器。	False
+dev-near-b	ja	11	貸し出しの対象は、地元で活動する学生や市民団体に限られる。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	借貸物件僅限於在當地活動的學生及公民團體。	借用物件僅限於在地活動的學生及公民團體。	True
+dev-near-b	ja	12	そのうち、修理が必要なものについては職員が専門店に持ち込む。	True	7aca6c2208bfda7c867fe2330e546f515e96acb0b8b4c7c80adf27c2d1e6ec57	其中，需要維修的專案將由工作人員送至專賣店。	其中，需要維修的專案將由工作人員送至專賣店。	False
+dev-near-b	ja	13	修理を頼んでも、すぐに演奏できるようになるとは限らない。	True	6f046a1c25348314e31b86a3ce73dda68de1e33245104d133173cb919fad6797	即使請求維修，也不一定能立刻演奏出來。	即便請求維修，也不一定能立即恢復演奏。	True
+dev-near-b	ja	14	例えば、弦を張り替えたばかりの楽器は音が安定しにくい。	True	722c90dfbf203891e5c4d1c0194a2689fe4e58c19861ae25bc82ac5d1653ad09	例如，剛更換弦的樂器聲音較不穩定。	例如，剛更換琴絃的樂器，聲音較難穩定。	True
+dev-near-b	ja	15	そこで、演奏会の直前に初めて借りるのは避けてほしいという。	True	4d02d31e4df9606c21ef5aa1081aca7df88938e29070dfb5dcd880ba4907f05f	因此，對方表示希望我避免在音樂會前首次租用。	因此，對方表示希望大家不要在音樂會前才首次租用。	True
+dev-near-b	ja	16	借りた本人が返しに来られない場合は、別の部員に頼んでもよい。	True	aebeea2a6f17ec93b020f600f2641e64a3da622866c1710e99f828b67ec1a169	若借款人無法回來還款，也可以請其他部員幫忙。	若借用者無法回來還款，也可以請其他部員幫忙。	True
+dev-near-b	ja	17	ただ、返す時に傷が見つかっても、必ずしも弁償を求められるわけではない。	True	ba4428e0962121e486dd758355116c3c2300f563d8bda171f27ee329c9b30047	不過，即便在退貨時發現有傷痕，也不一定會被要求賠償。	不過，即便在還款時發現有傷痕，也不一定會被要求賠償。	True
+dev-near-b	ja	18	まずは担当者が貸し出す前に撮った写真と見比べて判断する。	True	e0bb539cacb28be8e64896d9dd2e1dc22acda71b3637cee30261057d86f9b3c8	首先要與負責人在發放前拍的照片進行對比後再做判斷。	首先要與負責人在發放前拍攝的照片進行對比後再做判斷。	True
+dev-safe	en	1	The old theatre used to lock its doors between performances. Now it opens before the first bus arrives.	True		舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	False
+dev-safe	en	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	True	a1f526eb88019279b2b5673e6371c94baec92080777e26bcf7ae93b10216a6d2	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	False
+dev-safe	en	3	She asked the council for benches but did not ask it to pay for heating.	True	816bb507c8dbae9922a6eaad56b55079bea01ebc25652538116b2016feee727e	她向議會申請了長椅，但沒有要求支付暖氣費。	她向議會申請了長椅，但沒有要求支付暖氣費。	False
+dev-safe	en	4	The council turned down the request at first. A local carpenter offered to build the benches instead.	True	65fd3c8fb08aa22a1d892b2158eda0d2160f80e4ec48e2320c6dc21fb4b95674	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	False
+dev-safe	en	5	He had enough wood for six benches, though the lobby could only hold four.	True	bcd64dd3ced7fbe3bb8b7b967a5dd09d0e794d2e1e9350d938993ff407fee103	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	False
+dev-safe	en	6	Two now stand in the courtyard, where the cast sometimes eats lunch.	True	6e4a533f4e0102314e9e070c9b9926dc2dd702762f1e12fb2d300b49f06f5242	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	False
+dev-safe	en	7	At first, volunteers were expected to make coffee for the passengers.	True	17c4adf9391e35f139ed3c7d5a8218e5af303dabffb035f96d7b0c61f7adfaa8	起初，志工被要求為乘客沖咖啡。	起初，志工被要求為乘客沖咖啡。	False
+dev-safe	en	8	That changed when a cafe across the road offered tea at no charge.	True	f887008b69c3f2dd40986176b4811ff7519053115545794cfca842272abffcad	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	False
+dev-safe	en	9	Nobody has to buy a ticket to sit inside, even on the day of a show.	True	6fe75b5b21c1d102b2fad76a420d530df4ad0129c0f95747105cbec456ce5c99	即使在演出當天，也不需要買票才能進去。	即使在演出當天，也不需要買票才能進去。	False
+dev-safe	ja	10	廃校になった小学校の校庭に、近所の人たちが小さな畑を作った。	True		鄰居們在廢校的小學操場上開了一個小菜田。	鄰居們在廢校的小學操場上開了一個小菜田。	False
+dev-safe	ja	11	きっかけは、通りがかりの子どもが土を掘ってみたいと言ったことだった。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	起因是一個路過的小孩說想試著挖土。	起因是一個路過的小孩說想試著挖土。	False
+dev-safe	ja	12	そこで、元校長が道具を貸し出せないかと町に相談した。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	於是，前校長向鎮上詢問是否能借出工具。	於是，前校長向鎮上詢問是否能借出工具。	False
+dev-safe	ja	13	ただし、道具を借りるには保護者の付き添いが必要だった。	True	b5f72dea7ebd4cc37c49ab9e8b45e7eea6781244a71e28360ffa39e4123f0862	不過，借用工具需要保護者陪同。	不過，借用工具需要家長陪同。	True
+dev-safe	ja	14	一方で、畑を見に来るだけなら付き添いはいらない。	True	55efe1fa63d3e639d9994e59ff599282aba389812fed3d583fc429318eba50fa	另一方面，如果只是來看田地，就不需要陪同。	另一方面，如果只是來看田地，就不需要陪同。	False
+dev-safe	ja	15	畑の隅には雨水をためる大きな桶が置かれている。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	田間的角落裡放著一個用來收集雨水的大桶。	田地的角落裡放著一個用來收集雨水的大桶。	True
+dev-safe	ja	16	これを運んできたのは、向かいの店で働く兄弟だ。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	搬來這件東西的，是對麵店裡工作的兄弟。	搬來這件東西的，是對面店裡工作的兄弟。	True
+dev-safe	ja	17	二人とも店を休んだわけではなく、昼休みに手伝ってくれた。	True	97d2d18f308e08cffdba67ecdc9803569d2dcc899db430a02b9e917c657714ce	兩人並非請假，而是在午休時間幫忙。	兩人並非請假，而是在午休時間幫忙。	False
+dev-safe	ja	18	今では雨が降らない日にも、子どもたちは交代で水やりに来ている。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	現在即使在不下雨的日子，孩子們也會輪流來澆水。	如今即使在不下雨的日子，孩子們也會輪流來澆水。	True
+dev-safe-b	en	1	The new listening room at the harbour has no windows facing the water.	True		港口的新聆聽室沒有面向水的窗戶。	港口的新聆聽室沒有面向水的窗戶。	False
+dev-safe-b	en	2	Visitors can hear the boats long before they can see them from the path outside.	True	3a756594365926b29cc13c81d9e4ca8a0f7170549ada25258d14eca537e89c19	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	False
+dev-safe-b	en	3	Most assume the sounds are live, although only the bell is recorded in real time.	True	5405d4dd003c43ec2f166e3be90d4726f42d893a06837b51c9e5f3c5229551bd	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	False
+dev-safe-b	en	4	The rest were collected last winter by a team of students from the music school.	True	2b19cac35ad93ed5a464097fa8700f5e2eda1ea8c3a4210108999a44a83af01f	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	False
+dev-safe-b	en	5	Their teacher had wanted them to record the gulls as well as the engines.	True	a1b6eef47bd6dab1f5008184f3bb96d42e695aa51d0ec5ecf04557c8ed98b31a	他們的老師希望他們能錄下海鷗以及引擎的聲音。	他們的老師希望他們能錄下海鷗以及引擎的聲音。	False
+dev-safe-b	en	6	It took three visits before anyone remembered to bring a second microphone.	True	eea52823129b504d5c583b6812c000084c1657ef4666d4ccbaaff466f04c63fb	花了三次去，才有人想起帶第二支麥克風。	花了三次去，才有人想起帶第二支麥克風。	False
+dev-safe-b	en	7	By then, most of the gulls had moved to an empty warehouse across the bay.	True	9ad0b9e7001a7e9dc71e5b8494f7e06ddcbf151a0754afb46551e7eddeabe63d	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	False
+dev-safe-b	en	8	The students left the recording as it was and printed a note explaining why.	True	4b7cf4a2884708dfdb5adad3399a0f9cd58d2774633ee5a0dfc0fa8004b368e6	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	False
+dev-safe-b	en	9	On busy days a guide reads it aloud to people waiting near the entrance.	True	0deeaa12f86890e390d4fedcf999c783ac3a02fbc93ebc5c098f52ec44fca836	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	False
+dev-safe-b	ja	10	市の音楽堂は、長い間倉庫に眠っていた楽器の貸し出しを始めた。	True		市的音樂廳開始出借積壓在倉庫裡的樂器。	市的音樂廳開始出借積壓在倉庫裡的樂器。	False
+dev-safe-b	ja	11	貸し出しの対象は、地元で活動する学生や市民団体に限られる。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	借貸物件僅限於在當地活動的學生及公民團體。	借用對象僅限於在地活動的學生及公民團體。	True
+dev-safe-b	ja	12	そのうち、修理が必要なものについては職員が専門店に持ち込む。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	其中，需要維修的專案將由工作人員送至專賣店。	其中，需要維修的物品由職員送至專賣店。	True
+dev-safe-b	ja	13	修理を頼んでも、すぐに演奏できるようになるとは限らない。	True	6f046a1c25348314e31b86a3ce73dda68de1e33245104d133173cb919fad6797	即使請求維修，也不一定能立刻演奏出來。	即便請求維修，也不一定能立即恢復演奏。	True
+dev-safe-b	ja	14	例えば、弦を張り替えたばかりの楽器は音が安定しにくい。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	例如，剛更換弦的樂器聲音較不穩定。	例如，剛更換弦的樂器，聲音較難穩定。	True
+dev-safe-b	ja	15	そこで、演奏会の直前に初めて借りるのは避けてほしいという。	True		因此，對方表示希望我避免在音樂會前首次租用。	因此，對方表示希望我避免在音樂會前首次租用。	False
+dev-safe-b	ja	16	借りた本人が返しに来られない場合は、別の部員に頼んでもよい。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	若借款人無法回來還款，也可以請其他部員幫忙。	若借用者無法親自來歸還，也可以請其他部員幫忙。	True
+dev-safe-b	ja	17	ただ、返す時に傷が見つかっても、必ずしも弁償を求められるわけではない。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	不過，即便在退貨時發現有傷痕，也不一定會被要求賠償。	不過，即便在歸還時發現有損毀，也不一定會被要求賠償。	True
+dev-safe-b	ja	18	まずは担当者が貸し出す前に撮った写真と見比べて判断する。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	首先要與負責人在發放前拍的照片進行對比後再做判斷。	首先要與負責人在出借前拍攝的照片進行對比後再做判斷。	True
+dev-safectrl	en	1	The old theatre used to lock its doors between performances. Now it opens before the first bus arrives.	True		舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	False
+dev-safectrl	en	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	True	a1f526eb88019279b2b5673e6371c94baec92080777e26bcf7ae93b10216a6d2	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	False
+dev-safectrl	en	3	She asked the council for benches but did not ask it to pay for heating.	True	816bb507c8dbae9922a6eaad56b55079bea01ebc25652538116b2016feee727e	她向議會申請了長椅，但沒有要求支付暖氣費。	她向議會申請了長椅，但沒有要求支付暖氣費。	False
+dev-safectrl	en	4	The council turned down the request at first. A local carpenter offered to build the benches instead.	True	65fd3c8fb08aa22a1d892b2158eda0d2160f80e4ec48e2320c6dc21fb4b95674	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	False
+dev-safectrl	en	5	He had enough wood for six benches, though the lobby could only hold four.	True	bcd64dd3ced7fbe3bb8b7b967a5dd09d0e794d2e1e9350d938993ff407fee103	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	False
+dev-safectrl	en	6	Two now stand in the courtyard, where the cast sometimes eats lunch.	True	6e4a533f4e0102314e9e070c9b9926dc2dd702762f1e12fb2d300b49f06f5242	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	False
+dev-safectrl	en	7	At first, volunteers were expected to make coffee for the passengers.	True	17c4adf9391e35f139ed3c7d5a8218e5af303dabffb035f96d7b0c61f7adfaa8	起初，志工被要求為乘客沖咖啡。	起初，志工被要求為乘客沖咖啡。	False
+dev-safectrl	en	8	That changed when a cafe across the road offered tea at no charge.	True	f887008b69c3f2dd40986176b4811ff7519053115545794cfca842272abffcad	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	False
+dev-safectrl	en	9	Nobody has to buy a ticket to sit inside, even on the day of a show.	True	6fe75b5b21c1d102b2fad76a420d530df4ad0129c0f95747105cbec456ce5c99	即使在演出當天，也不需要買票才能進去。	即使在演出當天，也不需要買票才能進去。	False
+dev-safectrl	ja	10	廃校になった小学校の校庭に、近所の人たちが小さな畑を作った。	True		鄰居們在廢校的小學操場上開了一個小菜田。	鄰居們在廢校的小學操場上開了一個小菜田。	False
+dev-safectrl	ja	11	きっかけは、通りがかりの子どもが土を掘ってみたいと言ったことだった。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	起因是一個路過的小孩說想試著挖土。	起因是一個路過的小孩說想試著挖土。	False
+dev-safectrl	ja	12	そこで、元校長が道具を貸し出せないかと町に相談した。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	於是，前校長向鎮上詢問是否能借出工具。	於是，前校長向鎮上詢問是否能借出工具。	False
+dev-safectrl	ja	13	ただし、道具を借りるには保護者の付き添いが必要だった。	True	b5f72dea7ebd4cc37c49ab9e8b45e7eea6781244a71e28360ffa39e4123f0862	不過，借用工具需要保護者陪同。	不過，借用工具需要家長陪同。	True
+dev-safectrl	ja	14	一方で、畑を見に来るだけなら付き添いはいらない。	True	55efe1fa63d3e639d9994e59ff599282aba389812fed3d583fc429318eba50fa	另一方面，如果只是來看田地，就不需要陪同。	另一方面，如果只是來看田地，就不需要陪同。	False
+dev-safectrl	ja	15	畑の隅には雨水をためる大きな桶が置かれている。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	田間的角落裡放著一個用來收集雨水的大桶。	田地的角落裡放著一個用來收集雨水的大桶。	True
+dev-safectrl	ja	16	これを運んできたのは、向かいの店で働く兄弟だ。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	搬來這件東西的，是對麵店裡工作的兄弟。	搬來這件東西的，是對面店裡工作的兄弟。	True
+dev-safectrl	ja	17	二人とも店を休んだわけではなく、昼休みに手伝ってくれた。	True	97d2d18f308e08cffdba67ecdc9803569d2dcc899db430a02b9e917c657714ce	兩人並非請假，而是在午休時間幫忙。	兩人並非請假，而是在午休時間幫忙。	False
+dev-safectrl	ja	18	今では雨が降らない日にも、子どもたちは交代で水やりに来ている。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	現在即使在不下雨的日子，孩子們也會輪流來澆水。	如今即使在不下雨的日子，孩子們也會輪流來澆水。	True
+dev-safectrl-b	en	1	The new listening room at the harbour has no windows facing the water.	True		港口的新聆聽室沒有面向水的窗戶。	港口的新聆聽室沒有面向水的窗戶。	False
+dev-safectrl-b	en	2	Visitors can hear the boats long before they can see them from the path outside.	True	3a756594365926b29cc13c81d9e4ca8a0f7170549ada25258d14eca537e89c19	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	False
+dev-safectrl-b	en	3	Most assume the sounds are live, although only the bell is recorded in real time.	True	5405d4dd003c43ec2f166e3be90d4726f42d893a06837b51c9e5f3c5229551bd	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	False
+dev-safectrl-b	en	4	The rest were collected last winter by a team of students from the music school.	True	2b19cac35ad93ed5a464097fa8700f5e2eda1ea8c3a4210108999a44a83af01f	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	False
+dev-safectrl-b	en	5	Their teacher had wanted them to record the gulls as well as the engines.	True	a1b6eef47bd6dab1f5008184f3bb96d42e695aa51d0ec5ecf04557c8ed98b31a	他們的老師希望他們能錄下海鷗以及引擎的聲音。	他們的老師希望他們能錄下海鷗以及引擎的聲音。	False
+dev-safectrl-b	en	6	It took three visits before anyone remembered to bring a second microphone.	True	eea52823129b504d5c583b6812c000084c1657ef4666d4ccbaaff466f04c63fb	花了三次去，才有人想起帶第二支麥克風。	花了三次去，才有人想起帶第二支麥克風。	False
+dev-safectrl-b	en	7	By then, most of the gulls had moved to an empty warehouse across the bay.	True	9ad0b9e7001a7e9dc71e5b8494f7e06ddcbf151a0754afb46551e7eddeabe63d	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	False
+dev-safectrl-b	en	8	The students left the recording as it was and printed a note explaining why.	True	4b7cf4a2884708dfdb5adad3399a0f9cd58d2774633ee5a0dfc0fa8004b368e6	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	False
+dev-safectrl-b	en	9	On busy days a guide reads it aloud to people waiting near the entrance.	True	0deeaa12f86890e390d4fedcf999c783ac3a02fbc93ebc5c098f52ec44fca836	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	False
+dev-safectrl-b	ja	10	市の音楽堂は、長い間倉庫に眠っていた楽器の貸し出しを始めた。	True		市的音樂廳開始出借積壓在倉庫裡的樂器。	市的音樂廳開始出借積壓在倉庫裡的樂器。	False
+dev-safectrl-b	ja	11	貸し出しの対象は、地元で活動する学生や市民団体に限られる。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	借貸物件僅限於在當地活動的學生及公民團體。	借用對象僅限於在地活動的學生及公民團體。	True
+dev-safectrl-b	ja	12	そのうち、修理が必要なものについては職員が専門店に持ち込む。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	其中，需要維修的專案將由工作人員送至專賣店。	其中，需要維修的物品由職員送至專賣店。	True
+dev-safectrl-b	ja	13	修理を頼んでも、すぐに演奏できるようになるとは限らない。	True	6f046a1c25348314e31b86a3ce73dda68de1e33245104d133173cb919fad6797	即使請求維修，也不一定能立刻演奏出來。	即便請求維修，也不一定能立即恢復演奏。	True
+dev-safectrl-b	ja	14	例えば、弦を張り替えたばかりの楽器は音が安定しにくい。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	例如，剛更換弦的樂器聲音較不穩定。	例如，剛更換弦的樂器，聲音較難穩定。	True
+dev-safectrl-b	ja	15	そこで、演奏会の直前に初めて借りるのは避けてほしいという。	True		因此，對方表示希望我避免在音樂會前首次租用。	因此，對方表示希望我避免在音樂會前首次租用。	False
+dev-safectrl-b	ja	16	借りた本人が返しに来られない場合は、別の部員に頼んでもよい。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	若借款人無法回來還款，也可以請其他部員幫忙。	若借用者無法親自回收，也可以請其他部員幫忙。	True
+dev-safectrl-b	ja	17	ただ、返す時に傷が見つかっても、必ずしも弁償を求められるわけではない。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	不過，即便在退貨時發現有傷痕，也不一定會被要求賠償。	不過，即便在還貨時發現有傷痕，也不一定會被要求賠償。	True
+dev-safectrl-b	ja	18	まずは担当者が貸し出す前に撮った写真と見比べて判断する。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	首先要與負責人在發放前拍的照片進行對比後再做判斷。	首先要與負責人在出借前拍攝的照片進行對比後再做判斷。	True
+dev-small	en	1	The old theatre used to lock its doors between performances. Now it opens before the first bus arrives.	False		舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	False
+dev-small	en	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	True	a1f526eb88019279b2b5673e6371c94baec92080777e26bcf7ae93b10216a6d2	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	False
+dev-small	en	3	She asked the council for benches but did not ask it to pay for heating.	True	816bb507c8dbae9922a6eaad56b55079bea01ebc25652538116b2016feee727e	她向議會申請了長椅，但沒有要求支付暖氣費。	她向議會申請了長椅，但沒有要求支付暖氣費。	False
+dev-small	en	4	The council turned down the request at first. A local carpenter offered to build the benches instead.	True	65fd3c8fb08aa22a1d892b2158eda0d2160f80e4ec48e2320c6dc21fb4b95674	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	False
+dev-small	en	5	He had enough wood for six benches, though the lobby could only hold four.	True	bcd64dd3ced7fbe3bb8b7b967a5dd09d0e794d2e1e9350d938993ff407fee103	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	False
+dev-small	en	6	Two now stand in the courtyard, where the cast sometimes eats lunch.	True	6e4a533f4e0102314e9e070c9b9926dc2dd702762f1e12fb2d300b49f06f5242	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	False
+dev-small	en	7	At first, volunteers were expected to make coffee for the passengers.	True	17c4adf9391e35f139ed3c7d5a8218e5af303dabffb035f96d7b0c61f7adfaa8	起初，志工被要求為乘客沖咖啡。	起初，志工被要求為乘客沖咖啡。	False
+dev-small	en	8	That changed when a cafe across the road offered tea at no charge.	True	f887008b69c3f2dd40986176b4811ff7519053115545794cfca842272abffcad	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	False
+dev-small	en	9	Nobody has to buy a ticket to sit inside, even on the day of a show.	True	6fe75b5b21c1d102b2fad76a420d530df4ad0129c0f95747105cbec456ce5c99	即使在演出當天，也不需要買票才能進去。	即使在演出當天，也不需要買票才能進去。	False
+dev-small	ja	10	廃校になった小学校の校庭に、近所の人たちが小さな畑を作った。	False		鄰居們在廢校的小學操場上開了一個小菜田。	鄰居們在廢校的小學操場上開了一個小菜田。	False
+dev-small	ja	11	きっかけは、通りがかりの子どもが土を掘ってみたいと言ったことだった。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	起因是一個路過的小孩說想試著挖土。	起因是一個路過的小孩說想試著挖土。	False
+dev-small	ja	12	そこで、元校長が道具を貸し出せないかと町に相談した。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	於是，前校長向鎮上詢問是否能借出工具。	於是，前校長向鎮上詢問是否能借出工具。	False
+dev-small	ja	13	ただし、道具を借りるには保護者の付き添いが必要だった。	True	b5f72dea7ebd4cc37c49ab9e8b45e7eea6781244a71e28360ffa39e4123f0862	不過，借用工具需要保護者陪同。	不過，借用工具需要家長陪同。	True
+dev-small	ja	14	一方で、畑を見に来るだけなら付き添いはいらない。	True	55efe1fa63d3e639d9994e59ff599282aba389812fed3d583fc429318eba50fa	另一方面，如果只是來看田地，就不需要陪同。	另一方面，如果只是來看田地，就不需要陪同。	False
+dev-small	ja	15	畑の隅には雨水をためる大きな桶が置かれている。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	田間的角落裡放著一個用來收集雨水的大桶。	田地的角落裡放著一個用來收集雨水的大桶。	True
+dev-small	ja	16	これを運んできたのは、向かいの店で働く兄弟だ。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	搬來這件東西的，是對麵店裡工作的兄弟。	搬來這件東西的，是對面店裡工作的兄弟。	True
+dev-small	ja	17	二人とも店を休んだわけではなく、昼休みに手伝ってくれた。	True	97d2d18f308e08cffdba67ecdc9803569d2dcc899db430a02b9e917c657714ce	兩人並非請假，而是在午休時間幫忙。	兩人並非請假，而是在午休時間幫忙。	False
+dev-small	ja	18	今では雨が降らない日にも、子どもたちは交代で水やりに来ている。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	現在即使在不下雨的日子，孩子們也會輪流來澆水。	如今即使在不下雨的日子，孩子們也會輪流來澆水。	True
+dev-small-b	en	1	The new listening room at the harbour has no windows facing the water.	False		港口的新聆聽室沒有面向水的窗戶。	港口的新聆聽室沒有面向水的窗戶。	False
+dev-small-b	en	2	Visitors can hear the boats long before they can see them from the path outside.	True	3a756594365926b29cc13c81d9e4ca8a0f7170549ada25258d14eca537e89c19	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	False
+dev-small-b	en	3	Most assume the sounds are live, although only the bell is recorded in real time.	True	5405d4dd003c43ec2f166e3be90d4726f42d893a06837b51c9e5f3c5229551bd	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	False
+dev-small-b	en	4	The rest were collected last winter by a team of students from the music school.	True	2b19cac35ad93ed5a464097fa8700f5e2eda1ea8c3a4210108999a44a83af01f	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	False
+dev-small-b	en	5	Their teacher had wanted them to record the gulls as well as the engines.	True	a1b6eef47bd6dab1f5008184f3bb96d42e695aa51d0ec5ecf04557c8ed98b31a	他們的老師希望他們能錄下海鷗以及引擎的聲音。	他們的老師希望他們能錄下海鷗以及引擎的聲音。	False
+dev-small-b	en	6	It took three visits before anyone remembered to bring a second microphone.	True	eea52823129b504d5c583b6812c000084c1657ef4666d4ccbaaff466f04c63fb	花了三次去，才有人想起帶第二支麥克風。	花了三次去，才有人想起帶第二支麥克風。	False
+dev-small-b	en	7	By then, most of the gulls had moved to an empty warehouse across the bay.	True	9ad0b9e7001a7e9dc71e5b8494f7e06ddcbf151a0754afb46551e7eddeabe63d	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	False
+dev-small-b	en	8	The students left the recording as it was and printed a note explaining why.	True	4b7cf4a2884708dfdb5adad3399a0f9cd58d2774633ee5a0dfc0fa8004b368e6	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	False
+dev-small-b	en	9	On busy days a guide reads it aloud to people waiting near the entrance.	True	0deeaa12f86890e390d4fedcf999c783ac3a02fbc93ebc5c098f52ec44fca836	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	False
+dev-small-b	ja	10	市の音楽堂は、長い間倉庫に眠っていた楽器の貸し出しを始めた。	False		市的音樂廳開始出借積壓在倉庫裡的樂器。	市的音樂廳開始出借積壓在倉庫裡的樂器。	False
+dev-small-b	ja	11	貸し出しの対象は、地元で活動する学生や市民団体に限られる。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	借貸物件僅限於在當地活動的學生及公民團體。	借用對象僅限於在地活動的學生及公民團體。	True
+dev-small-b	ja	12	そのうち、修理が必要なものについては職員が専門店に持ち込む。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	其中，需要維修的專案將由工作人員送至專賣店。	其中，需要維修的物品由職員送至專賣店。	True
+dev-small-b	ja	13	修理を頼んでも、すぐに演奏できるようになるとは限らない。	True	6f046a1c25348314e31b86a3ce73dda68de1e33245104d133173cb919fad6797	即使請求維修，也不一定能立刻演奏出來。	即便請求維修，也不一定能立即恢復演奏。	True
+dev-small-b	ja	14	例えば、弦を張り替えたばかりの楽器は音が安定しにくい。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	例如，剛更換弦的樂器聲音較不穩定。	例如，剛更換弦的樂器，聲音較難穩定。	True
+dev-small-b	ja	15	そこで、演奏会の直前に初めて借りるのは避けてほしいという。	True		因此，對方表示希望我避免在音樂會前首次租用。	因此，對方表示希望我避免在音樂會前首次租用。	False
+dev-small-b	ja	16	借りた本人が返しに来られない場合は、別の部員に頼んでもよい。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	若借款人無法回來還款，也可以請其他部員幫忙。	若借用者無法親自回收，也可以請其他部員幫忙。	True
+dev-small-b	ja	17	ただ、返す時に傷が見つかっても、必ずしも弁償を求められるわけではない。	True	ba4428e0962121e486dd758355116c3c2300f563d8bda171f27ee329c9b30047	不過，即便在退貨時發現有傷痕，也不一定會被要求賠償。	不過，即便在還款時發現有傷痕，也不一定會被要求賠償。	True
+dev-small-b	ja	18	まずは担当者が貸し出す前に撮った写真と見比べて判断する。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	首先要與負責人在發放前拍的照片進行對比後再做判斷。	首先要與負責人在出借前拍攝的照片進行對比後再做判斷。	True
+dev-tail	en	1	The old theatre used to lock its doors between performances. Now it opens before the first bus arrives.	False		舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	False
+dev-tail	en	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	True	a1f526eb88019279b2b5673e6371c94baec92080777e26bcf7ae93b10216a6d2	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	False
+dev-tail	en	3	She asked the council for benches but did not ask it to pay for heating.	True	816bb507c8dbae9922a6eaad56b55079bea01ebc25652538116b2016feee727e	她向議會申請了長椅，但沒有要求支付暖氣費。	她向議會申請了長椅，但沒有要求支付暖氣費。	False
+dev-tail	en	4	The council turned down the request at first. A local carpenter offered to build the benches instead.	True	65fd3c8fb08aa22a1d892b2158eda0d2160f80e4ec48e2320c6dc21fb4b95674	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	False
+dev-tail	en	5	He had enough wood for six benches, though the lobby could only hold four.	True	bcd64dd3ced7fbe3bb8b7b967a5dd09d0e794d2e1e9350d938993ff407fee103	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	False
+dev-tail	en	6	Two now stand in the courtyard, where the cast sometimes eats lunch.	True	6e4a533f4e0102314e9e070c9b9926dc2dd702762f1e12fb2d300b49f06f5242	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	False
+dev-tail	en	7	At first, volunteers were expected to make coffee for the passengers.	True	17c4adf9391e35f139ed3c7d5a8218e5af303dabffb035f96d7b0c61f7adfaa8	起初，志工被要求為乘客沖咖啡。	起初，志工被要求為乘客沖咖啡。	False
+dev-tail	en	8	That changed when a cafe across the road offered tea at no charge.	True	f887008b69c3f2dd40986176b4811ff7519053115545794cfca842272abffcad	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	False
+dev-tail	en	9	Nobody has to buy a ticket to sit inside, even on the day of a show.	True	6fe75b5b21c1d102b2fad76a420d530df4ad0129c0f95747105cbec456ce5c99	即使在演出當天，也不需要買票才能進去。	即使在演出當天，也不需要買票才能進去。	False
+dev-tail	ja	10	廃校になった小学校の校庭に、近所の人たちが小さな畑を作った。	False		鄰居們在廢校的小學操場上開了一個小菜田。	鄰居們在廢校的小學操場上開了一個小菜田。	False
+dev-tail	ja	11	きっかけは、通りがかりの子どもが土を掘ってみたいと言ったことだった。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	起因是一個路過的小孩說想試著挖土。	起因是一個路過的小孩說想試著挖土。	False
+dev-tail	ja	12	そこで、元校長が道具を貸し出せないかと町に相談した。	True	ddd331df85902e70aeb18ad9c738d7adde5cad7e9c0d8d319ee1d2fa1fa0d350	於是，前校長向鎮上詢問是否能借出工具。	於是，前校長向鎮上詢問是否能借出工具。	False
+dev-tail	ja	13	ただし、道具を借りるには保護者の付き添いが必要だった。	True	b5f72dea7ebd4cc37c49ab9e8b45e7eea6781244a71e28360ffa39e4123f0862	不過，借用工具需要保護者陪同。	不過，借用工具需要家長陪同。	True
+dev-tail	ja	14	一方で、畑を見に来るだけなら付き添いはいらない。	True	55efe1fa63d3e639d9994e59ff599282aba389812fed3d583fc429318eba50fa	另一方面，如果只是來看田地，就不需要陪同。	另一方面，如果只是來看田地，就不需要陪同。	False
+dev-tail	ja	15	畑の隅には雨水をためる大きな桶が置かれている。	False		田間的角落裡放著一個用來收集雨水的大桶。	田間的角落裡放著一個用來收集雨水的大桶。	False
+dev-tail	ja	16	これを運んできたのは、向かいの店で働く兄弟だ。	False		搬來這件東西的，是對麵店裡工作的兄弟。	搬來這件東西的，是對麵店裡工作的兄弟。	False
+dev-tail	ja	17	二人とも店を休んだわけではなく、昼休みに手伝ってくれた。	True	97d2d18f308e08cffdba67ecdc9803569d2dcc899db430a02b9e917c657714ce	兩人並非請假，而是在午休時間幫忙。	兩人並非請假，而是在午休時間幫忙。	False
+dev-tail	ja	18	今では雨が降らない日にも、子どもたちは交代で水やりに来ている。	True	73ddd107ae43429a05eb8a7f93aedf7cfb2324fb5c948a6e2790799c97a18707	現在即使在不下雨的日子，孩子們也會輪流來澆水。	現在即使在不下雨的日子，孩子們也會輪流來澆水。	False
+dev-tail-b	en	1	The new listening room at the harbour has no windows facing the water.	False		港口的新聆聽室沒有面向水的窗戶。	港口的新聆聽室沒有面向水的窗戶。	False
+dev-tail-b	en	2	Visitors can hear the boats long before they can see them from the path outside.	True	3a756594365926b29cc13c81d9e4ca8a0f7170549ada25258d14eca537e89c19	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	False
+dev-tail-b	en	3	Most assume the sounds are live, although only the bell is recorded in real time.	True	5405d4dd003c43ec2f166e3be90d4726f42d893a06837b51c9e5f3c5229551bd	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	False
+dev-tail-b	en	4	The rest were collected last winter by a team of students from the music school.	True	2b19cac35ad93ed5a464097fa8700f5e2eda1ea8c3a4210108999a44a83af01f	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	False
+dev-tail-b	en	5	Their teacher had wanted them to record the gulls as well as the engines.	True	a1b6eef47bd6dab1f5008184f3bb96d42e695aa51d0ec5ecf04557c8ed98b31a	他們的老師希望他們能錄下海鷗以及引擎的聲音。	他們的老師希望他們能錄下海鷗以及引擎的聲音。	False
+dev-tail-b	en	6	It took three visits before anyone remembered to bring a second microphone.	True	eea52823129b504d5c583b6812c000084c1657ef4666d4ccbaaff466f04c63fb	花了三次去，才有人想起帶第二支麥克風。	花了三次去，才有人想起帶第二支麥克風。	False
+dev-tail-b	en	7	By then, most of the gulls had moved to an empty warehouse across the bay.	True	9ad0b9e7001a7e9dc71e5b8494f7e06ddcbf151a0754afb46551e7eddeabe63d	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	False
+dev-tail-b	en	8	The students left the recording as it was and printed a note explaining why.	True	4b7cf4a2884708dfdb5adad3399a0f9cd58d2774633ee5a0dfc0fa8004b368e6	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	False
+dev-tail-b	en	9	On busy days a guide reads it aloud to people waiting near the entrance.	True	0deeaa12f86890e390d4fedcf999c783ac3a02fbc93ebc5c098f52ec44fca836	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	False
+dev-tail-b	ja	10	市の音楽堂は、長い間倉庫に眠っていた楽器の貸し出しを始めた。	False		市的音樂廳開始出借積壓在倉庫裡的樂器。	市的音樂廳開始出借積壓在倉庫裡的樂器。	False
+dev-tail-b	ja	11	貸し出しの対象は、地元で活動する学生や市民団体に限られる。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	借貸物件僅限於在當地活動的學生及公民團體。	借用物件僅限於在地活動的學生及公民團體。	True
+dev-tail-b	ja	12	そのうち、修理が必要なものについては職員が専門店に持ち込む。	True	7aca6c2208bfda7c867fe2330e546f515e96acb0b8b4c7c80adf27c2d1e6ec57	其中，需要維修的專案將由工作人員送至專賣店。	其中，需要維修的專案將由工作人員送至專賣店。	False
+dev-tail-b	ja	13	修理を頼んでも、すぐに演奏できるようになるとは限らない。	True	6f046a1c25348314e31b86a3ce73dda68de1e33245104d133173cb919fad6797	即使請求維修，也不一定能立刻演奏出來。	即便請求維修，也不一定能立即恢復演奏。	True
+dev-tail-b	ja	14	例えば、弦を張り替えたばかりの楽器は音が安定しにくい。	True	722c90dfbf203891e5c4d1c0194a2689fe4e58c19861ae25bc82ac5d1653ad09	例如，剛更換弦的樂器聲音較不穩定。	例如，剛更換琴絃的樂器，聲音較難穩定。	True
+dev-tail-b	ja	15	そこで、演奏会の直前に初めて借りるのは避けてほしいという。	True	4d02d31e4df9606c21ef5aa1081aca7df88938e29070dfb5dcd880ba4907f05f	因此，對方表示希望我避免在音樂會前首次租用。	因此，對方表示希望大家不要在音樂會前才首次租用。	True
+dev-tail-b	ja	16	借りた本人が返しに来られない場合は、別の部員に頼んでもよい。	True	aebeea2a6f17ec93b020f600f2641e64a3da622866c1710e99f828b67ec1a169	若借款人無法回來還款，也可以請其他部員幫忙。	若借用者無法回來還款，也可以請其他部員幫忙。	True
+dev-tail-b	ja	17	ただ、返す時に傷が見つかっても、必ずしも弁償を求められるわけではない。	True	ba4428e0962121e486dd758355116c3c2300f563d8bda171f27ee329c9b30047	不過，即便在退貨時發現有傷痕，也不一定會被要求賠償。	不過，即便在還款時發現有傷痕，也不一定會被要求賠償。	True
+dev-tail-b	ja	18	まずは担当者が貸し出す前に撮った写真と見比べて判断する。	True	e0bb539cacb28be8e64896d9dd2e1dc22acda71b3637cee30261057d86f9b3c8	首先要與負責人在發放前拍的照片進行對比後再做判斷。	首先要與負責人在發放前拍攝的照片進行對比後再做判斷。	True
+dev-widelate	en	1	The old theatre used to lock its doors between performances. Now it opens before the first bus arrives.	False		舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	False
+dev-widelate	en	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	True	a1f526eb88019279b2b5673e6371c94baec92080777e26bcf7ae93b10216a6d2	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	False
+dev-widelate	en	3	She asked the council for benches but did not ask it to pay for heating.	True	816bb507c8dbae9922a6eaad56b55079bea01ebc25652538116b2016feee727e	她向議會申請了長椅，但沒有要求支付暖氣費。	她向議會申請了長椅，但沒有要求支付暖氣費。	False
+dev-widelate	en	4	The council turned down the request at first. A local carpenter offered to build the benches instead.	True	65fd3c8fb08aa22a1d892b2158eda0d2160f80e4ec48e2320c6dc21fb4b95674	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	False
+dev-widelate	en	5	He had enough wood for six benches, though the lobby could only hold four.	True	bcd64dd3ced7fbe3bb8b7b967a5dd09d0e794d2e1e9350d938993ff407fee103	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	False
+dev-widelate	en	6	Two now stand in the courtyard, where the cast sometimes eats lunch.	True	6e4a533f4e0102314e9e070c9b9926dc2dd702762f1e12fb2d300b49f06f5242	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	False
+dev-widelate	en	7	At first, volunteers were expected to make coffee for the passengers.	True	17c4adf9391e35f139ed3c7d5a8218e5af303dabffb035f96d7b0c61f7adfaa8	起初，志工被要求為乘客沖咖啡。	起初，志工被要求為乘客沖咖啡。	False
+dev-widelate	en	8	That changed when a cafe across the road offered tea at no charge.	True	f887008b69c3f2dd40986176b4811ff7519053115545794cfca842272abffcad	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	False
+dev-widelate	en	9	Nobody has to buy a ticket to sit inside, even on the day of a show.	True	6fe75b5b21c1d102b2fad76a420d530df4ad0129c0f95747105cbec456ce5c99	即使在演出當天，也不需要買票才能進去。	即使在演出當天，也不需要買票才能進去。	False
+dev-widelate	ja	10	廃校になった小学校の校庭に、近所の人たちが小さな畑を作った。	False		鄰居們在廢校的小學操場上開了一個小菜田。	鄰居們在廢校的小學操場上開了一個小菜田。	False
+dev-widelate	ja	11	きっかけは、通りがかりの子どもが土を掘ってみたいと言ったことだった。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	起因是一個路過的小孩說想試著挖土。	起因是一個路過的小孩說想試著挖土。	False
+dev-widelate	ja	12	そこで、元校長が道具を貸し出せないかと町に相談した。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	於是，前校長向鎮上詢問是否能借出工具。	於是，前校長向鎮上詢問是否能借出工具。	False
+dev-widelate	ja	13	ただし、道具を借りるには保護者の付き添いが必要だった。	True	b5f72dea7ebd4cc37c49ab9e8b45e7eea6781244a71e28360ffa39e4123f0862	不過，借用工具需要保護者陪同。	不過，借用工具需要家長陪同。	True
+dev-widelate	ja	14	一方で、畑を見に来るだけなら付き添いはいらない。	True	55efe1fa63d3e639d9994e59ff599282aba389812fed3d583fc429318eba50fa	另一方面，如果只是來看田地，就不需要陪同。	另一方面，如果只是來看田地，就不需要陪同。	False
+dev-widelate	ja	15	畑の隅には雨水をためる大きな桶が置かれている。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	田間的角落裡放著一個用來收集雨水的大桶。	田地的角落裡放著一個用來收集雨水的大桶。	True
+dev-widelate	ja	16	これを運んできたのは、向かいの店で働く兄弟だ。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	搬來這件東西的，是對麵店裡工作的兄弟。	搬來這件東西的，是對面店裡工作的兄弟。	True
+dev-widelate	ja	17	二人とも店を休んだわけではなく、昼休みに手伝ってくれた。	True	97d2d18f308e08cffdba67ecdc9803569d2dcc899db430a02b9e917c657714ce	兩人並非請假，而是在午休時間幫忙。	兩人並非請假，而是在午休時間幫忙。	False
+dev-widelate	ja	18	今では雨が降らない日にも、子どもたちは交代で水やりに来ている。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	現在即使在不下雨的日子，孩子們也會輪流來澆水。	如今即使在不下雨的日子，孩子們也會輪流來澆水。	True
+dev-widelate-b	en	1	The new listening room at the harbour has no windows facing the water.	False		港口的新聆聽室沒有面向水的窗戶。	港口的新聆聽室沒有面向水的窗戶。	False
+dev-widelate-b	en	2	Visitors can hear the boats long before they can see them from the path outside.	True	3a756594365926b29cc13c81d9e4ca8a0f7170549ada25258d14eca537e89c19	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	False
+dev-widelate-b	en	3	Most assume the sounds are live, although only the bell is recorded in real time.	True	5405d4dd003c43ec2f166e3be90d4726f42d893a06837b51c9e5f3c5229551bd	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	False
+dev-widelate-b	en	4	The rest were collected last winter by a team of students from the music school.	True	2b19cac35ad93ed5a464097fa8700f5e2eda1ea8c3a4210108999a44a83af01f	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	False
+dev-widelate-b	en	5	Their teacher had wanted them to record the gulls as well as the engines.	True	a1b6eef47bd6dab1f5008184f3bb96d42e695aa51d0ec5ecf04557c8ed98b31a	他們的老師希望他們能錄下海鷗以及引擎的聲音。	他們的老師希望他們能錄下海鷗以及引擎的聲音。	False
+dev-widelate-b	en	6	It took three visits before anyone remembered to bring a second microphone.	True	eea52823129b504d5c583b6812c000084c1657ef4666d4ccbaaff466f04c63fb	花了三次去，才有人想起帶第二支麥克風。	花了三次去，才有人想起帶第二支麥克風。	False
+dev-widelate-b	en	7	By then, most of the gulls had moved to an empty warehouse across the bay.	True	9ad0b9e7001a7e9dc71e5b8494f7e06ddcbf151a0754afb46551e7eddeabe63d	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	False
+dev-widelate-b	en	8	The students left the recording as it was and printed a note explaining why.	True	4b7cf4a2884708dfdb5adad3399a0f9cd58d2774633ee5a0dfc0fa8004b368e6	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	False
+dev-widelate-b	en	9	On busy days a guide reads it aloud to people waiting near the entrance.	True	0deeaa12f86890e390d4fedcf999c783ac3a02fbc93ebc5c098f52ec44fca836	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	False
+dev-widelate-b	ja	10	市の音楽堂は、長い間倉庫に眠っていた楽器の貸し出しを始めた。	False		市的音樂廳開始出借積壓在倉庫裡的樂器。	市的音樂廳開始出借積壓在倉庫裡的樂器。	False
+dev-widelate-b	ja	11	貸し出しの対象は、地元で活動する学生や市民団体に限られる。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	借貸物件僅限於在當地活動的學生及公民團體。	借用對象僅限於在地活動的學生及公民團體。	True
+dev-widelate-b	ja	12	そのうち、修理が必要なものについては職員が専門店に持ち込む。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	其中，需要維修的專案將由工作人員送至專賣店。	其中，需要維修的物品由職員送至專賣店。	True
+dev-widelate-b	ja	13	修理を頼んでも、すぐに演奏できるようになるとは限らない。	True	6f046a1c25348314e31b86a3ce73dda68de1e33245104d133173cb919fad6797	即使請求維修，也不一定能立刻演奏出來。	即便請求維修，也不一定能立即恢復演奏。	True
+dev-widelate-b	ja	14	例えば、弦を張り替えたばかりの楽器は音が安定しにくい。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	例如，剛更換弦的樂器聲音較不穩定。	例如，剛更換弦的樂器，聲音較難穩定。	True
+dev-widelate-b	ja	15	そこで、演奏会の直前に初めて借りるのは避けてほしいという。	True		因此，對方表示希望我避免在音樂會前首次租用。	因此，對方表示希望我避免在音樂會前首次租用。	False
+dev-widelate-b	ja	16	借りた本人が返しに来られない場合は、別の部員に頼んでもよい。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	若借款人無法回來還款，也可以請其他部員幫忙。	若借用者無法親自來歸還，也可以請其他部員幫忙。	True
+dev-widelate-b	ja	17	ただ、返す時に傷が見つかっても、必ずしも弁償を求められるわけではない。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	不過，即便在退貨時發現有傷痕，也不一定會被要求賠償。	不過，即便在歸還時發現有損毀，也不一定會被要求賠償。	True
+dev-widelate-b	ja	18	まずは担当者が貸し出す前に撮った写真と見比べて判断する。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	首先要與負責人在發放前拍的照片進行對比後再做判斷。	首先要與負責人在出借前拍攝的照片進行對比後再做判斷。	True
+dev-widelead	en	1	The old theatre used to lock its doors between performances. Now it opens before the first bus arrives.	True		舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	False
+dev-widelead	en	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	True	a1f526eb88019279b2b5673e6371c94baec92080777e26bcf7ae93b10216a6d2	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	這個想法源自舞臺經理，他看到乘客們在雨中等待在外面。	False
+dev-widelead	en	3	She asked the council for benches but did not ask it to pay for heating.	True	816bb507c8dbae9922a6eaad56b55079bea01ebc25652538116b2016feee727e	她向議會申請了長椅，但沒有要求支付暖氣費。	她向議會申請了長椅，但沒有要求支付暖氣費。	False
+dev-widelead	en	4	The council turned down the request at first. A local carpenter offered to build the benches instead.	True	65fd3c8fb08aa22a1d892b2158eda0d2160f80e4ec48e2320c6dc21fb4b95674	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	False
+dev-widelead	en	5	He had enough wood for six benches, though the lobby could only hold four.	True	bcd64dd3ced7fbe3bb8b7b967a5dd09d0e794d2e1e9350d938993ff407fee103	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	False
+dev-widelead	en	6	Two now stand in the courtyard, where the cast sometimes eats lunch.	True	6e4a533f4e0102314e9e070c9b9926dc2dd702762f1e12fb2d300b49f06f5242	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	False
+dev-widelead	en	7	At first, volunteers were expected to make coffee for the passengers.	True	17c4adf9391e35f139ed3c7d5a8218e5af303dabffb035f96d7b0c61f7adfaa8	起初，志工被要求為乘客沖咖啡。	起初，志工被要求為乘客沖咖啡。	False
+dev-widelead	en	8	That changed when a cafe across the road offered tea at no charge.	True	f887008b69c3f2dd40986176b4811ff7519053115545794cfca842272abffcad	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	False
+dev-widelead	en	9	Nobody has to buy a ticket to sit inside, even on the day of a show.	True	6fe75b5b21c1d102b2fad76a420d530df4ad0129c0f95747105cbec456ce5c99	即使在演出當天，也不需要買票才能進去。	即使在演出當天，也不需要買票才能進去。	False
+dev-widelead	ja	10	廃校になった小学校の校庭に、近所の人たちが小さな畑を作った。	True		鄰居們在廢校的小學操場上開了一個小菜田。	鄰居們在廢校的小學操場上開了一個小菜田。	False
+dev-widelead	ja	11	きっかけは、通りがかりの子どもが土を掘ってみたいと言ったことだった。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	起因是一個路過的小孩說想試著挖土。	起因是一個路過的小孩說想試著挖土。	False
+dev-widelead	ja	12	そこで、元校長が道具を貸し出せないかと町に相談した。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	於是，前校長向鎮上詢問是否能借出工具。	於是，前校長向鎮上詢問是否能借出工具。	False
+dev-widelead	ja	13	ただし、道具を借りるには保護者の付き添いが必要だった。	True	b5f72dea7ebd4cc37c49ab9e8b45e7eea6781244a71e28360ffa39e4123f0862	不過，借用工具需要保護者陪同。	不過，借用工具需要家長陪同。	True
+dev-widelead	ja	14	一方で、畑を見に来るだけなら付き添いはいらない。	True	55efe1fa63d3e639d9994e59ff599282aba389812fed3d583fc429318eba50fa	另一方面，如果只是來看田地，就不需要陪同。	另一方面，如果只是來看田地，就不需要陪同。	False
+dev-widelead	ja	15	畑の隅には雨水をためる大きな桶が置かれている。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	田間的角落裡放著一個用來收集雨水的大桶。	田地的角落裡放著一個用來收集雨水的大桶。	True
+dev-widelead	ja	16	これを運んできたのは、向かいの店で働く兄弟だ。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	搬來這件東西的，是對麵店裡工作的兄弟。	搬來這件東西的，是對面店裡工作的兄弟。	True
+dev-widelead	ja	17	二人とも店を休んだわけではなく、昼休みに手伝ってくれた。	True	97d2d18f308e08cffdba67ecdc9803569d2dcc899db430a02b9e917c657714ce	兩人並非請假，而是在午休時間幫忙。	兩人並非請假，而是在午休時間幫忙。	False
+dev-widelead	ja	18	今では雨が降らない日にも、子どもたちは交代で水やりに来ている。	True	e1fc1020405392584d46480431101ef3f11c53f67aa90719cdbf33c2342707c7	現在即使在不下雨的日子，孩子們也會輪流來澆水。	如今即使在不下雨的日子，孩子們也會輪流來澆水。	True
+dev-widelead-b	en	1	The new listening room at the harbour has no windows facing the water.	True		港口的新聆聽室沒有面向水的窗戶。	港口的新聆聽室沒有面向水的窗戶。	False
+dev-widelead-b	en	2	Visitors can hear the boats long before they can see them from the path outside.	True	3a756594365926b29cc13c81d9e4ca8a0f7170549ada25258d14eca537e89c19	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	False
+dev-widelead-b	en	3	Most assume the sounds are live, although only the bell is recorded in real time.	True	5405d4dd003c43ec2f166e3be90d4726f42d893a06837b51c9e5f3c5229551bd	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	False
+dev-widelead-b	en	4	The rest were collected last winter by a team of students from the music school.	True	2b19cac35ad93ed5a464097fa8700f5e2eda1ea8c3a4210108999a44a83af01f	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	False
+dev-widelead-b	en	5	Their teacher had wanted them to record the gulls as well as the engines.	True	a1b6eef47bd6dab1f5008184f3bb96d42e695aa51d0ec5ecf04557c8ed98b31a	他們的老師希望他們能錄下海鷗以及引擎的聲音。	他們的老師希望他們能錄下海鷗以及引擎的聲音。	False
+dev-widelead-b	en	6	It took three visits before anyone remembered to bring a second microphone.	True	eea52823129b504d5c583b6812c000084c1657ef4666d4ccbaaff466f04c63fb	花了三次去，才有人想起帶第二支麥克風。	花了三次去，才有人想起帶第二支麥克風。	False
+dev-widelead-b	en	7	By then, most of the gulls had moved to an empty warehouse across the bay.	True	9ad0b9e7001a7e9dc71e5b8494f7e06ddcbf151a0754afb46551e7eddeabe63d	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	False
+dev-widelead-b	en	8	The students left the recording as it was and printed a note explaining why.	True	4b7cf4a2884708dfdb5adad3399a0f9cd58d2774633ee5a0dfc0fa8004b368e6	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	False
+dev-widelead-b	en	9	On busy days a guide reads it aloud to people waiting near the entrance.	True	0deeaa12f86890e390d4fedcf999c783ac3a02fbc93ebc5c098f52ec44fca836	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	False
+dev-widelead-b	ja	10	市の音楽堂は、長い間倉庫に眠っていた楽器の貸し出しを始めた。	True		市的音樂廳開始出借積壓在倉庫裡的樂器。	市的音樂廳開始出借積壓在倉庫裡的樂器。	False
+dev-widelead-b	ja	11	貸し出しの対象は、地元で活動する学生や市民団体に限られる。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	借貸物件僅限於在當地活動的學生及公民團體。	借用對象僅限於在地活動的學生及公民團體。	True
+dev-widelead-b	ja	12	そのうち、修理が必要なものについては職員が専門店に持ち込む。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	其中，需要維修的專案將由工作人員送至專賣店。	其中，需要維修的物品由職員送至專賣店。	True
+dev-widelead-b	ja	13	修理を頼んでも、すぐに演奏できるようになるとは限らない。	True	6f046a1c25348314e31b86a3ce73dda68de1e33245104d133173cb919fad6797	即使請求維修，也不一定能立刻演奏出來。	即便請求維修，也不一定能立即恢復演奏。	True
+dev-widelead-b	ja	14	例えば、弦を張り替えたばかりの楽器は音が安定しにくい。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	例如，剛更換弦的樂器聲音較不穩定。	例如，剛更換弦的樂器，聲音較難穩定。	True
+dev-widelead-b	ja	15	そこで、演奏会の直前に初めて借りるのは避けてほしいという。	True		因此，對方表示希望我避免在音樂會前首次租用。	因此，對方表示希望我避免在音樂會前首次租用。	False
+dev-widelead-b	ja	16	借りた本人が返しに来られない場合は、別の部員に頼んでもよい。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	若借款人無法回來還款，也可以請其他部員幫忙。	若借用者無法親自來歸還，也可以請其他部員幫忙。	True
+dev-widelead-b	ja	17	ただ、返す時に傷が見つかっても、必ずしも弁償を求められるわけではない。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	不過，即便在退貨時發現有傷痕，也不一定會被要求賠償。	不過，即便在歸還時發現有損毀，也不一定會被要求賠償。	True
+dev-widelead-b	ja	18	まずは担当者が貸し出す前に撮った写真と見比べて判断する。	True	009ca5bd5e48c28e406e6a70664a4a1392a425e4f6f6710e84cea76bfbea6eff	首先要與負責人在發放前拍的照片進行對比後再做判斷。	首先要與負責人在出借前拍攝的照片進行對比後再做判斷。	True

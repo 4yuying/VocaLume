@@ -1,0 +1,217 @@
+題	語言	版本	類別	原文	譯文	線索一	線索二	前文題號	實際通道	詞庫數	完稿 ms	DOM 位置	間距	來源完整
+D01	en	ui-proof7	處所	The town has moved its clock repair workshop into a former bakery.	該鎮將鐘錶維修工坊遷至一座原先的麵包店中。	1	1		0	0	1649	[59, 169, 760, 26]	8	True
+D02	en	ui-proof7	時態	It used to send every faulty clock to a specialist across the river.	以前每次故障的時鐘，都會送到對岸的專家那裡。	1	1	D01	0	0	1857	[59, 239, 760, 26]	8	True
+D03	en	ui-proof7	時長	That meant the smallest repair could take as long as a month.	這意味著最微小的維修可能需要長達一個月的時間。	1	1	D02	1	0	1922	[59, 309, 760, 26]	8	True
+D04	en	ui-proof7	未然	The new workshop has yet to find a permanent home for its largest tools.	新工作坊的最大型工具至今尚未找到固定的安置地。	1	1	D03	2	0	1857	[59, 379, 760, 26]	8	True
+D05	en	ui-proof7	指涉	In the meantime, they are kept under the bench where the bakers used to weigh flour.	與此同時，它們被放置在麵包師用來稱量麵粉的凳子下。	1	1	D04	3	0	1971	[59, 449, 760, 26]	8	True
+D06	en	ui-proof7	範圍	Only the clock above the courthouse still has to make the trip across the river.	只有法院上方的鐘樓還得跨河而行。	1	1	D02	0	0	2081	[59, 519, 760, 26]	8	True
+D07	en	ui-proof7	指涉	Its hands are too long to fit through the bakery door.	它的指標太長，無法穿過麵包店的門。	0	1	D06	2	0	2095	[59, 589, 760, 26]	8	True
+D08	en	ui-proof7	倍數	Replacing them would cost twice as much as making the door wider.	更換它們的費用將是增加門寬度的兩倍。	1	1	D07	1	0	2157	[59, 658, 760, 26]	8	True
+D09	en	ui-proof7	時長	Even if the town pays for the work today, it will be another year before the clock is back.	即便鎮政府今天支付了工程費用，但要等到時鐘回來，還得再過一年。	0	1	D06	3	0	2244	[59, 728, 760, 26]	8	True
+D10	en	ui-proof7	時態	The last bus from the airport no longer waits for delayed flights.	從機場出發的最後一班巴士不再等待延誤航班。	1	1		0	0	248	[59, 210, 760, 26]	8	True
+D11	en	ui-proof7	因果	The operator changed the timetable after a driver ran out of hours on the way home.	由於一名司機在回家途中班次滿了，營運商更改了時刻表。	1	1	D10	0	0	543	[59, 280, 760, 26]	8	True
+D12	en	ui-proof7	方向	On weekdays the bus now leaves half an hour earlier than it did last summer.	現在工作日的巴士開班時間比去年夏天早了半小時。	1	1	D11	1	0	556	[59, 350, 760, 26]	8	True
+D13	en	ui-proof7	否定	That change does not apply to the service in the opposite direction.	此項變更不適用於反方向的服務。	1	1	D12	2	0	472	[59, 419, 760, 26]	8	True
+D14	en	ui-proof7	費用	Travellers arriving late can share a taxi at no extra charge.	遲到的旅客可免費共乘計程車。	1	1	D13	3	0	472	[59, 489, 760, 26]	8	True
+D15	en	ui-proof7	時限	They must ask for a voucher before leaving the terminal.	他們在離開航站樓前必須申請優惠券。	1	1	D14	2	0	671	[59, 559, 760, 26]	8	True
+D16	en	ui-proof7	終點	It covers the ride as far as the central station but no further.	它涵蓋到中央車站為止，但不超過此處。	1	1	D15	3	0	688	[59, 629, 760, 26]	8	True
+D17	en	ui-proof7	部分否定	Not all of the drivers are willing to accept one.	並非所有駕駛者都願意接受一個。	1	1		0	0	692	[59, 699, 760, 26]	8	True
+D18	en	ui-proof7	數量	Those who do can take up to four passengers at a time.	接受的人一次最多可載四名乘客。	1	1	D17	1	0	688	[59, 769, 760, 26]	8	True
+D19	ja	ui-proof7	條件	商店街の靴店では、雨の日に限って革靴を預かっている。	商店街的鞋店，唯獨在下雨天才會收留皮鞋。	1	1		0	0	235	[59, 203, 760, 26]	8	True
+D20	ja	ui-proof7	角色	もとは常連客の一人が、ぬれた靴を乾かしてほしいと頼んだのが始まりだ。	這一切始於一名常客要求將濕鞋晾乾。	1	1	D19	0	0	427	[59, 273, 760, 26]	8	True
+D21	ja	ui-proof7	角色	店員はその間に履く長靴を、客の足に合わせて選んでくれる。	店員會根據顧客的腳型，為他們挑選合適的雨靴。	1	1		1	0	506	[59, 343, 760, 26]	8	True
+D22	ja	ui-proof7	時態	最初は翌日に取りに来てもらうことにしていた。	起初打算讓對方隔天來取貨。	1	1	D19	2	0	406	[59, 412, 760, 26]	8	True
+D23	ja	ui-proof7	時限	ところが、雨がやむまで待ちたいという声が相次いだ。	然而，紛紛有人表示想等到雨停為止。	1	1		3	0	428	[59, 482, 760, 26]	8	True
+D24	ja	ui-proof7	時限	そこで、一週間以内ならいつ引き取りに来てもいいことにした。	因此，決定只要在一週內，隨時都可以來取貨。	1	1	D19	0	0	664	[59, 552, 760, 26]	8	True
+D25	ja	ui-proof7	條件	長靴を借りなければ、預かり料もかからない。	只要不借長靴，就不用支付寄放費。	1	1	D19	2	0	625	[59, 622, 760, 26]	8	True
+D26	ja	ui-proof7	否定	だからといって、靴を磨いてもらえるわけではない。	即便如此，也不代表能幫你擦鞋。	1	1	D19	3	0	607	[59, 692, 760, 26]	8	True
+D27	ja	ui-proof7	角色	閉店後に受け取りたい人には、隣の花屋が鍵を預かることになった。	對於想在打烊後取貨的人，隔壁的花店決定幫忙保管鑰匙。	1	1		1	0	750	[59, 762, 760, 26]	8	True
+D28	ja	ui-proof7	時態	市民農園の利用者は、去年まで毎朝交代で畑に水をまいていた。	市民農園的使用者直到去年為止，每天早晨都輪流在田裡澆水。	1	1		0	0	253	[59, 169, 760, 26]	8	True
+D29	ja	ui-proof7	時序	今年は土の状態を調べてから、必要な場所だけにまくようになった。	今年我在檢查土壤狀況後，才只在需要的地方播種。	1	1	D28	0	0	508	[59, 239, 760, 26]	8	True
+D30	ja	ui-proof7	指涉	そのために市が購入したのは、手のひらに収まる小さな計測器だ。	為此，市政府購買的是一個放入手心大小的小型量測器。	1	1	D29	1	0	609	[59, 309, 760, 26]	8	True
+D31	ja	ui-proof7	否定	使い方を覚えるのにそれほど時間はかからなかった。	學習如何使用並不需要花太多時間。	1	1	D30	2	0	430	[59, 379, 760, 26]	8	True
+D32	ja	ui-proof7	對比	むしろ、当番を決め直す方がずっと大変だったという。	據說，重新決定值班人選反而要辛苦得多。	1	1	D31	3	0	529	[59, 449, 760, 26]	8	True
+D33	ja	ui-proof7	雙重否定	仕事を終えてからでないと来られない人も少なくない。	不少人必須在下班後才能來。	1	1	D28	2	0	634	[59, 519, 760, 26]	8	True
+D34	ja	ui-proof7	時序	そうした人には、翌朝の分を前の晩に調べてもらっている。	對於這類人，我會請他們提前一晚查好隔天早上的份量。	1	1	D28	0	0	839	[59, 589, 760, 26]	8	True
+D35	ja	ui-proof7	條件	夜のうちに雨が降った場合は、朝もう一度測り直す。	若夜間下雨，請在早晨再次量測。	1	1	D28	3	0	755	[59, 658, 760, 26]	8	True
+D36	ja	ui-proof7	數量	手間は増えたが、去年の半分の水で済むようになった。	雖然增加了不少工作量，但現在用水量僅為去年的一半。	1	1	D28	1	0	859	[59, 728, 760, 26]	8	True
+D01	en	sak	處所	The town has moved its clock repair workshop into a former bakery.	該鎮將鐘錶維修工坊遷至一座原先的麵包店中。	1	1				17087	[59, 154, 760, 26]	7	True
+D02	en	sak	時態	It used to send every faulty clock to a specialist across the river.	以前每次送故障的時鐘，都得寄到對岸的專家那裡。	1	1				17071	[59, 224, 760, 26]	7	True
+D03	en	sak	時長	That meant the smallest repair could take as long as a month.	這意味著最微小的維修甚至可能需要長達一個月的時間。	1	1				17314	[59, 294, 760, 26]	7	True
+D04	en	sak	未然	The new workshop has yet to find a permanent home for its largest tools.	新的工作坊至今還沒為其最大的工具找到固定的安置地。	1	1				17485	[59, 363, 760, 26]	7	True
+D05	en	sak	指涉	In the meantime, they are kept under the bench where the bakers used to weigh flour.	與此同時，這些工具被放在麵包師用來稱量麵粉的工作台下。	1	1				17726	[59, 433, 760, 26]	7	True
+D06	en	sak	範圍	Only the clock above the courthouse still has to make the trip across the river.	只有法院上方的時鐘還得跨河而行。	1	1				17002	[59, 502, 760, 26]	7	True
+D07	en	sak	指涉	Its hands are too long to fit through the bakery door.	它的指針太長，無法穿過麵包店的門。	1	1				17190	[59, 572, 760, 26]	7	True
+D08	en	sak	倍數	Replacing them would cost twice as much as making the door wider.	更換時鐘的費用將是擴大門口的兩倍。	1	1				17364	[59, 641, 760, 26]	7	True
+D09	en	sak	時長	Even if the town pays for the work today, it will be another year before the clock is back.	即便鎮政府今天支付工程費，時鐘要恢復運作也還得等一年。	0	1				17636	[59, 711, 760, 26]	7	True
+D10	en	sak	時態	The last bus from the airport no longer waits for delayed flights.	從機場出發的最後一班巴士不再等待延誤航班。	1	1				705	[59, 154, 760, 26]	7	True
+D11	en	sak	因果	The operator changed the timetable after a driver ran out of hours on the way home.	由於一名司機在回家途中班次滿載，營運員更改了時刻表。	1	1				731	[59, 224, 760, 26]	7	True
+D12	en	sak	方向	On weekdays the bus now leaves half an hour earlier than it did last summer.	目前每週幾天，巴士的發車時間比去年夏天早了半小時。	1	1				992	[59, 294, 760, 26]	7	True
+D13	en	sak	否定	That change does not apply to the service in the opposite direction.	此項變更不適用於反方向的服務。	1	1				1146	[59, 363, 760, 26]	7	True
+D14	en	sak	費用	Travellers arriving late can share a taxi at no extra charge.	延遲抵達的旅客可免費共乘計程車。	1	1				1283	[59, 433, 760, 26]	7	True
+D15	en	sak	時限	They must ask for a voucher before leaving the terminal.	他們在離開航站樓前必須申請票券。	1	1				633	[59, 502, 760, 26]	7	True
+D16	en	sak	終點	It covers the ride as far as the central station but no further.	票券涵蓋至中央車站為止的行程，但不超過此處。	1	1				866	[59, 572, 760, 26]	7	True
+D17	en	sak	部分否定	Not all of the drivers are willing to accept one.	並非所有司機都願意接受。	1	1				993	[59, 641, 760, 26]	7	True
+D18	en	sak	數量	Those who do can take up to four passengers at a time.	接受的司機一次最多可載運四名乘客。	1	1				1169	[59, 711, 760, 26]	7	True
+D19	ja	sak	條件	商店街の靴店では、雨の日に限って革靴を預かっている。	商店街的鞋店，唯獨在下雨天才會收留皮鞋。	1	1				726	[59, 154, 760, 26]	7	True
+D20	ja	sak	角色	もとは常連客の一人が、ぬれた靴を乾かしてほしいと頼んだのが始まりだ。	這一切始於一名常客要求將弄濕的鞋子晾乾。	1	1				763	[59, 224, 760, 26]	7	True
+D21	ja	sak	角色	店員はその間に履く長靴を、客の足に合わせて選んでくれる。	店員會根據客人的腳型，為其挑選合適的雨靴。	1	1				958	[59, 294, 760, 26]	7	True
+D22	ja	sak	時態	最初は翌日に取りに来てもらうことにしていた。	起初，原定讓客人隔天來取貨。	1	1				1109	[59, 363, 760, 26]	7	True
+D23	ja	sak	時限	ところが、雨がやむまで待ちたいという声が相次いだ。	然而，接連有許多人表示想等到雨停為止。	1	1				1307	[59, 433, 760, 26]	7	True
+D24	ja	sak	時限	そこで、一週間以内ならいつ引き取りに来てもいいことにした。	因此，我決定只要在一週內，隨時都可以來領取。	1	1				766	[59, 502, 760, 26]	7	True
+D25	ja	sak	條件	長靴を借りなければ、預かり料もかからない。	如果不借長靴，就不用支付寄放費。	1	1				917	[59, 572, 760, 26]	7	True
+D26	ja	sak	否定	だからといって、靴を磨いてもらえるわけではない。	但這並不代表能請人幫忙擦鞋。	1	1				1046	[59, 641, 760, 26]	7	True
+D27	ja	sak	角色	閉店後に受け取りたい人には、隣の花屋が鍵を預かることになった。	對於想在打烊後領取的人，隔壁的花店決定幫忙保管鑰匙。	1	1				1328	[59, 711, 760, 26]	7	True
+D28	ja	sak	時態	市民農園の利用者は、去年まで毎朝交代で畑に水をまいていた。	市民農園的使用者直到去年為止，每天早晨都輪流在田裡澆水。	1	1				808	[59, 154, 760, 26]	7	True
+D29	ja	sak	時序	今年は土の状態を調べてから、必要な場所だけにまくようになった。	今年開始在檢查土壤狀況後，僅在需要的地方播種。	1	1				734	[59, 224, 760, 26]	7	True
+D30	ja	sak	指涉	そのために市が購入したのは、手のひらに収まる小さな計測器だ。	為此，市府購買的是一個能放入手心的小型量測器。	1	1				996	[59, 294, 760, 26]	7	True
+D31	ja	sak	否定	使い方を覚えるのにそれほど時間はかからなかった。	學習使用方法並沒有花太多時間。	1	1				1099	[59, 363, 760, 26]	7	True
+D32	ja	sak	對比	むしろ、当番を決め直す方がずっと大変だったという。	倒不如說，重新決定值班人選反而要辛苦得多。	1	1				1297	[59, 433, 760, 26]	7	True
+D33	ja	sak	雙重否定	仕事を終えてからでないと来られない人も少なくない。	不少人必須在下班後才能來。	1	1				634	[59, 502, 760, 26]	7	True
+D34	ja	sak	時序	そうした人には、翌朝の分を前の晩に調べてもらっている。	對於這類人，我會請他們在前一晚就幫忙量測隔天早上的數量。	1	1				944	[59, 572, 760, 26]	7	True
+D35	ja	sak	條件	夜のうちに雨が降った場合は、朝もう一度測り直す。	如果晚上下雨，我會在早上再次量測。	1	1				1099	[59, 641, 760, 26]	7	True
+D36	ja	sak	數量	手間は増えたが、去年の半分の水で済むようになった。	雖然增加了不少麻煩，但現在用水量只需去年的一半即可。	1	1				1305	[59, 711, 760, 26]	7	True
+D01	en	ui-e8-ported	處所	The town has moved its clock repair workshop into a former bakery.	該鎮將鐘錶維修工坊遷至一座原先的麵包店中。	1	1		0	0	10902	[59, 169, 760, 26]	8	True
+D02	en	ui-e8-ported	時態	It used to send every faulty clock to a specialist across the river.	以前每次故障的時鐘，都會送到對岸的專家那裡。	1	1	D01	0	0	11109	[59, 239, 760, 26]	8	True
+D03	en	ui-e8-ported	時長	That meant the smallest repair could take as long as a month.	這意味著最微小的維修可能需要長達一個月的時間。	1	1	D02	1	0	11279	[59, 309, 760, 26]	8	True
+D04	en	ui-e8-ported	未然	The new workshop has yet to find a permanent home for its largest tools.	新工作坊的最大型工具至今尚未找到固定的安置地。	1	1	D03	2	0	11199	[59, 379, 760, 26]	8	True
+D05	en	ui-e8-ported	指涉	In the meantime, they are kept under the bench where the bakers used to weigh flour.	與此同時，它們被放置在麵包師用來稱量麵粉的凳子下。	1	1	D04	3	0	11319	[59, 449, 760, 26]	8	True
+D06	en	ui-e8-ported	範圍	Only the clock above the courthouse still has to make the trip across the river.	只有法院上方的鐘樓還得跨河而行。	1	1	D02	0	0	11411	[59, 519, 760, 26]	8	True
+D07	en	ui-e8-ported	指涉	Its hands are too long to fit through the bakery door.	它的指標太長，無法穿過麵包店的門。	0	1	D06	2	0	11587	[59, 589, 760, 26]	8	True
+D08	en	ui-e8-ported	倍數	Replacing them would cost twice as much as making the door wider.	更換它們的費用將是增加門寬度的兩倍。	1	1	D07	1	0	11709	[59, 658, 760, 26]	8	True
+D09	en	ui-e8-ported	時長	Even if the town pays for the work today, it will be another year before the clock is back.	即便鎮政府今天支付了工程費用，但要等到時鐘回來，還得再過一年。	0	1	D06	3	0	12154	[59, 728, 760, 26]	8	True
+D10	en	ui-e8-ported	時態	The last bus from the airport no longer waits for delayed flights.	從機場出發的最後一班巴士不再等待延誤航班。	1	1		0	0	219	[59, 210, 760, 26]	8	True
+D11	en	ui-e8-ported	因果	The operator changed the timetable after a driver ran out of hours on the way home.	由於一名司機在回家途中班次滿了，營運商更改了時刻表。	1	1	D10	0	0	501	[59, 280, 760, 26]	8	True
+D12	en	ui-e8-ported	方向	On weekdays the bus now leaves half an hour earlier than it did last summer.	現在工作日的巴士開班時間比去年夏天早了半小時。	1	1	D11	1	0	716	[59, 350, 760, 26]	8	True
+D13	en	ui-e8-ported	否定	That change does not apply to the service in the opposite direction.	此項變更不適用於反方向的服務。	1	1	D12	2	0	618	[59, 419, 760, 26]	8	True
+D14	en	ui-e8-ported	費用	Travellers arriving late can share a taxi at no extra charge.	遲到的旅客可免費共乘計程車。	1	1	D13	3	0	618	[59, 489, 760, 26]	8	True
+D15	en	ui-e8-ported	時限	They must ask for a voucher before leaving the terminal.	他們在離開航站樓前必須申請優惠券。	1	1	D14	0	0	716	[59, 559, 760, 26]	8	True
+D16	en	ui-e8-ported	終點	It covers the ride as far as the central station but no further.	它涵蓋到中央車站為止，但不超過此處。	1	1	D15	0	0	982	[59, 629, 760, 26]	8	True
+D17	en	ui-e8-ported	部分否定	Not all of the drivers are willing to accept one.	並非所有駕駛者都願意接受一個。	1	1		1	0	958	[59, 699, 760, 26]	8	True
+D18	en	ui-e8-ported	數量	Those who do can take up to four passengers at a time.	接受的人一次最多可載四名乘客。	1	1	D17	2	0	992	[59, 769, 760, 26]	8	True
+D19	ja	ui-e8-ported	條件	商店街の靴店では、雨の日に限って革靴を預かっている。	商店街的鞋店，唯獨在下雨天才會收留皮鞋。	1	1		0	0	216	[59, 203, 760, 26]	8	True
+D20	ja	ui-e8-ported	角色	もとは常連客の一人が、ぬれた靴を乾かしてほしいと頼んだのが始まりだ。	這一切始於一名常客要求將濕鞋晾乾。	1	1	D19	0	0	391	[59, 273, 760, 26]	8	True
+D21	ja	ui-e8-ported	角色	店員はその間に履く長靴を、客の足に合わせて選んでくれる。	店員會根據顧客的腳型，為他們挑選合適的雨靴。	1	1		1	0	540	[59, 343, 760, 26]	8	True
+D22	ja	ui-e8-ported	時態	最初は翌日に取りに来てもらうことにしていた。	起初打算讓對方隔天來取貨。	1	1	D19	2	0	462	[59, 412, 760, 26]	8	True
+D23	ja	ui-e8-ported	時限	ところが、雨がやむまで待ちたいという声が相次いだ。	然而，紛紛有人表示想等到雨停為止。	1	1		3	0	496	[59, 482, 760, 26]	8	True
+D24	ja	ui-e8-ported	時限	そこで、一週間以内ならいつ引き取りに来てもいいことにした。	因此，決定只要在一週內，隨時都可以來取貨。	1	1	D19	0	0	707	[59, 552, 760, 26]	8	True
+D25	ja	ui-e8-ported	條件	長靴を借りなければ、預かり料もかからない。	只要不借長靴，就不用支付寄放費。	1	1	D19	2	0	738	[59, 622, 760, 26]	8	True
+D26	ja	ui-e8-ported	否定	だからといって、靴を磨いてもらえるわけではない。	即便如此，也不代表能幫你擦鞋。	1	1	D19	1	0	738	[59, 692, 760, 26]	8	True
+D27	ja	ui-e8-ported	角色	閉店後に受け取りたい人には、隣の花屋が鍵を預かることになった。	對於想在打烊後取貨的人，隔壁的花店決定幫忙保管鑰匙。	1	1		3	0	919	[59, 762, 760, 26]	8	True
+D28	ja	ui-e8-ported	時態	市民農園の利用者は、去年まで毎朝交代で畑に水をまいていた。	市民農園的使用者直到去年為止，每天早晨都輪流在田裡澆水。	1	1		0	0	246	[59, 169, 760, 26]	8	True
+D29	ja	ui-e8-ported	時序	今年は土の状態を調べてから、必要な場所だけにまくようになった。	今年我在檢查土壤狀況後，才只在需要的地方播種。	1	1	D28	0	0	448	[59, 239, 760, 26]	8	True
+D30	ja	ui-e8-ported	指涉	そのために市が購入したのは、手のひらに収まる小さな計測器だ。	為此，市政府購買的是一個放入手心大小的小型量測器。	1	1	D29	0	0	846	[59, 309, 760, 26]	8	True
+D31	ja	ui-e8-ported	否定	使い方を覚えるのにそれほど時間はかからなかった。	學習如何使用並不需要花太多時間。	1	1	D30	1	0	638	[59, 379, 760, 26]	8	True
+D32	ja	ui-e8-ported	對比	むしろ、当番を決め直す方がずっと大変だったという。	據說，重新決定值班人選反而要辛苦得多。	1	1	D31	2	0	795	[59, 449, 760, 26]	8	True
+D33	ja	ui-e8-ported	雙重否定	仕事を終えてからでないと来られない人も少なくない。	不少人必須在下班後才能來。	1	1	D28	3	0	691	[59, 519, 760, 26]	8	True
+D34	ja	ui-e8-ported	時序	そうした人には、翌朝の分を前の晩に調べてもらっている。	對於這類人，我會請他們提前一晚查好隔天早上的份量。	1	1	D28	1	0	1270	[59, 589, 760, 26]	8	True
+D35	ja	ui-e8-ported	條件	夜のうちに雨が降った場合は、朝もう一度測り直す。	若夜間下雨，請在早晨再次量測。	1	1	D28	3	0	1058	[59, 658, 760, 26]	8	True
+D36	ja	ui-e8-ported	數量	手間は増えたが、去年の半分の水で済むようになった。	雖然增加了不少工作量，但現在用水量僅為去年的一半。	1	1	D28	0	0	1303	[59, 728, 760, 26]	8	True
+E01	en	ui-proof7	處所	A local orchestra has begun lending instruments to adults who have never played before.	當地的一支管絃樂團已開始向從未演奏過的成年人提供樂器。	1	1		0	0	11929	[59, 210, 760, 26]	8	True
+E02	en	ui-proof7	角色	The players who own them have agreed to cover the cost of routine repairs.	擁有這些樂器的演奏者已同意承擔日常維修費用。	1	1	E01	0	0	12118	[59, 280, 760, 26]	8	True
+E03	en	ui-proof7	角色	In return, each borrower helps set up the hall before a rehearsal.	作為回報，每位借款人都會協助在排練前佈置大廳。	1	1	E02	1	0	12343	[59, 350, 760, 26]	8	True
+E04	en	ui-proof7	替代	Anyone unable to lift a chair can hand out sheet music instead.	任何無法舉起椅子的人，都可以代替幫忙發譜。	1	1	E03	2	0	12263	[59, 419, 760, 26]	8	True
+E05	en	ui-proof7	對比	The music stays in the hall, even when the instruments go home.	即使樂器回家，音樂也會留在大廳裡。	1	1	E04	3	0	12235	[59, 489, 760, 26]	8	True
+E06	en	ui-proof7	時長	Each new member has a month to decide whether to stay.	每位新會員都有一個月的時間來決定是否留任。	1	0		0	1	12385	[59, 559, 760, 26]	8	True
+E07	en	ui-proof7	方向	That is a week less than the conductor had originally suggested.	這比指揮家原先建議的少了一週。	1	1	E06	2	0	12572	[59, 629, 760, 26]	8	True
+E08	en	ui-proof7	否定	No one has had to give up a place for lack of money so far.	至今為止，還沒有人因為缺錢而不得不放棄名額。	1	1		3	0	12647	[59, 699, 760, 26]	8	True
+E09	en	ui-proof7	數量	The only person on the waiting list is still looking for a smaller violin.	候選名單上唯一還在尋找較小小提琴的人。	1	1	E08	0	0	12734	[59, 769, 760, 26]	8	True
+E10	en	ui-proof7	時態	Fishermen used to take fresh bread to the smaller islands on their way out to sea.	漁民在出海途中，常將新鮮麵包帶到較小的島嶼上。	0	1		0	0	291	[59, 210, 760, 26]	8	True
+E11	en	ui-proof7	因果	They stopped doing so when the bakery began opening later.	隨著麵包店隨後開始營業，他們便停止了這麼做。	1	0	E10	0	0	566	[59, 280, 760, 26]	8	True
+E12	en	ui-proof7	時限	For the first few weeks residents had to collect their orders at the mainland pier.	在最初的幾週裡，居民必須前往大陸碼頭取貨。	1	1	E11	1	0	691	[59, 350, 760, 26]	8	True
+E13	en	ui-proof7	時態	A delivery service has since taken over the route.	隨後，一家外送服務接手了該路線。	1	1		2	0	641	[59, 419, 760, 26]	8	True
+E14	en	ui-proof7	數量	Unlike the fishing boats, it calls at each island twice a day.	與漁船不同，它每天在每個島上停靠兩次。	1	1	E13	3	0	739	[59, 489, 760, 26]	8	True
+E15	en	ui-proof7	時限	Orders placed by noon arrive in time for the evening meal.	中午前下的訂單將準時送達，以便享用晚餐。	1	1		0	0	970	[59, 559, 760, 26]	8	True
+E16	en	ui-proof7	時限	Those placed after noon will not reach the islands until the following morning.	中午之後下單的，要到隔天早上才能抵達島嶼。	1	1	E15	1	0	1059	[59, 629, 760, 26]	8	True
+E17	en	ui-proof7	範圍	The bakery pays the crew a fixed amount regardless of how many loaves they carry.	麵包店不論承載多少麵包，都會向員工支付固定金額。	0	1	E16	2	0	1112	[59, 699, 760, 26]	8	True
+E18	en	ui-proof7	數量	Last winter the boat made the crossing with nothing but a single bag of rolls.	去年冬天，那艘船僅帶著一袋麵包渡海。	1	1	E17	3	0	1060	[59, 769, 760, 26]	8	True
+E19	ja	ui-proof7	角色	近所に住む高齢者が、放課後の小学校で子どもたちに囲碁を教えている。	住在附近的一位老人，在放學後的小學裡教孩子們下棋。	1	0		0	0	261	[59, 169, 760, 26]	8	True
+E20	ja	ui-proof7	時限	教室を使わせてもらえるのは、水曜と金曜の二日だけだ。	只有週三和週五這兩天可以使用教室。	1	1	E19	0	0	409	[59, 239, 760, 26]	8	True
+E21	ja	ui-proof7	角色	初めは先生にも毎回立ち会ってもらっていた。	起初，老師每次也都會在場見證。	1	1	E19	1	0	541	[59, 309, 760, 26]	8	True
+E22	ja	ui-proof7	條件	今は保護者の誰かが来ていれば、先生がいなくても構わない。	現在只要有家長來到，就算沒有老師也沒關係。	1	1	E21	2	0	572	[59, 379, 760, 26]	8	True
+E23	ja	ui-proof7	否定	その人が囲碁のルールを知っている必要はない。	那個人不需要知道圍棋規則。	1	1	E22	3	0	466	[59, 449, 760, 26]	8	True
+E24	ja	ui-proof7	角色	道具が足りないと聞いて、卒業生が古い碁盤を譲ってくれた。	聽說道具不足，畢業生把舊的棋盤讓給我了。	1	1	E19	0	0	696	[59, 519, 760, 26]	8	True
+E25	ja	ui-proof7	角色	このうち傷の深いものは、校長が持ち帰って直したそうだ。	其中傷痕較深的，據說校長將其帶回去修復了。	1	1	E24	3	0	781	[59, 589, 760, 26]	8	True
+E26	ja	ui-proof7	方向	最近では子どもに教わる側に回る大人もいる。	最近也有成年人成為孩子學習的一方。	1	1	E19	1	0	780	[59, 658, 760, 26]	8	True
+E27	ja	ui-proof7	時態	来月の大会には、始めたばかりの一年生も出ることになった。	下個月的大賽，將有剛入門的一年級學生參加。	1	1	E19	2	0	858	[59, 728, 760, 26]	8	True
+E28	ja	ui-proof7	處所	地元の高校生が、農家に残っていた日記から昔の天気を調べている。	當地的高中生正從農戶留下的日記中查閱昔日的天氣。	1	1		0	0	216	[59, 169, 760, 26]	8	True
+E29	ja	ui-proof7	角色	日記を書いたのは、今から百年ほど前にこの土地に移り住んだ夫婦だ。	寫日記的是一對在大約一百年前搬到這片土地的夫婦。	1	1	E28	0	0	466	[59, 239, 760, 26]	8	True
+E30	ja	ui-proof7	對比	雨が降った日も、そうでない日も、畑の様子が細かく記されている。	無論是下雨的日子還是不下雨的日子，田地的情況都詳盡地記載著。	1	1		1	0	839	[59, 309, 760, 26]	8	True
+E31	ja	ui-proof7	部分否定	ただ、日付のないページが少なくなかった。	不過，沒有日期的頁面也不在少數。	1	1		2	0	585	[59, 379, 760, 26]	8	True
+E32	ja	ui-proof7	方法	そこで、近くの寺に残る記録と照らし合わせることにした。	於是，我決定將其與附近寺廟所留的紀錄進行比對。	1	1	E31	3	0	646	[59, 449, 760, 26]	8	True
+E33	ja	ui-proof7	時序	行事の日にちが分かれば、その前後の記述もいつのものか見当がつく。	若知道活動的日期，就能推斷前後的描述是何時寫的。	1	1		0	0	878	[59, 519, 760, 26]	8	True
+E34	ja	ui-proof7	部分否定	すべての日付を特定できたわけではない。	並非所有日期都能確定。	1	1	E33	2	0	878	[59, 589, 760, 26]	8	True
+E35	ja	ui-proof7	時長	それでも、長雨で収穫が一月遅れた年があったことが分かった。	儘管如此，仍發現曾有一年因長雨導致收成延遲了一個月。	1	1	E34	3	0	1273	[59, 658, 760, 26]	8	True
+E36	ja	ui-proof7	角色	調べた結果は、日記を貸してくれた家族に最初に見てもらう予定だ。	調查結果，預計先由借過日記的家人看一看。	1	1	E35	0	0	1328	[59, 728, 760, 26]	8	True
+E01	en	sak	處所	A local orchestra has begun lending instruments to adults who have never played before.	當地的一支管弦樂團已開始向從未演奏過的成年人提供樂器。	1	1				15796	[59, 154, 760, 26]	7	True
+E02	en	sak	角色	The players who own them have agreed to cover the cost of routine repairs.	擁有這些琴的玩家已同意承擔日常維修費用。	0	1				15706	[59, 224, 760, 26]	7	True
+E03	en	sak	角色	In return, each borrower helps set up the hall before a rehearsal.	作為回報，每位借用者都會在排練前協助佈置大廳。	1	1				15951	[59, 294, 760, 26]	7	True
+E04	en	sak	替代	Anyone unable to lift a chair can hand out sheet music instead.	任何無法舉起椅子的人，都可以代替分發樂譜。	1	1				16143	[59, 363, 760, 26]	7	True
+E05	en	sak	對比	The music stays in the hall, even when the instruments go home.	即使樂器送回家，音樂也會留在大廳中。	1	1				16322	[59, 433, 760, 26]	7	True
+E06	en	sak	時長	Each new member has a month to decide whether to stay.	每位新成員都有一個月的時間來決定是否留下。	1	1				15723	[59, 502, 760, 26]	7	True
+E07	en	sak	方向	That is a week less than the conductor had originally suggested.	這比指揮家原先建議的少了一週。	1	1				15868	[59, 572, 760, 26]	7	True
+E08	en	sak	否定	No one has had to give up a place for lack of money so far.	到目前為止，還沒有人因為缺錢而不得不放棄席位。	1	1				16065	[59, 641, 760, 26]	7	True
+E09	en	sak	數量	The only person on the waiting list is still looking for a smaller violin.	候選名單上唯一的人，仍在尋找一把較小的小提琴。	1	1				16315	[59, 711, 760, 26]	7	True
+E10	en	sak	時態	Fishermen used to take fresh bread to the smaller islands on their way out to sea.	漁民在出海途中，常將新鮮麵包帶到較小的島嶼上。	0	1				634	[59, 154, 760, 26]	7	True
+E11	en	sak	因果	They stopped doing so when the bakery began opening later.	當麵包店隨後開始營業時，他們就停止了這麼做。	1	0				610	[59, 224, 760, 26]	7	True
+E12	en	sak	時限	For the first few weeks residents had to collect their orders at the mainland pier.	在最初的幾週裡，居民必須在本土碼頭領取訂單。	1	1				802	[59, 294, 760, 26]	7	True
+E13	en	sak	時態	A delivery service has since taken over the route.	如今則由外送服務接手了這條路線。	1	1				962	[59, 363, 760, 26]	7	True
+E14	en	sak	數量	Unlike the fishing boats, it calls at each island twice a day.	與漁船不同，它每天會在每個島上叫兩次。	1	1				1174	[59, 433, 760, 26]	7	True
+E15	en	sak	時限	Orders placed by noon arrive in time for the evening meal.	中午前下單的餐點會準時送達，供晚餐食用。	1	1				628	[59, 502, 760, 26]	7	True
+E16	en	sak	時限	Those placed after noon will not reach the islands until the following morning.	中午後下單的餐點則要到隔天早上才能送達島上。	1	1				842	[59, 572, 760, 26]	7	True
+E17	en	sak	範圍	The bakery pays the crew a fixed amount regardless of how many loaves they carry.	麵包店會不論帶多少條麵包，都會向員工支付固定金額。	0	1				1109	[59, 641, 760, 26]	7	True
+E18	en	sak	數量	Last winter the boat made the crossing with nothing but a single bag of rolls.	去年冬天，船隻僅帶著一袋麵包就完成了航行。	1	1				1325	[59, 711, 760, 26]	7	True
+E19	ja	sak	角色	近所に住む高齢者が、放課後の小学校で子どもたちに囲碁を教えている。	住在附近的一位老人，在放學後的小學裡教孩子們下棋。	1	0				1336	[59, 154, 760, 26]	7	True
+E20	ja	sak	時限	教室を使わせてもらえるのは、水曜と金曜の二日だけだ。	只有週三和週五這兩天可以使用教室。	1	1				832	[59, 224, 760, 26]	7	True
+E21	ja	sak	角色	初めは先生にも毎回立ち会ってもらっていた。	起初，老師每次都會在場見證。	1	1				1579	[59, 294, 760, 26]	7	True
+E22	ja	sak	條件	今は保護者の誰かが来ていれば、先生がいなくても構わない。	現在只要有家長來，就算老師不在也沒關係。	1	1				2096	[59, 363, 760, 26]	7	True
+E23	ja	sak	否定	その人が囲碁のルールを知っている必要はない。	那個人不需要知道圍棋規則。	1	1				2312	[59, 433, 760, 26]	7	True
+E24	ja	sak	角色	道具が足りないと聞いて、卒業生が古い碁盤を譲ってくれた。	聽說工具不足，一名畢業生將一塊舊棋盤轉讓給了我們。	1	1				1262	[59, 502, 760, 26]	7	True
+E25	ja	sak	角色	このうち傷の深いものは、校長が持ち帰って直したそうだ。	其中傷痕較深的那一塊，校長據說已將其帶回去修復。	1	1				2029	[59, 572, 760, 26]	7	True
+E26	ja	sak	方向	最近では子どもに教わる側に回る大人もいる。	最近也有大人成為孩子們學習的人。	1	1				2310	[59, 641, 760, 26]	7	True
+E27	ja	sak	時態	来月の大会には、始めたばかりの一年生も出ることになった。	下個月的大賽，將有剛開始學習的一年級學生參加。	1	1				2628	[59, 711, 760, 26]	7	True
+E28	ja	sak	處所	地元の高校生が、農家に残っていた日記から昔の天気を調べている。	當地的高中生正從農戶留下的日記中查閱昔日的天氣。	1	1				878	[59, 154, 760, 26]	7	True
+E29	ja	sak	角色	日記を書いたのは、今から百年ほど前にこの土地に移り住んだ夫婦だ。	寫日記的是一對在大約一百年前搬到這片土地的夫婦。	1	1				856	[59, 224, 760, 26]	7	True
+E30	ja	sak	對比	雨が降った日も、そうでない日も、畑の様子が細かく記されている。	無論是下雨的日子，還是沒有下雨的日子，都詳細記錄了田地的情況。	1	1				1525	[59, 294, 760, 26]	7	True
+E31	ja	sak	部分否定	ただ、日付のないページが少なくなかった。	不過，沒有日期的頁面也不在少數。	1	1				2558	[59, 363, 760, 26]	7	True
+E32	ja	sak	方法	そこで、近くの寺に残る記録と照らし合わせることにした。	於是，我決定將其與附近寺廟留下的紀錄進行比對。	1	1				3210	[59, 433, 760, 26]	7	True
+E33	ja	sak	時序	行事の日にちが分かれば、その前後の記述もいつのものか見当がつく。	只要知道活動的日期，就能大致推斷前後的記載是何時寫的。	1	1				899	[59, 502, 760, 26]	7	True
+E34	ja	sak	部分否定	すべての日付を特定できたわけではない。	雖然並非能確定所有日期。	1	1				1086	[59, 572, 760, 26]	7	True
+E35	ja	sak	時長	それでも、長雨で収穫が一月遅れた年があったことが分かった。	即便如此，也發現曾有一年因長雨導致收成延遲了一個月。	1	1				1891	[59, 641, 760, 26]	7	True
+E36	ja	sak	角色	調べた結果は、日記を貸してくれた家族に最初に見てもらう予定だ。	調查結果預計先交給借我日記的家人看。	1	1				2958	[59, 711, 760, 26]	7	True
+E01	en	ui-e8-ported	處所	A local orchestra has begun lending instruments to adults who have never played before.	當地的一支管絃樂團已開始向從未演奏過的成年人提供樂器。	1	1		0	0	1701	[59, 210, 760, 26]	8	True
+E02	en	ui-e8-ported	角色	The players who own them have agreed to cover the cost of routine repairs.	擁有這些樂器的演奏者已同意承擔日常維修費用。	1	1	E01	0	0	1846	[59, 280, 760, 26]	8	True
+E03	en	ui-e8-ported	角色	In return, each borrower helps set up the hall before a rehearsal.	作為回報，每位借款人都會協助在排練前佈置大廳。	1	1	E02	0	0	2144	[59, 350, 760, 26]	8	True
+E04	en	ui-e8-ported	替代	Anyone unable to lift a chair can hand out sheet music instead.	任何無法舉起椅子的人，都可以代替幫忙發譜。	1	1	E03	1	0	2142	[59, 419, 760, 26]	8	True
+E05	en	ui-e8-ported	對比	The music stays in the hall, even when the instruments go home.	即使樂器回家，音樂也會留在大廳裡。	1	1	E04	2	0	2088	[59, 489, 760, 26]	8	True
+E06	en	ui-e8-ported	時長	Each new member has a month to decide whether to stay.	每位新會員都有一個月的時間來決定是否留任。	1	0		3	1	2143	[59, 559, 760, 26]	8	True
+E07	en	ui-e8-ported	方向	That is a week less than the conductor had originally suggested.	這比指揮家原先建議的少了一週。	1	1	E06	0	0	2425	[59, 629, 760, 26]	8	True
+E08	en	ui-e8-ported	否定	No one has had to give up a place for lack of money so far.	至今為止，還沒有人因為缺錢而不得不放棄名額。	1	1		1	0	2512	[59, 699, 760, 26]	8	True
+E09	en	ui-e8-ported	數量	The only person on the waiting list is still looking for a smaller violin.	候選名單上唯一還在尋找較小小提琴的人。	1	1	E08	2	0	2574	[59, 769, 760, 26]	8	True
+E10	en	ui-e8-ported	時態	Fishermen used to take fresh bread to the smaller islands on their way out to sea.	漁民在出海途中，常將新鮮麵包帶到較小的島嶼上。	0	1		0	0	212	[59, 210, 760, 26]	8	True
+E11	en	ui-e8-ported	因果	They stopped doing so when the bakery began opening later.	隨著麵包店隨後開始營業，他們便停止了這麼做。	1	0	E10	0	0	419	[59, 280, 760, 26]	8	True
+E12	en	ui-e8-ported	時限	For the first few weeks residents had to collect their orders at the mainland pier.	在最初的幾週裡，居民必須前往大陸碼頭取貨。	1	1	E11	1	0	528	[59, 350, 760, 26]	8	True
+E13	en	ui-e8-ported	時態	A delivery service has since taken over the route.	隨後，一家外送服務接手了該路線。	1	1		2	0	442	[59, 419, 760, 26]	8	True
+E14	en	ui-e8-ported	數量	Unlike the fishing boats, it calls at each island twice a day.	與漁船不同，它每天在每個島上停靠兩次。	1	1	E13	3	0	561	[59, 489, 760, 26]	8	True
+E15	en	ui-e8-ported	時限	Orders placed by noon arrive in time for the evening meal.	中午前下的訂單將準時送達，以便享用晚餐。	1	1		0	0	742	[59, 559, 760, 26]	8	True
+E16	en	ui-e8-ported	時限	Those placed after noon will not reach the islands until the following morning.	中午之後下單的，要到隔天早上才能抵達島嶼。	1	1	E15	2	0	742	[59, 629, 760, 26]	8	True
+E17	en	ui-e8-ported	範圍	The bakery pays the crew a fixed amount regardless of how many loaves they carry.	麵包店不論承載多少麵包，都會向員工支付固定金額。	0	1	E16	1	0	866	[59, 699, 760, 26]	8	True
+E18	en	ui-e8-ported	數量	Last winter the boat made the crossing with nothing but a single bag of rolls.	去年冬天，那艘船僅帶著一袋麵包渡海。	1	1	E17	3	0	830	[59, 769, 760, 26]	8	True
+E19	ja	ui-e8-ported	角色	近所に住む高齢者が、放課後の小学校で子どもたちに囲碁を教えている。	住在附近的一位老人，在放學後的小學裡教孩子們下棋。	1	0		0	0	259	[59, 169, 760, 26]	8	True
+E20	ja	ui-e8-ported	時限	教室を使わせてもらえるのは、水曜と金曜の二日だけだ。	只有週三和週五這兩天可以使用教室。	1	1	E19	0	0	391	[59, 239, 760, 26]	8	True
+E21	ja	ui-e8-ported	角色	初めは先生にも毎回立ち会ってもらっていた。	起初，老師每次也都會在場見證。	1	1	E19	0	0	610	[59, 309, 760, 26]	8	True
+E22	ja	ui-e8-ported	條件	今は保護者の誰かが来ていれば、先生がいなくても構わない。	現在只要有家長來到，就算沒有老師也沒關係。	1	1	E21	1	0	662	[59, 379, 760, 26]	8	True
+E23	ja	ui-e8-ported	否定	その人が囲碁のルールを知っている必要はない。	那個人不需要知道圍棋規則。	1	1	E22	2	0	523	[59, 449, 760, 26]	8	True
+E24	ja	ui-e8-ported	角色	道具が足りないと聞いて、卒業生が古い碁盤を譲ってくれた。	聽說道具不足，畢業生把舊的棋盤讓給我了。	1	1	E19	3	0	663	[59, 519, 760, 26]	8	True
+E25	ja	ui-e8-ported	角色	このうち傷の深いものは、校長が持ち帰って直したそうだ。	其中傷痕較深的，據說校長將其帶回去修復了。	1	1	E24	2	0	926	[59, 589, 760, 26]	8	True
+E26	ja	ui-e8-ported	方向	最近では子どもに教わる側に回る大人もいる。	最近也有成年人成為孩子學習的一方。	1	1	E19	0	0	943	[59, 658, 760, 26]	8	True
+E27	ja	ui-e8-ported	時態	来月の大会には、始めたばかりの一年生も出ることになった。	下個月的大賽，將有剛入門的一年級學生參加。	1	1	E19	1	0	1030	[59, 728, 760, 26]	8	True
+E28	ja	ui-e8-ported	處所	地元の高校生が、農家に残っていた日記から昔の天気を調べている。	當地的高中生正從農戶留下的日記中查閱昔日的天氣。	1	1		0	0	216	[59, 169, 760, 26]	8	True
+E29	ja	ui-e8-ported	角色	日記を書いたのは、今から百年ほど前にこの土地に移り住んだ夫婦だ。	寫日記的是一對在大約一百年前搬到這片土地的夫婦。	1	1	E28	0	0	450	[59, 239, 760, 26]	8	True
+E30	ja	ui-e8-ported	對比	雨が降った日も、そうでない日も、畑の様子が細かく記されている。	無論是下雨的日子還是不下雨的日子，田地的情況都詳盡地記載著。	1	1		1	0	805	[59, 309, 760, 26]	8	True
+E31	ja	ui-e8-ported	部分否定	ただ、日付のないページが少なくなかった。	不過，沒有日期的頁面也不在少數。	1	1		2	0	592	[59, 379, 760, 26]	8	True
+E32	ja	ui-e8-ported	方法	そこで、近くの寺に残る記録と照らし合わせることにした。	於是，我決定將其與附近寺廟所留的紀錄進行比對。	1	1	E31	3	0	650	[59, 449, 760, 26]	8	True
+E33	ja	ui-e8-ported	時序	行事の日にちが分かれば、その前後の記述もいつのものか見当がつく。	若知道活動的日期，就能推斷前後的描述是何時寫的。	1	1		0	0	842	[59, 519, 760, 26]	8	True
+E34	ja	ui-e8-ported	部分否定	すべての日付を特定できたわけではない。	並非所有日期都能確定。	1	1	E33	2	0	843	[59, 589, 760, 26]	8	True
+E35	ja	ui-e8-ported	時長	それでも、長雨で収穫が一月遅れた年があったことが分かった。	儘管如此，仍發現曾有一年因長雨導致收成延遲了一個月。	1	1	E34	3	0	1106	[59, 658, 760, 26]	8	True
+E36	ja	ui-e8-ported	角色	調べた結果は、日記を貸してくれた家族に最初に見てもらう予定だ。	調查結果，預計先由借過日記的家人看一看。	1	1	E35	0	0	1137	[59, 728, 760, 26]	8	True

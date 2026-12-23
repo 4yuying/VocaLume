@@ -1,0 +1,13 @@
+diff --git a/desktop-app/electron-builder.yml b/desktop-app/electron-builder.yml
+index 9ba3570413746e7a44329d990ac3803544f61cd5..3da8bea7c75748f138a748c67c9fadbcec8c65b7 100644
+--- a/desktop-app/electron-builder.yml
++++ b/desktop-app/electron-builder.yml
+@@ -9,6 +9,8 @@ extraResources:
+     to: 'legal/UPSTREAM-MIT-LICENSE.txt'
+   - from: '../docs/legal/third-party-notices.md'
+     to: 'legal/THIRD_PARTY_NOTICES.md'
++  - from: '../extension/reader/vendor/ocr/SAKUTTO-LICENSE.txt'
++    to: 'legal/SAKUTTO-MIT-LICENSE.txt'
+   - from: '../extension/vendor/silero/LICENSE'
+     to: 'legal/SILERO-VAD-ISC-MIT.txt'
+   - from: 'resources/'

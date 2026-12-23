@@ -1,0 +1,46 @@
+{
+ "extension/reader/content.js": {
+  "before": "c2a4847efbc604c45de74125ac908b9200c77bff621c0d71711ec57464f072f2",
+  "after": "58e8a393f47fd8863b4f68cf906b444930b70274c4ccfa4dc55d5883959f1bb8"
+ },
+ "extension/reader/text-tools.js": {
+  "before": "9f43ca6832f547a71685008b433d78416cd0f4df0d6c617f87238d80e1c86812",
+  "after": "69d6d97f1a97a8a17407cb6c89fe9bf2550c038a4be6f2034fa6a2b135fff1ca"
+ },
+ "desktop-app/src/main/extension-companion.ts": {
+  "before": "9708ee1dd50bcd738ff7b3a0c3a979ca867314605abed01dde608c58c224c149",
+  "after": "06fb51953e2a1ddcc1ed58263ffc29ec7e377401baa963558189e4e6edb4e8e2"
+ },
+ "desktop-app/src/main/page-pair.ts": {
+  "before": "0b8e74bcf999a315f51acc4dd8a3166056337d87b6b921ee46ce2f4010ae178f",
+  "after": "a6f5d782358bf2ea54ad6406247979be93e90fe8cdc57b22e47c7bec4b84bb47"
+ },
+ "desktop-app/src/main/page-metal.ts": {
+  "before": "9122a447287f1cb3d0794daf1bcfbf50c84997966a4cb77ccd716d48bf7a28cb",
+  "after": "f493d335f2a3f103976ff2c9fe5abd31bf4a12fb37e58e341abd2352aa2fa164"
+ },
+ "desktop-app/src/main/plamo-3-prompt.ts": {
+  "before": "a1f5b478c7fd893cf896e3d6018175ed7a41095c4096541f7f9357ad1a97a704",
+  "after": "331e113d817b329d44ad67f6f096f9914f8740c7e991b439766c11a6f4ba30e9"
+ },
+ "desktop-app/src/main/slm-worker.ts": {
+  "before": "54ba5063d61cc670033a44360c1a88fc69dff3ffb12c9b322321d1b14122ea8d",
+  "after": "01a20edd5df55bc9119f63637ffb2ca2ef10660190f7bfaac0ca72b3ca3710ad"
+ },
+ "desktop-app/src/main/worker-pool.ts": {
+  "before": "b039ab433bec327fd5c22552ce41492575aba748f7527a25e4cf30bd6be89a2e",
+  "after": "560a6ac31e9e8fef79c6f1c7d735d63c28741d50c15cea535b962d9a34f4e4cf"
+ },
+ "desktop-app/scripts/plamo-page.mm": {
+  "before": "d429e62159bb0d5eb8f26ea4966ded6bab192173af5a64c8bfaa35d90a0b0531",
+  "after": "ce98eb3f2f22404ae4d06132e0bce8d6f6dcee57c19815308f5344734a004272"
+ },
+ "desktop-app/src/main/page-sense.test.ts": {
+  "before": null,
+  "after": "f19c0d77604f0f2c246081002d131f5af29340d1f35e48eea2ac76f20451bd93"
+ },
+ "desktop-app/src/main/page-capacity.test.ts": {
+  "before": null,
+  "after": "273a7ca8cb3c8b5869676b0898118761ace86a73ddad64cd1e3d7ae63e6396b8"
+ }
+}

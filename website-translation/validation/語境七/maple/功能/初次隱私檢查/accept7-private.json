@@ -1,0 +1,606 @@
+{
+ "phases": [
+  [
+   27,
+   "profile check"
+  ],
+  [
+   3695,
+   "launch app"
+  ],
+  [
+   8670,
+   "packaged 4.7.2"
+  ],
+  [
+   8673,
+   "companion ready"
+  ],
+  [
+   8742,
+   "launch browser"
+  ],
+  [
+   11783,
+   "chromium launched"
+  ],
+  [
+   15548,
+   "worker"
+  ],
+  [
+   17158,
+   "direct native permission verified"
+  ],
+  [
+   18566,
+   "UI2 verified"
+  ],
+  [
+   19043,
+   "browser ready"
+  ],
+  [
+   20568,
+   "[slm-worker] Model phase init 0"
+  ],
+  [
+   24642,
+   "[slm-worker] Model phase page-cache f16"
+  ],
+  [
+   24761,
+   "[slm-worker] Model phase native-timing 1 done 4 0 0 94998 64458 5.14524 0 0 0"
+  ],
+  [
+   24762,
+   "[slm-worker] Model loaded (backend=metal, decoder=direct, PLaMo 3) paired-capable"
+  ],
+  [
+   24762,
+   "[slm-worker] Model phase ready 4194"
+  ],
+  [
+   24912,
+   "[slm-worker] Model phase native-timing 2 done 19 0 0 93809 18626 0.389248 9 0 0"
+  ],
+  [
+   25123,
+   "[slm-worker] Model phase native-timing 3 done 36 0 0 124130 21175 0.585167 1 0 0"
+  ],
+  [
+   25124,
+   "[slm-worker] Model phase page-batch 36 0 reference ja true"
+  ],
+  [
+   25292,
+   "[slm-worker] Model phase native-timing 4 done 47 9 0 162028 23365 2.16562 5 0 0"
+  ],
+  [
+   25292,
+   "[slm-worker] Model phase page-batch 47 9 reference ja true"
+  ],
+  [
+   25305,
+   "[slm-worker] Model phase native-timing 5 done 48 10 1 151606 30397 0.219402 0 0 0"
+  ],
+  [
+   25306,
+   "[slm-worker] Model phase page-batch 48 10 reference ja true"
+  ],
+  [
+   25316,
+   "[slm-worker] Model phase native-timing 7 done 49 11 3 117535 24897 0.124043 7 0 0"
+  ],
+  [
+   25317,
+   "[slm-worker] Model phase page-batch 49 11 reference ja true"
+  ],
+  [
+   25332,
+   "[slm-worker] Model phase native-timing 6 done 51 11 2 178500 30563 0.506203 0 0 0"
+  ],
+  [
+   25332,
+   "[slm-worker] Model phase page-batch 51 11 reference ja true"
+  ],
+  [
+   25483,
+   "[slm-worker] Model phase native-timing 8 done 62 18 0 150048 28558 0.277689 2 0 0"
+  ],
+  [
+   25484,
+   "[slm-worker] Model phase page-batch 62 18 reference ja true"
+  ],
+  [
+   25544,
+   "[slm-worker] Model phase native-timing 9 done 67 18 1 166494 28339 0.960667 10 0 0"
+  ],
+  [
+   25544,
+   "[slm-worker] Model phase page-batch 67 18 reference ja true"
+  ],
+  [
+   25642,
+   "[slm-worker] Model phase native-timing 10 done 72 18 0 87807 38539 0.26265 3 0 0"
+  ],
+  [
+   26977,
+   "[slm-worker] Model phase native-timing 11 done 90 18 0 172448 31146 0.0234184 1 0 0"
+  ],
+  [
+   27239,
+   "[slm-worker] Model phase native-timing 12 done 100 23 0 119597 19287 3.45683 5 0 0"
+  ],
+  [
+   27241,
+   "[slm-worker] Model phase page-batch 100 23 reference ja false"
+  ],
+  [
+   27279,
+   "[slm-worker] Model phase native-timing 13 done 104 23 1 109416 20122 0.671459 7 0 0"
+  ],
+  [
+   27279,
+   "[slm-worker] Model phase page-batch 104 23 reference ja false"
+  ],
+  [
+   27542,
+   "[slm-worker] Model phase native-timing 14 done 116 31 0 234837 28675 0.79096 4 0 0"
+  ],
+  [
+   27542,
+   "[slm-worker] Model phase page-batch 116 31 reference ja false"
+  ],
+  [
+   27578,
+   "[slm-worker] Model phase native-timing 15 done 120 31 1 220135 30806 0.526621 10 0 0"
+  ],
+  [
+   27581,
+   "[slm-worker] Model phase page-batch 120 31 reference ja false"
+  ],
+  [
+   27746,
+   "[slm-worker] Model phase native-timing 16 done 130 31 0 158126 38000 0.53656 0 0 0"
+  ],
+  [
+   27762,
+   "[slm-worker] Model phase page-batch 130 31 reference ja false"
+  ],
+  [
+   27908,
+   "[slm-worker] Model phase native-timing 17 done 143 31 0 145101 18534 0.343872 0 0 0"
+  ],
+  [
+   27908,
+   "[slm-worker] Model phase page-batch 143 31 reference ja false"
+  ],
+  [
+   28804,
+   "[slm-worker] Model phase native-timing 18 done 152 31 0 85422 22569 3.45679 5 0 0"
+  ],
+  [
+   28815,
+   "[slm-worker] Model phase page-batch 152 31 reference ja false"
+  ],
+  [
+   28973,
+   "[slm-worker] Model phase native-timing 19 done 164 41 0 150071 15041 0.53656 0 0 0"
+  ],
+  [
+   28973,
+   "[slm-worker] Model phase page-batch 164 41 reference ja false"
+  ],
+  [
+   28973,
+   "[slm-worker] Model phase native-timing 21 done 164 41 2 135532 20943 0.666183 7 0 0"
+  ],
+  [
+   28973,
+   "[slm-worker] Model phase page-batch 164 41 reference ja false"
+  ],
+  [
+   29039,
+   "[slm-worker] Model phase native-timing 20 done 167 44 1 201891 39736 0.342108 0 0 0"
+  ],
+  [
+   29039,
+   "[slm-worker] Model phase page-batch 167 44 reference ja false"
+  ],
+  [
+   29040,
+   "[slm-worker] Model phase native-timing 22 done 167 44 3 161484 39855 0.78653 4 0 0"
+  ],
+  [
+   29040,
+   "[slm-worker] Model phase page-batch 167 44 reference ja false"
+  ],
+  [
+   29242,
+   "[slm-worker] Model phase native-timing 23 done 180 44 0 175417 23610 0.52647 10 0 0"
+  ],
+  [
+   29244,
+   "[slm-worker] Model phase page-batch 180 44 reference ja false"
+  ]
+ ],
+ "requests": [],
+ "events": [],
+ "kind": "vl",
+ "suite": "blind3",
+ "root": "/Volumes/VLWeb7/ui-proof7/extension",
+ "clock": 1797867023682,
+ "pages": [
+  {
+   "name": "allowed",
+   "heading": "b458492f89177986d2c838fa973c86f94d19d0c5df5e91c0afa9faf22abd54da",
+   "requests": 9,
+   "state": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual",
+    "done": 9,
+    "total": 9,
+    "pending": 0,
+    "failed": 0,
+    "manga": 0,
+    "auto": false
+   },
+   "excluded": true
+  },
+  {
+   "name": "hidden",
+   "heading": null,
+   "requests": 7,
+   "state": {
+    "ok": true,
+    "active": true,
+    "mode": "bilingual",
+    "done": 8,
+    "total": 8,
+    "pending": 0,
+    "failed": 0,
+    "manga": 0,
+    "auto": false
+   },
+   "excluded": true
+  }
+ ],
+ "network": [
+  "https://example.invalid/fixture",
+  "https://example.invalid/fixture",
+  "https://example.invalid/fixture"
+ ],
+ "errors": [],
+ "activity": [
+  [
+   5054,
+   212,
+   0
+  ],
+  [
+   10082,
+   564,
+   0
+  ],
+  [
+   15055,
+   192,
+   0
+  ],
+  [
+   20065,
+   272,
+   0
+  ],
+  [
+   25121,
+   291,
+   0
+  ]
+ ],
+ "functional": false,
+ "load": [
+  5.8330078125,
+  7.43212890625,
+  6.94384765625
+ ],
+ "pressure": [
+  [
+   5054,
+   5.52587890625,
+   false
+  ],
+  [
+   10082,
+   5.4833984375,
+   false
+  ],
+  [
+   15055,
+   5.4443359375,
+   false
+  ],
+  [
+   20065,
+   5.24853515625,
+   false
+  ],
+  [
+   25121,
+   5.1484375,
+   false
+  ]
+ ],
+ "app": "/Volumes/VLWeb7/ui-proof7/VocaLume.app/Contents/MacOS/VocaLume",
+ "ui": {
+  "version": "4.7.2",
+  "renderer": {
+   "header": "rgb(45, 45, 45)",
+   "inset": "calc(100% - 12px)",
+   "padding": 34,
+   "appUI": true,
+   "current": true
+  },
+  "popup": {
+   "version": "4.7.2",
+   "files": {
+    "popup.css": "05a29182834c30ea8e28eb9c630b7136df7fd901a6363fc19ae0f9f421521e20",
+    "popup.js": "f4803247aac168e252e179061470b58eadc3d312d4b4e4bf9365fe6926c894ec",
+    "popup.html": "420e000a1faad255ab4e525e523270818f4eb67f63552788c6b4b02f86063069"
+   }
+  }
+ },
+ "native": {
+  "id": "cipcglmgjpigihgncgmipdmaemigmjpm",
+  "files": [
+   {
+    "name": "org.jtl.companion",
+    "description": "VocaLume isolated test",
+    "path": "/Volumes/VLWeb7/tmp/vl-port-yNABAp/Library/Application Support/JapaneseLiveCaption/launch-org.jtl.companion",
+    "type": "stdio",
+    "allowed_origins": [
+     "chrome-extension://cipcglmgjpigihgncgmipdmaemigmjpm/"
+    ]
+   },
+   {
+    "name": "org.jtl.ui_language",
+    "description": "VocaLume isolated test",
+    "path": "/Volumes/VLWeb7/tmp/vl-port-yNABAp/Library/Application Support/JapaneseLiveCaption/launch-org.jtl.ui_language",
+    "type": "stdio",
+    "allowed_origins": [
+     "chrome-extension://cipcglmgjpigihgncgmipdmaemigmjpm/"
+    ]
+   }
+  ],
+  "started": "org.jtl.companion\n"
+ },
+ "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/145.0.0.0 Safari/537.36",
+ "headingAudit": {
+  "rows": [
+   {
+    "at": 1797867044103,
+    "textHash": "b458492f89177986d2c838fa973c86f94d19d0c5df5e91c0afa9faf22abd54da",
+    "group": false,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797867048674,
+    "textHash": "2169f8aab335c1814e88023f2c8be2f0a2682e70e62778055eb228832bb46882",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "b458492f89177986d2c838fa973c86f94d19d0c5df5e91c0afa9faf22abd54da",
+    "terms": false
+   },
+   {
+    "at": 1797867048790,
+    "textHash": "5d9c92a2693bf86231a5bcdc965b5d0ddd522aa6b14461e5584792d9d720480c",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "2169f8aab335c1814e88023f2c8be2f0a2682e70e62778055eb228832bb46882",
+    "terms": false
+   },
+   {
+    "at": 1797867048790,
+    "textHash": "bd55f7c31477766327af28e33136921e41409a57cdf3f13289df2bc2d775204d",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "b458492f89177986d2c838fa973c86f94d19d0c5df5e91c0afa9faf22abd54da",
+    "terms": false
+   },
+   {
+    "at": 1797867048790,
+    "textHash": "8d01e9679e089ad429ba323800e32c3619f47b59bbd3dfa01404f6caf8350908",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "bd55f7c31477766327af28e33136921e41409a57cdf3f13289df2bc2d775204d",
+    "terms": false
+   },
+   {
+    "at": 1797867048866,
+    "textHash": "71e63f8da75610b1c44bbec8fc2a0eee12d8a24ce2a4a29baaceff35095fa030",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "b458492f89177986d2c838fa973c86f94d19d0c5df5e91c0afa9faf22abd54da",
+    "terms": false
+   },
+   {
+    "at": 1797867049009,
+    "textHash": "bb112436fdf8428e6ce33493fa7a289f601443ede17baf4408b686913c18ab24",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "b458492f89177986d2c838fa973c86f94d19d0c5df5e91c0afa9faf22abd54da",
+    "terms": false
+   },
+   {
+    "at": 1797867049047,
+    "textHash": "64d0aa8827e13c7f02acfadc05a19999edd44bacc465d7524b29cf1b333be106",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": "b458492f89177986d2c838fa973c86f94d19d0c5df5e91c0afa9faf22abd54da",
+    "terms": false
+   },
+   {
+    "at": 1797867049199,
+    "textHash": "37e99ae7267f5551f06e6a278c5f86dd91a48dc9b1899cbd00374408072297b6",
+    "group": false,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797867050478,
+    "textHash": "2169f8aab335c1814e88023f2c8be2f0a2682e70e62778055eb228832bb46882",
+    "group": false,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797867050792,
+    "textHash": "5d9c92a2693bf86231a5bcdc965b5d0ddd522aa6b14461e5584792d9d720480c",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797867050792,
+    "textHash": "bd55f7c31477766327af28e33136921e41409a57cdf3f13289df2bc2d775204d",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797867050792,
+    "textHash": "8d01e9679e089ad429ba323800e32c3619f47b59bbd3dfa01404f6caf8350908",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797867050837,
+    "textHash": "71e63f8da75610b1c44bbec8fc2a0eee12d8a24ce2a4a29baaceff35095fa030",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797867050980,
+    "textHash": "bb112436fdf8428e6ce33493fa7a289f601443ede17baf4408b686913c18ab24",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797867051030,
+    "textHash": "64d0aa8827e13c7f02acfadc05a19999edd44bacc465d7524b29cf1b333be106",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797867052392,
+    "textHash": "5d9c92a2693bf86231a5bcdc965b5d0ddd522aa6b14461e5584792d9d720480c",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797867052484,
+    "textHash": "bd55f7c31477766327af28e33136921e41409a57cdf3f13289df2bc2d775204d",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797867052484,
+    "textHash": "8d01e9679e089ad429ba323800e32c3619f47b59bbd3dfa01404f6caf8350908",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797867052484,
+    "textHash": "71e63f8da75610b1c44bbec8fc2a0eee12d8a24ce2a4a29baaceff35095fa030",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797867052545,
+    "textHash": "bb112436fdf8428e6ce33493fa7a289f601443ede17baf4408b686913c18ab24",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   },
+   {
+    "at": 1797867052741,
+    "textHash": "64d0aa8827e13c7f02acfadc05a19999edd44bacc465d7524b29cf1b333be106",
+    "group": true,
+    "direction": "ja-zh",
+    "style": "general",
+    "quality": "fast",
+    "headingHash": null,
+    "terms": false
+   }
+  ],
+  "invalid": 0
+ },
+ "error": "AssertionError [ERR_ASSERTION]: private probe not dispatched\n    at exercise (file:///Volumes/VLWeb7/controls7-0090c8756609/fitness.mjs:59:14)\n    at async file:///Volumes/VLWeb7/controls7-0090c8756609/run.mjs:268:2"
+}

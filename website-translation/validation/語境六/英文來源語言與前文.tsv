@@ -1,0 +1,73 @@
+篇	段	原文	輸入語言	前文	原始輸出	本機推論 μs	請求編號
+1	1	The old theatre used to lock its doors between performances. Now it opens before the first bus arrives.	en		舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	180072	1
+1	1	The old theatre used to lock its doors between performances. Now it opens before the first bus arrives.	未指定		舊劇院以前在演出之間會鎖門。現在則在首班巴士到來前就開門。	148915	2
+1	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	en		這個想法源自舞台經理，他看到乘客們在雨中等待在室外。	149302	3
+1	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	en	The old theatre used to lock its doors between performances. Now it opens before the first bus arrives.	這個想法源自舞台經理，他看到乘客們在雨中等待在外面。	138871	4
+1	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	en	Now it opens before the first bus arrives.	這個想法源自舞台經理，他看到乘客們在雨中等待在外面。	135325	5
+1	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	未指定		這個想法源自舞台經理，他看到乘客們在雨中等待在室外。	133716	6
+1	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	未指定	The old theatre used to lock its doors between performances. Now it opens before the first bus arrives.	這個想法源自舞台經理，他看到乘客們在雨中等待在外面。	135035	7
+1	2	The idea came from the stage manager, who saw passengers waiting outside in the rain.	未指定	Now it opens before the first bus arrives.	這個想法源自舞台經理，他看到乘客們在雨中等待在外面。	129994	8
+1	3	She asked the council for benches but did not ask it to pay for heating.	en		她向議會申請了長凳，但沒有要求支付暖氣費。	114451	9
+1	3	She asked the council for benches but did not ask it to pay for heating.	en	The idea came from the stage manager, who saw passengers waiting outside in the rain.	她向議會申請了長椅，但沒有要求支付暖氣費。	115847	10
+1	3	She asked the council for benches but did not ask it to pay for heating.	未指定		她向議會申請了長凳，但沒有要求支付暖氣費。	114648	11
+1	3	She asked the council for benches but did not ask it to pay for heating.	未指定	The idea came from the stage manager, who saw passengers waiting outside in the rain.	她向議會申請了長椅，但沒有要求支付暖氣費用。	113969	12
+1	4	The council turned down the request at first. A local carpenter offered to build the benches instead.	en		議會起初拒絕了這項請求。一名當地木工提出改建長凳。	124265	13
+1	4	The council turned down the request at first. A local carpenter offered to build the benches instead.	en	She asked the council for benches but did not ask it to pay for heating.	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	131008	14
+1	4	The council turned down the request at first. A local carpenter offered to build the benches instead.	未指定		議會起初拒絕了這項請求。一名當地木工提出改建長凳。	126462	15
+1	4	The council turned down the request at first. A local carpenter offered to build the benches instead.	未指定	She asked the council for benches but did not ask it to pay for heating.	議會起初拒絕了這項請求。一名當地木工則提出改建長凳。	132185	16
+1	5	He had enough wood for six benches, though the lobby could only hold four.	en		他有足夠的木頭來搭六張長凳，儘管大廳只能容納四張。	149380	17
+1	5	He had enough wood for six benches, though the lobby could only hold four.	en	The council turned down the request at first. A local carpenter offered to build the benches instead.	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	148700	18
+1	5	He had enough wood for six benches, though the lobby could only hold four.	en	A local carpenter offered to build the benches instead.	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	177000	19
+1	5	He had enough wood for six benches, though the lobby could only hold four.	未指定		他有足夠的木頭來搭六張長凳，儘管大廳只能容納四張。	148256	20
+1	5	He had enough wood for six benches, though the lobby could only hold four.	未指定	The council turned down the request at first. A local carpenter offered to build the benches instead.	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	147876	21
+1	5	He had enough wood for six benches, though the lobby could only hold four.	未指定	A local carpenter offered to build the benches instead.	他有足夠的木材來搭建六張長凳，但大廳僅能容納四張。	142012	22
+1	6	Two now stand in the courtyard, where the cast sometimes eats lunch.	en		兩人現在站在庭院裡，那裡的演員們偶爾會在那裡吃午餐。	144677	23
+1	6	Two now stand in the courtyard, where the cast sometimes eats lunch.	en	He had enough wood for six benches, though the lobby could only hold four.	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	125751	24
+1	6	Two now stand in the courtyard, where the cast sometimes eats lunch.	未指定		兩人現在站在庭院裡，那裡的演員們有時會在那裡吃午餐。	148000	25
+1	6	Two now stand in the courtyard, where the cast sometimes eats lunch.	未指定	He had enough wood for six benches, though the lobby could only hold four.	現在兩人站在中庭，那裡的鑄造工偶爾會吃午餐。	127439	26
+1	7	At first, volunteers were expected to make coffee for the passengers.	en		起初，志工被要求為乘客沖咖啡。	90376	27
+1	7	At first, volunteers were expected to make coffee for the passengers.	en	Two now stand in the courtyard, where the cast sometimes eats lunch.	起初，志工被要求為乘客沖咖啡。	89880	28
+1	7	At first, volunteers were expected to make coffee for the passengers.	未指定		起初，志工被要求為乘客沖咖啡。	90268	29
+1	7	At first, volunteers were expected to make coffee for the passengers.	未指定	Two now stand in the courtyard, where the cast sometimes eats lunch.	起初，志工們被要求為乘客沖咖啡。	95663	30
+1	8	That changed when a cafe across the road offered tea at no charge.	en		直到對面的一家咖啡館提供免費茶水，情況才有所改變。	118651	31
+1	8	That changed when a cafe across the road offered tea at no charge.	en	At first, volunteers were expected to make coffee for the passengers.	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	119871	32
+1	8	That changed when a cafe across the road offered tea at no charge.	未指定		直到對面的一家咖啡館提供免費茶水，情況才有所改變。	121367	33
+1	8	That changed when a cafe across the road offered tea at no charge.	未指定	At first, volunteers were expected to make coffee for the passengers.	直到對面的一家咖啡館提供免費茶水，情況才有所改變。	120620	34
+1	9	Nobody has to buy a ticket to sit inside, even on the day of a show.	en		即使在演出當天，也不需要買票才能進場。	105167	35
+1	9	Nobody has to buy a ticket to sit inside, even on the day of a show.	en	That changed when a cafe across the road offered tea at no charge.	即使在演出當天，也不需要買票才能進去。	106042	36
+1	9	Nobody has to buy a ticket to sit inside, even on the day of a show.	未指定		即使在演出當天，也不需要買票才能進場。	104147	37
+1	9	Nobody has to buy a ticket to sit inside, even on the day of a show.	未指定	That changed when a cafe across the road offered tea at no charge.	即使在演出當天，也不需要買票才能進去。	105479	38
+2	1	The new listening room at the harbour has no windows facing the water.	en		港口的新聆聽室沒有面向水的窗戶。	117452	39
+2	1	The new listening room at the harbour has no windows facing the water.	未指定		港口的新聆聽室沒有面向水的窗戶。	100916	40
+2	2	Visitors can hear the boats long before they can see them from the path outside.	en		訪客在從室外小徑看到船隻之前，就能聽到聲音。	128778	41
+2	2	Visitors can hear the boats long before they can see them from the path outside.	en	The new listening room at the harbour has no windows facing the water.	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	134122	42
+2	2	Visitors can hear the boats long before they can see them from the path outside.	未指定		訪客在從室外小徑看到船隻之前，就能聽到聲音。	137859	43
+2	2	Visitors can hear the boats long before they can see them from the path outside.	未指定	The new listening room at the harbour has no windows facing the water.	訪客在從室外的小徑看到船隻之前，就能聽到聲音。	140555	44
+2	3	Most assume the sounds are live, although only the bell is recorded in real time.	en		大多數人以為這些聲音是即時的，儘管只有鈴聲是即時錄製的。	154245	45
+2	3	Most assume the sounds are live, although only the bell is recorded in real time.	en	Visitors can hear the boats long before they can see them from the path outside.	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	150457	46
+2	3	Most assume the sounds are live, although only the bell is recorded in real time.	未指定		大多數人以為這些聲音是即時的，儘管只有鈴聲是即時錄製的。	147628	47
+2	3	Most assume the sounds are live, although only the bell is recorded in real time.	未指定	Visitors can hear the boats long before they can see them from the path outside.	大多數人以為這些聲音是實況的，儘管只有鐘聲會即時錄製。	147877	48
+2	4	The rest were collected last winter by a team of students from the music school.	en		其餘的東西是去年冬天由音樂學校的一組學生收集的。	121444	49
+2	4	The rest were collected last winter by a team of students from the music school.	en	Most assume the sounds are live, although only the bell is recorded in real time.	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	133189	50
+2	4	The rest were collected last winter by a team of students from the music school.	未指定		其餘的東西是去年冬天由音樂學校的一組學生收集的。	120697	51
+2	4	The rest were collected last winter by a team of students from the music school.	未指定	Most assume the sounds are live, although only the bell is recorded in real time.	其餘的內容是去年冬天由音樂學校的學生團隊收集而來的。	131009	52
+2	5	Their teacher had wanted them to record the gulls as well as the engines.	en		他們的老師希望他們記錄下那些海鷗以及引擎。	103452	53
+2	5	Their teacher had wanted them to record the gulls as well as the engines.	en	The rest were collected last winter by a team of students from the music school.	他們的老師希望他們能錄下海鷗以及引擎的聲音。	114392	54
+2	5	Their teacher had wanted them to record the gulls as well as the engines.	未指定		他們的老師希望他們記錄下那些海鷗以及引擎。	105715	55
+2	5	Their teacher had wanted them to record the gulls as well as the engines.	未指定	The rest were collected last winter by a team of students from the music school.	他們的老師希望他們能錄下海鷗以及引擎的聲音。	114375	56
+2	6	It took three visits before anyone remembered to bring a second microphone.	en		花了三次來訪，大家才想起帶第二支麥克風。	119817	57
+2	6	It took three visits before anyone remembered to bring a second microphone.	en	Their teacher had wanted them to record the gulls as well as the engines.	花了三次去，才有人想起帶第二支麥克風。	115132	58
+2	6	It took three visits before anyone remembered to bring a second microphone.	未指定		花了三次來，大家才想起帶第二支麥克風。	113522	59
+2	6	It took three visits before anyone remembered to bring a second microphone.	未指定	Their teacher had wanted them to record the gulls as well as the engines.	花了三次來，才有人想起帶第二支麥克風。	115854	60
+2	7	By then, most of the gulls had moved to an empty warehouse across the bay.	en		到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	134500	61
+2	7	By then, most of the gulls had moved to an empty warehouse across the bay.	en	It took three visits before anyone remembered to bring a second microphone.	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	134513	62
+2	7	By then, most of the gulls had moved to an empty warehouse across the bay.	未指定		到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	134258	63
+2	7	By then, most of the gulls had moved to an empty warehouse across the bay.	未指定	It took three visits before anyone remembered to bring a second microphone.	到那時，大多數海鷗已遷往海灣對岸的一棟空倉庫。	134607	64
+2	8	The students left the recording as it was and printed a note explaining why.	en		學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	148800	65
+2	8	The students left the recording as it was and printed a note explaining why.	en	By then, most of the gulls had moved to an empty warehouse across the bay.	學生們將錄音原樣留在原處，並打印了一張說明原因的紙條。	150301	66
+2	8	The students left the recording as it was and printed a note explaining why.	未指定		學生們將錄音原樣留在原處，並列印了一張說明原因的紙條。	152782	67
+2	8	The students left the recording as it was and printed a note explaining why.	未指定	By then, most of the gulls had moved to an empty warehouse across the bay.	學生們將錄音原樣留在原處，並打印了一張說明原因的紙條。	154256	68
+2	9	On busy days a guide reads it aloud to people waiting near the entrance.	en		在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	142243	69
+2	9	On busy days a guide reads it aloud to people waiting near the entrance.	en	The students left the recording as it was and printed a note explaining why.	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人。	141808	70
+2	9	On busy days a guide reads it aloud to people waiting near the entrance.	未指定		在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人們聽。	157665	71
+2	9	On busy days a guide reads it aloud to people waiting near the entrance.	未指定	The students left the recording as it was and printed a note explaining why.	在繁忙的日子裡，導遊會將其朗讀給在入口附近等待的人們聽。	157077	72

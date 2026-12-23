@@ -1,0 +1,6 @@
+測次	版本	有效	干擾或原因	起跑CPU峰值%	執行CPU峰值%	執行壓力	其他推論	長頁完成	長頁總數	長頁時間	紀錄 SHA256
+cedar-blind-1-1-1	C 混合	True		304	480	1	0				ceb9c83f94351e2bf90632bee71a8e0eee6b740da881312a4a655c7184315a73
+cedar-blind-1-2-1	B Sakutto 移植	True		340	410	1	0				85e279c7b55ef768bf35ffd3b3ce08e54e12fcb7b01ddd01b031914688c88e93
+cedar-blind-1-3-1	D Sakutto 1.15.2	False	執行失敗	167	156	1	0				a3e68ef3140e52073d8d199764eafe8eaa5bbd0d0f7ccec53bb5639d911ab88b
+cedar-blind-1-3-2	D Sakutto 1.15.2	True		151	294	1	0				00fadd5eb5a9eaec97ea15dddc10468d61cdfe778f0e5c24b6b45e9fc128754a
+cedar-blind-1-4-1	A 第七輪	True		310	959	1	0				46b259c68327abc30030ac92a8d9aec6afbd3417c0f3d85a1039ad22a26ae9a5

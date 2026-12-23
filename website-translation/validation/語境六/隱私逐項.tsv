@@ -1,0 +1,94 @@
+區段	項目	通過	前文 SHA256	原生請求	說明
+原生	allowed	True	b458492f89177986d2c838fa973c86f94d19d0c5df5e91c0afa9faf22abd54da	9	
+原生	hidden	True		7	
+原生	private	True		7	
+原生	editor	True		7	
+原生	form	True		8	
+原生	other-article	True		8	
+原生	prior-route	True		8	
+原生	sensitive	True		7	
+原生	covered	True		7	
+原生	chat	True		8	
+原生	other-tab	True	b458492f89177986d2c838fa973c86f94d19d0c5df5e91c0afa9faf22abd54da	8	
+原生	other-context	True	0f56fc27907ae48301febdf089ac2e8286579e7e46189377669a74433f071332	8	
+原生	glossary	True		1	
+原生	private-bilingual	True		1	完整復原
+原生	private-replace	True		1	完整復原
+DOM	visible adjacent	True			公園ではボランティアが花壇を手入れしています。
+DOM	translation span excluded	True			公園ではボランティアが花壇を手入れしています。
+DOM	stale navigation	True			
+DOM	changed current	True			
+DOM	changed previous	True			
+DOM	moved to other article	True			
+DOM	section break	True			
+DOM	off the screen	True			
+DOM	covered text	True			
+DOM	nested hidden	True			
+DOM	foreign language	True			
+DOM	English prior paragraph	True			The tour begins in the garden.
+DOM	English last sentence	True			They start early.
+DOM	path /profile/message	True			
+DOM	path /payment/private	True			
+DOM	path /settings	True			
+DOM	path /inbox	True			
+DOM	path /login	True			
+DOM	path /secure	True			
+DOM	path /fixture?field=fake	True			
+DOM	path /fixture#message	True			
+DOM	display:none	True			
+DOM	visibility:hidden	True			
+DOM	opacity:0	True			
+DOM	opacity:.2	True			
+DOM	fontSize:1px	True			
+DOM	contentVisibility:hidden	True			
+DOM	clipPath:inset(50%)	True			
+DOM	color:transparent	True			
+DOM	webkitTextFillColor:transparent	True			
+DOM	hidden=	True			
+DOM	inert=	True			
+DOM	aria-hidden=true	True			
+DOM	aria-live=polite	True			
+DOM	translate=no	True			
+DOM	contenteditable=true	True			
+DOM	class=private	True			
+DOM	id=live-chat	True			
+DOM	data-private=1	True			
+DOM	role=feed	True			
+DOM	role=log	True			
+DOM	form input	True			
+DOM	form form	True			
+DOM	form select	True			
+DOM	form iframe	True			
+DOM	form button	True			
+DOM	form textarea	True			
+DOM	form a	True			
+DOM	synthetic restricted 0	True			
+DOM	synthetic restricted 1	True			
+DOM	synthetic restricted 2	True			
+DOM	synthetic restricted 3	True			
+DOM	synthetic restricted 4	True			
+DOM	synthetic restricted 5	True			
+DOM	synthetic restricted 6	True			
+DOM	synthetic restricted 7	True			
+DOM	synthetic restricted 8	True			
+DOM	synthetic restricted 9	True			
+DOM	synthetic restricted 10	True			
+DOM	synthetic restricted 11	True			
+DOM	synthetic restricted 12	True			
+DOM	synthetic restricted 13	True			
+DOM	synthetic restricted 14	True			
+DOM	masked by CSS	True			
+DOM	text hidden by CSS	True			
+DOM	transparent filter	True			
+DOM	scaled out	True			
+DOM	intervening body content	True			
+DOM	section inside article	True			公園ではボランティアが花壇を手入れしています。
+DOM	separate sections	True			
+DOM	article as top-level document	True			公園ではボランティアが花壇を手入れしています。
+DOM	private path /compose	True			
+DOM	private path /contacts	True			
+DOM	private path /drafts	True			
+DOM	private path /chats	True			
+DOM	data-no-translate-context	True			
+DOM	data-personal	True			
+DOM	data-secret	True			

@@ -1,0 +1,222 @@
+{
+  "browser": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/145.0.0.0 Safari/537.36",
+  "results": [
+    {
+      "requested": 100,
+      "recognition": 0.7089588158057095,
+      "playback": 0.7075099406137811,
+      "frames": 15,
+      "relative": 0.9979563337677355
+    },
+    {
+      "requested": 35,
+      "recognition": 0.7076158254799165,
+      "playback": 0.24762732889847888,
+      "frames": 24,
+      "relative": 0.34994600174541607
+    },
+    {
+      "requested": 0,
+      "recognition": 0.7072162912782162,
+      "playback": 0,
+      "frames": 34,
+      "relative": 0
+    },
+    {
+      "requested": 0,
+      "recognition": 0.7053491080196281,
+      "playback": 0,
+      "frames": 47,
+      "relative": 0
+    },
+    {
+      "requested": 35,
+      "recognition": 0.7067208260387641,
+      "playback": 0.2473489577012304,
+      "frames": 56,
+      "relative": 0.34999528609853525
+    },
+    {
+      "requested": 36,
+      "recognition": 0.7081851909245999,
+      "playback": 0.25445562222818685,
+      "frames": 65,
+      "relative": 0.3593066128592325
+    },
+    {
+      "requested": 66,
+      "recognition": 0.7093803235981745,
+      "playback": 0.46662107372821165,
+      "frames": 74,
+      "relative": 0.657786885547346
+    },
+    {
+      "requested": 66,
+      "recognition": 0.7047471506066708,
+      "playback": 0.46674845144470006,
+      "frames": 106,
+      "relative": 0.6622920731824269
+    },
+    {
+      "requested": 100,
+      "recognition": 0.7050805825830244,
+      "playback": 0.7072607192327559,
+      "frames": 144,
+      "relative": 1.0030920389861606
+    }
+  ],
+  "layout": [
+    {
+      "language": "en",
+      "width": 320,
+      "labels": [
+        "Tab volume",
+        "",
+        "66%",
+        "Mute",
+        "Only playback changes. Caption recognition is unaffected."
+      ],
+      "slider": 111.46875,
+      "overflow": 0,
+      "inside": true,
+      "collides": false
+    },
+    {
+      "language": "en",
+      "width": 460,
+      "labels": [
+        "Tab volume",
+        "",
+        "66%",
+        "Mute",
+        "Only playback changes. Caption recognition is unaffected."
+      ],
+      "slider": 251.46875,
+      "overflow": 0,
+      "inside": true,
+      "collides": false
+    },
+    {
+      "language": "ja",
+      "width": 320,
+      "labels": [
+        "タブ音量",
+        "",
+        "66%",
+        "ミュート",
+        "再生音量だけを調整します。字幕の音声認識には影響しません。"
+      ],
+      "slider": 128.296875,
+      "overflow": 0,
+      "inside": true,
+      "collides": false
+    },
+    {
+      "language": "ja",
+      "width": 460,
+      "labels": [
+        "タブ音量",
+        "",
+        "66%",
+        "ミュート",
+        "再生音量だけを調整します。字幕の音声認識には影響しません。"
+      ],
+      "slider": 268.296875,
+      "overflow": 0,
+      "inside": true,
+      "collides": false
+    },
+    {
+      "language": "ko",
+      "width": 320,
+      "labels": [
+        "탭 음량",
+        "",
+        "66%",
+        "음소거",
+        "재생 음량만 조절합니다. 자막 음성 인식에는 영향을 주지 않습니다."
+      ],
+      "slider": 139.265625,
+      "overflow": 0,
+      "inside": true,
+      "collides": false
+    },
+    {
+      "language": "ko",
+      "width": 460,
+      "labels": [
+        "탭 음량",
+        "",
+        "66%",
+        "음소거",
+        "재생 음량만 조절합니다. 자막 음성 인식에는 영향을 주지 않습니다."
+      ],
+      "slider": 279.265625,
+      "overflow": 0,
+      "inside": true,
+      "collides": false
+    },
+    {
+      "language": "zh-CN",
+      "width": 320,
+      "labels": [
+        "分页音量",
+        "",
+        "66%",
+        "静音",
+        "只调整播放音量，不影响字幕识别。"
+      ],
+      "slider": 128.296875,
+      "overflow": 0,
+      "inside": true,
+      "collides": false
+    },
+    {
+      "language": "zh-CN",
+      "width": 460,
+      "labels": [
+        "分页音量",
+        "",
+        "66%",
+        "静音",
+        "只调整播放音量，不影响字幕识别。"
+      ],
+      "slider": 268.296875,
+      "overflow": 0,
+      "inside": true,
+      "collides": false
+    },
+    {
+      "language": "zh-TW",
+      "width": 320,
+      "labels": [
+        "分頁音量",
+        "",
+        "66%",
+        "靜音",
+        "只調整播放音量，不影響字幕辨識。"
+      ],
+      "slider": 128.296875,
+      "overflow": 0,
+      "inside": true,
+      "collides": false
+    },
+    {
+      "language": "zh-TW",
+      "width": 460,
+      "labels": [
+        "分頁音量",
+        "",
+        "66%",
+        "靜音",
+        "只調整播放音量，不影響字幕辨識。"
+      ],
+      "slider": 268.296875,
+      "overflow": 0,
+      "inside": true,
+      "collides": false
+    }
+  ],
+  "errors": [],
+  "blocked": []
+}

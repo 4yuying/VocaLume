@@ -1,0 +1,246 @@
+[
+ {
+  "role": "q8",
+  "mode": "speed",
+  "slot": 1,
+  "seq": 1,
+  "attempt": 1,
+  "label": "maple-speed-1-1-1",
+  "accepted": true,
+  "reason": "",
+  "load": "69de024e6ea5654d2db7c94b83fc3a8513caba0b79f396ae784b8bd5e49a160c",
+  "sha": "7e2b34af41aee9334fdf5d48874c4687215e8899e5d88e1f713e7bdb147cc647",
+  "audit": {
+   "native": "b29eaeffec74cfb50df3092976dff379b72743b5aa465d932fb19fbab1c3932d",
+   "prompt": "3eef1250697aa25b66c0b9f3e1d6ad9b13c954bfcba7b8d072a03bb952312cca"
+  }
+ },
+ {
+  "role": "f16",
+  "mode": "speed",
+  "slot": 1,
+  "seq": 2,
+  "attempt": 1,
+  "label": "maple-speed-1-2-1",
+  "accepted": true,
+  "reason": "",
+  "load": "40085c598d86045e2a839247c7c65697641d47aaf16205832515c634d9c82e69",
+  "sha": "315644c15980df6259d865590aafb0491a1b4668689e2069bd6c41cc55ab77b4",
+  "audit": {
+   "native": "4ed82214b7a596f1da3190444bc1cdc5c7ed55a34fad2c6921a107e8c8b00d30",
+   "prompt": "2cbb63e94893a71dbd4be6bc4aa7dbc440ee9a5f7caa6f2d6eea72c0c448f840"
+  }
+ },
+ {
+  "role": "v6",
+  "mode": "speed",
+  "slot": 1,
+  "seq": 3,
+  "attempt": 2,
+  "label": "maple-speed-1-3-2",
+  "accepted": true,
+  "reason": "",
+  "load": "39db190ce835f1f66b30f0a493a85d1fd04c831dc5a06e7c7395a8e0c98b8273",
+  "sha": "ff50c857c4f952382dd31c74986955217eaab9aec456d11ac630c494b67a2483",
+  "audit": {
+   "native": "0796e4da74dc9af1844f70aecdc688ee1acf49f45446feef4a4d901534869857",
+   "prompt": "7b9f1c61b21630c3a41e6428e0668ce63398f074d6bc812e1e034704147f67c0"
+  }
+ },
+ {
+  "role": "sak",
+  "mode": "speed",
+  "slot": 1,
+  "seq": 4,
+  "attempt": 2,
+  "label": "maple-speed-1-4-2",
+  "accepted": true,
+  "reason": "",
+  "load": "5dc9f2d71dc5faf57054e388be3883b14b2da8d226508a021213e2e270c657c4",
+  "sha": "0f638c4bd003ffe76e297d3e9fe76960bf736720cd92d947d7413256b7bb1b0b",
+  "audit": {}
+ },
+ {
+  "role": "f16",
+  "mode": "speed",
+  "slot": 2,
+  "seq": 1,
+  "attempt": 1,
+  "label": "maple-speed-2-1-1",
+  "accepted": true,
+  "reason": "",
+  "load": "0332eb716268340c9783a79d75d8e3c2b2b69b017606218639bfeba488165157",
+  "sha": "7e8f4b0dfb8569327cc64a857714f6ffdf33fb19e34db6d9de618d02142b86c2",
+  "audit": {
+   "native": "517e1ea2a31d83010fab978ee0d4825712cb6810a08e4568424680658e6982aa",
+   "prompt": "c09449704335a9bcbe93c198a1b9360ccc3d2091f0348d91dbb7c2277ffd86f4"
+  }
+ },
+ {
+  "role": "sak",
+  "mode": "speed",
+  "slot": 2,
+  "seq": 2,
+  "attempt": 2,
+  "label": "maple-speed-2-2-2",
+  "accepted": true,
+  "reason": "",
+  "load": "23b2b9dbcb7e3321ab572f6fdd5b1f1e467df264a396af9c1b479b80bbb2d31c",
+  "sha": "3e008713eff08c248d0f1e21107d341f914447e515550347580f0877f1dad94b",
+  "audit": {}
+ },
+ {
+  "role": "q8",
+  "mode": "speed",
+  "slot": 2,
+  "seq": 3,
+  "attempt": 1,
+  "label": "maple-speed-2-3-1",
+  "accepted": true,
+  "reason": "",
+  "load": "f3d12b328fcdec3b40486ffc3e255669419ff99c3377e339ea9a4352fd048f5d",
+  "sha": "891e66f3dd3cb3cca2d50da726b103c1b7f572c18b8d076d6358c78aa4bad605",
+  "audit": {
+   "native": "637618c9ff4daf00b1a5fb1a27a364d21e379cc407726bdebda752aada827105",
+   "prompt": "d2ba89cf79c218d351c8ba804613e217e2be4ba9218c52b1efaad9ead909366e"
+  }
+ },
+ {
+  "role": "v6",
+  "mode": "speed",
+  "slot": 2,
+  "seq": 4,
+  "attempt": 1,
+  "label": "maple-speed-2-4-1",
+  "accepted": true,
+  "reason": "",
+  "load": "16ef2ea690c618a618478b3e6595daf09151afe34525679035d33ce56d331252",
+  "sha": "2a5cfe6b56ebd0568f976b127948623284df417266bf0ca12fa208dd1980af0b",
+  "audit": {
+   "native": "509a4732cf29d521a2933cfd500b3b1a626bc47e1e71cb77bc91e65286e0fb8e",
+   "prompt": "741777b10773f6e1d9ee8f1a9d3f1130c954d2adf1c072bb62504ba233c69f67"
+  }
+ },
+ {
+  "role": "sak",
+  "mode": "speed",
+  "slot": 3,
+  "seq": 1,
+  "attempt": 2,
+  "label": "maple-speed-3-1-2",
+  "accepted": true,
+  "reason": "",
+  "load": "6d61ebf2fdbc02e1ea4772a97c8664b2c14fc07a08343c03d68b06dc0b8da7fb",
+  "sha": "bf33659b543e39932fc735a59dce95261d03e707d7cf4962062fa4c10b972e14",
+  "audit": {}
+ },
+ {
+  "role": "v6",
+  "mode": "speed",
+  "slot": 3,
+  "seq": 2,
+  "attempt": 1,
+  "label": "maple-speed-3-2-1",
+  "accepted": true,
+  "reason": "",
+  "load": "42328f5340586a0d7c66124ff974c1d754dbe120b259de5f683c851caa59d273",
+  "sha": "6cea85b9f81b98c163c5fcbaf1eaa9d1e5974d57ebf006a35e557764aff285d7",
+  "audit": {
+   "native": "d5ade28be1763abfcf5d2454c901c0ec3829d5bf0038aba9af4f525bfbb25afe",
+   "prompt": "edd0c8eb0e6b4585227412292020cb5bd69cce39cab7dd7952eeb1f4c7e32fbe"
+  }
+ },
+ {
+  "role": "f16",
+  "mode": "speed",
+  "slot": 3,
+  "seq": 3,
+  "attempt": 1,
+  "label": "maple-speed-3-3-1",
+  "accepted": true,
+  "reason": "",
+  "load": "2a70483c40600e0eb949dacfcb5aec6ef3cc4de86f2b8956040f4c9c106fde58",
+  "sha": "d87e7f2b1e5fe16198dc2f78490cf06b4293b9d22bf09bd2e99a00288a93763d",
+  "audit": {
+   "native": "c0215c99669a861823d0545e12cbdd62ece003f40dacb87aa13d4760f5ee2b7e",
+   "prompt": "ad10292a7fdfa64bd0434bff5544625576bcbad49dcf53f3015e2ad9b9ce780f"
+  }
+ },
+ {
+  "role": "q8",
+  "mode": "speed",
+  "slot": 3,
+  "seq": 4,
+  "attempt": 1,
+  "label": "maple-speed-3-4-1",
+  "accepted": true,
+  "reason": "",
+  "load": "b0b9953b4c338ce8504ae34eb763aecf4ee8d4bf84344c92f04700918aaf3fc4",
+  "sha": "f9a9799b556a055440e905f38d9a8ff628ca05a72d7fa796011910201e996bc3",
+  "audit": {
+   "native": "4efddb809563ea75d3637770a384d395059beff787c39f20bbb8e352dfedd325",
+   "prompt": "4edf18fcbb05930576cf75a23d5f67975880cf2f71d25de53bd533acc0d0d5a1"
+  }
+ },
+ {
+  "role": "v6",
+  "mode": "speed",
+  "slot": 4,
+  "seq": 1,
+  "attempt": 1,
+  "label": "maple-speed-4-1-1",
+  "accepted": true,
+  "reason": "",
+  "load": "bb66736f96eabde64b72becc18876424a23f28cdf73367fcb1ec3a1bd798c803",
+  "sha": "8a80c01b5c484926327f29d263530e68c4ae10baa467607b5753d312541e94bf",
+  "audit": {
+   "native": "838628f2658b00141ab14147a5f506fa19e118a1d34a54e25bfefc2e307bdb7c",
+   "prompt": "569da09e7d0d3f27a1e1a5d7f6af4bd3054dc8f7155fb37877693a8d4b168e72"
+  }
+ },
+ {
+  "role": "q8",
+  "mode": "speed",
+  "slot": 4,
+  "seq": 2,
+  "attempt": 1,
+  "label": "maple-speed-4-2-1",
+  "accepted": true,
+  "reason": "",
+  "load": "fa8078a87a9aaf57d6e368ded116731f091fd4aadfeb3da5e7fc44fb7a0080c2",
+  "sha": "809f34c598317d0961cb4219c4ace02f0a82579902846e7b2f9e1bf3ca34fe9b",
+  "audit": {
+   "native": "841d67c84dff3059ba1037b59b83dcc09a463ba2d1783fff03c8c02b0065cfce",
+   "prompt": "682c8644d593ef925d8568423ad208bf4efc52e0dfba80763f0e5289a638ad1d"
+  }
+ },
+ {
+  "role": "sak",
+  "mode": "speed",
+  "slot": 4,
+  "seq": 3,
+  "attempt": 2,
+  "label": "maple-speed-4-3-2",
+  "accepted": true,
+  "reason": "",
+  "load": "2d7d050425e37856d97d0cab75e7181ce47a1feea0495176255f1a3af1546c6f",
+  "sha": "a232babe95b847637fe0f7c89530589f472324dd0eec01f586612336efc9565c",
+  "audit": {}
+ },
+ {
+  "role": "f16",
+  "mode": "speed",
+  "slot": 4,
+  "seq": 4,
+  "attempt": 1,
+  "label": "maple-speed-4-4-1",
+  "accepted": true,
+  "reason": "",
+  "load": "d4ac6c58841a02247d33e67b0a54c608fe3cc83dc284b86cf4a7cf5962b08e47",
+  "sha": "89b42e28491702a77706d901e6e32cc1f2e2a7bca7fc8681b35b51ba4844ccf4",
+  "audit": {
+   "native": "3463e05821f9639032f4659f5bbf29113388683dde2417e55073bd057c391d34",
+   "prompt": "6531c78ed756f832278aa9096631db57b96e7f750d0051cec9e1b32652b7e917"
+  }
+ }
+]

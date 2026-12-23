@@ -1,0 +1,463 @@
+diff --git a/.github/workflows/beta.yml b/.github/workflows/beta.yml
+index a4086c3..3e091a9 100644
+--- a/.github/workflows/beta.yml
++++ b/.github/workflows/beta.yml
+@@ -43,7 +43,7 @@ jobs:
+             cloud-api.mjs capture-status.mjs ui-language.mjs ui-messages.mjs ui-messages-zh-cn.mjs ui-messages-ja.mjs ui-messages-ko.mjs ui-messages-desktop-ja.mjs ui-messages-desktop-ko.mjs website-language.mjs website-language-content.js page-language.js popup-locale.mjs cue-cursor.mjs recording-queue.mjs streaming.mjs sentence-boundary.mjs stream-core.mjs token-stream.mjs preview-budget.mjs \
+             translation-policy.mjs semantic-validation.mjs taiwan-chinese.mjs public-google.mjs translation-guards.js translation-guards.mjs game-vocabulary.mjs streamer-vocabulary.js streamer-vocabulary.mjs dom-changes.js popup.html popup.js popup.css content.js content.css \
+             x-content.js x-content.css social-content.js social-content.css \
+-            caption-window.js caption-window.css icons vendor/silero ort reader reader-background.mjs \
++            caption-window.js caption-window.css player-audio.js float-caption.js icons vendor/silero ort reader reader-background.mjs \
+             vendor/opencc/cn2t.mjs vendor/opencc/LICENSE vendor/opencc/THIRD_PARTY_LICENSES.md \
+             desktop/install.py desktop/relay.py desktop/host.py desktop/translation_support.py \
+             desktop/install-windows.ps1 desktop/windows-host.cjs desktop/install-mac.cjs desktop/capture-lease.mjs \
+diff --git a/extension/background.js b/extension/background.js
+index 8e0defa..a618ed6 100644
+--- a/extension/background.js
++++ b/extension/background.js
+@@ -930,10 +930,21 @@ async function browserCaptureClaim(fields){
+   throw error;
+  }
+ }
++// YouTube shows captions inside its player. Any other captured page gets the
++// same movable window. The user's click on VocaLume granted this one tab.
++async function showFloatingCaptions(tabId){
++ if(!chrome.scripting?.executeScript)return;
++ try{
++  const tab=await chrome.tabs.get(tabId);
++  if(/^https:\/\/www\.youtube\.com\//.test(tab.url||''))return;
++  await chrome.scripting.insertCSS({target:{tabId},files:['content.css','caption-window.css']});
++  await chrome.scripting.executeScript({target:{tabId},files:['caption-window.js','float-caption.js']});
++ }catch{} // Browser pages refuse injection. Captions stay in the popup and the App.
++}
+ async function startCapture(tabId){
+  if(!Number.isInteger(tabId))throw new Error('請先選擇影片分頁');
+  if(running||captureTabId!==null||stopPromise)await stopCapture();
+- const prefs=(await settings()).subtitleSettings;captionInput=['audio','youtube'].includes(prefs?.captionInput)?prefs.captionInput:'auto';setHold(prefs?.holdSeconds);captionMode=prefs?.captionMode==='realtime'?'realtime':'record';if(captionMode==='record'){await initRecording();recording.beginSession(gate.session);}captureTabId=tabId;diagnostics={};deliverySamples={};desktopPerformance=undefined;lastError='';
++ const prefs=(await settings()).subtitleSettings;captionInput=['audio','youtube','player'].includes(prefs?.captionInput)?prefs.captionInput:'auto';setHold(prefs?.holdSeconds);captionMode=prefs?.captionMode==='realtime'?'realtime':'record';if(captionMode==='record'){await initRecording();recording.beginSession(gate.session);}captureTabId=tabId;diagnostics={};deliverySamples={};desktopPerformance=undefined;lastError='';
+  nativeRevision++;
+  const configured=await settings(),langs={...languageDefaults,...(configured.languageSettings||{})};speechFrom=langs.speechSource;speechTo=langs.speechTarget;parseDirection(pair(speechFrom,speechTo));engineMode=configured.speechMode==='desktop'?'desktop':'browser';
+  try{
+@@ -945,7 +956,9 @@ async function startCapture(tabId){
+   pushSubtitle(captionMode==='record'?recordingItem():null);
+   return {running};
+  }
+- if(!chrome.tabCapture?.getMediaStreamId||!chrome.offscreen?.hasDocument)throw new Error('這個瀏覽器（例如 Firefox）不支援擷取分頁聲音。網頁、聊天室與選取文字翻譯仍可使用；分頁字幕請改用 Chrome、Edge 或 Opera。');
++ const playerAudio=captionInput==='player';
++ if(playerAudio&&!/^https:\/\/www\.youtube\.com\//.test((await chrome.tabs.get(tabId)).url||''))throw new Error('「僅影片聲音」請在 YouTube 影片分頁使用');
++ if((!playerAudio&&!chrome.tabCapture?.getMediaStreamId)||!chrome.offscreen?.hasDocument)throw new Error('這個瀏覽器（例如 Firefox）不支援擷取分頁聲音。網頁、聊天室與選取文字翻譯仍可使用；分頁字幕請改用 Chrome、Edge 或 Opera。');
+  captureRole='negotiating';
+  const fields={subscription:gate.session,sourceLanguage:speechFrom,targetLanguage:speechTo};
+  await powerReady;
+@@ -975,13 +988,15 @@ async function startCapture(tabId){
+  captureRole=engineMode;coordinatedCapture=engineMode==='browser'&&selected?.coordinated===true;
+  pendingSharedEvents=[];
+  await ensureOffscreen();
+- const streamId=await chrome.tabCapture.getMediaStreamId({targetTabId:tabId});
++ const streamId=playerAudio?undefined:await chrome.tabCapture.getMediaStreamId({targetTabId:tabId});
+  running=true;modelStatus='正在擷取分頁聲音';
+  pushSubtitle(null);
+  audioOwner=gate.session;
+- const reply=await chrome.runtime.sendMessage({type:'offscreen-start',tabId,streamId,mode:engineMode,sourceLanguage:speechFrom,
++ const reply=await chrome.runtime.sendMessage({type:'offscreen-start',tabId,streamId,...(playerAudio&&{playerAudio}),mode:engineMode,sourceLanguage:speechFrom,
+   speechProfile:configured.browserSpeechProfile==='small-fp16'?'small-fp16':'default',recording:captionMode==='record',session:gate.session,performance:desktopPerformance});
+  if(!reply?.ok){running=false;throw new Error(reply?.error||'無法擷取分頁聲音');}
++ if(playerAudio)await chrome.tabs.sendMessage(tabId,{type:'player-audio',on:true,session:audioOwner},{frameId:0}).catch(()=>{throw new Error('請重新載入 YouTube 分頁後再開始');});
++ else await showFloatingCaptions(tabId);
+  await chrome.storage.local.set({captionsHidden:false});
+  pushSubtitle(captionMode==='record'?recordingItem():(items.at(-1)??null));
+  return{running};
+@@ -1085,7 +1100,7 @@ chrome.runtime.onMessage.addListener(function receiveMessage(m,s,send){
+  }
+  let task;
+  if(m.type==='native-caption'){
+-  if(captionInput==='audio' || !running || s.tab?.id!==captureTabId || s.frameId!==0 || !/^https:\/\/www\.youtube\.com\//.test(s.url||'')){send({ok:false});return;}
++  if(captionInput==='audio' || captionInput==='player' || !running || s.tab?.id!==captureTabId || s.frameId!==0 || !/^https:\/\/www\.youtube\.com\//.test(s.url||'')){send({ok:false});return;}
+   const caption=m.rolling?m.text:(m.cue?.text??m.text);
+   const text=typeof caption==='string'?caption.trim().slice(0,500):'';
+   if(m.rolling===true){
+diff --git a/extension/content.js b/extension/content.js
+index cbc36fb..59f68fc 100644
+--- a/extension/content.js
++++ b/extension/content.js
+@@ -328,7 +328,7 @@ let nativePlayerVideo=null, nativeVideoKey='', blockedNativeCaption='', nativeCh
+ let subtitleVisible=false;
+ function updateNativeVisibility() {
+  const language=languageSettings.speechSource||'ja';
+- const hide=nativeCaptionsAllowed&&subtitleVisible&&Boolean(lastNativeCaption)&&activeCaptionInput!=='audio'&&
++ const hide=nativeCaptionsAllowed&&subtitleVisible&&Boolean(lastNativeCaption)&&!['audio','player'].includes(activeCaptionInput)&&
+   (activeCaptionInput==='youtube'||matchesLanguage(lastNativeCaption,language));
+  document.querySelector('#movie_player')?.classList.toggle('jtl-native-active',hide);
+ }
+@@ -387,7 +387,7 @@ function readNativeCaption(){
+   return;
+  }
+  nativePlayerVideo=video;nativeVideoKey=videoKey;
+- if(activeCaptionInput==='audio'||video?.seeking){document.querySelector('#movie_player')?.classList.remove('jtl-native-active');return;}
++ if(['audio','player'].includes(activeCaptionInput)||video?.seeking){document.querySelector('#movie_player')?.classList.remove('jtl-native-active');return;}
+  observeNativeContainer();
+  const text=video&&!video.paused ? [...document.querySelectorAll('#movie_player .ytp-caption-window-container .ytp-caption-segment')].map(el=>el.textContent).join(' ').replace(/\s+/g,' ').trim() : '';
+  if(text&&text===blockedNativeCaption)return;
+@@ -428,7 +428,7 @@ function setCaptionRunning(running,readImmediately=true){
+  }
+ }
+ function syncNativeCaptionPolling(readImmediately){
+- if(!nativeCaptionsAllowed||activeCaptionInput==='audio'){
++ if(!nativeCaptionsAllowed||['audio','player'].includes(activeCaptionInput)){
+   clearInterval(nativeTimer);nativeTimer=undefined;detachNativeObserver();
+   updateNativeVisibility();
+   return;
+diff --git a/extension/float-caption.js b/extension/float-caption.js
+new file mode 100644
+index 0000000..df067f0
+--- /dev/null
++++ b/extension/float-caption.js
+@@ -0,0 +1,26 @@
++// Floating captions on a page without its own VocaLume player captions.
++// Injected only into the tab whose sound the user started translating.
++(() => {
++ if(window.top!==window||document.querySelector('#jtl-subtitles'))return;
++ const root=document.createElement('div');root.id='jtl-subtitles';
++ const view=root.captionWindow=new window.JtlCaptionWindow(root,'floatingCaptionRect');
++ let timer;
++ const mount=()=>{const host=document.fullscreenElement||document.body;if(root.parentElement!==host)host.append(root);};
++ function render(item){
++  clearTimeout(timer);
++  const live=item&&!item.recordingRows,expires=item?.expiresAt??(item?.updatedAt+3);
++  const rows=item?.recordingRows??(live&&!item.expired&&item.original&&Date.now()/1000<expires?[item]:[]);
++  view.render(rows);root.classList.toggle('jtl-visible',rows.length>0);
++  if(live&&rows.length)timer=setTimeout(()=>render(null),Math.max(0,expires*1000-Date.now()));
++ }
++ function close(){clearTimeout(timer);chrome.runtime.onMessage.removeListener(update);chrome.storage.onChanged.removeListener(restyle);document.removeEventListener('fullscreenchange',mount);view.dispose();root.remove();}
++ function update(m,sender){
++  if(sender.id!==chrome.runtime.id||sender.tab||m?.type!=='subtitle-update')return;
++  if(m.running===false)close();else render(m.item);
++ }
++ function restyle(changes,area){if(area==='local'&&changes.subtitleSettings)view.apply(changes.subtitleSettings.newValue||{});}
++ chrome.runtime.onMessage.addListener(update);chrome.storage.onChanged.addListener(restyle);
++ document.addEventListener('fullscreenchange',mount);
++ mount();
++ chrome.runtime.sendMessage({type:'subtitles'}).then(r=>{if(r?.ok&&r.text.running)render(r.text.items?.at(-1));else if(r?.ok)close();},()=>{});
++})();
+diff --git a/extension/manifest.json b/extension/manifest.json
+index f910298..489ed76 100644
+--- a/extension/manifest.json
++++ b/extension/manifest.json
+@@ -68,7 +68,8 @@
+         "page-language.js",
+         "caption-window.js",
+         "youtube-channel.js",
+-        "content.js"
++        "content.js",
++        "player-audio.js"
+       ],
+       "css": [
+         "content.css",
+diff --git a/extension/offscreen.js b/extension/offscreen.js
+index 50a84fd..925888f 100644
+--- a/extension/offscreen.js
++++ b/extension/offscreen.js
+@@ -10,7 +10,7 @@ const send=(s,type,extra={})=>{if(type==='speech-error')s.stopFailure=extra.erro
+ function stop(){
+  const s=active;active=null;if(!s)return;
+  clearInterval(s.monitor);clearTimeout(s.timeout);clearTimeout(s.vadTimeout);clearTimeout(s.flushTimeout);clearTimeout(s.restartTimer);
+- s.worker?.terminate();s.vad?.terminate();s.node?.disconnect();s.source?.disconnect();s.playback?.disconnect();
++ s.player?.close();s.worker?.terminate();s.vad?.terminate();s.node?.disconnect();s.source?.disconnect();s.playback?.disconnect();
+  s.stream?.getTracks().forEach(t=>{t.onended=null;t.stop();});s.context?.close().catch(()=>{});
+  s.stopResolve?.({ok:!s.stopFailure,error:s.stopFailure});
+ }
+@@ -40,7 +40,7 @@ function stopCapture(drain){
+  s.source?.disconnect();s.stream?.getTracks().forEach(t=>{t.onended=null;t.stop();});
+  send(s,'model-status',{text:'已停止收音，正在完成剩餘字幕…'});
+  s.flushTimeout=setTimeout(()=>{if(active===s){send(s,'speech-error',{error:'收音收尾逾時，字幕未全部完成'});stop();}},5000);
+- s.node.port.postMessage({type:'flush'});
++ if(s.player){s.player.close();finishInput(s);}else s.node.port.postMessage({type:'flush'});
+  return s.stopPromise;
+ }
+ function resetAudio(s){
+@@ -210,6 +210,7 @@ async function start(m){
+   s.profile=!s.desktop&&m.speechProfile==='small-fp16'?'small-fp16':'default';
+   s.performanceRevision=0;
+   if(s.desktop)s.performance=m.performance;
++  if(m.playerAudio){startPlayer(s,m);return;}
+   s.stream=await navigator.mediaDevices.getUserMedia({audio:{mandatory:{chromeMediaSource:'tab',chromeMediaSourceId:m.streamId}},video:false});
+   if(active!==s){s.stream.getTracks().forEach(t=>t.stop());return;}
+   s.context=new AudioContext();await s.context.resume();if(active!==s)return;
+@@ -223,10 +224,44 @@ async function start(m){
+   s.node=new AudioWorkletNode(s.context,'subtitle-capture');s.node.port.onmessage=e=>{if(e.data?.type==='flushed')finishInput(s);else sample(s,e.data);};s.source.connect(s.node);s.node.connect(s.context.destination);
+   s.stream.getAudioTracks()[0].onended=()=>{if(active===s){send(s,'speech-error',{error:'分頁音訊已中斷，請重新開始'});stop();}};
+   initializeVad(s);initializeWorker(s);
+-  s.monitor=setInterval(()=>send(s,'audio-health',{frames:s.frames,level:s.level,ready:s.ready&&s.vadReady,model:s.model,dtype:s.dtype,probability:s.probability||0,busy:Boolean(s.busy),decodeMs:Math.round(s.decodeMs),metrics:s.metrics.summary(),dropped:s.queue.dropped,expired:s.expired,rejected:s.rejected,overruns:s.overruns,cadenceMs:s.performance?.previewsPaused?null:Math.round(s.previewBudget.intervalMs(s.performance)),previewsSkipped:s.previewsSkipped,finalRecognition:s.finalRecognition,performance:s.performance,queueDepth:s.queue.jobs.length}),1000);
++  monitor(s);
+   send(s,'model-status',{text:'正在載入人聲與辨識模型…'});
+  }catch(error){send(s,'speech-error',{error:error.message});stop();throw error;}
+ }
++function monitor(s){
++  s.monitor=setInterval(()=>send(s,'audio-health',{frames:s.frames,level:s.level,ready:s.ready&&s.vadReady,model:s.model,dtype:s.dtype,probability:s.probability||0,busy:Boolean(s.busy),decodeMs:Math.round(s.decodeMs),metrics:s.metrics.summary(),dropped:s.queue.dropped,expired:s.expired,rejected:s.rejected,overruns:s.overruns,cadenceMs:s.performance?.previewsPaused?null:Math.round(s.previewBudget.intervalMs(s.performance)),previewsSkipped:s.previewsSkipped,finalRecognition:s.finalRecognition,performance:s.performance,queueDepth:s.queue.jobs.length}),1000);
++}
++// Sound of one player, sent by the page itself. The page cannot choose the
++// tab, the session or any setting. A paused or skipped stretch becomes silence
++// so an unfinished sentence still ends.
++const PLAYER_RATE=16000,PLAYER_FRAME=2048;
++const PLAYER_ERRORS={protected:'這部影片受版權保護，無法使用「僅影片聲音」',unsupported:'這個瀏覽器無法只擷取影片聲音，請改用「語音辨識」'};
++function startPlayer(s,m){
++ s.context={sampleRate:PLAYER_RATE,close:async()=>{}};s.tabId=m.tabId;
++ const frameMs=PLAYER_FRAME/PLAYER_RATE*1000;
++ let heard=0,port=null;
++ const idle=setInterval(()=>{if(active===s&&port&&Date.now()-heard>frameMs*2)sample(s,new Float32Array(PLAYER_FRAME));},frameMs);
++ const wait=setTimeout(()=>{if(active===s&&!port){send(s,'speech-error',{error:'影片聲音未連線，請重新載入分頁'});stop();}},8000);
++ s.player={
++  accepts:p=>!port&&p.name==='player-audio:'+s.owner&&p.sender?.id===chrome.runtime.id&&p.sender.tab?.id===s.tabId&&p.sender.frameId===0,
++  attach(p){
++   port=p;clearTimeout(wait);
++   p.onMessage.addListener(d=>{
++    if(active!==s||port!==p)return;
++    if(d?.error){send(s,'speech-error',{error:PLAYER_ERRORS[d.error]||PLAYER_ERRORS.unsupported});stop();return;}
++    if(typeof d?.pcm!=='string'||d.pcm.length!==5464)return;
++    const raw=atob(d.pcm),data=new Float32Array(PLAYER_FRAME);
++    for(let i=0;i<PLAYER_FRAME;i++){const v=raw.charCodeAt(i*2)|raw.charCodeAt(i*2+1)<<8;data[i]=(v>32767?v-65536:v)/32768;}
++    heard=Date.now();sample(s,data);
++   });
++   p.onDisconnect.addListener(()=>{if(active===s&&port===p&&!s.stopping){send(s,'speech-error',{error:'影片分頁已重新載入，請重新開始'});stop();}});
++  },
++  close(){clearInterval(idle);clearTimeout(wait);const p=port;port=null;try{p?.disconnect();}catch{}}
++ };
++ initializeVad(s);initializeWorker(s);monitor(s);
++ send(s,'model-status',{text:'正在載入人聲與辨識模型…'});
++}
++chrome.runtime.onConnect?.addListener(p=>{if(!p.name.startsWith('player-audio:'))return;if(active?.player?.accepts(p))active.player.attach(p);else p.disconnect();});
+ chrome.runtime.onMessage.addListener((m,s,reply)=>{
+  if(m.type==='tab-playback'){
+   if(!s.id||s.id!==chrome.runtime.id||s.url!==chrome.runtime.getURL('popup.html'))return;
+diff --git a/extension/player-audio.js b/extension/player-audio.js
+new file mode 100644
+index 0000000..355796c
+--- /dev/null
++++ b/extension/player-audio.js
+@@ -0,0 +1,73 @@
++// Optional caption source "video sound only". A copy of the sound of the one
++// YouTube player in this page goes to VocaLume's own capture document.
++// Nothing is muted, no tab capture is used and copy-protected video is refused.
++// The idea of using HTMLMediaElement.captureStream comes from humanNoC3's
++// VocaLume prototype (pull request 74).
++(() => {
++ if(window.top!==window||globalThis.VocaLumePlayerAudio)return;
++ const RATE=16000,SIZE=2048,RETRY_MS=700;
++ function mixer(emit){
++  let sum=0,count=0,phase=0,fill=0,out=new Float32Array(SIZE);
++  return (planes,rate)=>{
++   for(let i=0;i<planes[0].length;i++){
++    let v=0;for(const p of planes)v+=p[i];
++    sum+=v/planes.length;count++;phase+=RATE;
++    if(phase>=rate){
++     phase-=rate;out[fill++]=sum/count;sum=0;count=0;
++     if(fill===SIZE){emit(out);out=new Float32Array(SIZE);fill=0;}
++    }
++   }
++  };
++ }
++ function encode(samples){
++  const bytes=new Uint8Array(samples.length*2),view=new DataView(bytes.buffer);
++  samples.forEach((v,i)=>view.setInt16(i*2,Math.round(Math.max(-1,Math.min(1,v))*32767),true));
++  return btoa(String.fromCharCode(...bytes));
++ }
++ const findVideo=()=>document.querySelector('#movie_player video.html5-main-video')||document.querySelector('#movie_player video');
++ let run=0,port=null,reader=null;
++ function stop(){run++;reader?.cancel().catch(()=>{});reader=null;const p=port;port=null;try{p?.disconnect();}catch{}}
++ function start(session){
++  stop();
++  const token=run,own=port=chrome.runtime.connect({name:'player-audio:'+session});
++  own.onDisconnect.addListener(()=>{if(port===own)stop();});
++  const alive=()=>token===run&&port===own;
++  const pause=()=>new Promise(resolve=>setTimeout(resolve,RETRY_MS));
++  const fail=reason=>{if(alive()){own.postMessage({error:reason});stop();}};
++  void (async()=>{
++   if(typeof MediaStreamTrackProcessor!=='function'){fail('unsupported');return;}
++   while(alive()){
++    const video=findVideo();let track;
++    try{track=video?.captureStream().getAudioTracks()[0];}
++    catch(error){fail(error?.name==='NotSupportedError'?'protected':'unsupported');return;}
++    if(!track){await pause();continue;}
++    const current=reader=new MediaStreamTrackProcessor({track}).readable.getReader();
++    const feed=mixer(samples=>{if(alive())own.postMessage({pcm:encode(samples)});});
++    // YouTube can swap the element, the source or the track without a reload.
++    const watch=setInterval(()=>{if(!alive()||findVideo()!==video||track.readyState==='ended')current.cancel().catch(()=>{});},RETRY_MS);
++    try{
++     for(;;){
++      const {value,done}=await current.read();
++      if(done)break;
++      try{
++       // An advertisement is not the video the viewer chose.
++       if(alive()&&!video.closest('.ad-showing')){
++        const planes=[];
++        for(let c=0;c<value.numberOfChannels;c++){const p=new Float32Array(value.numberOfFrames);value.copyTo(p,{planeIndex:c,format:'f32-planar'});planes.push(p);}
++        feed(planes,value.sampleRate);
++       }
++      }finally{value.close();}
++     }
++    }catch{}
++    finally{clearInterval(watch);track.stop();}
++    if(alive())await pause();
++   }
++  })();
++ }
++ globalThis.VocaLumePlayerAudio={start,stop,mixer,encode};
++ chrome.runtime.onMessage.addListener((m,sender)=>{
++  if(sender.id!==chrome.runtime.id||sender.tab||m?.type!=='player-audio')return;
++  if(m.on===true&&typeof m.session==='string')start(m.session);else stop();
++ });
++ addEventListener('pagehide',stop);
++})();
+diff --git a/extension/popup.html b/extension/popup.html
+index 68a1bb0..4a57a29 100644
+--- a/extension/popup.html
++++ b/extension/popup.html
+@@ -128,7 +128,7 @@
+           <label for="speechTarget">翻譯成<select id="speechTarget"></select></label>
+         </div>
+         <div class="field-row">
+-          <label for="captionInput" title="下次開始收音時套用">字幕來源<select id="captionInput"><option value="auto">Automatic</option><option value="audio">語音辨識</option><option value="youtube">YouTube CC</option></select></label>
++          <label for="captionInput" title="下次開始收音時套用">字幕來源<select id="captionInput"><option value="auto">Automatic</option><option value="audio">語音辨識</option><option value="player">僅影片聲音</option><option value="youtube">YouTube CC</option></select></label>
+           <label for="captionMode">字幕顯示<select id="captionMode"><option value="realtime" title="單組字幕 · 等待完整譯文">單組字幕</option><option value="record" title="四組字幕 · 保留完整記錄">四組字幕</option></select></label>
+         </div>
+         <div class="field-row">
+diff --git a/extension/tests/player-audio.test.mjs b/extension/tests/player-audio.test.mjs
+new file mode 100644
+index 0000000..52cd147
+--- /dev/null
++++ b/extension/tests/player-audio.test.mjs
+@@ -0,0 +1,62 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import vm from 'node:vm';
++import fs from 'node:fs';
++import {SpeechResultFilter,cleanText} from '../stream-core.mjs';
++import {Agreement,DecodeQueue,Measurements} from '../streaming.mjs';
++import {PreviewBudget} from '../preview-budget.mjs';
++const read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
++const flush=()=>new Promise(r=>setImmediate(r));
++function page(){
++ const ctx={document:{querySelector:()=>null},btoa,addEventListener(){},setTimeout,chrome:{runtime:{id:'vl',onMessage:{addListener(){}}}}};
++ ctx.window=ctx;ctx.top=ctx;vm.runInNewContext(read('player-audio.js'),ctx);return ctx.VocaLumePlayerAudio;
++}
++function host(){
++ let listen,connect,captured=0;const sent=[],vad=[],timers=[];
++ const chrome={runtime:{id:'vl',getURL:p=>p,sendMessage:async m=>{sent.push(m);return {ok:true};},onMessage:{addListener:f=>listen=f},onConnect:{addListener:f=>connect=f}}};
++ class Worker{constructor(url){this.url=String(url);}postMessage(m){if(this.url.startsWith('vad'))vad.push([this,m]);}terminate(){}}
++ let now=1000;const D=class extends Date{static now(){return now;}};
++ vm.runInNewContext(read('offscreen.js').replace(/^import .*;\n/gm,''),{chrome,Worker,DesktopWorker:Worker,atob,Date:D,
++  navigator:{mediaDevices:{getUserMedia:async()=>{captured++;throw Error('must not capture');}}},SpeechResultFilter,cleanText,Agreement,DecodeQueue,Measurements,PreviewBudget,
++  performance:{now:()=>0},setTimeout:(f,ms)=>{timers.push([f,ms]);return timers.length;},clearTimeout:i=>{if(timers[i-1])timers[i-1][0]=()=>{};},setInterval:(f,ms)=>{timers.push([f,ms]);return timers.length;},clearInterval:i=>{if(timers[i-1])timers[i-1][0]=()=>{};}});
++ const port=(session='A',o={})=>{const p={name:'player-audio:'+session,sender:{id:'vl',tab:{id:9},frameId:0,...o},open:true,onMessage:{addListener:f=>p.data=f},onDisconnect:{addListener:f=>p.gone=f},disconnect(){p.open=false;}};connect(p);return p;};
++ return {sent,vad,timers,port,tick:ms=>now+=ms,captured:()=>captured,call:m=>new Promise(r=>listen(m,{},r)),
++  start(){return this.call({type:'offscreen-start',playerAudio:true,mode:'browser',session:'A',tabId:9});},
++  ready(){const [w]=vad[0];w.onmessage({data:{type:'ready'}});}};
++}
++test('resamples stereo to 16 kHz mono without drift and encodes 16-bit frames',()=>{
++ const P=page();
++ for(const rate of [16000,44100,48000]){
++  const out=[];const feed=P.mixer(f=>out.push(f));
++  for(let n=0;n<rate*4;n+=480){const a=new Float32Array(480).fill(.5),b=new Float32Array(480).fill(-.1);feed([a,b],rate);}
++  assert.ok(Math.abs(out.length*2048-64000)<=2048+480,rate+' '+out.length);
++  assert.ok(out.every(f=>f.every(v=>Math.abs(v-.2)<1e-6)));
++ }
++ assert.equal(P.encode(new Float32Array(2048)).length,5464);
++});
++test('only the owning page may supply sound; no tab capture is opened',async()=>{
++ const h=host();assert.equal((await h.start()).ok,true);h.ready();
++ for(const bad of [h.port('B'),h.port('A',{tab:{id:8}}),h.port('A',{frameId:3}),h.port('A',{id:'other'})])assert.equal(bad.open,false);
++ const good=h.port(),second=h.port();assert.equal(good.open,true);assert.equal(second.open,false);assert.equal(h.captured(),0);
++ const before=h.vad.length;good.data({pcm:'AAAA'});good.data({pcm:7});assert.equal(h.vad.length,before);
++});
++test('a paused video becomes silence so the last sentence can end',async()=>{
++ const h=host();await h.start();h.ready();const p=h.port(),frame=h.timers.find(t=>t[1]===128);
++ assert.ok(frame);h.tick(1000);
++ const speech=h.sent.length;frame[0]();assert.equal(h.sent.length,speech);
++ await h.call({type:'offscreen-stop',owner:'A'});assert.equal(p.open,false);
++});
++test('protected video, reload and missing page each end with a clear message',async()=>{
++ for(const [act,text] of [[(h,p)=>p.data({error:'protected'}),/版權保護/],[(h,p)=>p.data({error:'x'}),/語音辨識/],[(h,p)=>p.gone(),/重新載入/]]){
++  const h=host();await h.start();h.ready();act(h,h.port());await flush();
++  assert.match(h.sent.find(m=>m.type==='speech-error').error,text);
++ }
++ const h=host();await h.start();h.timers.find(t=>t[1]===8000)[0]();await flush();
++ assert.match(h.sent.find(m=>m.type==='speech-error').error,/未連線/);
++});
++test('floating captions close with the capture and never touch YouTube',()=>{
++ const js=read('float-caption.js'),bg=read('background.js');
++ assert.match(js,/m\.running===false\)close\(\)/);
++ const body=bg.slice(bg.indexOf('async function showFloatingCaptions'),bg.indexOf('async function startCapture'));
++ assert.ok(body.indexOf('youtube')<body.indexOf('insertCSS'));
++});
+diff --git a/extension/ui-messages-ja.mjs b/extension/ui-messages-ja.mjs
+index 697b5ba..17a973f 100644
+--- a/extension/ui-messages-ja.mjs
++++ b/extension/ui-messages-ja.mjs
+@@ -225,6 +225,13 @@ export const UI_JA = {
+   "Speech detection model loading timed out.": "音声検出モデルの読み込みがタイムアウトしました。",
+   "Could not load the speech detection model.": "音声検出モデルを読み込めませんでした。",
+   "Tab audio disconnected. Restart captions.": "タブの音声が切断されました。字幕を再開してください。",
++  "Video sound only": "動画の音声のみ",
++  "Use “Video sound only” on a YouTube video tab.": "「動画の音声のみ」はYouTubeの動画タブで使ってください",
++  "Reload the YouTube tab, then start again.": "YouTubeのタブを再読み込みしてから開始してください",
++  "This video is copy-protected, so “Video sound only” is not available.": "この動画は著作権保護されているため「動画の音声のみ」は使えません",
++  "This browser cannot capture only the video sound. Use Speech Recognition instead.": "このブラウザは動画の音声だけを取り込めません。「音声認識」を使ってください",
++  "The video sound did not connect. Reload the tab.": "動画の音声に接続できませんでした。タブを再読み込みしてください",
++  "The video tab was reloaded. Start captions again.": "動画タブが再読み込みされました。もう一度開始してください",
+   "Could not save caption history. Export the history and check available space.": "字幕履歴を保存できませんでした。履歴を書き出し、空き容量を確認してください。",
+   "Could not save caption history.": "字幕履歴を保存できませんでした。",
+   "Some captions are incomplete. Check the history.": "一部の字幕が未完了です。履歴を確認してください。",
+diff --git a/extension/ui-messages-ko.mjs b/extension/ui-messages-ko.mjs
+index 9468b90..467241c 100644
+--- a/extension/ui-messages-ko.mjs
++++ b/extension/ui-messages-ko.mjs
+@@ -225,6 +225,13 @@ export const UI_KO = {
+   "Speech detection model loading timed out.": "음성 감지 모델을 불러오는 시간이 초과되었습니다.",
+   "Could not load the speech detection model.": "음성 감지 모델을 불러오지 못했습니다.",
+   "Tab audio disconnected. Restart captions.": "탭 오디오가 끊겼습니다. 자막을 다시 시작하세요.",
++  "Video sound only": "동영상 소리만",
++  "Use “Video sound only” on a YouTube video tab.": "“동영상 소리만”은 YouTube 동영상 탭에서 사용하세요",
++  "Reload the YouTube tab, then start again.": "YouTube 탭을 새로고침한 뒤 다시 시작하세요",
++  "This video is copy-protected, so “Video sound only” is not available.": "저작권 보호 동영상이라 “동영상 소리만”을 사용할 수 없습니다",
++  "This browser cannot capture only the video sound. Use Speech Recognition instead.": "이 브라우저는 동영상 소리만 가져올 수 없습니다. “음성 인식”을 사용하세요",
++  "The video sound did not connect. Reload the tab.": "동영상 소리에 연결하지 못했습니다. 탭을 새로고침하세요",
++  "The video tab was reloaded. Start captions again.": "동영상 탭이 새로고침되었습니다. 다시 시작하세요",
+   "Could not save caption history. Export the history and check available space.": "자막 기록을 저장하지 못했습니다. 기록을 내보내고 여유 공간을 확인하세요.",
+   "Could not save caption history.": "자막 기록을 저장하지 못했습니다.",
+   "Some captions are incomplete. Check the history.": "일부 자막이 완료되지 않았습니다. 기록을 확인하세요.",
+diff --git a/extension/ui-messages-zh-cn.mjs b/extension/ui-messages-zh-cn.mjs
+index 3bdaf46..8734c5a 100644
+--- a/extension/ui-messages-zh-cn.mjs
++++ b/extension/ui-messages-zh-cn.mjs
+@@ -1421,6 +1421,13 @@ Object.assign(UI_ZH_CN, {
+   "人聲模型載入逾時": "人声模型加载超时",
+   "人聲模型載入失敗": "人声模型加载失败",
+   "分頁音訊已中斷，請重新開始": "标签页音频已中断，请重新开始",
++  "僅影片聲音": "仅影片声音",
++  "「僅影片聲音」請在 YouTube 影片分頁使用": "“仅影片声音”请在 YouTube 影片标签页使用",
++  "請重新載入 YouTube 分頁後再開始": "请重新加载 YouTube 标签页后再开始",
++  "這部影片受版權保護，無法使用「僅影片聲音」": "这部影片受版权保护，无法使用“仅影片声音”",
++  "這個瀏覽器無法只擷取影片聲音，請改用「語音辨識」": "这个浏览器无法只捕获影片声音，请改用“语音辨识”",
++  "影片聲音未連線，請重新載入分頁": "影片声音未连接，请重新加载标签页",
++  "影片分頁已重新載入，請重新開始": "影片标签页已重新加载，请重新开始",
+   "字幕記錄無法儲存，請匯出記錄並檢查儲存空間": "字幕记录无法保存，请导出记录并检查存储空间",
+   "字幕記錄無法儲存": "字幕记录无法保存",
+   "部分字幕未完成，請檢查記錄": "部分字幕未完成，请查看记录",
+diff --git a/extension/ui-messages.mjs b/extension/ui-messages.mjs
+index 82ffe11..1156603 100644
+--- a/extension/ui-messages.mjs
++++ b/extension/ui-messages.mjs
+@@ -684,6 +684,13 @@ Object.assign(UI_EN, {
+   "人聲模型載入逾時": "Speech detection model loading timed out.",
+   "人聲模型載入失敗": "Could not load the speech detection model.",
+   "分頁音訊已中斷，請重新開始": "Tab audio disconnected. Restart captions.",
++  "僅影片聲音": "Video sound only",
++  "「僅影片聲音」請在 YouTube 影片分頁使用": "Use “Video sound only” on a YouTube video tab.",
++  "請重新載入 YouTube 分頁後再開始": "Reload the YouTube tab, then start again.",
++  "這部影片受版權保護，無法使用「僅影片聲音」": "This video is copy-protected, so “Video sound only” is not available.",
++  "這個瀏覽器無法只擷取影片聲音，請改用「語音辨識」": "This browser cannot capture only the video sound. Use Speech Recognition instead.",
++  "影片聲音未連線，請重新載入分頁": "The video sound did not connect. Reload the tab.",
++  "影片分頁已重新載入，請重新開始": "The video tab was reloaded. Start captions again.",
+   "字幕記錄無法儲存，請匯出記錄並檢查儲存空間": "Could not save caption history. Export the history and check available space.",
+   "字幕記錄無法儲存": "Could not save caption history.",
+   "部分字幕未完成，請檢查記錄": "Some captions are incomplete. Check the history.",

@@ -1,0 +1,7 @@
+測試副本	檢查	結果	原始日誌 SHA256
+desktop-fallback	第一次桌面測試	144 通過，1 失敗	d4e964fc0e82b38be83e36befcadb649e1608fccec3215a7e300e77a84fc201a
+desktop-fallback2	桌面測試	10 檔 145 通過	ae41c6dbdd449735a59c75a3d11d1b4fae8f5a04a1b3fbd9626007cbc3c2075c
+desktop-fallback2	擴充測試	8 通過，0 失敗	1c6fafcf0b8dd1d25f11df0d24cfc273fc425029d68ab9710e96056da4e053f4
+desktop-fallback2	TypeScript	通過	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+desktop-fallback2	桌面建置	通過，產出 34 項記錄	e0af098a81810352e29166d9ff3f9fd3b9532dcaf202f971b1ff84cd86aba5b3
+desktop-fallback2	封裝比對	4188 項通過	c7f12b148706491aeec0d00da08cbf60ea2a76fbce9324702d2afbf9774b12f9

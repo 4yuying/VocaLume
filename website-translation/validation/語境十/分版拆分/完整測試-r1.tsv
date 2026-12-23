@@ -1,0 +1,13 @@
+版本	tree	驗證	狀態碼	摘要
+4.7.4	bcebfc92	node	0	
+4.7.4	bcebfc92	web	0	
+4.7.4	bcebfc92	desktop	0	Test Files  168 passed (168) · Tests  1712 passed | 2 skipped (1714)
+4.7.4	bcebfc92	extension	0	ℹ tests 531 · ℹ pass 530 · ℹ fail 0 · ℹ skipped 1
+4.7.5	2dd7d38d	node	0	
+4.7.5	2dd7d38d	web	0	
+4.7.5	2dd7d38d	desktop	0	Test Files  168 passed (168) · Tests  1712 passed | 2 skipped (1714)
+4.7.5	2dd7d38d	extension	0	ℹ tests 543 · ℹ pass 542 · ℹ fail 0 · ℹ skipped 1
+4.7.6	68020bf5	node	0	
+4.7.6	68020bf5	web	0	
+4.7.6	68020bf5	desktop	0	Test Files  168 passed (168) · Tests  1720 passed | 2 skipped (1722)
+4.7.6	68020bf5	extension	0	ℹ tests 543 · ℹ pass 542 · ℹ fail 0 · ℹ skipped 1

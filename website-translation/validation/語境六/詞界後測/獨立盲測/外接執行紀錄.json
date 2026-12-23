@@ -1,0 +1,11 @@
+{
+ "time": "2026-12-21T09:24:08.160829+00:00",
+ "items": {
+  "bench/context6/external_round.py": "dfe84ac84e850c7c0558ffaa059e853d68edd5ac93d481cddb88828c23c39e89",
+  "validation/語境六/詞界後測/獨立盲測/候選封存.json": "6187ac04fa5b1223bed14766a59feb6b21a0b42bafc9f2bcc43ba35030ba7bc0",
+  "validation/語境六/詞界後測/獨立盲測/試題封存.json": "c59bdbe258336cb234ee9096f968adadd155b6b426fda6f368e6cdf236744c9c"
+ },
+ "outputsBeforeRevision": 0,
+ "reason": "內碟空間不足。改用外接家目錄、快取和設定檔。維持已封存的研究組、引擎、評分、題目和順序。獨立後測不測速度。",
+ "launch": "連續五次全機 CPU 合計低於 330%，壓力正常，無競爭推論，無新增換出。可用比例至少 60%，實體空閒與檔案頁合計至少 4300 MiB，交換空間至少 1000 MiB，外接卷至少 5000 MiB。內碟只留作系統使用，至少 128 MiB 且取樣期間可用空間下降不超過 6 MiB。"
+}

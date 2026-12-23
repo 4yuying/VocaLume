@@ -1,0 +1,757 @@
+趟	順序	版本	KV	語言	段	併行	耗時μs	首詞μs	tokens	重算	RSS KiB	原文	參考	結果
+1	1	four	f16	en	1	4	210024	36042	14	0	821712	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+1	1	four	f16	en	2	4	228799	60210	17	0	821712	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+1	1	four	f16	en	3	4	256984	86399	21	0	821712	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+1	1	four	f16	en	4	4	256998	109713	21	1	821712	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+1	1	four	f16	en	5	4	179886	23921	14	0	821776	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+1	1	four	f16	en	6	4	223353	46696	21	0	821776	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+1	1	four	f16	en	7	4	230239	70008	22	0	821776	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+1	1	four	f16	en	8	4	216966	89585	20	0	821776	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+1	1	four	f16	en	9	4	250344	26351	24	0	821792	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+1	1	four	f16	en	10	4	195966	47134	16	0	821792	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+1	1	four	f16	en	11	4	216849	69018	19	0	821792	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+1	1	four	f16	en	12	4	256335	92364	25	0	821792	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+1	1	four	f16	en	13	4	208142	25193	18	0	821792	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+1	1	four	f16	en	14	4	177114	48441	13	0	821792	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+1	1	four	f16	en	15	4	213539	71270	19	0	821792	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+1	1	four	f16	en	16	4	189978	94066	15	0	821792	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+1	1	four	f16	en	17	2	180872	19067	25	0	821824	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+1	1	four	f16	en	18	2	115365	42980	12	0	821824	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+1	1	four	f16	ja	1	4	194874	23356	18	0	821840	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+1	1	four	f16	ja	2	4	175471	46036	14	0	821840	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+1	1	four	f16	ja	3	4	162444	69525	12	0	821840	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+1	1	four	f16	ja	4	4	168860	87643	13	0	821840	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+1	1	four	f16	ja	5	4	149892	23295	10	0	821856	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+1	1	four	f16	ja	6	4	204682	45895	19	0	821856	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+1	1	four	f16	ja	7	4	199508	68677	18	0	821856	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+1	1	four	f16	ja	8	4	174885	86881	14	0	821856	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+1	1	four	f16	ja	9	4	202441	24019	17	0	821920	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+1	1	four	f16	ja	10	4	209028	41753	18	1	821920	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+1	1	four	f16	ja	11	4	241477	60407	24	0	821920	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+1	1	four	f16	ja	12	4	221294	82745	20	0	821920	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+1	1	four	f16	ja	13	4	201070	23473	16	0	821936	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+1	1	four	f16	ja	14	4	201094	45930	16	0	821936	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+1	1	four	f16	ja	15	4	201116	69947	16	0	821936	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+1	1	four	f16	ja	16	4	194851	92679	15	1	821936	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+1	1	four	f16	ja	17	2	128598	18501	15	0	821936	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+1	1	four	f16	ja	18	2	113048	42055	12	0	821936	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。
+1	2	split4	f16	en	1	4	212832	43006	14	0	825088	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+1	2	split4	f16	en	2	4	230641	66842	17	0	825088	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+1	2	split4	f16	en	3	4	253278	92365	21	0	825088	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+1	2	split4	f16	en	4	4	253292	115711	21	1	825088	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+1	2	split4	f16	en	5	4	169530	23378	14	0	825104	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+1	2	split4	f16	en	6	4	210578	45698	21	0	825104	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+1	2	split4	f16	en	7	4	215356	67802	22	0	825104	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+1	2	split4	f16	en	8	4	204639	86090	20	0	825104	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+1	2	split4	f16	en	9	4	256342	23402	24	0	824992	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+1	2	split4	f16	en	10	4	177508	40927	16	0	824992	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+1	2	split4	f16	en	11	4	209113	59460	19	0	824992	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+1	2	split4	f16	en	12	4	260964	81741	25	0	824992	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+1	2	split4	f16	en	13	4	218645	24233	18	0	825008	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+1	2	split4	f16	en	14	4	169276	46660	13	0	825008	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+1	2	split4	f16	en	15	4	223283	69012	19	0	825008	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+1	2	split4	f16	en	16	4	190362	91659	15	0	825008	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+1	2	split4	f16	en	17	2	170685	19342	25	0	824992	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+1	2	split4	f16	en	18	2	110354	42513	12	0	824992	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+1	2	split4	f16	ja	1	4	193698	22885	18	0	824976	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+1	2	split4	f16	ja	2	4	174886	45557	14	0	824976	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+1	2	split4	f16	ja	3	4	158511	68466	12	0	824976	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+1	2	split4	f16	ja	4	4	169019	86697	13	0	824976	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+1	2	split4	f16	ja	5	4	146571	23010	10	0	824960	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+1	2	split4	f16	ja	6	4	197756	45416	19	0	824960	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+1	2	split4	f16	ja	7	4	192941	68330	18	0	824960	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+1	2	split4	f16	ja	8	4	170261	86427	14	0	824960	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+1	2	split4	f16	ja	9	4	198526	24206	17	0	824960	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+1	2	split4	f16	ja	10	4	204684	42189	18	1	824960	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+1	2	split4	f16	ja	11	4	235386	60846	24	0	824960	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+1	2	split4	f16	ja	12	4	216273	83348	20	0	824960	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+1	2	split4	f16	ja	13	4	196034	23031	16	0	824992	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+1	2	split4	f16	ja	14	4	196050	45522	16	0	824992	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+1	2	split4	f16	ja	15	4	196064	68863	16	0	824992	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+1	2	split4	f16	ja	16	4	189741	91582	15	1	824992	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+1	2	split4	f16	ja	17	2	124121	18651	15	0	824960	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+1	2	split4	f16	ja	18	2	110168	41792	12	0	824960	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。
+1	3	flat4	f16	en	1	4	206450	36505	14	0	826656	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+1	3	flat4	f16	en	2	4	225286	55611	17	0	826656	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+1	3	flat4	f16	en	3	4	249295	73705	21	0	826656	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+1	3	flat4	f16	en	4	4	249319	92818	21	1	826656	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+1	3	flat4	f16	en	5	4	163378	19804	14	0	826640	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+1	3	flat4	f16	en	6	4	206506	37839	21	0	826640	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+1	3	flat4	f16	en	7	4	211519	56403	22	0	826640	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+1	3	flat4	f16	en	8	4	200389	74913	20	0	826640	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+1	3	flat4	f16	en	9	4	223549	18580	24	0	826640	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+1	3	flat4	f16	en	10	4	174586	36733	16	0	826640	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+1	3	flat4	f16	en	11	4	193694	55325	19	0	826640	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+1	3	flat4	f16	en	12	4	229077	73576	25	0	826640	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+1	3	flat4	f16	en	13	4	191948	19793	18	0	826640	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+1	3	flat4	f16	en	14	4	161148	39605	13	0	826640	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+1	3	flat4	f16	en	15	4	197274	58587	19	0	826640	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+1	3	flat4	f16	en	16	4	173738	77891	15	0	826640	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+1	3	flat4	f16	en	17	2	174594	19369	25	0	826672	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+1	3	flat4	f16	en	18	2	109220	37304	12	0	826672	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+1	3	flat4	f16	ja	1	4	188590	20684	18	0	826672	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+1	3	flat4	f16	ja	2	4	167988	39622	14	0	826672	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+1	3	flat4	f16	ja	3	4	155132	58857	12	0	826672	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+1	3	flat4	f16	ja	4	4	161704	77809	13	0	826672	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+1	3	flat4	f16	ja	5	4	140663	19642	10	0	826688	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+1	3	flat4	f16	ja	6	4	195670	38049	19	0	826688	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+1	3	flat4	f16	ja	7	4	190271	57197	18	0	826688	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+1	3	flat4	f16	ja	8	4	166056	75917	14	0	826688	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+1	3	flat4	f16	ja	9	4	194962	18693	17	0	826704	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+1	3	flat4	f16	ja	10	4	201423	36603	18	1	826704	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+1	3	flat4	f16	ja	11	4	233724	55644	24	0	826704	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+1	3	flat4	f16	ja	12	4	213484	73780	20	0	826704	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+1	3	flat4	f16	ja	13	4	184045	19326	16	0	826672	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+1	3	flat4	f16	ja	14	4	184069	37784	16	0	826672	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+1	3	flat4	f16	ja	15	4	184090	55768	16	0	826672	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+1	3	flat4	f16	ja	16	4	177709	74499	15	1	826672	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+1	3	flat4	f16	ja	17	2	123619	19239	15	0	826640	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+1	3	flat4	f16	ja	18	2	108629	37165	12	0	826640	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。
+1	4	both4	f16	en	1	4	203330	35845	14	0	822208	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+1	4	both4	f16	en	2	4	222481	56116	17	0	822208	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+1	4	both4	f16	en	3	4	247752	75291	21	0	822208	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+1	4	both4	f16	en	4	4	247768	96568	21	1	822208	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+1	4	both4	f16	en	5	4	172234	20314	14	0	822240	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+1	4	both4	f16	en	6	4	214608	39040	21	0	822240	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+1	4	both4	f16	en	7	4	219709	60112	22	0	822240	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+1	4	both4	f16	en	8	4	208498	79970	20	0	822240	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+1	4	both4	f16	en	9	4	255834	18753	24	0	822336	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+1	4	both4	f16	en	10	4	173647	36676	16	0	822336	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+1	4	both4	f16	en	11	4	206649	55485	19	0	822336	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+1	4	both4	f16	en	12	4	260457	73705	25	0	822336	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+1	4	both4	f16	en	13	4	206858	19540	18	0	822336	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+1	4	both4	f16	en	14	4	155244	38382	13	0	822336	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+1	4	both4	f16	en	15	4	211485	56468	19	0	822336	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+1	4	both4	f16	en	16	4	177513	74870	15	0	822336	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+1	4	both4	f16	en	17	2	171596	19177	25	0	822368	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+1	4	both4	f16	en	18	2	108902	36987	12	0	822368	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+1	4	both4	f16	ja	1	4	181189	18624	18	0	822368	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+1	4	both4	f16	ja	2	4	162479	36924	14	0	822368	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+1	4	both4	f16	ja	3	4	145921	55836	12	0	822368	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+1	4	both4	f16	ja	4	4	156568	74212	13	0	822368	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+1	4	both4	f16	ja	5	4	133933	19315	10	0	822368	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+1	4	both4	f16	ja	6	4	185378	37240	19	0	822368	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+1	4	both4	f16	ja	7	4	180544	55781	18	0	822368	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+1	4	both4	f16	ja	8	4	157629	74140	14	0	822368	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+1	4	both4	f16	ja	9	4	189483	18546	17	0	822384	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+1	4	both4	f16	ja	10	4	195565	36273	18	1	822384	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+1	4	both4	f16	ja	11	4	225873	55262	24	0	822384	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+1	4	both4	f16	ja	12	4	207126	73246	20	0	822384	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+1	4	both4	f16	ja	13	4	182103	19264	16	0	822416	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+1	4	both4	f16	ja	14	4	182120	38763	16	0	822416	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+1	4	both4	f16	ja	15	4	182137	57973	16	0	822416	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+1	4	both4	f16	ja	16	4	176009	76710	15	1	822416	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+1	4	both4	f16	ja	17	2	120156	19020	15	0	822416	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+1	4	both4	f16	ja	18	2	106116	36850	12	0	822416	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。
+1	5	pack4	f16	en	1	4	160392	49603	14	0	816112	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+1	5	pack4	f16	en	2	4	179138	49629	17	0	816112	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+1	5	pack4	f16	en	3	4	203243	49631	21	0	816112	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+1	5	pack4	f16	en	4	4	203265	49642	21	1	816112	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+1	5	pack4	f16	en	5	4	120206	34594	14	0	816192	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+1	5	pack4	f16	en	6	4	162732	34601	21	0	816192	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+1	5	pack4	f16	en	7	4	167802	34603	22	0	816192	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+1	5	pack4	f16	en	8	4	156583	34634	20	0	816192	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+1	5	pack4	f16	en	9	4	170170	22841	24	0	816224	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+1	5	pack4	f16	en	10	4	121491	22859	16	0	816224	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+1	5	pack4	f16	en	11	4	139905	22878	19	0	816224	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+1	5	pack4	f16	en	12	4	175257	22901	25	0	816224	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+1	5	pack4	f16	en	13	4	146617	34631	18	0	816272	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+1	5	pack4	f16	en	14	4	116218	34645	13	0	816272	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+1	5	pack4	f16	en	15	4	152637	34665	19	0	816272	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+1	5	pack4	f16	en	16	4	128518	34684	15	0	816272	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+1	5	pack4	f16	en	17	2	177855	21958	25	0	775376	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+1	5	pack4	f16	en	18	2	107198	21965	12	0	775376	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+1	5	pack4	f16	ja	1	4	130727	23986	18	0	775408	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+1	5	pack4	f16	ja	2	4	111342	23995	14	0	775408	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+1	5	pack4	f16	ja	3	4	98846	24014	12	0	775408	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+1	5	pack4	f16	ja	4	4	105190	24041	13	0	775408	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+1	5	pack4	f16	ja	5	4	95202	33959	10	0	775424	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+1	5	pack4	f16	ja	6	4	148232	33982	19	0	775424	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+1	5	pack4	f16	ja	7	4	143202	34007	18	0	775424	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+1	5	pack4	f16	ja	8	4	119516	34029	14	0	775424	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+1	5	pack4	f16	ja	9	4	140380	22754	17	0	775520	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+1	5	pack4	f16	ja	10	4	146622	22775	18	1	775520	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+1	5	pack4	f16	ja	11	4	177819	22802	24	0	775520	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+1	5	pack4	f16	ja	12	4	158546	22826	20	0	775520	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+1	5	pack4	f16	ja	13	4	149610	34156	16	0	760688	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+1	5	pack4	f16	ja	14	4	149632	34174	16	0	760688	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+1	5	pack4	f16	ja	15	4	149654	34195	16	0	760688	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+1	5	pack4	f16	ja	16	4	143166	34217	15	1	760688	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+1	5	pack4	f16	ja	17	2	114028	24436	15	0	761360	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+1	5	pack4	f16	ja	18	2	99056	24446	12	0	761360	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。
+1	6	pack4split	f16	en	1	4	167915	69290	14	0	816064	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+1	6	pack4split	f16	en	2	4	185632	69313	17	0	816064	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+1	6	pack4split	f16	en	3	4	208748	69315	21	0	816064	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+1	6	pack4split	f16	en	4	4	208765	69316	21	1	816064	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+1	6	pack4split	f16	en	5	4	139732	56582	14	0	816144	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+1	6	pack4split	f16	en	6	4	180707	56590	21	0	816144	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+1	6	pack4split	f16	en	7	4	185661	56591	22	0	816144	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+1	6	pack4split	f16	en	8	4	174780	56592	20	0	816144	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+1	6	pack4split	f16	en	9	4	224678	48353	24	0	816112	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+1	6	pack4split	f16	en	10	4	144350	48360	16	0	816112	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+1	6	pack4split	f16	en	11	4	176221	48361	19	0	816112	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+1	6	pack4split	f16	en	12	4	229276	48362	25	0	816112	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+1	6	pack4split	f16	en	13	4	184186	58376	18	0	816096	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+1	6	pack4split	f16	en	14	4	135438	58391	13	0	816096	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+1	6	pack4split	f16	en	15	4	188795	58395	19	0	816096	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+1	6	pack4split	f16	en	16	4	156267	58422	15	0	816096	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+1	6	pack4split	f16	en	17	2	160412	33094	25	0	816240	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+1	6	pack4split	f16	en	18	2	100571	33098	12	0	816240	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+1	6	pack4split	f16	ja	1	4	173458	65732	18	0	816272	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+1	6	pack4split	f16	ja	2	4	154763	65741	14	0	816272	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+1	6	pack4split	f16	ja	3	4	138377	65742	12	0	816272	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+1	6	pack4split	f16	ja	4	4	148910	65752	13	0	816272	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+1	6	pack4split	f16	ja	5	4	106590	46970	10	0	816304	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+1	6	pack4split	f16	ja	6	4	157487	46976	19	0	816304	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+1	6	pack4split	f16	ja	7	4	152682	46977	18	0	816304	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+1	6	pack4split	f16	ja	8	4	130156	46978	14	0	816304	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+1	6	pack4split	f16	ja	9	4	165752	51865	17	0	816352	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+1	6	pack4split	f16	ja	10	4	171841	51872	18	1	816352	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+1	6	pack4split	f16	ja	11	4	201861	51873	24	0	816352	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+1	6	pack4split	f16	ja	12	4	183286	51874	20	0	816352	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+1	6	pack4split	f16	ja	13	4	154686	47017	16	0	816400	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+1	6	pack4split	f16	ja	14	4	154706	47033	16	0	816400	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+1	6	pack4split	f16	ja	15	4	154720	47041	16	0	816400	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+1	6	pack4split	f16	ja	16	4	148601	47073	15	1	816400	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+1	6	pack4split	f16	ja	17	2	114318	30754	15	0	816432	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+1	6	pack4split	f16	ja	18	2	100148	30761	12	0	816432	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。
+1	7	pack4head	f16	en	1	4	169859	61995	14	0	802992	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+1	7	pack4head	f16	en	2	4	188094	62023	17	0	802992	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+1	7	pack4head	f16	en	3	4	211656	62025	21	0	802992	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+1	7	pack4head	f16	en	4	4	211686	62044	21	1	802992	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+1	7	pack4head	f16	en	5	4	127996	41054	14	0	797840	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+1	7	pack4head	f16	en	6	4	171366	41057	21	0	797840	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+1	7	pack4head	f16	en	7	4	176907	41087	22	0	797840	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+1	7	pack4head	f16	en	8	4	164814	19306	20	0	797840	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+1	7	pack4head	f16	en	9	4	186502	40252	24	0	797840	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+1	7	pack4head	f16	en	10	4	138689	21459	16	0	797840	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+1	7	pack4head	f16	en	11	4	156985	21486	19	0	797840	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+1	7	pack4head	f16	en	12	4	191578	40256	25	0	797840	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+1	7	pack4head	f16	en	13	4	152059	42032	18	0	798432	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+1	7	pack4head	f16	en	14	4	121994	42039	13	0	798432	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+1	7	pack4head	f16	en	15	4	157068	42066	19	0	798432	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+1	7	pack4head	f16	en	16	4	134239	42086	15	0	798432	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+1	7	pack4head	f16	en	17	2	169766	19090	25	0	794880	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+1	7	pack4head	f16	en	18	2	108080	37870	12	0	794880	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+1	7	pack4head	f16	ja	1	4	148414	39602	18	0	772928	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+1	7	pack4head	f16	ja	2	4	129158	39632	14	0	772928	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+1	7	pack4head	f16	ja	3	4	116739	39663	12	0	772928	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+1	7	pack4head	f16	ja	4	4	123024	19043	13	0	772928	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+1	7	pack4head	f16	ja	5	4	102142	40534	10	0	772928	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+1	7	pack4head	f16	ja	6	4	155087	40567	19	0	772928	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+1	7	pack4head	f16	ja	7	4	150074	40600	18	0	772928	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+1	7	pack4head	f16	ja	8	4	126545	19330	14	0	772928	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+1	7	pack4head	f16	ja	9	4	157443	39761	17	0	772912	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+1	7	pack4head	f16	ja	10	4	163679	21183	18	1	772912	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+1	7	pack4head	f16	ja	11	4	194862	21200	24	0	772912	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+1	7	pack4head	f16	ja	12	4	175644	39773	20	0	772912	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+1	7	pack4head	f16	ja	13	4	138336	30979	16	0	772944	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+1	7	pack4head	f16	ja	14	4	138358	30994	16	0	772944	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+1	7	pack4head	f16	ja	15	4	138378	31019	16	0	772944	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+1	7	pack4head	f16	ja	16	4	132071	31047	15	1	772944	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+1	7	pack4head	f16	ja	17	2	122896	19036	15	0	772896	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+1	7	pack4head	f16	ja	18	2	107954	37761	12	0	772896	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。
+2	1	split4	f16	en	1	4	221817	48071	14	0	824096	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+2	1	split4	f16	en	2	4	240114	72732	17	0	824096	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+2	1	split4	f16	en	3	4	263943	99373	21	0	824096	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+2	1	split4	f16	en	4	4	263953	122992	21	1	824096	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+2	1	split4	f16	en	5	4	172713	23429	14	0	824128	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+2	1	split4	f16	en	6	4	215015	46276	21	0	824128	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+2	1	split4	f16	en	7	4	219881	68944	22	0	824128	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+2	1	split4	f16	en	8	4	208714	87503	20	0	824128	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+2	1	split4	f16	en	9	4	259168	23168	24	0	824160	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+2	1	split4	f16	en	10	4	178877	41031	16	0	824160	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+2	1	split4	f16	en	11	4	211124	59650	19	0	824160	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+2	1	split4	f16	en	12	4	263768	81907	25	0	824160	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+2	1	split4	f16	en	13	4	226032	24218	18	0	824160	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+2	1	split4	f16	en	14	4	173628	47437	13	0	824160	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+2	1	split4	f16	en	15	4	231156	70052	19	0	824160	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+2	1	split4	f16	en	16	4	195975	93449	15	0	824160	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+2	1	split4	f16	en	17	2	174807	19332	25	0	824192	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+2	1	split4	f16	en	18	2	112948	43658	12	0	824192	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+2	1	split4	f16	ja	1	4	197344	23298	18	0	824192	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+2	1	split4	f16	ja	2	4	177593	46048	14	0	824192	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+2	1	split4	f16	ja	3	4	160751	69058	12	0	824192	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+2	1	split4	f16	ja	4	4	171624	87572	13	0	824192	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+2	1	split4	f16	ja	5	4	149692	23820	10	0	824080	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+2	1	split4	f16	ja	6	4	202693	46289	19	0	824080	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+2	1	split4	f16	ja	7	4	197778	69085	18	0	824080	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+2	1	split4	f16	ja	8	4	174445	87542	14	0	824080	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+2	1	split4	f16	ja	9	4	202774	24233	17	0	824064	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+2	1	split4	f16	ja	10	4	209336	42139	18	1	824064	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+2	1	split4	f16	ja	11	4	245743	61245	24	0	824064	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+2	1	split4	f16	ja	12	4	222080	84441	20	0	824064	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+2	1	split4	f16	ja	13	4	201349	23742	16	0	824080	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+2	1	split4	f16	ja	14	4	201362	46359	16	0	824080	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+2	1	split4	f16	ja	15	4	201376	70193	16	0	824080	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+2	1	split4	f16	ja	16	4	194705	93149	15	1	824080	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+2	1	split4	f16	ja	17	2	127056	19105	15	0	824080	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+2	1	split4	f16	ja	18	2	112767	42569	12	0	824080	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。
+2	2	flat4	f16	en	1	4	228241	44633	14	0	793680	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+2	2	flat4	f16	en	2	4	248331	65628	17	0	793680	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+2	2	flat4	f16	en	3	4	274547	85233	21	0	793680	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+2	2	flat4	f16	en	4	4	274565	107166	21	1	793680	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+2	2	flat4	f16	en	5	4	166950	19552	14	0	793872	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+2	2	flat4	f16	en	6	4	211451	37661	21	0	793872	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+2	2	flat4	f16	en	7	4	216571	57581	22	0	793872	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+2	2	flat4	f16	en	8	4	204970	76903	20	0	793872	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+2	2	flat4	f16	en	9	4	225370	18710	24	0	793840	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+2	2	flat4	f16	en	10	4	176004	36651	16	0	793840	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+2	2	flat4	f16	en	11	4	194977	56115	19	0	793840	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+2	2	flat4	f16	en	12	4	230570	74569	25	0	793840	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+2	2	flat4	f16	en	13	4	192457	19677	18	0	793904	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+2	2	flat4	f16	en	14	4	160713	38916	13	0	793904	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+2	2	flat4	f16	en	15	4	197907	58138	19	0	793904	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+2	2	flat4	f16	en	16	4	173763	76954	15	0	793904	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+2	2	flat4	f16	en	17	2	178556	19402	25	0	793936	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+2	2	flat4	f16	en	18	2	110809	37606	12	0	793936	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+2	2	flat4	f16	ja	1	4	184421	18864	18	0	793920	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+2	2	flat4	f16	ja	2	4	164664	37686	14	0	793920	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+2	2	flat4	f16	ja	3	4	151963	56994	12	0	793920	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+2	2	flat4	f16	ja	4	4	158320	75807	13	0	793920	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+2	2	flat4	f16	ja	5	4	137876	19374	10	0	793936	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+2	2	flat4	f16	ja	6	4	195550	37468	19	0	793936	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+2	2	flat4	f16	ja	7	4	189754	56109	18	0	793936	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+2	2	flat4	f16	ja	8	4	164244	74493	14	0	793936	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+2	2	flat4	f16	ja	9	4	200351	19050	17	0	793920	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+2	2	flat4	f16	ja	10	4	206783	37192	18	1	793920	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+2	2	flat4	f16	ja	11	4	241378	56527	24	0	793920	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+2	2	flat4	f16	ja	12	4	219402	75070	20	0	793920	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+2	2	flat4	f16	ja	13	4	195573	19697	16	0	793920	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+2	2	flat4	f16	ja	14	4	195595	38979	16	0	793920	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+2	2	flat4	f16	ja	15	4	195617	57892	16	0	793920	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+2	2	flat4	f16	ja	16	4	189050	79003	15	1	793920	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+2	2	flat4	f16	ja	17	2	128090	19618	15	0	793888	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+2	2	flat4	f16	ja	18	2	112575	38396	12	0	793888	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。
+2	3	both4	f16	en	1	4	200753	28834	14	0	819200	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+2	3	both4	f16	en	2	4	219763	50653	17	0	819200	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+2	3	both4	f16	en	3	4	243601	70324	21	0	819200	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+2	3	both4	f16	en	4	4	243618	91108	21	1	819200	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+2	3	both4	f16	en	5	4	176879	21486	14	0	819248	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+2	3	both4	f16	en	6	4	222355	39938	21	0	819248	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+2	3	both4	f16	en	7	4	227426	59878	22	0	819248	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+2	3	both4	f16	en	8	4	215133	79938	20	0	819248	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+2	3	both4	f16	en	9	4	269324	19326	24	0	819296	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+2	3	both4	f16	en	10	4	183380	38594	16	0	819296	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+2	3	both4	f16	en	11	4	217585	59412	19	0	819296	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+2	3	both4	f16	en	12	4	275472	78665	25	0	819296	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+2	3	both4	f16	en	13	4	222991	20138	18	0	819312	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+2	3	both4	f16	en	14	4	168080	39751	13	0	819312	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+2	3	both4	f16	en	15	4	227924	58800	19	0	819312	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+2	3	both4	f16	en	16	4	190864	79917	15	0	819312	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+2	3	both4	f16	en	17	2	181560	21541	25	0	819328	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+2	3	both4	f16	en	18	2	114422	40720	12	0	819328	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+2	3	both4	f16	ja	1	4	188211	20101	18	0	819328	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+2	3	both4	f16	ja	2	4	167682	39098	14	0	819328	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+2	3	both4	f16	ja	3	4	150630	58217	12	0	819328	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+2	3	both4	f16	ja	4	4	161721	76891	13	0	819328	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+2	3	both4	f16	ja	5	4	138131	19424	10	0	819328	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+2	3	both4	f16	ja	6	4	191551	37814	19	0	819328	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+2	3	both4	f16	ja	7	4	186583	56830	18	0	819328	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+2	3	both4	f16	ja	8	4	162802	75539	14	0	819328	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+2	3	both4	f16	ja	9	4	194526	19436	17	0	819376	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+2	3	both4	f16	ja	10	4	200767	37712	18	1	819376	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+2	3	both4	f16	ja	11	4	232515	56886	24	0	819376	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+2	3	both4	f16	ja	12	4	212890	75224	20	0	819376	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+2	3	both4	f16	ja	13	4	183479	19314	16	0	819392	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+2	3	both4	f16	ja	14	4	183489	38141	16	0	819392	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+2	3	both4	f16	ja	15	4	183508	56424	16	0	819392	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+2	3	both4	f16	ja	16	4	176852	75332	15	1	819392	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+2	3	both4	f16	ja	17	2	121539	19262	15	0	819392	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+2	3	both4	f16	ja	18	2	106811	37363	12	0	819392	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。
+2	4	pack4	f16	en	1	4	151460	46525	14	0	824800	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+2	4	pack4	f16	en	2	4	170767	46544	17	0	824800	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+2	4	pack4	f16	en	3	4	195656	46546	21	0	824800	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+2	4	pack4	f16	en	4	4	195678	46547	21	1	824800	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+2	4	pack4	f16	en	5	4	122980	35097	14	0	824880	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+2	4	pack4	f16	en	6	4	166523	35105	21	0	824880	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+2	4	pack4	f16	en	7	4	171563	35107	22	0	824880	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+2	4	pack4	f16	en	8	4	160402	35108	20	0	824880	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+2	4	pack4	f16	en	9	4	173221	23405	24	0	824912	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+2	4	pack4	f16	en	10	4	124261	23409	16	0	824912	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+2	4	pack4	f16	en	11	4	142975	23411	19	0	824912	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+2	4	pack4	f16	en	12	4	178255	23426	25	0	824912	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+2	4	pack4	f16	en	13	4	147610	35183	18	0	824912	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+2	4	pack4	f16	en	14	4	116741	35188	13	0	824912	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+2	4	pack4	f16	en	15	4	152760	35189	19	0	824912	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+2	4	pack4	f16	en	16	4	129317	35199	15	0	824912	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+2	4	pack4	f16	en	17	2	157237	21079	25	0	825040	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+2	4	pack4	f16	en	18	2	92893	21083	12	0	825040	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+2	4	pack4	f16	ja	1	4	132485	23466	18	0	825040	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+2	4	pack4	f16	ja	2	4	112106	23473	14	0	825040	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+2	4	pack4	f16	ja	3	4	99558	23474	12	0	825040	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+2	4	pack4	f16	ja	4	4	105868	23475	13	0	825040	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+2	4	pack4	f16	ja	5	4	97709	34791	10	0	825056	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+2	4	pack4	f16	ja	6	4	151799	34795	19	0	825056	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+2	4	pack4	f16	ja	7	4	146755	34800	18	0	825056	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+2	4	pack4	f16	ja	8	4	122374	34814	14	0	825056	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+2	4	pack4	f16	ja	9	4	144347	23670	17	0	825104	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+2	4	pack4	f16	ja	10	4	150613	23675	18	1	825104	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+2	4	pack4	f16	ja	11	4	182694	23676	24	0	825104	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+2	4	pack4	f16	ja	12	4	162878	23688	20	0	825104	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+2	4	pack4	f16	ja	13	4	144748	34314	16	0	825120	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+2	4	pack4	f16	ja	14	4	144771	34318	16	0	825120	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+2	4	pack4	f16	ja	15	4	144791	34319	16	0	825120	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+2	4	pack4	f16	ja	16	4	138162	34332	15	1	825120	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+2	4	pack4	f16	ja	17	2	108248	20986	15	0	825216	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+2	4	pack4	f16	ja	18	2	93283	20991	12	0	825216	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。
+2	5	pack4split	f16	en	1	4	170270	69733	14	0	812992	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+2	5	pack4split	f16	en	2	4	188494	69755	17	0	812992	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+2	5	pack4split	f16	en	3	4	212018	69757	21	0	812992	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+2	5	pack4split	f16	en	4	4	212049	69758	21	1	812992	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+2	5	pack4split	f16	en	5	4	141019	57922	14	0	813152	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+2	5	pack4split	f16	en	6	4	181945	57929	21	0	813152	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+2	5	pack4split	f16	en	7	4	186828	57930	22	0	813152	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+2	5	pack4split	f16	en	8	4	176096	57931	20	0	813152	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+2	5	pack4split	f16	en	9	4	221540	47292	24	0	813216	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+2	5	pack4split	f16	en	10	4	143154	47296	16	0	813216	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+2	5	pack4split	f16	en	11	4	174455	47297	19	0	813216	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+2	5	pack4split	f16	en	12	4	226130	47308	25	0	813216	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+2	5	pack4split	f16	en	13	4	184248	57783	18	0	813248	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+2	5	pack4split	f16	en	14	4	135292	57797	13	0	813248	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+2	5	pack4split	f16	en	15	4	188775	57806	19	0	813248	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+2	5	pack4split	f16	en	16	4	156064	57816	15	0	813248	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+2	5	pack4split	f16	en	17	2	162465	31137	25	0	812144	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+2	5	pack4split	f16	en	18	2	101174	31141	12	0	812144	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+2	5	pack4split	f16	ja	1	4	171611	62852	18	0	810800	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+2	5	pack4split	f16	ja	2	4	152197	62857	14	0	810800	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+2	5	pack4split	f16	ja	3	4	135154	62859	12	0	810800	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+2	5	pack4split	f16	ja	4	4	146260	62883	13	0	810800	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+2	5	pack4split	f16	ja	5	4	109266	47412	10	0	804928	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+2	5	pack4split	f16	ja	6	4	162043	47421	19	0	804928	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+2	5	pack4split	f16	ja	7	4	156692	47423	18	0	804928	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+2	5	pack4split	f16	ja	8	4	133301	47423	14	0	804928	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+2	5	pack4split	f16	ja	9	4	169186	53946	17	0	801232	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+2	5	pack4split	f16	ja	10	4	175347	53956	18	1	801232	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+2	5	pack4split	f16	ja	11	4	205701	53958	24	0	801232	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+2	5	pack4split	f16	ja	12	4	186922	53959	20	0	801232	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+2	5	pack4split	f16	ja	13	4	151575	47476	16	0	801216	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+2	5	pack4split	f16	ja	14	4	151591	47497	16	0	801216	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+2	5	pack4split	f16	ja	15	4	151609	47514	16	0	801216	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+2	5	pack4split	f16	ja	16	4	145466	47540	15	1	801216	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+2	5	pack4split	f16	ja	17	2	110702	28686	15	0	801072	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+2	5	pack4split	f16	ja	18	2	96574	28690	12	0	801072	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。
+2	6	pack4head	f16	en	1	4	173380	59413	14	0	819088	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+2	6	pack4head	f16	en	2	4	192051	59435	17	0	819088	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+2	6	pack4head	f16	en	3	4	216159	59457	21	0	819088	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+2	6	pack4head	f16	en	4	4	216195	59496	21	1	819088	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+2	6	pack4head	f16	en	5	4	128727	42859	14	0	819184	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+2	6	pack4head	f16	en	6	4	171294	42862	21	0	819184	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+2	6	pack4head	f16	en	7	4	176299	42892	22	0	819184	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+2	6	pack4head	f16	en	8	4	165145	21001	20	0	819184	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+2	6	pack4head	f16	en	9	4	187624	40064	24	0	819184	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+2	6	pack4head	f16	en	10	4	139893	21499	16	0	819184	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+2	6	pack4head	f16	en	11	4	158238	21519	19	0	819184	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+2	6	pack4head	f16	en	12	4	192637	40068	25	0	819184	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+2	6	pack4head	f16	en	13	4	152487	42350	18	0	819744	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+2	6	pack4head	f16	en	14	4	122463	42365	13	0	819744	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+2	6	pack4head	f16	en	15	4	157570	42384	19	0	819744	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+2	6	pack4head	f16	en	16	4	134733	42403	15	0	819744	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+2	6	pack4head	f16	en	17	2	170590	19700	25	0	819776	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+2	6	pack4head	f16	en	18	2	108849	38686	12	0	819776	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+2	6	pack4head	f16	ja	1	4	146575	39727	18	0	819776	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+2	6	pack4head	f16	ja	2	4	127403	39753	14	0	819776	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+2	6	pack4head	f16	ja	3	4	115021	39774	12	0	819776	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+2	6	pack4head	f16	ja	4	4	121290	19370	13	0	819776	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+2	6	pack4head	f16	ja	5	4	102257	40493	10	0	819808	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+2	6	pack4head	f16	ja	6	4	155227	40503	19	0	819808	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+2	6	pack4head	f16	ja	7	4	150189	40513	18	0	819808	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+2	6	pack4head	f16	ja	8	4	126556	19259	14	0	819808	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+2	6	pack4head	f16	ja	9	4	157729	39698	17	0	819776	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+2	6	pack4head	f16	ja	10	4	164029	21040	18	1	819776	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+2	6	pack4head	f16	ja	11	4	195280	21058	24	0	819776	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+2	6	pack4head	f16	ja	12	4	175926	39708	20	0	819776	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+2	6	pack4head	f16	ja	13	4	139998	31203	16	0	819744	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+2	6	pack4head	f16	ja	14	4	140021	31218	16	0	819744	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+2	6	pack4head	f16	ja	15	4	140041	31244	16	0	819744	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+2	6	pack4head	f16	ja	16	4	133759	31260	15	1	819744	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+2	6	pack4head	f16	ja	17	2	122742	19253	15	0	819744	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+2	6	pack4head	f16	ja	18	2	108251	37920	12	0	819744	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。
+2	7	four	f16	en	1	4	227071	52181	14	0	820096	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+2	7	four	f16	en	2	4	245396	77100	17	0	820096	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+2	7	four	f16	en	3	4	268994	103359	21	0	820096	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+2	7	four	f16	en	4	4	269020	126877	21	1	820096	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+2	7	four	f16	en	5	4	173896	23783	14	0	820096	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+2	7	four	f16	en	6	4	216499	46067	21	0	820096	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+2	7	four	f16	en	7	4	221542	68701	22	0	820096	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+2	7	four	f16	en	8	4	210344	87173	20	0	820096	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+2	7	four	f16	en	9	4	229546	23378	24	0	819584	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+2	7	four	f16	en	10	4	181669	41644	16	0	819584	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+2	7	four	f16	en	11	4	200102	60276	19	0	819584	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+2	7	four	f16	en	12	4	234581	82522	25	0	819584	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+2	7	four	f16	en	13	4	202084	23962	18	0	819584	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+2	7	four	f16	en	14	4	171976	46703	13	0	819584	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+2	7	four	f16	en	15	4	207155	69016	19	0	819584	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+2	7	four	f16	en	16	4	184330	91758	15	0	819584	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+2	7	four	f16	en	17	2	175953	18899	25	0	819600	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+2	7	four	f16	en	18	2	113784	42113	12	0	819600	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+2	7	four	f16	ja	1	4	192601	22987	18	0	819584	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+2	7	four	f16	ja	2	4	173354	45634	14	0	819584	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+2	7	four	f16	ja	3	4	160924	68775	12	0	819584	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+2	7	four	f16	ja	4	4	167226	87013	13	0	819584	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+2	7	four	f16	ja	5	4	147843	23183	10	0	819600	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+2	7	four	f16	ja	6	4	201612	45436	19	0	819600	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+2	7	four	f16	ja	7	4	196559	68129	18	0	819600	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+2	7	four	f16	ja	8	4	172254	86298	14	0	819600	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+2	7	four	f16	ja	9	4	201669	24405	17	0	819648	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+2	7	four	f16	ja	10	4	207970	42646	18	1	819648	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+2	7	four	f16	ja	11	4	239382	61363	24	0	819648	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+2	7	four	f16	ja	12	4	219942	83541	20	0	819648	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+2	7	four	f16	ja	13	4	200458	23813	16	0	819664	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+2	7	four	f16	ja	14	4	200481	46220	16	0	819664	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+2	7	four	f16	ja	15	4	200502	69872	16	0	819664	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+2	7	four	f16	ja	16	4	193955	92531	15	1	819664	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+2	7	four	f16	ja	17	2	133459	19681	15	0	819632	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+2	7	four	f16	ja	18	2	117941	43748	12	0	819632	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。
+3	1	flat4	f16	en	1	4	195204	29979	14	0	820960	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+3	1	flat4	f16	en	2	4	213543	48805	17	0	820960	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+3	1	flat4	f16	en	3	4	237243	67040	21	0	820960	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+3	1	flat4	f16	en	4	4	237266	86045	21	1	820960	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+3	1	flat4	f16	en	5	4	162027	19581	14	0	821008	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+3	1	flat4	f16	en	6	4	204810	37316	21	0	821008	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+3	1	flat4	f16	en	7	4	209897	56508	22	0	821008	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+3	1	flat4	f16	en	8	4	198685	75045	20	0	821008	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+3	1	flat4	f16	en	9	4	219345	18822	24	0	820912	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+3	1	flat4	f16	en	10	4	171571	36349	16	0	820912	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+3	1	flat4	f16	en	11	4	189912	54894	19	0	820912	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+3	1	flat4	f16	en	12	4	224379	72807	25	0	820912	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+3	1	flat4	f16	en	13	4	185689	19360	18	0	820864	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+3	1	flat4	f16	en	14	4	155482	38001	13	0	820864	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+3	1	flat4	f16	en	15	4	190720	55787	19	0	820864	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+3	1	flat4	f16	en	16	4	167917	73988	15	0	820864	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+3	1	flat4	f16	en	17	2	169508	19404	25	0	820880	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+3	1	flat4	f16	en	18	2	107414	37016	12	0	820880	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+3	1	flat4	f16	ja	1	4	179968	18673	18	0	820896	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+3	1	flat4	f16	ja	2	4	160599	36931	14	0	820896	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+3	1	flat4	f16	ja	3	4	148161	55835	12	0	820896	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+3	1	flat4	f16	ja	4	4	154472	74149	13	0	820896	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+3	1	flat4	f16	ja	5	4	137313	19635	10	0	820928	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+3	1	flat4	f16	ja	6	4	190448	37687	19	0	820928	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+3	1	flat4	f16	ja	7	4	185425	56633	18	0	820928	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+3	1	flat4	f16	ja	8	4	161809	74930	14	0	820928	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+3	1	flat4	f16	ja	9	4	191381	18892	17	0	820944	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+3	1	flat4	f16	ja	10	4	197734	36656	18	1	820944	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+3	1	flat4	f16	ja	11	4	229174	55389	24	0	820944	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+3	1	flat4	f16	ja	12	4	209739	73185	20	0	820944	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+3	1	flat4	f16	ja	13	4	183273	19588	16	0	820960	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+3	1	flat4	f16	ja	14	4	183295	37943	16	0	820960	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+3	1	flat4	f16	ja	15	4	183315	55677	16	0	820960	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+3	1	flat4	f16	ja	16	4	176997	74219	15	1	820960	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+3	1	flat4	f16	ja	17	2	121593	19004	15	0	820928	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+3	1	flat4	f16	ja	18	2	106970	36570	12	0	820928	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。
+3	2	both4	f16	en	1	4	191764	35528	14	0	815456	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+3	2	both4	f16	en	2	4	209379	54232	17	0	815456	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+3	2	both4	f16	en	3	4	232191	72108	21	0	815456	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+3	2	both4	f16	en	4	4	232208	90653	21	1	815456	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+3	2	both4	f16	en	5	4	155111	18579	14	0	815504	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+3	2	both4	f16	en	6	4	196011	36297	21	0	815504	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+3	2	both4	f16	en	7	4	200858	54447	22	0	815504	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+3	2	both4	f16	en	8	4	190164	72386	20	0	815504	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+3	2	both4	f16	en	9	4	249802	18710	24	0	815536	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+3	2	both4	f16	en	10	4	166980	36426	16	0	815536	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+3	2	both4	f16	en	11	4	198317	54482	19	0	815536	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+3	2	both4	f16	en	12	4	254519	72389	25	0	815536	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+3	2	both4	f16	en	13	4	208814	19735	18	0	815568	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+3	2	both4	f16	en	14	4	156463	38778	13	0	815568	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+3	2	both4	f16	en	15	4	213475	57097	19	0	815568	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+3	2	both4	f16	en	16	4	178733	75954	15	0	815568	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+3	2	both4	f16	en	17	2	171747	19171	25	0	815584	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+3	2	both4	f16	en	18	2	108859	37322	12	0	815584	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+3	2	both4	f16	ja	1	4	223497	19229	18	0	765600	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+3	2	both4	f16	ja	2	4	189263	37937	14	0	765600	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+3	2	both4	f16	ja	3	4	166259	57370	12	0	765600	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+3	2	both4	f16	ja	4	4	180282	76726	13	0	765600	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+3	2	both4	f16	ja	5	4	141581	19874	10	0	739024	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+3	2	both4	f16	ja	6	4	193508	38924	19	0	739024	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+3	2	both4	f16	ja	7	4	188277	59013	18	0	739024	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+3	2	both4	f16	ja	8	4	165073	78283	14	0	739024	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+3	2	both4	f16	ja	9	4	187092	18290	17	0	739120	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+3	2	both4	f16	ja	10	4	193143	36018	18	1	739120	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+3	2	both4	f16	ja	11	4	223005	54656	24	0	739120	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+3	2	both4	f16	ja	12	4	204575	73243	20	0	739120	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+3	2	both4	f16	ja	13	4	187025	18962	16	0	739168	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+3	2	both4	f16	ja	14	4	187035	38215	16	0	739168	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+3	2	both4	f16	ja	15	4	187053	56602	16	0	739168	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+3	2	both4	f16	ja	16	4	180071	75756	15	1	739168	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+3	2	both4	f16	ja	17	2	124357	19585	15	0	739168	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+3	2	both4	f16	ja	18	2	109264	37954	12	0	739168	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。
+3	3	pack4	f16	en	1	4	150720	47405	14	0	818864	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+3	3	pack4	f16	en	2	4	169431	47420	17	0	818864	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+3	3	pack4	f16	en	3	4	193678	47423	21	0	818864	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+3	3	pack4	f16	en	4	4	193697	47436	21	1	818864	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+3	3	pack4	f16	en	5	4	122881	34882	14	0	818864	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+3	3	pack4	f16	en	6	4	166286	34886	21	0	818864	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+3	3	pack4	f16	en	7	4	171511	34888	22	0	818864	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+3	3	pack4	f16	en	8	4	160068	34903	20	0	818864	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+3	3	pack4	f16	en	9	4	172139	22738	24	0	818864	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+3	3	pack4	f16	en	10	4	123070	22758	16	0	818864	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+3	3	pack4	f16	en	11	4	142067	22787	19	0	818864	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+3	3	pack4	f16	en	12	4	177172	22814	25	0	818864	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+3	3	pack4	f16	en	13	4	148244	35736	18	0	818896	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+3	3	pack4	f16	en	14	4	117362	35740	13	0	818896	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+3	3	pack4	f16	en	15	4	153469	35759	19	0	818896	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+3	3	pack4	f16	en	16	4	130265	35774	15	0	818896	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+3	3	pack4	f16	en	17	2	156447	20523	25	0	819008	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+3	3	pack4	f16	en	18	2	92414	20529	12	0	819008	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+3	3	pack4	f16	ja	1	4	132059	23837	18	0	819024	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+3	3	pack4	f16	ja	2	4	112087	23843	14	0	819024	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+3	3	pack4	f16	ja	3	4	99221	23844	12	0	819024	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+3	3	pack4	f16	ja	4	4	105944	23853	13	0	819024	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+3	3	pack4	f16	ja	5	4	97787	34573	10	0	819056	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+3	3	pack4	f16	ja	6	4	152081	34578	19	0	819056	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+3	3	pack4	f16	ja	7	4	147101	34582	18	0	819056	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+3	3	pack4	f16	ja	8	4	122758	34596	14	0	819056	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+3	3	pack4	f16	ja	9	4	144111	23042	17	0	819104	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+3	3	pack4	f16	ja	10	4	150617	23045	18	1	819104	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+3	3	pack4	f16	ja	11	4	182587	23046	24	0	819104	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+3	3	pack4	f16	ja	12	4	163223	23061	20	0	819104	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+3	3	pack4	f16	ja	13	4	145475	34620	16	0	819120	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+3	3	pack4	f16	ja	14	4	145498	34637	16	0	819120	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+3	3	pack4	f16	ja	15	4	145519	34666	16	0	819120	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+3	3	pack4	f16	ja	16	4	138637	34694	15	1	819120	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+3	3	pack4	f16	ja	17	2	106686	19826	15	0	819216	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+3	3	pack4	f16	ja	18	2	91507	19830	12	0	819216	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。
+3	4	pack4split	f16	en	1	4	168757	71550	14	0	810496	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+3	4	pack4split	f16	en	2	4	186579	71576	17	0	810496	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+3	4	pack4split	f16	en	3	4	209344	71577	21	0	810496	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+3	4	pack4split	f16	en	4	4	209360	71579	21	1	810496	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+3	4	pack4split	f16	en	5	4	143957	57442	14	0	810208	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+3	4	pack4split	f16	en	6	4	187061	57446	21	0	810208	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+3	4	pack4split	f16	en	7	4	192159	57447	22	0	810208	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+3	4	pack4split	f16	en	8	4	181205	57460	20	0	810208	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+3	4	pack4split	f16	en	9	4	229232	49407	24	0	807744	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+3	4	pack4split	f16	en	10	4	150256	49417	16	0	807744	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+3	4	pack4split	f16	en	11	4	181724	49418	19	0	807744	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+3	4	pack4split	f16	en	12	4	233914	49419	25	0	807744	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+3	4	pack4split	f16	en	13	4	195295	59945	18	0	807744	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+3	4	pack4split	f16	en	14	4	142354	59955	13	0	807744	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+3	4	pack4split	f16	en	15	4	200577	59957	19	0	807744	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+3	4	pack4split	f16	en	16	4	165200	59958	15	0	807744	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+3	4	pack4split	f16	en	17	2	164709	30055	25	0	807952	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+3	4	pack4split	f16	en	18	2	100745	30062	12	0	807952	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+3	4	pack4split	f16	ja	1	4	176612	64017	18	0	807936	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+3	4	pack4split	f16	ja	2	4	157603	64026	14	0	807936	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+3	4	pack4split	f16	ja	3	4	140199	64027	12	0	807936	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+3	4	pack4split	f16	ja	4	4	151654	64028	13	0	807936	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+3	4	pack4split	f16	ja	5	4	106738	46623	10	0	807952	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+3	4	pack4split	f16	ja	6	4	158324	46630	19	0	807952	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+3	4	pack4split	f16	ja	7	4	153418	46632	18	0	807952	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+3	4	pack4split	f16	ja	8	4	130397	46632	14	0	807952	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+3	4	pack4split	f16	ja	9	4	174330	53832	17	0	807952	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+3	4	pack4split	f16	ja	10	4	180505	53841	18	1	807952	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+3	4	pack4split	f16	ja	11	4	212401	53842	24	0	807952	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+3	4	pack4split	f16	ja	12	4	192804	53842	20	0	807952	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+3	4	pack4split	f16	ja	13	4	163958	50461	16	0	807952	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+3	4	pack4split	f16	ja	14	4	163987	50468	16	0	807952	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+3	4	pack4split	f16	ja	15	4	164015	50478	16	0	807952	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+3	4	pack4split	f16	ja	16	4	157438	50501	15	1	807952	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+3	4	pack4split	f16	ja	17	2	117568	30558	15	0	807920	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+3	4	pack4split	f16	ja	18	2	102309	30570	12	0	807920	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。
+3	5	pack4head	f16	en	1	4	180177	60877	14	0	735920	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+3	5	pack4head	f16	en	2	4	203813	60944	17	0	735920	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+3	5	pack4head	f16	en	3	4	235621	60987	21	0	735920	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+3	5	pack4head	f16	en	4	4	235635	61018	21	1	735920	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+3	5	pack4head	f16	en	5	4	138513	45552	14	0	738032	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+3	5	pack4head	f16	en	6	4	185079	45559	21	0	738032	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+3	5	pack4head	f16	en	7	4	190358	45582	22	0	738032	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+3	5	pack4head	f16	en	8	4	178274	21987	20	0	738032	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+3	5	pack4head	f16	en	9	4	201503	42696	24	0	739776	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+3	5	pack4head	f16	en	10	4	149707	22378	16	0	739776	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+3	5	pack4head	f16	en	11	4	169197	22390	19	0	739776	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+3	5	pack4head	f16	en	12	4	207153	42702	25	0	739776	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+3	5	pack4head	f16	en	13	4	162420	45311	18	0	741392	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+3	5	pack4head	f16	en	14	4	130391	45324	13	0	741392	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+3	5	pack4head	f16	en	15	4	167627	45326	19	0	741392	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+3	5	pack4head	f16	en	16	4	143776	45327	15	0	741392	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+3	5	pack4head	f16	en	17	2	178605	19708	25	0	742000	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+3	5	pack4head	f16	en	18	2	113610	39444	12	0	742000	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+3	5	pack4head	f16	ja	1	4	152583	42739	18	0	743200	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+3	5	pack4head	f16	ja	2	4	132173	42744	14	0	743200	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+3	5	pack4head	f16	ja	3	4	119501	42747	12	0	743200	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+3	5	pack4head	f16	ja	4	4	126009	21348	13	0	743200	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+3	5	pack4head	f16	ja	5	4	110144	42785	10	0	743184	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+3	5	pack4head	f16	ja	6	4	168611	42810	19	0	743184	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+3	5	pack4head	f16	ja	7	4	162755	42839	18	0	743184	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+3	5	pack4head	f16	ja	8	4	136872	19949	14	0	743184	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+3	5	pack4head	f16	ja	9	4	170207	41812	17	0	743088	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+3	5	pack4head	f16	ja	10	4	176960	22072	18	1	743088	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+3	5	pack4head	f16	ja	11	4	210857	22080	24	0	743088	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+3	5	pack4head	f16	ja	12	4	189768	41818	20	0	743088	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+3	5	pack4head	f16	ja	13	4	147981	32770	16	0	743376	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+3	5	pack4head	f16	ja	14	4	148007	32780	16	0	743376	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+3	5	pack4head	f16	ja	15	4	148033	32782	16	0	743376	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+3	5	pack4head	f16	ja	16	4	141155	32801	15	1	743376	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+3	5	pack4head	f16	ja	17	2	129793	20077	15	0	743440	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+3	5	pack4head	f16	ja	18	2	114191	40170	12	0	743440	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。
+3	6	four	f16	en	1	4	237117	60184	14	0	824240	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+3	6	four	f16	en	2	4	255860	85228	17	0	824240	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+3	6	four	f16	en	3	4	280112	111512	21	0	824240	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+3	6	four	f16	en	4	4	280138	135010	21	1	824240	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+3	6	four	f16	en	5	4	176493	24209	14	0	824272	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+3	6	four	f16	en	6	4	220123	46698	21	0	824272	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+3	6	four	f16	en	7	4	225767	69748	22	0	824272	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+3	6	four	f16	en	8	4	213963	88861	20	0	824272	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+3	6	four	f16	en	9	4	233321	23421	24	0	824208	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+3	6	four	f16	en	10	4	184084	41706	16	0	824208	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+3	6	four	f16	en	11	4	203075	60999	19	0	824208	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+3	6	four	f16	en	12	4	238457	83308	25	0	824208	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+3	6	four	f16	en	13	4	215558	24319	18	0	821488	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+3	6	four	f16	en	14	4	183608	46961	13	0	821488	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+3	6	four	f16	en	15	4	221297	69818	19	0	821488	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+3	6	four	f16	en	16	4	197183	93495	15	0	821488	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+3	6	four	f16	en	17	2	180275	19243	25	0	821504	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+3	6	four	f16	en	18	2	115694	43384	12	0	821504	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+3	6	four	f16	ja	1	4	198156	23882	18	0	821456	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+3	6	four	f16	ja	2	4	178117	47080	14	0	821456	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+3	6	four	f16	ja	3	4	165372	70709	12	0	821456	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+3	6	four	f16	ja	4	4	171748	89705	13	0	821456	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+3	6	four	f16	ja	5	4	152684	24592	10	0	821472	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+3	6	four	f16	ja	6	4	206473	47205	19	0	821472	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+3	6	four	f16	ja	7	4	201421	70491	18	0	821472	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+3	6	four	f16	ja	8	4	177170	89307	14	0	821472	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+3	6	four	f16	ja	9	4	206088	24661	17	0	821472	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+3	6	four	f16	ja	10	4	212985	43267	18	1	821472	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+3	6	four	f16	ja	11	4	245253	61977	24	0	821472	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+3	6	four	f16	ja	12	4	224982	85061	20	0	821472	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+3	6	four	f16	ja	13	4	204976	23815	16	0	821488	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+3	6	four	f16	ja	14	4	204998	46754	16	0	821488	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+3	6	four	f16	ja	15	4	205020	71191	16	0	821488	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+3	6	four	f16	ja	16	4	198646	94170	15	1	821488	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+3	6	four	f16	ja	17	2	130902	19201	15	0	821456	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+3	6	four	f16	ja	18	2	115603	43295	12	0	821456	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。
+3	7	split4	f16	en	1	4	222064	39462	14	0	790592	The island post office used to close before the fishing boats came in.		島上的郵局在漁船抵達前就已關閉。
+3	7	split4	f16	en	2	4	241230	65334	17	0	790592	That left the crews with nowhere to collect their parcels until the next morning.	The island post office used to close before the fishing boats came in.	這使得工作人員直到隔天早上才有地方收取包裹。
+3	7	split4	f16	en	3	4	266204	91799	21	0	790592	An extra clerk now stays on duty for an hour after the last boat docks.		在最後一艘船靠岸後，多出一名員工會繼續值班一小時。
+3	7	split4	f16	en	4	4	266222	117004	21	1	790592	Nobody has to pay more for the service, even if a crossing is late.	An extra clerk now stays on duty for an hour after the last boat docks.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。
+3	7	split4	f16	en	5	4	183577	24130	14	0	788960	Residents can have a neighbour sign for a parcel on their behalf.	Nobody has to pay more for the service, even if a crossing is late.	居民可以由鄰居代為在地塊上簽名。
+3	7	split4	f16	en	6	4	228874	49177	21	0	788960	Last summer the crew returned twice as many damaged boxes as before.		去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。
+3	7	split4	f16	en	7	4	234008	73331	22	0	788960	The change did not take effect until the council found room for a second counter.	Last summer the crew returned twice as many damaged boxes as before.	直到議會找到了設置第二個櫃檯的空間，變更才生效。
+3	7	split4	f16	en	8	4	221993	92911	20	0	788960	Only the small items fit through the slot, and the larger ones stay inside.	The change did not take effect until the council found room for a second counter.	只有小件物品能穿過槽口，而較大的則留在裡面。
+3	7	split4	f16	en	9	4	277294	24278	24	0	788944	The office will keep its longer hours unless the cost of heating rises again.		除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。
+3	7	split4	f16	en	10	4	189738	43817	16	0	788944	The local paper asked two photographers to teach a class in the old market.		當地報紙邀請兩位攝影師在舊市場開課。
+3	7	split4	f16	en	11	4	224394	63420	19	0	788944	They had planned to lend out cameras, but most visitors brought their own.	The local paper asked two photographers to teach a class in the old market.	他們原計劃出借相機，但大多數訪客都自備了。
+3	7	split4	f16	en	12	4	282148	86784	25	0	788944	Of the twelve students who attended, all but one had never developed film before.		在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。
+3	7	split4	f16	en	13	4	237800	25476	18	0	789008	Each student was given a roll of film and a set of printed instructions.	Of the twelve students who attended, all but one had never developed film before.	每位學生都獲發一捲底片和一套印刷說明書。
+3	7	split4	f16	en	14	4	182421	49225	13	0	789008	They were told not to open the door until the red light went out.	Each student was given a roll of film and a set of printed instructions.	他們被告知在紅燈熄滅前不要開門。
+3	7	split4	f16	en	15	4	243928	72716	19	0	789008	The first print came out too dark, so the teacher suggested a shorter exposure.		第一幅印品顏色太深，老師建議縮短曝光時間。
+3	7	split4	f16	en	16	4	205028	97792	15	0	789008	She let the students try again rather than doing the work for them.	The first print came out too dark, so the teacher suggested a shorter exposure.	她讓學生們重新嘗試，而非替他們做作業。
+3	7	split4	f16	en	17	2	200559	20013	25	0	788976	The youngest took twice as long as his sister to get a clear picture.	She let the students try again rather than doing the work for them.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。
+3	7	split4	f16	en	18	2	118049	45518	12	0	788976	Several people have since come back to help with the evening class.		隨後有幾個人回來幫忙上晚課。
+3	7	split4	f16	ja	1	4	253398	30810	18	0	760176	小さなバス会社では毎年春に停留所の案内図を作り直している。		小型巴士公司每年春天都會重新繪製停靠站的路線圖。
+3	7	split4	f16	ja	2	4	234002	63130	14	0	760176	今年は新人の運転手がその仕事を任された。	小さなバス会社では毎年春に停留所の案内図を作り直している。	今年由一名新進司機接手了這項工作。
+3	7	split4	f16	ja	3	4	216528	119052	12	0	760176	まず古い地図を持って終点まで歩いてみた。		首先拿著舊地圖，走到終點。
+3	7	split4	f16	ja	4	4	227748	141699	13	0	760176	橋の手前で道が二つに分かれていることに気づいた。	まず古い地図を持って終点まで歩いてみた。	在橋前，我發現道路分成了兩條。
+3	7	split4	f16	ja	5	4	149783	24259	10	0	760352	そのうち片方はバスが通れないほど狭かった。	橋の手前で道が二つに分かれていることに気づいた。	其中一條路窄到巴士無法通行。
+3	7	split4	f16	ja	6	4	202838	47174	19	0	760352	会社に戻ると、先輩にどちらの道を使うのか尋ねた。		回到公司後，我詢問前輩應該選擇哪條路。
+3	7	split4	f16	ja	7	4	197628	70110	18	0	760352	雨の日に限って広い道が使えなくなることもあるという。	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	據說唯有在雨天，有時才會無法使用寬闊的道路。
+3	7	split4	f16	ja	8	4	173730	88803	14	0	760352	そこで地図には別の道も載せることにした。	雨の日に限って広い道が使えなくなることもあるという。	因此，我決定在地圖上標記另一條路。
+3	7	split4	f16	ja	9	4	202027	25169	17	0	760496	印刷を頼む前に、同僚にも一度確かめてもらった。		在要求列印之前，我也請同事先確認了一下。
+3	7	split4	f16	ja	10	4	208271	43438	18	1	760496	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。		我們的動物園直到去年為止，都會在天黑前關閉大門。
+3	7	split4	f16	ja	11	4	239726	62862	24	0	760496	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。
+3	7	split4	f16	ja	12	4	220122	85523	20	0	760496	初めのうちは、夕方になると私が入り口で整理券を配りました。		起初，每到傍晚，我就會在入口處發放號碼牌。
+3	7	split4	f16	ja	13	4	198693	23428	16	0	760544	ところが券を受け取った人が全員入れるわけではありません。	初めのうちは、夕方になると私が入り口で整理券を配りました。	然而，並非所有領取票券的人都能進入。
+3	7	split4	f16	ja	14	4	198710	46066	16	0	760544	動物が落ち着くまでは、外で待っていただくこともあります。	ところが券を受け取った人が全員入れるわけではありません。	在動物安定下來之前，您可能需要在室外等待。
+3	7	split4	f16	ja	15	4	198724	69627	16	0	760544	先週は飼育員が子どもたちに小さな明かりを貸してくれました。		上週，飼養員借給孩子們一盞小燈。
+3	7	split4	f16	ja	16	4	192575	92711	15	1	760544	それを使っても、木の上の鳥はなかなか見つかりませんでした。	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	即便使用了它，樹上的鳥也很難被發現。
+3	7	split4	f16	ja	17	2	126571	18707	15	0	760496	ようやく姿を見せたのは帰る時間になってからです。	それを使っても、木の上の鳥はなかなか見つかりませんでした。	直到回家的時間，牠才終於現身。
+3	7	split4	f16	ja	18	2	111990	42626	12	0	760496	次の日、森さんが撮った写真を届けに来てくれました。		隔天，森先生來送我拍的照片。

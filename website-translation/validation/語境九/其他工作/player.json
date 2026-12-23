@@ -1,0 +1,189 @@
+{
+ "mode": "player",
+ "sample": "91c7bb1ae1749d84ab928c59649d5dddd0239274cae6a00f6c08b93fd068a1dc",
+ "blocked": [],
+ "errors": [],
+ "deliveries": [
+  {
+   "text": "今日は、いい天気ですね。",
+   "output": "今天天氣很好呢。"
+  },
+  {
+   "text": "今日は、いい天気ですね",
+   "output": "今天天氣很好呢"
+  }
+ ],
+ "checks": {
+  "tabCaptures": 0,
+  "getUserMedia": 0,
+  "windows": 1,
+  "stillAudible": true,
+  "afterVideoSwap": true,
+  "clearedOnStop": true
+ },
+ "framesIdle": 640,
+ "events": [
+  [
+   "model-status",
+   "正在載入人聲與辨識模型…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 0%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 3%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 8%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 12%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 16%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 20%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 24%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 28%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 32%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 36%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 41%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 45%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 49%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 53%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 57%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 61%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 65%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 70%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 74%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 78%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 82%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 86%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 90%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 94%…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 98%…",
+   false
+  ],
+  [
+   "model-status",
+   "人聲偵測已就緒",
+   false
+  ],
+  [
+   "model-status",
+   "whisper-small fp32 已就緒，等待人聲",
+   false
+  ],
+  [
+   "speech-result",
+   "今日は",
+   false
+  ],
+  [
+   "speech-result",
+   "今日は、",
+   false
+  ],
+  [
+   "speech-result",
+   "今日は、いい天気ですね。",
+   false
+  ],
+  [
+   "speech-result",
+   "今日は、いい天気ですね。",
+   true
+  ]
+ ],
+ "overlay": "今日は、いい天気ですね。\n今天天氣很好呢。",
+ "ok": true
+}

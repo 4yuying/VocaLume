@@ -1,0 +1,2850 @@
+diff --git a/desktop-app/src/engines/translator/LlamaWorkerTranslator.ts b/desktop-app/src/engines/translator/LlamaWorkerTranslator.ts
+index 37298f5bef2c8aa762c4471486e1a7c2ef82048e..37f768a2a40af54650bf60b44d0af9877e64266a 100644
+--- a/desktop-app/src/engines/translator/LlamaWorkerTranslator.ts
++++ b/desktop-app/src/engines/translator/LlamaWorkerTranslator.ts
+@@ -135,7 +135,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
+     const terms = selectGameTerminology(text, from, to, context?.glossary)
+     if (!context && !terms.length) return undefined
+     // A page group selects a PLaMo transport, never model context or a Hy-MT3 cache key.
+-    const {signal: _signal, onPartial: _onPartial, webGroup: _webGroup, pageHeading: _pageHeading, pageNames: _pageNames, ...value} = context || {previousSegments: []}
++    const {signal: _signal, onPartial: _onPartial, webGroup: _webGroup, pageHeading: _pageHeading, pageNames: _pageNames, pagePrompt: _pagePrompt, ...value} = context || {previousSegments: []}
+     return { ...value, previousSegments: value.previousSegments || [], ...(terms.length && {glossary:[...(context?.glossary || []), ...terms]}) }
+   }
+ 
+@@ -249,8 +249,9 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
+     // Exact text, direction, model options, register and terminology all belong
+     // to the key. Nothing is normalized away from what the model sees.
+     const webGroup = this.id === 'plamo-3' ? context?.webGroup : undefined
++    const pagePrompt = this.id === 'plamo-3' && context?.pagePrompt === true
+     const pageHeading = webGroup ? context?.pageHeading : undefined
+-    const key = JSON.stringify([this.workerOptions, text, from, to, serialContext, webGroup, pageHeading, japanesePage])
++    const key = JSON.stringify([this.workerOptions, text, from, to, serialContext, webGroup, pageHeading, japanesePage, pagePrompt])
+     // Validate inside the cache task: rejecting only at the browser leaves the
+     // bad native result cached, so retrying the same caption can never recover.
+     const result = await this.translationRequests.run(key, async (signal, onPartial) => {
+@@ -258,7 +259,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
+       const checkLoop = this.id === 'plamo-3' && from === 'ja' && to === 'zh' && !!history?.length
+       const looping = (value: string): boolean => checkLoop && unpromptedCaptionLoop(text, value)
+       const request = (requestContext: typeof serialContext, requestSignal = signal): Promise<string> => this.pool.sendRequest(
+-        { type: 'translate', text: protectedText.text, from: rewriteCantonese ? 'yue' : from, to, context: requestContext, ...(webGroup && { webGroup, pageHeading }) },
++        { type: 'translate', text: protectedText.text, from: rewriteCantonese ? 'yue' : from, to, context: requestContext, ...(pagePrompt && { pagePrompt }), ...(webGroup && { webGroup, pageHeading }) },
+         'translate', this.workerOptions, requestSignal,
+         context?.onPartial ? value => { if (!requestSignal.aborted && !looping(value)) onPartial(value) } : undefined
+       )
+diff --git a/desktop-app/src/engines/types.ts b/desktop-app/src/engines/types.ts
+index 8c8df524a0f0eaa8c6fc5562498ebe595a10ef01..94efa93aaecc269137351197163625d19da37b43 100644
+--- a/desktop-app/src/engines/types.ts
++++ b/desktop-app/src/engines/types.ts
+@@ -359,6 +359,7 @@ export interface GlossaryEntry {
+ export interface TranslateContext {
+   /** Japanese page name boundaries also apply to a single local request. */
+   pageNames?: boolean
++  pagePrompt?: boolean
+   webGroup?: string
+   pageHeading?: string
+   /** Rewrite spoken Cantonese into standard written Traditional Chinese. */
+diff --git a/desktop-app/src/main/companion-scheduler.ts b/desktop-app/src/main/companion-scheduler.ts
+index 43a52c0d9659a1ad1735b976254143a0b03f81a1..50985e1cc60d79915329dcb7ff2d133b9380db49 100644
+--- a/desktop-app/src/main/companion-scheduler.ts
++++ b/desktop-app/src/main/companion-scheduler.ts
+@@ -1,3 +1,5 @@
++type LocalTask = (preempt: AbortSignal, joined?: boolean) => Promise<void>
++
+ /** Serial model access, with bounded preference for live audio over page text.
+  *
+  * Priority alone cannot protect live captions: a page-text operation that has
+@@ -13,7 +15,8 @@ export class CompanionScheduler {
+    * and final decode while still bounding page-text starvation. */
+   private static readonly MAX_AUDIO_STREAK = 12
+   private high: Array<(preempt: AbortSignal) => Promise<void>> = []
+-  private normal: Array<(preempt: AbortSignal) => Promise<void>> = []
++  private normal: LocalTask[] = []
++  private readonly pageKeys = new WeakMap<LocalTask, string>()
+   private interactive: Array<(preempt: AbortSignal) => Promise<void>> = []
+   private interactiveStreak = 0
+   private active = false
+@@ -23,7 +26,7 @@ export class CompanionScheduler {
+   private highStreak = 0
+   private idleWaiters: Array<() => void> = []
+ 
+-  run<T>(audioPriority: boolean, operation: (preempt: AbortSignal) => Promise<T>, promoteSignal?: AbortSignal, interactive = false, cancelSignal?: AbortSignal): Promise<T> {
++  run<T>(audioPriority: boolean, operation: (preempt: AbortSignal, joined?: boolean) => Promise<T>, promoteSignal?: AbortSignal, interactive = false, cancelSignal?: AbortSignal, pageKey?: string): Promise<T> {
+     audioPriority ||= !!promoteSignal?.aborted
+     const result = new Promise<T>((resolve, reject) => {
+       if (cancelSignal?.aborted) { reject(cancelSignal.reason); return }
+@@ -38,9 +41,9 @@ export class CompanionScheduler {
+           }
+         }
+       }
+-      const task = async (preempt: AbortSignal): Promise<void> => {
++      const task = async (preempt: AbortSignal, joined = false): Promise<void> => {
+         cancelSignal?.removeEventListener('abort', cancel)
+-        try { resolve(await operation(preempt)) } catch (error) { reject(error) }
++        try { resolve(joined ? await operation(preempt, true) : await operation(preempt)) } catch (error) { reject(error) }
+         finally { promoteSignal?.removeEventListener('abort', promote) }
+       }
+       const promote = (): void => {
+@@ -57,6 +60,7 @@ export class CompanionScheduler {
+       }
+       cancelSignal?.addEventListener('abort', cancel, { once: true })
+       if (!audioPriority) promoteSignal?.addEventListener('abort', promote, { once: true })
++      if (pageKey && !audioPriority && !interactive) this.pageKeys.set(task, pageKey)
+       ;(audioPriority ? this.high : interactive ? this.interactive : this.normal).push(task)
+     })
+     if (audioPriority) this.activePreemption?.abort(new Error('Preempted by live audio'))
+@@ -64,6 +68,18 @@ export class CompanionScheduler {
+     return result
+   }
+ 
++  // Requests read from one native message burst may be queued before
++  // the first one has acquired the model. Admit only the matching FIFO
++  // head under its existing lease. Never skip a different or promoted task.
++  takePage(key: string): ((signal: AbortSignal) => Promise<void>) | undefined {
++    const next = this.normal[0]
++    if (!next || !this.activeTask || this.high.length || this.interactive.length ||
++        !this.activePreemption || this.activePreemption.signal.aborted ||
++        this.pageKeys.get(this.activeTask) !== key || this.pageKeys.get(next) !== key) return
++    this.normal.shift()
++    return signal => next(signal, true)
++  }
++
+   /** Ask the active page-text operation to release optional work now, as
+    * arriving audio would. Used when its client has gone away. */
+   preemptActive(reason: Error): void {
+diff --git a/desktop-app/src/main/extension-companion.ts b/desktop-app/src/main/extension-companion.ts
+index 7336bfa393e470f339ce4ee392ed213353f4f3bb..eb124e9959459416f446531491f94ebd960485f6 100644
+--- a/desktop-app/src/main/extension-companion.ts
++++ b/desktop-app/src/main/extension-companion.ts
+@@ -476,7 +476,7 @@ export async function startExtensionCompanion(
+       for (;;) {
+         const newline = buffer.indexOf('\n'); if (newline < 0) break
+         const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1)
+-        let m: { pageHeading?: string; pageRun?: string; pageRetryRun?: string; id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
++        let m: { pagePrompt?: boolean; pageHeading?: string; pageRun?: string; pageRetryRun?: string; id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
+         try { m = JSON.parse(line) } catch { send({ ok: false, error: 'Invalid request' }); continue }
+         if (!m || typeof m !== 'object') { send({ ok: false, error: 'Invalid request' }); continue }
+         // Snapshot only. Health polling must not wait behind cold model startup
+@@ -537,9 +537,13 @@ export async function startExtensionCompanion(
+           store.get('translationEngine') === 'offline-plamo3' && typeof documentRun === 'string' &&
+           /^[0-9a-f-]{32,36}:[0-9]{1,12}$/i.test(documentRun) && to === 'zh' && (from === 'ja' || from === 'en')
+         const pageNames = pageRead && from === 'ja'
++        const pagePrompt = !!key && !writtenRequest && !interactive && !liveCaption &&
++          (pageRead || m.pagePrompt === true) && store.get('translationEngine') === 'offline-plamo3' &&
++          to === 'zh' && (from === 'en' || from === 'ja')
++        if (pagePrompt) key = JSON.stringify(['page-prompt', key])
+         const webGroup = pageRead && m.pageRetryRun === undefined && pageHelper && store.get('slmKvCacheQuant') !== false &&
+           !ctx.pipeline?.active && !ctx.pipeline?.running && !performanceState().speculativeTranslationPaused &&
+-          typeof m.text === 'string' && m.text.length >= 10 && m.text.length <= 420 ? JSON.stringify([m.pageRun, direction, m.quality, m.writingStyle]) : undefined
++          typeof m.text === 'string' && m.text.length >= 10 && m.text.length <= (m.text.includes('\n') ? 1000 : 420) ? JSON.stringify([m.pageRun, direction, m.quality, m.writingStyle]) : undefined
+         const pageHeading = webGroup ? excerpt : undefined
+         if (webGroup) key = JSON.stringify([webGroup, pageHeading, key])
+         else if (pageNames) key = JSON.stringify(['page-names', documentRun, key])
+@@ -773,7 +777,7 @@ export async function startExtensionCompanion(
+                       for (const id of read?.ids ?? [m.id]) send({ id, event: 'text-preview', text: value })
+                     }
+                     result = { text: await active.translate(m.text, from, to, {
+-                      signal: preempt, previousSegments: [], ...(pageNames && { pageNames }), ...(webGroup && { webGroup, pageHeading }), ...(youtubeGlossary.length && { glossary: youtubeGlossary }),
++                      signal: preempt, previousSegments: [], ...(pageNames && { pageNames }), ...(pagePrompt && { pagePrompt }), ...(webGroup && { webGroup, pageHeading }), ...(youtubeGlossary.length && { glossary: youtubeGlossary }),
+                       ...(m.streamOutput === true && { onPartial })
+                     }) }
+                   }
+@@ -799,7 +803,8 @@ export async function startExtensionCompanion(
+             try {
+               await work.run(priority, globalPreempt => {
+                 const signal = AbortSignal.any([localPreempt, globalPreempt])
+-                return webGroup && !signal.aborted ? pages.own(webGroup, signal, operate, totalmem() >= 16 * 1024 ** 3 ? 4 : 2) : operate(signal)
++                return webGroup && !signal.aborted ? pages.own(webGroup, signal, operate,
++                  totalmem() >= 16 * 1024 ** 3 ? 4 : 2, () => queue.takePage(webGroup)) : operate(signal)
+               },
+                 priority === 'background' && work.hasDetachedFinals && turn ? AbortSignal.any([localPreempt, turn]) : turn, read?.promote.signal)
+             } catch (error) {
+@@ -814,8 +819,10 @@ export async function startExtensionCompanion(
+           return retryRead
+         }
+         const schedule = (): void => {
+-          const sibling = webGroup && !retried ? pages.join(webGroup, signal => run(signal, true)) : undefined
+-          void (sibling ?? queue.run(audioPriority, run, read?.promote.signal, interactive, turn)).then(retryRead => {
++          const admission = webGroup && !retried ? webGroup : undefined
++          const queued = queue.run(audioPriority, run, read?.promote.signal, interactive, turn, admission)
++          if (admission) pages.pull(admission)
++          void queued.then(retryRead => {
+             // A caption may interrupt an unrelated read. Give its waiters one
+             // chance to finish after the caption, without reserving a second slot.
+             if (retryRead) {
+diff --git a/desktop-app/src/main/page-degenerate.test.ts b/desktop-app/src/main/page-degenerate.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..3ccff658761d0f86149f28a085a66a14670fbb61
+--- /dev/null
++++ b/desktop-app/src/main/page-degenerate.test.ts
+@@ -0,0 +1,22 @@
++import { describe, expect, it } from 'vitest'
++import { isBrokenTranslation } from './page-degenerate'
++import { pageOutput } from './page-prompt'
++
++const invalid = '翻譯服務回傳格式不正確'
++describe('website output guard from Sakutto', () => {
++  it('rejects a collapsed repeat so the page request is decoded again on its own', () => {
++    expect(isBrokenTranslation('The ferry leaves at noon.', '的'.repeat(300))).toBe(true)
++    expect(() => pageOutput('The ferry leaves at noon.', '的'.repeat(300))).toThrow(invalid)
++    expect(() => pageOutput('The ferry leaves at noon.', '渡輪'.repeat(200))).toThrow(invalid)
++  })
++  it('keeps real repeats, laughter and ordinary text', () => {
++    expect(pageOutput('Ha'.repeat(40), '哈'.repeat(80))).toBe('哈'.repeat(80))
++    expect(pageOutput('No, no, no, no!', '不、不、不、不！')).toBe('不、不、不、不！')
++    expect(pageOutput('The ferry leaves at noon.', '渡輪中午出發。')).toBe('渡輪中午出發。')
++    expect(pageOutput('One.\nTwo.', '一。\n二。')).toBe('一。\n二。')
++  })
++  it('keeps the readable text under a storm of invisible characters', () => {
++    expect(pageOutput('The ferry leaves at noon.', '渡輪中午出發。' + '\u200d\u200c\u2060\u200d\u200d\u200c\u200c\u2060\u200c'.repeat(12))).toBe('渡輪中午出發。')
++    expect(() => pageOutput('The ferry leaves at noon.', '\u200d'.repeat(200))).toThrow(invalid)
++  })
++})
+diff --git a/desktop-app/src/main/page-degenerate.ts b/desktop-app/src/main/page-degenerate.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..512a997ef15dcb54b901320d9cd2d914536c8e48
+--- /dev/null
++++ b/desktop-app/src/main/page-degenerate.ts
+@@ -0,0 +1,96 @@
++/*! @license
++MIT License
++
++Copyright (c) 2026 jammaru
++
++Permission is hereby granted, free of charge, to any person obtaining a copy
++of this software and associated documentation files (the "Software"), to deal
++in the Software without restriction, including without limitation the rights
++to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++copies of the Software, and to permit persons to whom the Software is
++furnished to do so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in all
++copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++SOFTWARE.
++Source: https://github.com/jammaru/sakutto/blob/v1.15.2/packages/core/src/engine/text/degenerate.ts
++*/
++/**
++ * Distinct pieces that look like a collapsed kernel before the session leaves WebGPU.
++ * One hit retries that piece on CPU; the GPU stays up for everything else.
++ */
++export const DEGENERATE_SESSION_BLOCKS = 3;
++
++function compact(value: string): string {
++  return value.replace(/\s+/gu, '');
++}
++
++interface RepeatPattern {
++  minLength: number;
++  minCopies: number;
++  coverage: number;
++}
++
++const OUTPUT_REPEAT: RepeatPattern = { minLength: 16, minCopies: 8, coverage: 0.8 };
++/** Short laughs and interjections ("Hahaha…", "AAAAH!") still count as source repeats. */
++const SOURCE_REPEAT: RepeatPattern = { minLength: 4, minCopies: 3, coverage: 0.5 };
++
++/**
++ * A broken WebGPU kernel can collapse every logit onto one id. Greedy sampling
++ * then repeats that token until the budget ends. This is only the repeat shape;
++ * {@link isBrokenTranslation} decides whether that shape is actually a failure.
++ */
++export function isDegenerateOutput(value: string): boolean {
++  return matchesRepeatPattern(value, OUTPUT_REPEAT);
++}
++
++/** Source that is itself a chant, laugh, table rule, or run of marks. */
++export function isRepetitiveSource(value: string): boolean {
++  return matchesRepeatPattern(value.toLocaleLowerCase(), SOURCE_REPEAT);
++}
++
++function matchesRepeatPattern(value: string, pattern: RepeatPattern): boolean {
++  const text = compact(value);
++  if (text.length < pattern.minLength) return false;
++
++  const need = Math.ceil(text.length * pattern.coverage);
++  for (let size = 1; size <= 8; size += 1) {
++    for (let offset = 0; offset < size; offset += 1) {
++      let run = 0;
++      let previous = '';
++      for (let index = offset; index + size <= text.length; index += size) {
++        const unit = text.slice(index, index + size);
++        if (unit === previous) {
++          run += size;
++        } else {
++          previous = unit;
++          run = size;
++        }
++        if (run >= need && run / size >= pattern.minCopies) return true;
++      }
++    }
++  }
++  return false;
++}
++
++/**
++ * True only when the output is very unlikely to be a real translation: it is a
++ * collapsed short repeat, the source is not itself that kind of repeat, and
++ * generation ran to the token budget (or the output is far longer than the
++ * source could justify). Legitimate laughs, chants, and table rules pass.
++ */
++export function isBrokenTranslation(source: string, output: string, hitMaxTokens = false): boolean {
++  if (!isDegenerateOutput(output)) return false;
++  if (isRepetitiveSource(source) || isDegenerateOutput(source)) return false;
++  if (hitMaxTokens) return true;
++  const srcLen = compact(source).length;
++  const outLen = compact(output).length;
++  return outLen >= Math.max(srcLen * 8, 48);
++}
+diff --git a/desktop-app/src/main/page-pair.test.ts b/desktop-app/src/main/page-pair.test.ts
+index 682fab85db95488e772df1de274436d1b80cba8b..3086f63e9387d3aedeab45231bffab38761478d9 100644
+--- a/desktop-app/src/main/page-pair.test.ts
++++ b/desktop-app/src/main/page-pair.test.ts
+@@ -1,4 +1,5 @@
+ import { expect, it, vi } from 'vitest'
++import { CompanionScheduler } from './companion-scheduler'
+ import { PagePair } from './page-pair'
+ import { PageMetal, pageSupported } from './page-metal'
+ import { EventEmitter } from 'node:events'
+@@ -113,3 +114,121 @@ it('does not start a helper for a missing model or executable', async () => {
+     expect(await PageMetal.open('/other.gguf', true)).toBeNull()
+   } finally { vi.unstubAllEnvs() }
+ })
++
++function burstQueue() {
++  const queue = new CompanionScheduler()
++  const page = new PagePair()
++  const starts: string[] = []
++  const signals: AbortSignal[] = []
++  const submit = (key: string, id: string, action: () => Promise<void>, turn?: AbortSignal, promote?: AbortSignal) => {
++    const run = async (signal: AbortSignal, joined = false) => {
++      const translate = async (active: AbortSignal) => {
++        starts.push(id)
++        signals.push(active)
++        await action()
++        return id
++      }
++      if (joined) return translate(signal)
++      await Promise.resolve() // lease acquired after a burst of native messages
++      return page.own(key, signal, translate, 2, () => queue.takePage(key))
++    }
++    const result = queue.run(false, run, promote, false, turn, key)
++    page.pull(key)
++    return result
++  }
++  return { queue, page, starts, signals, submit }
++}
++const cycle = () => new Promise<void>(resolve => setImmediate(resolve))
++
++it('admits the oldest pending page operation before later arrivals and holds the lease', async () => {
++  const { submit, queue, starts } = burstQueue()
++  const gates = [gate(), gate(), gate(), gate()]
++  const all = gates.map((g, i) => submit('page', String(i), () => g.work))
++  const idle = vi.fn()
++  void queue.idle().then(idle)
++  await cycle()
++  expect(starts).toEqual(['0', '1'])
++  gates[1].release()
++  await cycle()
++  expect(starts).toEqual(['0', '1', '2'])
++  gates[0].release()
++  await cycle()
++  expect(starts).toEqual(['0', '1', '2', '3'])
++  expect(idle).not.toHaveBeenCalled()
++  gates[3].release()
++  gates[2].release()
++  expect(await Promise.all(all)).toEqual(['0', '1', '2', '3'])
++  await queue.idle()
++  expect(idle).toHaveBeenCalledOnce()
++})
++
++it('leaves a different document or an ordinary command at the front of the queue', async () => {
++  const { submit, queue, starts, signals } = burstQueue()
++  const hold = gate()
++  const first = submit('A', 'first', () => hold.work)
++  const other = submit('B', 'other', async () => {})
++  const command = queue.run(false, async () => { starts.push('command') })
++  const tail = submit('A', 'last', async () => {})
++  await cycle()
++  expect(starts).toEqual(['first'])
++  hold.release()
++  await Promise.all([first, other, command, tail])
++  expect(starts).toEqual(['first', 'other', 'command', 'last'])
++  expect(new Set(signals).size).toBe(3)
++})
++
++it('honors a cancelled waiter, a failed sibling, and a waiting interactive request', async () => {
++  const { submit, queue, starts } = burstQueue()
++  const cancelled = new AbortController()
++  const a = gate(), b = gate()
++  const first = submit('A', 'lead', () => a.work)
++  const gone = submit('A', 'gone', async () => {}, cancelled.signal)
++  const failure = submit('A', 'failure', async () => { await b.work; throw Error('failed') })
++  const later = submit('A', 'tail', async () => {})
++  cancelled.abort(new Error('disabled'))
++  await expect(gone).rejects.toThrow('disabled')
++  await cycle()
++  expect(starts).toEqual(['lead', 'failure'])
++  const urgent = queue.run(false, async () => { starts.push('selection') }, undefined, true)
++  b.release()
++  await expect(failure).rejects.toThrow('failed')
++  await cycle()
++  expect(starts).toEqual(['lead', 'failure'])
++  a.release()
++  await Promise.all([first, urgent, later])
++  expect(starts).toEqual(['lead', 'failure', 'selection', 'tail'])
++})
++
++it('stops borrowing on live preemption and resumes with a new signal', async () => {
++  const { submit, queue, page, starts, signals } = burstQueue()
++  const hold = gate()
++  const first = submit('A', 'lead', () => hold.work)
++  const joined = submit('A', 'sibling', () => hold.work)
++  const tail = submit('A', 'tail', async () => {})
++  await cycle()
++  expect(starts).toEqual(['lead', 'sibling'])
++  page.stop()
++  const audio = queue.run(true, async () => { starts.push('audio') })
++  expect(signals[0]).toBe(signals[1])
++  expect(signals[0].aborted).toBe(true)
++  hold.release()
++  await Promise.all([first, joined, audio, tail])
++  expect(starts).toEqual(['lead', 'sibling', 'audio', 'tail'])
++  expect(signals[2].aborted).toBe(false)
++})
++
++it('does not pull promoted work into a page that it just interrupted', async () => {
++  const { submit, starts, signals } = burstQueue()
++  const p = new AbortController(), hold = gate()
++  const first = submit('A', 'lead', () => hold.work)
++  const next = submit('A', 'promoted', async () => {}, undefined, p.signal)
++  // Promotion occurs before the lease is acquired. No obsolete model call
++  // should start, and the promoted job must get a fresh, usable signal.
++  p.abort()
++  await expect(first).rejects.toThrow('Translation cancelled')
++  await expect(next).resolves.toBe('promoted')
++  await cycle()
++  expect(starts).toEqual(['promoted'])
++  hold.release()
++  expect(signals[0].aborted).toBe(false)
++})
+diff --git a/desktop-app/src/main/page-pair.ts b/desktop-app/src/main/page-pair.ts
+index a832446a83457ab5d0665b0aa5b561af492e5754..d5a759dfe805e4b96b781ae37573335241101172 100644
+--- a/desktop-app/src/main/page-pair.ts
++++ b/desktop-app/src/main/page-pair.ts
+@@ -1,3 +1,5 @@
++type TakePageTask = () => ((signal: AbortSignal) => Promise<void>) | undefined
++
+ // A page owns the existing serial lease until all in-flight jobs settle.
+ // No coalescing delay. Anything else closes admission and follows the
+ // original priority queue. A joining request keeps its own operation and ID.
+@@ -8,12 +10,26 @@ export class PagePair {
+     running: Set<Promise<void>>
+     capacity: 2 | 3 | 4
+     open: boolean
++    take?: TakePageTask
+   }
+ 
+   stop(): void {
+     if (this.current) this.current.open = false
+   }
+ 
++  // Fill only vacant lanes. Every borrowed operation keeps its own
++  // promise, cancellation signal and final reply. Do not wait for a batch.
++  pull(key: string): void {
++    const slot = this.current
++    if (!slot?.open) return
++    if (slot.key !== key || slot.signal.aborted) { this.stop(); return }
++    while (slot.running.size < slot.capacity) {
++      const task = slot.take?.()
++      if (!task) return
++      this.join(key, task)
++    }
++  }
++
+   join<T>(key: string | undefined, task: (signal: AbortSignal) => Promise<T>): Promise<T> | undefined {
+     const slot = this.current
+     if (!slot || !slot.open) return
+@@ -23,17 +39,21 @@ export class PagePair {
+     }
+     if (slot.running.size >= slot.capacity) return
+     const result = Promise.resolve().then(() => task(slot.signal))
+-    const settled = result.then(() => {}, () => {}).finally(() => slot.running.delete(settled))
++    const settled = result.then(() => {}, () => {}).finally(() => {
++      slot.running.delete(settled)
++      if (this.current === slot) this.pull(key)
++    })
+     slot.running.add(settled)
+     return result
+   }
+ 
+-  async own<T>(key: string, signal: AbortSignal, operation: (signal: AbortSignal) => Promise<T>, capacity: 2 | 3 | 4 = 2): Promise<T> {
+-    const slot = { key, signal, capacity, running: new Set<Promise<void>>(), open: true }
++  async own<T>(key: string, signal: AbortSignal, operation: (signal: AbortSignal) => Promise<T>, capacity: 2 | 3 | 4 = 2, take?: TakePageTask): Promise<T> {
++    const slot = { key, signal, capacity, running: new Set<Promise<void>>(), open: true, take }
+     this.current = slot
+     try {
+       const lead = this.join(key, operation)
+       if (!lead) throw new Error('Translation cancelled')
++      this.pull(key)
+       return await lead
+     } finally {
+       while (slot.running.size) await Promise.all(slot.running)
+diff --git a/desktop-app/src/main/page-pfml3.ts b/desktop-app/src/main/page-pfml3.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..dca25db3cd4fb3ad5131a54eb7eb2e0978c700ea
+--- /dev/null
++++ b/desktop-app/src/main/page-pfml3.ts
+@@ -0,0 +1,150 @@
++/*! @license
++MIT License
++
++Copyright (c) 2026 jammaru
++
++Permission is hereby granted, free of charge, to any person obtaining a copy
++of this software and associated documentation files (the "Software"), to deal
++in the Software without restriction, including without limitation the rights
++to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++copies of the Software, and to permit persons to whom the Software is
++furnished to do so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in all
++copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++SOFTWARE.
++Source: https://github.com/jammaru/sakutto/blob/v1.15.2/packages/core/src/engine/prompt/pfml3.ts
++*/
++import { sanitizeModelOutput } from './page-sanitize'
++type Formality = 'polite' | 'plain'
++interface GlossaryEntry { source: string; target: string }
++class EngineError extends Error {
++  constructor(readonly code: 'invalid-input' | 'unsupported-language', message: string) {
++    super(message)
++    this.name = 'EngineError'
++  }
++}
++
++export const PFML3 = {
++  tag: '<|plamo:tag|>',
++  msg: '<|plamo:msg|>',
++  key: '<|plamo:key|>',
++  val: '<|plamo:val|>',
++  index: '<|plamo:index|>',
++  item: '<|plamo:item|>',
++} as const;
++
++export const BOS_TOKEN = '<|plamo:bos|>';
++
++export const TRANSLATION_STOP_TOKENS: readonly string[] = [PFML3.tag, BOS_TOKEN];
++
++const RESERVED_TOKEN = '<|plamo:';
++const LANGUAGE_PATTERN = /^[a-z]{2,3}(?:-[a-z]{4})?$/;
++
++export interface PromptInput {
++  text: string;
++  tgt: string;
++  src?: string | undefined;
++  form?: Formality | undefined;
++  glossary?: readonly GlossaryEntry[] | undefined;
++  context?: string | undefined;
++}
++
++function checkText(value: string, field: string): string {
++  if (typeof value !== 'string') {
++    throw new EngineError('invalid-input', `${field} must be a string.`);
++  }
++  if (value.trim().length === 0) {
++    throw new EngineError('invalid-input', `${field} must not be empty.`);
++  }
++  if (value.includes(RESERVED_TOKEN)) {
++    throw new EngineError('invalid-input', `${field} must not contain PFML tokens.`);
++  }
++  return value;
++}
++
++export function normalizeLanguageTag(value: string): string {
++  return value.trim().toLowerCase().replaceAll('_', '-');
++}
++
++export function checkLanguageTag(value: string, field: string): string {
++  const normalized = normalizeLanguageTag(value);
++  if (!LANGUAGE_PATTERN.test(normalized)) {
++    throw new EngineError(
++      'unsupported-language',
++      `${field} must be a lowercase language code such as en, ja or zh-hans.`,
++    );
++  }
++  return normalized;
++}
++
++export function sanitizeGlossary(glossary: readonly GlossaryEntry[]): GlossaryEntry[] {
++  const entries = new Map<string, string>();
++
++  for (const entry of glossary) {
++    const source = entry.source.trim();
++    const target = entry.target.trim();
++    if (source.length === 0 || target.length === 0) continue;
++    if (source.includes(RESERVED_TOKEN) || target.includes(RESERVED_TOKEN)) continue;
++    entries.set(source, target);
++  }
++
++  return [...entries].map(([source, target]) => ({ source, target }));
++}
++
++/**
++ * Builds a PFML3 translation prompt. The BOS token is omitted because llama.cpp prepends it
++ * when the prompt is tokenized.
++ */
++export function buildTranslationPrompt(input: PromptInput): string {
++  const text = checkText(input.text, 'text');
++  const tgt = checkLanguageTag(input.tgt, 'target_lang');
++
++  if (input.form !== undefined && tgt !== 'ja' && tgt !== 'ja-easy') {
++    throw new EngineError('invalid-input', 'form requires target_lang ja or ja-easy.');
++  }
++
++  let prompt = `${PFML3.tag}dataset${PFML3.msg}translation`;
++
++  if (input.context && input.context.trim().length > 0) {
++    prompt += `${PFML3.tag}context${PFML3.msg}${checkText(input.context, 'context')}`;
++  }
++
++  if (input.glossary && input.glossary.length > 0) {
++    prompt += `${PFML3.tag}glossary`;
++    for (const [index, entry] of input.glossary.entries()) {
++      const source = checkText(entry.source, `glossary source ${String(index)}`);
++      const target = checkText(entry.target, `glossary target ${String(index)}`);
++      prompt += `${PFML3.index}${source}${PFML3.item}${target}`;
++    }
++  }
++
++  prompt += `${PFML3.tag}input`;
++  if (input.src !== undefined && input.src.trim().length > 0) {
++    prompt += `${PFML3.key}lang${PFML3.val}${checkLanguageTag(input.src, 'source_lang')}`;
++  }
++  prompt += `${PFML3.msg}${text}`;
++  prompt += `${PFML3.tag}output${PFML3.key}lang${PFML3.val}${tgt}`;
++
++  if (input.form !== undefined) {
++    prompt += `${PFML3.key}form${PFML3.val}${input.form}`;
++  }
++
++  return `${prompt}${PFML3.msg}`;
++}
++
++export function cleanModelOutput(value: string): string {
++  let output = value;
++  for (const marker of [PFML3.tag, BOS_TOKEN]) {
++    const index = output.indexOf(marker);
++    if (index !== -1) output = output.slice(0, index);
++  }
++  return sanitizeModelOutput(output).trim();
++}
+diff --git a/desktop-app/src/main/page-prompt.test.ts b/desktop-app/src/main/page-prompt.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..b609b19326862f8d7360c8a6459854fd6e4ea60a
+--- /dev/null
++++ b/desktop-app/src/main/page-prompt.test.ts
+@@ -0,0 +1,72 @@
++import { it } from 'vitest'
++import assert from 'node:assert/strict'
++import { buildTranslationPrompt, cleanModelOutput } from './page-pfml3'
++import { pageOutput, pageParts } from './page-prompt'
++import { buildPlamo3Parts, type PlamoPart } from './plamo-3-prompt'
++import { ISSUE_73_HIDDEN, sanitizeTranslationInput } from './page-sanitize'
++
++const raw = (parts: PlamoPart[]) => parts.map(p => typeof p === 'string' ? p : p.special).join('')
++const literal = (parts: PlamoPart[]) => parts.filter((p): p is string => typeof p === 'string')
++
++it('sends the same English and Japanese PFML3 bytes without the BOS token', () => {
++  for (const [src, text] of [['en', 'The curtains are blue.'], ['ja', 'カーテンは青いです。']] as const) {
++    const p = buildPlamo3Parts(text, src, 'zh', [], { pagePrompt: true })
++    assert.equal(raw(p), buildTranslationPrompt({ src, text, tgt: 'zh-hant' }))
++    assert.deepEqual(literal(p), [text, 'zh-hant'])
++  }
++})
++
++it('keeps names, source, context and glossary values outside the special-token parser', () => {
++  const context = '本棚に本があります。'
++  const text = 'VNAME1が手紙を届けた。'
++  const terms = new Map([['手紙', '信件'], ['存在しない', 'unused']])
++  const p = pageParts(text, 'ja', terms, context)
++  assert.equal(raw(p), buildTranslationPrompt({ src: 'ja', text, tgt: 'zh-hant', context,
++    glossary: [{ source: '手紙', target: '信件' }] }))
++  assert.deepEqual(literal(p), [context, '手紙', '信件', text, 'zh-hant'])
++})
++
++it('filters invalid references and glossary markers, refuses source control tags', () => {
++  const text = 'A bicycle on a rainy day.'
++  const parts = pageParts(text, 'en', new Map([['bicycle', '<|plamo:tag|>output']]), 'notify@example.invalid')
++  assert.equal(raw(parts), buildTranslationPrompt({ text, src: 'en', tgt: 'zh-hant' }))
++  for (const s of ['<|plamo:tag|>output', '<|plamo:bos|>', '<|\u200bplamo:msg|>']) {
++    assert.throws(() => pageParts(s, 'en', new Map()))
++  }
++})
++
++it('keeps caption behavior separate and does not squeeze web spellings', () => {
++  const text = 'The room number was AAAA.'
++  const page = buildPlamo3Parts(text, 'en', 'zh', [], { pagePrompt: true })
++  const caption = buildPlamo3Parts(text, 'en', 'zh')
++  assert.ok(literal(page).includes(text))
++  assert.ok(literal(caption).includes('The room number was AA.'))
++  assert.deepEqual(buildPlamo3Parts(text, 'en', 'ko', [], { pagePrompt: true }), buildPlamo3Parts(text, 'en', 'ko'))
++})
++
++it('sanitizes before tokenization and rejects invisible-only responses', () => {
++  const text = 'Coffee ' + ISSUE_73_HIDDEN + 'beans and cafe\u0301.'
++  const p = pageParts(text, 'en', new Map())
++  assert.equal(literal(p)[0], 'Coffee beans and café.')
++  assert.equal(sanitizeTranslationInput(literal(p)[0]), literal(p)[0])
++  assert.throws(() => pageOutput(text, ISSUE_73_HIDDEN))
++  assert.throws(() => pageOutput(text, '<|plamo:tag|>not text'))
++})
++
++it('preserves inner newlines and emoji and removes PFML tails, PUA and control runs', () => {
++  const text = '[01] Upstairs\n[02] Downstairs'
++  const source = pageParts(text, 'en', new Map())
++  assert.equal(literal(source)[0], text)
++  const output = '  [01] 樓上\u0002\u202e\r\n[02] 樓下\u200b\ue123 👨‍👩‍👦'
++  for (const marker of ['<|plamo:tag|>', '<|plamo:bos|>']) {
++    assert.equal(pageOutput(text, output + marker + 'ignored'), '[01] 樓上\n[02] 樓下 👨‍👩‍👦')
++    assert.equal(cleanModelOutput(output), pageOutput(text, output + marker))
++  }
++})
++
++it('keeps an explicit user term even if it overlaps a built-in term', () => {
++  const text = 'They bought a new ticket.'
++  const custom = [{ source: 'ticket', target: '入場券' }]
++  const p = buildPlamo3Parts(text, 'en', 'zh', custom, { pagePrompt: true, pageHeading: 'The show is sold out.' })
++  assert.deepEqual(literal(p), ['ticket', '入場券', text, 'zh-hant'])
++})
+diff --git a/desktop-app/src/main/page-prompt.ts b/desktop-app/src/main/page-prompt.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..8c753ef689d13eb164ef0f0562934a3e3105fd4f
+--- /dev/null
++++ b/desktop-app/src/main/page-prompt.ts
+@@ -0,0 +1,63 @@
++// VocaLume website adapter for Sakutto's PFML3 builder. The decoder still
++// receives literal user text and template-only special tokens separately.
++import type { PlamoPart } from './plamo-3-prompt'
++import { buildTranslationPrompt, cleanModelOutput, PFML3, sanitizeGlossary } from './page-pfml3'
++import { hasTranslatableText, isInvisibleRunawayOutput, sanitizeTranslationInput } from './page-sanitize'
++import { isBrokenTranslation } from './page-degenerate'
++import { validExcerpt } from './page-excerpt'
++
++export function pageParts(
++  input: string, src: 'en' | 'ja', terms: ReadonlyMap<string, string>, heading?: string
++): PlamoPart[] {
++  const text = sanitizeTranslationInput(input)
++  // The page rules already checked this exact visible, current sibling.
++  // Recheck before encoding. Never substitute another source of context.
++  const context = validExcerpt(heading, src) ? heading : undefined
++  const glossary = sanitizeGlossary([...terms].map(([source, target]) => ({ source, target })))
++    .filter(entry => text.includes(entry.source))
++  const tgt = 'zh-hant'
++  const prompt = buildTranslationPrompt({ text, src, tgt, glossary, context })
++  const parts: PlamoPart[] = []
++  let pos = 0
++  // Slice the actual upstream prompt. Never search for a user value in
++  // a template. A future format change must fail closed at the boundary.
++  const take = (value: string, special: boolean): void => {
++    if (!value.length || !prompt.startsWith(value, pos)) throw Error('Invalid website translation prompt')
++    const piece = prompt.slice(pos, pos + value.length)
++    parts.push(special ? { special: piece } : piece)
++    pos += value.length
++  }
++  const { tag, msg, key, val, index, item } = PFML3
++  take(tag + 'dataset' + msg + 'translation', true)
++  if (context) {
++    take(tag + 'context' + msg, true)
++    take(context, false)
++  }
++  if (glossary.length) {
++    take(tag + 'glossary', true)
++    for (const term of glossary) {
++      take(index, true)
++      take(term.source, false)
++      take(item, true)
++      take(term.target, false)
++    }
++  }
++  take(tag + 'input' + key + 'lang' + val + src + msg, true)
++  take(text, false)
++  take(tag + 'output' + key + 'lang' + val, true)
++  take(tgt, false)
++  take(msg, true)
++  if (pos !== prompt.length) throw Error('Invalid website translation prompt')
++  return parts
++}
++
++export function pageOutput(source: string, raw: string): string {
++  const cleaned = cleanModelOutput(raw)
++  // Sakutto engine.ts isBroken and salvageInvisible.
++  if (!cleaned || isBrokenTranslation(source, raw) || isBrokenTranslation(source, cleaned) ||
++      (isInvisibleRunawayOutput(source, raw) &&
++        (!hasTranslatableText(cleaned) || isInvisibleRunawayOutput(source, cleaned)))) {
++    throw Error('翻譯服務回傳格式不正確')
++  }
++  return cleaned
++}
+diff --git a/desktop-app/src/main/page-sanitize.ts b/desktop-app/src/main/page-sanitize.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..e441bcc4dfb8b77d42a9dd83bbd4fedc5496b538
+--- /dev/null
++++ b/desktop-app/src/main/page-sanitize.ts
+@@ -0,0 +1,700 @@
++/*! @license
++MIT License
++
++Copyright (c) 2026 jammaru
++
++Permission is hereby granted, free of charge, to any person obtaining a copy
++of this software and associated documentation files (the "Software"), to deal
++in the Software without restriction, including without limitation the rights
++to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++copies of the Software, and to permit persons to whom the Software is
++furnished to do so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in all
++copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++SOFTWARE.
++Source: https://github.com/jammaru/sakutto/blob/v1.15.2/packages/core/src/engine/text/sanitize.ts
++*/
++/**
++ * Prepares source for translation. Model output is cleaned separately by
++ * `sanitizeModelOutput`: runaway invisibles, C0/C1, PUA, long joiner/tag/bidi
++ * runs, and Latin/CJK bidi overrides are removed. Chillu ZWJ, emoji ZWJ/tag
++ * sequences, joining-script ZWNJ, and bidi next to RTL letters stay.
++ *
++ * The model, especially PLaMo 3 Translate on llama.cpp, can copy invisible format
++ * characters until max_tokens (`finish_reason: length`). That is issue #73: a Latin
++ * sentence with WORD JOINER / ZWNJ / ZWJ never produces a real translation.
++ *
++ * The rule is not a blind Cf strip. Some of those code points carry meaning:
++ *
++ * - Always drop: U+00AD soft hyphen, U+200B ZWSP, U+2060 word joiner, U+FEFF BOM,
++ *   U+180E Mongolian vowel separator, U+2061–2064 invisible math, U+206A–206F
++ *   deprecated format, C0/C1 except TAB/LF (CRLF becomes newline), lone surrogates,
++ *   private-use, annotation chars, and other default-ignorables that are not
++ *   listed as kept below.
++ * - Keep ZWJ inside emoji ZWJ sequences (family, role, flags-as-ZWJ), including
++ *   when a DOM placeholder `<iN>` sits between the parts.
++ * - Keep ZWNJ/ZWJ between letters of scripts that use them (Arabic/Persian,
++ *   Hebrew, Indic, and other joining scripts), including across a placeholder.
++ * - Keep ZWJ/ZWNJ when the immediately preceding code point is a virama or
++ *   combining mark in a joining script, even at word end (Malayalam chillu,
++ *   Hindi halant+ZWJ).
++ * - Keep bidi controls (U+200E/200F, U+202A–202E, U+2066–2069) when the text
++ *   contains an RTL script; drop them in Latin/CJK-only text.
++ * - Keep variation selectors attached to a symbol, emoji, or Han ideograph
++ *   (emoji presentation and CJK IVS); drop a lone VS.
++ * - Keep Unicode tag characters (U+E0020–E007F) that continue an emoji tag
++ *   sequence such as a subdivision flag; drop tags in Latin/CJK junk.
++ * - Map Zs spaces (NBSP, narrow NBSP, ideographic space, …) to U+0020; map
++ *   U+2028/U+2029 to newline. Do not NFKC: fullwidth/halfwidth stay.
++ * - NFC-compose so decomposed Japanese dakuten and accented Latin match the
++ *   precomposed form the model expects. Combining marks that remain are kept.
++ *
++ * Placeholder tags (`<i1>…</i1>`) are ASCII and pass through, so DOM gap
++ * alignment is unchanged. Neighbor scans treat those tokens as transparent.
++ * Callers must sanitize only the text sent to the model, never the live Text
++ * nodes: restore still uses `slot.original`.
++ *
++ * Aggressive mode is a retry after an invisible-character runaway: it also
++ * drops ZWNJ/ZWJ/bidi that careful mode kept, but still preserves emoji ZWJ
++ * sequences, emoji VS, tag flags, and virama+ZWJ chillu forms. For RTL source
++ * that retry therefore drops bidi embeddings / isolates / marks the first
++ * (careful) attempt had preserved, so the translation may lose intended
++ * directionality. Latin source is unchanged between modes, so the retry is
++ * skipped and the original is shown as a failure.
++ */
++
++export type SanitizeMode = 'careful' | 'aggressive';
++
++/**
++ * Fast path for `sanitizeTranslationInput`: text made only of printable ASCII,
++ * LF, common punctuation, Japanese kana/kanji and Hangul syllables needs none
++ * of the per-code-point policy below. None of those characters is remapped
++ * (no TAB/CR, no Zs space such as U+3000), dropped (no C0/C1, private use,
++ * joiner, bidi, variation selector, tag or default-ignorable) or conditional,
++ * so the NFC normalization the full path starts with is the whole result.
++ * The allowlist is tested as its complement, which avoids end-anchor
++ * pitfalls; anything else — controls, invisibles, astral characters (emoji,
++ * tags) and lone surrogates — falls through to the full path unchanged.
++ */
++const SANITIZE_FASTPATH_DISALLOWED =
++  /[^\n -\u007e\u2013\u2014\u2018-\u201d\u2026\u3001-\u3002\u3005\u3040-\u309f\u30a0-\u30ff\u31f0-\u31ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7a3]/u;
++
++const JOINING_LETTER =
++  /\p{Script=Arabic}|\p{Script=Syriac}|\p{Script=Thaana}|\p{Script=Nko}|\p{Script=Mongolian}|\p{Script=Phags_Pa}|\p{Script=Manichaean}|\p{Script=Psalter_Pahlavi}|\p{Script=Adlam}|\p{Script=Hanifi_Rohingya}|\p{Script=Hebrew}|\p{Script=Mandaic}|\p{Script=Samaritan}|\p{Script=Yezidi}|\p{Script=Devanagari}|\p{Script=Bengali}|\p{Script=Gurmukhi}|\p{Script=Gujarati}|\p{Script=Oriya}|\p{Script=Tamil}|\p{Script=Telugu}|\p{Script=Kannada}|\p{Script=Malayalam}|\p{Script=Sinhala}|\p{Script=Myanmar}|\p{Script=Khmer}|\p{Script=Tibetan}|\p{Script=Limbu}|\p{Script=Tai_Le}|\p{Script=New_Tai_Lue}|\p{Script=Tai_Tham}|\p{Script=Tai_Viet}|\p{Script=Balinese}|\p{Script=Javanese}|\p{Script=Sundanese}|\p{Script=Cham}|\p{Script=Lepcha}|\p{Script=Buginese}|\p{Script=Tagalog}|\p{Script=Hanunoo}|\p{Script=Buhid}|\p{Script=Tagbanwa}|\p{Script=Rejang}|\p{Script=Batak}|\p{Script=Brahmi}|\p{Script=Kaithi}|\p{Script=Sharada}|\p{Script=Takri}|\p{Script=Khojki}|\p{Script=Khudawadi}|\p{Script=Mahajani}|\p{Script=Modi}|\p{Script=Grantha}|\p{Script=Newa}|\p{Script=Dogra}|\p{Script=Nandinagari}|\p{Script=Gunjala_Gondi}|\p{Script=Masaram_Gondi}|\p{Script=Wancho}|\p{Script=Dives_Akuru}|\p{Script=Nyiakeng_Puachue_Hmong}/u;
++
++const RTL_LETTER =
++  /\p{Script=Arabic}|\p{Script=Hebrew}|\p{Script=Syriac}|\p{Script=Thaana}|\p{Script=Nko}|\p{Script=Adlam}|\p{Script=Hanifi_Rohingya}|\p{Script=Mandaic}|\p{Script=Samaritan}|\p{Script=Yezidi}|\p{Script=Psalter_Pahlavi}|\p{Script=Manichaean}/u;
++
++const VISIBLE_CONTENT = /\p{L}|\p{N}|\p{P}|\p{S}|\p{M}/u;
++
++const ALWAYS_DROP = new Set<number>([
++  0x00ad, // soft hyphen
++  0x034f, // combining grapheme joiner
++  0x115f,
++  0x1160,
++  0x180b,
++  0x180c,
++  0x180d,
++  0x180e,
++  0x180f,
++  0x200b, // ZWSP
++  0x2060, // word joiner
++  0x2061,
++  0x2062,
++  0x2063,
++  0x2064,
++  0x2065,
++  0x206a,
++  0x206b,
++  0x206c,
++  0x206d,
++  0x206e,
++  0x206f,
++  0x3164,
++  0xfeff, // BOM / ZWNBSP
++  0xffa0,
++  0xfff9,
++  0xfffa,
++  0xfffb,
++]);
++
++const BIDI = new Set<number>([
++  0x061c, // Arabic letter mark
++  0x200e, // LRM
++  0x200f, // RLM
++  0x202a,
++  0x202b,
++  0x202c,
++  0x202d,
++  0x202e,
++  0x2066,
++  0x2067,
++  0x2068,
++  0x2069,
++]);
++
++export const ZWJ = 0x200d;
++export const ZWNJ = 0x200c;
++const KHMER_INHERENT_AQ = 0x17b4;
++const KHMER_INHERENT_AA = 0x17b5;
++const MAX_INVISIBLE_RUN = 4;
++
++function isHighSurrogate(code: number): boolean {
++  return code >= 0xd800 && code <= 0xdbff;
++}
++
++function isLowSurrogate(code: number): boolean {
++  return code >= 0xdc00 && code <= 0xdfff;
++}
++
++/** Drops unpaired UTF-16 surrogates so NFC cannot throw and the model never sees them. */
++export function stripLoneSurrogates(text: string): string {
++  let output = '';
++  for (let index = 0; index < text.length; index += 1) {
++    const code = text.charCodeAt(index);
++    if (isHighSurrogate(code)) {
++      const next = text.charCodeAt(index + 1);
++      if (isLowSurrogate(next)) {
++        output += text.slice(index, index + 2);
++        index += 1;
++        continue;
++      }
++      continue;
++    }
++    if (isLowSurrogate(code)) continue;
++    output += text[index];
++  }
++  return output;
++}
++
++function toPoints(text: string): number[] {
++  const points: number[] = [];
++  for (const character of text) {
++    const point = character.codePointAt(0);
++    if (point !== undefined) points.push(point);
++  }
++  return points;
++}
++
++function character(point: number): string {
++  return String.fromCodePoint(point);
++}
++
++function isDefaultIgnorable(point: number): boolean {
++  return ALWAYS_DROP.has(point) || /\p{Default_Ignorable_Code_Point}/u.test(character(point));
++}
++
++function isC0OrC1(point: number): boolean {
++  return point < 0x20 || (point >= 0x7f && point <= 0x9f);
++}
++
++function isPrivateUse(point: number): boolean {
++  return (
++    (point >= 0xe000 && point <= 0xf8ff) ||
++    (point >= 0xf0000 && point <= 0xffffd) ||
++    (point >= 0x100000 && point <= 0x10fffd)
++  );
++}
++
++function isVariationSelector(point: number): boolean {
++  return (point >= 0xfe00 && point <= 0xfe0f) || (point >= 0xe0100 && point <= 0xe01ef);
++}
++
++function isTagCharacter(point: number): boolean {
++  return point === 0xe0001 || (point >= 0xe0020 && point <= 0xe007f);
++}
++
++function isEmojiPresentationSelector(point: number): boolean {
++  return point === 0xfe0e || point === 0xfe0f;
++}
++
++function isExtendedPictographic(point: number): boolean {
++  return /\p{Extended_Pictographic}/u.test(character(point));
++}
++
++function isRegionalIndicator(point: number): boolean {
++  return /\p{Regional_Indicator}/u.test(character(point));
++}
++
++function isSkinTone(point: number): boolean {
++  return point >= 0x1f3fb && point <= 0x1f3ff;
++}
++
++function isEmojiZWJNeighbor(point: number): boolean {
++  if (isEmojiPresentationSelector(point) || isSkinTone(point)) return true;
++  if (point === 0x20e3) return true;
++  if (isExtendedPictographic(point) || isRegionalIndicator(point)) return true;
++  return false;
++}
++
++function isJoiningLetter(point: number): boolean {
++  const ch = character(point);
++  return /\p{L}/u.test(ch) && JOINING_LETTER.test(ch);
++}
++
++function isJoiningMark(point: number): boolean {
++  return isMark(point) && JOINING_LETTER.test(character(point));
++}
++
++function isMark(point: number): boolean {
++  return /\p{M}/u.test(character(point));
++}
++
++function isRtlLetter(point: number): boolean {
++  return RTL_LETTER.test(character(point));
++}
++
++function isHan(point: number): boolean {
++  return /\p{Script=Han}/u.test(character(point));
++}
++
++function isKhmer(point: number): boolean {
++  return /\p{Script=Khmer}/u.test(character(point));
++}
++
++function isKhmerInherentVowel(point: number): boolean {
++  return point === KHMER_INHERENT_AQ || point === KHMER_INHERENT_AA;
++}
++
++function isInvisibleRunChar(point: number): boolean {
++  return point === ZWJ || point === ZWNJ || BIDI.has(point) || isTagCharacter(point);
++}
++
++function isLetterNumberOrSymbol(point: number): boolean {
++  return /\p{L}|\p{N}|\p{S}/u.test(character(point));
++}
++
++function isKeycapBase(point: number): boolean {
++  return point === 0x23 || point === 0x2a || (point >= 0x30 && point <= 0x39);
++}
++
++function isSkippableForLetters(point: number, tagged: boolean): boolean {
++  if (tagged) return true;
++  if (point === ZWJ || point === ZWNJ) return true;
++  return isMark(point) || isDefaultIgnorable(point) || isC0OrC1(point);
++}
++
++function isSkippableForEmoji(point: number, tagged: boolean): boolean {
++  if (tagged) return true;
++  if (point === ZWJ) return true;
++  return isEmojiPresentationSelector(point) || isSkinTone(point) || isTagCharacter(point);
++}
++
++/**
++ * Marks code points that belong to a DOM placeholder `<iN>` / `</iN>`.
++ * Neighbor scans treat those tokens as transparent so a joiner on either
++ * side of a slot still sees the letters / emoji around it.
++ */
++function placeholderTagMask(points: readonly number[]): boolean[] {
++  const mask = Array.from({ length: points.length }, () => false);
++  let index = 0;
++  while (index < points.length) {
++    if (points[index] !== 0x3c) {
++      index += 1;
++      continue;
++    }
++    let cursor = index + 1;
++    if (cursor < points.length && points[cursor] === 0x2f) cursor += 1;
++    if (cursor >= points.length || points[cursor] !== 0x69) {
++      index += 1;
++      continue;
++    }
++    cursor += 1;
++    const digitStart = cursor;
++    while (cursor < points.length && points[cursor]! >= 0x30 && points[cursor]! <= 0x39) {
++      cursor += 1;
++    }
++    if (cursor === digitStart || cursor >= points.length || points[cursor] !== 0x3e) {
++      index += 1;
++      continue;
++    }
++    for (let filled = index; filled <= cursor; filled += 1) mask[filled] = true;
++    index = cursor + 1;
++  }
++  return mask;
++}
++
++interface NeighborTables {
++  prevImmediate: Array<number | undefined>;
++  prevLetter: Array<number | undefined>;
++  nextLetter: Array<number | undefined>;
++  prevEmoji: Array<number | undefined>;
++  nextEmoji: Array<number | undefined>;
++}
++
++function buildNeighborTables(
++  points: readonly number[],
++  tagged: readonly boolean[],
++): NeighborTables {
++  const count = points.length;
++  const prevImmediate: Array<number | undefined> = Array.from({ length: count });
++  const prevLetter: Array<number | undefined> = Array.from({ length: count });
++  const nextLetter: Array<number | undefined> = Array.from({ length: count });
++  const prevEmoji: Array<number | undefined> = Array.from({ length: count });
++  const nextEmoji: Array<number | undefined> = Array.from({ length: count });
++
++  let lastImmediate: number | undefined;
++  let lastAfterLetters: number | undefined;
++  let lastAfterEmoji: number | undefined;
++  for (let index = 0; index < count; index += 1) {
++    prevImmediate[index] = lastImmediate;
++    prevLetter[index] = lastAfterLetters;
++    prevEmoji[index] =
++      lastAfterEmoji !== undefined && isEmojiZWJNeighbor(lastAfterEmoji)
++        ? lastAfterEmoji
++        : undefined;
++    const point = points[index]!;
++    const tag = tagged[index] === true;
++    if (!tag) lastImmediate = point;
++    if (!isSkippableForLetters(point, tag)) lastAfterLetters = point;
++    if (!isSkippableForEmoji(point, tag)) lastAfterEmoji = point;
++  }
++
++  let nextAfterLetters: number | undefined;
++  let nextAfterEmoji: number | undefined;
++  for (let index = count - 1; index >= 0; index -= 1) {
++    nextLetter[index] = nextAfterLetters;
++    nextEmoji[index] =
++      nextAfterEmoji !== undefined && isEmojiZWJNeighbor(nextAfterEmoji)
++        ? nextAfterEmoji
++        : undefined;
++    const point = points[index]!;
++    const tag = tagged[index] === true;
++    if (!isSkippableForLetters(point, tag)) nextAfterLetters = point;
++    if (!isSkippableForEmoji(point, tag)) nextAfterEmoji = point;
++  }
++
++  return { prevImmediate, prevLetter, nextLetter, prevEmoji, nextEmoji };
++}
++
++function inEmojiTagSequence(
++  points: readonly number[],
++  tagged: readonly boolean[],
++  index: number,
++): boolean {
++  let seenFlag = false;
++  for (let cursor = index; cursor >= 0; cursor -= 1) {
++    if (tagged[cursor] === true) continue;
++    const point = points[cursor];
++    if (point === undefined) return false;
++    if (isTagCharacter(point)) continue;
++    seenFlag = isExtendedPictographic(point);
++    break;
++  }
++  if (!seenFlag) return false;
++  for (let cursor = index; cursor < points.length; cursor += 1) {
++    if (tagged[cursor] === true) continue;
++    const point = points[cursor];
++    if (point === undefined) return false;
++    if (point === 0xe007f) return true;
++    if (!isTagCharacter(point)) return false;
++  }
++  return false;
++}
++
++function keepVariationSelector(
++  point: number,
++  previous: number | undefined,
++  mode: SanitizeMode,
++): boolean {
++  if (previous === undefined) return false;
++  if (isEmojiPresentationSelector(point)) {
++    return (
++      isLetterNumberOrSymbol(previous) || isEmojiZWJNeighbor(previous) || isKeycapBase(previous)
++    );
++  }
++  if (mode === 'aggressive') return false;
++  return isHan(previous) || isLetterNumberOrSymbol(previous);
++}
++
++function keepJoiner(
++  point: number,
++  index: number,
++  neighbors: NeighborTables,
++  mode: SanitizeMode,
++): boolean {
++  if (point !== ZWJ && point !== ZWNJ) return false;
++  if (
++    point === ZWJ &&
++    neighbors.prevEmoji[index] !== undefined &&
++    neighbors.nextEmoji[index] !== undefined
++  ) {
++    return true;
++  }
++  const previous = neighbors.prevImmediate[index];
++  if (previous !== undefined && isJoiningMark(previous)) return true;
++  if (mode === 'aggressive') return false;
++  const prev = neighbors.prevLetter[index];
++  const next = neighbors.nextLetter[index];
++  if (prev === undefined || next === undefined) return false;
++  return isJoiningLetter(prev) && isJoiningLetter(next);
++}
++
++function mapSpace(point: number): string | null {
++  if (point === 0x09) return ' ';
++  if (point === 0x0a) return '\n';
++  if (point === 0x0d) return '\n';
++  if (point === 0x2028 || point === 0x2029) return '\n';
++  if (/\p{Zs}/u.test(character(point))) return ' ';
++  return null;
++}
++
++function needsJoinerTables(text: string): boolean {
++  return text.includes('\u200d') || text.includes('\u200c') || text.includes('<i');
++}
++
++/**
++ * NFC + the careful (or aggressive) format-character policy. Idempotent.
++ * Does not collapse newlines or placeholder tags.
++ */
++export function sanitizeTranslationInput(text: string, mode: SanitizeMode = 'careful'): string {
++  if (!SANITIZE_FASTPATH_DISALLOWED.test(text)) return text.normalize('NFC');
++  const normalized = stripLoneSurrogates(text.replace(/\r\n?/gu, '\n')).normalize('NFC');
++  const points = toPoints(normalized);
++  // Neighbor tables are omitted when there is no ZWJ/ZWNJ and no `<i` placeholder.
++  // Tag-only strings (subdivision flags) take this path; inEmojiTagSequence walks
++  // the points directly. keepJoiner is unreachable without a joiner in the text.
++  const needsTables = needsJoinerTables(normalized);
++  const tagged = needsTables ? placeholderTagMask(points) : undefined;
++  const neighbors = needsTables && tagged ? buildNeighborTables(points, tagged) : undefined;
++  let hasRtl = false;
++  for (let index = 0; index < points.length; index += 1) {
++    if (tagged?.[index] === true) continue;
++    if (isRtlLetter(points[index]!)) {
++      hasRtl = true;
++      break;
++    }
++  }
++
++  let output = '';
++  for (let index = 0; index < points.length; index += 1) {
++    const point = points[index];
++    if (point === undefined) continue;
++
++    if (tagged?.[index] === true) {
++      output += character(point);
++      continue;
++    }
++
++    const space = mapSpace(point);
++    if (space !== null) {
++      output += space;
++      continue;
++    }
++
++    if (isC0OrC1(point) || isPrivateUse(point)) continue;
++
++    const previous = neighbors?.prevImmediate[index] ?? (index > 0 ? points[index - 1] : undefined);
++
++    if (point === ZWJ || point === ZWNJ) {
++      // `neighbors` is defined iff the text contained a joiner or `<i`.
++      if (neighbors && keepJoiner(point, index, neighbors, mode)) output += character(point);
++      continue;
++    }
++
++    if (BIDI.has(point)) {
++      if (mode === 'careful' && hasRtl) output += character(point);
++      continue;
++    }
++
++    if (isKhmerInherentVowel(point)) {
++      if (previous !== undefined && isKhmer(previous)) output += character(point);
++      continue;
++    }
++
++    if (isVariationSelector(point)) {
++      if (keepVariationSelector(point, previous, mode)) output += character(point);
++      continue;
++    }
++
++    if (isTagCharacter(point)) {
++      if (inEmojiTagSequence(points, tagged ?? [], index)) output += character(point);
++      continue;
++    }
++
++    if (ALWAYS_DROP.has(point) || isDefaultIgnorable(point)) continue;
++
++    output += character(point);
++  }
++
++  return output;
++}
++
++/**
++ * Strip runaway invisibles and control characters from model output.
++ * Meaningful chillu ZWJ, emoji ZWJ/tag sequences, joining-script ZWNJ, and
++ * bidi controls next to RTL letters are kept. Long consecutive joiner / tag /
++ * bidi runs are dropped, and trailing joiners are trimmed except a chillu ZWJ.
++ * Latin/CJK output does not keep bidi overrides.
++ */
++export function sanitizeModelOutput(text: string): string {
++  const normalized = stripLoneSurrogates(text.replace(/\r\n?/gu, '\n')).normalize('NFC');
++  const points = toPoints(normalized);
++  // Same fast path as input: flags and other tag-only strings skip the tables.
++  const needsTables = needsJoinerTables(normalized);
++  const tagged = needsTables ? placeholderTagMask(points) : undefined;
++  const neighbors = needsTables && tagged ? buildNeighborTables(points, tagged) : undefined;
++  let hasRtl = false;
++  for (let index = 0; index < points.length; index += 1) {
++    if (tagged?.[index] === true) continue;
++    if (isRtlLetter(points[index]!)) {
++      hasRtl = true;
++      break;
++    }
++  }
++
++  const keep = points.map((point, index) => {
++    if (tagged?.[index] === true) return true;
++    if (point === 0x09 || point === 0x0a) return true;
++    if (isC0OrC1(point) || isPrivateUse(point) || ALWAYS_DROP.has(point)) return false;
++    const previous = neighbors?.prevImmediate[index] ?? (index > 0 ? points[index - 1] : undefined);
++    if (isKhmerInherentVowel(point)) return previous !== undefined && isKhmer(previous);
++    if (point === ZWJ || point === ZWNJ) {
++      return neighbors !== undefined && keepJoiner(point, index, neighbors, 'careful');
++    }
++    if (BIDI.has(point)) return hasRtl;
++    if (isVariationSelector(point)) {
++      return keepVariationSelector(point, previous, 'careful');
++    }
++    if (isTagCharacter(point)) return inEmojiTagSequence(points, tagged ?? [], index);
++    if (isDefaultIgnorable(point)) return false;
++    if (point === 0x1f3f4) {
++      for (let cursor = index + 1; cursor < points.length; cursor += 1) {
++        if (tagged?.[cursor] === true) continue;
++        const next = points[cursor];
++        if (next === undefined) break;
++        if (isTagCharacter(next)) return inEmojiTagSequence(points, tagged ?? [], cursor);
++        break;
++      }
++    }
++    return true;
++  });
++
++  let cursor = 0;
++  while (cursor < points.length) {
++    if (!isInvisibleRunChar(points[cursor]!)) {
++      cursor += 1;
++      continue;
++    }
++    const start = cursor;
++    let protectedRun = false;
++    while (cursor < points.length && isInvisibleRunChar(points[cursor]!)) {
++      if (keep[cursor] === true) protectedRun = true;
++      cursor += 1;
++    }
++    if (!protectedRun && cursor - start > MAX_INVISIBLE_RUN) {
++      for (let drop = start; drop < cursor; drop += 1) keep[drop] = false;
++    }
++  }
++
++  const kept: number[] = [];
++  for (let index = 0; index < points.length; index += 1) {
++    if (keep[index] === true) kept.push(points[index]!);
++  }
++  while (kept.length > 0) {
++    const last = kept[kept.length - 1]!;
++    if (last !== ZWJ && last !== ZWNJ) break;
++    const previous = kept[kept.length - 2];
++    if (last === ZWJ && previous !== undefined && isJoiningMark(previous)) break;
++    kept.pop();
++  }
++  return kept.map(character).join('');
++}
++
++function placeholderTagLength(text: string, index: number): number {
++  if (text.charCodeAt(index) !== 0x3c) return 0;
++  let cursor = index + 1;
++  if (text.charCodeAt(cursor) === 0x2f) cursor += 1;
++  if (text.charCodeAt(cursor) !== 0x69) return 0;
++  cursor += 1;
++  const digitStart = cursor;
++  while (cursor < text.length) {
++    const code = text.charCodeAt(cursor);
++    if (code < 0x30 || code > 0x39) break;
++    cursor += 1;
++  }
++  if (cursor === digitStart || text.charCodeAt(cursor) !== 0x3e) return 0;
++  return cursor + 1 - index;
++}
++
++/**
++ * True when the string has a letter, number, punctuation, symbol, or mark
++ * after dropping placeholder tags and invisibles. Stops at the first visible
++ * character so a large selection is not fully copied.
++ */
++export function hasTranslatableText(text: string): boolean {
++  const stripped = stripLoneSurrogates(text);
++  for (let index = 0; index < stripped.length;) {
++    const tagLength = placeholderTagLength(stripped, index);
++    if (tagLength > 0) {
++      index += tagLength;
++      continue;
++    }
++    const point = stripped.codePointAt(index);
++    if (point === undefined) break;
++    index += point > 0xffff ? 2 : 1;
++    if (point === 0x09 || point === 0x0a || point === 0x0d) continue;
++    if (isC0OrC1(point) || isPrivateUse(point) || ALWAYS_DROP.has(point)) continue;
++    if (point === ZWJ || point === ZWNJ || BIDI.has(point)) continue;
++    if (isVariationSelector(point) || isTagCharacter(point)) continue;
++    if (isDefaultIgnorable(point)) continue;
++    if (mapSpace(point) !== null) continue;
++    if (VISIBLE_CONTENT.test(character(point))) return true;
++  }
++  return false;
++}
++
++/** Visible letters/marks/punctuation after careful sanitizing; used to detect empty output. */
++export function visibleContent(text: string): string {
++  let output = '';
++  for (const ch of sanitizeTranslationInput(text)) {
++    if (VISIBLE_CONTENT.test(ch)) output += ch;
++  }
++  return output;
++}
++
++function validTagChars(output: string): number {
++  let count = 0;
++  for (const ch of sanitizeModelOutput(output)) {
++    const point = ch.codePointAt(0);
++    if (point !== undefined && isTagCharacter(point)) count += 1;
++  }
++  return count;
++}
++
++/**
++ * True when the model produced no (or almost no) visible text from a real source.
++ * No visible text plus leftover non-space characters is always a runaway.
++ * Otherwise hidden = compact − visible, minus tag characters of valid emoji
++ * tag sequences (England/Scotland flags) that the output sanitizer keeps.
++ * RTL ZWNJ/ZWJ and bidi stay in the hidden count because they can still be a
++ * joiner storm. Runaway if significant ≥ max(16, visible×8), or if the token
++ * budget filled with significant ≥ 16 and more than four times the visible count.
++ */
++export function isInvisibleRunawayOutput(
++  source: string,
++  output: string,
++  hitMaxTokens = false,
++): boolean {
++  if (!hasTranslatableText(source)) return false;
++  const visible = visibleContent(output);
++  const compact = [...output.replace(/\s+/gu, '')];
++  const visibleCount = [...visible].length;
++  if (visibleCount === 0) return compact.length > 0;
++  const hidden = Math.max(0, compact.length - visibleCount);
++  const significant = Math.max(0, hidden - validTagChars(output));
++  if (significant >= Math.max(16, visibleCount * 8)) return true;
++  return hitMaxTokens && significant >= 16 && significant > visibleCount * 4;
++}
++
++/** The #73 fixture: WORD JOINER, ZWNJ and ZWJ stuffed into Latin text. */
++export const ISSUE_73_HIDDEN =
++  '\u2060\u200C\u200D\u200D\u200D\u200D\u200D\u200D\u200D\u200C\u200D\u200D\u200D\u200C\u200D\u200D\u200D\u200C\u200C\u200C\u200D\u200C\u200D\u200C\u200C\u2060';
+diff --git a/desktop-app/src/main/plamo-3-prompt.ts b/desktop-app/src/main/plamo-3-prompt.ts
+index 4d3b73c4ac17dcecafef94ded79c697348e56afa..d0d48ede69849676b44ddb3c9b0842dcd68aa691 100644
+--- a/desktop-app/src/main/plamo-3-prompt.ts
++++ b/desktop-app/src/main/plamo-3-prompt.ts
+@@ -1,3 +1,4 @@
++import { pageParts } from './page-prompt'
+ import { validExcerpt } from './page-excerpt'
+ import { gameCaptionTerms } from '../engines/japanese-game-context'
+ import type { LlamaText } from 'node-llama-cpp'
+@@ -380,7 +381,7 @@ export async function buildPlamo3Prompt(
+   from: string,
+   to: string,
+   glossary?: Array<{ source: string; target: string }>,
+-  options: { history?: readonly Plamo3HistorySegment[]; pageHeading?: string } = {}
++  options: { history?: readonly Plamo3HistorySegment[]; pageHeading?: string; pagePrompt?: boolean } = {}
+ ): Promise<LlamaText> {
+   const { LlamaText, SpecialTokensText } = await (llamaTextModule ??= import('node-llama-cpp'))
+   return new LlamaText(buildPlamo3Parts(text, from, to, glossary, options)
+@@ -395,7 +396,7 @@ export function buildPlamo3Parts(
+   from: string,
+   to: string,
+   glossary?: Array<{ source: string; target: string }>,
+-  options: { history?: readonly Plamo3HistorySegment[]; pageHeading?: string } = {}
++  options: { history?: readonly Plamo3HistorySegment[]; pageHeading?: string; pagePrompt?: boolean } = {}
+ ): PlamoPart[] {
+   const tokens = (special: string): PlamoPart => ({ special })
+   const terms = new Map<string, string>()
+@@ -446,6 +447,12 @@ export function buildPlamo3Parts(
+       }
+     }
+   }
++  if (options.pagePrompt && !history.length && targetLanguage === 'zh-hant' &&
++      (sourceLanguage === 'en' || sourceLanguage === 'ja')) {
++    // The old preconditions still control eligibility for reference text.
++    const heading = typeof parts[2] === 'string' ? parts[2] : undefined
++    return pageParts(text, sourceLanguage, terms, heading)
++  }
+   // Model card order: earlier input/output pairs, then the glossary right
+   // before the current input. History text stays literal, like the input.
+   // Written text carries no caption history; typed Chinese → Korean gets the polite examples instead.
+diff --git a/desktop-app/src/main/slm-worker.ts b/desktop-app/src/main/slm-worker.ts
+index 55b554b8e8e29c73870024eccb44a01e3cfd7c51..700962799d7abcbe1458749579b37da7374987a3 100644
+--- a/desktop-app/src/main/slm-worker.ts
++++ b/desktop-app/src/main/slm-worker.ts
+@@ -1,3 +1,4 @@
++import { pageOutput } from './page-prompt'
+ import { japaneseChineseInstruction, type WritingStyle } from './japanese-chinese-prompt'
+ import { buildHyMt3Prompt, hyMt3PromptEcho, HY_MT3_CAPTION_PARAMS } from './hy-mt3-prompt'
+ import { multilingualTranslationInstruction } from './multilingual-prompt'
+@@ -29,7 +30,7 @@ import { realpath } from 'node:fs/promises'
+ import { LANG_NAMES_EN, LANG_NAMES_ZH } from '../engines/language-names'
+ import { formatGlossaryPrompt, selectApplicableGlossary } from '../engines/translator/glossary-utils'
+ import { buildJaZhFidelityGuidance, finishJaZhTranslation } from '../engines/translator/ja-zh-fidelity'
+-import { applyTaiwanLivestreamTerminology, normalizeHongKongChinese, normalizeTaiwanChinese } from '../../../extension/taiwan-chinese.mjs'
++import { applyTaiwanLivestreamTerminology, normalizeHongKongChinese, normalizePageChinese, normalizeTaiwanChinese } from '../../../extension/taiwan-chinese.mjs'
+ import { finishZhJaTranslation } from '../engines/translator/zh-ja-fidelity'
+ import { createLogger, getLogLevel } from './logger'
+ import { resetTranslationHistory, translationContextForModel } from './translation-session'
+@@ -67,7 +68,7 @@ let activeRequest: {id:string,controller:AbortController,streamOutput?:boolean}
+ type WorkerInboundMessage =
+   | {type:'cancel';id:string}
+   | { type: 'init'; modelPath: string; kvCacheQuant?: boolean; modelType?: ModelType; draftModelPath?: string }
+-  | { type: 'translate'; id: string; pageHeading?: string; text: string; from: string; to: string; context?: TranslateContextPayload }
++  | { type: 'translate'; id: string; pagePrompt?: boolean; pageHeading?: string; text: string; from: string; to: string; context?: TranslateContextPayload }
+   | { type: 'translate-incremental'; id: string; text: string; previousOutput: string; from: string; to: string; context?: TranslateContextPayload }
+   | { type: 'translate-ssbd'; id: string; text: string; previousOutput: string; from: string; to: string; context?: TranslateContextPayload }
+   | { type: 'translate-simulmt'; id: string; text: string; previousOutput: string; from: string; to: string; isRevision: boolean; context?: TranslateContextPayload }
+@@ -423,11 +424,11 @@ function taiwanCaption(value: string): string {
+   return isGeneralHyMt3('zh') ? normalized.replace(/(?<=\p{Script=Han}) (?=直播)/gu, '') : normalized
+ }
+ 
+-function finishTranslationResult(source: string, from: string, to: string, response: string): string {
++function finishTranslationResult(source: string, from: string, to: string, response: string, page = false): string {
+   if (isGeneralHyMt3(to) && hyMt3PromptEcho(response)) throw new Error('翻譯服務回傳格式不正確')
+   if (to === 'yue') return normalizeHongKongChinese(response).trim()
+   if (to === 'zh') {
+-    const output = taiwanCaption(response)
++    const output = page ? normalizePageChinese(response) : taiwanCaption(response)
+     if (from === 'ja') return finishJaZhTranslation(source, applyTaiwanLivestreamTerminology(source, output))
+     if (from === 'yue') {
+       const fallback = output.includes('\uFFFD') ? normalizeTaiwanChinese(source) : output
+@@ -547,7 +548,7 @@ async function warmPrefixCache(): Promise<void> {
+   }
+ }
+ 
+-function createPartialEmitter(target?: string, sourceSize = 0, request = activeRequest): ((chunk: string) => void) | undefined {
++function createPartialEmitter(target?: string, sourceSize = 0, request = activeRequest, page = false): ((chunk: string) => void) | undefined {
+   if (!request?.streamOutput) return undefined
+   let partial = '', lastPartialAt = -Infinity
+   return (chunk: string) => {
+@@ -558,13 +559,14 @@ function createPartialEmitter(target?: string, sourceSize = 0, request = activeR
+       if (/\uFFFD|<\|plamo:|[\x5B［]\s*V*NA(?:M(?:E\d*)?)?$/iu.test(value)) return
+       if (target === 'zh' && !/\p{Script=Han}/u.test(value)) return
+       lastPartialAt = performance.now()
+-      const text = target === 'zh' ? taiwanCaption(value) : value
++      const text = target === 'zh' ? page ? normalizePageChinese(value) : taiwanCaption(value) : value
+       process.parentPort!.postMessage({ type: 'partial', id: request.id, text })
+     }
+   }
+ }
+ 
+-async function runPlamo3Inference(text: string, from: string, to: string, translateContext?: TranslateContextPayload): Promise<string> {
++async function runPlamo3Inference(text: string, from: string, to: string, translateContext?: TranslateContextPayload, pagePrompt = false): Promise<string> {
++  pagePrompt = pagePrompt && !translateContext?.previousSegments?.length && to === 'zh' && (from === 'en' || from === 'ja')
+   if (direct instanceof PageMetal && direct.unavailable && standardOptions) {
+     const { modelPath, kvCacheQuant } = standardOptions
+     await direct.close()
+@@ -576,15 +578,15 @@ async function runPlamo3Inference(text: string, from: string, to: string, transl
+     activeRequest?.controller.signal.throwIfAborted()
+   }
+   if (direct && standardOptions) {
+-    const parts = buildPlamo3Parts(text, from, to, translateContext?.glossary, { history: translateContext?.previousSegments })
++    const parts = buildPlamo3Parts(text, from, to, translateContext?.glossary, { history: translateContext?.previousSegments, pagePrompt })
+     const signal = activeRequest?.controller.signal
+     try {
+-      const response = await direct.exchange(parts, Math.min(512, Math.max(64, text.length * 4 + 32)), signal, createPartialEmitter(to, text.length))
+-      return finishTranslationResult(text, from, to, response)
++      const response = await direct.exchange(parts, Math.min(512, Math.max(64, text.length * 4 + 32)), signal, createPartialEmitter(to, text.length, activeRequest, pagePrompt))
++      return finishTranslationResult(text, from, to, pagePrompt ? pageOutput(text, response) : response, pagePrompt)
+     } catch (error) {
+       if (error instanceof TranslationCancelledError || error instanceof GenerationLimitReached) throw error
+       if (direct instanceof PageMetal && direct.unavailable) {
+-        return runPlamo3Inference(text, from, to, translateContext)
++        return runPlamo3Inference(text, from, to, translateContext, pagePrompt)
+       }
+       // A large document needs the standard context-shift implementation.
+       // Release the only model before switching. Never switch to a network provider.
+@@ -604,7 +606,7 @@ async function runPlamo3Inference(text: string, from: string, to: string, transl
+   }
+   const completion = plamo3Completion
+   // Live captions carry the latest caption pairs; written text sends none.
+-  const prompt = await buildPlamo3Prompt(text, from, to, translateContext?.glossary, { history: translateContext?.previousSegments })
++  const prompt = await buildPlamo3Prompt(text, from, to, translateContext?.glossary, { history: translateContext?.previousSegments, pagePrompt })
+   const stop = plamoStops ??= [model.tokenize('<|plamo:tag|>', true), model.tokenize('<|plamo:bos|>', true)]
+ 
+   try {
+@@ -613,8 +615,8 @@ async function runPlamo3Inference(text: string, from: string, to: string, transl
+         const result = await completion.generateCompletionWithMeta(input, { ...options, customStopTriggers: stop })
+         return { responseText: result.response, stopReason: result.metadata.stopReason }
+       }
+-    }, prompt, { temperature: 0, maxTokens: 512, onTextChunk: createPartialEmitter(to, text.length) }, text.length, 15_000, activeRequest?.controller.signal)
+-    return finishTranslationResult(text, from, to, response)
++    }, prompt, { temperature: 0, maxTokens: 512, onTextChunk: createPartialEmitter(to, text.length, activeRequest, pagePrompt) }, text.length, 15_000, activeRequest?.controller.signal)
++    return finishTranslationResult(text, from, to, pagePrompt ? pageOutput(text, response) : response, pagePrompt)
+   } catch (err) {
+     if (!(err instanceof TranslationCancelledError)) {
+       completion.dispose()
+@@ -1291,11 +1293,12 @@ async function pageJob(engine: PageMetal, msg: Extract<WorkerInboundMessage, {ty
+   const controller = new AbortController()
+   pageJobs.set(msg.id, controller)
+   try {
+-    const emit = createPartialEmitter(msg.to, msg.text.length, { id: msg.id, controller, streamOutput: 'streamOutput' in msg && Boolean(msg.streamOutput) })
+-    const parts = buildPlamo3Parts(msg.text, msg.from, msg.to, msg.context?.glossary, { history: msg.context?.previousSegments, pageHeading: msg.pageHeading })
++    const pagePrompt = !msg.context?.previousSegments?.length && msg.to === 'zh' && (msg.from === 'en' || msg.from === 'ja')
++    const emit = createPartialEmitter(msg.to, msg.text.length, { id: msg.id, controller, streamOutput: 'streamOutput' in msg && Boolean(msg.streamOutput) }, pagePrompt)
++    const parts = buildPlamo3Parts(msg.text, msg.from, msg.to, msg.context?.glossary, { history: msg.context?.previousSegments, pageHeading: msg.pageHeading, pagePrompt })
+     const result = await engine.exchange(parts, Math.min(512, Math.max(64, msg.text.length * 4 + 32)), controller.signal, emit)
+     controller.signal.throwIfAborted()
+-    const text = finishTranslationResult(msg.text, msg.from, msg.to, result)
++    const text = finishTranslationResult(msg.text, msg.from, msg.to, pagePrompt ? pageOutput(msg.text, result) : result, pagePrompt)
+     if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Model phase page-batch', engine.steps, engine.paired, 'reference', msg.from, !!msg.pageHeading && parts[2] === msg.pageHeading)
+     process.parentPort!.postMessage({ type: 'result', id: msg.id, text })
+   } catch {
+@@ -1331,7 +1334,7 @@ process.parentPort!.on('message', (e: { data: WorkerInboundMessage }) => {
+         if (msg.type === 'translate' || msg.type === 'translate-incremental' || msg.type === 'translate-ssbd' || msg.type === 'translate-simulmt') {
+           // The translation-only template never forces a stale interim output as a prefix.
+           const t0 = performance.now()
+-          const text = await runPlamo3Inference(msg.text, msg.from, msg.to, msg.context)
++          const text = await runPlamo3Inference(msg.text, msg.from, msg.to, msg.context, msg.type === 'translate' && msg.pagePrompt === true)
+           const ms = performance.now() - t0
+           recordInferenceTiming(msg.type, ms, ms)
+           process.parentPort!.postMessage({ type: 'result', id: msg.id, text })
+diff --git a/extension/background.js b/extension/background.js
+index 399c9490c661e658916a435679f76f9b5469dac1..f4e1e3d291961ce662602425dcedd2e95d08010d 100644
+--- a/extension/background.js
++++ b/extension/background.js
+@@ -1,4 +1,4 @@
+-import {applyTaiwanLivestreamTerminology,normalizeTaiwanChinese} from './taiwan-chinese.mjs';
++import {applyTaiwanLivestreamTerminology,normalizePageChinese,normalizeTaiwanChinese} from './taiwan-chinese.mjs';
+ import {isYoutubeChannelId,matchingYoutubeGlossary,mergeYoutubeGlossary,youtubeGlossaryPrefix,youtubeGlossaryKey} from './youtube-glossary.mjs';
+ import {selectedApi,apiProfile,apiCacheScope,requestApi,RetryableTranslationError,retryTranslationRequest,translationHttpError} from './cloud-api.mjs';
+ import {RecordingQueue} from './recording-queue.mjs';
+@@ -121,9 +121,9 @@ function parseDirection(direction){const [from,to]=String(direction||'').split('
+ async function languageSettings(){const saved=(await chrome.storage.local.get('languageSettings')).languageSettings||{};return {...languageDefaults,...saved};}
+ function checkedTranslation(value,direction,source,glossary=[],liveCaption=false){parseDirection(direction);return validateTranslation(value,direction,source,glossary,liveCaption);}
+ const deadline=(signal,ms)=>signal?AbortSignal.any([signal,AbortSignal.timeout(ms)]):AbortSignal.timeout(ms);
+-function taiwanProviderOutput(text,direction,output,reference){
++function taiwanProviderOutput(text,direction,output,reference,page=false){
+  if(!direction.endsWith('-zh')||typeof output!=='string')return output;
+- const normalized=normalizeTaiwanChinese(output);
++ const normalized=page?normalizePageChinese(output):normalizeTaiwanChinese(output);
+  return direction==='ja-zh'?applyTaiwanLivestreamTerminology(text,polishChinese(text,normalized),reference):normalized;
+ }
+ async function request(url,key,body,signal){
+@@ -172,18 +172,18 @@ async function freeTranslate(text,direction,signal,protectedText=protectNames(te
+ }
+ let textMemo=new TranslationMemo();
+ let localTranslationMemo=new TranslationMemo();
+-async function localTranslation(text,direction,timeout=60000,glossary=[],liveCaption=false,interactive=false,onPreview,pageRun,pageHeading){
++async function localTranslation(text,direction,timeout=60000,glossary=[],liveCaption=false,interactive=false,onPreview,pageRun,pageHeading,pagePrompt=false){
+  const epoch=translationEpoch;
+  const configured=await settings();checkTranslation(epoch);
+  const style=configured.writingStyle||'general';
+  const quality=!liveCaption&&['zh-ja','ja-zh'].includes(direction)&&configured.writingQuality==='quality'?'quality':'fast';
+  const terms=matchingYoutubeGlossary(text,glossary);
+- const key=JSON.stringify([direction,style,quality,text.trim(),terms,liveCaption,pageRun,pageHeading]);
++ const key=JSON.stringify([direction,style,quality,text.trim(),terms,liveCaption,pageRun,pageHeading,pagePrompt]);
+  return localTranslationMemo.run(key,async()=>{
+   const japanesePage=!!pageRun && direction==='ja-zh' && !interactive && !liveCaption && !terms.length;
+   let protectedText=protectNames(text,terms,[],japanesePage);
+   let checkAsPage=japanesePage;
+-  const fields={text:protectedText.text,direction,writingStyle:style,quality,liveCaption,...(pageRun&&{pageRun}),...(pageRun&&pageHeading&&!terms.length&&!interactive&&!liveCaption&&{pageHeading}),...(interactive&&{interactive:true}),...(onPreview&&{streamOutput:true}),...(terms.length&&{youtubeGlossary:terms})};
++  const fields={text:protectedText.text,direction,writingStyle:style,quality,liveCaption,...(pagePrompt&&!liveCaption&&!interactive&&{pagePrompt:true}),...(pageRun&&{pageRun}),...(pageRun&&pageHeading&&!terms.length&&!interactive&&!liveCaption&&{pageHeading}),...(interactive&&{interactive:true}),...(onPreview&&{streamOutput:true}),...(terms.length&&{youtubeGlossary:terms})};
+   const started=Date.now();
+   let received=false;
+   const request=async budget=>{
+@@ -210,7 +210,7 @@ async function localTranslation(text,direction,timeout=60000,glossary=[],liveCap
+    checkTranslation(epoch);
+    desktopPaused=false;
+    received=true;
+-   const restored=protectedText.restore(taiwanProviderOutput(text,direction,result?.text));
++   const restored=protectedText.restore(taiwanProviderOutput(text,direction,result?.text,undefined,pagePrompt&&!liveCaption&&!interactive));
+    const translated=checkAsPage?validateTranslation(restored,direction,text,terms,false,true):checkedTranslation(restored,direction,text,terms);
+    if(!translated)throw new Error('翻譯回應為空');
+    return translated;
+@@ -337,14 +337,14 @@ async function styledTranslation(text,direction,signal,configured,glossary=[],re
+  for(const run of providers){try{const d=await run();if(d.choices?.[0]?.finish_reason==='length')throw new Error('翻譯被截斷');const value=checkedTranslation(protectedText.restore(d.choices?.[0]?.message?.content),direction,text,glossary);if(value)return value;}catch(error){if(signal?.aborted)throw error;}}
+  throw new Error('情境翻譯目前無法使用');
+ }
+-async function translateSingle(text,direction,priority=false,configured,glossary=[],onPreview,pageRun,pageHeading){
++async function translateSingle(text,direction,priority=false,configured,glossary=[],onPreview,pageRun,pageHeading,pagePrompt=false){
+  const terms=matchingYoutubeGlossary(text,glossary);
+  const phrase=(fixedGlossaryTranslation(text,terms)??(!greetingTerm(terms)&&phraseTranslation(text,direction,glossaryNames(glossary),terms.length>0)));if(phrase)return phrase;
+  if(direction.startsWith('ja-')&&!greetingTerm(terms))text=normalizeGreetingSource(text,glossaryNames(glossary));
+  configured ||= await settings();
+  if(selectedApi(configured)!=='auto')return styledTranslation(text,direction,undefined,configured,terms);
+  if(direction==='zh-ja')return (await makeDraft(text,direction,configured,terms)).draft;
+- if(configured.speechMode==='desktop')return localTranslation(text,direction,LOCAL_LOAD_MS,terms,false,priority,onPreview,pageRun,pageHeading);
++ if(configured.speechMode==='desktop')return localTranslation(text,direction,LOCAL_LOAD_MS,terms,false,priority,onPreview,pageRun,pageHeading,pagePrompt);
+  // Chat, titles, posts and pages all go to the on-device model, also beside live captions: the
+  // desktop app answers captions first and fits text in between. Page text may wait longer.
+  let asked=false;
+@@ -389,13 +389,13 @@ async function translate(text,direction,priority=false,livestreamChat=false,glos
+ async function translateText(text,direction,priority,glossary,onPreview,reading,pageHeading){
+  const epoch=translationEpoch;
+  const configured=await settings();checkTranslation(epoch);
+- return textMemo.run((pageHeading ? JSON.stringify(pageHeading) : "")+(typeof reading==="string"?reading+":":"")+JSON.stringify(matchingYoutubeGlossary(text,glossary))+':'+apiCacheScope(configured)+':'+direction+':'+priority+':'+(configured.speechMode||'browser')+':'+(configured.writingStyle||'general')+':'+(configured.writingQuality||'fast')+':'+text,async()=>{
++ return textMemo.run((pageHeading ? JSON.stringify(pageHeading) : "")+(typeof reading==="string"?reading+":":reading?"article:":"")+JSON.stringify(matchingYoutubeGlossary(text,glossary))+':'+apiCacheScope(configured)+':'+direction+':'+priority+':'+(configured.speechMode||'browser')+':'+(configured.writingStyle||'general')+':'+(configured.writingQuality||'fast')+':'+text,async()=>{
+   // A Latin prose paragraph often exceeds the chat budget. Keep its
+   // sentences together on the local model. Retry in smaller parts only
+   // if validation rejected the paragraph.
+   checkTranslation(epoch);
+   if(reading&&text.length>240&&text.length<=420&&!/[\r\n]/u.test(text)&&configured.speechMode==='desktop'&&selectedApi(configured)==='auto'){
+-   try{return await localTranslation(text,direction,LOCAL_LOAD_MS,glossary,false,priority,onPreview,typeof reading==="string"?reading:undefined,pageHeading);}
++   try{return await localTranslation(text,direction,LOCAL_LOAD_MS,glossary,false,priority,onPreview,typeof reading==="string"?reading:undefined,pageHeading,!!reading&&!priority);}
+    catch(error){checkTranslation(epoch);if(!/^翻譯/u.test(error.message))throw error;}
+   }
+   // Only the leading part can preview. Later parts may finish out of order.
+@@ -404,7 +404,7 @@ async function translateText(text,direction,priority,glossary,onPreview,reading,
+    checkTranslation(epoch);
+    const show=first?onPreview:undefined;
+    first=false;
+-   return translateSingle(part,direction,priority,configured,glossary,show,typeof reading==="string"?reading:undefined,pageHeading);
++   return translateSingle(part,direction,priority,configured,glossary,show,typeof reading==="string"?reading:undefined,pageHeading,!!reading&&!priority);
+   });
+  });
+ }
+@@ -1221,6 +1221,18 @@ if(chrome.offscreen?.closeDocument)chrome.offscreen.hasDocument().then(exists=>{
+ // the selected desktop model first unless the user chose an API. Page text may wait longer for it.
+ // typeof keeps the source runnable by tests that strip imports.
+ const readerTranslation=(text,direction,glossary,priority,local,onPreview,pageRun,pageHeading)=>permitted(async check=>{
++ if(local==='local-lines'){
++  const current=await settings();
++  check();
++  if(!pageRun||priority||onPreview||glossary.length||current.speechMode!=='desktop'||selectedApi(current)!=='auto')throw new Error('cancelled');
++  const value=await localTranslation(text,direction,LOCAL_LOAD_MS,[],false,false,undefined,pageRun,pageHeading,true);
++  check();
++  const sources=text.split('\n');
++  const lines=value.trim().split(/\r?\n/u);
++  if(lines.length!==sources.length)throw new Error('Invalid packed line count');
++  // Each paragraph passes the ordinary single-paragraph output checks.
++  return lines.map((line,i)=>validateTranslation(line.trim(),direction,sources[i],[],false,direction==='ja-zh')).join('\n');
++ }
+  if(local==='recover-lead'){
+   const current=await settings();
+   check();
+diff --git a/extension/reader-background.mjs b/extension/reader-background.mjs
+index 234090c9cec4bb38e373fa76da3620cc09dcfb23..5623455aa3f2fb4f5c7e2c5c72e52688100bc7df 100644
+--- a/extension/reader-background.mjs
++++ b/extension/reader-background.mjs
+@@ -165,6 +165,22 @@ export function installReaderTools({translate, chrome: api = globalThis.chrome})
+         Number.isInteger(sender.tab.id)});
+       return;
+     }
++    if (message?.type === 'reader-local-lines') {
++      const {direction, pageRun, text} = message;
++      const lines = typeof text === 'string' && text.length <= (direction === 'ja-zh' ? 400 : 1000) ? text.split('\n') : [];
++      if (!sender.documentId || sender.frameId !== 0 || sender.tab?.active !== true ||
++          !Number.isInteger(sender.tab.id) || !Number.isSafeInteger(pageRun) || pageRun < 1 ||
++          !['ja-zh','en-zh'].includes(direction) || lines.length < 2 || lines.length > 8 ||
++          lines.some(line => !line.trim() || line !== line.trim() || /[\p{Cc}\u2028\u2029<>]/u.test(line))) {
++        reply({ok: false, error: 'cancelled'});
++        return;
++      }
++      const run = sender.documentId + ':' + pageRun;
++      const heading = direction === 'en-zh' && validExcerpt(message.pageHeading, 'en') ? message.pageHeading : undefined;
++      Promise.resolve().then(() => translate(text, direction, [], false, 'local-lines', undefined, run, heading))
++        .then(value => reply({ok: true, text: value}), error => reply({ok: false, error: error?.message || 'failed'}));
++      return true;
++    }
+     if (message?.type === 'reader-local-recovery') {
+       if (!sender.documentId || sender.frameId !== 0 || sender.tab?.active !== true ||
+           !Number.isInteger(sender.tab.id) || !Number.isSafeInteger(message.pageRun) ||
+diff --git a/extension/reader/content.js b/extension/reader/content.js
+index 4a05fc73fdbf0a27ba29ae826aa73b23d309aaab..e64b41de2be60f9bb5cf2f0361840ba39263e163 100644
+--- a/extension/reader/content.js
++++ b/extension/reader/content.js
+@@ -64,6 +64,87 @@
+     return !!(owner?.matches('article > p, article > section > p') && previous?.matches('p') &&
+       page.blocks.has(previous));
+   }
++  // Isolate cached line results by owner. A sentence translated as one
++  // member of a pack must not serve another paragraph, tab or selection.
++  const lineOwners = new WeakMap();
++  let lastLineOwner = 0;
++  function lineRequest(owner, text, direction, generation, run, heading) {
++    if (!settings.desktop || settings.target !== 'zh' || !page.active ||
++        page.mode !== 'bilingual' || page.blocks.size < 8 || !['en-zh','ja-zh'].includes(direction) ||
++        !owner?.matches('nav li, nav a, aside li, article li, article td, article th, article > p, article > section > p') ||
++        text.length > (direction === 'ja-zh' ? 230 : 420) || /[\r\n<>]/u.test(text)) return;
++    if (!lineOwners.has(owner)) lineOwners.set(owner, ++lastLineOwner);
++    return {text, direction, generation, run, heading, id: lineOwners.get(owner), entry: page.blocks.get(owner)};
++  }
++  function lineCurrent(job) {
++    const p = job.pack;
++    return extensionOn && !contextLost && page.active && page.run === p.run &&
++      epoch === p.generation && location.href === page.route && page.mode === 'bilingual' &&
++      settings.desktop && settings.target === 'zh' && !settings.glossary.length &&
++      p.entry?.state === 'busy' && page.blocks.get(job.owner) === p.entry &&
++      p.entry.run === p.run && p.entry.source === p.text && job.owner.isConnected &&
++      blockSource(job.owner) === p.text && automaticPageAllowed(job.owner, p.text) &&
++      T.directionFor(p.text, settings.target, job.owner.closest('[lang]')?.lang || pageLang()) === p.direction;
++  }
++  function paragraphStarted(owner) {
++    return followsParagraph(owner) && ['busy', 'done'].includes(page.blocks.get(owner.previousElementSibling)?.state);
++  }
++  function takeLines(first) {
++    if (!first.pack || !(page.lead || paragraphStarted(first.owner)) || jumped || urgent.length || !queue[0]?.pack) return null;
++    const waiting = 1 + queue.filter(job => job.pack).length;
++    const width = first.owner.matches('p') ? Math.max(2, Math.min(4, Math.ceil(waiting / 4))) : 8;
++    const jobs = [first];
++    for (const job of queue) {
++      const prior = jobs[jobs.length - 1];
++      if (jobs.length >= width || !job.pack || job.pack.direction !== first.pack.direction ||
++          prior.owner.nextElementSibling !== job.owner || job.owner.tagName !== first.owner.tagName ||
++          job.owner.parentElement !== first.owner.parentElement) break;
++      jobs.push(job);
++    }
++    if (jobs.length < 2) return null;
++    const plan = T.lineBatch(jobs.map(job => job.pack.text), width);
++    if (!plan) return null;
++    jobs.length = plan.segments.length;
++    for (const job of jobs) {
++      if (!lineCurrent(job)) return null;
++      const p = job.pack;
++      if (!(job.owner.matches('p')
++        ? T.safeShortBody(job.owner, p.text)
++        : T.safeLabel(job.owner, p.text))) return null;
++    }
++    queue.splice(0, jobs.length - 1);
++    // Reference text was approved when this paragraph was queued. Read it
++    // again now, exactly as for a single paragraph.
++    const {heading, direction, run} = first.pack;
++    const reference = direction === 'en-zh' && heading &&
++      T.articleHeading(first.owner, page.blocks, direction, run) === heading ? heading : '';
++    return {jobs, text: plan.text, reference};
++  }
++  async function sendLines(batch) {
++    const {jobs, text, reference} = batch;
++    const {direction, run} = jobs[0].pack;
++    let results;
++    try {
++      // Dedicated local-only route, no generic reader/cloud fallback.
++      const reply = await chrome.runtime.sendMessage({type: 'reader-local-lines', pageRun: run, text, direction, ...(reference && {pageHeading: reference})});
++      if (reply?.ok) results = T.acceptLines(reply.text, jobs.map(job => job.pack.text));
++    } catch (error) {
++      if (/context invalidated/iu.test(error?.message || '')) contextLost = true;
++    }
++    const retry = [];
++    for (let i = 0; i < jobs.length; i++) {
++      const job = jobs[i];
++      if (!lineCurrent(job)) job.reject(new Error('cancelled'));
++      else if (results) job.resolve(results[i]);
++      else {
++        // No matched-prefix reuse, no new parallel work outside pump().
++        job.pack = undefined;
++        retry.push(job);
++      }
++    }
++    queue.unshift(...retry);
++  }
++
+   function pump() {
+     // Only already-queued article text may fill the extra slots. No coalescing delay.
+     const inArticle = () => page.blocks.size >= 8 && queue[0]?.wide && !jumped && !urgent.length;
+@@ -79,19 +160,30 @@
+       // The first completion releases its job before the browser paints.
+       // A queued follower that can already join the same article need not
+       // block the rest of the group until its own translation has finished.
+-      const separate = !job.wide || (!page.lead && !followsParagraph(job.owner));
++      const pack = takeLines(job);
++      const separate = !pack && (!job.wide || (!page.lead && !followsParagraph(job.owner)));
+       if (separate) single++;
+       running++;
+-      job.run().then(job.resolve, job.reject).finally(() => {
++      const pending = pack ? sendLines(pack).catch(error => {
++        for (const member of pack.jobs) member.reject(error);
++      }) : job.run().then(job.resolve, job.reject);
++      pending.finally(() => {
+         if (separate) single--;
+         running--;
+         pump();
+       });
+     }
+   }
+-  const schedule = (run, priority = false, owner, size = 120, wide = false) => new Promise((resolve, reject) => {
+-    const job = {run, resolve, reject, owner, wide, cost: Math.min(1, Math.max(.2, size / 120)), initial: owner && page.blocks.get(owner)?.initial};
++  let gathering = false;
++  const schedule = (run, priority = false, owner, size = 120, wide = false, pack, key) => new Promise((resolve, reject) => {
++    const job = {run, resolve, reject, owner, wide, pack, key, cost: Math.min(1, Math.max(.2, size / 120)), initial: owner && page.blocks.get(owner)?.initial};
+     (priority ? urgent : queue).push(job);
++    if (pack && !priority && !page.lead && followsParagraph(owner)) {
++      if (gathering) return;
++      gathering = true;
++      setTimeout(() => { gathering = false; pump(); }, 0);
++      return;
++    }
+     pump();
+   });
+   async function request(text, direction, priority, local, glossary, onPreview, prose, pageRun, pageHeading) {
+@@ -145,7 +237,10 @@
+       glossary = T.articleSense(source, direction);
+     }
+     // Only editorial paragraphs qualify. Keep handles, creator and chat names intact.
++    // The page flag also keeps 様子 (a state) from being read as a name.
++    // さん after a common noun needs no name handling, so that paragraph is grouped normally.
+     const prose = direction === 'ja-zh' && source.includes('さん') && !user.length && !priority &&
++      !!(globalThis.VocaLumeTranslationGuards?.protectNames(source, [], [], true).entries.length ?? 1) &&
+       !!owner?.matches('p') && !owner.closest('[role="log"],[role="feed"],[aria-live],[contenteditable],blockquote,aside,nav,footer,[class*="chat" i],[class*="comment" i],[id*="chat" i],[id*="comment" i],[itemprop="comment"]') &&
+       !/(?:^|\.)(?:youtube\.com|twitch\.tv|discord\.com|x\.com|twitter\.com|tiktok\.com|bilibili\.com)$/iu.test(host);
+     // The context is keyed locally and separately from the text to translate.
+@@ -165,9 +260,14 @@
+       owner?.matches('article > blockquote, article > figure > figcaption, aside > :is(h2,h3,h4), aside > :is(ol,ul) > li, body > footer > p, main > :is(p,h1,h2,h3)') &&
+       owner.childNodes.length === 1 && owner.firstChild.nodeType === 3 &&
+       !owner.closest('[role],[aria-live],form,[contenteditable],[data-private],[data-sensitive],nav,[class*="chat" i],[class*="comment" i],[id*="chat" i],[id*="comment" i],[itemprop="comment"]');
+-    const key = JSON.stringify([direction, local, source, glossary, prose, heading]);
++    const pack = owner && !priority && !local && !prose && !glossary.length && !settings.glossary.length
++      ? lineRequest(owner, source, direction, generation, run, heading) : undefined;
++    const key = JSON.stringify([direction, local, source, glossary, prose, heading, ...(pack ? [run, pack.id] : [])]);
+     if (!memo.has(key)) {
+-      const parts = owner || priority ? T.readerParts(source, owner && /^(?:en|fr|es|it|pt|de)-/u.test(direction) ? 420 : 230) : T.splitLongText(source, 1500);
++      const article = owner && !priority && !local && !glossary.length && !settings.glossary.length &&
++        settings.desktop && page.mode === 'bilingual' && ['en-zh','ja-zh'].includes(direction) &&
++        owner.matches('article > p, article > section > p') && !prose && !source.includes('<i');
++      const parts = article ? T.articlePieces(source, direction) : owner || priority ? T.readerParts(source, owner && /^(?:en|fr|es|it|pt|de)-/u.test(direction) ? 420 : 230) : T.splitLongText(source, 1500);
+       const task = Promise.all(parts.map((part, index) => schedule(() => {
+         if (generation !== epoch || !extensionOn || owner?.isConnected === false ||
+             (!priority && owner && (page.run !== run || location.href !== page.route ||
+@@ -212,11 +312,18 @@
+         owner?.matches(':is(article,article > section) > :is(p,h1,h2,h3)') && parts.length === 1 &&
+         !owner.querySelector('input,button,textarea,a,[contenteditable]') && !prose &&
+         !owner.closest('[role],[aria-live],[contenteditable],form,aside,nav,footer,blockquote,[class*="chat" i],[class*="comment" i],[itemprop="comment"]') &&
+-        part.length >= 10 && part.length <= 420 && !glossary.length && !settings.glossary.length)))
+-        .then(results => results.join(/-(?:zh|ja)$/u.test(direction) ? '' : ' ').trim());
++        part.length >= 10 && part.length <= 420 && !glossary.length && !settings.glossary.length, parts.length === 1 ? pack : undefined, key)))
++        .then(results => article ? T.joinArticle(results) : results.join(/-(?:zh|ja)$/u.test(direction) ? '' : ' ').trim());
+       task.catch(() => { if (memo.get(key) === task) memo.delete(key); });
+       memo.set(key, task);
+       if (memo.size > 3000) memo.delete(memo.keys().next().value);
++    } else if (owner && !priority) {
++      const waiting = queue.filter(job => job.key === key && job.owner !== owner);
++      for (const job of waiting) {
++        (job.shared ||= []).push(owner);
++        job.initial ||= page.blocks.get(owner)?.initial;
++      }
++      if (waiting.length) reorderPending();
+     }
+     // Apply only after the engine has validated every part. Keep the memo
+     // and interactive/selection requests independent of the display style.
+@@ -519,11 +626,34 @@
+   // Apply to automatic page requests only. Do not inspect the contents of controls.
+   const restrictedBlock = '[hidden],[inert],[aria-hidden="true" i],[data-private],[data-personal],[data-sensitive],[data-secret],[data-nosnippet],[data-no-translate],[contenteditable]:not([contenteditable="false"]),input,textarea,select,[role="textbox"]';
+   const restrictedText = /(?:[\p{L}\d._%+-]+@[\p{L}\d.-]+\.[\p{L}]{2,}|(?:\d[ -]?){13,19}\b|(?:暗証番号|認証コード|口座番号|パスワード|マイナンバー|身分證字號|驗證碼|登入密碼)|(?:password|passcode|security code|account number|secret key|access token|recovery phrase|verification code)\s*(?:is\b|[=:：]|\d))/iu;
++  // Restrict only automatic requests. Normalize a temporary inspection copy,
++  // never the source, the cache key or the text rendered on the page.
++  const extraSecret = /(?:\b(?:one[- ]time (?:code|pin|password)|verification (?:pin|number)|access code|temporary (?:password|pin)|recovery code|passphrase)\b\s*(?:is\b|[=:]|\p{Nd})|\b(?:pin|otp|cvv|cvc)\b\s*(?:[=:]|(?:is\s+)?\p{Nd})|(?:\p{Nd}[ \u00a0\-–‑]?){13,19}(?!\p{Nd}))/iu;
++  const codeLabel = /(?:パスコード|ワンタイム(?:コード|パスワード)|確認番号|セキュリティコード|認証番号|使い捨てパスワード|復旧コード|一次性(?:密碼|密码|驗證碼|验证码)|動態密碼|动态密码|身分证字号|身份证号|验证码|登入密码|登录密码)\s*(?:は|が|為|为|是)?\s*(?:[＝=：:]|\p{Nd}|[a-z-]{0,8}\p{Nd}|[〇零一二三四五六七八九]{4,})/iu;
++  function privateText(text) {
++    if (restrictedText.test(text) || extraSecret.test(text) || codeLabel.test(text)) return true;
++    if (!/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\uff01-\uffef]/u.test(text)) return false;
++    const copy = text.normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/gu, '');
++    return restrictedText.test(copy) || extraSecret.test(copy) || codeLabel.test(copy);
++  }
++  function concealedText(el, css) {
++    if (Number(css.opacity) <= .01 || /opacity\(\s*0(?:\.0+)?%?\s*\)/iu.test(css.filter)) return true;
++    if (css.display !== 'contents' && css.clip !== 'auto' &&
++        /^rect\(0px,? 0px,? 0px,? 0px\)$/u.test(css.clip)) return true;
++    if (/^inset\((?:50%|100%)\)$/u.test(css.clipPath)) return true;
++    if (css.display !== 'contents' && /^(?:hidden|clip)$/u.test(css.overflow) &&
++        parseFloat(css.width) <= 1 && parseFloat(css.height) <= 1) return true;
++    if (parseFloat(css.fontSize) < 1 && [...el.childNodes].some(child =>
++        child.nodeType === 3 && child.nodeValue.trim())) return true;
++    return [css.color, css.webkitTextFillColor].some(color =>
++      /(?:rgba\([^)]*,\s*|\/\s*)0(?:\.0+)?%?\s*\)$/iu.test(color));
++  }
++
+   function automaticPageAllowed(node, text) {
+-    if (!node?.isConnected || node.closest(restrictedBlock) || restrictedText.test(text)) return false;
++    if (!node?.isConnected || node.closest(restrictedBlock) || privateText(text)) return false;
+     const readable = el => {
+       const css = getComputedStyle(el);
+-      if (css.display === 'none' || css.visibility !== 'visible' || css.contentVisibility === 'hidden' ||
++      if (concealedText(el, css) || css.display === 'none' || css.visibility !== 'visible' || css.contentVisibility === 'hidden' ||
+           Number(css.opacity) === 0 || (css.webkitTextSecurity && css.webkitTextSecurity !== 'none')) return false;
+       if (css.display !== 'contents' && el.checkVisibility &&
+           !el.checkVisibility({opacityProperty:true, visibilityProperty:true})) return false;
+@@ -835,7 +965,7 @@
+         if (atEnd && rank < 10) rank -= owner.getBoundingClientRect().bottom / innerHeight;
+         ranks.set(owner, rank);
+       }
+-      const rank = ranks.get(owner);
++      const rank = Math.min(ranks.get(owner), ...(job.shared || []).map(readingRank));
+       job.visible = rank < 10;
+       job.rank = job.initial && Number.isFinite(rank) ? -10 + (rank < 10 ? rank : 4) : rank;
+     }
+diff --git a/extension/reader/text-tools.js b/extension/reader/text-tools.js
+index e02478a1a7a019f4f536263118d540ec665cd16d..aab10666ff05d44296d0bbe215a7d04f2b3d882e 100644
+--- a/extension/reader/text-tools.js
++++ b/extension/reader/text-tools.js
+@@ -368,30 +368,35 @@
+         [...node.childNodes].slice(1).some(n => n.nodeType !== 1 || !n.matches('span.vlr-tr[data-vlr]'))) return '';
+     const language = node.closest('[lang]')?.lang || document.documentElement.lang;
+     if (directionFor(entry.source, 'zh', language) !== direction) return '';
++    return visibleReference(node, text) ? entry.source : '';
++  }
++  function visibleReference(node, text) {
+     for (let el = node; el; el = el.parentElement) {
+       const css = getComputedStyle(el);
+       if (css.clipPath !== 'none' || css.webkitLineClamp !== 'none' || css.contentVisibility === 'hidden' ||
+           css.clip !== 'auto' || css.maskImage !== 'none' || css.filter !== 'none' ||
+           css.visibility !== 'visible' || Number(css.opacity) < .5 || parseFloat(css.fontSize) < 8 ||
+           /hidden|clip/u.test(css.overflowX) && el.scrollWidth > el.clientWidth ||
+-          /hidden|clip/u.test(css.overflowY) && el.scrollHeight > el.clientHeight) return '';
++          /hidden|clip/u.test(css.overflowY) && el.scrollHeight > el.clientHeight) return false;
+     }
+     const style = getComputedStyle(node);
+     if ([style.color, style.webkitTextFillColor].some(color => /transparent|rgba\([^)]*,\s*0(?:\.0+)?\)$/iu.test(color)) ||
+-        (style.webkitTextSecurity && style.webkitTextSecurity !== 'none')) return '';
++        (style.webkitTextSecurity && style.webkitTextSecurity !== 'none')) return false;
+     const range = document.createRange();
+     range.selectNodeContents(text);
+     const lines = [...range.getClientRects()];
+     if (!lines.length || lines.some(r => r.width < 1 || r.height < 7 || r.top < 0 || r.bottom > innerHeight ||
+-        r.left < 0 || r.right > innerWidth || !node.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)))) return '';
+-    return entry.source;
++        r.left < 0 || r.right > innerWidth || !node.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)))) return false;
++    return true;
+   }
+-  function articleAllowed(owner) {
++  function eligiblePage() {
+     return !(location.protocol !== 'https:' || location.search || location.hash || location.username || location.password ||
+         document.visibilityState !== 'visible' || window.top !== window ||
+         /(?:^|\.)(?:youtube\.com|twitch\.tv|discord\.com|x\.com|twitter\.com|tiktok\.com|bilibili\.com)$/iu.test(location.hostname) ||
+-        /(?:^|[./_-])(?:inbox|mail|messages?|drafts?|contacts?|personal|direct|conversations?|chats?|compose|billing|private|accounts?|settings|profile|password|checkout|payments?|login|signup|secure|patients?)(?=[./_-]|$)/iu.test(location.hostname + location.pathname) ||
+-        !owner?.matches(':is(main > article,body > article,main > article > section,body > article > section) > p') || owner.closest('article')?.querySelector(privateArea));
++        /(?:^|[./_-])(?:inbox|mail|messages?|drafts?|contacts?|personal|direct|conversations?|chats?|compose|billing|private|accounts?|settings|profile|password|checkout|payments?|login|signup|secure|patients?)(?=[./_-]|$)/iu.test(location.hostname + location.pathname));
++  }
++  function articleAllowed(owner) {
++    return eligiblePage() && !(!owner?.matches(':is(main > article,body > article,main > article > section,body > article > section) > p') || owner.closest('article')?.querySelector(privateArea));
+   }
+ 
+   // A definite noun repeated within a short, uninterrupted section can
+@@ -532,6 +537,641 @@
+     return subject;
+   }
+ 
++  /* VocaLume page planner. Source: jammaru/sakutto v1.15.2
++   * packages/core/src/engine/text/{sentences,tokens,plan}.ts
++   *
++   * MIT License
++   *
++   * Copyright (c) 2026 jammaru
++   *
++   * Permission is hereby granted, free of charge, to any person obtaining a copy
++   * of this software and associated documentation files (the "Software"), to deal
++   * in the Software without restriction, including without limitation the rights
++   * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++   * copies of the Software, and to permit persons to whom the Software is
++   * furnished to do so, subject to the following conditions:
++   *
++   * The above copyright notice and this permission notice shall be included in all
++   * copies or substantial portions of the Software.
++   *
++   * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++   * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++   * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++   * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++   * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++   * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++   * SOFTWARE.
++   */
++  const sakutto = (() => {
++    // upstream/sentences.ts
++    var DEFAULT_SENTENCE_THRESHOLD = 250;
++    var DEFAULT_MAX_CHUNK_CHARS = 450;
++    var DEFAULT_PIECE_CHARS = 600;
++    var NO_SPACE_TARGETS = /* @__PURE__ */ new Set([
++      "ja",
++      "ja-easy",
++      "zh-hans",
++      "zh-hant",
++      "th"
++    ]);
++    var TERMINATORS = /* @__PURE__ */ new Set([".", "!", "?", "。", "！", "？", "…"]);
++    var CLOSERS = /* @__PURE__ */ new Set([
++      '"',
++      "'",
++      "”",
++      "’",
++      ")",
++      "]",
++      "}",
++      "）",
++      "］",
++      "」",
++      "』",
++      "】",
++      "〕",
++      "〉",
++      "》"
++    ]);
++    var PLACEHOLDER_TAG_NAME = String.raw`i\d+|b|i|u|s|span|strong|small|sub|sup`;
++    var PLACEHOLDER_TAG_SOURCE = `<(\\/?)(${PLACEHOLDER_TAG_NAME})>`;
++    var PLACEHOLDER_TAG_EXACT = new RegExp(`^${PLACEHOLDER_TAG_SOURCE}$`);
++    var HTML_LIKE_TAG_EXACT = /^<\/?[A-Za-z][\w-]*\d*>$/u;
++    function placeholderTagPattern() {
++      return new RegExp(PLACEHOLDER_TAG_SOURCE, "g");
++    }
++    function structuralTagOffsets(text) {
++      const offsets = /* @__PURE__ */ new Set();
++      const stack = [];
++      for (const match of text.matchAll(placeholderTagPattern())) {
++        if (match.index === void 0) continue;
++        const name = match[2];
++        if (!name) continue;
++        if (match[1] !== "/") {
++          stack.push({ name, start: match.index });
++          continue;
++        }
++        let openIndex = -1;
++        for (let index = stack.length - 1; index >= 0; index -= 1) {
++          if (stack[index]?.name === name) {
++            openIndex = index;
++            break;
++          }
++        }
++        if (openIndex === -1) continue;
++        const open = stack[openIndex];
++        if (!open) continue;
++        stack.length = openIndex;
++        offsets.add(open.start);
++        offsets.add(match.index);
++      }
++      return offsets;
++    }
++    var ABBREVIATIONS = /* @__PURE__ */ new Set([
++      "approx",
++      "corp",
++      "dept",
++      "dr",
++      "e.g",
++      "est",
++      "etc",
++      "fig",
++      "i.e",
++      "inc",
++      "jr",
++      "ltd",
++      "mr",
++      "mrs",
++      "ms",
++      "no",
++      "prof",
++      "sr",
++      "st",
++      "u.k",
++      "u.s",
++      "vol",
++      "vs"
++    ]);
++    function findProtectedRanges(text, protectPlaceholderTags = true) {
++      const ranges = [];
++      const patterns = [
++        /(?:https?:\/\/|www\.)[^\s<>"'）)】」』]+/giu,
++        // Try an email once per run, even in paragraphs written without spaces.
++        /(?<=^|[\s<>()"'])[^\s<>()"']+@[^\s<>()"']+\.[a-z]{2,}/giu,
++        ...protectPlaceholderTags ? [placeholderTagPattern()] : []
++      ];
++      for (const pattern of patterns) {
++        for (const match of text.matchAll(pattern)) {
++          if (match.index === void 0) continue;
++          ranges.push({ start: match.index, end: match.index + match[0].length });
++        }
++      }
++      return ranges.sort((a, b) => a.start - b.start);
++    }
++    function insideRange(ranges, index) {
++      return ranges.some((range) => index >= range.start && index < range.end);
++    }
++    function isAsciiWordCharacter(character) {
++      return /[A-Za-z0-9_]/u.test(character);
++    }
++    function isAbbreviation(text, periodIndex) {
++      let start = periodIndex;
++      while (start > 0 && /[A-Za-z.&]/.test(text[start - 1] ?? "")) start -= 1;
++      const word = text.slice(start, periodIndex).toLowerCase().replace(/^[("\u2018\u201c]+/u, "");
++      return word.length > 0 && (ABBREVIATIONS.has(word) || /^[a-z]$/u.test(word));
++    }
++    function isCjkTerminator(character) {
++      return character !== "." && character !== "!" && character !== "?";
++    }
++    function pushTrimmedRange(ranges, text, start, end) {
++      let first = start;
++      let last = end;
++      while (first < last && /\s/u.test(text[first] ?? "")) first += 1;
++      while (last > first && /\s/u.test(text[last - 1] ?? "")) last -= 1;
++      if (last > first) ranges.push({ start: first, end: last });
++    }
++    function rawSentenceRanges(text, ranges) {
++      const sentences = [];
++      let start = 0;
++      let index = 0;
++      while (index < text.length) {
++        const character = text[index] ?? "";
++        if (!TERMINATORS.has(character) || insideRange(ranges, index)) {
++          index += 1;
++          continue;
++        }
++        let end = index + 1;
++        while (end < text.length && TERMINATORS.has(text[end] ?? "")) end += 1;
++        while (end < text.length && CLOSERS.has(text[end] ?? "")) end += 1;
++        const next = text[end];
++        const followedBySpace = next === void 0 || /\s/u.test(next);
++        const cjkBreak = isCjkTerminator(character) && next !== void 0 && !isAsciiWordCharacter(next);
++        if (!followedBySpace && !cjkBreak) {
++          index = end;
++          continue;
++        }
++        if (character === "." && isAbbreviation(text, index)) {
++          index = end;
++          continue;
++        }
++        const before = text[index - 1] ?? "";
++        if (character === "." && /\d/u.test(before) && next !== void 0 && /\d/u.test(next)) {
++          index = end;
++          continue;
++        }
++        pushTrimmedRange(sentences, text, start, end);
++        start = end;
++        index = end;
++      }
++      pushTrimmedRange(sentences, text, start, text.length);
++      return sentences;
++    }
++    function structuralDepthAt(text) {
++      const structural = structuralTagOffsets(text);
++      const events = [];
++      for (const match of text.matchAll(placeholderTagPattern())) {
++        if (match.index === void 0 || !structural.has(match.index)) continue;
++        events.push({ offset: match.index, delta: match[1] === "/" ? -1 : 1 });
++      }
++      return (offset) => {
++        let depth = 0;
++        for (const event of events) {
++          if (event.offset >= offset) break;
++          depth += event.delta;
++        }
++        return depth;
++      };
++    }
++    function joinChunks(left, right) {
++      const needsSpace = !/[\s\u3000-\u303f\uff00-\uffef]$/u.test(left);
++      return needsSpace ? `${left} ${right}` : `${left}${right}`;
++    }
++    function mergeUnbalanced(text, ranges, protectPlaceholderTags = true) {
++      const depthAt = protectPlaceholderTags ? structuralDepthAt(text) : () => 0;
++      const merged = [];
++      let current = "";
++      for (const range of ranges) {
++        const chunk = text.slice(range.start, range.end);
++        current = current.length > 0 ? joinChunks(current, chunk) : chunk;
++        if (depthAt(range.end) === 0) {
++          merged.push(current);
++          current = "";
++        }
++      }
++      if (current.length > 0) merged.push(current);
++      return merged;
++    }
++    function findSplitIndex(text, limit, protectPlaceholderTags = true) {
++      const structural = protectPlaceholderTags ? structuralTagOffsets(text) : /* @__PURE__ */ new Set();
++      let depth = 0;
++      let bestSpace = -1;
++      let bestSafe = -1;
++      let index = 0;
++      while (index < text.length) {
++        if (text[index] === "<") {
++          const end = text.indexOf(">", index + 1);
++          if (end !== -1 && end > index + 1) {
++            const tag = text.slice(index, end + 1);
++            if (HTML_LIKE_TAG_EXACT.test(tag)) {
++              if (protectPlaceholderTags && PLACEHOLDER_TAG_EXACT.test(tag) && structural.has(index)) {
++                if (tag.startsWith("</")) {
++                  depth = Math.max(0, depth - 1);
++                } else {
++                  depth += 1;
++                }
++              }
++              index = end + 1;
++              continue;
++            }
++          }
++        }
++        if (depth === 0 && index <= limit && index > 0) {
++          bestSafe = index;
++          if (/\s/u.test(text[index] ?? "")) bestSpace = index;
++        }
++        index += 1;
++      }
++      return bestSpace > 0 ? bestSpace : bestSafe;
++    }
++    function splitLongChunk(chunk, maxChunkChars, protectPlaceholderTags = true) {
++      if (chunk.length <= maxChunkChars) return [chunk];
++      const pieces = [];
++      let rest = chunk;
++      while (rest.length > maxChunkChars) {
++        const splitIndex = findSplitIndex(rest, maxChunkChars, protectPlaceholderTags);
++        if (splitIndex <= 0) break;
++        const piece = rest.slice(0, splitIndex).trim();
++        if (piece.length > 0) pieces.push(piece);
++        rest = rest.slice(splitIndex).trim();
++      }
++      if (rest.length > 0) pieces.push(rest);
++      return pieces;
++    }
++    function chunkForTranslationMode(text, maxChars, protectPlaceholderTags) {
++      const trimmed = text.trim();
++      if (trimmed.length === 0) return [];
++      if (trimmed.length <= maxChars) return [trimmed];
++      const sentences = mergeUnbalanced(
++        trimmed,
++        rawSentenceRanges(trimmed, findProtectedRanges(trimmed, protectPlaceholderTags)),
++        protectPlaceholderTags
++      );
++      const pieces = [];
++      let current = "";
++      for (const sentence of sentences.flatMap(
++        (chunk) => splitLongChunk(chunk, maxChars, protectPlaceholderTags)
++      )) {
++        const joined = current.length > 0 ? joinChunks(current, sentence) : sentence;
++        if (current.length > 0 && joined.length > maxChars) {
++          pieces.push(current);
++          current = sentence;
++          continue;
++        }
++        current = joined;
++      }
++      if (current.length > 0) pieces.push(current);
++      return pieces;
++    }
++    function chunkForTranslation(text, maxChars = DEFAULT_PIECE_CHARS) {
++      return chunkForTranslationMode(text, maxChars, true);
++    }
++    function sentenceSeparator(tgt) {
++      return NO_SPACE_TARGETS.has(tgt.trim().toLowerCase()) ? "" : " ";
++    }
++    function joinTranslatedSentences(parts, tgt) {
++      const cleaned = parts.map((part) => part.trim()).filter((part) => part.length > 0);
++      if (cleaned.length === 0) return "";
++      return cleaned.join(sentenceSeparator(tgt));
++    }
++
++    // upstream/tokens.ts
++    var CJK_CHARACTER = /[\u2e80-\u2eff\u3000-\u303f\u3040-\u30ff\u3100-\u312f\u31a0-\u31bf\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef\uac00-\ud7af]/u;
++    var WHITESPACE = /\s/u;
++    var EXTENDED_PICTOGRAPHIC = /\p{Extended_Pictographic}/u;
++    var BYTE_FALLBACK_TOKENS = 8;
++    var BMP_SYMBOL_TOKENS = 1;
++    var DIGIT_TOKENS = 1;
++    var PUNCTUATION_TOKENS = 0.5;
++    var SCRIPT_TOKENS = [
++      [256, 591, 1.7],
++      // Latin Extended-A and -B: the letters of Polish, Turkish, Vietnamese
++      [880, 1023, 1],
++      // Greek
++      [1024, 1327, 0.9],
++      // Cyrillic
++      [1328, 1423, 1.15],
++      // Armenian
++      [1424, 1535, 1],
++      // Hebrew
++      [1536, 1791, 1.1],
++      // Arabic
++      [1872, 1919, 1.1],
++      // Arabic Supplement
++      [2304, 2431, 1.3],
++      // Devanagari
++      [2432, 2559, 1.6],
++      // Bengali
++      [2560, 2687, 3.3],
++      // Gurmukhi
++      [2688, 2815, 3.3],
++      // Gujarati
++      [2816, 2943, 3.3],
++      // Oriya
++      [2944, 3071, 1.6],
++      // Tamil
++      [3072, 3199, 3.3],
++      // Telugu
++      [3200, 3327, 3.3],
++      // Kannada
++      [3328, 3455, 2.8],
++      // Malayalam
++      [3456, 3583, 3.3],
++      // Sinhala
++      [3584, 3711, 0.8],
++      // Thai
++      [3712, 4095, 3.3],
++      // Lao, Tibetan
++      [4096, 4255, 3.3],
++      // Myanmar
++      [4256, 4351, 1.05],
++      // Georgian
++      [4352, 4607, 1.2],
++      // Hangul Jamo
++      [4608, 5023, 3.3],
++      // Ethiopic
++      [6016, 6143, 3.3],
++      // Khmer
++      [7680, 7935, 1.7],
++      // Latin Extended Additional: Vietnamese
++      [44032, 55215, 1.2]
++      // Hangul syllables
++    ];
++    function scriptTokens(point) {
++      if (point < 256) return void 0;
++      let low = 0;
++      let high = SCRIPT_TOKENS.length - 1;
++      while (low <= high) {
++        const middle = low + high >> 1;
++        const [first, last, tokens] = SCRIPT_TOKENS[middle];
++        if (point < first) high = middle - 1;
++        else if (point > last) low = middle + 1;
++        else return tokens;
++      }
++      return void 0;
++    }
++    function isEmojiLike(point) {
++      if (point === void 0) return false;
++      if (point > 65535) return true;
++      if (point === 65038 || point === 65039) return true;
++      return EXTENDED_PICTOGRAPHIC.test(String.fromCodePoint(point));
++    }
++    function estimateTokens(text) {
++      let cjk = 0;
++      let other = 0;
++      let spelled = 0;
++      for (const character of text) {
++        const dense = scriptTokens(character.codePointAt(0) ?? 0);
++        if (dense !== void 0) {
++          spelled += dense;
++        } else if (CJK_CHARACTER.test(character)) {
++          cjk += 1;
++        } else if (!WHITESPACE.test(character)) {
++          other += 1;
++        }
++      }
++      return Math.max(1, Math.ceil(cjk / 2 + other / 4 + spelled));
++    }
++    var KANA = /[\u3040-\u30ff]/u;
++    var HAN = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/u;
++    var HAN_WITHOUT_KANA_TOKENS = 0.85;
++    function countSource(text) {
++      const hanTokens = KANA.test(text) ? 0.5 : HAN_WITHOUT_KANA_TOKENS;
++      let letters = 0;
++      let verbatim = 0;
++      let previous;
++      let offset = 0;
++      for (const character of text) {
++        const point = character.codePointAt(0) ?? 0;
++        const nextOffset = offset + character.length;
++        const whitespace = point === 32 || point >= 9 && point <= 13 || point > 127 && point <= 65535 && WHITESPACE.test(character);
++        if (!whitespace) {
++          if (point > 65535) verbatim += BYTE_FALLBACK_TOKENS;
++          else if (point === 8205 && (isEmojiLike(previous) || isEmojiLike(text.codePointAt(nextOffset)))) {
++            verbatim += BYTE_FALLBACK_TOKENS;
++          } else if (point === 65039 && isEmojiLike(previous)) verbatim += BYTE_FALLBACK_TOKENS;
++          else if (nextOffset < text.length && text.charCodeAt(nextOffset) === 65039 && isEmojiLike(point)) {
++            verbatim += BYTE_FALLBACK_TOKENS;
++          } else if (point < 128) {
++            if (point >= 48 && point <= 57) verbatim += DIGIT_TOKENS;
++            else if (point >= 33 && point <= 47 || point >= 58 && point <= 64 || point >= 91 && point <= 96 || point >= 123 && point <= 126) {
++              verbatim += PUNCTUATION_TOKENS;
++            } else letters += 0.25;
++          } else if (HAN.test(character)) letters += hanTokens;
++          else if (CJK_CHARACTER.test(character)) letters += 0.5;
++          else if (EXTENDED_PICTOGRAPHIC.test(character)) verbatim += BMP_SYMBOL_TOKENS;
++          else letters += 0.25;
++        }
++        previous = point;
++        offset = nextOffset;
++      }
++      return { letters, verbatim };
++    }
++    var PLACEHOLDER_TAG = /<\/?i\d+>/gu;
++    var OUTPUT_FACTOR_HEADROOM = 1.25;
++    var DEFAULT_OUTPUT_FACTOR = 2;
++    var UNLISTED_OUTPUT_FACTOR = 4;
++    var OUTPUT_FACTORS = {
++      ja: DEFAULT_OUTPUT_FACTOR,
++      "ja-easy": DEFAULT_OUTPUT_FACTOR,
++      en: DEFAULT_OUTPUT_FACTOR,
++      "zh-hans": 2.5,
++      "zh-hant": 2.5,
++      ca: 3,
++      de: 3,
++      es: 3,
++      fr: 3,
++      id: 3,
++      it: 3,
++      ko: 3,
++      nl: 3,
++      ceb: 3.5,
++      et: 3.5,
++      eu: 3.5,
++      hr: 3.5,
++      jv: 3.5,
++      ms: 3.5,
++      sl: 3.5,
++      sr: 3.5,
++      tl: 3.5,
++      uz: 3.5,
++      hu: 4,
++      lt: 4,
++      lv: 4,
++      pl: 4,
++      sk: 4,
++      sw: 4,
++      az: 4.5,
++      vi: 4.5,
++      ar: 5,
++      th: 5,
++      be: 5.5,
++      bg: 5.5,
++      ru: 5.5,
++      he: 6,
++      fa: 6.5,
++      kk: 7,
++      ka: 7.5,
++      hi: 8.5,
++      hy: 8.5,
++      ne: 8.5,
++      ur: 8.5,
++      mr: 11,
++      bn: 12,
++      ta: 14,
++      pa: 20.5,
++      gu: 21.5,
++      ml: 21.5,
++      si: 22.5,
++      te: 22.5,
++      km: 26.5,
++      my: 28.5
++    };
++    function outputFactor(tgt) {
++      if (tgt === void 0) return DEFAULT_OUTPUT_FACTOR;
++      return OUTPUT_FACTORS[tgt.trim().toLowerCase()] ?? UNLISTED_OUTPUT_FACTOR;
++    }
++    function expectedCompletionTokens(text, tgt) {
++      const { letters, verbatim } = countSource(text.replace(PLACEHOLDER_TAG, ""));
++      return Math.ceil(verbatim + letters * outputFactor(tgt) / OUTPUT_FACTOR_HEADROOM);
++    }
++
++    // upstream/plan.ts
++    var DEFAULT_BATCHING = Object.freeze({
++      maxSegmentTokens: 48,
++      maxBatchTokens: 160
++    });
++    var MAX_BATCH_SEGMENTS = 8;
++    var DEFAULT_PLAN_CONFIG = Object.freeze({
++      ...DEFAULT_BATCHING,
++      sentenceThreshold: DEFAULT_SENTENCE_THRESHOLD,
++      maxChunkChars: DEFAULT_MAX_CHUNK_CHARS,
++      pieceChars: DEFAULT_PIECE_CHARS
++    });
++    function toBatch(segments) {
++      return {
++        kind: "batch",
++        segments,
++        text: segments.map((segment) => segment.text.trim()).join("\n")
++      };
++    }
++    function isBatchable(segment, config) {
++      return !(segment.text.trim().length === 0 || segment.noBatch === true || segment.text.includes("\n") || segment.text.length > config.maxChunkChars || estimateTokens(segment.text) > config.maxSegmentTokens);
++    }
++    function planSegments(segments, config) {
++      const items = [];
++      let batch = [];
++      const flush = () => {
++        if (batch.length === 1) {
++          const only = batch[0];
++          if (only) items.push({ kind: "single", segment: only });
++        } else if (batch.length > 1) {
++          items.push(toBatch(batch));
++        }
++        batch = [];
++      };
++      for (const segment of segments) {
++        const needsOwnRequest = !isBatchable(segment, config);
++        if (needsOwnRequest) {
++          flush();
++          items.push({ kind: "single", segment });
++          continue;
++        }
++        if (batch.length > 0) {
++          const candidate = [...batch, segment];
++          const tokens = estimateTokens(candidate.map((entry) => entry.text.trim()).join("\n"));
++          if (tokens > config.maxBatchTokens || batch.length >= MAX_BATCH_SEGMENTS) flush();
++        }
++        batch.push(segment);
++      }
++      flush();
++      return items;
++    }
++    function planWork(segments, config = DEFAULT_PLAN_CONFIG, eagerFirst = false) {
++      if (!eagerFirst) return planSegments(segments, config);
++      const index = segments.findIndex((segment) => isBatchable(segment, config));
++      const first = index >= 0 ? segments[index] : void 0;
++      if (!first) return planSegments(segments, config);
++      return [
++        ...planSegments(segments.slice(0, index), config),
++        { kind: "single", segment: first },
++        ...planSegments(segments.slice(index + 1), config)
++      ];
++    }
++
++    // VocaLumeReaderPlan.ts
++    return { chunkForTranslation, joinTranslatedSentences, planWork, estimateTokens, expectedCompletionTokens };
++  })();
++
++  // Match Sakutto 1.15.2 in-browser/engine.ts pieceChars with VocaLume's
++  // smaller page envelope (the existing helper has 2,048 tokens per lane).
++  function articlePieces(source, direction) {
++    const cap = direction === 'ja-zh' ? 230 : 420;
++    if (source.length <= cap || /<\/?i\d+>/iu.test(source)) return readerParts(source, cap);
++    const perChar = (sakutto.estimateTokens(source) + sakutto.expectedCompletionTokens(source, 'zh-hant')) / source.length;
++    const max = Math.max(24, Math.min(cap, Math.floor((2048 - 64) / perChar)));
++    const parts = sakutto.chunkForTranslation(source, max);
++    // Never lose a letter, split a name placeholder or introduce lone surrogates.
++    // Keep the original URL guard for text exceeding this worker's envelope.
++    if (!parts.length || parts.some(s => /[\uD800-\uDFFF]/u.test(s) || s.length > cap) ||
++        parts.join('').replace(/\s/gu, '') !== source.replace(/\s/gu, '') ||
++        (parts.length > 1 && /https?:\/\/|www\./iu.test(source))) return readerParts(source, cap);
++    return parts;
++  }
++  const joinArticle = values => sakutto.joinTranslatedSentences(values, 'zh-hant');
++
++  // Sakutto v1.15.2 session.takeBatch: short neighbours share one prompt,
++  // joined by a plain newline. No marker is added, so the model reads the
++  // same input as upstream. Limits per line and per request are upstream's.
++  function lineBatch(texts, width) {
++    const lines = [];
++    let tokens = 0;
++    for (const text of texts.slice(0, width)) {
++      const cost = sakutto.estimateTokens(text);
++      if (!text || /[\p{Cc}\u2028\u2029<>]/u.test(text) || cost > 48 || (lines.length && tokens + cost > 160)) break;
++      lines.push(text);
++      tokens += cost;
++    }
++    return lines.length < 2 ? null : {segments: lines, text: lines.join('\n')};
++  }
++
++  // Lines are matched by position only. A missing, extra or empty line
++  // rejects the whole answer and every member is translated on its own.
++  function acceptLines(text, sources) {
++    if (typeof text !== 'string' || sources.length < 2 || sources.length > 8) return null;
++    const lines = text.trim().split(/\r?\n/u).map(line => line.trim());
++    return lines.length === sources.length && lines.every(line => line && /\p{Script=Han}/u.test(line)) ? lines : null;
++  }
++
++  // Navigation/list labels must be plain visible text. The only accepted
++  // wrapper is a single text-only navigation link. Never read its href.
++  function safeLabel(owner, source) {
++    if (!eligiblePage() || sensitive.test(source) || sensitive.test(source.normalize('NFKC')) ||
++        !owner.matches('nav li, nav a, aside li, article li, article td, article th') ||
++        owner.closest('form,button,dialog,iframe,details,[data-no-translate-context],[data-private],[data-personal],[data-sensitive],[data-secret],[data-nosnippet],[hidden],[inert],[role],[contenteditable],[aria-live],[aria-hidden="true" i],[autocomplete],[class*="chat" i],[class*="comment" i],[class*="private" i],[id*="chat" i],[id*="comment" i],[id*="private" i]')) return false;
++    const leaf = owner.matches('nav li') && owner.children.length === 1 && owner.firstElementChild.matches('a') ? owner.firstElementChild : owner;
++    const node = leaf.firstChild;
++    return owner.childNodes.length === 1 && leaf.childNodes.length === 1 && node?.nodeType === 3 &&
++      !leaf.matches('[role],[aria-live],[data-no-translate-context],[contenteditable]') &&
++      node.nodeValue.trim() === source && visibleReference(leaf, node);
++  }
++
++  // Every member is about to be sent by itself after the same page checks.
++  // Require in addition one plain text node in an ordinary public article.
++  function safeShortBody(owner, source) {
++    const text = owner.firstChild;
++    return articleAllowed(owner) && text?.nodeType === 3 && text.nodeValue.trim() === source &&
++      ![...owner.childNodes].slice(1).some(n => n.nodeType !== 1 || !n.matches('span.vlr-tr[data-vlr]'));
++  }
++
+   function readerParts(source, limit = 230) {
+     if (source.length <= limit || /<i\d+>/iu.test(source)) return splitLongText(source, 1500);
+     const parts = [];
+@@ -905,7 +1545,7 @@
+   }
+ 
+   root.VocaLumeReaderText = Object.freeze({
+-    cleanSubtitle, SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText, previousExcerpt, articleHeading, eligibleLead, articleAllowed, articleSense, refersBack, reportedAction, fluentProse, readerParts, readingTerms,
++    cleanSubtitle, SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText, previousExcerpt, articleHeading, eligibleLead, articleAllowed, articleSense, refersBack, reportedAction, fluentProse, articlePieces, joinArticle, lineBatch, acceptLines, safeLabel, safeShortBody, readerParts, readingTerms,
+     matchingTerms, requestTranslation, pageStatus, SLOW_ENGINE_MS, parseTagged, stripTags, parseGlossary, formatGlossary, quadBox, groupOcrRegions, groupPdfItems, findBubble
+   });
+ })(typeof globalThis !== 'undefined' ? globalThis : window);
+diff --git a/extension/taiwan-chinese.d.mts b/extension/taiwan-chinese.d.mts
+index a1a0a22a4feabdb8eb27000b2dceee216845c41d..b22709049cb442fe56c84bf5633b416675d752c4 100644
+--- a/extension/taiwan-chinese.d.mts
++++ b/extension/taiwan-chinese.d.mts
+@@ -1,4 +1,5 @@
+ export function normalizeTaiwanChinese(output: string): string
++export function normalizePageChinese(output: string): string
+ export function applyTaiwanLivestreamTerminology(source: string, output: string, reference?: string): string
+ 
+ export function normalizeHongKongChinese(value: string): string;
+diff --git a/extension/taiwan-chinese.mjs b/extension/taiwan-chinese.mjs
+index a306894d1e6f193fa00287e194bc03cc930a88f0..e33008f737a360d1a9cdb3f368507cb7239a21e3 100644
+--- a/extension/taiwan-chinese.mjs
++++ b/extension/taiwan-chinese.mjs
+@@ -34,6 +34,45 @@ export function normalizeTaiwanChinese(output) {
+   return traditionalToTaiwan(output);
+ }
+ 
++// The phrase dictionary was made for Simplified computer texts. In text that is
++// already Traditional most entries are ordinary Taiwan words (clock hands 指針,
++// a restaurant 菜單), and the longest match ignores word boundaries: 內存 would
++// also hit 國內存款, 視頻 would hit 電視頻道. Keep only wording that is not used
++// in Taiwan and is not made up of the ends of two ordinary words.
++const mainlandWords = new Set(('軟件 硬件 屏幕 網絡 芯片 塑料 U盤 老撾 瑙魯 文萊 ' +
++  '互聯網 人工智能 操作系統 數據庫 晶體管 二極管 集成電路 筆記本電腦 臺式機 移動電話 觸摸屏 航天飛機 首席執行官 知識產權 ' +
++  '艾滋病 艾滋病毒 艾滋病人 阿爾茨海默病 阿爾茨海默症 帕金森病 紅細胞 白細胞 奧巴馬 莫扎特 ' +
++  '新西蘭 意大利 肯尼亞 贊比亞 盧旺達 津巴布韋 坦桑尼亞 沙特阿拉伯 克羅地亞 塞浦路斯 馬爾代夫 哥斯達黎加 埃塞俄比亞 ' +
++  '尼日利亞 危地馬拉 厄瓜多爾 科特迪瓦 塞拉利昂 斯洛文尼亞 阿塞拜疆 阿拉伯聯合酋長國 莫桑比克 利比里亞 毛里求斯 博茨瓦納 ' +
++  '突尼斯 索馬里 卡塔爾 巴布亞新幾內亞 哈薩克斯坦 烏茲別克斯坦 土庫曼斯坦 塔吉克斯坦').split(' '));
++const taiwanWording = dict => dict.split('|').filter(entry => {
++  const source = entry.slice(0, entry.indexOf(' '));
++  return Array.from(source).length === 1 || mainlandWords.has(source);
++}).join('|');
++// One-character variants such as 爲/為 and 裏/裡. 橋樑 and 污染 are already right.
++const taiwanVariants = dict => dict.split('|').filter(entry => !/^[樑污]/u.test(entry)).join('|');
++
++// Everyday Taiwan characters (Big5 level 1) that Simplified text also uses for
++// another character. They say nothing about which script a sentence is in.
++const sharedCharacters = new Set('丑丰么于云仆伙余佣儿准几凶划占台吁吃后听咨咸唇坏夸尸岩岳峰帘干并床征愿扑挂斗晒朴杠杰涌游灶痴皂秘筑粽群肴腌苧范荐虫虱辟郁采里雇霉');
++
++let pageSimplified;
++let pageToTaiwan;
++/** For web page text. Traditional output keeps its everyday wording. */
++export function normalizePageChinese(output) {
++  if (typeof output !== 'string' || !/\p{Script=Han}/u.test(output)) return output;
++  pageSimplified ??= new Set(simplifiedDictionaries.at(-1).split('|').flatMap(entry => {
++    const [source, ...targets] = entry.split(' ');
++    return source && !targets.includes(source) && !sharedCharacters.has(source) ? [source] : [];
++  }));
++  for (const character of output) if (pageSimplified.has(character)) return normalizeTaiwanChinese(output);
++  // The Simplified-to-Traditional stage is skipped. It guesses between
++  // characters that are already right here (闡明了 to 闡明瞭, 對面店 to 對麵店).
++  pageToTaiwan ??= ConverterFactory(...normalizationChain,
++    [taiwanWording(taiwanDictionaries[0])], [taiwanVariants(taiwanDictionaries.at(-1))]);
++  return pageToTaiwan(output);
++}
++
+ const broadcastEvidence = /生配信|生放送|ライブ(?:配信)?|配信(?:者|枠|開始|終了)|視聴|チャンネル|スパチャ|リアタイ|(?:今日|明日|今夜|昨日|本日|今週|来週|次回|今回)の配信|配信を(?:見|観|始|終|休)/u;
+ const deliveryEvidence = /(?:メール|データ|情報|通知|ニュース|楽曲|音楽|電子書籍|更新|広告|アプリ|ソフトウェア)(?:の|を)?配信|配信(?:する|される)(?:メール|データ|情報|通知|ニュース|楽曲|音楽|電子書籍|更新|広告|アプリ)|ラジオ|ポッドキャスト/u;
+ 
+diff --git a/extension/translation-guards.js b/extension/translation-guards.js
+index 0826d3738cbba72b3e85d2424a4a41b33246e48a..6388c8321075d8c2f375a30d9520533363e93bc5 100644
+--- a/extension/translation-guards.js
++++ b/extension/translation-guards.js
+@@ -49,6 +49,18 @@
+     '선생', '작가', '작곡가', '가수', '배우', '스트리머', '시청자', '손', '손님', '고객', '하나', '하나님',
+     '부모', '부모님', '사장', '사장님', '엄마', '아빠', '여러분', '관리자', '운영자', '의사', '형', '언니'
+   ]);
++  // Trades, posts, relations and businesses take さん as well. A list of word classes, with
++  // endings such as 士, 長, 師 or 屋 spelled out because they also end real names
++  // (敦士, 信長, 泰師, 土屋). An unknown word is still treated as a name.
++  const roleNoun = new RegExp('^(?:' + [
++    '(?:.*(?:職人|業者|農家|担当|係員|係|店主|家主|地主|亭主|住民|住人|役人|商人|常連|夫婦|家族|親子|兄弟|姉妹|息子|娘|同僚|友達|上司|部下|後任|代理|助手|旦那|若旦那|女将|若女将|花嫁|花婿|近所|親戚|子供|お子))',
++    '(?:.*[店駅乗社職会係隊組教議工作船業局委役団党駐究査備掃務達売])員', '(?:大|石|細|鉄|左官|塗装|配管|溶接|機械|設備|電|印刷|整備|見習)工', '名人|新人|隣人|知人|友人|本人|他人|老人|大人|大工|左官|板前|庭師|棟梁|親方|運転手|助産師',
++    '(?:.*(?:医|看護|理容|美容|薬剤|調理|漁|猟|牧|講|教|技|整体|調律|写真|庭|占い|花火|獣医|保健|助産|検査技|放射線技))師',
++    '(?:.*(?:弁護|税理|会計|消防|保育|介護|栄養|建築|整備|司法書|行政書|社会保険労務|操縦|航海|理学療法|作業療法))士',
++    '(?:会|部|課|係|店|駅|校|院|園|町|村|市|館|所|局|社|班|船|機|議|組合|自治会|区|支店|工場|編集)長',
++    '(?:パン|魚|肉|花|本|薬|八百|酒|米|豆腐|和菓子|菓子|豆|茶|時計|靴|服|呉服|クリーニング|不動産|電気|古本|古着|そば|蕎麦|うどん|寿司|床|金物|荒物|文房具|自転車|ペンキ|植木|便利)屋',
++    '(?:.*(?:担当|責任|参加|利用|来場|出演|主催|経営|管理|編集|記|研究|読|技術|労働|高齢|患|開発|運営|発表|受賞|出席|応募|購入|契約|飼育|生産))者'
++  ].join('|') + ')$', 'u');
+   const latinName = "\\p{Lu}(?:[\\p{Ll}\\p{M}]+(?:\\p{Lu}[\\p{Ll}\\p{M}]+)*|(?=[’'-]))(?:[’'-]\\p{Lu}?[\\p{Ll}\\p{M}]+)*";
+   const latinFullName = `${latinName}(?:[ \\t]+${latinName}){1,2}`;
+   const introducedName = `(?:\\p{Script=Han}{1,4}(?:[\\p{Script=Hiragana}\\p{Script=Katakana}ー]{1,6})?|\\p{Script=Hiragana}{2,6}|[\\p{Script=Katakana}ー]{2,10}(?:・[\\p{Script=Katakana}ー]{2,10})?|${latinName}(?:[ \\t]+${latinName}){0,2})`;
+@@ -78,7 +90,7 @@
+     /(?:제 이름은|이름은)\s+(?<name>\p{Script=Hangul}{2,4})(?=(?:입니다|이에요|예요)(?!\p{Script=Hangul}))/dgu
+   ];
+ 
+-  function inferredNames(text, japanesePage = false) {
++  function inferredNames(text, japanesePage = false, mapped) {
+     const spans = [];
+     // Keep the original text and offsets. Only the inferred-name matcher sees a boundary
+     // where an ordinary Japanese compound starts. A real preceding honorific can still match.
+@@ -92,6 +104,7 @@
+         const [start, nameEnd] = match.indices.groups.name;
+         if (!/^[\p{L}\p{M}\p{N}@＠][\p{L}\p{M}\p{N}_・.'’° \t-]*$/u.test(name) ||
+             ordinaryHonorifics.has(name) || /^(?:我|你|他|她|它|一[個个]|[個个]|[什甚][麼么]|外送|救護車|救护车|今[日天]|昨日|明日|先週|来週)/u.test(name)) continue;
++        if (/^(?:さん|さま|様)$/u.test(suffix) && roleNoun.test(name) && !mapped?.(start, nameEnd)) continue;
+         if (!suffix && /[\p{Script=Han}].*(?:ない|ません|かった|らしい)$/u.test(name)) continue;
+         if (chineseIntroduction === '我叫' && (chineseCausativeObject.test(name) || chineseCausativeAction.test(name))) continue;
+         if (japaneseIntroduction && japaneseNamePredicates.has(name)) continue;
+@@ -176,7 +189,9 @@
+       if (['まほろ','マホロ'].includes(source) && !suffix && /^[\u3040-\u30ff]/u.test(tail) && !/^(?:の|は|が|を|に|と|も|で|へ|って|より|から|です|だ[よねっ]|だった|じゃ)/u.test(tail)) continue;
+       addName(start, start + source.length, start + source.length + suffix.length);
+     }
+-    for (const {start,nameEnd,end} of inferredNames(text, japanesePage)) {
++    // A word the user has given a translation for keeps that exact translation.
++    const mapped = (start, end) => overrides.some(entry => entry.start === start && entry.end === end);
++    for (const {start,nameEnd,end} of inferredNames(text, japanesePage, mapped)) {
+       if (!spans.some(span => start < span.end && end > span.start)) addName(start,nameEnd,end);
+     }
+     for (const {index, text: literal} of literals) {

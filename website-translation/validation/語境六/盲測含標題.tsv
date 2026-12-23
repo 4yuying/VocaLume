@@ -1,0 +1,121 @@
+組別	段	語言	類型	原文	譯文	保留原文	譯行數	最終顯示 ms	裁切	前文所在段
+第五輪	h1	en	標題	A place to mend your own clothes	一個修補自己衣服的地方	True	1	6877	False	
+第五輪	1	en	正文	Every other Saturday, a group of retired tailors sets up a repair table at the covered market.	每隔一個週六，一群退休裁縫會在有蓋的市場上搭建一張維修臺。	True	1	5956	False	
+第五輪	2	en	正文	Shoppers used to leave their clothes there and come back for them just before closing time.	購物者以前會把衣服留在那裡，並在打烊前回來取貨。	True	1	6135	False	1
+第五輪	3	en	正文	That changed when a teenager asked to be shown how to shorten a pair of trousers.	直到一名青少年要求請教如何縮短一條長褲，情況才有所改變。	True	1	6136	False	2
+第五輪	4	en	正文	One of the tailors marked the new length in chalk, then handed the scissors to the student.	一名裁縫師用粉筆標記出新的長度，然後將剪刀交給學生。	True	1	6410	False	3
+第五輪	5	en	正文	The first leg took nearly an hour. The student finished the other one without any help.	第一段花了將近一個小時。學生在沒有任何幫助的情況下完成了另一段。	True	1	6410	False	4
+第五輪	6	en	正文	Since then, anyone bringing in a garment has been invited to stay and work alongside a tailor.	自此之後，任何帶來衣物的人都受邀留宿，與裁縫共事。	True	1	6619	False	同篇前段末句
+第五輪	7	en	正文	People who cannot hold a needle steady can still ask the team to do the sewing for them.	無法將針固定住的人，仍可請團隊幫他們縫針。	True	1	6573	False	6
+第五輪	8	en	正文	There is no charge for the work, although visitors supply their own buttons and zips.	這項工作不收費，不過訪客需自行提供鈕扣和拉鍊。	True	1	6756	False	7
+第五輪	9	en	正文	The team now repairs fewer items in a day, but far fewer customers return with the same problem.	該團隊目前每天維修的專案較少，但再次遇到同樣問題的客戶卻少得多。	True	1	6817	False	8
+第五輪	h1	en	標題	Counting stars from the edge of town	從城鎮邊緣數星	True	1	998	False	
+第五輪	10	en	正文	For the past year, residents have been tracking how much of the night sky they can see from home.	過去一年來，居民們一直在記錄自己在家裡能看到多少夜空。	True	1	172	False	
+第五輪	11	en	正文	Instead of taking pictures, they count the stars inside a small square on a printed map of the sky.	他們沒有拍照，而是在印製的天圖上數算小方塊裡的星星。	True	1	360	False	10
+第五輪	12	en	正文	They wait until the moon has set, even if that means staying up well past midnight.	他們會等到月色下山，即便這意味著要熬夜很久。	True	1	335	False	11
+第五輪	13	en	正文	A teacher noticed that the lowest counts often came from homes next to the sports ground.	一名教師注意到，最低的計數往往來自體育場旁的房屋。	True	1	508	False	12
+第五輪	14	en	正文	She expected the floodlights to be responsible, but the figures barely changed on nights without a match.	她原以為是泛光燈造成的，但在沒有比賽的夜晚，資料幾乎沒有變化。	True	1	576	False	13
+第五輪	15	en	正文	The local council then agreed to turn off the lights in the car park for a single evening.	當地議會隨後同意在停車場關閉燈光，僅限一個晚上。	True	1	688	False	14
+第五輪	16	en	正文	With those lights off, the same households could see almost twice as many stars.	在那些燈光熄滅後，同一戶家庭能看到幾乎兩倍數的星星。	True	1	769	False	15
+第五輪	17	en	正文	The lamps have since been fitted with shades that direct the light down onto the pavement.	隨後，燈具上安裝了遮陽簾，將光線照射在路面上。	True	1	878	False	16
+第五輪	18	en	正文	It is too early to tell whether the new shades will make a difference on cloudy nights.	目前還太早無法確定新遮陽簾在陰天夜晚是否會有所效果。	True	1	944	False	17
+第五輪	h1	ja	標題	パンを焼く量を決めるまで	直到決定烤麵包的分量為止	True	1	1031	False	
+第五輪	19	ja	正文	坂の途中にあるパン屋では、夕方になると売れ残りを近くの食堂に届けていた。	位於坡道途中的麵包店，每到傍晚就會將賣剩的麵包送到附近的食堂。	True	1	260	False	
+第五輪	20	ja	正文	ところが、食堂の休みと店の定休日が重なることはめったになかった。	然而，食堂的休息日與店家的定期休息日幾乎從未重疊。	True	1	461	False	
+第五輪	21	ja	正文	そこで店主は、届け先を増やす前に、焼く量を見直すことにした。	於是，店主決定在增加配送地址之前，重新檢視烤製量。	True	1	438	False	
+第五輪	22	ja	正文	まず、売り切れた時刻を娘が小さな手帳に書き留めた。	首先，女兒在小筆記本上記下了售罄的時間。	True	1	617	False	
+第五輪	23	ja	正文	その記録を見て、雨の日ほど早くなくなるパンがあると気づいた。	看了那份紀錄，才發現有些麵包越是下雨天就越快吃完。	True	1	633	False	22
+第五輪	24	ja	正文	常連に聞いてみると、雨の日は家族の分までまとめて買うという。	詢問常客後得知，下雨天會一次買齊家人的分量。	True	1	783	False	
+第五輪	25	ja	正文	天気予報が雨でも、朝の分を一律に増やすわけではない。	即使天氣預報是雨，也不會統一增加早晨的天數。	True	1	802	False	
+第五輪	26	ja	正文	昼までの売れ行きに応じて、午後にもう一度焼くかどうかを決める。	根據到中午的銷量，決定下午是否再烤一次。	True	1	945	False	
+第五輪	27	ja	正文	食堂に届ける回数は減ったが、今も週に一度は店主が顔を出す。	雖然送到食堂的次數減少了，但至今每週仍有店主來訪一次。	True	1	971	False	
+第五輪	h1	ja	標題	窯の火を絶やさないために	為了不讓窯爐的火熄滅	True	1	923	False	
+第五輪	28	ja	正文	山あいの集落には、何軒もの家が共同で使ってきた古い窯がある。	在山邊的村落中，有許多房子共同使用的舊窯爐。	True	1	165	False	
+第五輪	29	ja	正文	昨年の大雨で屋根が傷み、火を入れることができなくなった。	去年的大雨導致屋頂受損，無法再點火了。	True	1	297	False	
+第五輪	30	ja	正文	修理を引き受けたのは、町で大工をしている地元出身の若者だ。	接手修理的是一名在鎮上從事木工的當地青年。	True	1	317	False	
+第五輪	31	ja	正文	古い写真を頼りに柱の位置を確かめたが、屋根の高さまでは分からなかった。	我依靠舊照片確認柱子的位置，但無法得知屋頂的高度。	True	1	483	False	
+第五輪	32	ja	正文	手がかりになったのは、隣の納屋の壁に残っていた細い線だった。	提供線索的是隔壁穀倉牆上殘留的細線。	True	1	458	False	
+第五輪	33	ja	正文	それを見つけたのは、作業の様子を毎日見に来ていた小学生だ。	發現那個的是每天來看作業の様孩子的小學生。	True	1	660	False	
+第五輪	34	ja	正文	屋根が直っても、窯が十分に乾くまでは火を入れずに待った。	即便屋頂修好了，在窯爐充分乾燥之前，我也沒有點火，而是等待了一段時間。	True	1	745	False	
+第五輪	35	ja	正文	久しぶりに焼いた器のうち、ひびが入ったのは一枚だけだった。	久違地烤了一個器皿，只有一個出現了裂痕。	True	1	830	False	
+第五輪	36	ja	正文	その一枚を捨てずに残しておこうと提案したのは、若い大工の母親だった。	提出不要丟棄那一片而是保留下來的，是年輕木匠的母親。	True	1	950	False	35
+第六輪	h1	en	標題	A place to mend your own clothes	一個修補自己衣服的地方	True	1	6674	False	
+第六輪	1	en	正文	Every other Saturday, a group of retired tailors sets up a repair table at the covered market.	每隔一個週六，一群退休裁縫會在有蓋的市場上搭建一張維修臺。	True	1	6099	False	
+第六輪	2	en	正文	Shoppers used to leave their clothes there and come back for them just before closing time.	購物者以前會把衣服留在那裡，並在打烊前回來取貨。	True	1	6172	False	1
+第六輪	3	en	正文	That changed when a teenager asked to be shown how to shorten a pair of trousers.	直到一名青少年要求請教如何縮短一條長褲，情況才有所改變。	True	1	6349	False	2
+第六輪	4	en	正文	One of the tailors marked the new length in chalk, then handed the scissors to the student.	一名裁縫師用粉筆標記出新的長度，然後將剪刀交給學生。	True	1	6406	False	3
+第六輪	5	en	正文	The first leg took nearly an hour. The student finished the other one without any help.	第一段花了將近一個小時。學生在沒有任何幫助的情況下完成了另一段。	True	1	6423	False	4
+第六輪	6	en	正文	Since then, anyone bringing in a garment has been invited to stay and work alongside a tailor.	自此之後，任何帶來衣物的人都受邀留宿，與裁縫共事。	True	1	6568	False	同篇前段末句
+第六輪	7	en	正文	People who cannot hold a needle steady can still ask the team to do the sewing for them.	無法將針固定住的人，仍可請團隊幫他們縫針。	True	1	6590	False	6
+第六輪	8	en	正文	There is no charge for the work, although visitors supply their own buttons and zips.	這項工作不收費，不過訪客需自行提供鈕扣和拉鍊。	True	1	6590	False	7
+第六輪	9	en	正文	The team now repairs fewer items in a day, but far fewer customers return with the same problem.	該團隊目前每天維修的專案較少，但再次遇到同樣問題的客戶卻少得多。	True	1	6778	False	8
+第六輪	h1	en	標題	Counting stars from the edge of town	從城鎮邊緣數星	True	1	850	False	
+第六輪	10	en	正文	For the past year, residents have been tracking how much of the night sky they can see from home.	過去一年來，居民們一直在記錄自己在家裡能看到多少夜空。	True	1	173	False	
+第六輪	11	en	正文	Instead of taking pictures, they count the stars inside a small square on a printed map of the sky.	他們沒有拍照，而是在印製的天圖上數算小方塊裡的星星。	True	1	385	False	10
+第六輪	12	en	正文	They wait until the moon has set, even if that means staying up well past midnight.	他們會等到月色下山，即便這意味著要熬夜很久。	True	1	339	False	11
+第六輪	13	en	正文	A teacher noticed that the lowest counts often came from homes next to the sports ground.	一名教師注意到，最低的計數往往來自體育場旁的房屋。	True	1	555	False	12
+第六輪	14	en	正文	She expected the floodlights to be responsible, but the figures barely changed on nights without a match.	她原以為是泛光燈造成的，但在沒有比賽的夜晚，資料幾乎沒有變化。	True	1	641	False	13
+第六輪	15	en	正文	The local council then agreed to turn off the lights in the car park for a single evening.	當地議會隨後同意在停車場關閉燈光，僅限一個晚上。	True	1	581	False	14
+第六輪	16	en	正文	With those lights off, the same households could see almost twice as many stars.	在那些燈光熄滅後，同一戶家庭能看到幾乎兩倍數的星星。	True	1	793	False	15
+第六輪	17	en	正文	The lamps have since been fitted with shades that direct the light down onto the pavement.	隨後，燈具上安裝了遮陽簾，將光線照射在路面上。	True	1	774	False	16
+第六輪	18	en	正文	It is too early to tell whether the new shades will make a difference on cloudy nights.	目前還太早無法確定新遮陽簾在陰天夜晚是否會有所效果。	True	1	845	False	17
+第六輪	h1	ja	標題	パンを焼く量を決めるまで	直到決定烤麵包的分量為止	True	1	1019	False	
+第六輪	19	ja	正文	坂の途中にあるパン屋では、夕方になると売れ残りを近くの食堂に届けていた。	位於坡道途中的麵包店，每到傍晚就會將賣剩的麵包送到附近的食堂。	True	1	272	False	
+第六輪	20	ja	正文	ところが、食堂の休みと店の定休日が重なることはめったになかった。	然而，食堂的休息日與店家的定期休息日幾乎從未重疊。	True	1	440	False	19
+第六輪	21	ja	正文	そこで店主は、届け先を増やす前に、焼く量を見直すことにした。	於是，店主決定在增加配送地點之前，重新檢視烘烤的量。	True	1	458	False	19
+第六輪	22	ja	正文	まず、売り切れた時刻を娘が小さな手帳に書き留めた。	首先，女兒將售罄的時間記在小筆記本上。	True	1	606	False	19
+第六輪	23	ja	正文	その記録を見て、雨の日ほど早くなくなるパンがあると気づいた。	看了那份紀錄，才發現有些麵包越是下雨天就越快吃完。	True	1	627	False	19
+第六輪	24	ja	正文	常連に聞いてみると、雨の日は家族の分までまとめて買うという。	詢問常客後得知，下雨天會一次買齊家人的分量。	True	1	778	False	
+第六輪	25	ja	正文	天気予報が雨でも、朝の分を一律に増やすわけではない。	即便天氣預報是雨，也不會統一增加早晨的份量。	True	1	797	False	19
+第六輪	26	ja	正文	昼までの売れ行きに応じて、午後にもう一度焼くかどうかを決める。	根據到中午的銷量，決定下午是否再烤一次。	True	1	937	False	
+第六輪	27	ja	正文	食堂に届ける回数は減ったが、今も週に一度は店主が顔を出す。	雖然送到食堂的次數減少了，但店主至今每週仍會到訪一次。	True	1	981	False	26
+第六輪	h1	ja	標題	窯の火を絶やさないために	為了不讓窯爐的火熄滅	True	1	913	False	
+第六輪	28	ja	正文	山あいの集落には、何軒もの家が共同で使ってきた古い窯がある。	在山邊的村落中，有許多房子共同使用的舊窯爐。	True	1	228	False	
+第六輪	29	ja	正文	昨年の大雨で屋根が傷み、火を入れることができなくなった。	去年的大雨導致屋頂受損，無法再點火了。	True	1	204	False	28
+第六輪	30	ja	正文	修理を引き受けたのは、町で大工をしている地元出身の若者だ。	接手修理的是一名在鎮上從事木工的當地青年。	True	1	372	False	28
+第六輪	31	ja	正文	古い写真を頼りに柱の位置を確かめたが、屋根の高さまでは分からなかった。	我依靠舊照片確認柱子的位置，但無法得知屋頂的高度。	True	1	392	False	
+第六輪	32	ja	正文	手がかりになったのは、隣の納屋の壁に残っていた細い線だった。	提供線索的是隔壁穀倉牆上殘留的細線。	True	1	537	False	
+第六輪	33	ja	正文	それを見つけたのは、作業の様子を毎日見に来ていた小学生だ。	發現那個的是每天來看作業の様孩子的小學生。	True	1	557	False	
+第六輪	34	ja	正文	屋根が直っても、窯が十分に乾くまでは火を入れずに待った。	即便屋頂修好了，在窯爐充分乾燥之前，我也沒有點火，而是等待了一段時間。	True	1	822	False	
+第六輪	35	ja	正文	久しぶりに焼いた器のうち、ひびが入ったのは一枚だけだった。	久違地燒製的器皿中，只有一件出現了裂痕。	True	1	739	False	34
+第六輪	36	ja	正文	その一枚を捨てずに残しておこうと提案したのは、若い大工の母親だった。	提出不要丟棄那一片而是保留下來的，是年輕木匠的母親。	True	1	945	False	35
+Sakutto 1.15.2	h1	en	標題	A place to mend your own clothes	一個修補自己衣服的地方	False	0	15232	False	
+Sakutto 1.15.2	1	en	正文	Every other Saturday, a group of retired tailors sets up a repair table at the covered market.	每隔一個週六，一群退休裁縫會在有蓋的市場上搭建一張維修台。	True	1	15835	False	
+Sakutto 1.15.2	2	en	正文	Shoppers used to leave their clothes there and come back for them just before closing time.	以前購物者會把衣服留在那裡，直到打烊前才回來取。	True	1	15798	False	
+Sakutto 1.15.2	3	en	正文	That changed when a teenager asked to be shown how to shorten a pair of trousers.	直到一名青少年要求請教如何縮短一條長褲，情況才有所改變。	True	1	16043	False	
+Sakutto 1.15.2	4	en	正文	One of the tailors marked the new length in chalk, then handed the scissors to the student.	一名裁縫師用粉筆標記出新的長度，然後將剪刀交給學生。	True	1	16279	False	
+Sakutto 1.15.2	5	en	正文	The first leg took nearly an hour. The student finished the other one without any help.	第一條幾乎花了一個小時。學生在沒有任何幫助的情況下完成了另一條。	True	1	16500	False	
+Sakutto 1.15.2	6	en	正文	Since then, anyone bringing in a garment has been invited to stay and work alongside a tailor.	自此之後，任何帶來衣物的人都受邀留宿，與裁縫一同工作。	True	1	15817	False	
+Sakutto 1.15.2	7	en	正文	People who cannot hold a needle steady can still ask the team to do the sewing for them.	無法將針固定住的人，仍可要求團隊幫他們縫紉。	True	1	16023	False	
+Sakutto 1.15.2	8	en	正文	There is no charge for the work, although visitors supply their own buttons and zips.	工作不收費，不過訪客自行提供鈕扣和拉鍊。	True	1	16211	False	
+Sakutto 1.15.2	9	en	正文	The team now repairs fewer items in a day, but far fewer customers return with the same problem.	團隊目前每天維修的物品減少了，但再次遇到同樣問題的顧客已大幅減少。	True	1	16454	False	
+Sakutto 1.15.2	h1	en	標題	Counting stars from the edge of town	從城鎮邊緣數星	False	0	151	False	
+Sakutto 1.15.2	10	en	正文	For the past year, residents have been tracking how much of the night sky they can see from home.	過去一年來，居民們一直在記錄自己在家裡能看到多少夜空。	True	1	678	False	
+Sakutto 1.15.2	11	en	正文	Instead of taking pictures, they count the stars inside a small square on a printed map of the sky.	他們不拍照，而是在印製的天空地圖上，數星星的星星，位於一個小方塊內。	True	1	784	False	
+Sakutto 1.15.2	12	en	正文	They wait until the moon has set, even if that means staying up well past midnight.	他們等到月色下山，即使這意味著要熬夜很久。	True	1	969	False	
+Sakutto 1.15.2	13	en	正文	A teacher noticed that the lowest counts often came from homes next to the sports ground.	一位老師注意到，最低的數字往往來自運動場旁的房屋。	True	1	1188	False	
+Sakutto 1.15.2	14	en	正文	She expected the floodlights to be responsible, but the figures barely changed on nights without a match.	她預期是泛光燈造成的，但在沒有比賽的夜晚，數字幾乎沒有變化。	True	1	1410	False	
+Sakutto 1.15.2	15	en	正文	The local council then agreed to turn off the lights in the car park for a single evening.	當地議會隨後同意在停車場的燈光關閉一個晚上。	True	1	654	False	
+Sakutto 1.15.2	16	en	正文	With those lights off, the same households could see almost twice as many stars.	在燈光關閉後，同一批家庭能看到將近兩倍數的星星。	True	1	872	False	
+Sakutto 1.15.2	17	en	正文	The lamps have since been fitted with shades that direct the light down onto the pavement.	隨後，燈具安裝了遮陽簾，將光線照射至路面上。	True	1	1060	False	
+Sakutto 1.15.2	18	en	正文	It is too early to tell whether the new shades will make a difference on cloudy nights.	目前還太早確定新遮陽簾在陰天夜晚是否會有所影響。	True	1	1279	False	
+Sakutto 1.15.2	h1	ja	標題	パンを焼く量を決めるまで	直到決定烤麵包的分量為止	False	0	158	False	
+Sakutto 1.15.2	19	ja	正文	坂の途中にあるパン屋では、夕方になると売れ残りを近くの食堂に届けていた。	位於坡道途中的麵包店，每到傍晚就會將賣剩的麵包送到附近的食堂。	True	1	727	False	
+Sakutto 1.15.2	20	ja	正文	ところが、食堂の休みと店の定休日が重なることはめったになかった。	然而，食堂休息日與店家定期休息日幾乎從未重疊。	True	1	630	False	
+Sakutto 1.15.2	21	ja	正文	そこで店主は、届け先を増やす前に、焼く量を見直すことにした。	於是，店主決定在增加配送地址之前，重新檢視烘烤量。	True	1	885	False	
+Sakutto 1.15.2	22	ja	正文	まず、売り切れた時刻を娘が小さな手帳に書き留めた。	首先，女兒將售罄的時間記錄在小筆記本上。	True	1	1089	False	
+Sakutto 1.15.2	23	ja	正文	その記録を見て、雨の日ほど早くなくなるパンがあると気づいた。	看著記錄，她發現有些麵包越是下雨天就越快吃完。	True	1	1284	False	
+Sakutto 1.15.2	24	ja	正文	常連に聞いてみると、雨の日は家族の分までまとめて買うという。	詢問常客後得知，下雨天會一次性幫家人也買一份。	True	1	673	False	
+Sakutto 1.15.2	25	ja	正文	天気予報が雨でも、朝の分を一律に増やすわけではない。	即便天氣預報是雨，也不會統一增加早上的份量。	True	1	875	False	
+Sakutto 1.15.2	26	ja	正文	昼までの売れ行きに応じて、午後にもう一度焼くかどうかを決める。	會根據到中午的銷量，決定下午是否再烤一次。	True	1	1066	False	
+Sakutto 1.15.2	27	ja	正文	食堂に届ける回数は減ったが、今も週に一度は店主が顔を出す。	雖然送到食堂的次數減少了，但店主至今每週仍會到店一次。	True	1	1284	False	
+Sakutto 1.15.2	h1	ja	標題	窯の火を絶やさないために	為了讓窯爐的火源不熄	False	0	159	False	
+Sakutto 1.15.2	28	ja	正文	山あいの集落には、何軒もの家が共同で使ってきた古い窯がある。	在山邊的村落中，有許多房子共同使用的舊窯爐。	True	1	666	False	
+Sakutto 1.15.2	29	ja	正文	昨年の大雨で屋根が傷み、火を入れることができなくなった。	去年的大雨導致屋頂受損，無法再點火。	True	1	618	False	
+Sakutto 1.15.2	30	ja	正文	修理を引き受けたのは、町で大工をしている地元出身の若者だ。	接手修理的是一名在鎮上從事木工的當地青年。	True	1	798	False	
+Sakutto 1.15.2	31	ja	正文	古い写真を頼りに柱の位置を確かめたが、屋根の高さまでは分からなかった。	他依靠舊照片確認柱子的位置，但無法得知屋頂的高度。	True	1	997	False	
+Sakutto 1.15.2	32	ja	正文	手がかりになったのは、隣の納屋の壁に残っていた細い線だった。	提供線索的是鄰近穀倉牆上殘留的細線。	True	1	1178	False	
+Sakutto 1.15.2	33	ja	正文	それを見つけたのは、作業の様子を毎日見に来ていた小学生だ。	發現它的是每天都會來看工作狀況的小學生。	True	1	660	False	
+Sakutto 1.15.2	34	ja	正文	屋根が直っても、窯が十分に乾くまでは火を入れずに待った。	即便屋頂修好了，在窯爐充分晾乾之前，他也不點火而等待。	True	1	935	False	
+Sakutto 1.15.2	35	ja	正文	久しぶりに焼いた器のうち、ひびが入ったのは一枚だけだった。	久違地燒製的器皿中，只有一件出現了裂痕。	True	1	1130	False	
+Sakutto 1.15.2	36	ja	正文	その一枚を捨てずに残しておこうと提案したのは、若い大工の母親だった。	提議不要丟棄而要保留那一件的，是年輕木匠的母親。	True	1	1320	False	

@@ -1,0 +1,323 @@
+diff --git a/extension/background.js b/extension/background.js
+index a618ed6cd6ba2a0dde4f0c10c38cdd24709ebb08..7bf30d7575016232539a830f2ecc724dab2231d3 100644
+--- a/extension/background.js
++++ b/extension/background.js
+@@ -930,8 +930,8 @@ async function browserCaptureClaim(fields){
+   throw error;
+  }
+ }
+-// YouTube shows captions inside its player. Any other captured page gets the
+-// same movable window. The user's click on VocaLume granted this one tab.
++// YouTube and most sites already have a caption window from their content script.
++// This covers captured pages without one. The user's click on VocaLume granted this one tab.
+ async function showFloatingCaptions(tabId){
+  if(!chrome.scripting?.executeScript)return;
+  try{
+@@ -1007,6 +1007,10 @@ async function startCapture(tabId){
+  }
+ }
+ chrome.tabs.onRemoved.addListener(id=>{if(id===captureTabId)stopCapture();});
++// Tab sound outlives a reload, the injected window does not.
++chrome.tabs.onUpdated?.addListener((id,change)=>{
++ if(change.status==='complete'&&id===captureTabId&&running&&['browser','desktop'].includes(captureRole)&&captionInput!=='player')void showFloatingCaptions(id);
++});
+ let regionLookup;
+ function refreshUiRegion(){
+  if(regionLookup)return regionLookup;
+diff --git a/extension/float-caption.js b/extension/float-caption.js
+index df067f0d827e9c0b4d7d3b1ed3a69e5e57841ff8..c62d2383cfbc58cd19bb4113fb78a47c7824bfb5 100644
+--- a/extension/float-caption.js
++++ b/extension/float-caption.js
+@@ -1,7 +1,8 @@
+ // Floating captions on a page without its own VocaLume player captions.
+ // Injected only into the tab whose sound the user started translating.
+ (() => {
+- if(window.top!==window||document.querySelector('#jtl-subtitles'))return;
++ // social-content.js already shows, and after a reload restores, its own window.
++ if(window.top!==window||window.__jtlSocial||document.querySelector('#jtl-subtitles'))return;
+  const root=document.createElement('div');root.id='jtl-subtitles';
+  const view=root.captionWindow=new window.JtlCaptionWindow(root,'floatingCaptionRect');
+  let timer;
+@@ -9,7 +10,9 @@
+  function render(item){
+   clearTimeout(timer);
+   const live=item&&!item.recordingRows,expires=item?.expiresAt??(item?.updatedAt+3);
+-  const rows=item?.recordingRows??(live&&!item.expired&&item.original&&Date.now()/1000<expires?[item]:[]);
++  const rows=item?.recordingRows?.slice()??(live&&!item.expired&&item.original&&Date.now()/1000<expires?[item]:[]);
++  // An X Space panel brings its own caption window.
++  if(document.querySelector('.jtl-x-live'))rows.length=0;
+   view.render(rows);root.classList.toggle('jtl-visible',rows.length>0);
+   if(live&&rows.length)timer=setTimeout(()=>render(null),Math.max(0,expires*1000-Date.now()));
+  }
+diff --git a/extension/offscreen.js b/extension/offscreen.js
+index 925888fb68bea196d3bb5e667f1659108f9aa1bc..11ac4f14010bb703c54a9bd85561e93075dcbe3c 100644
+--- a/extension/offscreen.js
++++ b/extension/offscreen.js
+@@ -246,6 +246,8 @@ function startPlayer(s,m){
+   accepts:p=>!port&&p.name==='player-audio:'+s.owner&&p.sender?.id===chrome.runtime.id&&p.sender.tab?.id===s.tabId&&p.sender.frameId===0,
+   attach(p){
+    port=p;clearTimeout(wait);
++   // This sound never passes through here, so the page sets its own player.
++   s.playback={setLevel:level=>p.postMessage({level}),disconnect(){}};s.playbackLevel=100;s.lastAudible=100;
+    p.onMessage.addListener(d=>{
+     if(active!==s||port!==p)return;
+     if(d?.error){send(s,'speech-error',{error:PLAYER_ERRORS[d.error]||PLAYER_ERRORS.unsupported});stop();return;}
+@@ -273,10 +275,13 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
+    if(!a.session||m.session!==a.session){reply({ok:false});return;}
+    const level=m.action==='toggle'?(a.playbackLevel===0?a.lastAudible:0):m.action==='set'?m.level:null;
+    if(!Number.isInteger(level)||level<0||level>100){reply({ok:false});return;}
++   if(a.playback.setLevel)a.playback.setLevel(level);
++   else{
+    const gain=a.playback.gain,now=a.context.currentTime;
+    if(gain.cancelAndHoldAtTime)gain.cancelAndHoldAtTime(now);
+    else{const current=gain.value;gain.cancelScheduledValues(now);gain.setValueAtTime(current,now);}
+    gain.linearRampToValueAtTime(level/100,now+0.015);
++   }
+    if(level>0)a.lastAudible=level;
+    a.playbackLevel=level;
+   }
+diff --git a/extension/player-audio.js b/extension/player-audio.js
+index 355796c402b5c041a2808dfc5b0b0667da10156e..532f1a6fa50ad355054c7dc594d0e1d17754cd97 100644
+--- a/extension/player-audio.js
++++ b/extension/player-audio.js
+@@ -1,6 +1,7 @@
+ // Optional caption source "video sound only". A copy of the sound of the one
+ // YouTube player in this page goes to VocaLume's own capture document.
+-// Nothing is muted, no tab capture is used and copy-protected video is refused.
++// The video keeps playing; its level changes only when the viewer moves
++// VocaLume's volume control. No tab capture is used and copy-protected video is refused.
+ // The idea of using HTMLMediaElement.captureStream comes from humanNoC3's
+ // VocaLume prototype (pull request 74).
+ (() => {
+@@ -25,19 +26,44 @@
+   return btoa(String.fromCharCode(...bytes));
+  }
+  const findVideo=()=>document.querySelector('#movie_player video.html5-main-video')||document.querySelector('#movie_player video');
+- let run=0,port=null,reader=null;
+- function stop(){run++;reader?.cancel().catch(()=>{});reader=null;const p=port;port=null;try{p?.disconnect();}catch{}}
++ let run=0,port=null,reader=null,level=100,held=null,timer;
++ // captureStream() copies sound before the element's volume is applied, but
++ // Chromium stops feeding the copy at volume 0. "Mute" is therefore -80 dB.
++ const QUIET=.0001;
++ const changed=()=>{clearTimeout(timer);timer=setTimeout(adjust,50);};
++ function release(){
++  if(!held)return;
++  const {video,base,wrote}=held;held=null;clearTimeout(timer);
++  video.removeEventListener('volumechange',changed);
++  if(video.volume===wrote)video.volume=base;
++ }
++ function adjust(){
++  const video=findVideo();
++  if(held&&held.video!==video)release();
++  if(!video||level===100){release();return;}
++  if(!held){held={video,base:video.volume,wrote:video.volume};video.addEventListener('volumechange',changed);}
++  // YouTube or the viewer chose another level: scale from that one.
++  if(video.volume!==held.wrote)held.base=video.volume;
++  const next=Math.min(held.base,Math.max(held.base*level/100,QUIET));
++  if(video.volume!==next)video.volume=next;
++  held.wrote=video.volume;
++ }
++ function stop(){run++;level=100;release();reader?.cancel().catch(()=>{});reader=null;const p=port;port=null;try{p?.disconnect();}catch{}}
+  function start(session){
+   stop();
+   const token=run,own=port=chrome.runtime.connect({name:'player-audio:'+session});
+   own.onDisconnect.addListener(()=>{if(port===own)stop();});
++  own.onMessage.addListener(m=>{
++   if(port!==own||!Number.isInteger(m?.level)||m.level<0||m.level>100)return;
++   level=m.level;adjust();
++  });
+   const alive=()=>token===run&&port===own;
+   const pause=()=>new Promise(resolve=>setTimeout(resolve,RETRY_MS));
+   const fail=reason=>{if(alive()){own.postMessage({error:reason});stop();}};
+   void (async()=>{
+    if(typeof MediaStreamTrackProcessor!=='function'){fail('unsupported');return;}
+    while(alive()){
+-    const video=findVideo();let track;
++    const video=findVideo();let track;adjust();
+     try{track=video?.captureStream().getAudioTracks()[0];}
+     catch(error){fail(error?.name==='NotSupportedError'?'protected':'unsupported');return;}
+     if(!track){await pause();continue;}
+diff --git a/extension/social-content.js b/extension/social-content.js
+index 26aa5d9d499df28b3fdee69da0a8b04cef322515..0253a55478b8ac2ddf0b85ded72b878077512063 100644
+--- a/extension/social-content.js
++++ b/extension/social-content.js
+@@ -749,6 +749,12 @@
+     if (isUsableComposer(box)) installComposer(box, true);
+   }
+ 
++  // Only descendants of the full-screen element are visible in full screen.
++  function mountCaptionBox() {
++    const parent = document.fullscreenElement || document.body;
++    if (captionBox && captionBox.parentElement !== parent) parent.append(captionBox);
++  }
++
+   function installCaptionBox() {
+     if (window.top !== window || captionBox?.isConnected || !document.body) return;
+     captionBox = document.createElement('div');
+@@ -757,7 +763,7 @@
+     captionBox.hidden = true;
+     captionBox.controller = new window.JtlCaptionWindow(captionBox, `${site}CaptionRect`);
+     lastSubtitleSignature = '';
+-    document.body.append(captionBox);
++    mountCaptionBox();
+   }
+ 
+   function renderSubtitles(data) {
+@@ -900,6 +906,7 @@
+     active: () => enabled && !contextInvalid && !document.hidden,
+     attributeFilter: ['contenteditable', 'disabled', 'aria-disabled', 'data-testid', 'data-a-target', 'data-test-selector', 'data-e2e', 'role', 'aria-live']
+   });
++  document.addEventListener('fullscreenchange', mountCaptionBox);
+   document.addEventListener('focusin', focusedComposer, true);
+   document.addEventListener('input', event => {
+     if (activeComposer === composerFromEvent(event)) activeControls?.noteDraftEdit();
+diff --git a/extension/tests/live-gaps.test.mjs b/extension/tests/live-gaps.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..200c24eba577cdc60f66d8e1e576dfd6b1243f38
+--- /dev/null
++++ b/extension/tests/live-gaps.test.mjs
+@@ -0,0 +1,94 @@
++import {test} from 'node:test';
++import assert from 'node:assert/strict';
++import vm from 'node:vm';
++import fs from 'node:fs';
++import * as cloud from '../cloud-api.mjs';
++import * as policy from '../translation-policy.mjs';
++import * as taiwan from '../taiwan-chinese.mjs';
++import * as youtubeGlossary from '../youtube-glossary.mjs';
++import {RecordingQueue} from '../recording-queue.mjs';
++import {SpeechResultFilter,cleanText,ResultGate} from '../stream-core.mjs';
++import {Agreement,DecodeQueue,Measurements} from '../streaming.mjs';
++import {PreviewBudget} from '../preview-budget.mjs';
++import {CueCursor} from '../cue-cursor.mjs';
++const read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
++const source=f=>read(f).replace(/^import .*;\n/gm,'');
++const flush=()=>new Promise(r=>setImmediate(r));
++
++function player(){
++ const element=(volume=1)=>({writes:0,v:volume,listeners:new Set(),get volume(){return this.v;},set volume(x){this.writes++;this.v=x;},
++  addEventListener(_n,f){this.listeners.add(f);},removeEventListener(_n,f){this.listeners.delete(f);},captureStream:()=>({getAudioTracks:()=>[]})});
++ const h={video:element(),element};let timers=[];
++ const port={onDisconnect:{addListener:f=>h.gone=f},onMessage:{addListener:f=>h.level=level=>f({level})},postMessage(){},disconnect(){}};
++ const ctx={document:{querySelector:()=>h.video},addEventListener:(n,f)=>{if(n==='pagehide')h.hide=f;},MediaStreamTrackProcessor:class{},
++  setTimeout:(f,ms)=>{const t={f,ms};timers.push(t);return t;},clearTimeout:t=>{timers=timers.filter(x=>x!==t);},
++  chrome:{runtime:{id:'vl',connect:()=>port,onMessage:{addListener(){}}}}};
++ ctx.window=ctx;ctx.top=ctx;vm.runInNewContext(read('player-audio.js'),ctx);
++ h.run=async ms=>{const due=timers.filter(t=>t.ms===ms);timers=timers.filter(t=>t.ms!==ms);due.forEach(t=>t.f());await flush();};
++ h.outside=async v=>{h.video.v=v;h.video.listeners.forEach(f=>f());await h.run(50);};
++ h.api=ctx.VocaLumePlayerAudio;h.api.start('A');return h;
++}
++test('video-only volume scales the player, never writes zero and restores it',async()=>{
++ const h=player();h.level(100);assert.equal(h.video.writes,0,'default playback is untouched');
++ h.video.v=.8;h.level(50);assert.equal(h.video.volume,.4);
++ for(const bad of [-1,101,1.5,'9',null])h.level(bad);
++ assert.equal(h.video.volume,.4);
++ h.level(0);assert.ok(h.video.volume>0&&h.video.volume<=.0001);
++ h.level(50);await h.outside(.6);assert.equal(h.video.volume,.3,'scales a level chosen in YouTube');
++ await h.outside(0);assert.equal(h.video.volume,0,'a silent player is not turned up');
++ await h.outside(.6);
++ const old=h.video;h.video=h.element(1);await h.run(700);
++ assert.equal(old.volume,.6);assert.equal(h.video.volume,.5);
++ h.hide();assert.equal(h.video.volume,1);assert.equal(h.video.listeners.size,0);
++});
++test('losing the capture document restores the player',()=>{
++ const h=player();h.level(20);assert.equal(h.video.volume,.2);h.gone();assert.equal(h.video.volume,1);
++});
++test('popup volume reaches the connected player with the same access checks',async()=>{
++ let listen,connect;const got=[],popup={id:'vl',url:'popup.html'};
++ class Worker{postMessage(){} terminate(){}}
++ vm.runInNewContext(source('offscreen.js'),{Worker,DesktopWorker:Worker,SpeechResultFilter,cleanText,Agreement,DecodeQueue,Measurements,PreviewBudget,
++  performance:{now:()=>0},setTimeout:()=>1,clearTimeout(){},setInterval:()=>1,clearInterval(){},
++  chrome:{runtime:{id:'vl',getURL:p=>p,sendMessage:async()=>({ok:true}),onMessage:{addListener:f=>listen=f},onConnect:{addListener:f=>connect=f}}}});
++ const call=(m,s={})=>new Promise(r=>listen(m,s,r)),adjust=(action,o={})=>call({type:'tab-playback',action,tabId:9,session:'A',...o},popup);
++ await call({type:'offscreen-start',playerAudio:true,mode:'browser',session:'A',tabId:9});
++ assert.equal((await adjust('read')).ok,false,'hidden until the player connects');
++ connect({name:'player-audio:A',sender:{id:'vl',tab:{id:9},frameId:0},postMessage:m=>got.push(m.level),onMessage:{addListener(){}},onDisconnect:{addListener(){}},disconnect(){}});
++ assert.equal((await adjust('read')).text.level,100);assert.deepEqual(got,[]);
++ await adjust('set',{level:35});await adjust('toggle');assert.equal((await adjust('toggle')).text.level,35);
++ for(const o of [{tabId:8},{session:'B'},{level:101}])assert.equal((await adjust('set',{level:5,...o})).ok,false);
++ assert.deepEqual(got,[35,0,35]);
++ await call({type:'offscreen-stop'});assert.equal((await adjust('read')).ok,false);
++});
++async function capture(url,captionInput='auto',selected){
++ let listener,updated;const injected=[];
++ class NativeClient{async request(op,f){if(op==='browser-claim'&&selected)return {role:selected,subscription:f.subscription};return {role:'browser'};}close(){}}
++ const chrome={storage:{local:{get:async()=>({subtitleSettings:{captionMode:'realtime',captionInput}}),set:async()=>{}}},
++  scripting:{insertCSS:async()=>{},executeScript:async o=>injected.push(o.target.tabId)},
++  tabs:{get:async()=>({url}),sendMessage:async()=>{},onRemoved:{addListener(){}},onUpdated:{addListener:f=>updated=f}},
++  offscreen:{hasDocument:async()=>true},tabCapture:{getMediaStreamId:async()=>'s'},
++  runtime:{getURL:p=>'x/'+p,onMessage:{addListener:f=>listener=f},sendMessage:async()=>({ok:true})}};
++ vm.runInNewContext(source('background.js'),{...cloud,...policy,...taiwan,...youtubeGlossary,NativeClient,RecordingQueue,ResultGate,CueCursor,chrome,URLSearchParams,AbortSignal,AbortController,Date,console,setTimeout:()=>1,clearTimeout(){}});
++ const control=action=>new Promise(r=>listener({type:'subtitle-control',action,tabId:7},{},r));
++ const started=await control('start');assert.equal(started.ok,true,started.error);
++ return {injected,control,update:async(id,status)=>{updated(id,{status});await flush();}};
++}
++test('reloading the captured tab injects the window again, and nothing else does',async()=>{
++ const h=await capture('https://x.com/home');assert.equal(h.injected.length,1);
++ await h.update(7,'loading');await h.update(8,'complete');assert.equal(h.injected.length,1);
++ await h.update(7,'complete');assert.deepEqual(h.injected,[7,7]);
++ await h.control('stop');await h.update(7,'complete');assert.equal(h.injected.length,2);
++ for(const args of [['https://www.youtube.com/watch?v=a'],['https://www.youtube.com/watch?v=a','player'],['https://x.com/home','auto','shared']]){
++  const other=await capture(...args);await other.update(7,'complete');assert.equal(other.injected.length,0,args.join());
++ }
++});
++test('no second window where the site script already owns one',()=>{
++ let made=0;
++ const run=social=>{
++  const root={classList:{toggle(){}},remove(){}},event={addListener(){},removeListener(){}};
++  const ctx={__jtlSocial:social,document:{querySelector:()=>null,createElement:()=>{made++;return root;},body:{append(){}},addEventListener(){}},
++   JtlCaptionWindow:class{render(){}},clearTimeout(){},chrome:{runtime:{onMessage:event,sendMessage:async()=>({ok:false})},storage:{onChanged:event}}};
++  ctx.window=ctx;ctx.top=ctx;vm.runInNewContext(read('float-caption.js'),ctx);
++ };
++ run(true);assert.equal(made,0);run(undefined);assert.equal(made,1);
++});
+diff --git a/extension/tests/player-audio.test.mjs b/extension/tests/player-audio.test.mjs
+index 52cd1476a34d91018ec0fb08b8993ab1716773bf..cbbd48227df804de39e2b4715dbd76c815fd60f5 100644
+--- a/extension/tests/player-audio.test.mjs
++++ b/extension/tests/player-audio.test.mjs
+@@ -19,7 +19,7 @@ function host(){
+  vm.runInNewContext(read('offscreen.js').replace(/^import .*;\n/gm,''),{chrome,Worker,DesktopWorker:Worker,atob,Date:D,
+   navigator:{mediaDevices:{getUserMedia:async()=>{captured++;throw Error('must not capture');}}},SpeechResultFilter,cleanText,Agreement,DecodeQueue,Measurements,PreviewBudget,
+   performance:{now:()=>0},setTimeout:(f,ms)=>{timers.push([f,ms]);return timers.length;},clearTimeout:i=>{if(timers[i-1])timers[i-1][0]=()=>{};},setInterval:(f,ms)=>{timers.push([f,ms]);return timers.length;},clearInterval:i=>{if(timers[i-1])timers[i-1][0]=()=>{};}});
+- const port=(session='A',o={})=>{const p={name:'player-audio:'+session,sender:{id:'vl',tab:{id:9},frameId:0,...o},open:true,onMessage:{addListener:f=>p.data=f},onDisconnect:{addListener:f=>p.gone=f},disconnect(){p.open=false;}};connect(p);return p;};
++ const port=(session='A',o={})=>{const p={name:'player-audio:'+session,sender:{id:'vl',tab:{id:9},frameId:0,...o},open:true,got:[],postMessage(m){p.got.push(m);},onMessage:{addListener:f=>p.data=f},onDisconnect:{addListener:f=>p.gone=f},disconnect(){p.open=false;}};connect(p);return p;};
+  return {sent,vad,timers,port,tick:ms=>now+=ms,captured:()=>captured,call:m=>new Promise(r=>listen(m,{},r)),
+   start(){return this.call({type:'offscreen-start',playerAudio:true,mode:'browser',session:'A',tabId:9});},
+   ready(){const [w]=vad[0];w.onmessage({data:{type:'ready'}});}};
+diff --git a/extension/tests/social-content.test.mjs b/extension/tests/social-content.test.mjs
+index a614fd8da6d91d07728a0cb8bcee28abe28a0425..1e56e87addafeab73b2f69d023d1a3bddf2b22ef 100644
+--- a/extension/tests/social-content.test.mjs
++++ b/extension/tests/social-content.test.mjs
+@@ -29,7 +29,7 @@ function setup(hostname,japaneseOverride,composerDistractor,semanticOnly=false,g
+  const makeElement=tag=>({tagName:tag.toUpperCase(),children:[],isConnected:false,className:'',textContent:'',dataset:{},style:{setProperty(){}},
+   classList:{add(){}},setAttribute(){},addEventListener(name,fn){this['on'+name]=fn;},append(...kids){this.children.push(...kids);},
+   querySelector(){return null;},remove(){this.isConnected=false;}});
+- const document={documentElement:{},body:{append(node){node.isConnected=true;if(node.className==='jtl-social-controls')controls.push(node);}},
++ const document={documentElement:{},body:{append(node){node.isConnected=true;if(node.id==='jtl-social-subtitles')node.parentElement=document.body;if(node.className==='jtl-social-controls')controls.push(node);}},
+   querySelectorAll(selector){
+    selectors.push(selector);
+    if(selector==='.jtl-social-translation,.jtl-social-controls')return [...translationLines,...controls].filter(node=>node.isConnected);
+@@ -60,6 +60,7 @@ function setup(hostname,japaneseOverride,composerDistractor,semanticOnly=false,g
+    line.nodeType=1;line.closest=selector=>selector.includes('jtl-')?line:null;
+    scan([{type:'childList',target:Object.assign(japanese.parentElement,{nodeType:1}),addedNodes:[],removedNodes:[line]}]);
+   },
++  fullscreen(element){document.fullscreenElement=element;documentEvents.fullscreenchange?.();},body:document.body,
+   poll:()=>documentEvents.visibilitychange(), runtime:chrome.runtime,stopped:()=>disconnected,
+   intervalCount:()=>intervalCount,expire:()=>expiry(),
+   edit(value){box.value=value;documentEvents.input({composedPath:()=>[box]});},
+@@ -95,6 +96,15 @@ test('idle social tabs do not poll, and pushed captions still expire',async()=>{
+  assert.equal(t.statusRequests.length,1,'display and expiry do not query the background worker');
+ });
+ 
++test('the caption window follows the page into and out of full screen',async()=>{
++ const t=setup('example.com');await settle();
++ let box;const stage={append(node){box=node;node.parentElement=stage;}};
++ t.fullscreen(stage);assert.equal(box,undefined,'nothing to move before the first caption');
++ t.fullscreen(null);t.push({original:'こんにちは',translated:'你好',expiresAt:20},true);
++ t.fullscreen(stage);assert.equal(box.id,'jtl-social-subtitles');
++ t.fullscreen(null);assert.equal(box.parentElement,t.body);
++});
++
+ test('an older idle status response cannot erase a pushed caption',async()=>{
+  const t=setup('example.com');await settle();void t.poll();
+  t.push({original:'こんにちは',translated:'你好',expiresAt:20});

@@ -1,0 +1,9 @@
+測次	擴充	桌面	開發題正文	完稿	裁切	還原差異	實際送到 App 的前文	解碼器前文	頁面雙路	本機解碼
+dev-candidate	第六輪	第六輪	18	18	0	0	16	16	True	True
+dev-candidate-b	第六輪	第六輪	18	18	0	0	15	15	True	True
+dev-legacy	第五輪	第六輪	18	18	0	0	8	8	True	True
+dev-legacy-b	第五輪	第六輪	18	18	0	0	9	9	True	True
+dev-oldapp	第六輪	第五輪	18	18	0	0	16	16	True	True
+dev-oldapp-b	第六輪	第五輪	18	18	0	0	15	15	True	True
+dev-solo	第六輪	第六輪，停用雙路	18	18	0	0	16	0	False	True
+dev-solo-b	第六輪	第六輪，停用雙路	18	18	0	0	15	0	False	True

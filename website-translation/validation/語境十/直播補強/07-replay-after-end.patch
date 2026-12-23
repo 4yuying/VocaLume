@@ -1,0 +1,31 @@
+diff --git a/extension/player-audio.js b/extension/player-audio.js
+index 532f1a6fa50ad355054c7dc594d0e1d17754cd97..5ec9c14734d16e22cf7f0024902980d704243977 100644
+--- a/extension/player-audio.js
++++ b/extension/player-audio.js
+@@ -64,7 +64,8 @@
+    if(typeof MediaStreamTrackProcessor!=='function'){fail('unsupported');return;}
+    while(alive()){
+     const video=findVideo();let track;adjust();
+-    try{track=video?.captureStream().getAudioTracks()[0];}
++    // A finished video hands out a track that stays silent after a replay.
++    try{track=video?.ended?undefined:video?.captureStream().getAudioTracks()[0];}
+     catch(error){fail(error?.name==='NotSupportedError'?'protected':'unsupported');return;}
+     if(!track){await pause();continue;}
+     const current=reader=new MediaStreamTrackProcessor({track}).readable.getReader();
+diff --git a/extension/tests/live-gaps.test.mjs b/extension/tests/live-gaps.test.mjs
+index 200c24eba577cdc60f66d8e1e576dfd6b1243f38..fcf13a7f284171064901d6e8700536bf1dc71845 100644
+--- a/extension/tests/live-gaps.test.mjs
++++ b/extension/tests/live-gaps.test.mjs
+@@ -41,6 +41,12 @@ test('video-only volume scales the player, never writes zero and restores it',as
+  assert.equal(old.volume,.6);assert.equal(h.video.volume,.5);
+  h.hide();assert.equal(h.video.volume,1);assert.equal(h.video.listeners.size,0);
+ });
++test('a finished video is attached only once it plays again',async()=>{
++ let taken=0;const h=player();h.api.stop();
++ h.video={...h.element(1),ended:true,captureStream:()=>{taken++;return {getAudioTracks:()=>[]};}};
++ h.api.start('B');await flush();await h.run(700);assert.equal(taken,0);
++ h.video.ended=false;await h.run(700);assert.equal(taken,1);
++});
+ test('losing the capture document restores the player',()=>{
+  const h=player();h.level(20);assert.equal(h.video.volume,.2);h.gone();assert.equal(h.video.volume,1);
+ });

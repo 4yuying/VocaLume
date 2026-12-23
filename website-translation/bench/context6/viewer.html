@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>VocaLume 網站翻譯研究 · 第六輪</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif;color:#172d41;background:#f5f7fa;line-height:1.6;font-size:16px;--rule:#d6e1e8}
+*{box-sizing:border-box}body,h1,h2,h3,p{margin:0}body{padding-bottom:4rem}
+.wrap{max-width:1120px;margin:auto;padding:0 30px}
+header{padding:42px 0 34px;color:#f7faff;background:#0f1e32}
+header p{color:#c3d5e5;max-width:66ch;font-size:15px}header .label{color:#67decc}
+h1{font-size:clamp(27px,4vw,41px);font-weight:750;margin:5px 0 10px;letter-spacing:-.02em}
+h2{font-size:21px}h3{font-size:17px;font-weight:620;line-height:1.5}
+.label{font-size:14px;font-weight:680;color:#196557}.label span{color:#637485;font-weight:450}
+.subhead{padding:30px 0 18px}.subhead p{color:#4b5e73;margin-top:6px;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.verdict{padding:18px 20px;background:#e3f3ef;border-left:4px solid #08766d;margin-top:24px;color:#164f4b}.verdict strong{font-size:18px}.verdict p{margin-top:5px}.verdict a{color:#075a55;text-underline-offset:3px}
+.observation{margin-top:16px;line-height:1.65;color:#465969;font-size:15px}
+.sheet,article{border:1px solid var(--rule);background:white;padding:22px 25px;border-radius:14px}
+.metric{margin-top:14px}.metric h3{margin-bottom:5px;font-size:15px}
+.track{display:grid;grid-template-columns:104px 1fr 86px;align-items:center;gap:12px;font-variant-numeric:tabular-nums;font-size:14px;min-height:26px}.track b{text-align:right;font-weight:650}.rail{height:10px;background:#f0f4f7;border-radius:2px;overflow:hidden}.rail div{height:100%;background:var(--ink)}
+.t0{--ink:#7a8b9d}.t1{--ink:#08766d}.t2{--ink:#bc642d}.t1{font-weight:650}
+.tools{position:sticky;top:0;z-index:2;background:#f5f7fa;display:flex;gap:8px;align-items:center;padding:12px 0 14px;flex-wrap:wrap;border-bottom:1px solid var(--rule)}
+select,input,button{font:inherit;font-size:15px;color:inherit;border:1px solid #a4b8c6;background:white;border-radius:7px;padding:10px 12px;min-height:44px}select{max-width:100%}input{flex:1;min-width:130px;width:100%}button{cursor:pointer;color:#045d54;font-weight:620}button:hover{background:#e6f8f5}output{color:#425873;font-size:15px;font-variant-numeric:tabular-nums}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #197fb3;outline-offset:2px}
+article{margin:16px 0;overflow-wrap:anywhere}article h3{margin:6px 0;font-size:19px;line-height:1.55}ol{font-size:15px;padding-left:1.25em;margin:4px 0 14px;color:#455970}
+.line{display:grid;grid-template-columns:112px 1fr auto;align-items:start;padding:12px 0;border-top:1px solid #e4ebf1;gap:14px;font-size:16px}
+.engine{font-size:14px;font-weight:680;color:var(--ink)}.t0 .engine{color:#4b5e73}.t2 .engine{color:#994412}
+.score{font-size:13px;font-weight:450;color:#4a6177;line-height:2}.good{color:#0e6956}.bad{color:#9b3325;background:#ffe8e1;border-radius:4px;padding:3px;font-weight:600}
+.note{padding:12px 14px;border-radius:6px;background:#eff4f8;color:#36516b;font-size:15px}
+@media(max-width:880px){.line{grid-template-columns:104px 1fr;gap:6px 12px}.score{grid-column:2}.sheet{padding:18px}.track{grid-template-columns:96px 1fr 73px;gap:8px;font-size:13px}}
+@media(max-width:720px){.grid{grid-template-columns:1fr;gap:12px}.wrap{padding:0 16px}header{padding:28px 0}.tools{position:static}article{padding:16px}.line{display:block}.translation{margin:3px 0}.score{font-size:12px}.tools select{flex:auto}.tools input{flex-basis:45%}.track{min-height:27px}.sheet{padding:16px}.track{gap:7px;grid-template-columns:92px 1fr 69px}}
+@media print{header{background:white;color:black}header .label,header p{color:#333}.tools{display:none}article,.sheet{break-inside:avoid}*{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="label">VocaLume　/　網站翻譯　/　第六輪</div>
+<h1>從第一段到整篇譯完</h1>
+<p>Apple M5 · 16 GB · Chromium 145 · PLaMo 3 Translate 0.8B Q4_K_M</p>
+<p>日英翻台灣繁中。比較第五輪、第六輪研究版與正式 Sakutto 1.15.2。</p>
+</div></header>
+<main class="wrap">
+<div class="verdict"><strong>第六輪的網頁譯文顯示較快，語意仍有差距</strong>
+<p>相較 Sakutto，英文少拿 4 個語意要點，日文少 3 個。日文首段後只快 10 毫秒。三輪都完成長頁 44 個位置。</p>
+<p><a href="#read">查看 36 段原文、譯文與給分</a></p></div>
+<div class="subhead"><h2>盲評和速度</h2><p>分數越高越好，時間越短越好。各小圖使用獨立刻度，從零開始。速度取固定頁面三輪交錯實測的中位數。後續時間從首段完稿算到整頁完成。</p></div>
+<div class="grid"><!--PANELS--></div>
+<p class="observation">第三輪測試期間，外接碟曾出現長時間等待。第六輪最慢的日文首段耗時 2,396 毫秒，納入統計。Sakutto 有一次冷頁逾時，保留失敗紀錄並以完整補測計算中位數。</p>
+<div class="subhead" id="read"><h2>逐段看譯文</h2><p>四篇新文章，每篇九段。每段事先訂好兩個語意要點，另評自然度。一位 AI 評審在匿名狀態評分，封存後解盲。結果只描述這批題目。</p></div>
+<div class="tools">
+<select id="language" aria-label="原文語言"><option value="all">全部語言</option><option value="en">英文</option><option value="ja">日文</option></select>
+<select id="group" aria-label="比對範圍"><option value="all">全部段落</option><option value="changed">與第五輪譯文不同</option><option value="differences">與 Sakutto 得分不同</option><option value="misses">第六輪有失分</option></select>
+<input id="search" aria-label="搜尋原文或譯文" placeholder="搜尋原文或譯文" type="search" autocomplete="off">
+<button type="button" id="reset">重設</button><output aria-live="polite" id="count">36 / 36 段</output>
+</div>
+<div id="entries"><!--ROWS--></div>
+<p id="empty" hidden>找不到符合條件的段落。</p>
+</main>
+<script>
+const get=id=>document.getElementById(id),rows=Array.from(document.querySelectorAll('article'))
+function apply(){
+ let n=0
+ const text=get('search').value.trim().toLowerCase()
+ for(const row of rows){
+  const flags=row.dataset.flags.split(' ')
+  row.hidden=!flags.includes(get('language').value)||!flags.includes(get('group').value)||!row.textContent.toLowerCase().includes(text)
+  if(!row.hidden)n++
+ }
+ get('count').textContent=n+' / '+rows.length+' 段'
+ get('empty').hidden=n>0
+}
+for(const id of ['language','group','search'])get(id).addEventListener('input',apply)
+get('reset').addEventListener('click',()=>{get('language').value=get('group').value='all';get('search').value='';apply()})
+apply()
+</script></body></html>

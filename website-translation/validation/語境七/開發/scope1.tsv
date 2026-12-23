@@ -1,0 +1,433 @@
+篇	段	語言	方案	來源	譯文	耗時μs	tokens	最低間距	前文
+1	1	en	原文	The island post office used to close before the fishing boats came in.	島上的郵局在漁船抵達前就已關閉。	128089	14	0.154999	
+1	1	en	近鄰	The island post office used to close before the fishing boats came in.	島上的郵局在漁船抵達前就已關閉。	128089	14	0.154999	
+1	1	en	起點	The island post office used to close before the fishing boats came in.	島上的郵局在漁船抵達前就已關閉。	128089	14	0.154999	
+1	1	en	雙段	The island post office used to close before the fishing boats came in.	島上的郵局在漁船抵達前就已關閉。	128089	14	0.154999	
+1	1	en	題名	The island post office used to close before the fishing boats came in.	島上的郵局在漁船抵達前就已關閉。	96827	14	0.350872	The holiday post office at the lighthouse.
+1	1	en	主語	The island post office used to close before the fishing boats came in.	島上的郵局在漁船抵達前就已關閉。	128089	14	0.154999	
+1	2	en	原文	That left the crews with nowhere to collect their parcels until the next morning.	這使得工作人員直到隔天早上才有地方收取包裹。	116143	17	0.785194	
+1	2	en	近鄰	That left the crews with nowhere to collect their parcels until the next morning.	這使得工作人員直到隔天早上才有地方收取包裹。	131649	17	0.874279	The island post office used to close before the fishing boats came in.
+1	2	en	起點	That left the crews with nowhere to collect their parcels until the next morning.	這使得工作人員直到隔天早上才有地方收取包裹。	131649	17	0.874279	The island post office used to close before the fishing boats came in.
+1	2	en	雙段	That left the crews with nowhere to collect their parcels until the next morning.	這使得工作人員直到隔天早上才有地方收取包裹。	131649	17	0.874279	The island post office used to close before the fishing boats came in.
+1	2	en	題名	That left the crews with nowhere to collect their parcels until the next morning.	這使得工作人員直到隔天早上才有地方收取包裹。	135432	17	0.85054	The holiday post office at the lighthouse.
+1	2	en	主語	That left the crews with nowhere to collect their parcels until the next morning.	這使得工作人員直到隔天早上才有地方收取包裹。	131649	17	0.874279	The island post office used to close before the fishing boats came in.
+1	3	en	原文	An extra clerk now stays on duty for an hour after the last boat docks.	在最後一艘船靠岸後，多出一名員工會繼續值班一小時。	172348	21	0.309202	
+1	3	en	近鄰	An extra clerk now stays on duty for an hour after the last boat docks.	最後一艘船靠岸後，一名額外員工會繼續值班一小時。	201000	20	0.457197	That left the crews with nowhere to collect their parcels until the next morning.
+1	3	en	起點	An extra clerk now stays on duty for an hour after the last boat docks.	現在有一名額外職員在最後一艘船靠岸後繼續值班一小時。	252236	20	0.943375	The island post office used to close before the fishing boats came in.
+1	3	en	雙段	An extra clerk now stays on duty for an hour after the last boat docks.	現在有一名額外職員在最後一艘船靠岸後繼續值班一小時。	586259	20	0.692261	The island post office used to close before the fishing boats came in. That left the crews with nowhere to collect their parcels until the next morning.
+1	3	en	題名	An extra clerk now stays on duty for an hour after the last boat docks.	在最後一艘船靠岸後，一名額外職員會繼續值班一小時。	535281	20	0.275414	The holiday post office at the lighthouse.
+1	3	en	主語	An extra clerk now stays on duty for an hour after the last boat docks.	現在有一名額外職員在最後一艘船靠岸後繼續值班一小時。	252236	20	0.943375	The island post office used to close before the fishing boats came in.
+1	4	en	原文	Nobody has to pay more for the service, even if a crossing is late.	即使過境延遲，也沒有人需要為服務支付額外費用。	294112	19	0.0456371	
+1	4	en	近鄰	Nobody has to pay more for the service, even if a crossing is late.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。	262461	21	0.0148811	An extra clerk now stays on duty for an hour after the last boat docks.
+1	4	en	起點	Nobody has to pay more for the service, even if a crossing is late.	即使渡口延遲，也沒有人需要支付額外費用。	196841	17	0.0545368	The island post office used to close before the fishing boats came in.
+1	4	en	雙段	Nobody has to pay more for the service, even if a crossing is late.	即使渡口延遲，也沒有人需要多付費用。	173683	15	0.0877876	That left the crews with nowhere to collect their parcels until the next morning. An extra clerk now stays on duty for an hour after the last boat docks.
+1	4	en	題名	Nobody has to pay more for the service, even if a crossing is late.	即使過海要晚，也沒有人需要多付費用。	169891	15	0.401777	The holiday post office at the lighthouse.
+1	4	en	主語	Nobody has to pay more for the service, even if a crossing is late.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。	262461	21	0.0148811	An extra clerk now stays on duty for an hour after the last boat docks.
+1	5	en	原文	Residents can have a neighbour sign for a parcel on their behalf.	住戶可以由鄰居代為在地塊上簽名。	172400	15	0.013628	
+1	5	en	近鄰	Residents can have a neighbour sign for a parcel on their behalf.	居民可以由鄰居代為在地塊上簽名。	164210	14	0.961124	Nobody has to pay more for the service, even if a crossing is late.
+1	5	en	起點	Residents can have a neighbour sign for a parcel on their behalf.	居民可以代表鄰居在包裹上簽名。	136949	12	0.142342	The island post office used to close before the fishing boats came in.
+1	5	en	雙段	Residents can have a neighbour sign for a parcel on their behalf.	居民可以由鄰居代為在包裹上簽名。	154836	14	0.426388	An extra clerk now stays on duty for an hour after the last boat docks. Nobody has to pay more for the service, even if a crossing is late.
+1	5	en	題名	Residents can have a neighbour sign for a parcel on their behalf.	居民可代表鄰居在郵件上簽名。	137981	12	0.180386	The holiday post office at the lighthouse.
+1	5	en	主語	Residents can have a neighbour sign for a parcel on their behalf.	居民可由鄰居代為在包裹上簽名。	158862	14	0.5371	An extra clerk now stays on duty for an hour after the last boat docks.
+1	6	en	原文	Last summer the crew returned twice as many damaged boxes as before.	去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。	229301	21	0.468359	
+1	6	en	近鄰	Last summer the crew returned twice as many damaged boxes as before.	去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。	235854	21	0.355785	Residents can have a neighbour sign for a parcel on their behalf.
+1	6	en	起點	Last summer the crew returned twice as many damaged boxes as before.	去年夏天，船員送回的損毀箱子數量是之前的兩倍。	228776	21	0.488064	The island post office used to close before the fishing boats came in.
+1	6	en	雙段	Last summer the crew returned twice as many damaged boxes as before.	去年夏天，工作人員退回的損毀箱子數量是之前的兩倍。	239189	21	0.171408	Nobody has to pay more for the service, even if a crossing is late. Residents can have a neighbour sign for a parcel on their behalf.
+1	6	en	題名	Last summer the crew returned twice as many damaged boxes as before.	去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。	244928	21	0.543966	The holiday post office at the lighthouse.
+1	6	en	主語	Last summer the crew returned twice as many damaged boxes as before.	去年夏天，船員送回的損毀箱子數量是之前的兩倍。	246336	21	0.255545	An extra clerk now stays on duty for an hour after the last boat docks.
+1	7	en	原文	The change did not take effect until the council found room for a second counter.	直到議會找到了設置第二個計數器的空間，變更才生效。	272819	21	0.376966	
+1	7	en	近鄰	The change did not take effect until the council found room for a second counter.	直到議會找到了設置第二個櫃檯的空間，變更才生效。	286320	22	0.500902	Last summer the crew returned twice as many damaged boxes as before.
+1	7	en	起點	The change did not take effect until the council found room for a second counter.	直到議會找到了設置第二個櫃檯的空間，變更才生效。	260685	22	0.763554	The island post office used to close before the fishing boats came in.
+1	7	en	雙段	The change did not take effect until the council found room for a second counter.	直到市議會為第二個櫃檯找到空間，這項變更才生效。	255562	22	0.354284	Residents can have a neighbour sign for a parcel on their behalf. Last summer the crew returned twice as many damaged boxes as before.
+1	7	en	題名	The change did not take effect until the council found room for a second counter.	直到議會找到了設置第二個櫃檯的空間，變更才生效。	243372	22	0.399849	The holiday post office at the lighthouse.
+1	7	en	主語	The change did not take effect until the council found room for a second counter.	直到議會找到了設置第二個櫃檯的空間，變更才生效。	234359	22	1.14385	An extra clerk now stays on duty for an hour after the last boat docks.
+1	8	en	原文	Only the small items fit through the slot, and the larger ones stay inside.	只有小件物品能穿過槽口，而較大的則會留在裡面。	239712	21	0.430101	
+1	8	en	近鄰	Only the small items fit through the slot, and the larger ones stay inside.	只有小件物品能穿過槽口，而較大的則留在裡面。	228603	20	0.918169	The change did not take effect until the council found room for a second counter.
+1	8	en	起點	Only the small items fit through the slot, and the larger ones stay inside.	只有小件物品能穿過槽口，較大的則留在裡面。	225321	19	0.318354	The island post office used to close before the fishing boats came in.
+1	8	en	雙段	Only the small items fit through the slot, and the larger ones stay inside.	只有小件物品能穿過槽口，而較大的則留在裡面。	265034	20	0.225109	Last summer the crew returned twice as many damaged boxes as before. The change did not take effect until the council found room for a second counter.
+1	8	en	題名	Only the small items fit through the slot, and the larger ones stay inside.	只有小件物品能穿過槽口，較大的則會留在裡面。	276999	20	0.176632	The holiday post office at the lighthouse.
+1	8	en	主語	Only the small items fit through the slot, and the larger ones stay inside.	只有小件物品能穿過槽口，而較大的則留在裡面。	228603	20	0.918169	The change did not take effect until the council found room for a second counter.
+1	9	en	原文	The office will keep its longer hours unless the cost of heating rises again.	除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。	329753	24	0.119225	
+1	9	en	近鄰	The office will keep its longer hours unless the cost of heating rises again.	除非暖氣價格再次上漲，否則辦公室將維持較長的營業時間。	307393	24	0.0991669	Only the small items fit through the slot, and the larger ones stay inside.
+1	9	en	起點	The office will keep its longer hours unless the cost of heating rises again.	除非暖氣價格再次上漲，否則辦公室將維持較長的營業時間。	273693	24	0.616369	The island post office used to close before the fishing boats came in.
+1	9	en	雙段	The office will keep its longer hours unless the cost of heating rises again.	除非暖氣費用再次上漲，否則辦公室將維持較長的營業時間。	252787	23	0.402208	The change did not take effect until the council found room for a second counter. Only the small items fit through the slot, and the larger ones stay inside.
+1	9	en	題名	The office will keep its longer hours unless the cost of heating rises again.	除非暖氣價格再次上漲，否則辦公室將維持較長的營業時間。	260358	24	0.141478	The holiday post office at the lighthouse.
+1	9	en	主語	The office will keep its longer hours unless the cost of heating rises again.	除非暖氣費用再次上漲，否則辦公室將維持較長的營業時間。	249910	23	0.325893	The change did not take effect until the council found room for a second counter.
+2	1	en	原文	The local paper asked two photographers to teach a class in the old market.	當地報紙邀請兩位攝影師在舊市場開課。	196997	16	0.213148	
+2	1	en	近鄰	The local paper asked two photographers to teach a class in the old market.	當地報紙邀請兩位攝影師在舊市場開課。	196997	16	0.213148	
+2	1	en	起點	The local paper asked two photographers to teach a class in the old market.	當地報紙邀請兩位攝影師在舊市場開課。	196997	16	0.213148	
+2	1	en	雙段	The local paper asked two photographers to teach a class in the old market.	當地報紙邀請兩位攝影師在舊市場開課。	196997	16	0.213148	
+2	1	en	題名	The local paper asked two photographers to teach a class in the old market.	當地報紙邀請兩位攝影師在舊市場開課。	195195	16	0.336817	Inside a community photography workshop.
+2	1	en	主語	The local paper asked two photographers to teach a class in the old market.	當地報紙邀請兩位攝影師在舊市場開課。	196997	16	0.213148	
+2	2	en	原文	They had planned to lend out cameras, but most visitors brought their own.	他們原計劃出借相機，但大多數訪客都自備了。	223114	19	0.207043	
+2	2	en	近鄰	They had planned to lend out cameras, but most visitors brought their own.	他們原計劃出借相機，但大多數訪客都自備了。	220777	19	0.165573	The local paper asked two photographers to teach a class in the old market.
+2	2	en	起點	They had planned to lend out cameras, but most visitors brought their own.	他們原計劃出借相機，但大多數訪客都自備了。	220777	19	0.165573	The local paper asked two photographers to teach a class in the old market.
+2	2	en	雙段	They had planned to lend out cameras, but most visitors brought their own.	他們原計劃出借相機，但大多數訪客都自備了。	220777	19	0.165573	The local paper asked two photographers to teach a class in the old market.
+2	2	en	題名	They had planned to lend out cameras, but most visitors brought their own.	他們原計劃出借相機，但大多數訪客都自備了。	210884	19	0.103561	Inside a community photography workshop.
+2	2	en	主語	They had planned to lend out cameras, but most visitors brought their own.	他們原計劃出借相機，但大多數訪客都自備了。	220777	19	0.165573	The local paper asked two photographers to teach a class in the old market.
+2	3	en	原文	Of the twelve students who attended, all but one had never developed film before.	在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。	272174	25	0.967274	
+2	3	en	近鄰	Of the twelve students who attended, all but one had never developed film before.	在參加的十二名學生中，除一人外，其餘人都從未接觸過底片。	283102	26	0.328297	They had planned to lend out cameras, but most visitors brought their own.
+2	3	en	起點	Of the twelve students who attended, all but one had never developed film before.	在參加的十二名學生中，除一人外，其餘人都從未接觸過底片。	276830	26	0.697254	The local paper asked two photographers to teach a class in the old market.
+2	3	en	雙段	Of the twelve students who attended, all but one had never developed film before.	在參加的十二名學生中，除一人外，其餘人都從未沖洗過底片。	278131	26	0.49206	The local paper asked two photographers to teach a class in the old market. They had planned to lend out cameras, but most visitors brought their own.
+2	3	en	題名	Of the twelve students who attended, all but one had never developed film before.	在參加的十二名學生中，除一人外，其餘人都從未沖洗過底片。	257218	26	0.27282	Inside a community photography workshop.
+2	3	en	主語	Of the twelve students who attended, all but one had never developed film before.	在參加的十二名學生中，除一人外，其餘人都從未接觸過底片。	276830	26	0.697254	The local paper asked two photographers to teach a class in the old market.
+2	4	en	原文	Each student was given a roll of film and a set of printed instructions.	每位學生都獲發一卷底片和一套印刷說明書。	199674	18	0.0522366	
+2	4	en	近鄰	Each student was given a roll of film and a set of printed instructions.	每位學生都獲發一捲底片和一套印刷說明書。	216655	18	0.269535	Of the twelve students who attended, all but one had never developed film before.
+2	4	en	起點	Each student was given a roll of film and a set of printed instructions.	每位學生都獲發一捲底片和一套印刷說明書。	233057	18	0.464218	The local paper asked two photographers to teach a class in the old market.
+2	4	en	雙段	Each student was given a roll of film and a set of printed instructions.	每位學生都獲發一捲底片和一套印刷說明書。	244941	18	0.167761	They had planned to lend out cameras, but most visitors brought their own. Of the twelve students who attended, all but one had never developed film before.
+2	4	en	題名	Each student was given a roll of film and a set of printed instructions.	每位學生都獲發一捲底片和一套印刷說明書。	247129	18	0.266842	Inside a community photography workshop.
+2	4	en	主語	Each student was given a roll of film and a set of printed instructions.	每位學生都獲發一捲底片和一套印刷說明書。	233057	18	0.464218	The local paper asked two photographers to teach a class in the old market.
+2	5	en	原文	They were told not to open the door until the red light went out.	他們被告知在紅燈熄滅前不要開門。	200919	13	1.76066	
+2	5	en	近鄰	They were told not to open the door until the red light went out.	他們被告知在紅燈熄滅前不要開門。	194748	13	1.06485	Each student was given a roll of film and a set of printed instructions.
+2	5	en	起點	They were told not to open the door until the red light went out.	他們被告知在紅燈熄滅前不要開門。	177676	13	1.12093	The local paper asked two photographers to teach a class in the old market.
+2	5	en	雙段	They were told not to open the door until the red light went out.	他們被告知在紅燈熄滅前不要開門。	172002	13	0.711601	Of the twelve students who attended, all but one had never developed film before. Each student was given a roll of film and a set of printed instructions.
+2	5	en	題名	They were told not to open the door until the red light went out.	他們被告知在紅燈熄滅前不要開門。	166246	13	1.83259	Inside a community photography workshop.
+2	5	en	主語	They were told not to open the door until the red light went out.	他們被告知在紅燈熄滅前不要開門。	177676	13	1.12093	The local paper asked two photographers to teach a class in the old market.
+2	6	en	原文	The first print came out too dark, so the teacher suggested a shorter exposure.	第一幅印品顏色太深，老師建議縮短曝光時間。	227791	19	0.487431	
+2	6	en	近鄰	The first print came out too dark, so the teacher suggested a shorter exposure.	第一幅印品顏色太深，老師建議縮短曝光時間。	224414	19	0.0677452	They were told not to open the door until the red light went out.
+2	6	en	起點	The first print came out too dark, so the teacher suggested a shorter exposure.	第一幅照片拍得太暗，老師建議縮短曝光時間。	198241	18	0.485958	The local paper asked two photographers to teach a class in the old market.
+2	6	en	雙段	The first print came out too dark, so the teacher suggested a shorter exposure.	第一幅印品顏色太深，因此老師建議縮短曝光時間。	219628	20	0.509676	Each student was given a roll of film and a set of printed instructions. They were told not to open the door until the red light went out.
+2	6	en	題名	The first print came out too dark, so the teacher suggested a shorter exposure.	第一張照片拍得太暗，老師建議縮短曝光時間。	193776	18	0.638702	Inside a community photography workshop.
+2	6	en	主語	The first print came out too dark, so the teacher suggested a shorter exposure.	第一幅照片拍得太暗，老師建議縮短曝光時間。	198241	18	0.485958	The local paper asked two photographers to teach a class in the old market.
+2	7	en	原文	She let the students try again rather than doing the work for them.	她讓學生們重新嘗試，而非替他們做作業。	175047	15	0.907406	
+2	7	en	近鄰	She let the students try again rather than doing the work for them.	她讓學生們重新嘗試，而非替他們做作業。	186073	15	0.533495	The first print came out too dark, so the teacher suggested a shorter exposure.
+2	7	en	起點	She let the students try again rather than doing the work for them.	她讓學生們重新嘗試，而非替他們完成作業。	182199	15	0.419859	The local paper asked two photographers to teach a class in the old market.
+2	7	en	雙段	She let the students try again rather than doing the work for them.	她讓學生們重新嘗試，而非替他們做作業。	185584	15	0.599527	They were told not to open the door until the red light went out. The first print came out too dark, so the teacher suggested a shorter exposure.
+2	7	en	題名	She let the students try again rather than doing the work for them.	她讓學生們重新嘗試，而非替他們完成作業。	181200	15	0.114681	Inside a community photography workshop.
+2	7	en	主語	She let the students try again rather than doing the work for them.	她讓學生們重新嘗試，而非替他們做作業。	186073	15	0.533495	The first print came out too dark, so the teacher suggested a shorter exposure.
+2	8	en	原文	The youngest took twice as long as his sister to get a clear picture.	最小的孩子花了比妹妹久兩倍的時間才拍到清晰的照片。	257837	22	0.191204	
+2	8	en	近鄰	The youngest took twice as long as his sister to get a clear picture.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。	291956	25	0.0462284	She let the students try again rather than doing the work for them.
+2	8	en	起點	The youngest took twice as long as his sister to get a clear picture.	最小的孩子花了比妹妹久兩倍的時間才拍到清晰的照片。	253740	22	0.00182343	The local paper asked two photographers to teach a class in the old market.
+2	8	en	雙段	The youngest took twice as long as his sister to get a clear picture.	最小的孩子花了比妹妹更久的兩倍時間才拍出清晰的照片。	264638	23	0.271694	The first print came out too dark, so the teacher suggested a shorter exposure. She let the students try again rather than doing the work for them.
+2	8	en	題名	The youngest took twice as long as his sister to get a clear picture.	最小的孩子花了比妹妹更久的兩倍時間才拍到清晰的照片。	263977	23	0.252964	Inside a community photography workshop.
+2	8	en	主語	The youngest took twice as long as his sister to get a clear picture.	最小的孩子花了比妹妹更久的兩倍時間才拍到清晰的照片。	275920	23	0.150776	The first print came out too dark, so the teacher suggested a shorter exposure.
+2	9	en	原文	Several people have since come back to help with the evening class.	隨後有幾個人回來幫忙上晚課。	179284	12	0.654028	
+2	9	en	近鄰	Several people have since come back to help with the evening class.	隨後有幾個人回來幫忙上晚課。	175339	12	0.430378	The youngest took twice as long as his sister to get a clear picture.
+2	9	en	起點	Several people have since come back to help with the evening class.	隨後有幾個人回來幫忙上晚課。	164546	12	0.18996	The local paper asked two photographers to teach a class in the old market.
+2	9	en	雙段	Several people have since come back to help with the evening class.	隨後有幾個人回來幫忙上晚課。	167956	12	0.557768	She let the students try again rather than doing the work for them. The youngest took twice as long as his sister to get a clear picture.
+2	9	en	題名	Several people have since come back to help with the evening class.	隨後有幾個人回來協助晚間課程。	152279	11	0.028965	Inside a community photography workshop.
+2	9	en	主語	Several people have since come back to help with the evening class.	隨後有幾個人回來幫忙上晚課。	175339	12	0.430378	The youngest took twice as long as his sister to get a clear picture.
+3	1	ja	原文	小さなバス会社では毎年春に停留所の案内図を作り直している。	小型巴士公司每年春天都會重新繪製停靠站的路線圖。	232253	18	0.0568199	
+3	1	ja	近鄰	小さなバス会社では毎年春に停留所の案内図を作り直している。	小型巴士公司每年春天都會重新繪製停靠站的路線圖。	232253	18	0.0568199	
+3	1	ja	起點	小さなバス会社では毎年春に停留所の案内図を作り直している。	小型巴士公司每年春天都會重新繪製停靠站的路線圖。	232253	18	0.0568199	
+3	1	ja	雙段	小さなバス会社では毎年春に停留所の案内図を作り直している。	小型巴士公司每年春天都會重新繪製停靠站的路線圖。	232253	18	0.0568199	
+3	1	ja	題名	小さなバス会社では毎年春に停留所の案内図を作り直している。	小型巴士公司每年春天都會重新繪製車站路線圖。	202508	15	0.0854568	海辺の町で路線図を作り直す。
+3	1	ja	主語	小さなバス会社では毎年春に停留所の案内図を作り直している。	小型巴士公司每年春天都會重新繪製停靠站的路線圖。	232253	18	0.0568199	
+3	2	ja	原文	今年は新人の運転手がその仕事を任された。	今年由一名新進司機接手了這項工作。	192404	14	0.538126	
+3	2	ja	近鄰	今年は新人の運転手がその仕事を任された。	今年由一名新進司機接手了這項工作。	192050	14	0.715139	小さなバス会社では毎年春に停留所の案内図を作り直している。
+3	2	ja	起點	今年は新人の運転手がその仕事を任された。	今年由一名新進司機接手了這項工作。	192050	14	0.715139	小さなバス会社では毎年春に停留所の案内図を作り直している。
+3	2	ja	雙段	今年は新人の運転手がその仕事を任された。	今年由一名新進司機接手了這項工作。	192050	14	0.715139	小さなバス会社では毎年春に停留所の案内図を作り直している。
+3	2	ja	題名	今年は新人の運転手がその仕事を任された。	今年由一名新進司機接手了這項工作。	177854	14	1.05938	海辺の町で路線図を作り直す。
+3	2	ja	主語	今年は新人の運転手がその仕事を任された。	今年由一名新進司機接手了這項工作。	192050	14	0.715139	小さなバス会社では毎年春に停留所の案内図を作り直している。
+3	3	ja	原文	まず古い地図を持って終点まで歩いてみた。	首先拿著舊地圖，走到終點。	175067	12	0.861849	
+3	3	ja	近鄰	まず古い地図を持って終点まで歩いてみた。	首先拿著舊地圖，走到終點站看看。	199451	15	0.626881	今年は新人の運転手がその仕事を任された。
+3	3	ja	起點	まず古い地図を持って終点まで歩いてみた。	首先拿著舊地圖，走到終點站看看。	182091	15	2.28894	小さなバス会社では毎年春に停留所の案内図を作り直している。
+3	3	ja	雙段	まず古い地図を持って終点まで歩いてみた。	首先拿著舊地圖，走到終點站看看。	165754	15	2.22769	小さなバス会社では毎年春に停留所の案内図を作り直している。 今年は新人の運転手がその仕事を任された。
+3	3	ja	題名	まず古い地図を持って終点まで歩いてみた。	首先拿著舊地圖，走到終點。	145615	12	0.860374	海辺の町で路線図を作り直す。
+3	3	ja	主語	まず古い地図を持って終点まで歩いてみた。	首先拿著舊地圖，走到終點站看看。	199451	15	0.626881	今年は新人の運転手がその仕事を任された。
+3	4	ja	原文	橋の手前で道が二つに分かれていることに気づいた。	在橋前，我發現道路分成了兩條。	170973	13	0.00311279	
+3	4	ja	近鄰	橋の手前で道が二つに分かれていることに気づいた。	在橋前，我發現道路分成了兩條。	174206	13	0.150204	まず古い地図を持って終点まで歩いてみた。
+3	4	ja	起點	橋の手前で道が二つに分かれていることに気づいた。	在橋前，我發現道路分成了兩條。	151037	13	0.114357	小さなバス会社では毎年春に停留所の案内図を作り直している。
+3	4	ja	雙段	橋の手前で道が二つに分かれていることに気づいた。	在橋前，我發現道路分成了兩條。	150591	13	0.210381	今年は新人の運転手がその仕事を任された。 まず古い地図を持って終点まで歩いてみた。
+3	4	ja	題名	橋の手前で道が二つに分かれていることに気づいた。	在橋前，我發現道路分成了兩條。	155376	13	0.673161	海辺の町で路線図を作り直す。
+3	4	ja	主語	橋の手前で道が二つに分かれていることに気づいた。	在橋前，我發現道路分成了兩條。	156099	13	0.218456	今年は新人の運転手がその仕事を任された。
+3	5	ja	原文	そのうち片方はバスが通れないほど狭かった。	其中一個窄到巴士無法通行。	130683	9	0.281033	
+3	5	ja	近鄰	そのうち片方はバスが通れないほど狭かった。	其中一條路窄到巴士無法通行。	143648	10	0.620651	橋の手前で道が二つに分かれていることに気づいた。
+3	5	ja	起點	そのうち片方はバスが通れないほど狭かった。	其中一個甚至狹窄到巴士無法通行。	149842	11	0.649658	小さなバス会社では毎年春に停留所の案内図を作り直している。
+3	5	ja	雙段	そのうち片方はバスが通れないほど狭かった。	其中一條路窄到巴士根本無法通行。	161310	11	0.922703	まず古い地図を持って終点まで歩いてみた。 橋の手前で道が二つに分かれていることに気づいた。
+3	5	ja	題名	そのうち片方はバスが通れないほど狭かった。	其中一條路太窄，巴士根本無法通行。	176506	12	0.344942	海辺の町で路線図を作り直す。
+3	5	ja	主語	そのうち片方はバスが通れないほど狭かった。	其中一個甚至狹得巴士無法通行。	157227	10	0.763697	今年は新人の運転手がその仕事を任された。
+3	6	ja	原文	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	回到公司後，我詢問前輩應該選擇哪條路。	262896	19	1.13178	
+3	6	ja	近鄰	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	回到公司後，我詢問前輩要走哪條路。	232805	17	0.0302277	そのうち片方はバスが通れないほど狭かった。
+3	6	ja	起點	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	回到公司後，我詢問前輩要走哪條路。	210698	17	0.342236	小さなバス会社では毎年春に停留所の案内図を作り直している。
+3	6	ja	雙段	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	回到公司後，我詢問前輩應該走哪條路。	212882	18	0.609434	橋の手前で道が二つに分かれていることに気づいた。 そのうち片方はバスが通れないほど狭かった。
+3	6	ja	題名	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	回到公司後，我詢問前輩要走哪條路。	198594	17	0.309662	海辺の町で路線図を作り直す。
+3	6	ja	主語	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	回到公司後，我詢問前輩要走哪條路。	232805	17	0.0302277	そのうち片方はバスが通れないほど狭かった。
+3	7	ja	原文	雨の日に限って広い道が使えなくなることもあるという。	據說唯有在下雨天，寬闊的道路有時會無法通行。	215887	18	0.406147	
+3	7	ja	近鄰	雨の日に限って広い道が使えなくなることもあるという。	據說唯有在雨天，有時才會無法使用寬闊的道路。	212848	18	0.21703	会社に戻ると、先輩にどちらの道を使うのか尋ねた。
+3	7	ja	起點	雨の日に限って広い道が使えなくなることもあるという。	據說唯有在下雨天，寬闊的道路有時會無法通行。	202006	18	0.199442	小さなバス会社では毎年春に停留所の案内図を作り直している。
+3	7	ja	雙段	雨の日に限って広い道が使えなくなることもあるという。	據說唯有在雨天，有時才會無法使用寬闊的道路。	203081	18	0.171352	そのうち片方はバスが通れないほど狭かった。 会社に戻ると、先輩にどちらの道を使うのか尋ねた。
+3	7	ja	題名	雨の日に限って広い道が使えなくなることもあるという。	據說唯有在下雨天，有時才會無法使用寬闊的道路。	211178	19	0.284262	海辺の町で路線図を作り直す。
+3	7	ja	主語	雨の日に限って広い道が使えなくなることもあるという。	據說唯有在下雨天，有時才會無法使用寬闊的道路。	209983	19	0.0936356	そのうち片方はバスが通れないほど狭かった。
+3	8	ja	原文	そこで地図には別の道も載せることにした。	因此，我決定在地圖上標記另一條路。	178742	14	0.688414	
+3	8	ja	近鄰	そこで地図には別の道も載せることにした。	因此，我決定在地圖上標記另一條路。	180233	14	0.814106	雨の日に限って広い道が使えなくなることもあるという。
+3	8	ja	起點	そこで地図には別の道も載せることにした。	因此，我決定在地圖上標示另一條路。	171195	14	0.0109329	小さなバス会社では毎年春に停留所の案内図を作り直している。
+3	8	ja	雙段	そこで地図には別の道も載せることにした。	於是，我決定在地圖上標記另一條路。	186378	15	0.69421	会社に戻ると、先輩にどちらの道を使うのか尋ねた。 雨の日に限って広い道が使えなくなることもあるという。
+3	8	ja	題名	そこで地図には別の道も載せることにした。	因此，我決定在地圖上標記另一條路。	173172	14	0.0399723	海辺の町で路線図を作り直す。
+3	8	ja	主語	そこで地図には別の道も載せることにした。	於是，我決定在地圖上標記另一條路。	186479	15	0.0869236	そのうち片方はバスが通れないほど狭かった。
+3	9	ja	原文	印刷を頼む前に、同僚にも一度確かめてもらった。	在要求列印之前，我也請同事先確認了一下。	215663	17	0.404293	
+3	9	ja	近鄰	印刷を頼む前に、同僚にも一度確かめてもらった。	在要求列印之前，我也請同事先確認了一下。	214274	17	1.23493	そこで地図には別の道も載せることにした。
+3	9	ja	起點	印刷を頼む前に、同僚にも一度確かめてもらった。	在要求列印之前，我也請同事先確認了一下。	204136	17	1.131	小さなバス会社では毎年春に停留所の案内図を作り直している。
+3	9	ja	雙段	印刷を頼む前に、同僚にも一度確かめてもらった。	在要求列印之前，我也請同事先確認了一下。	200058	17	0.967535	雨の日に限って広い道が使えなくなることもあるという。 そこで地図には別の道も載せることにした。
+3	9	ja	題名	印刷を頼む前に、同僚にも一度確かめてもらった。	在要求列印之前，我也請同事先確認了一下。	195308	17	1.17072	海辺の町で路線図を作り直す。
+3	9	ja	主語	印刷を頼む前に、同僚にも一度確かめてもらった。	在要求列印之前，我也請同事先確認了一下。	193955	17	0.727798	そのうち片方はバスが通れないほど狭かった。
+4	1	ja	原文	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	我們的動物園直到去年為止，都會在天黑前關閉大門。	212551	18	0.0243301	
+4	1	ja	近鄰	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	我們的動物園直到去年為止，都會在天黑前關閉大門。	212551	18	0.0243301	
+4	1	ja	起點	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	我們的動物園直到去年為止，都會在天黑前關閉大門。	212551	18	0.0243301	
+4	1	ja	雙段	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	我們的動物園直到去年為止，都會在天黑前關閉大門。	212551	18	0.0243301	
+4	1	ja	題名	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	我們的動物園直到去年為止，都會在天黑前關閉大門。	208702	18	0.499866	夜の動物園を開くまで。
+4	1	ja	主語	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	我們的動物園直到去年為止，都會在天黑前關閉大門。	212551	18	0.0243301	
+4	2	ja	原文	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	由於有許多人表示想看看夜晚的情況，因此決定將閉園時間延後一小時。	267720	24	0.0162373	
+4	2	ja	近鄰	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。	244740	24	0.17371	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。
+4	2	ja	起點	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。	244740	24	0.17371	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。
+4	2	ja	雙段	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。	244740	24	0.17371	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。
+4	2	ja	題名	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	由於有許多人表示想看看夜晚的樣子，因此決定將閉園時間推遲一小時。	258503	25	0.0461216	夜の動物園を開くまで。
+4	2	ja	主語	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。	244740	24	0.17371	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。
+4	3	ja	原文	初めのうちは、夕方になると私が入り口で整理券を配りました。	起初，每到傍晚，我就會在入口處發放號碼牌。	270190	20	0.681051	
+4	3	ja	近鄰	初めのうちは、夕方になると私が入り口で整理券を配りました。	起初，每到傍晚，我就會在入口處發放號碼牌。	308895	20	1.40743	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。
+4	3	ja	起點	初めのうちは、夕方になると私が入り口で整理券を配りました。	起初，每到傍晚，我就會在入口處發放號碼牌。	312926	20	1.58805	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。
+4	3	ja	雙段	初めのうちは、夕方になると私が入り口で整理券を配りました。	起初，每到傍晚，我就會在入口處發放號碼牌。	302666	20	1.46013	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。 夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。
+4	3	ja	題名	初めのうちは、夕方になると私が入り口で整理券を配りました。	起初，每到傍晚，我就會在入口處發放號碼牌。	285579	20	1.20395	夜の動物園を開くまで。
+4	3	ja	主語	初めのうちは、夕方になると私が入り口で整理券を配りました。	起初，每到傍晚，我就會在入口處發放號碼牌。	308895	20	1.40743	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。
+4	4	ja	原文	ところが券を受け取った人が全員入れるわけではありません。	然而，並非所有領取券的人都能入內。	212947	16	0.527813	
+4	4	ja	近鄰	ところが券を受け取った人が全員入れるわけではありません。	然而，並非所有領取票券的人都能進入。	222634	16	0.262953	初めのうちは、夕方になると私が入り口で整理券を配りました。
+4	4	ja	起點	ところが券を受け取った人が全員入れるわけではありません。	然而，並非所有領取票券的人都能進去。	205554	17	0.178612	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。
+4	4	ja	雙段	ところが券を受け取った人が全員入れるわけではありません。	然而，並非所有領取票券的人都能進場。	200158	17	0.07757	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。 初めのうちは、夕方になると私が入り口で整理券を配りました。
+4	4	ja	題名	ところが券を受け取った人が全員入れるわけではありません。	然而，並非所有領取票券的人都能進場。	196692	17	0.926004	夜の動物園を開くまで。
+4	4	ja	主語	ところが券を受け取った人が全員入れるわけではありません。	然而，並非所有領取票券的人都能進入。	222634	16	0.262953	初めのうちは、夕方になると私が入り口で整理券を配りました。
+4	5	ja	原文	動物が落ち着くまでは、外で待っていただくこともあります。	在動物安定下來之前，您有時可能需要在室外等待。	215138	18	0.23942	
+4	5	ja	近鄰	動物が落ち着くまでは、外で待っていただくこともあります。	在動物安定下來之前，您可能需要在室外等待。	191575	16	0.313848	ところが券を受け取った人が全員入れるわけではありません。
+4	5	ja	起點	動物が落ち着くまでは、外で待っていただくこともあります。	在動物安定下來之前，有時會請您在室外等待。	204979	18	0.670761	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。
+4	5	ja	雙段	動物が落ち着くまでは、外で待っていただくこともあります。	在動物安定下來之前，有時會請您在室外等待。	204438	18	0.759293	初めのうちは、夕方になると私が入り口で整理券を配りました。 ところが券を受け取った人が全員入れるわけではありません。
+4	5	ja	題名	動物が落ち着くまでは、外で待っていただくこともあります。	在動物安定下來之前，有時會請您在室外等待。	206175	18	0.953035	夜の動物園を開くまで。
+4	5	ja	主語	動物が落ち着くまでは、外で待っていただくこともあります。	在動物安定下來之前，有時會請您在室外等待。	210165	18	0.64061	初めのうちは、夕方になると私が入り口で整理券を配りました。
+4	6	ja	原文	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	上週，飼養員借給孩子們一盞小燈。	217336	16	0.642307	
+4	6	ja	近鄰	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	上週，飼養員借給孩子們一盞小燈。	257060	16	0.797556	動物が落ち着くまでは、外で待っていただくこともあります。
+4	6	ja	起點	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	上週，飼育員讓孩子們借用了一盞小燈。	189393	17	0.0256443	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。
+4	6	ja	雙段	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	上週，飼養員還借給孩子們一盞小燈。	201862	17	0.0585461	ところが券を受け取った人が全員入れるわけではありません。 動物が落ち着くまでは、外で待っていただくこともあります。
+4	6	ja	題名	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	上週，飼育員借給孩子們一盞小燈。	200782	15	0.15498	夜の動物園を開くまで。
+4	6	ja	主語	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	上週，飼養員借給孩子們一盞小燈。	257060	16	0.797556	動物が落ち着くまでは、外で待っていただくこともあります。
+4	7	ja	原文	それを使っても、木の上の鳥はなかなか見つかりませんでした。	即便用上它，樹上的鳥也很難被發現。	222371	15	0.166683	
+4	7	ja	近鄰	それを使っても、木の上の鳥はなかなか見つかりませんでした。	即便使用了它，樹上的鳥也很難被發現。	222151	15	0.00959778	先週は飼育員が子どもたちに小さな明かりを貸してくれました。
+4	7	ja	起點	それを使っても、木の上の鳥はなかなか見つかりませんでした。	即便使用了它，樹上的鳥也很難被發現。	205851	15	0.396173	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。
+4	7	ja	雙段	それを使っても、木の上の鳥はなかなか見つかりませんでした。	即便使用了它，樹上的鳥也很難被發現。	199358	15	0.234734	動物が落ち着くまでは、外で待っていただくこともあります。 先週は飼育員が子どもたちに小さな明かりを貸してくれました。
+4	7	ja	題名	それを使っても、木の上の鳥はなかなか見つかりませんでした。	即便用上它，樹上的鳥也很難找到。	181499	14	0.327721	夜の動物園を開くまで。
+4	7	ja	主語	それを使っても、木の上の鳥はなかなか見つかりませんでした。	即便使用了它，樹上的鳥也很難被發現。	222151	15	0.00959778	先週は飼育員が子どもたちに小さな明かりを貸してくれました。
+4	8	ja	原文	ようやく姿を見せたのは帰る時間になってからです。	直到回家的時間，我才終於現身。	159620	13	0.0684547	
+4	8	ja	近鄰	ようやく姿を見せたのは帰る時間になってからです。	直到回家的時間，牠才終於現身。	191259	15	0.609543	それを使っても、木の上の鳥はなかなか見つかりませんでした。
+4	8	ja	起點	ようやく姿を見せたのは帰る時間になってからです。	直到離開時間，才終於現身。	134358	10	0.0330391	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。
+4	8	ja	雙段	ようやく姿を見せたのは帰る時間になってからです。	直到回家的時間，牠才終於現身。	177007	15	1.19439	先週は飼育員が子どもたちに小さな明かりを貸してくれました。 それを使っても、木の上の鳥はなかなか見つかりませんでした。
+4	8	ja	題名	ようやく姿を見せたのは帰る時間になってからです。	直到回家的時間，才終於現身。	149316	12	0.398479	夜の動物園を開くまで。
+4	8	ja	主語	ようやく姿を見せたのは帰る時間になってからです。	直到離開的時間，才終於現身。	141071	11	0.0394115	先週は飼育員が子どもたちに小さな明かりを貸してくれました。
+4	9	ja	原文	次の日、森さんが撮った写真を届けに来てくれました。	隔天，森先生來送我拍的照片。	161572	12	1.03446	
+4	9	ja	近鄰	次の日、森さんが撮った写真を届けに来てくれました。	隔天，森先生來送我拍的照片。	159149	12	0.741814	ようやく姿を見せたのは帰る時間になってからです。
+4	9	ja	起點	次の日、森さんが撮った写真を届けに来てくれました。	隔天，森先生來送我拍的照片。	149184	12	0.622942	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。
+4	9	ja	雙段	次の日、森さんが撮った写真を届けに来てくれました。	隔天，森先生來送我拍的照片。	148859	12	0.4258	それを使っても、木の上の鳥はなかなか見つかりませんでした。 ようやく姿を見せたのは帰る時間になってからです。
+4	9	ja	題名	次の日、森さんが撮った写真を届けに来てくれました。	隔天，森先生來送我拍的照片。	148768	12	0.86639	夜の動物園を開くまで。
+4	9	ja	主語	次の日、森さんが撮った写真を届けに来てくれました。	隔天，森先生來送我拍的照片。	147279	12	1.12817	先週は飼育員が子どもたちに小さな明かりを貸してくれました。
+5	1	en	原文	We used to practise in the basement of a bakery. Every note could be heard upstairs.	我們以前在一家麵包店的地下室練習。樓上都能聽到每一個音符。	254728	23	0.0366592	
+5	1	en	近鄰	We used to practise in the basement of a bakery. Every note could be heard upstairs.	我們以前在一家麵包店的地下室練習。樓上都能聽到每一個音符。	254728	23	0.0366592	
+5	1	en	起點	We used to practise in the basement of a bakery. Every note could be heard upstairs.	我們以前在一家麵包店的地下室練習。樓上都能聽到每一個音符。	254728	23	0.0366592	
+5	1	en	雙段	We used to practise in the basement of a bakery. Every note could be heard upstairs.	我們以前在一家麵包店的地下室練習。樓上都能聽到每一個音符。	254728	23	0.0366592	
+5	1	en	題名	We used to practise in the basement of a bakery. Every note could be heard upstairs.	我們以前在一家麵包店的地下室練習。樓上能聽到每一個音符。	257391	22	0.222355	A rehearsal room above the bakery.
+5	1	en	主語	We used to practise in the basement of a bakery. Every note could be heard upstairs.	我們以前在一家麵包店的地下室練習。樓上都能聽到每一個音符。	254728	23	0.0366592	
+5	2	en	原文	Our conductor now shares a rehearsal room with a group from the evening school.	我們的指揮員現在與晚校的一組學生共用一間排練室。	223365	19	0.463707	
+5	2	en	近鄰	Our conductor now shares a rehearsal room with a group from the evening school.	我們的指揮員現在與一群晚校學生共用一間排練室。	213540	18	0.0571404	We used to practise in the basement of a bakery. Every note could be heard upstairs.
+5	2	en	起點	Our conductor now shares a rehearsal room with a group from the evening school.	我們的指揮員現在與一群晚校學生共用一間排練室。	213540	18	0.0571404	We used to practise in the basement of a bakery. Every note could be heard upstairs.
+5	2	en	雙段	Our conductor now shares a rehearsal room with a group from the evening school.	我們的指揮員現在與一群晚校學生共用一間排練室。	213540	18	0.0571404	We used to practise in the basement of a bakery. Every note could be heard upstairs.
+5	2	en	題名	Our conductor now shares a rehearsal room with a group from the evening school.	我們的指揮員現在與晚校的一組學生共用一間排練室。	209240	19	0.00128746	A rehearsal room above the bakery.
+5	2	en	主語	Our conductor now shares a rehearsal room with a group from the evening school.	我們的指揮員現在與一群晚校學生共用一間排練室。	213540	18	0.0571404	We used to practise in the basement of a bakery. Every note could be heard upstairs.
+5	3	en	原文	The rooms are used to teach music on weekdays and to hold meetings on Sundays.	這些房間在平日用於教授音樂，並在週日舉行會議。	199440	17	0.454952	
+5	3	en	近鄰	The rooms are used to teach music on weekdays and to hold meetings on Sundays.	這些房間在平日用於教授音樂，並在週日舉行會議。	203420	17	0.25279	Our conductor now shares a rehearsal room with a group from the evening school.
+5	3	en	起點	The rooms are used to teach music on weekdays and to hold meetings on Sundays.	這些房間在平日用於教音樂，週日則用於開會。	198227	18	0.0927811	We used to practise in the basement of a bakery. Every note could be heard upstairs.
+5	3	en	雙段	The rooms are used to teach music on weekdays and to hold meetings on Sundays.	這些房間在平日用於教音樂，週日則用於開會。	203668	18	0.213884	We used to practise in the basement of a bakery. Every note could be heard upstairs. Our conductor now shares a rehearsal room with a group from the evening school.
+5	3	en	題名	The rooms are used to teach music on weekdays and to hold meetings on Sundays.	這些房間在平日用於教授音樂，並在週日舉行會議。	209271	17	0.17157	A rehearsal room above the bakery.
+5	3	en	主語	The rooms are used to teach music on weekdays and to hold meetings on Sundays.	這些房間在平日用於教授音樂，並在週日舉行會議。	203420	17	0.25279	Our conductor now shares a rehearsal room with a group from the evening school.
+5	4	en	原文	It took our youngest singer a month to get used to the sound of the new piano.	我們最小的歌手花了一個月時間才習慣新鋼琴的聲音。	252882	19	0.191376	
+5	4	en	近鄰	It took our youngest singer a month to get used to the sound of the new piano.	我們最小的歌手花了一個月的時間才習慣新鋼琴的聲音。	279532	20	0.510075	The rooms are used to teach music on weekdays and to hold meetings on Sundays.
+5	4	en	起點	It took our youngest singer a month to get used to the sound of the new piano.	我們最小的歌手花了一個月的時間才習慣新鋼琴的聲音。	264430	20	0.194786	We used to practise in the basement of a bakery. Every note could be heard upstairs.
+5	4	en	雙段	It took our youngest singer a month to get used to the sound of the new piano.	我們最小的歌手花了一個月的時間才習慣新鋼琴的聲音。	232884	20	0.543989	Our conductor now shares a rehearsal room with a group from the evening school. The rooms are used to teach music on weekdays and to hold meetings on Sundays.
+5	4	en	題名	It took our youngest singer a month to get used to the sound of the new piano.	我們最小的歌手花了一個月的時間才習慣新鋼琴的聲音。	237548	20	0.299683	A rehearsal room above the bakery.
+5	4	en	主語	It took our youngest singer a month to get used to the sound of the new piano.	我們最小的歌手花了一個月的時間才習慣新鋼琴的聲音。	279532	20	0.510075	The rooms are used to teach music on weekdays and to hold meetings on Sundays.
+5	5	en	原文	We turn off the fans just before the audience comes in.	我們在觀眾進場前關掉風扇。	183761	12	0.240757	
+5	5	en	近鄰	We turn off the fans just before the audience comes in.	我們在觀眾進場前關掉電風扇。	210744	13	0.165871	It took our youngest singer a month to get used to the sound of the new piano.
+5	5	en	起點	We turn off the fans just before the audience comes in.	我們在觀眾進場前關掉風扇。	190719	12	0.143976	We used to practise in the basement of a bakery. Every note could be heard upstairs.
+5	5	en	雙段	We turn off the fans just before the audience comes in.	我們在觀眾進場前關掉電風扇。	197890	13	0.201382	The rooms are used to teach music on weekdays and to hold meetings on Sundays. It took our youngest singer a month to get used to the sound of the new piano.
+5	5	en	題名	We turn off the fans just before the audience comes in.	我們在觀眾進場前關掉風扇。	178891	12	0.198559	A rehearsal room above the bakery.
+5	5	en	主語	We turn off the fans just before the audience comes in.	我們在觀眾進場前關掉電風扇。	179064	13	0.0348587	The rooms are used to teach music on weekdays and to hold meetings on Sundays.
+5	6	en	原文	Even with the windows open, the room holds twice as much heat as the hall downstairs.	即便窗戶開著，房間內的熱量也比樓下的大廳多出一倍。	279842	24	0.228683	
+5	6	en	近鄰	Even with the windows open, the room holds twice as much heat as the hall downstairs.	即便窗戶敞開，房間內的熱量仍是樓下大廳的兩倍。	253026	22	0.0717163	We turn off the fans just before the audience comes in.
+5	6	en	起點	Even with the windows open, the room holds twice as much heat as the hall downstairs.	即便窗戶敞開，房間內的熱量仍是樓下大廳的兩倍。	240174	22	0.17458	We used to practise in the basement of a bakery. Every note could be heard upstairs.
+5	6	en	雙段	Even with the windows open, the room holds twice as much heat as the hall downstairs.	即便窗戶敞開，房間內的熱量仍是樓下大廳的兩倍。	232368	22	0.321438	It took our youngest singer a month to get used to the sound of the new piano. We turn off the fans just before the audience comes in.
+5	6	en	題名	Even with the windows open, the room holds twice as much heat as the hall downstairs.	即便窗戶開著，房間內的熱量也比樓下的大廳多出一倍。	257820	24	0.0878983	A rehearsal room above the bakery.
+5	6	en	主語	Even with the windows open, the room holds twice as much heat as the hall downstairs.	即使窗戶開著，房間內的熱量也比樓下的大廳多出一倍。	257591	24	0.0727158	The rooms are used to teach music on weekdays and to hold meetings on Sundays.
+5	7	en	原文	Those who wish to play the drums must wait until both classes have finished.	想要打鼓的人必須等到兩門課都結束後再參加。	212893	18	0.106283	
+5	7	en	近鄰	Those who wish to play the drums must wait until both classes have finished.	想要打鼓的人必須等到兩堂課都結束後再去。	215146	18	0.609209	Even with the windows open, the room holds twice as much heat as the hall downstairs.
+5	7	en	起點	Those who wish to play the drums must wait until both classes have finished.	想要打鼓的人必須等到兩堂課都結束後再去。	206763	18	0.423195	We used to practise in the basement of a bakery. Every note could be heard upstairs.
+5	7	en	雙段	Those who wish to play the drums must wait until both classes have finished.	想要打鼓的人必須等到兩堂課都結束後再去。	208973	18	0.599825	We turn off the fans just before the audience comes in. Even with the windows open, the room holds twice as much heat as the hall downstairs.
+5	7	en	題名	Those who wish to play the drums must wait until both classes have finished.	想要打鼓的人必須等到兩堂課都結束後再去。	209541	18	0.212435	A rehearsal room above the bakery.
+5	7	en	主語	Those who wish to play the drums must wait until both classes have finished.	想要打鼓的人必須等到兩堂課都結束後再參加。	211967	18	0.0377598	The rooms are used to teach music on weekdays and to hold meetings on Sundays.
+5	8	en	原文	Our neighbours did not complain until a second group started rehearsing at night.	直到第二組在晚上開始排練，我們的鄰居才開始抱怨。	236721	19	1.00458	
+5	8	en	近鄰	Our neighbours did not complain until a second group started rehearsing at night.	我們的鄰居直到第二組在晚上開始排練，才開始抱怨。	246918	19	0.635443	Those who wish to play the drums must wait until both classes have finished.
+5	8	en	起點	Our neighbours did not complain until a second group started rehearsing at night.	直到晚上第二組開始排練，我們的鄰居才開始抱怨。	224352	18	1.49773	We used to practise in the basement of a bakery. Every note could be heard upstairs.
+5	8	en	雙段	Our neighbours did not complain until a second group started rehearsing at night.	我們的鄰居直到晚上第二組開始排練，才開始抱怨。	226617	18	0.813494	Even with the windows open, the room holds twice as much heat as the hall downstairs. Those who wish to play the drums must wait until both classes have finished.
+5	8	en	題名	Our neighbours did not complain until a second group started rehearsing at night.	直到第二組人在晚上開始排練，我們的鄰居才開始抱怨。	244009	20	0.307156	A rehearsal room above the bakery.
+5	8	en	主語	Our neighbours did not complain until a second group started rehearsing at night.	直到第二組在晚上開始排練，我們的鄰居才開始抱怨。	228583	19	1.137	The rooms are used to teach music on weekdays and to hold meetings on Sundays.
+5	9	en	原文	Now that they know when we will finish, they sometimes stay for the last song.	既然他們知道我們何時會結束，有時會留到最後一首歌為止。	256420	21	0.132702	
+5	9	en	近鄰	Now that they know when we will finish, they sometimes stay for the last song.	既然他們知道我們何時會結束，有時會留到最後一首歌為止。	258771	21	0.127642	Our neighbours did not complain until a second group started rehearsing at night.
+5	9	en	起點	Now that they know when we will finish, they sometimes stay for the last song.	既然他們知道我們何時會結束，有時會留到最後一首歌為止。	244952	21	0.433826	We used to practise in the basement of a bakery. Every note could be heard upstairs.
+5	9	en	雙段	Now that they know when we will finish, they sometimes stay for the last song.	既然他們知道我們何時會結束，有時會留到最後一首歌為止。	245792	21	0.220051	Those who wish to play the drums must wait until both classes have finished. Our neighbours did not complain until a second group started rehearsing at night.
+5	9	en	題名	Now that they know when we will finish, they sometimes stay for the last song.	既然他們知道我們何時會結束，有時會留到最後一首歌為止。	248493	21	0.273266	A rehearsal room above the bakery.
+5	9	en	主語	Now that they know when we will finish, they sometimes stay for the last song.	既然他們知道我們何時會結束，有時會留到最後一首歌為止。	258771	21	0.127642	Our neighbours did not complain until a second group started rehearsing at night.
+6	1	en	原文	Two friends run a shop where people bring in old cameras and damaged lenses.	兩位朋友經營著一家店，店裡的人們會帶來舊相機和損壞的鏡頭。	320600	27	0.0420876	
+6	1	en	近鄰	Two friends run a shop where people bring in old cameras and damaged lenses.	兩位朋友經營著一家店，店裡的人們會帶來舊相機和損壞的鏡頭。	320600	27	0.0420876	
+6	1	en	起點	Two friends run a shop where people bring in old cameras and damaged lenses.	兩位朋友經營著一家店，店裡的人們會帶來舊相機和損壞的鏡頭。	320600	27	0.0420876	
+6	1	en	雙段	Two friends run a shop where people bring in old cameras and damaged lenses.	兩位朋友經營著一家店，店裡的人們會帶來舊相機和損壞的鏡頭。	320600	27	0.0420876	
+6	1	en	題名	Two friends run a shop where people bring in old cameras and damaged lenses.	兩位朋友經營著一家店，店裡有人們帶來舊相機和損壞的鏡頭。	304014	26	0.371574	A camera repair shop on the road.
+6	1	en	主語	Two friends run a shop where people bring in old cameras and damaged lenses.	兩位朋友經營著一家店，店裡的人們會帶來舊相機和損壞的鏡頭。	320600	27	0.0420876	
+6	2	en	原文	The pair used to fix watches, but hardly anyone brought one in last year.	那對人以前常配時計，但去年幾乎沒人帶來。	217922	17	0.438721	
+6	2	en	近鄰	The pair used to fix watches, but hardly anyone brought one in last year.	那對人以前會修理手錶，但去年幾乎沒人帶來。	247299	20	0.0881882	Two friends run a shop where people bring in old cameras and damaged lenses.
+6	2	en	起點	The pair used to fix watches, but hardly anyone brought one in last year.	那對人以前會修理手錶，但去年幾乎沒人帶來。	247299	20	0.0881882	Two friends run a shop where people bring in old cameras and damaged lenses.
+6	2	en	雙段	The pair used to fix watches, but hardly anyone brought one in last year.	那對人以前會修理手錶，但去年幾乎沒人帶來。	247299	20	0.0881882	Two friends run a shop where people bring in old cameras and damaged lenses.
+6	2	en	題名	The pair used to fix watches, but hardly anyone brought one in last year.	那對人以前常修理手錶，但去年幾乎沒人帶來。	234314	20	0.299324	A camera repair shop on the road.
+6	2	en	主語	The pair used to fix watches, but hardly anyone brought one in last year.	那對人以前會修理手錶，但去年幾乎沒人帶來。	247299	20	0.0881882	Two friends run a shop where people bring in old cameras and damaged lenses.
+6	3	en	原文	A tool used to open the back of a watch can also loosen the smallest screws on a camera.	用來打開手錶背面的工具，也能鬆開相機上最細小的螺絲。	294520	25	0.526293	
+6	3	en	近鄰	A tool used to open the back of a watch can also loosen the smallest screws on a camera.	用來打開手錶背面的工具，也可能會鬆開相機上最細小的螺絲。	303527	26	0.552149	The pair used to fix watches, but hardly anyone brought one in last year.
+6	3	en	起點	A tool used to open the back of a watch can also loosen the smallest screws on a camera.	用來打開手錶背面的工具，也能鬆開相機上最細小的螺絲。	285888	25	0.524166	Two friends run a shop where people bring in old cameras and damaged lenses.
+6	3	en	雙段	A tool used to open the back of a watch can also loosen the smallest screws on a camera.	用來打開手錶背面的工具，也能鬆開相機上最細小的螺絲。	288138	25	0.312462	Two friends run a shop where people bring in old cameras and damaged lenses. The pair used to fix watches, but hardly anyone brought one in last year.
+6	3	en	題名	A tool used to open the back of a watch can also loosen the smallest screws on a camera.	用來打開手錶背面的工具，也可能會鬆開相機上最細小的螺絲。	296145	26	0.199503	A camera repair shop on the road.
+6	3	en	主語	A tool used to open the back of a watch can also loosen the smallest screws on a camera.	用來打開手錶背面的工具，也可能會鬆開相機上最細小的螺絲。	303527	26	0.552149	The pair used to fix watches, but hardly anyone brought one in last year.
+6	4	en	原文	Some of their customers still develop their own film.	有些客戶至今仍自行製作電影。	158676	10	0.915709	
+6	4	en	近鄰	Some of their customers still develop their own film.	有些客戶仍會自行製作底片。	164373	11	0.125282	A tool used to open the back of a watch can also loosen the smallest screws on a camera.
+6	4	en	起點	Some of their customers still develop their own film.	有些顧客至今仍自行製備底片。	156519	11	0.012188	Two friends run a shop where people bring in old cameras and damaged lenses.
+6	4	en	雙段	Some of their customers still develop their own film.	有些客戶至今仍自行製作底片。	162568	11	0.754444	The pair used to fix watches, but hardly anyone brought one in last year. A tool used to open the back of a watch can also loosen the smallest screws on a camera.
+6	4	en	題名	Some of their customers still develop their own film.	有些客戶仍自行製作底片。	146110	10	0.359652	A camera repair shop on the road.
+6	4	en	主語	Some of their customers still develop their own film.	有些客戶仍會自行製作底片。	164373	11	0.125282	A tool used to open the back of a watch can also loosen the smallest screws on a camera.
+6	5	en	原文	Others ask for a print and leave the negatives behind.	有些人要求列印，並留下陰片。	171149	11	0.226114	
+6	5	en	近鄰	Others ask for a print and leave the negatives behind.	有些人則要求列印，並留下底片。	180978	12	1.08645	Some of their customers still develop their own film.
+6	5	en	起點	Others ask for a print and leave the negatives behind.	有些人要求列印，並留下底片。	154662	11	1.08883	Two friends run a shop where people bring in old cameras and damaged lenses.
+6	5	en	雙段	Others ask for a print and leave the negatives behind.	有些人則要求列印，並留下底片。	168860	12	2.32141	A tool used to open the back of a watch can also loosen the smallest screws on a camera. Some of their customers still develop their own film.
+6	5	en	題名	Others ask for a print and leave the negatives behind.	有些人要求列印，並留下底片。	155452	11	0.875113	A camera repair shop on the road.
+6	5	en	主語	Others ask for a print and leave the negatives behind.	有些人要求列印，並留下底片。	152078	11	1.40696	A tool used to open the back of a watch can also loosen the smallest screws on a camera.
+6	6	en	原文	The shop will post small items to customers who cannot return before the weekend.	店家會向無法在週末前退貨的顧客寄送小件商品。	225030	18	0.310135	
+6	6	en	近鄰	The shop will post small items to customers who cannot return before the weekend.	店家會將小件商品寄給週末前無法退貨的顧客。	213447	17	0.0656528	Others ask for a print and leave the negatives behind.
+6	6	en	起點	The shop will post small items to customers who cannot return before the weekend.	店家會將小件商品寄給無法在週末前退貨的顧客。	207448	18	0.021246	Two friends run a shop where people bring in old cameras and damaged lenses.
+6	6	en	雙段	The shop will post small items to customers who cannot return before the weekend.	店家會將小件商品寄給無法在週末前退貨的顧客。	206738	18	0.0723953	Some of their customers still develop their own film. Others ask for a print and leave the negatives behind.
+6	6	en	題名	The shop will post small items to customers who cannot return before the weekend.	店家會向無法在週末前退貨的顧客寄送小件商品。	204561	18	0.235561	A camera repair shop on the road.
+6	6	en	主語	The shop will post small items to customers who cannot return before the weekend.	店家會將小件商品發送給無法在週末前退貨的顧客。	213644	19	0.109713	A tool used to open the back of a watch can also loosen the smallest screws on a camera.
+6	7	en	原文	A person over eighteen must sign for the delivery, even if the parcel is empty.	十八歲以上的人必須簽收包裹，即使包裹是空的。	230023	20	0.0681496	
+6	7	en	近鄰	A person over eighteen must sign for the delivery, even if the parcel is empty.	未滿 18 歲者，即使包裹為空，亦須簽收。	232703	20	0.0266838	The shop will post small items to customers who cannot return before the weekend.
+6	7	en	起點	A person over eighteen must sign for the delivery, even if the parcel is empty.	未滿十八歲者，即使包裹為空，也必須簽名才能領取貨件。	273946	24	0.138784	Two friends run a shop where people bring in old cameras and damaged lenses.
+6	7	en	雙段	A person over eighteen must sign for the delivery, even if the parcel is empty.	未滿 18 歲者必須簽收，即使包裹為空。	219523	18	0.278242	Others ask for a print and leave the negatives behind. The shop will post small items to customers who cannot return before the weekend.
+6	7	en	題名	A person over eighteen must sign for the delivery, even if the parcel is empty.	即使包裹是空的，十八歲以上的人也必須簽名才能領取。	258963	22	0.0208912	A camera repair shop on the road.
+6	7	en	主語	A person over eighteen must sign for the delivery, even if the parcel is empty.	未滿 18 歲者，即使包裹為空，亦須簽收。	232703	20	0.0266838	The shop will post small items to customers who cannot return before the weekend.
+6	8	en	原文	The same volunteers who collected the cameras last year now bring them back.	去年收集相機的那些志工，現在又把它們帶回來了。	252945	20	0.28134	
+6	8	en	近鄰	The same volunteers who collected the cameras last year now bring them back.	去年收集相機的那些志工，現在又將其帶回來了。	244256	19	0.410259	A person over eighteen must sign for the delivery, even if the parcel is empty.
+6	8	en	起點	The same volunteers who collected the cameras last year now bring them back.	去年收集相機的那些志工，現在又將相機帶回來了。	239689	20	0.261652	Two friends run a shop where people bring in old cameras and damaged lenses.
+6	8	en	雙段	The same volunteers who collected the cameras last year now bring them back.	去年收集相機的那些志工，現在又將相機帶回來了。	241567	20	0.0540562	The shop will post small items to customers who cannot return before the weekend. A person over eighteen must sign for the delivery, even if the parcel is empty.
+6	8	en	題名	The same volunteers who collected the cameras last year now bring them back.	去年收集相機的那些志工，現在又把相機帶回來了。	235501	20	0.174534	A camera repair shop on the road.
+6	8	en	主語	The same volunteers who collected the cameras last year now bring them back.	去年收集相機的那些志工，現在又將其帶回來了。	244256	19	0.410259	A person over eighteen must sign for the delivery, even if the parcel is empty.
+6	9	en	原文	Only after the doors are locked do the owners have time to go through the receipts.	只有在門鎖上後，屋主才有時間查閱收據。	217078	17	0.48877	
+6	9	en	近鄰	Only after the doors are locked do the owners have time to go through the receipts.	只有在門鎖上後，屋主才有時間查閱收據。	219286	17	0.873623	The same volunteers who collected the cameras last year now bring them back.
+6	9	en	起點	Only after the doors are locked do the owners have time to go through the receipts.	只有在門鎖上後，店主才有時間查閱收據。	196451	16	0.946815	Two friends run a shop where people bring in old cameras and damaged lenses.
+6	9	en	雙段	Only after the doors are locked do the owners have time to go through the receipts.	只有在門鎖上後，屋主才有時間查閱收據。	210595	17	0.632875	A person over eighteen must sign for the delivery, even if the parcel is empty. The same volunteers who collected the cameras last year now bring them back.
+6	9	en	題名	Only after the doors are locked do the owners have time to go through the receipts.	只有在門鎖上後，屋主才有時間查閱收據。	209993	17	0.912294	A camera repair shop on the road.
+6	9	en	主語	Only after the doors are locked do the owners have time to go through the receipts.	只有在門鎖上後，屋主才有時間查閱收據。	219286	17	0.873623	The same volunteers who collected the cameras last year now bring them back.
+7	1	ja	原文	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。	為了製作一輛耐雪的自行車，市內的技師們聚集在工廠裡。	271451	23	0.758118	
+7	1	ja	近鄰	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。	為了製作一輛耐雪的自行車，市內的技師們聚集在工廠裡。	271451	23	0.758118	
+7	1	ja	起點	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。	為了製作一輛耐雪的自行車，市內的技師們聚集在工廠裡。	271451	23	0.758118	
+7	1	ja	雙段	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。	為了製作一輛耐雪的自行車，市內的技師們聚集在工廠裡。	271451	23	0.758118	
+7	1	ja	題名	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。	為了製作一輛耐雪的自行車，市內的技師們聚集在工廠裡。	268738	23	0.0735531	北の町の自転車便。
+7	1	ja	主語	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。	為了製作一輛耐雪的自行車，市內的技師們聚集在工廠裡。	271451	23	0.758118	
+7	2	ja	原文	初めに、去年使ったタイヤを一本ずつ調べた。	首先，我逐一檢查了去年使用的輪胎。	179468	14	0.123941	
+7	2	ja	近鄰	初めに、去年使ったタイヤを一本ずつ調べた。	首先，逐一檢查了去年使用過的輪胎。	179878	14	0.324814	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。
+7	2	ja	起點	初めに、去年使ったタイヤを一本ずつ調べた。	首先，逐一檢查了去年使用過的輪胎。	179878	14	0.324814	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。
+7	2	ja	雙段	初めに、去年使ったタイヤを一本ずつ調べた。	首先，逐一檢查了去年使用過的輪胎。	179878	14	0.324814	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。
+7	2	ja	題名	初めに、去年使ったタイヤを一本ずつ調べた。	首先，我逐一檢查了去年使用過的輪胎。	176088	15	0.760683	北の町の自転車便。
+7	2	ja	主語	初めに、去年使ったタイヤを一本ずつ調べた。	首先，逐一檢查了去年使用過的輪胎。	179878	14	0.324814	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。
+7	3	ja	原文	路面が凍ると、荷物がなくても坂を上れないことが分かった。	發現路面結冰後，即使沒有行李也無法上坡。	196866	16	0.373014	
+7	3	ja	近鄰	路面が凍ると、荷物がなくても坂を上れないことが分かった。	我發現路面結冰後，即使沒有行李也無法上坡。	207702	17	0.0192471	初めに、去年使ったタイヤを一本ずつ調べた。
+7	3	ja	起點	路面が凍ると、荷物がなくても坂を上れないことが分かった。	發現路面結冰後，即使沒有行李也無法爬坡。	190251	16	0.371357	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。
+7	3	ja	雙段	路面が凍ると、荷物がなくても坂を上れないことが分かった。	發現路面結冰後，即使沒有行李也無法爬坡。	197362	16	0.25082	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。 初めに、去年使ったタイヤを一本ずつ調べた。
+7	3	ja	題名	路面が凍ると、荷物がなくても坂を上れないことが分かった。	發現路面結冰後，即使沒有行李也無法上坡。	199724	16	0.106493	北の町の自転車便。
+7	3	ja	主語	路面が凍ると、荷物がなくても坂を上れないことが分かった。	發現路面結冰後，即使沒有行李也無法爬坡。	190251	16	0.371357	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。
+7	4	ja	原文	そこで、車輪の幅を変えてみることにした。	於是，我決定嘗試改變車輪的寬度。	168629	13	0.178087	
+7	4	ja	近鄰	そこで、車輪の幅を変えてみることにした。	於是，我決定嘗試改變車輪的寬度。	188265	13	0.147497	路面が凍ると、荷物がなくても坂を上れないことが分かった。
+7	4	ja	起點	そこで、車輪の幅を変えてみることにした。	於是，決定嘗試改變輪子的寬度。	178625	13	0.213547	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。
+7	4	ja	雙段	そこで、車輪の幅を変えてみることにした。	於是，我決定嘗試改變輪子的寬度。	189258	14	0.15024	初めに、去年使ったタイヤを一本ずつ調べた。 路面が凍ると、荷物がなくても坂を上れないことが分かった。
+7	4	ja	題名	そこで、車輪の幅を変えてみることにした。	於是，我決定嘗試改變輪子的寬度。	187786	14	0.140347	北の町の自転車便。
+7	4	ja	主語	そこで、車輪の幅を変えてみることにした。	於是，我決定嘗試改變車輪的寬度。	188265	13	0.147497	路面が凍ると、荷物がなくても坂を上れないことが分かった。
+7	5	ja	原文	雨が降り出す前に、郵便局までの坂を三度往復した。	在下雨之前，我往返郵局的斜坡三次。	216318	16	0.494993	
+7	5	ja	近鄰	雨が降り出す前に、郵便局までの坂を三度往復した。	在下雨之前，我往返郵局的斜坡三次。	215057	16	0.642494	そこで、車輪の幅を変えてみることにした。
+7	5	ja	起點	雨が降り出す前に、郵便局までの坂を三度往復した。	在下雨之前，我往返郵局的斜坡三次。	201679	16	0.0522099	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。
+7	5	ja	雙段	雨が降り出す前に、郵便局までの坂を三度往復した。	在下雨之前，我往返郵局的斜坡三次。	198700	16	0.432653	路面が凍ると、荷物がなくても坂を上れないことが分かった。 そこで、車輪の幅を変えてみることにした。
+7	5	ja	題名	雨が降り出す前に、郵便局までの坂を三度往復した。	在下雨之前，我往返郵局的斜坡三次。	178407	16	0.477177	北の町の自転車便。
+7	5	ja	主語	雨が降り出す前に、郵便局までの坂を三度往復した。	在下雨之前，我往返郵局的斜坡三次。	182885	16	0.602057	路面が凍ると、荷物がなくても坂を上れないことが分かった。
+7	6	ja	原文	戻ってから運転手に、どちらが曲がりやすいかを聞いた。	回來後，我問司機哪一個比較容易轉彎。	215149	18	1.11871	
+7	6	ja	近鄰	戻ってから運転手に、どちらが曲がりやすいかを聞いた。	回來後，我問司機哪一個比較容易轉彎。	217683	18	0.460117	雨が降り出す前に、郵便局までの坂を三度往復した。
+7	6	ja	起點	戻ってから運転手に、どちらが曲がりやすいかを聞いた。	回來後，我問司機哪一個比較容易轉彎。	214319	18	0.111177	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。
+7	6	ja	雙段	戻ってから運転手に、どちらが曲がりやすいかを聞いた。	回來後，我詢問司機哪一個比較容易轉彎。	244193	19	0.447971	そこで、車輪の幅を変えてみることにした。 雨が降り出す前に、郵便局までの坂を三度往復した。
+7	6	ja	題名	戻ってから運転手に、どちらが曲がりやすいかを聞いた。	回來後，我問司機哪一個比較容易轉彎。	242955	18	0.412142	北の町の自転車便。
+7	6	ja	主語	戻ってから運転手に、どちらが曲がりやすいかを聞いた。	回來後，我詢問司機哪一個比較容易轉彎。	251368	19	0.139654	路面が凍ると、荷物がなくても坂を上れないことが分かった。
+7	7	ja	原文	前のものより軽くなったわけではないが、止まるまでの距離は短くなった。	雖然沒有比之前的更輕，但停下來所需的距離變短了。	260890	20	0.0328541	
+7	7	ja	近鄰	前のものより軽くなったわけではないが、止まるまでの距離は短くなった。	雖然沒有比之前的更輕，但停下來所需的距離變短了。	240507	20	0.0781555	戻ってから運転手に、どちらが曲がりやすいかを聞いた。
+7	7	ja	起點	前のものより軽くなったわけではないが、止まるまでの距離は短くなった。	雖然沒有比之前的更輕，但停下來所需的距離變短了。	209386	20	0.404335	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。
+7	7	ja	雙段	前のものより軽くなったわけではないが、止まるまでの距離は短くなった。	雖然沒有比之前的更輕，但停下來的距離變短了。	189075	18	0.533974	雨が降り出す前に、郵便局までの坂を三度往復した。 戻ってから運転手に、どちらが曲がりやすいかを聞いた。
+7	7	ja	題名	前のものより軽くなったわけではないが、止まるまでの距離は短くなった。	雖然沒有比之前的更輕，但停下來所需的距離變短了。	207206	20	0.106482	北の町の自転車便。
+7	7	ja	主語	前のものより軽くなったわけではないが、止まるまでの距離は短くなった。	雖然沒有比之前的更輕，但停下來所需的距離變短了。	200697	20	0.296537	路面が凍ると、荷物がなくても坂を上れないことが分かった。
+7	8	ja	原文	その結果を見た店主は、翌月から試しに使ってみたいと答えた。	看到結果後，店主表示從下個月起想試試看。	174805	16	0.0492249	
+7	8	ja	近鄰	その結果を見た店主は、翌月から試しに使ってみたいと答えた。	看到結果後，店主表示下個月起想試試看。	164921	15	0.153406	前のものより軽くなったわけではないが、止まるまでの距離は短くなった。
+7	8	ja	起點	その結果を見た店主は、翌月から試しに使ってみたいと答えた。	看到結果後，店主表示下個月起想試試看。	167392	15	0.862068	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。
+7	8	ja	雙段	その結果を見た店主は、翌月から試しに使ってみたいと答えた。	看到結果後，店主表示下個月起想試試看。	176159	15	0.226768	戻ってから運転手に、どちらが曲がりやすいかを聞いた。 前のものより軽くなったわけではないが、止まるまでの距離は短くなった。
+7	8	ja	題名	その結果を見た店主は、翌月から試しに使ってみたいと答えた。	看到結果後，店主表示下個月起想試試看。	179849	15	0.410824	北の町の自転車便。
+7	8	ja	主語	その結果を見た店主は、翌月から試しに使ってみたいと答えた。	看到結果後，店主表示下個月起想試試看。	164921	15	0.153406	前のものより軽くなったわけではないが、止まるまでの距離は短くなった。
+7	9	ja	原文	一方、市では今年中に坂の下に駐輪場を設けることにしている。	另一方面，市政府計畫在今年內於坡道下方設置自行車停放處。	262344	22	0.0146065	
+7	9	ja	近鄰	一方、市では今年中に坂の下に駐輪場を設けることにしている。	另一方面，市政府計畫在今年內於坡道下方設置自行車停放處。	268477	22	0.177599	その結果を見た店主は、翌月から試しに使ってみたいと答えた。
+7	9	ja	起點	一方、市では今年中に坂の下に駐輪場を設けることにしている。	另一方面，市政府計畫在今年內於坡道下方設置自行車停放區。	255442	22	0.128872	雪に強い自転車を作ろうと、市内の整備士が工場に集まった。
+7	9	ja	雙段	一方、市では今年中に坂の下に駐輪場を設けることにしている。	另一方面，市政府計畫在今年內於坡道下方設置自行車停放區。	250560	22	0.0590706	前のものより軽くなったわけではないが、止まるまでの距離は短くなった。 その結果を見た店主は、翌月から試しに使ってみたいと答えた。
+7	9	ja	題名	一方、市では今年中に坂の下に駐輪場を設けることにしている。	另一方面，市政府計畫在今年內於坡道下方設置自行車停放區。	245308	22	0.212513	北の町の自転車便。
+7	9	ja	主語	一方、市では今年中に坂の下に駐輪場を設けることにしている。	另一方面，市政府計畫在今年內於坡道下方設置自行車停放處。	268477	22	0.177599	その結果を見た店主は、翌月から試しに使ってみたいと答えた。
+8	1	ja	原文	子どものころ、私は波の音が苦手でした。	小時候，我不喜歡海浪的聲音。	157091	12	0.681265	
+8	1	ja	近鄰	子どものころ、私は波の音が苦手でした。	小時候，我不喜歡海浪的聲音。	157091	12	0.681265	
+8	1	ja	起點	子どものころ、私は波の音が苦手でした。	小時候，我不喜歡海浪的聲音。	157091	12	0.681265	
+8	1	ja	雙段	子どものころ、私は波の音が苦手でした。	小時候，我不喜歡海浪的聲音。	157091	12	0.681265	
+8	1	ja	題名	子どものころ、私は波の音が苦手でした。	小時候，我不喜歡海浪的聲音。	147664	12	0.589407	海辺の音を集める。
+8	1	ja	主語	子どものころ、私は波の音が苦手でした。	小時候，我不喜歡海浪的聲音。	157091	12	0.681265	
+8	2	ja	原文	それでも夏になるたび、父に連れられて海へ出かけました。	即便如此，每到夏天，我總是被父親帶著去海邊。	220880	20	0.307228	
+8	2	ja	近鄰	それでも夏になるたび、父に連れられて海へ出かけました。	即便如此，每到夏天，我總是被父親帶著去海邊。	223343	20	0.142315	子どものころ、私は波の音が苦手でした。
+8	2	ja	起點	それでも夏になるたび、父に連れられて海へ出かけました。	即便如此，每到夏天，我總是被父親帶著去海邊。	223343	20	0.142315	子どものころ、私は波の音が苦手でした。
+8	2	ja	雙段	それでも夏になるたび、父に連れられて海へ出かけました。	即便如此，每到夏天，我總是被父親帶著去海邊。	223343	20	0.142315	子どものころ、私は波の音が苦手でした。
+8	2	ja	題名	それでも夏になるたび、父に連れられて海へ出かけました。	即便如此，每到夏天，我總是被父親帶著去海邊。	211310	20	0.582144	海辺の音を集める。
+8	2	ja	主語	それでも夏になるたび、父に連れられて海へ出かけました。	即便如此，每到夏天，我總是被父親帶著去海邊。	223343	20	0.142315	子どものころ、私は波の音が苦手でした。
+8	3	ja	原文	ある日、浜に置いてあった貝殻を拾って耳に当ててみました。	有一天，我撿了一個放在海邊的貝殼，試著把它放在耳朵上。	317870	31	0.0943966	
+8	3	ja	近鄰	ある日、浜に置いてあった貝殻を拾って耳に当ててみました。	有一天，我撿了一顆放在海邊的貝殼，試著把它放在耳邊。	296697	28	0.416561	それでも夏になるたび、父に連れられて海へ出かけました。
+8	3	ja	起點	ある日、浜に置いてあった貝殻を拾って耳に当ててみました。	有一天，我撿了一顆放在海邊的貝殼，試著把它放在耳邊。	285459	28	0.27177	子どものころ、私は波の音が苦手でした。
+8	3	ja	雙段	ある日、浜に置いてあった貝殻を拾って耳に当ててみました。	有一天，我撿了一顆放在海邊的貝殼，試著把它放在耳邊。	286984	28	0.633432	子どものころ、私は波の音が苦手でした。 それでも夏になるたび、父に連れられて海へ出かけました。
+8	3	ja	題名	ある日、浜に置いてあった貝殻を拾って耳に当ててみました。	有一天，我撿了一顆放在海邊的貝殼，試著放在耳邊。	255695	26	0.0965366	海辺の音を集める。
+8	3	ja	主語	ある日、浜に置いてあった貝殻を拾って耳に当ててみました。	有一天，我撿了一顆放在海邊的貝殼，試著把它放在耳邊。	285459	28	0.27177	子どものころ、私は波の音が苦手でした。
+8	4	ja	原文	遠くの船の音まで聞こえたような気がしました。	我覺得好像連遠處的船聲都聽到了。	186471	15	0.257942	
+8	4	ja	近鄰	遠くの船の音まで聞こえたような気がしました。	我覺得好像連遠處的船聲都聽到了。	188608	15	0.415077	ある日、浜に置いてあった貝殻を拾って耳に当ててみました。
+8	4	ja	起點	遠くの船の音まで聞こえたような気がしました。	我覺得好像連遠處的船聲都聽到了。	181094	15	0.163086	子どものころ、私は波の音が苦手でした。
+8	4	ja	雙段	遠くの船の音まで聞こえたような気がしました。	我覺得彷彿連遠處的船聲都聽到了。	187098	15	0.014328	それでも夏になるたび、父に連れられて海へ出かけました。 ある日、浜に置いてあった貝殻を拾って耳に当ててみました。
+8	4	ja	題名	遠くの船の音まで聞こえたような気がしました。	我覺得好像連遠處的船聲都聽到了。	185584	15	0.267811	海辺の音を集める。
+8	4	ja	主語	遠くの船の音まで聞こえたような気がしました。	我覺得好像連遠處的船聲都聽到了。	181094	15	0.163086	子どものころ、私は波の音が苦手でした。
+8	5	ja	原文	今では私たちの学校に小さな放送室があります。	現在我們學校裡有一間小廣播室。	174035	12	0.236219	
+8	5	ja	近鄰	今では私たちの学校に小さな放送室があります。	現在我們學校裡有一間小型廣播室。	172511	12	0.147743	遠くの船の音まで聞こえたような気がしました。
+8	5	ja	起點	今では私たちの学校に小さな放送室があります。	現在我們學校裡有一間小型廣播室。	159817	12	0.345043	子どものころ、私は波の音が苦手でした。
+8	5	ja	雙段	今では私たちの学校に小さな放送室があります。	現在我們的學校裡有一間小型廣播室。	157100	13	0.550129	ある日、浜に置いてあった貝殻を拾って耳に当ててみました。 遠くの船の音まで聞こえたような気がしました。
+8	5	ja	題名	今では私たちの学校に小さな放送室があります。	現在我們的學校裡有一間小型廣播室。	161855	13	0.432011	海辺の音を集める。
+8	5	ja	主語	今では私たちの学校に小さな放送室があります。	現在我們學校裡有一間小型廣播室。	159817	12	0.345043	子どものころ、私は波の音が苦手でした。
+8	6	ja	原文	そこで、朝の海と夜の海の音を比べてみることにしました。	於是，我決定試著比較早晨與夜晚的海聲。	192697	17	1.13518	
+8	6	ja	近鄰	そこで、朝の海と夜の海の音を比べてみることにしました。	於是，我決定試著比較早晨與夜晚的海聲。	205661	17	0.930384	今では私たちの学校に小さな放送室があります。
+8	6	ja	起點	そこで、朝の海と夜の海の音を比べてみることにしました。	於是，我決定試著比較早晨與夜晚的海聲。	203265	17	0.928747	子どものころ、私は波の音が苦手でした。
+8	6	ja	雙段	そこで、朝の海と夜の海の音を比べてみることにしました。	於是，我決定試著比較早晨與夜晚的海聲。	203005	17	0.811419	遠くの船の音まで聞こえたような気がしました。 今では私たちの学校に小さな放送室があります。
+8	6	ja	題名	そこで、朝の海と夜の海の音を比べてみることにしました。	於是，我決定試著比較早晨與夜晚的海聲。	208145	17	1.07249	海辺の音を集める。
+8	6	ja	主語	そこで、朝の海と夜の海の音を比べてみることにしました。	於是，我決定試著比較早晨與夜晚的海聲。	205661	17	0.930384	今では私たちの学校に小さな放送室があります。
+8	7	ja	原文	友達は風の音しか聞こえないと言いましたが、私には違いが分かりました。	朋友說他只聽到風聲，但我卻能分辨出差異。	234483	18	0.404058	
+8	7	ja	近鄰	友達は風の音しか聞こえないと言いましたが、私には違いが分かりました。	朋友說只能聽到風聲，但我卻能分辨出差異。	229716	17	0.389063	そこで、朝の海と夜の海の音を比べてみることにしました。
+8	7	ja	起點	友達は風の音しか聞こえないと言いましたが、私には違いが分かりました。	朋友說他只聽到風聲，但我卻能分辨出差異。	226596	18	0.0613956	子どものころ、私は波の音が苦手でした。
+8	7	ja	雙段	友達は風の音しか聞こえないと言いましたが、私には違いが分かりました。	朋友說只能聽到風聲，但我卻能分辨出差異。	211456	17	0.440552	今では私たちの学校に小さな放送室があります。 そこで、朝の海と夜の海の音を比べてみることにしました。
+8	7	ja	題名	友達は風の音しか聞こえないと言いましたが、私には違いが分かりました。	朋友說只能聽到風聲，但我卻能分辨出差異。	194251	17	0.0521507	海辺の音を集める。
+8	7	ja	主語	友達は風の音しか聞こえないと言いましたが、私には違いが分かりました。	朋友說只能聽到風聲，但我卻能分辨出差異。	190639	17	0.305725	今では私たちの学校に小さな放送室があります。
+8	8	ja	原文	何度も聞いているうちに、船が通る時刻まで当てられるようになりました。	經過多次聆聽後，我甚至能猜出船隻通過的時間了。	225660	18	0.0282497	
+8	8	ja	近鄰	何度も聞いているうちに、船が通る時刻まで当てられるようになりました。	經過多次聆聽後，我甚至能猜出船隻通過的時間了。	217128	18	0.436113	友達は風の音しか聞こえないと言いましたが、私には違いが分かりました。
+8	8	ja	起點	何度も聞いているうちに、船が通る時刻まで当てられるようになりました。	經過多次聆聽後，我甚至能猜出船隻通過的時間了。	208299	18	0.59577	子どものころ、私は波の音が苦手でした。
+8	8	ja	雙段	何度も聞いているうちに、船が通る時刻まで当てられるようになりました。	經過多次聆聽後，我甚至能猜出船隻通過的時間了。	220386	18	0.86207	そこで、朝の海と夜の海の音を比べてみることにしました。 友達は風の音しか聞こえないと言いましたが、私には違いが分かりました。
+8	8	ja	題名	何度も聞いているうちに、船が通る時刻まで当てられるようになりました。	經過多次聆聽後，我甚至能猜出船隻通過的時間了。	217413	18	0.234728	海辺の音を集める。
+8	8	ja	主語	何度も聞いているうちに、船が通る時刻まで当てられるようになりました。	經過多次聆聽後，我甚至能猜出船隻通過的時間了。	217128	18	0.436113	友達は風の音しか聞こえないと言いましたが、私には違いが分かりました。
+8	9	ja	原文	次は、海に行ったことのない人にも聞いてもらいたいです。	接下來，我也想請那些沒去過海邊的人聽聽看。	242568	20	0.218029	
+8	9	ja	近鄰	次は、海に行ったことのない人にも聞いてもらいたいです。	下次，我也想請沒去過海邊的人聽聽看。	256966	18	0.00695038	何度も聞いているうちに、船が通る時刻まで当てられるようになりました。
+8	9	ja	起點	次は、海に行ったことのない人にも聞いてもらいたいです。	接下來，我也想請沒去過海的人聽聽看。	193104	18	0.118477	子どものころ、私は波の音が苦手でした。
+8	9	ja	雙段	次は、海に行ったことのない人にも聞いてもらいたいです。	下次，我也想請沒去過海的人聽聽看。	190881	17	0.511387	友達は風の音しか聞こえないと言いましたが、私には違いが分かりました。 何度も聞いているうちに、船が通る時刻まで当てられるようになりました。
+8	9	ja	題名	次は、海に行ったことのない人にも聞いてもらいたいです。	接下來，我也想請沒去過海邊的人聽聽看。	200539	19	0.00658989	海辺の音を集める。
+8	9	ja	主語	次は、海に行ったことのない人にも聞いてもらいたいです。	下次，我也想請沒去過海的人聽聽看。	197439	17	0.103767	友達は風の音しか聞こえないと言いましたが、私には違いが分かりました。

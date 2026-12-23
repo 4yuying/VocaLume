@@ -1,0 +1,9 @@
+{
+ "time": "2026-12-21T08:24:01.273587+00:00",
+ "items": {
+  "bench/context6/articles.json": "2de86b4c555896e0da76ed09aceacebde0eee9709a7e49b7314dd4d9faba53cb",
+  "bench/context6/material.tsv": "378685acaec85e20ef8847663a34bb0623a38ced34b59e65673f792f32a8cd7a",
+  "validation/語境六/事前要點.tsv": "fb99187dc4ea50be582af8638bdb6989b6911b6fb700bade678a868e72776716",
+  "validation/語境六/候選封存.json": "1854ca6e0de5a271277fed3a0ee15705579bbfe2c825f65349fd83fa5bd383e7"
+ }
+}

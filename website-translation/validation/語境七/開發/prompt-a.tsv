@@ -1,0 +1,253 @@
+篇	段	語言	方案	來源	譯文	耗時μs	tokens	最低間距
+1	1	en	標準	The island post office used to close before the fishing boats came in.	島上的郵局在漁船抵達前就已關閉。	108276	14	0.154999
+1	1	en	前文	The island post office used to close before the fishing boats came in.	島上的郵局在漁船抵達前就已關閉。	108276	14	0.154999
+1	1	en	主題	The island post office used to close before the fishing boats came in.	島上的郵局在漁船抵達前就已關閉。	108276	14	0.154999
+1	1	en	自動	The island post office used to close before the fishing boats came in.	島上的郵局在漁船抵達前就已關閉。	90377	14	0.276413
+1	1	en	自動前文	The island post office used to close before the fishing boats came in.	島上的郵局在漁船抵達前就已關閉。	90377	14	0.276413
+1	1	en	簡中	The island post office used to close before the fishing boats came in.	岛上的邮局在渔船进来之前就关闭了。	116883	19	0.0650635
+1	1	en	簡中前文	The island post office used to close before the fishing boats came in.	岛上的邮局在渔船进来之前就关闭了。	116883	19	0.0650635
+1	2	en	標準	That left the crews with nowhere to collect their parcels until the next morning.	這使得工作人員直到隔天早上才有地方收取包裹。	99661	17	0.785194
+1	2	en	前文	That left the crews with nowhere to collect their parcels until the next morning.	這使得工作人員直到隔天早上才有地方收取包裹。	104903	17	0.874279
+1	2	en	主題	That left the crews with nowhere to collect their parcels until the next morning.	這使得工作人員直到隔天早上才有地方收取包裹。	99661	17	0.785194
+1	2	en	自動	That left the crews with nowhere to collect their parcels until the next morning.	這使得工作人員直到隔天早上才有地方收取包裹。	104415	17	0.703472
+1	2	en	自動前文	That left the crews with nowhere to collect their parcels until the next morning.	這使得工作人員直到隔天早上才有地方收取包裹。	104558	17	1.07166
+1	2	en	簡中	That left the crews with nowhere to collect their parcels until the next morning.	这使得工作人员直到第二天早上才有地方收取包裹。	112096	19	0.178537
+1	2	en	簡中前文	That left the crews with nowhere to collect their parcels until the next morning.	这使得工作人员直到第二天早上才有地方领取包裹。	113835	19	0.136511
+1	3	en	標準	An extra clerk now stays on duty for an hour after the last boat docks.	在最後一艘船靠岸後，多出一名員工會繼續值班一小時。	121960	21	0.309202
+1	3	en	前文	An extra clerk now stays on duty for an hour after the last boat docks.	最後一艘船靠岸後，一名額外員工會繼續值班一小時。	117789	20	0.457197
+1	3	en	主題	An extra clerk now stays on duty for an hour after the last boat docks.	現在有一名額外職員在最後一艘船靠岸後繼續值班一小時。	113168	20	0.943375
+1	3	en	自動	An extra clerk now stays on duty for an hour after the last boat docks.	在最後一艘船靠岸後，多出一名員工會繼續值班一小時。	121524	21	0.154562
+1	3	en	自動前文	An extra clerk now stays on duty for an hour after the last boat docks.	最後一艘船靠岸後，一名額外員工會繼續值班一小時。	117437	20	0.236403
+1	3	en	簡中	An extra clerk now stays on duty for an hour after the last boat docks.	在最后一艘船靠岸后，一名额外的职员会继续值班一小时。	135734	24	0.0127506
+1	3	en	簡中前文	An extra clerk now stays on duty for an hour after the last boat docks.	最后一艘船靠岸后，一名额外的职员会在值班一小时。	132722	23	0.307598
+1	4	en	標準	Nobody has to pay more for the service, even if a crossing is late.	即使過境延遲，也沒有人需要為服務支付額外費用。	112594	19	0.0456371
+1	4	en	前文	Nobody has to pay more for the service, even if a crossing is late.	即使渡口延遲，也沒有人需要為這項服務支付額外費用。	122581	21	0.0148811
+1	4	en	主題	Nobody has to pay more for the service, even if a crossing is late.	即使渡口延遲，也沒有人需要支付額外費用。	99593	17	0.0545368
+1	4	en	自動	Nobody has to pay more for the service, even if a crossing is late.	即使過海時間延遲，也沒有人需要為服務支付更多費用。	113119	19	0.0389595
+1	4	en	自動前文	Nobody has to pay more for the service, even if a crossing is late.	即使渡口延遲，也沒有人需要多付費用。	94962	15	0.0177689
+1	4	en	簡中	Nobody has to pay more for the service, even if a crossing is late.	即使过桥延迟，也无需为服务支付额外费用。	132390	23	0.273346
+1	4	en	簡中前文	Nobody has to pay more for the service, even if a crossing is late.	即使渡口延迟，也无需为服务支付额外费用。	133009	23	0.45801
+1	5	en	標準	Residents can have a neighbour sign for a parcel on their behalf.	住戶可以由鄰居代為在地塊上簽名。	94275	15	0.013628
+1	5	en	前文	Residents can have a neighbour sign for a parcel on their behalf.	居民可以由鄰居代為在地塊上簽名。	90173	14	0.961124
+1	5	en	主題	Residents can have a neighbour sign for a parcel on their behalf.	居民可以代表鄰居在包裹上簽名。	76274	12	0.142342
+1	5	en	自動	Residents can have a neighbour sign for a parcel on their behalf.	住戶可以由鄰居代為在地塊上簽名。	93890	15	0.025877
+1	5	en	自動前文	Residents can have a neighbour sign for a parcel on their behalf.	居民可以由鄰居代為在地塊上簽名。	89855	14	0.910244
+1	5	en	簡中	Residents can have a neighbour sign for a parcel on their behalf.	居民可以代表邻居在地块上立好标志。	108294	18	0.185947
+1	5	en	簡中前文	Residents can have a neighbour sign for a parcel on their behalf.	居民可以让邻居代为在地块上立牌。	108743	18	0.016489
+1	6	en	標準	Last summer the crew returned twice as many damaged boxes as before.	去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。	122859	21	0.468359
+1	6	en	前文	Last summer the crew returned twice as many damaged boxes as before.	去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。	123381	21	0.355785
+1	6	en	主題	Last summer the crew returned twice as many damaged boxes as before.	去年夏天，船員送回的損毀箱子數量是之前的兩倍。	119025	21	0.488064
+1	6	en	自動	Last summer the crew returned twice as many damaged boxes as before.	去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。	122496	21	0.363602
+1	6	en	自動前文	Last summer the crew returned twice as many damaged boxes as before.	去年夏天，工作人員找回的損毀箱子數量是之前的兩倍。	123361	21	0.314913
+1	6	en	簡中	Last summer the crew returned twice as many damaged boxes as before.	去年夏天，团队找回的损坏箱子数量是之前的两倍。	127669	22	0.25415
+1	6	en	簡中前文	Last summer the crew returned twice as many damaged boxes as before.	去年夏天，工作人员归还的损坏箱子数量是之前的两倍。	132960	23	0.0521622
+1	7	en	標準	The change did not take effect until the council found room for a second counter.	直到議會找到了設置第二個計數器的空間，變更才生效。	122814	21	0.376966
+1	7	en	前文	The change did not take effect until the council found room for a second counter.	直到議會找到了設置第二個櫃檯的空間，變更才生效。	127665	22	0.500902
+1	7	en	主題	The change did not take effect until the council found room for a second counter.	直到議會找到了設置第二個櫃檯的空間，變更才生效。	123720	22	0.763554
+1	7	en	自動	The change did not take effect until the council found room for a second counter.	直到議會找到了設置第二個計數器的空間，變更才生效。	122506	21	0.257727
+1	7	en	自動前文	The change did not take effect until the council found room for a second counter.	直到議會找到了設置第二個櫃檯的空間，變更才生效。	128143	22	0.511034
+1	7	en	簡中	The change did not take effect until the council found room for a second counter.	直到议会为安装第二个计数器预留空间，变更才生效。	128504	22	0.748314
+1	7	en	簡中前文	The change did not take effect until the council found room for a second counter.	直到议会为第二个柜台预留了空间，变更才生效。	129999	22	0.182835
+1	8	en	標準	Only the small items fit through the slot, and the larger ones stay inside.	只有小件物品能穿過槽口，而較大的則會留在裡面。	126372	21	0.430101
+1	8	en	前文	Only the small items fit through the slot, and the larger ones stay inside.	只有小件物品能穿過槽口，而較大的則留在裡面。	121368	20	0.918169
+1	8	en	主題	Only the small items fit through the slot, and the larger ones stay inside.	只有小件物品能穿過槽口，較大的則留在裡面。	111476	19	0.318354
+1	8	en	自動	Only the small items fit through the slot, and the larger ones stay inside.	只有小件物品能穿過槽口，而較大的東西則留在裡面。	125208	21	0.243534
+1	8	en	自動前文	Only the small items fit through the slot, and the larger ones stay inside.	只有小件物品能穿過槽口，而較大的則留在裡面。	121170	20	0.800781
+1	8	en	簡中	Only the small items fit through the slot, and the larger ones stay inside.	只有小件物品能穿过槽口，大件物品则留在里面。	115814	19	1.31067
+1	8	en	簡中前文	Only the small items fit through the slot, and the larger ones stay inside.	只有小件物品能穿过槽口，大件物品则留在里面。	115234	19	0.883732
+1	9	en	標準	The office will keep its longer hours unless the cost of heating rises again.	除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。	138182	24	0.119225
+1	9	en	前文	The office will keep its longer hours unless the cost of heating rises again.	除非暖氣價格再次上漲，否則辦公室將維持較長的營業時間。	137609	24	0.0991669
+1	9	en	主題	The office will keep its longer hours unless the cost of heating rises again.	除非暖氣價格再次上漲，否則辦公室將維持較長的營業時間。	132675	24	0.616369
+1	9	en	自動	The office will keep its longer hours unless the cost of heating rises again.	除非暖氣成本再次上漲，否則辦公室將維持較長的辦公時間。	136260	24	0.0494766
+1	9	en	自動前文	The office will keep its longer hours unless the cost of heating rises again.	除非暖氣價格再次上漲，否則辦公室將維持較長的營業時間。	137329	24	0.246666
+1	9	en	簡中	The office will keep its longer hours unless the cost of heating rises again.	除非暖气成本再次上涨，否则办公室将维持更长的办公时间。	151245	27	0.0626392
+1	9	en	簡中前文	The office will keep its longer hours unless the cost of heating rises again.	除非供暖成本再次上涨，否则办公室将维持较长的办公时间。	151801	27	0.405544
+2	1	en	標準	The local paper asked two photographers to teach a class in the old market.	當地報紙邀請兩位攝影師在舊市場開課。	99061	16	0.213148
+2	1	en	前文	The local paper asked two photographers to teach a class in the old market.	當地報紙邀請兩位攝影師在舊市場開課。	99061	16	0.213148
+2	1	en	主題	The local paper asked two photographers to teach a class in the old market.	當地報紙邀請兩位攝影師在舊市場開課。	99061	16	0.213148
+2	1	en	自動	The local paper asked two photographers to teach a class in the old market.	當地報紙邀請兩位攝影師在舊市場開課。	97800	16	0.194817
+2	1	en	自動前文	The local paper asked two photographers to teach a class in the old market.	當地報紙邀請兩位攝影師在舊市場開課。	97800	16	0.194817
+2	1	en	簡中	The local paper asked two photographers to teach a class in the old market.	当地报纸邀请两名摄影师在旧市场开课。	118230	20	0.105478
+2	1	en	簡中前文	The local paper asked two photographers to teach a class in the old market.	当地报纸邀请两名摄影师在旧市场开课。	118230	20	0.105478
+2	2	en	標準	They had planned to lend out cameras, but most visitors brought their own.	他們原計劃出借相機，但大多數訪客都自備了。	108849	19	0.207043
+2	2	en	前文	They had planned to lend out cameras, but most visitors brought their own.	他們原計劃出借相機，但大多數訪客都自備了。	114483	19	0.165573
+2	2	en	主題	They had planned to lend out cameras, but most visitors brought their own.	他們原計劃出借相機，但大多數訪客都自備了。	108849	19	0.207043
+2	2	en	自動	They had planned to lend out cameras, but most visitors brought their own.	他們原計劃出借攝影機，但大多數訪客都自備了。	117895	20	0.248148
+2	2	en	自動前文	They had planned to lend out cameras, but most visitors brought their own.	他們原計劃出借相機，但大多數訪客都自備了。	114221	19	0.129881
+2	2	en	簡中	They had planned to lend out cameras, but most visitors brought their own.	他们原计划出借相机，但大多数访客都自带了。	103521	17	0.242579
+2	2	en	簡中前文	They had planned to lend out cameras, but most visitors brought their own.	他们原计划出借相机，但大多数访客都带来了自己的。	109227	18	0.0474682
+2	3	en	標準	Of the twelve students who attended, all but one had never developed film before.	在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。	142260	25	0.967274
+2	3	en	前文	Of the twelve students who attended, all but one had never developed film before.	在參加的十二名學生中，除一人外，其餘人都從未接觸過底片。	147495	26	0.328297
+2	3	en	主題	Of the twelve students who attended, all but one had never developed film before.	在參加的十二名學生中，除一人外，其餘人都從未接觸過底片。	142934	26	0.697254
+2	3	en	自動	Of the twelve students who attended, all but one had never developed film before.	在參加的十二名學生中，除一人外，其餘人都從未接觸過電影。	141493	25	0.89595
+2	3	en	自動前文	Of the twelve students who attended, all but one had never developed film before.	在參加的十二名學生中，除一人外，其餘人都從未接觸過底片。	146969	26	0.384571
+2	3	en	簡中	Of the twelve students who attended, all but one had never developed film before.	在参加的十二名学生中，除一人外，其余人都从未拍过电影。	137223	24	0.395981
+2	3	en	簡中前文	Of the twelve students who attended, all but one had never developed film before.	在参加的十二名学生中，除一人外，其余人都从未接触过胶片。	151822	27	0.614052
+2	4	en	標準	Each student was given a roll of film and a set of printed instructions.	每位學生都獲發一卷底片和一套印刷說明書。	108408	18	0.0522366
+2	4	en	前文	Each student was given a roll of film and a set of printed instructions.	每位學生都獲發一捲底片和一套印刷說明書。	109015	18	0.269535
+2	4	en	主題	Each student was given a roll of film and a set of printed instructions.	每位學生都獲發一捲底片和一套印刷說明書。	105106	18	0.464218
+2	4	en	自動	Each student was given a roll of film and a set of printed instructions.	每位學生都獲發一卷底片和一套印刷說明書。	108107	18	0.1856
+2	4	en	自動前文	Each student was given a roll of film and a set of printed instructions.	每位學生都獲發一捲底片和一套印刷說明書。	108913	18	0.323332
+2	4	en	簡中	Each student was given a roll of film and a set of printed instructions.	每位学生都领到了一卷胶片和一套印刷说明书。	117941	20	0.0668945
+2	4	en	簡中前文	Each student was given a roll of film and a set of printed instructions.	每位学生都领到了一卷胶片和一套印刷说明书。	118511	20	0.428478
+2	5	en	標準	They were told not to open the door until the red light went out.	他們被告知在紅燈熄滅前不要開門。	84637	13	1.76066
+2	5	en	前文	They were told not to open the door until the red light went out.	他們被告知在紅燈熄滅前不要開門。	85086	13	1.06485
+2	5	en	主題	They were told not to open the door until the red light went out.	他們被告知在紅燈熄滅前不要開門。	81153	13	1.12093
+2	5	en	自動	They were told not to open the door until the red light went out.	他們被告知在紅燈熄滅前不要開門。	84623	13	1.76111
+2	5	en	自動前文	They were told not to open the door until the red light went out.	他們被告知在紅燈熄滅前不要開門。	86701	13	1.03185
+2	5	en	簡中	They were told not to open the door until the red light went out.	他们被告知在红灯熄灭前不要打开门。	91715	14	0.711929
+2	5	en	簡中前文	They were told not to open the door until the red light went out.	他们被告知在红灯熄灭前不要打开门。	91555	14	1.31725
+2	6	en	標準	The first print came out too dark, so the teacher suggested a shorter exposure.	第一幅印品顏色太深，老師建議縮短曝光時間。	115221	19	0.487431
+2	6	en	前文	The first print came out too dark, so the teacher suggested a shorter exposure.	第一幅印品顏色太深，老師建議縮短曝光時間。	115488	19	0.0677452
+2	6	en	主題	The first print came out too dark, so the teacher suggested a shorter exposure.	第一幅照片拍得太暗，老師建議縮短曝光時間。	106728	18	0.485958
+2	6	en	自動	The first print came out too dark, so the teacher suggested a shorter exposure.	第一幅印品顏色太深，老師建議縮短曝光時間。	114755	19	0.509947
+2	6	en	自動前文	The first print came out too dark, so the teacher suggested a shorter exposure.	第一幅印花太暗，老師建議縮短曝光時間。	106316	17	0.0927258
+2	6	en	簡中	The first print came out too dark, so the teacher suggested a shorter exposure.	第一幅版画太深了，所以老师建议调短曝光。	105599	17	0.0953598
+2	6	en	簡中前文	The first print came out too dark, so the teacher suggested a shorter exposure.	第一张照片太暗了，所以老师建议将曝光时间缩短。	123457	21	0.0761223
+2	7	en	標準	She let the students try again rather than doing the work for them.	她讓學生們重新嘗試，而非替他們做作業。	95753	15	0.907406
+2	7	en	前文	She let the students try again rather than doing the work for them.	她讓學生們重新嘗試，而非替他們做作業。	94775	15	0.533495
+2	7	en	主題	She let the students try again rather than doing the work for them.	她讓學生們重新嘗試，而非替他們完成作業。	90350	15	0.419859
+2	7	en	自動	She let the students try again rather than doing the work for them.	她讓學生們重新嘗試，而非替他們做作業。	95028	15	0.727987
+2	7	en	自動前文	She let the students try again rather than doing the work for them.	她讓學生們重新嘗試，而非替他們做作業。	94637	15	0.482534
+2	7	en	簡中	She let the students try again rather than doing the work for them.	她让学生们重新尝试，而不是替他们做作业。	109588	18	0.476482
+2	7	en	簡中前文	She let the students try again rather than doing the work for them.	她让学生们重新尝试，而不是替他们做作业。	109088	18	0.213501
+2	8	en	標準	The youngest took twice as long as his sister to get a clear picture.	最小的孩子花了比妹妹久兩倍的時間才拍到清晰的照片。	127928	22	0.191204
+2	8	en	前文	The youngest took twice as long as his sister to get a clear picture.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。	142469	25	0.0462284
+2	8	en	主題	The youngest took twice as long as his sister to get a clear picture.	最小的孩子花了比妹妹久兩倍的時間才拍到清晰的照片。	127754	22	0.00182343
+2	8	en	自動	The youngest took twice as long as his sister to get a clear picture.	最小的孩子花了比姐姐久兩倍的時間才拍到清晰的照片。	131651	22	0.0405502
+2	8	en	自動前文	The youngest took twice as long as his sister to get a clear picture.	最小的孩子花了比妹妹更久的兩倍時間，才能清晰地看清畫面。	147843	25	0.014679
+2	8	en	簡中	The youngest took twice as long as his sister to get a clear picture.	最小的孩子花了比姐姐两倍的时间才拍到了清晰的照片。	126068	21	0.141979
+2	8	en	簡中前文	The youngest took twice as long as his sister to get a clear picture.	最小的孩子花了比姐姐两倍的时间才拍清了照片。	113842	19	0.0202942
+2	9	en	標準	Several people have since come back to help with the evening class.	隨後有幾個人回來幫忙上晚課。	81272	12	0.654028
+2	9	en	前文	Several people have since come back to help with the evening class.	隨後有幾個人回來幫忙上晚課。	83672	12	0.430378
+2	9	en	主題	Several people have since come back to help with the evening class.	隨後有幾個人回來幫忙上晚課。	76602	12	0.18996
+2	9	en	自動	Several people have since come back to help with the evening class.	隨後有幾個人回來幫忙上晚課。	81025	12	0.45933
+2	9	en	自動前文	Several people have since come back to help with the evening class.	隨後有幾個人回來幫忙上晚課。	80053	12	0.530241
+2	9	en	簡中	Several people have since come back to help with the evening class.	此后，有几个人回来帮忙上晚课了。	109984	18	0.0427418
+2	9	en	簡中前文	Several people have since come back to help with the evening class.	此后，有几个人回来帮忙上晚间课。	110700	18	0.0523491
+3	1	ja	標準	小さなバス会社では毎年春に停留所の案内図を作り直している。	小型巴士公司每年春天都會重新繪製停靠站的路線圖。	109533	18	0.0568199
+3	1	ja	前文	小さなバス会社では毎年春に停留所の案内図を作り直している。	小型巴士公司每年春天都會重新繪製停靠站的路線圖。	109533	18	0.0568199
+3	1	ja	主題	小さなバス会社では毎年春に停留所の案内図を作り直している。	小型巴士公司每年春天都會重新繪製停靠站的路線圖。	109533	18	0.0568199
+3	1	ja	自動	小さなバス会社では毎年春に停留所の案内図を作り直している。	小型巴士公司每年春天都會重新繪製車站路線圖。	93221	15	0.0495529
+3	1	ja	自動前文	小さなバス会社では毎年春に停留所の案内図を作り直している。	小型巴士公司每年春天都會重新繪製車站路線圖。	93221	15	0.0495529
+3	1	ja	簡中	小さなバス会社では毎年春に停留所の案内図を作り直している。	小型巴士公司每年春天都会重新绘制站点地图。	104207	17	0.17436
+3	1	ja	簡中前文	小さなバス会社では毎年春に停留所の案内図を作り直している。	小型巴士公司每年春天都会重新绘制站点地图。	104207	17	0.17436
+3	2	ja	標準	今年は新人の運転手がその仕事を任された。	今年由一名新進司機接手了這項工作。	86068	14	0.538126
+3	2	ja	前文	今年は新人の運転手がその仕事を任された。	今年由一名新進司機接手了這項工作。	90131	14	0.715139
+3	2	ja	主題	今年は新人の運転手がその仕事を任された。	今年由一名新進司機接手了這項工作。	86068	14	0.538126
+3	2	ja	自動	今年は新人の運転手がその仕事を任された。	今年由一名新進司機接手了這項工作。	90685	14	0.151743
+3	2	ja	自動前文	今年は新人の運転手がその仕事を任された。	今年由一名新進司機接手了這項工作。	89738	14	0.472864
+3	2	ja	簡中	今年は新人の運転手がその仕事を任された。	今年由一名新进司机接手了这项工作。	90748	14	0.412554
+3	2	ja	簡中前文	今年は新人の運転手がその仕事を任された。	今年由一名新进司机接手了这项工作。	89993	14	0.597109
+3	3	ja	標準	まず古い地図を持って終点まで歩いてみた。	首先拿著舊地圖，走到終點。	81391	12	0.861849
+3	3	ja	前文	まず古い地図を持って終点まで歩いてみた。	首先拿著舊地圖，走到終點站看看。	94476	15	0.626881
+3	3	ja	主題	まず古い地図を持って終点まで歩いてみた。	首先拿著舊地圖，走到終點站看看。	90716	15	2.28894
+3	3	ja	自動	まず古い地図を持って終点まで歩いてみた。	首先拿著舊地圖，走到終點。	81020	12	1.43626
+3	3	ja	自動前文	まず古い地図を持って終点まで歩いてみた。	首先拿著舊地圖，走到終點站看看。	94843	15	1.63116
+3	3	ja	簡中	まず古い地図を持って終点まで歩いてみた。	首先，我拿着旧地图走到了终点。	85824	13	0.163475
+3	3	ja	簡中前文	まず古い地図を持って終点まで歩いてみた。	首先拿着旧地图，走到了终点。	80021	12	0.392946
+3	4	ja	標準	橋の手前で道が二つに分かれていることに気づいた。	在橋前，我發現道路分成了兩條。	84980	13	0.00311279
+3	4	ja	前文	橋の手前で道が二つに分かれていることに気づいた。	在橋前，我發現道路分成了兩條。	85149	13	0.150204
+3	4	ja	主題	橋の手前で道が二つに分かれていることに気づいた。	在橋前，我發現道路分成了兩條。	81555	13	0.114357
+3	4	ja	自動	橋の手前で道が二つに分かれていることに気づいた。	在橋前，我發現道路分成了兩條。	89297	13	0.143806
+3	4	ja	自動前文	橋の手前で道が二つに分かれていることに気づいた。	在橋前，我發現道路分成了兩條。	88177	13	0.16099
+3	4	ja	簡中	橋の手前で道が二つに分かれていることに気づいた。	在桥前，我注意到路分成了两条。	92329	14	0.435638
+3	4	ja	簡中前文	橋の手前で道が二つに分かれていることに気づいた。	在桥前，我注意到路线分成了两条。	96501	15	0.441006
+3	5	ja	標準	そのうち片方はバスが通れないほど狭かった。	其中一個窄到巴士無法通行。	68832	9	0.281033
+3	5	ja	前文	そのうち片方はバスが通れないほど狭かった。	其中一條路窄到巴士無法通行。	72414	10	0.620651
+3	5	ja	主題	そのうち片方はバスが通れないほど狭かった。	其中一個甚至狹窄到巴士無法通行。	72395	11	0.649658
+3	5	ja	自動	そのうち片方はバスが通れないほど狭かった。	其中一個窄到巴士無法通行。	68042	9	0.581064
+3	5	ja	自動前文	そのうち片方はバスが通れないほど狭かった。	其中一條甚至窄到巴士無法通行。	72079	10	0.00785351
+3	5	ja	簡中	そのうち片方はバスが通れないほど狭かった。	其中一条路太窄，巴士根本无法通过。	82944	12	0.034441
+3	5	ja	簡中前文	そのうち片方はバスが通れないほど狭かった。	其中一条路窄到巴士无法通过。	72207	10	0.276276
+3	6	ja	標準	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	回到公司後，我詢問前輩應該選擇哪條路。	116936	19	1.13178
+3	6	ja	前文	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	回到公司後，我詢問前輩要走哪條路。	104796	17	0.0302277
+3	6	ja	主題	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	回到公司後，我詢問前輩要走哪條路。	100712	17	0.342236
+3	6	ja	自動	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	回到公司後，我詢問前輩應該選擇哪條路。	113525	19	0.971039
+3	6	ja	自動前文	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	回到公司後，我詢問前輩要走哪條路。	104989	17	0.355112
+3	6	ja	簡中	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	回到公司后，我问前辈选择哪条路。	119672	20	0.209242
+3	6	ja	簡中前文	会社に戻ると、先輩にどちらの道を使うのか尋ねた。	回到公司后，我询问前辈应该走哪条路。	129765	22	0.155981
+3	7	ja	標準	雨の日に限って広い道が使えなくなることもあるという。	據說唯有在下雨天，寬闊的道路有時會無法通行。	111533	18	0.406147
+3	7	ja	前文	雨の日に限って広い道が使えなくなることもあるという。	據說唯有在雨天，有時才會無法使用寬闊的道路。	110089	18	0.21703
+3	7	ja	主題	雨の日に限って広い道が使えなくなることもあるという。	據說唯有在下雨天，寬闊的道路有時會無法通行。	105530	18	0.199442
+3	7	ja	自動	雨の日に限って広い道が使えなくなることもあるという。	據說唯有在下雨天，寬闊的道路有時會無法通行。	110146	18	0.238729
+3	7	ja	自動前文	雨の日に限って広い道が使えなくなることもあるという。	據說唯有在雨天，有時才會無法使用寬闊的道路。	109601	18	0.180786
+3	7	ja	簡中	雨の日に限って広い道が使えなくなることもあるという。	据说唯独在雨天，宽阔的道路有时会无法通行。	115129	19	0.892988
+3	7	ja	簡中前文	雨の日に限って広い道が使えなくなることもあるという。	据说唯独在雨天，有时会出现无法使用宽阔道路的情况。	124885	21	0.0309582
+3	8	ja	標準	そこで地図には別の道も載せることにした。	因此，我決定在地圖上標記另一條路。	92876	14	0.688414
+3	8	ja	前文	そこで地図には別の道も載せることにした。	因此，我決定在地圖上標記另一條路。	90956	14	0.814106
+3	8	ja	主題	そこで地図には別の道も載せることにした。	因此，我決定在地圖上標示另一條路。	86207	14	0.0109329
+3	8	ja	自動	そこで地図には別の道も載せることにした。	因此，我決定在地圖上標記另一條路。	91968	14	0.755013
+3	8	ja	自動前文	そこで地図には別の道も載せることにした。	因此，我決定在地圖上標記另一條路。	90367	14	0.97826
+3	8	ja	簡中	そこで地図には別の道も載せることにした。	于是，我决定在地图上标注另一条路。	96527	15	1.46058
+3	8	ja	簡中前文	そこで地図には別の道も載せることにした。	于是，我决定在地图上标注另一条路。	95244	15	0.981617
+3	9	ja	標準	印刷を頼む前に、同僚にも一度確かめてもらった。	在要求列印之前，我也請同事先確認了一下。	106037	17	0.404293
+3	9	ja	前文	印刷を頼む前に、同僚にも一度確かめてもらった。	在要求列印之前，我也請同事先確認了一下。	105183	17	1.23493
+3	9	ja	主題	印刷を頼む前に、同僚にも一度確かめてもらった。	在要求列印之前，我也請同事先確認了一下。	100551	17	1.131
+3	9	ja	自動	印刷を頼む前に、同僚にも一度確かめてもらった。	在要求列印之前，我也請同事先確認了一下。	106880	17	0.841568
+3	9	ja	自動前文	印刷を頼む前に、同僚にも一度確かめてもらった。	在要求列印之前，我也請同事先確認了一下。	105709	17	0.871887
+3	9	ja	簡中	印刷を頼む前に、同僚にも一度確かめてもらった。	在订购印刷品之前，我还让同事确认了一下。	120352	20	0.234293
+3	9	ja	簡中前文	印刷を頼む前に、同僚にも一度確かめてもらった。	在请求打印之前，我还让同事确认了一下。	110209	18	0.168468
+4	1	ja	標準	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	我們的動物園直到去年為止，都會在天黑前關閉大門。	110045	18	0.0243301
+4	1	ja	前文	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	我們的動物園直到去年為止，都會在天黑前關閉大門。	110045	18	0.0243301
+4	1	ja	主題	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	我們的動物園直到去年為止，都會在天黑前關閉大門。	110045	18	0.0243301
+4	1	ja	自動	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	我們的動物園直到去年為止，都會在天黑前關上大門。	109163	18	0.150772
+4	1	ja	自動前文	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	我們的動物園直到去年為止，都會在天黑前關上大門。	109163	18	0.150772
+4	1	ja	簡中	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	我们的动物园直到去年还会在天黑前关门。	95452	15	0.289108
+4	1	ja	簡中前文	私たちの動物園では、去年まで日が暮れる前に門を閉めていました。	我们的动物园直到去年还会在天黑前关门。	95452	15	0.289108
+4	2	ja	標準	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	由於有許多人表示想看看夜晚的情況，因此決定將閉園時間延後一小時。	134165	24	0.0162373
+4	2	ja	前文	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。	139415	24	0.17371
+4	2	ja	主題	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	由於有許多人表示想看看夜晚的情況，因此決定將閉園時間延後一小時。	134165	24	0.0162373
+4	2	ja	自動	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	由於有許多人表示想看看夜晚的情況，因此決定將閉園時間延後一小時。	138332	24	0.0793228
+4	2	ja	自動前文	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	由於許多人表示想看看夜晚的樣子，因此決定將閉園時間延後一小時。	138886	24	0.0710278
+4	2	ja	簡中	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	由于有很多人表示想看看晚上的情况，我们决定将闭园时间推迟一小时。	158111	28	0.0308018
+4	2	ja	簡中前文	夜の様子も見たいという声が多く、閉園を一時間遅らせることにしました。	由于有很多人表示想看看夜晚的样子，我们决定将闭园时间推迟一小时。	168168	30	0.158787
+4	3	ja	標準	初めのうちは、夕方になると私が入り口で整理券を配りました。	起初，每到傍晚，我就會在入口處發放號碼牌。	120264	20	0.681051
+4	3	ja	前文	初めのうちは、夕方になると私が入り口で整理券を配りました。	起初，每到傍晚，我就會在入口處發放號碼牌。	120828	20	1.40743
+4	3	ja	主題	初めのうちは、夕方になると私が入り口で整理券を配りました。	起初，每到傍晚，我就會在入口處發放號碼牌。	120538	20	1.58805
+4	3	ja	自動	初めのうちは、夕方になると私が入り口で整理券を配りました。	起初，每到傍晚，我就會在入口處發放號碼牌。	123123	20	1.02155
+4	3	ja	自動前文	初めのうちは、夕方になると私が入り口で整理券を配りました。	起初，每到傍晚，我就會在入口處發放號碼牌。	123260	20	1.66112
+4	3	ja	簡中	初めのうちは、夕方になると私が入り口で整理券を配りました。	起初，每到傍晚，我就在入口处发放顺序券。	117159	19	0.563543
+4	3	ja	簡中前文	初めのうちは、夕方になると私が入り口で整理券を配りました。	起初，每到傍晚，我就在入口处发放顺序号。	117423	19	0.13142
+4	4	ja	標準	ところが券を受け取った人が全員入れるわけではありません。	然而，並非所有領取券的人都能入內。	95034	16	0.527813
+4	4	ja	前文	ところが券を受け取った人が全員入れるわけではありません。	然而，並非所有領取票券的人都能進入。	102499	16	0.262953
+4	4	ja	主題	ところが券を受け取った人が全員入れるわけではありません。	然而，並非所有領取票券的人都能進去。	104031	17	0.178612
+4	4	ja	自動	ところが券を受け取った人が全員入れるわけではありません。	然而，並非所有領取券的人都能入內。	93419	16	1.01864
+4	4	ja	自動前文	ところが券を受け取った人が全員入れるわけではありません。	然而，並非所有領取票券的人都能進入。	100745	16	0.330042
+4	4	ja	簡中	ところが券を受け取った人が全員入れるわけではありません。	然而，并非所有领取券的人都能入场。	93087	16	1.17855
+4	4	ja	簡中前文	ところが券を受け取った人が全員入れるわけではありません。	然而，并非所有领取票券的人都能进去。	105721	17	0.0236282
+4	5	ja	標準	動物が落ち着くまでは、外で待っていただくこともあります。	在動物安定下來之前，您有時可能需要在室外等待。	111046	18	0.23942
+4	5	ja	前文	動物が落ち着くまでは、外で待っていただくこともあります。	在動物安定下來之前，您可能需要在室外等待。	100363	16	0.313848
+4	5	ja	主題	動物が落ち着くまでは、外で待っていただくこともあります。	在動物安定下來之前，有時會請您在室外等待。	106095	18	0.670761
+4	5	ja	自動	動物が落ち着くまでは、外で待っていただくこともあります。	在動物安定下來之前，您有時可能需要在室外等待。	111321	18	0.103954
+4	5	ja	自動前文	動物が落ち着くまでは、外で待っていただくこともあります。	在動物安定下來之前，您可能需要在室外等待。	100224	16	1.16919
+4	5	ja	簡中	動物が落ち着くまでは、外で待っていただくこともあります。	在动物安定下来之前，您可能需要在室外等待。	101743	16	0.87574
+4	5	ja	簡中前文	動物が落ち着くまでは、外で待っていただくこともあります。	在动物安定下来之前，您可能需要在室外等待。	100868	16	0.825008
+4	6	ja	標準	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	上週，飼養員借給孩子們一盞小燈。	102221	16	0.642307
+4	6	ja	前文	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	上週，飼養員借給孩子們一盞小燈。	103027	16	0.797556
+4	6	ja	主題	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	上週，飼育員讓孩子們借用了一盞小燈。	127520	17	0.0256443
+4	6	ja	自動	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	上週，飼養員借給孩子們一盞小燈。	102358	16	0.55088
+4	6	ja	自動前文	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	上週，飼養員借給孩子們一盞小燈。	102160	16	0.810537
+4	6	ja	簡中	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	上周，饲养员借给孩子们一个小灯。	107393	17	0.445957
+4	6	ja	簡中前文	先週は飼育員が子どもたちに小さな明かりを貸してくれました。	上周，饲养员借给孩子们一个小灯。	106464	17	0.26096
+4	7	ja	標準	それを使っても、木の上の鳥はなかなか見つかりませんでした。	即便用上它，樹上的鳥也很難被發現。	97348	15	0.166683
+4	7	ja	前文	それを使っても、木の上の鳥はなかなか見つかりませんでした。	即便使用了它，樹上的鳥也很難被發現。	96507	15	0.00959778
+4	7	ja	主題	それを使っても、木の上の鳥はなかなか見つかりませんでした。	即便使用了它，樹上的鳥也很難被發現。	91809	15	0.396173
+4	7	ja	自動	それを使っても、木の上の鳥はなかなか見つかりませんでした。	即便用了它，樹上的鳥也很難被發現。	97092	15	0.248177
+4	7	ja	自動前文	それを使っても、木の上の鳥はなかなか見つかりませんでした。	即便使用了它，樹上的鳥也很難被發現。	96879	15	0.148088
+4	7	ja	簡中	それを使っても、木の上の鳥はなかなか見つかりませんでした。	即便用了它，树上的鸟也很难被找到。	117394	19	0.0850105
+4	7	ja	簡中前文	それを使っても、木の上の鳥はなかなか見つかりませんでした。	即便用了它，在树上的鸟也很难被发现。	121725	20	0.278692
+4	8	ja	標準	ようやく姿を見せたのは帰る時間になってからです。	直到回家的時間，我才終於現身。	80660	13	0.0684547
+4	8	ja	前文	ようやく姿を見せたのは帰る時間になってからです。	直到回家的時間，牠才終於現身。	97630	15	0.609543
+4	8	ja	主題	ようやく姿を見せたのは帰る時間になってからです。	直到離開時間，才終於現身。	68572	10	0.0330391
+4	8	ja	自動	ようやく姿を見せたのは帰る時間になってからです。	直到回家的時間，我才終於現身。	79085	13	1.12736
+4	8	ja	自動前文	ようやく姿を見せたのは帰る時間になってからです。	直到回家的時間，牠才終於現身。	97801	15	1.19184
+4	8	ja	簡中	ようやく姿を見せたのは帰る時間になってからです。	直到回家的时间，我才终于露面了。	84868	14	0.00150681
+4	8	ja	簡中前文	ようやく姿を見せたのは帰る時間になってからです。	直到回家的时间，它才终于现身。	88762	13	0.462095
+4	9	ja	標準	次の日、森さんが撮った写真を届けに来てくれました。	隔天，森先生來送我拍的照片。	84803	12	1.03446
+4	9	ja	前文	次の日、森さんが撮った写真を届けに来てくれました。	隔天，森先生來送我拍的照片。	83190	12	0.741814
+4	9	ja	主題	次の日、森さんが撮った写真を届けに来てくれました。	隔天，森先生來送我拍的照片。	79202	12	0.622942
+4	9	ja	自動	次の日、森さんが撮った写真を届けに来てくれました。	隔天，森先生來送我拍的照片。	84857	12	0.948917
+4	9	ja	自動前文	次の日、森さんが撮った写真を届けに来てくれました。	隔天，森先生來送我拍的照片。	84053	12	0.787676
+4	9	ja	簡中	次の日、森さんが撮った写真を届けに来てくれました。	第二天，森先生来送我拍的照片。	88445	13	0.384995
+4	9	ja	簡中前文	次の日、森さんが撮った写真を届けに来てくれました。	第二天，森先生来把拍的照片送给我。	97532	15	0.0264091

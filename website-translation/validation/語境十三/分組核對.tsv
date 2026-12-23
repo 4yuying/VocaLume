@@ -1,0 +1,13 @@
+測次	不同請求雜湊	請求總數	長頁連續同批	導覽及側欄獨送	六個導覽均完稿ms
+dev12b-quick-c-1798019708	66	66	nav-1…nav-6,rail-1…rail-5	rail-title,rail-1,rail-2,rail-3,rail-data-title,rail-d1,rail-d2,rail-d3	1280
+dev12b-quick-c-1798019796	66	66	nav-1…nav-6,rail-1…rail-5	rail-title,rail-1,rail-2,rail-3,rail-data-title,rail-d1,rail-d2,rail-d3	1449
+dev12c-words-c-1798020235	72	72		nav-1,nav-2,nav-3,nav-4,nav-5,nav-6,rail-title,rail-1,rail-2,rail-3,rail-4,rail-5,rail-data-title,rail-d1,rail-d2,rail-d3	2225
+dev12c-words-c-1798020856	72	72		nav-1,nav-2,nav-3,nav-4,nav-5,nav-6,rail-title,rail-1,rail-2,rail-3,rail-4,rail-5,rail-data-title,rail-d1,rail-d2,rail-d3	2187
+lane13-check-words	72	72		nav-1,nav-2,nav-3,nav-4,nav-5,nav-6,rail-title,rail-1,rail-2,rail-3,rail-4,rail-5,rail-data-title,rail-d1,rail-d2,rail-d3	4551
+lane13-check-quick	72	72		nav-1,nav-2,nav-3,nav-4,nav-5,nav-6,rail-title,rail-1,rail-2,rail-3,rail-4,rail-5,rail-data-title,rail-d1,rail-d2,rail-d3	5027
+lane13-r1P	72	72		nav-1,nav-2,nav-3,nav-4,nav-5,nav-6,rail-title,rail-1,rail-2,rail-3,rail-4,rail-5,rail-data-title,rail-d1,rail-d2,rail-d3	2429
+lane13-r1Q	72	72		nav-1,nav-2,nav-3,nav-4,nav-5,nav-6,rail-title,rail-1,rail-2,rail-3,rail-4,rail-5,rail-data-title,rail-d1,rail-d2,rail-d3	3636
+lane13-r2P	72	72		nav-1,nav-2,nav-3,nav-4,nav-5,nav-6,rail-title,rail-1,rail-2,rail-3,rail-4,rail-5,rail-data-title,rail-d1,rail-d2,rail-d3	2798
+lane13-r2Q	72	72		nav-1,nav-2,nav-3,nav-4,nav-5,nav-6,rail-title,rail-1,rail-2,rail-3,rail-4,rail-5,rail-data-title,rail-d1,rail-d2,rail-d3	2586
+lane13-r3P	72	72		nav-1,nav-2,nav-3,nav-4,nav-5,nav-6,rail-title,rail-1,rail-2,rail-3,rail-4,rail-5,rail-data-title,rail-d1,rail-d2,rail-d3	2440
+lane13-r3Q	72	72		nav-1,nav-2,nav-3,nav-4,nav-5,nav-6,rail-title,rail-1,rail-2,rail-3,rail-4,rail-5,rail-data-title,rail-d1,rail-d2,rail-d3	2599

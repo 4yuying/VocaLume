@@ -1,0 +1,13 @@
+版本	寬度	雙語譯文	保留原文	譯行	重疊	裁切警示	替換完成	連結指向	輸入草稿	水平溢出	還原差異	跨段就地完成	跨段還原
+Q	320	13	13	13	0	0	13	True	True	0	0	True	True
+Q	390	13	13	13	0	0	13	True	True	0	0	True	True
+Q	1140	13	13	13	0	0	13	True	True	0	0	True	True
+P	320	13	13	13	0	0	13	True	True	0	0	True	True
+P	390	13	13	13	0	0	13	True	True	0	0	True	True
+P	1140	13	13	13	0	0	13	True	True	0	0	True	True
+S	320	13	5	5	0	2	13	True	True	0	0	False	True
+S	390	13	5	5	0	0	13	True	True	0	0	False	True
+S	1140	13	5	5	0	2	13	True	True	0	0	False	True
+A	320	13	13	13	0	0	13	True	True	0	0	True	True
+A	390	13	13	13	0	0	13	True	True	0	0	True	True
+A	1140	13	13	13	0	0	13	True	True	0	0	True	True

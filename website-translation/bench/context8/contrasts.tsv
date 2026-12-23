@@ -1,0 +1,33 @@
+語言	類別	句型	候選詞一	詞義一	候選詞二	詞義二	前文範例	核對
+en	時限	The portable stage must be ready {} Friday.	by	最晚在	after	在…之後	The town square is being prepared for a concert.	最遲週五和週五之後
+en	費用	The volunteers {} pay for their uniforms.	do not have to	不必	must not	不得	The committee will meet the clothing supplier next week.	不必與不得
+en	先後	The alarm will sound {} the gate closes.	shortly before	即將	soon after	不久後	The gate is being tested this morning.	關門前和關門後
+en	量詞	{} the winning designs were shown at the fair.	Not all of	並非所有	None of	沒有任何	The jury selected several designs for the final round.	部分未展出和全未展出
+en	頻率	The visiting dentist now comes to the school {}.	every other week	每兩週一次	twice a week	每週兩次	The school has made space for a small clinic.	隔週一次和每週兩次
+en	時序	The kitchen {} put soup back on the menu.	has yet to	尚未	has just	剛剛	The previous chef made soup with fresh herbs.	尚未和剛才
+en	數量	The new hall seats {} people as the old one.	twice as many	兩倍的	half as many	一半的	The old hall had a row of chairs along each wall.	兩倍和一半
+en	範圍	The ticket office is open {} public holidays.	only on	僅限	every day except	除了	The swimming pool has a separate entrance for clubs.	限假日與假日除外
+en	角色	A neighbour {} the gardener a ladder.	lent	借給	bought	買給	The gardener could not reach the branches on the far side.	出借和購買
+en	主體	The survey was carried out {} university students.	by	由	for	為了	The organisers needed to find out why the bus was usually empty.	行動者與受益者
+en	方向	The shelter is a short walk {} the crossing.	upstream from	上游	downstream from	下游	The footpath follows the river for several miles.	上游與下游
+en	比較	The new lane is {} than the old one.	a little narrower	略窄	a little wider	略寬	Local cyclists took part in the road trial.	較窄與較寬
+en	條件	The bakery will stay open {} the power fails.	unless	除非	even if	即使	The village has had two storms this month.	例外與讓步
+en	記憶	The instructors used to {} in that building.	work	工作	train	訓練	The rooms on the ground floor have become flats.	過往習慣與動作
+en	時長	The next harvest is {} a month away.	less than	不到	more than	超過	The orchard has been closed to the public since March.	少於與多於
+en	預期	The second workshop was {} cancelled.	almost	差點	never	從未	The morning session had to end early.	險些與從未
+ja	時間	資料は金曜日{}窓口に届けてください。	までに	之前	になってから	到了再	講座の準備が進んでいる。	期限和起點
+ja	方向	楽器は隣の学校{}。	から借りた	借來	に貸した	借給	小学校で演奏会が開かれた。	借入與借出
+ja	主體	作業の手順を先輩{}。	に教えてもらった	請教	に教えた	教給	新人も研修に参加した。	前輩教與教前輩
+ja	因果	水が足りない{}草が伸びなかった。	ために	因為	せいで	害得	山の上に広い牧場がある。	因果關係及責任語氣
+ja	部分否定	部員が全員集まった{}。	わけではない	並非	のは確かだ	確實	合宿の最後に写真を撮った。	未全到與確實全到
+ja	雙重否定	保護者の手を借りることも{}。	少なくない	不在少數	ほとんどない	幾乎沒有	町の子ども会が活動を再開した。	經常與罕見
+ja	條件	予約した人{}。	しか入れません	才能進入	でも入れません	也不能進入	玄関では受付の係が待っている。	只有預約者可進入和即使預約也不能進入
+ja	往返	代表が資料を会議室に{}。	持ってきた	帶來	持っていった	帶去	新しい資料が完成した。	往說話者與離開說話者
+ja	範圍	この部屋は日曜日{}利用できる。	に限って	僅限	を除いて	除了	公民館の二階には和室がある。	限週日和週日除外
+ja	頻率	駅前では{}映画が上映される。	隔週で	每兩週	週に二回	每週兩次	駅前に小さな広場ができた。	隔週和每週兩次
+ja	只要	ここで暮らすには車が{}。	なくてもいい	不需要	ないと困る	不能沒有	集落にはバスが一日二本しか通っていない。	有車必要性
+ja	未然	工事は{}。	まだ始まっていない	還沒開始	もう始まっている	已經開始	古い橋を架け替えることが決まった。	尚未與已經
+ja	使役	部長が新人{}。	に調べさせた	讓他查	に調べてもらった	請人查	会議では売上の変化が話題になった。	使役和請託
+ja	時序	空になった箱は、検査が{}倉庫に戻す。	終わってから	結束後	始まる前に	開始前	係員は毎日箱を一つずつ点検している。	檢查前與後
+ja	消息	父はこの春に店を閉めた{}。	そうだ	據說	のだ	了	駅前には古い道具屋があった。	傳聞與斷定
+ja	限制	この場所では写真を{}。	撮ってもいい	可以拍	撮ってはいけない	禁止拍	展示室の奥に小さな庭がある。	允許和禁止

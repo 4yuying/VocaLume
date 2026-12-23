@@ -1,0 +1,8 @@
+驗證	狀態碼	日誌 SHA256	摘要
+node	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	
+web	0	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	
+desktop	0	33f2655d7f1d21bd4577196e87344a62ef8b7ea8e2ba1e0b64f3daa46d95e2c1	Test Files  172 passed (172) · Tests  1745 passed | 2 skipped (1747)
+extension	0	c80129dc971681e553acf3ec82053a03303707c57c1ace3159430d1f0840049e	
+grammar	0	731da57a0d84032d99752e4fb34d77a9a5694a975d171cbe7c1c0a13de7ad81f	Passed 26 grammar and counterexamples
+linguistic	0	4f15812ea5842096ac6d8a693f16c3c316adea4d88895cdccae63d530a1353cd	Passed 50 synthetic semantic pairs and idempotence checks
+clause	0	54662fe45e607a1b00fd7636f3b17c8263cc3218e1d29249a4cbc044add8d702	Passed 31 article term checks

@@ -1,0 +1,11 @@
+引擎	取消序號（從 0 開始）	狀態（原位置順序）	下一批和原批相同
+nthree	0	cancelled,done,done	True
+nthree	1	done,cancelled,done	True
+nthree	2	done,done,cancelled	True
+nthree	0,2	cancelled,done,cancelled	True
+nthree	0,1,2	cancelled,cancelled,cancelled	True
+nfour	0	cancelled,done,done,done	True
+nfour	1	done,cancelled,done,done	True
+nfour	3	done,done,done,cancelled	True
+nfour	0,3	cancelled,done,done,cancelled	True
+nfour	0,1,2,3	cancelled,cancelled,cancelled,cancelled	True

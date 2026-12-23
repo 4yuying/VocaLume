@@ -1,0 +1,101 @@
+diff --git a/extension/reader/content.js b/extension/reader/content.js
+--- a/extension/reader/content.js
++++ b/extension/reader/content.js
+@@ -1060,7 +1060,43 @@
+   // ---------- selection ----------
+   let fab, bubble, selectionAnchor;
+   const removeSelectionUi = () => { fab?.remove(); fab = null; };
+-  function closeBubble() { bubble?.remove(); bubble = null; }
++  let bubbleResize;
++  function closeBubble() {
++    bubbleResize?.disconnect();
++    bubbleResize = null;
++    bubble?.remove();
++    bubble = null;
++  }
++  // Adapted from Sakutto 1.15.2 src/dom/overlay.ts (place).
++  // Copyright (c) 2026 jammaru. MIT, see vendor/SAKUTTO-LICENSE.txt.
++  // Our article changes size while the card is open. Keep a live Range, not
++  // a one-off client rectangle. Never write selection data into the page.
++  function positionCard(card, anchor, initial) {
++    if (card !== bubble || !card.isConnected) return;
++    if (anchor && (!anchor.commonAncestorContainer.isConnected || anchor.collapsed)) {
++      closeBubble();
++      return;
++    }
++    const rect = anchor?.getBoundingClientRect() || initial || {left: innerWidth / 2 - 200, top: 80, bottom: 80};
++    const width = innerWidth, height = innerHeight;
++    const below = height - rect.bottom - 20, above = rect.top - 20;
++    const available = Math.max(below, above);
++    const limit = Math.max(52, Math.min(height / 2, available));
++    if (card.style.maxHeight !== limit + 'px') card.style.maxHeight = limit + 'px';
++    const {width: cardWidth, height: cardHeight} = card.getBoundingClientRect();
++    let left = rect.left;
++    if (left + cardWidth > width - 12) left = width - cardWidth - 12;
++    let top = rect.bottom + 8;
++    if (top + cardHeight > height - 12 && above >= below)
++      top = Math.max(12, rect.top - cardHeight - 8);
++    if (cardHeight > 0 && top + cardHeight > height - 12) top = height - cardHeight - 12;
++    if (available < cardHeight) {
++      if (rect.left >= cardWidth + 20) left = rect.left - cardWidth - 8;
++      else if (width - rect.right >= cardWidth + 20) left = rect.right + 8;
++    }
++    card.style.left = Math.max(12, left) + 'px';
++    card.style.top = Math.max(12, top) + 'px';
++  }
+   function selectionRect() {
+     const selection = getSelection();
+     if (!selection?.rangeCount) return null;
+@@ -1074,7 +1110,7 @@
+     if (anchor?.closest('input,textarea,[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"],vocalume-reader-ui')) return '';
+     return text;
+   }
+-  async function showTranslation(text, rect) {
++  async function showTranslation(text, rect, anchor) {
+     closeBubble();
+     const {shadow} = uiRoot();
+     bubble = document.createElement('div');
+@@ -1094,15 +1130,17 @@
+     bar.append(copy, button(t('關閉'), closeBubble));
+     bubble.append(source, body, bar);
+     shadow.append(bubble);
+-    const left = Math.max(12, Math.min((rect?.left ?? innerWidth / 2 - 200), innerWidth - 432));
+-    const below = (rect?.bottom ?? 80) + 8;
+-    const above = (rect?.top ?? 80) - 8;
+-    const down = innerHeight - below >= above;
+-    const room = down ? innerHeight - below : above;
+-    bubble.style.maxHeight = Math.max(52, Math.min(innerHeight / 2, room - 12)) + 'px';
+-    bubble.style.left = left + 'px';
+-    if (down) bubble.style.top = Math.max(12, Math.min(innerHeight - 64, below)) + 'px';
+-    else bubble.style.bottom = Math.max(12, Math.min(innerHeight - 64, innerHeight - above)) + 'px';
++    const place = () => positionCard(owner, anchor, rect);
++    place();
++    if (owner !== bubble) return;
++    if (typeof ResizeObserver === 'function') {
++      bubbleResize = new ResizeObserver(place);
++      bubbleResize.observe(owner);
++      bubbleResize.observe(document.documentElement);
++      if (document.body) bubbleResize.observe(document.body);
++      const parent = anchor?.startContainer.parentElement;
++      if (parent) bubbleResize.observe(parent);
++    }
+     try {
+       const translated = await translate(text, {priority: true, local: true, onPreview: value => {
+         if (owner === bubble && owner.isConnected) body.textContent = value + '…';
+@@ -1110,6 +1148,7 @@
+       if (owner !== bubble || !bubble?.isConnected) return;
+       copy.disabled = !translated;
+       body.textContent = translated || t('已經是目標語言。');
++      place();
+     } catch (_error) {
+       body.textContent = t(_error.message?.includes('TRANSLATION_DISABLED') ? '請在 VocaLume 桌面 App 開啟翻譯。' : '翻譯失敗，請再試一次。');
+     }
+@@ -1186,7 +1225,7 @@
+     removeSelectionUi();
+     // Without a live selection there is nothing to replace, so show the floating card.
+     if (groups.length && !page.active && !range.commonAncestorContainer.parentElement?.closest('[contenteditable]')) replaceSelection(groups);
+-    else showTranslation(value, range?.getBoundingClientRect() || selectionRect());
++    else showTranslation(value, selectionRect(), range ? range.cloneRange() : null);
+     return true;
+   }
+   // Adapted from Sakutto 1.15.2 src/dom/overlay.ts (selectionIconBox).

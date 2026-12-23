@@ -1,0 +1,14 @@
+{
+ "Sakutto Chrome ZIP": "e6f6a093efc35aba6ee12eb6f4df0faa0dc508c83999f3a52581f46aeddc37ae",
+ "Sakutto files": 320,
+ "model": "70891ec70dc7ab4205745a38307867c2881b99239f20327927633abfe4bc9ec6",
+ "app.asar": "6a8e0e6ab53f23dc0c51973a55b00e9afa476a8b7114834c63df27250be88003",
+ "plamo-page": "6f8ba48875c9ef4ca11290e9591b2b9417dd5748285b38638834a4230101358b",
+ "app": "/Volumes/VLWeb7/ui-e8-quick-c/VocaLume.app",
+ "extension": "/Volumes/VLWeb7/ui-e8-port13-anchor/extension",
+ "Q": "/Volumes/VLWeb7/ui-e8-quick-c/extension",
+ "delta": "7e078f128da0de528fdba1e611d3ad63e3aa915a38183a82bc4012a5dea9bd0a",
+ "files": 538,
+ "before and after checks": "passed",
+ "VocaLume": "4.7.2"
+}

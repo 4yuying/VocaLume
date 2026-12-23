@@ -1,0 +1,63 @@
+[
+ {
+  "role": "sak",
+  "mode": "blind",
+  "slot": 1,
+  "seq": 1,
+  "attempt": 1,
+  "label": "birch-blind-1-1-1",
+  "accepted": true,
+  "reason": "",
+  "load": "66089e602bfa12b32393390ff0cce1d38ad9e71e56531dc5f08eb9139151c164",
+  "sha": "3681d1edd4dfc636597a01c91ee9017a7c9d29da33b9aeaf63d9d296e633af55",
+  "audit": {}
+ },
+ {
+  "role": "b",
+  "mode": "blind",
+  "slot": 1,
+  "seq": 2,
+  "attempt": 2,
+  "label": "birch-blind-1-2-2",
+  "accepted": true,
+  "reason": "",
+  "load": "f666682634f477c12f98110ec7efbca7fca11bd9c5c1401a512b69ed0877b0c3",
+  "sha": "8a146d86683d8389eedffc9bd947f06a59cb82ca6aad894b609497f9a51812ef",
+  "audit": {
+   "native": "16154e5c4ed29d3a6e3f65ca6956184fe107dc9119436397cacaff80cf43e8a4",
+   "prompt": "bf8c5e8380942ee0f727a366a7f1a05b7d1addfabd631f50ea0624c61a6103a1"
+  }
+ },
+ {
+  "role": "v7",
+  "mode": "blind",
+  "slot": 1,
+  "seq": 3,
+  "attempt": 1,
+  "label": "birch-blind-1-3-1",
+  "accepted": true,
+  "reason": "",
+  "load": "d2ce53dd0d732db14b3ce74859d5209ccd8664a3fe1645ac4c5477f4384ec63f",
+  "sha": "48996f149880095bd81b5a11906ba1c0fba14c8aac7e532be8e75e4cd1f08b4f",
+  "audit": {
+   "native": "f77ab0bff4ff4a341d8f6ce2f592fef5e0de53f811d10b79468c32a2da64ecc0",
+   "prompt": "7740eef8fa12628d70de4b6b23c24e89b0e97415541094efa45b630635ae418a"
+  }
+ },
+ {
+  "role": "c",
+  "mode": "blind",
+  "slot": 1,
+  "seq": 4,
+  "attempt": 1,
+  "label": "birch-blind-1-4-1",
+  "accepted": true,
+  "reason": "",
+  "load": "73316abcbaf384efa15d86add7737c7cb392ab4df8ab6b869baf2337123d22a9",
+  "sha": "c6836da50f753e960f2863949b90faa4192b8760a48079046ba136f51a73275a",
+  "audit": {
+   "native": "7a09ba6d35069aa9b9d34b6c692c4ef9cf5cd5f1d026b445759d07167cd95fb0",
+   "prompt": "6f7b56c2d6302d23e26bff08b05e7d4f4d3dab26878d902ec4d1abf1563e4178"
+  }
+ }
+]

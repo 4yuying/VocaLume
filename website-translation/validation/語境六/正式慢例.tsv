@@ -1,0 +1,55 @@
+測次	頁	位置	最先到齊 ms	此位置完成 ms	與前一完成間隔 ms	原文	譯文
+speed-1-candidate-a0	cold	p1	2057	2079	22	返却期限は自動的に延長されます。	還書期限將自動延長。
+speed-1-candidate-a0	blind-three-1	4	285	878	309	By the middle of June the bank on our side was dry enough to walk on. We found a pair of glasses in the mud but couldn't find their owner.	到了六月中旬，我們這邊的水銀行乾到可以走路了。我們在泥濘中發現了一副眼鏡，但沒找到它的主人。
+speed-1-candidate-a0	blind-three-2	12	267	539	254	月曜日はいつもより少し多めに水を入れます。日曜日に休んでいる間に、袋の中の粉が乾いてしまうからだそうです。	週一會比平常多加一些水。據說是因為週日休息期間，聽說袋子裡的粉末會乾掉。
+speed-1-candidate-a0	long	p6	299	3663	652	The eastern pier was built for boats that were shorter than the ones now in service, and at the lowest tides of the month the ramp sits at an angle that makes loading slow. The authority had quietly absorbed the cost of that angle for years by padding the turnaround time, which meant the published schedule was already a generous document nobody trusted.	東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過延長周轉時間來抵銷這種角度的成本，這意味著公佈的時刻表已是一份寬厚的檔案，卻不被任何人信任。
+speed-1-candidate-a0	en	p3	164	456	118	A free bus runs between the station and the museum every fifteen minutes.	每十五分鐘就有一班免費巴士在車站與博物館之間往返。
+speed-1-candidate-a0	enCache	nav	4	5	1	Local news	當地新聞
+speed-1-sak-a0	cold	p1	15276	15387	111	返却期限は自動的に延長されます。	還款期限將自動延長。
+speed-1-sak-a0	blind-three-1	1	187	1040	853	Our class has been measuring the river behind the sports ground since April. Every Monday two pupils walk down with a notebook before the first lesson.	我們班從四月起就在運動場後方的河流邊量測。每週一，兩名學生在第一節課前會帶著筆記本走下去。
+speed-1-sak-a0	blind-three-2	10	172	902	730	駅前のパン屋で働き始めて、今日で三週間になります。朝の五時に裏口を開けるのは、まだ店長の役目です。	在車站前的麵包店工作到今天已經三週了。早上五點開後門，還在擔任店長的職責。
+speed-1-sak-a0	long	p13	187	8593	1474	Crew rest rules set a hard boundary around any discussion of the night crossing. The last boat cannot leave later than it does without shortening the interval before the first morning sailing, and shortening that interval is the one change the union has consistently refused to consider.	船員休息規則為任何關於夜間航行的討論設定了嚴格的界限。最後一艘船不得比原先更晚離開，否則將縮短首航前的間隔；而縮短該間隔正是該聯盟一直拒絕考慮的唯一變動。
+speed-1-sak-a0	en	nav	113	385	272	Local news	當地新聞
+speed-1-sak-a0	enCache	aside	9	17	8	More transport stories	更多交通報導
+speed-1-base-a0	cold	p1	7538	7562	24	返却期限は自動的に延長されます。	還書期限將自動延長。
+speed-1-base-a0	blind-three-1	2	278	544	266	A retired engineer helped us fix a ruler to one of the wooden posts under the footbridge. Even from the path we can see where the water reaches.	一名退休工程師幫我們修理了天橋下方一根木柱的尺子。即便從路徑上也能看出水流的位置。
+speed-1-base-a0	blind-three-2	13	216	800	295	生地が手にくっついても、すぐに粉を足してはいけません。店長は私に、手を少しぬらしてからもう一度触ってみるように言いました。	即使麵團黏在手上，也不要立刻補粉。店長告訴我，要先把手稍微弄濕一下，再試著再摸一次。
+speed-1-base-a0	long	p6	305	3865	685	The eastern pier was built for boats that were shorter than the ones now in service, and at the lowest tides of the month the ramp sits at an angle that makes loading slow. The authority had quietly absorbed the cost of that angle for years by padding the turnaround time, which meant the published schedule was already a generous document nobody trusted.	東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過延長周轉時間來抵銷這種角度的成本，這意味著公佈的時刻表已是一份寬厚的檔案，卻不被任何人信任。
+speed-1-base-a0	en	p1	152	273	121	The first train leaves at 7:30 tomorrow morning.	第一班列車將於明天早上 7:30 出發。
+speed-1-base-a0	enCache	nav	1	2	1	Local news	當地新聞
+speed-2-sak-a0	cold	p1	15059	15173	114	返却期限は自動的に延長されます。	還款期限將自動延長。
+speed-2-sak-a0	blind-three-1	1	196	1028	832	Our class has been measuring the river behind the sports ground since April. Every Monday two pupils walk down with a notebook before the first lesson.	我們班從四月起就在運動場後方的河流邊量測。每週一，兩名學生在第一節課前會帶著筆記本走下去。
+speed-2-sak-a0	blind-three-2	10	178	888	710	駅前のパン屋で働き始めて、今日で三週間になります。朝の五時に裏口を開けるのは、まだ店長の役目です。	在車站前的麵包店工作到今天已經三週了。早上五點開後門，還在擔任店長的職責。
+speed-2-sak-a0	long	p13	270	8521	1429	Crew rest rules set a hard boundary around any discussion of the night crossing. The last boat cannot leave later than it does without shortening the interval before the first morning sailing, and shortening that interval is the one change the union has consistently refused to consider.	船員休息規則為任何關於夜間航行的討論設定了嚴格的界限。最後一艘船不得比原先更晚離開，否則將縮短首航前的間隔；而縮短該間隔正是該聯盟一直拒絕考慮的唯一變動。
+speed-2-sak-a0	en	nav	120	382	262	Local news	當地新聞
+speed-2-sak-a0	enCache	aside	11	21	10	More transport stories	更多交通報導
+speed-2-base-a0	cold	p1	1713	1734	21	返却期限は自動的に延長されます。	還書期限將自動延長。
+speed-2-base-a0	blind-three-1	2	287	560	273	A retired engineer helped us fix a ruler to one of the wooden posts under the footbridge. Even from the path we can see where the water reaches.	一名退休工程師幫我們修理了天橋下方一根木柱的尺子。即便從路徑上也能看出水流的位置。
+speed-2-base-a0	blind-three-2	14	232	772	300	丸めたものから順に布をかけ、十分ほど休ませます。その間に、隣の台でくるみを細かく刻んでおきます。	依序將布料覆在捲好的布料上，靜置約十分鐘。期間，在隔壁的臺上將核桃切成細末。
+speed-2-base-a0	long	p6	304	3803	661	The eastern pier was built for boats that were shorter than the ones now in service, and at the lowest tides of the month the ramp sits at an angle that makes loading slow. The authority had quietly absorbed the cost of that angle for years by padding the turnaround time, which meant the published schedule was already a generous document nobody trusted.	東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過延長周轉時間來抵銷這種角度的成本，這意味著公佈的時刻表已是一份寬厚的檔案，卻不被任何人信任。
+speed-2-base-a0	en	p3	160	447	115	A free bus runs between the station and the museum every fifteen minutes.	每十五分鐘就有一班免費巴士在車站與博物館之間往返。
+speed-2-base-a0	enCache	nav	3	5	2	Local news	當地新聞
+speed-2-candidate-a0	cold	p1	6998	7025	27	返却期限は自動的に延長されます。	還書期限將自動延長。
+speed-2-candidate-a0	blind-three-1	4	301	906	306	By the middle of June the bank on our side was dry enough to walk on. We found a pair of glasses in the mud but couldn't find their owner.	到了六月中旬，我們這邊的水銀行乾到可以走路了。我們在泥濘中發現了一副眼鏡，但沒找到它的主人。
+speed-2-candidate-a0	blind-three-2	14	266	827	225	丸めたものから順に布をかけ、十分ほど休ませます。その間に、隣の台でくるみを細かく刻んでおきます。	依序將布料覆在捲好的布料上，靜置約十分鐘。期間，在隔壁的臺上將核桃切成細末。
+speed-2-candidate-a0	long	p6	313	3734	683	The eastern pier was built for boats that were shorter than the ones now in service, and at the lowest tides of the month the ramp sits at an angle that makes loading slow. The authority had quietly absorbed the cost of that angle for years by padding the turnaround time, which meant the published schedule was already a generous document nobody trusted.	東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過延長周轉時間來抵銷這種角度的成本，這意味著公佈的時刻表已是一份寬厚的檔案，卻不被任何人信任。
+speed-2-candidate-a0	en	p3	162	450	115	A free bus runs between the station and the museum every fifteen minutes.	每十五分鐘就有一班免費巴士在車站與博物館之間往返。
+speed-2-candidate-a0	enCache	nav	3	4	1	Local news	當地新聞
+speed-3-base-a0	cold	p1	6131	6262	131	返却期限は自動的に延長されます。	還書期限將自動延長。
+speed-3-base-a0	blind-three-1	2	287	560	273	A retired engineer helped us fix a ruler to one of the wooden posts under the footbridge. Even from the path we can see where the water reaches.	一名退休工程師幫我們修理了天橋下方一根木柱的尺子。即便從路徑上也能看出水流的位置。
+speed-3-base-a0	blind-three-2	14	229	809	330	丸めたものから順に布をかけ、十分ほど休ませます。その間に、隣の台でくるみを細かく刻んでおきます。	依序將布料覆在捲好的布料上，靜置約十分鐘。期間，在隔壁的臺上將核桃切成細末。
+speed-3-base-a0	long	p6	317	3720	672	The eastern pier was built for boats that were shorter than the ones now in service, and at the lowest tides of the month the ramp sits at an angle that makes loading slow. The authority had quietly absorbed the cost of that angle for years by padding the turnaround time, which meant the published schedule was already a generous document nobody trusted.	東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過延長周轉時間來抵銷這種角度的成本，這意味著公佈的時刻表已是一份寬厚的檔案，卻不被任何人信任。
+speed-3-base-a0	en	p1	162	277	115	The first train leaves at 7:30 tomorrow morning.	第一班列車將於明天早上 7:30 出發。
+speed-3-base-a0	enCache	nav	2	4	2	Local news	當地新聞
+speed-3-candidate-a0	cold	p1	5764	5789	25	返却期限は自動的に延長されます。	還書期限將自動延長。
+speed-3-candidate-a0	blind-three-1	4	277	1865	1224	By the middle of June the bank on our side was dry enough to walk on. We found a pair of glasses in the mud but couldn't find their owner.	到了六月中旬，我們這邊的水銀行乾到可以走路了。我們在泥濘中發現了一副眼鏡，但沒找到它的主人。
+speed-3-candidate-a0	blind-three-2	12	2396	2772	375	月曜日はいつもより少し多めに水を入れます。日曜日に休んでいる間に、袋の中の粉が乾いてしまうからだそうです。	週一會比平常多加一些水。據說是因為週日休息期間，聽說袋子裡的粉末會乾掉。
+speed-3-candidate-a0	long	p10	335	6811	1633	One respondent wrote that she did not mind waiting when she knew the wait was coming, and that the worst mornings were the ones where the board showed a time that had already passed. Several others described the same thing in different words, and the pattern was impossible to ignore.	一名受訪者寫道，她不介意等待，因為她知道等待的時刻已然到來；而最糟糕的早晨，就是那些時間表上已過的早晨。其他幾人也用不同的措辭描述了同樣的情況，這種模式令人無法忽視。
+speed-3-candidate-a0	en	p3	161	443	113	A free bus runs between the station and the museum every fifteen minutes.	每十五分鐘就有一班免費巴士在車站與博物館之間往返。
+speed-3-candidate-a0	enCache	nav	1	2	1	Local news	當地新聞
+speed-3-sak-a1	cold	p1	21449	21562	113	返却期限は自動的に延長されます。	還款期限將自動延長。
+speed-3-sak-a1	blind-three-1	1	194	1030	836	Our class has been measuring the river behind the sports ground since April. Every Monday two pupils walk down with a notebook before the first lesson.	我們班從四月起就在運動場後方的河流邊量測。每週一，兩名學生在第一節課前會帶著筆記本走下去。
+speed-3-sak-a1	blind-three-2	10	272	997	725	駅前のパン屋で働き始めて、今日で三週間になります。朝の五時に裏口を開けるのは、まだ店長の役目です。	在車站前的麵包店工作到今天已經三週了。早上五點開後門，還在擔任店長的職責。
+speed-3-sak-a1	long	p13	188	8152	1384	Crew rest rules set a hard boundary around any discussion of the night crossing. The last boat cannot leave later than it does without shortening the interval before the first morning sailing, and shortening that interval is the one change the union has consistently refused to consider.	船員休息規則為任何關於夜間航行的討論設定了嚴格的界限。最後一艘船不得比原先更晚離開，否則將縮短首航前的間隔；而縮短該間隔正是該聯盟一直拒絕考慮的唯一變動。
+speed-3-sak-a1	en	nav	121	384	263	Local news	當地新聞
+speed-3-sak-a1	enCache	aside	7	11	4	More transport stories	更多交通報導

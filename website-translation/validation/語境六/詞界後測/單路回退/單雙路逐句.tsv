@@ -1,0 +1,37 @@
+條件	段	原文	修正前	修正後	有差異	修正前多餘假名	修正後多餘假名	受保護稱謂
+單路英文	1	A group of neighbours runs a shared kitchen in the basement of a former post office.	一群鄰居在一間前郵局的地下室裡經營著一個共用廚房。	一群鄰居在一間前郵局的地下室裡經營著一個共用廚房。	False	False	False	
+單路英文	2	When it opened, only members could put their names down for an evening session.	當時剛開幕時，只有會員才能登記參加晚間場次。	當時剛開幕時，只有會員才能登記參加晚間場次。	False	False	False	
+單路英文	3	The rule was dropped after a group of apprentices asked for somewhere to test new recipes.	在一群學徒要求尋找測試新食譜的地方後，該規定被廢除了。	在一群學徒要求尋找測試新食譜的地方後，該規定被廢除了。	False	False	False	
+單路英文	4	They can now use the ovens for free as long as they wash the trays afterwards.	只要之後清洗烤盤，他們現在就可以免費使用烤箱了。	只要之後清洗烤盤，他們現在就可以免費使用烤箱了。	False	False	False	
+單路英文	5	A volunteer checks the temperature of each fridge twice a day and writes it on the door.	一名志工每天兩次檢查每臺冰箱的溫度，並將其記錄在門上。	一名志工每天兩次檢查每臺冰箱的溫度，並將其記錄在門上。	False	False	False	
+單路英文	6	Last winter it took three visits from an engineer to get the older one working again.	去年冬天，花了工程師三次造訪，才讓那臺舊機重新運作。	去年冬天，花了工程師三次造訪，才讓那臺舊機重新運作。	False	False	False	
+單路英文	7	A replacement had already been ordered, but the supplier agreed to take it back.	原先已訂購了替代品，但供應商同意將其退貨。	原先已訂購了替代品，但供應商同意將其退貨。	False	False	False	
+單路英文	8	The savings went towards a new extractor fan rather than a set of electric hobs.	省下的錢用於買一臺新的抽風扇，而非一組電爐。	省下的錢用於買一臺新的抽風扇，而非一組電爐。	False	False	False	
+單路英文	9	As a result, the windows no longer have to be left open when the ovens are on.	因此，烤箱開啟時不再需要將窗戶保持開啟。	因此，烤箱開啟時不再需要將窗戶保持開啟。	False	False	False	
+單路日文	1	広場の様子を記録するために住民が絵を描き始めました。	為了記錄広場の様的孩子，居民開始畫畫。	居民們開始畫畫，以記錄廣場的景象。	True	True	False	
+單路日文	2	受付の様子は入口の大きな鏡にも映っていました。	受付の様孩子也映在入口的大鏡子上。	接待處的情況也反映在入口處的大鏡子上。	True	True	False	
+單路日文	3	真剣な様子で筆を選ぶ参加者もいました。	也有參與者選擇了真剣な様的筆。	有些參與者還神情認真地挑選筆。	True	True	False	
+單路日文	4	建物の様式を調べるために古い案内図も用意しました。	為了研究建物の様式，我們也準備了舊的導覽圖。	為了研究建築物的樣式，我也準備了古老的導覽圖。	True	True	False	
+單路日文	5	田中様の様子は少し離れた席からでもよく見えました。	從稍遠的座位也能清楚看到田中様的樣子。	從稍遠的座位也能清楚看到田中様的樣子。	False	False	False	田中様
+單路日文	6	高橋さんの様子を見ていた人が道具を渡しました。	看著高橋さん 的情況的人遞給了工具。	看著高橋さん 的情況的人遞給了工具。	False	False	False	高橋さん
+單路日文	7	木村様宛の封筒はまだ受付に置いてあります。	寄給木村様的信封還放在櫃檯上。	寄給木村様的信封還放在櫃檯上。	False	False	False	木村様
+單路日文	8	広場の様変わりに驚く人も少なくありませんでした。	広場の様不少人對此感到驚訝。	不少人對廣場的蛻變感到驚訝。	True	True	False	
+單路日文	9	閉会後の様子も記録として来月の会報に載せる予定です。	閉会後の様子也預計會將其記錄列入下個月的會報中。	閉會後的情況也預計將記錄下來，並刊登在下個月的會報中。	True	True	False	
+雙路英文	1	A group of neighbours runs a shared kitchen in the basement of a former post office.	一群鄰居在一間前郵局的地下室裡經營著一個共用廚房。	一群鄰居在一間前郵局的地下室裡經營著一個共用廚房。	False	False	False	
+雙路英文	2	When it opened, only members could put their names down for an evening session.	開業之初，只有會員才能登記姓名參加晚間聚會。	開業之初，只有會員才能登記姓名參加晚間聚會。	False	False	False	
+雙路英文	3	The rule was dropped after a group of apprentices asked for somewhere to test new recipes.	在一群學徒要求尋找測試新食譜的地方後，這項規定被廢除了。	在一群學徒要求尋找測試新食譜的地方後，這項規定被廢除了。	False	False	False	
+雙路英文	4	They can now use the ovens for free as long as they wash the trays afterwards.	現在只要事後清洗烤盤，就可以免費使用烤箱了。	現在只要事後清洗烤盤，就可以免費使用烤箱了。	False	False	False	
+雙路英文	5	A volunteer checks the temperature of each fridge twice a day and writes it on the door.	一名志工每天會檢查兩次每個冰箱的溫度，並將其記錄在門上。	一名志工每天會檢查兩次每個冰箱的溫度，並將其記錄在門上。	False	False	False	
+雙路英文	6	Last winter it took three visits from an engineer to get the older one working again.	去年冬天，花了三次工程師的服務，才讓那臺舊的重新運作起來。	去年冬天，花了三次工程師的服務，才讓那臺舊的重新運作起來。	False	False	False	
+雙路英文	7	A replacement had already been ordered, but the supplier agreed to take it back.	原先已訂購了替換件，但供應商同意將其退貨。	原先已訂購了替換件，但供應商同意將其退貨。	False	False	False	
+雙路英文	8	The savings went towards a new extractor fan rather than a set of electric hobs.	省下的錢用於購買一組新的抽風扇，而非一組電爐。	省下的錢用於購買一組新的抽風扇，而非一組電爐。	False	False	False	
+雙路英文	9	As a result, the windows no longer have to be left open when the ovens are on.	因此，開啟烤箱時不再需要保持窗戶開啟。	因此，開啟烤箱時不再需要保持窗戶開啟。	False	False	False	
+雙路日文	1	広場の様子を記録するために住民が絵を描き始めました。	居民們開始畫畫，以記錄廣場的景象。	居民們開始畫畫，以記錄廣場的景象。	False	False	False	
+雙路日文	2	受付の様子は入口の大きな鏡にも映っていました。	接待處的情況也反映在入口處的大鏡子上。	接待處的情況也反映在入口處的大鏡子上。	False	False	False	
+雙路日文	3	真剣な様子で筆を選ぶ参加者もいました。	有些參與者還神情認真地挑選筆。	有些參與者還神情認真地挑選筆。	False	False	False	
+雙路日文	4	建物の様式を調べるために古い案内図も用意しました。	為了研究建築物的樣式，我也準備了古老的導覽圖。	為了研究建築物的樣式，我也準備了古老的導覽圖。	False	False	False	
+雙路日文	5	田中様の様子は少し離れた席からでもよく見えました。	從稍遠的座位也能清楚看到田中様的樣子。	從稍遠的座位也能清楚看到田中様的樣子。	False	False	False	田中様
+雙路日文	6	高橋さんの様子を見ていた人が道具を渡しました。	看著高橋さん 的情況的人遞給了工具。	看著高橋さん 的情況的人遞給了工具。	False	False	False	高橋さん
+雙路日文	7	木村様宛の封筒はまだ受付に置いてあります。	寄給木村様的信封還放在櫃檯上。	寄給木村様的信封還放在櫃檯上。	False	False	False	木村様
+雙路日文	8	広場の様変わりに驚く人も少なくありませんでした。	不少人對廣場的蛻變感到驚訝。	不少人對廣場的蛻變感到驚訝。	False	False	False	
+雙路日文	9	閉会後の様子も記録として来月の会報に載せる予定です。	閉會後的情況也預計將記錄下來，並刊登在下個月的會報中。	閉會後的情況也預計將記錄下來，並刊登在下個月的會報中。	False	False	False	

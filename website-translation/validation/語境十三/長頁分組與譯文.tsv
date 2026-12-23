@@ -1,0 +1,9 @@
+測次	異常壓力	其他推論	不同請求雜湊	所有頁請求筆數	長頁連續同批	導覽與側欄有單獨請求	六導覽末項完稿ms	長頁整頁ms	nav-2	nav-4	rail-1	rail-3
+lane13-f1Q	False	0	72	72		nav-1,nav-2,nav-3,nav-4,nav-5,nav-6,rail-title,rail-1,rail-2,rail-3,rail-4,rail-5,rail-data-title,rail-d1,rail-d2,rail-d3	2326	8838	轉運	資料桌	評論是如何開始的	乘客的說法
+lane13-f2Q	True	0	72	72		nav-1,nav-2,nav-3,nav-4,nav-5,nav-6,rail-title,rail-1,rail-2,rail-3,rail-4,rail-5,rail-data-title,rail-d1,rail-d2,rail-d3	2291	10102	轉運	資料桌	評論是如何開始的	乘客的說法
+lane13-f3Q	False	0	66	66	nav-1…nav-6,rail-1…rail-5	rail-title,rail-1,rail-2,rail-3,rail-data-title,rail-d1,rail-d2,rail-d3	1367	6869	過境	資料櫃	評論如何開始	乘客評價
+lane13-d1Q	False	0	72	72		nav-1,nav-2,nav-3,nav-4,nav-5,nav-6,rail-title,rail-1,rail-2,rail-3,rail-4,rail-5,rail-data-title,rail-d1,rail-d2,rail-d3	2121	8303	轉運	資料桌	評論是如何開始的	乘客的說法
+lane13-f1A	False	0	72	72		nav-1,nav-2,nav-3,nav-4,nav-5,nav-6,rail-title,rail-1,rail-2,rail-3,rail-4,rail-5,rail-data-title,rail-d1,rail-d2,rail-d3	2357	9434	轉運	資料桌	評論是如何開始的	乘客的說法
+lane13-f2A	False	0	66	66	nav-1…nav-6,rail-1…rail-5	rail-title,rail-1,rail-2,rail-3,rail-data-title,rail-d1,rail-d2,rail-d3	1285	6840	過境	資料櫃	評論如何開始	乘客評價
+lane13-f3A	False	0	66	66	nav-1…nav-6,rail-1…rail-5	rail-title,rail-1,rail-2,rail-3,rail-data-title,rail-d1,rail-d2,rail-d3	1335	6835	過境	資料櫃	評論如何開始	乘客評價
+lane13-d1A	False	0	66	66	nav-1…nav-6,rail-1…rail-5	rail-title,rail-1,rail-2,rail-3,rail-data-title,rail-d1,rail-d2,rail-d3	1468	6255	過境	資料櫃	評論如何開始	乘客評價

@@ -1,0 +1,6 @@
+測次	項目	結果
+check-lex-compat-v0	compat	True
+check-lex-private-v0	private	True
+check-lex-interrupt-v0	interrupt	True
+check-lex-scroll-v0	scroll	True
+check-lex-layout-v0	layout	True

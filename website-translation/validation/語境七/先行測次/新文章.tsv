@@ -1,0 +1,37 @@
+段	語言	標題	原文	要點一	要點二
+1	en	Bringing water back to the valley	Farmers dug narrow channels across the valley to drain the wet ground.	農民在谷地挖窄水道	目的是排出濕地裡的水
+2	en	Bringing water back to the valley	Decades later, a team of ecologists began blocking them with peat.	數十年後由生態研究團隊動手	用泥炭堵塞先前的水道
+3	en	Bringing water back to the valley	They left the deepest channel open at the request of a neighbouring farm.	保留最深的一條暢通	原因是鄰近農場所提要求
+4	en	Bringing water back to the valley	Within a week the water had reached the roots of the young trees.	時間在一週內	水已到達幼樹的根部
+5	en	Bringing water back to the valley	What worried the team was how quickly it rose overnight.	團隊感到擔心	擔心的是一夜間水位上升的速度
+6	en	Bringing water back to the valley	A gauge at the lower end of the site had stopped working before the rain began.	量測儀器位於場地下端或較低處	雨開始前就已故障
+7	en	Bringing water back to the valley	Without those readings, nobody could say how much of the rise was due to the work.	缺少之前所指的讀數	無人能判定漲幅中有多少是工程造成的
+8	en	Bringing water back to the valley	The team has since installed a second gauge farther upstream.	團隊此後加裝第二個儀器	位置更靠上游
+9	en	Bringing water back to the valley	Plans to close the remaining channel are on hold until the end of winter.	封閉剩餘水道的計畫暫緩	暫緩期限至冬季結束
+10	en	Moving a saved game between devices	This update lets you pick up a game on a tablet where you left off on a laptop.	從筆電轉到平板繼續遊戲	可以接續原本中斷的進度
+11	en	Moving a saved game between devices	For now, the feature is available only to players who joined the public trial.	目前使用資格有限制	限參加公開測試的玩家
+12	en	Moving a saved game between devices	Sign in on both devices before opening the game on either one.	兩部裝置都須登入	任一部開遊戲前就要完成登入
+13	en	Moving a saved game between devices	Your first transfer may take a few minutes if you have built a large world.	建造的世界很大是條件	首次轉移可能要幾分鐘
+14	en	Moving a saved game between devices	After that, only the parts you change are sent to the server.	首次之後只送更動的部分	傳送目的地為伺服器
+15	en	Moving a saved game between devices	Closing the lid does not cancel a transfer that is already in progress.	指闔上筆電上蓋	已開始的傳輸不會被取消
+16	en	Moving a saved game between devices	It will resume the next time the laptop connects to the internet.	筆電下次連上網路時	傳輸會接續進行
+17	en	Moving a saved game between devices	If the two copies disagree, you will be asked which one to keep.	兩份存檔有差異時觸發	讓玩家選擇要保留哪份
+18	en	Moving a saved game between devices	You can recover the other copy from the settings menu for up to a week.	可從設定選單救回另一份	可救回的期限最長一週
+19	ja	朝の行列と太鼓の音	秋祭りの朝には、子どもたちが太鼓をたたきながら町を一周します。	秋祭早上由孩子們邊打鼓邊走	繞鎮一圈
+20	ja	朝の行列と太鼓の音	今年は出発を少し遅らせてほしいと、商店街から相談がありました。	今年是商店街主動提出	希望稍微延後出發
+21	ja	朝の行列と太鼓の音	その時間には、まだ荷物を降ろしている店が多いからです。	當時很多店家仍在卸貨	這是提出要求的原因
+22	ja	朝の行列と太鼓の音	ところが、遅くすると今度は駅前でバスと行き合ってしまいます。	延後反而會遇到公車	地點在車站前
+23	ja	朝の行列と太鼓の音	そこで、子どもたちに道順を考えてもらうことにしました。	於是作出決定	請孩子們想行進路線
+24	ja	朝の行列と太鼓の音	一番人気があったのは、川に沿って南へ進む案でした。	最受歡迎的方案	沿河向南走
+25	ja	朝の行列と太鼓の音	これなら出発の時刻を変えずに済みます。	指採用該方案	可以不用改出發時間
+26	ja	朝の行列と太鼓の音	ただ、橋を渡り終えるまでは太鼓をたたかないでください。	請不要打鼓	限制到過完橋為止
+27	ja	朝の行列と太鼓の音	対岸の広場で待っている人たちには、合図の旗を用意してもらいました。	對岸廣場等候的人是受託者	已請他們準備用來打信號的旗子
+28	ja	地下通路を水から守る訓練	先月の大雨で、駅と市役所を結ぶ地下通路に水が流れ込んだ。	上個月大雨令地下通道進水	該通道連接車站與市政府
+29	ja	地下通路を水から守る訓練	入口をふさぐ板はあったが、倉庫から出すのに手間取った。	原本就有阻擋入口的板子	從倉庫取出費了時間
+30	ja	地下通路を水から守る訓練	鍵を持っていたのが、夜勤を終えて帰ったばかりの職員だったためだ。	持有鑰匙的是剛下夜班回家的職員	這是取板耗時的原因
+31	ja	地下通路を水から守る訓練	市はその後、板を階段の脇に置くようにした。	市方事後改變放置方式	板子改放在樓梯旁
+32	ja	地下通路を水から守る訓練	今朝の訓練では、通路を閉める役と通行人を誘導する役を途中で交代した。	今早演練包含封閉通道及引導行人兩種工作	中途互換了工作
+33	ja	地下通路を水から守る訓練	どちらも経験しておけば、少ない人数でも対応できると考えたからだ。	預先體驗兩種工作是條件	目的是讓人少的時候也能應付
+34	ja	地下通路を水から守る訓練	板を取り付けるまでにかかった時間は、前回の半分にも満たなかった。	比較的是裝好板子所需的時間	不到上次的一半
+35	ja	地下通路を水から守る訓練	一方、車いすを使う人への案内が遅れたことを指摘する声もあった。	有人指出問題	對輪椅使用者的引導太晚
+36	ja	地下通路を水から守る訓練	次回は、通路を閉める前に地上の経路を知らせることになった。	決定下次告知地面上的路線	告知要在封閉通道以前

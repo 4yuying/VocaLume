@@ -1,0 +1,38 @@
+const assert=require('node:assert/strict'),path=require('node:path')
+require(path.resolve(process.argv[2],'extension/reader/text-tools.js'))
+const t=globalThis.VocaLumeReaderText
+let total=0
+const test=(s,v,expected=v)=>{
+ const dir=/[ぁ-ヿ]/u.test(s)?'ja-zh':'en-zh'
+ const actual=t.fluentProse(v,s,dir)
+ assert.equal(actual,expected,s)
+ assert.equal(t.fluentProse(actual,s,dir),expected,'Applying twice '+s)
+ total++
+}
+test('The bus took twice as long as the train.','巴士花了比火車更久的兩倍時間。','巴士花了火車兩倍的時間。')
+test('The new procedure takes three times as long as the old one.','新手續花比舊手續長三倍的時間。','新手續花舊手續三倍的時間。')
+test('He took twice as long as his father.','他花了比父親久四倍的時間。')
+test('It took almost twice as long as before.','這花了比以前久兩倍的時間。')
+test('It took more than twice as long as before.','這花了比以前久兩倍的時間。')
+test('The room is twice as long as the corridor.','房間比走廊長兩倍。')
+test('It took twice as long as the return trip and cost three times as much money.','這花了比回程久兩倍的時間，費用是三倍。')
+test('He took twice as long as his friend.','他花了比朋友長兩倍的時間。','他花了朋友兩倍的時間。')
+test('She said “it took twice as long as the train”.','她說「花了比火車久兩倍的時間」。')
+test('It took twice as long as her son.','花了比她的兒子久兩倍的時間。')
+test('It already started.','已經已開始了。','已經開始了。')
+test('The year has passed.','一年已經過去了。')
+test('荷物はもう届きました。','行李已已經送達。','行李已經送達。')
+test('Visitors still have to register.','訪客仍然還需要登記。','訪客仍然需要登記。')
+test('The book must be returned.','書籍必須要歸還。','書籍必須歸還。')
+test('The department must receive the order.','部門必須得到這份訂單。')
+test('この作品を見てほしい。','必須要求對方改進。')
+test('The new building includes a second entrance.','新建築有設定第二個入口。')
+test('We found room for a second bench.','我們找到設定第二張長椅的空間。','我們找到設置第二張長椅的空間。')
+test('We found room for a bench, but they changed the schedule.','我們找到設定第二張長椅的空間。')
+test('We found space for a third stage.','他們找到設定第三座舞台的空間。')
+test('We found room for a third counter.','我們找到設定第三個櫃檯的空間。','我們找到設置第三個櫃檯的空間。')
+test('This is how the settings of a second service counter work.','這就是設定第二個櫃檯的方法。')
+test('The service counter is virtual.','只能設定第二個櫃檯。')
+test('They found space for the fourth desk.','他們有設定第四個櫃檯價格的空間。')
+test('佐藤さんはまだ走っています。','佐藤仍然還在跑步。')
+console.log('Passed',total,'grammar and counterexamples')

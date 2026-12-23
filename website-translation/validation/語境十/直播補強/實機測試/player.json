@@ -1,0 +1,89 @@
+{
+ "mode": "player",
+ "sample": "91c7bb1ae1749d84ab928c59649d5dddd0239274cae6a00f6c08b93fd068a1dc",
+ "blocked": [],
+ "errors": [],
+ "deliveries": [
+  {
+   "text": "今日は、いい天気ですね。",
+   "output": "今天天氣很好呢。"
+  },
+  {
+   "text": "あ、いい天気ですね",
+   "output": "啊，天氣真好呢"
+  }
+ ],
+ "checks": {
+  "tabCaptures": 0,
+  "getUserMedia": 0,
+  "windows": 1,
+  "stillAudible": true,
+  "afterVideoSwap": true,
+  "half": 0.4,
+  "muted": 0.0001,
+  "captionsWhileMuted": true,
+  "mutedLevel": 0.0001,
+  "clearedOnStop": true,
+  "restoredOnStop": 0.8
+ },
+ "framesIdle": 15,
+ "events": [
+  [
+   "model-status",
+   "正在載入人聲與辨識模型…",
+   false
+  ],
+  [
+   "model-status",
+   "載入辨識模型 0%…",
+   false
+  ],
+  [
+   "model-status",
+   "人聲偵測已就緒",
+   false
+  ],
+  [
+   "model-status",
+   "whisper-small fp32 已就緒，等待人聲",
+   false
+  ],
+  [
+   "speech-result",
+   "今日は",
+   false
+  ],
+  [
+   "speech-result",
+   "今日は良",
+   false
+  ],
+  [
+   "speech-result",
+   "今日は良い天気を",
+   false
+  ],
+  [
+   "speech-result",
+   "今日は良い天気を",
+   false
+  ],
+  [
+   "speech-result",
+   "今日は、いい天気ですね。",
+   false
+  ],
+  [
+   "speech-result",
+   "今日は、いい天気ですね。",
+   false
+  ],
+  [
+   "speech-result",
+   "今日は、いい天気ですね。",
+   false
+  ]
+ ],
+ "overlay": "今日は、いい天気ですね。\n今天天氣很好呢。",
+ "ok": true
+}

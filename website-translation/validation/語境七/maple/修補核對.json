@@ -1,0 +1,93 @@
+{
+ "uiTree": "b760ae2584d38666db55820c0f366a563907d9de",
+ "sha256UI": "636be5e36c708d0c33abb5c2aae3c3245553e049a33790eab2a410a4dc8228b0",
+ "base": "93de04335ad0f0af5f3fa42a8c5ced59ccf99d4b",
+ "arm": "ui-proof7",
+ "flags": [
+  "grammar",
+  "count",
+  "chain",
+  "clause",
+  "isolate",
+  "contrast",
+  "resume",
+  "side"
+ ],
+ "layout": "calm",
+ "changes": [
+  {
+   "file": "單獨修補.patch",
+   "sha256": "8e7212c2922107b55ad530c868896218d4c03eb39362e8609863efaaa72a9562",
+   "paths": [
+    "desktop-app/scripts/plamo-page.mm",
+    "desktop-app/src/engines/translator/LlamaWorkerTranslator.ts",
+    "desktop-app/src/engines/types.ts",
+    "desktop-app/src/main/extension-companion.ts",
+    "desktop-app/src/main/page-capacity.test.ts",
+    "desktop-app/src/main/page-excerpt.ts",
+    "desktop-app/src/main/page-heading.test.ts",
+    "desktop-app/src/main/page-metal.ts",
+    "desktop-app/src/main/page-pair.ts",
+    "desktop-app/src/main/page-sense.test.ts",
+    "desktop-app/src/main/plamo-3-prompt.ts",
+    "desktop-app/src/main/slm-worker.ts",
+    "desktop-app/src/main/worker-pool.ts",
+    "extension/background.js",
+    "extension/reader-background.mjs",
+    "extension/reader/content.js",
+    "extension/reader/text-tools.js",
+    "extension/translation-guards.d.mts",
+    "extension/translation-guards.js",
+    "extension/translation-policy.d.mts",
+    "extension/translation-policy.mjs"
+   ],
+   "appliedAndMatched": true
+  },
+  {
+   "file": "對照修補.patch",
+   "sha256": "221995325e4562c28670549cc64741ebf72a102ff6b9a63c18fb68b7d8b1f2d0",
+   "paths": [
+    "desktop-app/scripts/plamo-page.mm",
+    "desktop-app/src/engines/translator/LlamaWorkerTranslator.ts",
+    "desktop-app/src/engines/types.ts",
+    "desktop-app/src/main/extension-companion.ts",
+    "desktop-app/src/main/page-capacity.test.ts",
+    "desktop-app/src/main/page-excerpt.ts",
+    "desktop-app/src/main/page-heading.test.ts",
+    "desktop-app/src/main/page-metal.ts",
+    "desktop-app/src/main/page-pair.ts",
+    "desktop-app/src/main/plamo-3-prompt.ts",
+    "desktop-app/src/main/slm-worker.ts",
+    "desktop-app/src/main/worker-pool.ts",
+    "extension/background.js",
+    "extension/reader-background.mjs",
+    "extension/reader/content.js",
+    "extension/reader/text-tools.js"
+   ],
+   "appliedAndMatched": true
+  },
+  {
+   "file": "第六至七輪.patch",
+   "sha256": "90aff056227e50b5637ddf5923611d9cdf0fb583f932bb0d2d5f7b6efe1dd65f",
+   "paths": [
+    "desktop-app/scripts/plamo-page.mm",
+    "desktop-app/src/engines/translator/LlamaWorkerTranslator.ts",
+    "desktop-app/src/engines/types.ts",
+    "desktop-app/src/main/extension-companion.ts",
+    "desktop-app/src/main/page-metal.ts",
+    "desktop-app/src/main/page-sense.test.ts",
+    "desktop-app/src/main/slm-worker.ts",
+    "desktop-app/src/main/worker-pool.ts",
+    "extension/background.js",
+    "extension/reader-background.mjs",
+    "extension/reader/content.js",
+    "extension/reader/text-tools.js",
+    "extension/translation-guards.d.mts",
+    "extension/translation-guards.js",
+    "extension/translation-policy.d.mts",
+    "extension/translation-policy.mjs"
+   ],
+   "appliedAndMatched": true
+  }
+ ]
+}

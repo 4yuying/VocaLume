@@ -1,0 +1,8 @@
+{
+ "time": "2026-12-21T09:05:51.323184+00:00",
+ "items": {
+  "validation/語境六/詞界後測/獨立盲測/articles.json": "f687cd2c66716856651de05e9ba2541b271f3e39b44c69753e491ff76ed41339",
+  "validation/語境六/詞界後測/獨立盲測/候選封存.json": "6187ac04fa5b1223bed14766a59feb6b21a0b42bafc9f2bcc43ba35030ba7bc0",
+  "validation/語境六/詞界後測/獨立盲測/題目.tsv": "3f6660f17600efa3b3bb02ed5d8262141fc72477f8063387a97b3c468a741e7d"
+ }
+}

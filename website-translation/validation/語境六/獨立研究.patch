@@ -1,0 +1,567 @@
+--- a/extension/reader/content.js
++++ b/extension/reader/content.js
+@@ -60,14 +60,17 @@
+     return job;
+   }
+   function pump() {
+-    while ((running < 4 && urgent.length) || (running < 2 && queue.length)) {
++    // Only already-queued English paragraphs may fill the extra slots. No coalescing delay.
++    const available = () => page.lead && page.blocks.size >= 8 && queue[0]?.wide &&
++      queue[0].initial && !jumped && !urgent.length ? 3 : 2;
++    while ((running < 4 && urgent.length) || (running < available() && queue.length)) {
+       const job = urgent.shift() || nextReadingJob();
+       running++;
+       job.run().then(job.resolve, job.reject).finally(() => { running--; pump(); });
+     }
+   }
+-  const schedule = (run, priority = false, owner, size = 120) => new Promise((resolve, reject) => {
+-    const job = {run, resolve, reject, owner, cost: Math.min(1, Math.max(.2, size / 120)), initial: owner && page.blocks.get(owner)?.initial};
++  const schedule = (run, priority = false, owner, size = 120, wide = false) => new Promise((resolve, reject) => {
++    const job = {run, resolve, reject, owner, wide, cost: Math.min(1, Math.max(.2, size / 120)), initial: owner && page.blocks.get(owner)?.initial};
+     (priority ? urgent : queue).push(job);
+     pump();
+   });
+@@ -102,6 +105,7 @@
+     const user = T.matchingTerms(source, settings.glossary);
+     const nearby = owner?.previousElementSibling;
+     const context = nearby?.matches('p,h1,h2,h3,h4,blockquote') && !nearby.matches(SKIP_SELECTOR) &&
++      automaticPageAllowed(nearby, T.elementText(nearby)) &&
+       !owner.closest('[role="log"],[role="feed"]') ? (page.blocks.get(nearby)?.source || T.elementText(nearby)).slice(-320) : '';
+     const figure = !!owner?.closest('figure,figcaption,[role="figure"]');
+     const glossary = T.readingTerms(source, direction, context, user, figure);
+@@ -110,41 +114,52 @@
+       !!owner?.matches('p') && !owner.closest('[role="log"],[role="feed"],[aria-live],[contenteditable],blockquote,aside,nav,footer,[class*="chat" i],[class*="comment" i],[id*="chat" i],[id*="comment" i],[itemprop="comment"]') &&
+       !/(?:^|\.)(?:youtube\.com|twitch\.tv|discord\.com|x\.com|twitter\.com|tiktok\.com|bilibili\.com)$/iu.test(host);
+     // The context is keyed locally and separately from the text to translate.
+-    const heading = settings.desktop && extensionOn && !priority &&
+-      (direction === 'en-zh' || (direction === 'ja-zh' && T.refersBack(source))) && owner?.matches('main > article > p') &&
+-      !settings.glossary.length && !glossary.length && !prose && source.length >= (direction === 'ja-zh' ? 24 : 60) &&
++    const heading = settings.desktop && extensionOn && !priority && page.mode === 'bilingual' &&
++      (direction === 'en-zh' || direction === 'ja-zh') && owner?.matches(':is(main > article,body > article,main > article > section,body > article > section) > p') &&
++      !settings.glossary.length && !glossary.length && !prose && source.length >= (direction === 'ja-zh' ? 12 : 60) &&
+       source.length <= (direction === 'ja-zh' ? 230 : 420) && !source.includes('<i') &&
+       !owner.closest('aside,nav,footer,figure,blockquote,[aria-live],[contenteditable],[role="feed"],[role="log"],[class*="chat" i],[class*="comment" i],[itemprop="comment"]')
+-        ? T.articleHeading(owner, page.blocks, direction) : '';
++        ? T.articleHeading(owner, page.blocks, direction, run) : '';
+     const key = JSON.stringify([direction, local, source, glossary, prose, heading]);
+     if (!memo.has(key)) {
+       const parts = owner || priority ? T.readerParts(source, owner && /^(?:en|fr|es|it|pt|de)-/u.test(direction) ? 420 : 230) : T.splitLongText(source, 1500);
+       const task = Promise.all(parts.map((part, index) => schedule(() => {
+-        if (generation !== epoch || !extensionOn || owner?.isConnected === false) return Promise.reject(new Error('cancelled'));
++        if (generation !== epoch || !extensionOn || owner?.isConnected === false ||
++            (!priority && owner && (page.run !== run || location.href !== page.route ||
++              !automaticPageAllowed(owner, source) || (page.mode === 'bilingual' && blockSource(owner) !== source)))) {
++          return Promise.reject(new Error('cancelled'));
++        }
+         // The engine and native port can avoid emitting every partial token
+         // for offscreen prefetch. The final answer always comes through.
+         const rect = owner?.getBoundingClientRect();
+         const preview = !index && onPreview && (!rect || rect.top < innerHeight && rect.bottom > 0);
+         // Check the same snapshot again after queueing (including visibility and navigation).
+         // Queue following paragraphs without waiting for the first DOM repaint.
+-        // The first paragraph remains unpaired. Admission only needs the previous
+-        // paragraph's slot, never its text. References have a separate gate.
++        // Dispatch the visible lead immediately. Keep it solo in English.
++        // In Japanese a second independent paragraph may join if already ready.
++        // A decoder slot never grants permission to send any reference text.
+         const previous = owner?.previousElementSibling;
+         const follower = page.lead || (settings.desktop && page.mode === 'bilingual' &&
+-          owner?.matches('main > article > p') && previous?.matches('p') &&
++          owner?.matches(':is(main > article,body > article,main > article > section,body > article > section) > p') && previous?.matches('p') &&
+           page.blocks.has(previous) && (direction === 'en-zh' || direction === 'ja-zh'));
+         const excerpt = follower && page.run === run && location.href === page.route && page.blocks.size >= 8 &&
+           heading && settings.desktop && !settings.glossary.length && parts.length === 1 &&
+-          T.articleHeading(owner, page.blocks, direction) === heading ? heading : '';
++          T.articleHeading(owner, page.blocks, direction, run) === heading ? heading : '';
+         return request(part, direction, priority, local, glossary, preview ? value => {
+           if (generation === epoch && extensionOn) onPreview(value);
+         } : undefined, prose,
+-          !priority && follower && page.run === run && location.href === page.route && page.blocks.size >= 8 &&
+-          ((owner?.matches('p') && (part.length >= 60 || (direction === 'ja-zh' && !glossary.length && part.length >= 24))) ||
+-           (settings.desktop && direction === 'ja-zh' && !settings.glossary.length && !glossary.length &&
+-            part.length >= 10 && part.length <= 56 && owner?.matches('main > article > h1') && !owner.querySelector('a,button,input,textarea'))) &&
++          !priority && (follower || (settings.desktop && page.mode === 'bilingual' && page.blocks.get(owner)?.initial &&
++            !settings.glossary.length && !glossary.length && !prose && parts.length === 1 &&
++            direction === 'ja-zh' && owner?.matches(':is(main > article,body > article,main > article > section,body > article > section) > p') &&
++            !owner.querySelector('input,button,textarea,a,[contenteditable]'))) && page.run === run && location.href === page.route && page.blocks.size >= 8 &&
++          ((owner?.matches('p') && (part.length >= 60 || (direction === 'ja-zh' && !glossary.length && (part.length >= 24 || (part.length >= 12 && settings.desktop && !settings.glossary.length && owner.matches(':is(main > article,body > article,main > article > section,body > article > section) > p') && !owner.querySelector('a,button,input,textarea')))))) ||
++           (settings.desktop && ['ja-zh', 'en-zh'].includes(direction) && !settings.glossary.length && !glossary.length &&
++            part.length >= 10 && part.length <= 59 && owner?.matches('main > article > h1') && !owner.querySelector('a,button,input,textarea'))) &&
+           !owner.closest('[role="log"],[role="feed"],[aria-live],[contenteditable],aside,nav,footer,blockquote,[class*="chat" i],[class*="comment" i],[itemprop="comment"]') ? run : undefined, excerpt);
+-      }, priority, owner, part.length)))
++      }, priority, owner, part.length,
++        !priority && direction === 'en-zh' && settings.desktop && page.mode === 'bilingual' &&
++        owner?.matches('main > article > p, main > article > h1') && parts.length === 1 &&
++        part.length >= 10 && part.length <= 420 && !glossary.length && !settings.glossary.length)))
+         .then(results => results.join(/-(?:zh|ja)$/u.test(direction) ? '' : ' ').trim());
+       task.catch(() => { if (memo.get(key) === task) memo.delete(key); });
+       memo.set(key, task);
+@@ -154,7 +169,7 @@
+     // and interactive/selection requests independent of the display style.
+     const task = memo.get(key);
+     if (!owner || page.mode !== 'bilingual' || priority || prose || !settings.desktop || settings.target !== 'zh' ||
+-        settings.glossary.length || glossary.length || !owner.matches('main > article > p') ||
++        settings.glossary.length || glossary.length || !owner.matches(':is(main > article,body > article,main > article > section,body > article > section) > p') ||
+         source.length > (direction === 'ja-zh' ? 230 : 420) ||
+         owner.closest('[role],[aria-live],[contenteditable],aside,nav,footer,blockquote,[class*="chat" i],[class*="comment" i],[itemprop="comment"]') ||
+         !['en-zh','ja-zh'].includes(direction)) return task;
+@@ -447,6 +462,27 @@
+   }
+ 
+   const page = {active: false, mode: 'bilingual', blocks: new Map(), done: 0, failed: 0, pending: 0, skipped: 0, scanned: false, startedAt: 0, error: '', slowTimer: 0, observer: null, mutations: null, scanTimer: 0};
++  // Apply to automatic page requests only. Do not inspect the contents of controls.
++  const restrictedBlock = '[hidden],[inert],[aria-hidden="true" i],[data-private],[data-personal],[data-sensitive],[data-secret],[data-nosnippet],[data-no-translate],[contenteditable]:not([contenteditable="false"]),input,textarea,select,[role="textbox"]';
++  const restrictedText = /(?:[\p{L}\d._%+-]+@[\p{L}\d.-]+\.[\p{L}]{2,}|(?:\d[ -]?){13,19}\b|(?:暗証番号|認証コード|口座番号|パスワード|マイナンバー|身分證字號|驗證碼|登入密碼)|(?:password|passcode|security code|account number|secret key|access token|recovery phrase|verification code)\s*(?:is\b|[=:：]|\d))/iu;
++  function automaticPageAllowed(node, text) {
++    if (!node?.isConnected || node.closest(restrictedBlock) || restrictedText.test(text)) return false;
++    const readable = el => {
++      const css = getComputedStyle(el);
++      if (css.display === 'none' || css.visibility !== 'visible' || css.contentVisibility === 'hidden' ||
++          Number(css.opacity) === 0 || (css.webkitTextSecurity && css.webkitTextSecurity !== 'none')) return false;
++      if (css.display !== 'contents' && el.checkVisibility &&
++          !el.checkVisibility({opacityProperty:true, visibilityProperty:true})) return false;
++      return ![css.color, css.webkitTextFillColor].some(color => /transparent|rgba\([^)]*,\s*0(?:\.0+)?\)$/iu.test(color));
++    };
++    if (!readable(node)) return false;
++    for (const el of node.querySelectorAll('*')) {
++      if (el.closest('[data-vlr],.jtl-social-translation,.jtl-social-controls,rt,rp')) continue;
++      if (el.matches(restrictedBlock)) return false;
++      if (el.firstChild && !readable(el)) return false;
++    }
++    return true;
++  }
+   function collectBlocks(root = document.body) {
+     if (!root) return [];
+     const found = [];
+@@ -474,8 +510,11 @@
+         }
+       }
+     }
+-    return found.filter(element => !element.querySelector('[data-vlr-block]') && element.getClientRects().length &&
+-      getComputedStyle(element).visibility === 'visible' && T.isTranslatable(T.elementText(element)));
++    return found.filter(element => {
++      if (element.querySelector('[data-vlr-block]') || !element.getClientRects().length) return false;
++      const text = T.elementText(element);
++      return T.isTranslatable(text) && automaticPageAllowed(element, text);
++    });
+   }
+   function registerBlocks(elements) {
+     for (const element of elements) {
+@@ -532,7 +571,11 @@
+     if (entry.swaps?.length && entry.swaps.every(swapAlive)) return;
+     const source = blockSource(element);
+     if (entry.state === 'done' && entry.source === source) return;
+-    entry.state = 'busy'; entry.source = source; page.pending++;
++    if (!automaticPageAllowed(element, source)) {
++      detachBlock(element, entry);
++      return;
++    }
++    entry.state = 'busy'; entry.source = source; entry.run = page.run; page.pending++;
+     throttledPill();
+     try {
+       if (page.mode === 'replace') {
+--- a/extension/reader/text-tools.js
++++ b/extension/reader/text-tools.js
+@@ -155,35 +155,98 @@
+         /[「」『』“”"<>@#\x60]/u.test(source + value) ||
+         /(?:さん|ちゃん|さま|くん|様)/u.test(source) ||
+         /(?:\b([a-z]{2,})\s+\1\b|([ぁ-んァ-ン一-龥]{2,6})\2)/iu.test(source)) return value;
++    // Taiwan phrase conversion also uses technical translations in prose.
++    // Restrict disambiguation to a matching source sense and a single occurrence.
++    const technical = /(?:オブジェクト|不動産|物件|物体|実体|プログラム|コード|データベース|ソフトウェア|\b(?:object|objects|software|database|class|property|real estate|instance|code)\b)/iu;
++    if (!technical.test(source) && value.indexOf('物件') === value.lastIndexOf('物件') &&
++        /(?:対象(?:者|は|が|を|と|に|となる|となった|で)|\b(?:eligible|eligibility|target audience|intended for|open to)\b)/iu.test(source) &&
++        /(?:者|人|学生|子供|児童|生徒|団体|市民|住民|家族|高齢|大人|親子|職員|従業員|\b(?:students?|residents?|people|visitors?|adults?|children|members?|families|participants?)\b)/iu.test(source)) {
++      value = value.replace('物件', '對象');
++    }
++    if (/(?:向かい|向こう側|正面|反対側|\b(?:opposite|across (?:the|a) (?:street|road|river|square|way))\b)/iu.test(source) &&
++        !/(?:麺|めん|パン|小麦|ラーメン|\b(?:noodles?|bread|flour|pasta|dough)\b)/iu.test(source)) {
++      value = value.replace(/對麵(?![包粉食線糰條館湯團])/gu, '對面');
++    }
+     return value.replace(/(仍然|已經|同時|其實|依然|原本|必須|只能|應該|可以|因此|於是|但是|如果|由於|後來|然後)\1(?=[\p{Script=Han}])/gu, '$1')
+       .replace(/(?:可以能夠|能夠可以)(?=[\p{Script=Han}])/gu, '可以')
+       .replace(/(?:依然仍然|仍然依然)(?=[\p{Script=Han}])/gu, '仍然')
+       .replace(/(?:因為由於|由於因為)(?=[\p{Script=Han}])/gu, '因為');
+   }
+ 
+-  function articleHeading(owner, blocks, direction) {
+-    if (location.protocol !== 'https:' || location.search || location.hash ||
+-        /(?:^|\.)(?:youtube\.com|twitch\.tv|discord\.com|x\.com|twitter\.com|tiktok\.com|bilibili\.com)$/iu.test(location.hostname) || window.top !== window ||
+-        !owner.isConnected || !owner.matches('main > article > p') || !owner.checkVisibility?.({opacityProperty:true,visibilityProperty:true})) return '';
+-    const prev = owner.previousElementSibling;
+-    if (!prev?.matches('main > article > p') || !prev.isConnected || !blocks.get(prev)?.source ||
+-        prev.closest('[hidden],[inert],[aria-hidden="true"],[contenteditable],.notranslate,[translate="no"],[aria-live],aside,nav,footer,blockquote,[role],[class*="chat" i],[class*="comment" i]') ||
+-        !prev.checkVisibility?.({opacityProperty:true,visibilityProperty:true}) ||
+-        owner.parentElement.querySelector('input,textarea,select,form,button,[contenteditable],a,iframe,[hidden],[aria-hidden="true"]')) return '';
+-    const b = prev.getBoundingClientRect();
+-    if (b.top < 0 || b.bottom > innerHeight ||
+-        b.left < 0 || b.right > innerWidth || !b.width || !b.height) return '';
+-    for (let el = prev; el; el = el.parentElement) {
++  // Only a literal, current, visible first-party article paragraph may supply context.
++  // Treat absent checks as denials. Never read form values, attributes or hidden siblings.
++  const privateArea = 'form,input,textarea,select,button,a,dialog,iframe,frame,[contenteditable],[inert],[hidden],[aria-hidden="true" i],[aria-live],[role],[translate="no"],.notranslate,[data-private],[data-sensitive],[data-secret],[data-personal],[data-no-translate-context],[data-no-translate],[data-nosnippet],[autocomplete],[itemprop="comment"],[class*="chat" i],[class*="comment" i],[class*="private" i],[id*="chat" i],[id*="comment" i],[id*="private" i]';
++  const sensitive = /(?:[\p{C}\p{N}@<>:/\\#=]|\b(?:password|passcode|personal|private|medical|address|phone|contact|account|email|secret|credential|token|bank|login|patient|passport|identification|confidential)\b|さん|ちゃん|くん|様|氏|さま|住所|番号|口座|連絡先|本名|氏名|秘密|鍵|勤務先|暗証|個人情報|病歴|認証|パスワード|メール|生年月日|電話|非公開|機密|ログイン|健康保険|振込|身分証|アカウント|マイナンバー|クレジット|取引先|患者|郵便|生まれ|家族構成|契約番号|社員証|社員番号|居住地|自宅|診療|既往症|処方箋|免許証|暗号|口外禁止|振込先|本人確認)/iu;
++  // A semantic section is a boundary. Text between two paragraphs also breaks adjacency.
++  function precedingParagraph(node) {
++    let sibling = node?.previousSibling;
++    while (sibling?.nodeType === 3 && !sibling.nodeValue.trim()) sibling = sibling.previousSibling;
++    return sibling?.nodeType === 1 && sibling.matches('p') ? sibling : null;
++  }
++  function readableParagraph(node, blocks, run, direction) {
++    const entry = blocks.get(node);
++    if (!node?.isConnected || !node.matches(':is(main > article,body > article,main > article > section,body > article > section) > p') || !entry?.source || entry.run !== run ||
++        !node.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true}) ||
++        node.closest(privateArea + ',aside,nav,footer,blockquote,figure,details,pre,code')) return '';
++    const text = node.firstChild;
++    if (text?.nodeType !== 3 || entry.source !== text.nodeValue.trim() || sensitive.test(text.nodeValue) ||
++        [...node.childNodes].slice(1).some(n => n.nodeType !== 1 || !n.matches('span.vlr-tr[data-vlr]'))) return '';
++    const language = node.closest('[lang]')?.lang || document.documentElement.lang;
++    if (directionFor(entry.source, 'zh', language) !== direction) return '';
++    for (let el = node; el; el = el.parentElement) {
+       const css = getComputedStyle(el);
+       if (css.clipPath !== 'none' || css.webkitLineClamp !== 'none' || css.contentVisibility === 'hidden' ||
+-          parseFloat(css.fontSize) < 8 || /hidden|clip/u.test(css.overflowY) && el.scrollHeight > el.clientHeight) return '';
+-    }
+-    const text = prev.firstChild;
+-    if (text?.nodeType !== 3 || [...prev.childNodes].slice(1).some(n => n.nodeType !== 1 || !n.matches('span.vlr-tr[data-vlr]'))) return '';
+-    const original = blocks.get(prev).source;
+-    if (original !== text.nodeValue.trim() || directionFor(original,'zh',prev.lang || document.documentElement.lang) !== direction) return '';
+-    if (direction === 'ja-zh' && /(?:さん|ちゃん|くん|様|氏|さま|住所|番号|口座|連絡先|本名|氏名|秘密|鍵|勤務先)/u.test(original)) return '';
+-    return previousExcerpt(original, direction);
++          css.clip !== 'auto' || css.maskImage !== 'none' || css.filter !== 'none' ||
++          css.visibility !== 'visible' || Number(css.opacity) < .5 || parseFloat(css.fontSize) < 8 ||
++          /hidden|clip/u.test(css.overflowX) && el.scrollWidth > el.clientWidth ||
++          /hidden|clip/u.test(css.overflowY) && el.scrollHeight > el.clientHeight) return '';
++    }
++    const style = getComputedStyle(node);
++    if ([style.color, style.webkitTextFillColor].some(color => /transparent|rgba\([^)]*,\s*0(?:\.0+)?\)$/iu.test(color)) ||
++        (style.webkitTextSecurity && style.webkitTextSecurity !== 'none')) return '';
++    const range = document.createRange();
++    range.selectNodeContents(text);
++    const lines = [...range.getClientRects()];
++    if (!lines.length || lines.some(r => r.width < 1 || r.height < 7 || r.top < 0 || r.bottom > innerHeight ||
++        r.left < 0 || r.right > innerWidth || !node.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)))) return '';
++    return entry.source;
++  }
++  function articleHeading(owner, blocks, direction, run) {
++    if (!run || location.protocol !== 'https:' || location.search || location.hash || location.username || location.password ||
++        document.visibilityState !== 'visible' || window.top !== window ||
++        /(?:^|\.)(?:youtube\.com|twitch\.tv|discord\.com|x\.com|twitter\.com|tiktok\.com|bilibili\.com)$/iu.test(location.hostname) ||
++        /(?:^|[./_-])(?:inbox|mail|messages?|drafts?|contacts?|personal|direct|conversations?|chats?|compose|billing|private|accounts?|settings|profile|password|checkout|payments?|login|signup|secure|patients?)(?=[./_-]|$)/iu.test(location.hostname + location.pathname) ||
++        !owner?.matches(':is(main > article,body > article,main > article > section,body > article > section) > p') || owner.closest('article')?.querySelector(privateArea)) return '';
++    const prev = precedingParagraph(owner);
++    if (!prev || prev.parentElement !== owner.parentElement || !prev.matches('p')) return '';
++    const current = readableParagraph(owner, blocks, run, direction);
++    if (!current) return '';
++    const original = readableParagraph(prev, blocks, run, direction);
++    if (!original) return '';
++    const excerpt = previousExcerpt(original, direction);
++    if (!excerpt || direction !== 'ja-zh') return excerpt;
++    // Require a visible, uninterrupted chain in a short section. Prefer
++    // a nearby sentence for negation, contrast, people and time.
++    if (/(?:[「」『』]|まで|以来|以降|以前|前後|この間|その間|その後|そのあと|それから|その前|この前|その時|直後|直前)/u.test(current)) return '';
++    if (/(?:ではなく|一方|しかし|ところが|[一二三四両]人|彼ら|彼女)/u.test(current)) return excerpt;
++    let first = prev;
++    for (let n = 1; n < 8 && precedingParagraph(first); ++n) {
++      const prior = precedingParagraph(first);
++      if (!readableParagraph(prior, blocks, run, direction)) return excerpt;
++      first = prior;
++    }
++    if (first === prev || !first.previousElementSibling?.matches('h1,h2,h3')) return excerpt;
++    const subject = previousExcerpt(blocks.get(first).source, direction);
++    if (!subject) return excerpt;
++    // Prefer an article's explicit subject for a return, unless the closer topic is financial.
++    if (/(?:返却|返す|返し)/u.test(current)) {
++      if (/(?:返済|融資|貸し?付|銀行|借入|借金|債務|ローン|利息|金利|代金|料金|現金|支払|お金|円|返金|保証金)/u.test(excerpt)) return excerpt;
++      if (/(?:貸し?出|借り|レンタル)/u.test(subject)) return subject;
++    }
++    // An explicit link to the nearby subject outranks an older topic.
++    const terms = current.match(/[\p{Script=Han}]{2,}|[\p{Script=Katakana}ー]{3,}/gu) || [];
++    if (terms.some(word => excerpt.includes(word) && !subject.includes(word))) return excerpt;
++    return subject;
+   }
+ 
+   function readerParts(source, limit = 230) {
+--- a/desktop-app/src/main/extension-companion.ts
++++ b/desktop-app/src/main/extension-companion.ts
+@@ -518,7 +518,7 @@
+           !ctx.pipeline?.running && !performanceState().speculativeTranslationPaused && !requestTerms.length &&
+           store.get('translationEngine') === 'offline-plamo3' && typeof m.pageRun === 'string' &&
+           /^[0-9a-f-]{32,36}:[0-9]{1,12}$/i.test(m.pageRun) && to === 'zh' && (from === 'ja' || from === 'en') &&
+-          typeof m.text === 'string' && m.text.length >= (from === 'ja' ? 10 : 60) && m.text.length <= 420 ? JSON.stringify([m.pageRun, direction, m.quality, m.writingStyle]) : undefined
++          typeof m.text === 'string' && m.text.length >= 10 && m.text.length <= 420 ? JSON.stringify([m.pageRun, direction, m.quality, m.writingStyle]) : undefined
+         const pageHeading = webGroup ? excerpt : undefined
+         if (webGroup) key = JSON.stringify([webGroup, pageHeading, key])
+         if (!webGroup && (audioPriority || interactive || m.op === 'translate')) pages.stop()
+@@ -779,7 +779,7 @@
+             try {
+               await work.run(priority, globalPreempt => {
+                 const signal = AbortSignal.any([localPreempt, globalPreempt])
+-                return webGroup && !signal.aborted ? pages.own(webGroup, signal, operate) : operate(signal)
++                return webGroup && !signal.aborted ? pages.own(webGroup, signal, operate, from === 'en' && totalmem() >= 16 * 1024 ** 3 ? 3 : 2) : operate(signal)
+               },
+                 priority === 'background' && work.hasDetachedFinals && turn ? AbortSignal.any([localPreempt, turn]) : turn, read?.promote.signal)
+             } catch (error) {
+--- a/desktop-app/src/main/page-pair.ts
++++ b/desktop-app/src/main/page-pair.ts
+@@ -1,4 +1,4 @@
+-// A page owns the existing serial lease until both in-flight jobs settle.
++// A page owns the existing serial lease until all in-flight jobs settle.
+ // No coalescing delay. Anything else closes admission and follows the
+ // original priority queue. A joining request keeps its own operation and ID.
+ export class PagePair {
+@@ -6,6 +6,7 @@
+     key: string
+     signal: AbortSignal
+     running: Set<Promise<void>>
++    capacity: 2 | 3 | 4
+     open: boolean
+   }
+ 
+@@ -20,15 +21,15 @@
+       this.stop()
+       return
+     }
+-    if (slot.running.size >= 2) return
++    if (slot.running.size >= slot.capacity) return
+     const result = Promise.resolve().then(() => task(slot.signal))
+     const settled = result.then(() => {}, () => {}).finally(() => slot.running.delete(settled))
+     slot.running.add(settled)
+     return result
+   }
+ 
+-  async own<T>(key: string, signal: AbortSignal, operation: (signal: AbortSignal) => Promise<T>): Promise<T> {
+-    const slot = { key, signal, running: new Set<Promise<void>>(), open: true }
++  async own<T>(key: string, signal: AbortSignal, operation: (signal: AbortSignal) => Promise<T>, capacity: 2 | 3 | 4 = 2): Promise<T> {
++    const slot = { key, signal, capacity, running: new Set<Promise<void>>(), open: true }
+     this.current = slot
+     try {
+       const lead = this.join(key, operation)
+--- a/desktop-app/src/main/page-metal.ts
++++ b/desktop-app/src/main/page-metal.ts
+@@ -22,6 +22,7 @@
+   private closed = false
+   get unavailable(): boolean { return this.closed }
+   onTiming?: (timing: string) => void
++  capacity: 2 | 3 | 4 = 2
+   steps = 0
+   paired = 0
+ 
+@@ -35,7 +36,11 @@
+     child.stdin.on('error', error)
+     child.stderr.resume()
+     createInterface({ input: child.stdout }).on('line', line => {
+-      const [id, message, steps, paired] = line.split(' ')
++      const [id, message, steps, paired, width] = line.split(' ')
++      // The original helper sends only "ready". Never admit extra jobs without confirmation.
++      if (id === 'ready' && message === 'ready' && this.jobs.has(0) && (width === '3' || width === '4')) {
++        this.capacity = width === '3' ? 3 : 4
++      }
+       if (steps) {
+         this.steps = Number(steps); this.paired = Number(paired)
+         // Only numeric diagnostics and final state. Never echo token data.
+@@ -53,14 +58,16 @@
+     if (!existsSync(model) || !existsSync(bin) || !existsSync(join(lib, 'libllama.metal.v0.9.0.dylib'))) return null
+     // Research App only. Leave the default and the desktop preference unchanged.
+     const kv = process.env.VL_STUDY_WEB_KV === 'f16' ? 'f16' : 'q8'
+-    const decoder = new PageMetal(spawn(bin, [model, lib, kv]))
++    const decoder = new PageMetal(spawn(bin, [model, lib, kv], {
++      env: { ...process.env, VL_PAGE_LANES: totalmem() >= 16 * 1024 ** 3 ? '3' : '2' }
++    }))
+     try { await decoder.exchange(null); return decoder }
+     catch { await decoder.close(); return null }
+   }
+ 
+   exchange(parts: PlamoPart[] | null, limit = 0, signal?: AbortSignal, onChunk?: (text: string) => void): Promise<string> {
+     if (signal?.aborted) return Promise.reject(new TranslationCancelledError())
+-    if (this.closed || this.jobs.size >= 2) return Promise.reject(new Error('Page decoder unavailable'))
++    if (this.closed || this.jobs.size >= this.capacity) return Promise.reject(new Error('Page decoder unavailable'))
+     const id = parts ? ++this.next : 0
+     const data = parts && JSON.stringify({ id, parts: parts.map(p => typeof p === 'string' ? [p, false] : [p.special, true]), limit })
+     if (data && Buffer.byteLength(data) > 65536) return Promise.reject(new StandardContextRequired())
+--- a/desktop-app/src/main/plamo-3-prompt.ts
++++ b/desktop-app/src/main/plamo-3-prompt.ts
+@@ -412,6 +412,20 @@
+   if (targetLanguage === 'zh-hant' && !terms.size && !history.length &&
+       validExcerpt(options.pageHeading, sourceLanguage)) {
+     parts.push(tokens(`${tag}context${msg}`), options.pageHeading)
++    // PFML3 permits a literal context followed by a separate glossary.
++    // Only use the non-financial reading when a physical loan is explicit.
++    if (sourceLanguage === 'ja' && !glossary?.length) {
++      const scope = options.pageHeading + ' ' + text
++      const loan = /貸し?出|借り|レンタル/u.test(scope)
++      const item = /図書|書籍|絵本|機材|機器|楽器|器具|用具|備品|道具|制服|端末|自転車|貸出品|レンタカー|カメラ|タブレット|雨傘/u.test(scope)
++      const excluded = /返済|融資|貸し?付|銀行|借入|借金|債務|ローン|利息|金利|代金|料金|現金|支払|お金|円|返金|預金|口座|費用|金銭|寄付|補助金|奨学金|保証金|つり銭|恩|お礼|[「」『』]/u.test(scope)
++      if (loan && item && !excluded) {
++        const matches = [...text.matchAll(/返却(?!日|期限|期日|窓口|箱|場所)|返す(?=とき|時|場合|必要|前|まで|こと|際)|返し(?=に行|に来|てくださ|てほし)/gu)]
++        if (matches.length === 1 && /^(?:[はにへをもがでやと、。ら]|$)/u.test(text.slice(0, matches[0].index).slice(-1))) {
++          terms.set(matches[0][0], '歸還')
++        }
++      }
++    }
+   }
+   // Model card order: earlier input/output pairs, then the glossary right
+   // before the current input. History text stays literal, like the input.
+--- a/desktop-app/src/main/slm-worker.ts
++++ b/desktop-app/src/main/slm-worker.ts
+@@ -183,10 +183,12 @@
+         if (direct instanceof PageMetal && process.env.VOCALUME_CAPTION_TIMING === '1') {
+           log.info('Model phase page-cache', process.env.VL_STUDY_WEB_KV === 'f16' ? 'f16' : 'q8')
+         }
+-        await direct.exchange(buildPlamo3Parts('こんばんは。', 'ja', 'ko'), 64)
++        // Exercise the tokenizer, prefill, sampling and end token. No page text is prepared.
++        const probe = await direct.exchange(buildPlamo3Parts('はい。', 'ja', 'zh'), 64)
++        if (!probe.trim()) throw new Error('Empty decoder self-test')
+         log.info('Model loaded (backend=metal, decoder=direct, PLaMo 3)' + (direct instanceof PageMetal ? ' paired-capable' : ''))
+         stage('ready')
+-        process.parentPort!.postMessage({ type: 'ready', paired: direct instanceof PageMetal })
++        process.parentPort!.postMessage({ type: 'ready', paired: direct instanceof PageMetal, capacity: direct instanceof PageMetal ? direct.capacity : 2 })
+         return
+       }
+     } catch {
+@@ -1293,7 +1295,7 @@
+     return
+   }
+ 
+-  if (msg.type === 'translate' && 'webGroup' in msg && direct instanceof PageMetal && !direct.unavailable && !activeRequest && pageJobs.size < 2) {
++  if (msg.type === 'translate' && 'webGroup' in msg && direct instanceof PageMetal && !direct.unavailable && !activeRequest && pageJobs.size < (msg.from === 'en' ? direct.capacity : 2)) {
+     void pageJob(direct, msg)
+     return
+   }
+--- a/desktop-app/src/main/worker-pool.ts
++++ b/desktop-app/src/main/worker-pool.ts
+@@ -26,7 +26,7 @@
+ 
+ /** Messages received from the slm-worker UtilityProcess */
+ export type WorkerMessage =
+-  | { type: 'ready'; paired?: boolean }
++  | { type: 'ready'; paired?: boolean; capacity?: 2 | 3 | 4 }
+   | { type: 'partial'; id: string; text: string }
+   | { type: 'result'; id: string; text: string }
+   | { type: 'error'; id?: string; message: string }
+@@ -86,6 +86,7 @@
+   private queuedRequests = 0
+   private pages = new PagePair()
+   private pairReady = false
++  private pageCapacity: 2 | 3 | 4 = 2
+   private currentOptionsKey: string | null = null
+   /** Rejects the model load in progress, if any. A load waits for a `ready`
+    * message, so without this a worker that dies mid-load would hold the request
+@@ -180,7 +181,7 @@
+           signal?.throwIfAborted()
+           if (!this.refCount) throw new Error('Translation engine was released')
+           await this.ensureModel(options)
+-          await this.pages.own(group, signal ?? new AbortController().signal, () => send().then(resolve, reject))
++          await this.pages.own(group, signal ?? new AbortController().signal, () => send().then(resolve, reject), message.from === 'en' ? this.pageCapacity : 2)
+         }, signal).catch(reject)
+       }).finally(() => { this.queuedRequests-- })
+     }
+@@ -414,6 +415,7 @@
+               cleanup()
+               this.currentModelPath = options.modelPath
+               this.pairReady = msg.paired === true
++              this.pageCapacity = msg.capacity === 3 || msg.capacity === 4 ? msg.capacity : 2
+               resolve()
+             } else if (msg.type === 'error') {
+               settled = true
+--- a/desktop-app/scripts/plamo-page.mm
++++ b/desktop-app/scripts/plamo-page.mm
+@@ -33,7 +33,8 @@
+     const llama_vocab *v;
+     llama_token tag, bos;
+ 
+-    Lane stream[2];
++    const int lanes;
++    Lane stream[3];
+     llama_batch batch=llama_batch_init(512,0,1);
+     ~PageDecoder(){ llama_batch_free(batch); }
+     bool start(int s, NSDictionary *job) {
+@@ -94,19 +95,26 @@
+         std::cout<<q.id<<" "<<status<<" "<<calls<<" "<<shared<<" "<<s<<" "<<elapsed<<" "<<q.worst<<" "<<q.minMargin<<" "<<q.marginAt<<" "<<q.checks<<" "<<q.changed<<std::endl;
+         q.id=-1;
+     }
+-    bool idle() const {return stream[0].id<0 && stream[1].id<0;}
++    bool idle() const {
++        for (const auto &lane:stream) if (lane.id>=0) return false;
++        return true;
++    }
+     void accept(const std::string &line) {
+         NSData *data=[NSData dataWithBytes:line.data() length:line.size()];
+         NSDictionary *job=[NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+         require([job isKindOfClass:NSDictionary.class]);
+         int id=[job[@"id"] intValue];
+         if ([job[@"cancel"] boolValue]) {
+-            for(int s=0;s<2;++s) if(stream[s].id==id) reply(s,"cancelled");
++            for(int s=0;s<lanes;++s) if(stream[s].id==id) reply(s,"cancelled");
+             return;
+         }
+-        require(id>0 && stream[0].id!=id && stream[1].id!=id);
+-        int s=stream[0].id<0 ? 0 : 1;
+-        require(stream[s].id<0);
++        require(id>0);
++        int s=-1;
++        for(int i=0;i<lanes;++i){
++            require(stream[i].id!=id);
++            if(s<0 && stream[i].id<0)s=i;
++        }
++        require(s>=0);
+         const auto &parts=job[@"parts"];
+         require([parts isKindOfClass:NSArray.class]);
+         if(!start(s,job))reply(s,"standard");
+@@ -114,9 +122,9 @@
+     void step() {
+         batch.n_tokens=0;
+         int prep=-1;
+-        for(int s=0;s<2;++s)if(stream[s].id>=0 && (!stream[s].feed||stream[s].verify)){prep=s;break;}
++        for(int s=0;s<lanes;++s)if(stream[s].id>=0 && (!stream[s].feed||stream[s].verify)){prep=s;break;}
+         int active=0;
+-        for(int s=0;s<2;++s){
++        for(int s=0;s<lanes;++s){
+             auto &q=stream[s]; q.output=-1;
+             if(q.id<0 || (prep>=0 && prep!=s))continue;
+             ++active;
+@@ -144,8 +152,8 @@
+         }
+         const auto t=std::chrono::steady_clock::now();
+         require(batch.n_tokens>0 && llama_decode(ctx,batch)==0);
+-        ++calls; shared+=(active==2);
+-        for(int s=0;s<2;++s){
++        ++calls; shared+=(active>=2);
++        for(int s=0;s<lanes;++s){
+             auto &q=stream[s]; if(q.output<0)continue;
+             auto *scores=llama_get_logits_ith(ctx,q.output); require(scores!=nullptr);
+             float best; vDSP_Length index;
+@@ -164,7 +172,7 @@
+             // check only before a token is emitted, never after it.
+             // A logit difference of 0.04 means the two predicted
+             // probabilities are within roughly 4% of each other.
+-            if(active==2 && margin<0.04f){
++            if(active>=2 && margin<0.04f){
+                 size_t offset=q.prompt.size()+q.verified;
+                 require(q.feed && offset<q.cached.size() && q.cached.back()==q.next);
+                 q.verify=true;
+@@ -207,17 +215,20 @@
+         auto tag=encode(v,@"<|plamo:tag|>",true),bos=encode(v,@"<|plamo:bos|>",true);
+         if(tag.size()!=1||bos.size()!=1)return 4;
+         auto cp=llama_context_default_params();
+-        cp.n_ctx=4096;cp.n_seq_max=2;cp.kv_unified=true;
++        const char *requested=std::getenv("VL_PAGE_LANES");
++        const int lanes=requested && std::string(requested)=="3" ? 3 : 2;
++        cp.n_ctx=2048*lanes;cp.n_seq_max=lanes;cp.kv_unified=true;
+         cp.n_batch=cp.n_ubatch=512;cp.n_threads=cp.n_threads_batch=1;
+         cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;
+         if(std::string(argv[3])=="q8")cp.type_k=cp.type_v=GGML_TYPE_Q8_0;
+         auto *ctx=llama_init_from_model(model,cp);
+-        if(!ctx||llama_n_ctx(ctx)<4096)return 5;
++        if(!ctx||llama_n_ctx(ctx)<cp.n_ctx)return 5;
+         int rc=0;
+         try {
+-            PageDecoder trial{ctx,v,tag[0],bos[0]};
++            PageDecoder trial{ctx,v,tag[0],bos[0],lanes};
+             std::string input;
+-            std::cout<<"ready"<<std::endl;
++            if(lanes>2)std::cout<<"ready ready 0 0 "<<lanes<<std::endl;
++            else std::cout<<"ready"<<std::endl;
+             while(true){
+                 @autoreleasepool {
+                     pollfd fd{STDIN_FILENO,POLLIN,0};

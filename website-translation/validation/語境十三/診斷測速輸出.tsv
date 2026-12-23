@@ -1,0 +1,505 @@
+測次	頁	位置	原文	譯文	完稿ms	譯行數	裁切	間隔
+lane13-f3S	cold	p0	市立図書館は今週の金曜日まで休館します。土曜日の午前九時から通常どおり開館します。	市立圖書館將關閉至本週五。週六上午九點起將恢復正常開館。	524	1	[]	7
+lane13-f3S	cold	p1	返却期限は自動的に延長されます。	還款期限將自動延長。	635	1	[]	7
+lane13-f3S	blind-three-1	h1	A school watches the river through a dry summer	一所學校在乾旱的夏天注視著河流	184	0	[]	
+lane13-f3S	blind-three-1	1	Our class has been measuring the river behind the sports ground since April. Every Monday two pupils walk down with a notebook before the first lesson.	我們班從四月起就在運動場後方的河流邊量測。每週一，兩名學生在第一節課前會帶著筆記本走下去。	1040	1	[]	7
+lane13-f3S	blind-three-1	2	A retired engineer helped us fix a ruler to one of the wooden posts under the footbridge. Even from the path we can see where the water reaches.	一名退休工程師幫我們修理了一座尺子，用來固定在天橋下方的一根木柱上。即使從路徑上也能看出水流的位置。	1064	1	[]	7
+lane13-f3S	blind-three-1	3	We took our first reading from the bridge and then tried again from the steps. From below we could see that the ruler was leaning slightly to the left.	我們先從橋上看了一下，然後從階梯上再次試驗。從下方可以看到尺子稍微向左傾斜。	1392	1	[]	7
+lane13-f3S	blind-three-1	4	By the middle of June the bank on our side was dry enough to walk on. We found a pair of glasses in the mud but couldn't find their owner.	到了六月中旬，我們這邊的河岸已乾到可以行走。我們在泥濘中發現了一副眼鏡，但沒找到主人。	1733	1	[]	7
+lane13-f3S	blind-three-1	5	There was hardly any current near the edge, so we threw an orange peel a little farther out. It went under the bridge in less than a minute.	邊緣附近幾乎沒有水流，所以我們將一片橘子皮扔得稍微遠一點。不到一分鐘，它就穿過了橋底。	2062	1	[]	7
+lane13-f3S	blind-three-1	6	We never enter the water, even when it looks shallow. If something gets stuck, we leave it there and tell the teacher where it is.	即使水看起來很淺，我們也從不下水。如果有東西卡住了，我們就把它留在那裡，並告訴老師在哪裡。	1073	1	[]	7
+lane13-f3S	blind-three-1	7	After the storm our usual spot was under water. For the first time since we started, the only entry in the book was the date.	風暴過後，我們平時的位置就在水下。自從開始以來，書中唯一的記載就是日期。	1354	1	[]	7
+lane13-f3S	blind-three-1	8	The following week the level had fallen by twelve centimetres. That was still high enough to cover the bottom step.	接下來的一週，水位下降了 12 公分。這仍足以覆蓋底部的階梯。	1629	1	[]	7
+lane13-f3S	blind-three-1	9	In September we'll give our notes to the new class. They can carry on with the same ruler, but they'll need a new book.	九月份我們會把筆記交給新班級。他們可以繼續使用同一把尺子，但需要一本新書。	1909	1	[]	7
+lane13-f3S	blind-three-2	h1	町のパン屋で朝の仕事を教わった	在鎮上的麵包店學了早上的工作	172	0	[]	
+lane13-f3S	blind-three-2	10	駅前のパン屋で働き始めて、今日で三週間になります。朝の五時に裏口を開けるのは、まだ店長の役目です。	在車站前的麵包店工作到今天已經三週了。早上五點開後門，還在擔任店長的職責。	883	1	[]	7
+lane13-f3S	blind-three-2	11	最初の一週間は、前の日に使った道具を棚に戻すところから始めました。先週からは粉の重さも量っています。	第一週，我從把前一天用過的工具放回架子開始。從上週開始，我也在量粉的重量。	905	1	[]	7
+lane13-f3S	blind-three-2	12	月曜日はいつもより少し多めに水を入れます。日曜日に休んでいる間に、袋の中の粉が乾いてしまうからだそうです。	週一我會比平常多加一些水，說是因為週日休息的時候，袋子裡的粉會乾掉。	1208	1	[]	7
+lane13-f3S	blind-three-2	13	生地が手にくっついても、すぐに粉を足してはいけません。店長は私に、手を少しぬらしてからもう一度触ってみるように言いました。	如果麵團黏在手上，也不能馬上加粉。店長叫我先把手弄濕一下，再再摸一下。	1513	1	[]	7
+lane13-f3S	blind-three-2	14	丸めたものから順に布をかけ、十分ほど休ませます。その間に、隣の台でくるみを細かく刻んでおきます。	我先從捲起來的開始，將布料覆上去，讓它休息約十分鐘。這期間，我會在旁邊的台上將核桃切碎。	1882	1	[]	7
+lane13-f3S	blind-three-2	15	型に入れる前に、中の空気を軽く抜きます。昨日は力を入れすぎたせいか、焼き上がっても思ったほど高さが出ませんでした。	在放入模具之前，會先輕輕排出內部的空氣。可能是昨天用力過猛，烤好後的高度沒有想像中那麼高。	964	1	[]	7
+lane13-f3S	blind-three-2	16	最初の二本は、奥よりも手前のほうに焼き色がついていました。そこで次の二本は途中で向きを変えました。	前兩根的烤色較靠近前方而非後方。因此，接下來的兩根我在半路就改變了方向。	1263	1	[]	7
+lane13-f3S	blind-three-2	17	耳を切り落としてほしいと言われても、焼いた直後は包丁を入れません。冷めるまでは、切ったところからつぶれてしまうそうです。	即便被要求剪掉邊緣，剛烤好時也不會動刀。據說在冷卻之前，會從切割處就被壓扁。	1597	1	[]	7
+lane13-f3S	blind-three-2	18	開店前に売り場へ出したのは六本だけでした。残りは、昼に受け取りに来るお客さんのために取ってあります。	開店前送到賣場的只有六根。其餘的則留給中午來領貨的顧客。	1840	1	[]	7
+lane13-f3S	long	nav-1	Coastal	沿海	1830	0	[]	
+lane13-f3S	long	nav-2	Transit	過海	1830	0	[]	
+lane13-f3S	long	nav-3	Weather	天氣	1946	0	[]	
+lane13-f3S	long	nav-4	Data desk	資料櫃	1946	0	[]	
+lane13-f3S	long	nav-5	Archive	檔案	1946	0	[]	
+lane13-f3S	long	nav-6	Subscribe	訂閱	2046	0	[]	
+lane13-f3S	long	title	The long road to a reliable ferry timetable	通往可靠渡輪時刻表的漫長路程	184	0	[]	
+lane13-f3S	long	standfirst	For eleven months, a small harbor authority rewrote the schedule that six thousand people depend on every day. The arguments over minutes turned out to be arguments about trust.	十一個月來，一家小型港口管理機構改寫了每天有六千人依賴的時刻表。關於分鐘數的爭論，最終變成了關於信任的爭論。	1057	1	[]	9
+lane13-f3S	long	p1	The first draft of the winter timetable arrived on a Tuesday, stapled into three bundles and left on the counter of the booking office beside a bowl of peppermints. It moved the seven o'clock sailing four minutes earlier and the last crossing eleven minutes later, and nobody who read it believed those numbers were the important part.	冬季時刻表的初稿於週二送達，被分成三束，放在預訂處的櫃檯上，旁邊擺著一碗薄荷糖。它將七點航行提前了四分鐘，最後一次航行則提前了十一分鐘，而閱讀它的人都不認為這些數字才是關鍵。	1365	1	[]	7
+lane13-f3S	long	p2	A timetable is a promise made in advance by people who understand how rarely the sea keeps promises. The authority had spent the previous season apologising for cancellations, and the new document was an attempt to apologise less often by admitting more about the weather, the tides, and the age of the boats.	時刻表是那些明白大海很少遵守承諾的人，事先做出的承諾。當局在上一個季節中一直為取消行程道歉，而這份新文件則是試圖透過更多地提及天氣、潮汐以及船隻年代，來減少道歉的頻率。	1252	1	[]	7
+lane13-f3S	long	h2-1	How the review began	評論是如何開始的	561	0	[]	
+lane13-f3S	long	p3	The review began with a spreadsheet of every crossing made in the previous three years, joined to a log of wind speeds recorded at the outer buoy. Two analysts spent a fortnight matching delays to conditions and found that almost half of the late sailings happened in a narrow band of wind directions that funnelled between the headland and the eastern breakwater.	審查工作始於一份記錄過去三年所有過境航行的試算表，並將其與外浮標所記錄的風速日誌相結合。兩名分析師花了兩週時間將延遲時間與航況進行比對，發現近半數的延遲航行發生在一個狹窄的風向帶中，該風向從岬角與東部防波堤之間匯流。	2522	1	[]	7
+lane13-f3S	long	p4	That finding changed the shape of the conversation. Instead of arguing about whether a particular morning had been unusually rough, the committee could point at a pattern that repeated itself three or four times a month and ask what the schedule should do about it in advance rather than afterwards.	這項發現改變了對話的形式。委員會不再爭論某個特定早晨是否異常艱苦，而是可以指出一個每月重複三到四次的模式，並提前而非事後詢問日程應如何處理。	2241	1	[]	7
+lane13-f3S	long	p5	The harbourmaster, who had worked the crossing for nineteen years before taking the desk job, was sceptical of the spreadsheet at first. She pointed out that the buoy measures wind at a height no deck experiences and that a single number cannot describe a sea that arrives from two directions at once.	港口管理員在接手這份文職之前，曾在渡口工作十九年，起初對那份試算表持懷疑態度。她指出，浮標在高空測量的風力是任何甲板都不會經歷的，而單一數字無法描述一片同時從兩面而來的海域。	3742	1	[]	7
+lane13-f3S	long	quote	We do not need a forecast that is always right. We need a promise that is honest enough that people can plan around it.	我們不需要一個總是正確的預報。我們需要的是一個足夠誠實的承諾，讓人們能據此制定計畫。	3377	1	[]	7
+lane13-f3S	long	h2-2	The tidal window	潮汐窗	1714	0	[]	
+lane13-f3S	long	p6	The eastern pier was built for boats that were shorter than the ones now in service, and at the lowest tides of the month the ramp sits at an angle that makes loading slow. The authority had quietly absorbed the cost of that angle for years by padding the turnaround time, which meant the published schedule was already a generous document nobody trusted.	東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過延長周轉時間來抵銷這種角度的成本，這意味著公布的時刻表已是一份寬厚的文件，卻不被任何人信任。	3861	1	[]	7
+lane13-f3S	long	p7	Padding is a strange kind of honesty. It protects the operator from blame and costs the passenger a few minutes every day, and because the pad is invisible, passengers learn to treat the printed time as an aspiration. One of the review's recommendations was to publish the tide window instead of hiding it inside an unexplained gap.	填充是一種奇特的誠實。它能讓駕駛者免於被指責，每天也能為乘客省去幾分鐘；而且由於填充處是隱形的，乘客會學會將印製的時間視為一種嚮往。評論中的建議之一，是將潮汐窗公開，而非將其隱藏在一個不明原因的空隙中。	5443	1	[]	7
+lane13-f3S	long	p8	That recommendation produced the longest argument of the winter. Publishing the window would mean admitting that some crossings cannot be punctual, and the authority's board was worried that a visible constraint would look like an excuse rather than a plan.	那項建議引發了整個冬天最長久的爭論。公布窗口意味著必須承認某些交叉點無法準時，而當局的董事會則擔心，一旦出現明顯的限制，這看起來會像是一個藉口，而非一項計畫。	5188	1	[]	7
+lane13-f3S	long	figure	Crossings delayed by more than five minutes, by month, 2023 to 2026. The autumn band is narrower than the spring band but twice as deep, and both track the same wind direction.	2023 至 2026 年，交叉路徑延遲了五分鐘以上。秋季樂團的陣容比春季樂團更窄，但深度是兩倍，且兩者的風向均相同。	5028	0	[]	
+lane13-f3S	long	h2-3	What passengers said	乘客的評價	1786	0	[]	
+lane13-f3S	long	p9	The survey went out in three languages and came back with four thousand replies, which for a route of this size was unprecedented. The free-text answers were more useful than the ratings, because they described the situations that made a late boat expensive: a hospital appointment, a shift handover, a school gate that closes at ten past eight.	該調查以三種語言發布，共收到四千份回覆，在如此規模的路線中，此舉尚屬前所未有。自由回答比評分更為實用，因為它們描述了導致船程延遲而產生費用的情況：醫院預約、班次交接，以及晚上八點十分關閉的校門。	5358	1	[]	7
+lane13-f3S	long	p10	One respondent wrote that she did not mind waiting when she knew the wait was coming, and that the worst mornings were the ones where the board showed a time that had already passed. Several others described the same thing in different words, and the pattern was impossible to ignore.	一名受訪者寫道，她不介意等待，因為她知道等待的時刻已然到來；而最糟糕的早晨，就是那些時間表上已過的早晨。其他幾人也用不同的措辭描述了同樣的情況，這種模式令人無法忽視。	6586	1	[]	7
+lane13-f3S	long	p11	The review team began to think of the timetable as two documents: the one printed on the wall and the one the authority actually believed. Closing the distance between them looked like a cheaper improvement than buying a faster boat, and it had the advantage of being possible within a single budget cycle.	審查團隊開始將時刻表視為兩份文件：一份印在牆上的，另一份則是當局實際認為的版本。縮短兩者之間的距離看起來比購買更快的船更便宜，且具有能在單一預算週期內完成的優勢。	6563	1	[]	7
+lane13-f3S	long	h2-4	Freight, crews, and the night crossing	貨運、船班與夜間航行	5917	0	[]	
+lane13-f3S	long	p12	Freight operators had the least patience for the review and the most to lose from a badly sequenced change. A van that misses the nine o'clock crossing loses a morning of deliveries on the far side, and two of the island's three grocers plan their week around that single sailing.	貨運業者對這次調度糟糕的變動最不耐煩，也最難以承受。一輛錯過九點交匯處的貨車，會損失另一端早晨的配送量，而島上三家雜貨店中的兩家，則將整週的行程都圍繞著那次航行展開。	6645	1	[]	7
+lane13-f3S	long	p13	Crew rest rules set a hard boundary around any discussion of the night crossing. The last boat cannot leave later than it does without shortening the interval before the first morning sailing, and shortening that interval is the one change the union has consistently refused to consider.	船員休息規則為任何關於夜間航行的討論設定了嚴格的界限。最後一艘船不得比原先更晚離開，否則將縮短首航前的間隔；而縮短該間隔正是該聯盟一直拒絕考慮的唯一變動。	7994	1	[]	7
+lane13-f3S	long	p14	So the review worked backwards from the morning. Everything else, including the length of the evening gap, was negotiable as long as the first boat left on time with a full crew and a rested master, which is why the final document looks less like a timetable than a chain of dependencies with a hull attached.	所以那份審核是從早上起就反向操作的。其他所有細節，包括晚上的空檔時間，只要第一艘船能準時出發、船員全員到齊且船長已休息，這些都可以協商。這就是為什麼最終文件看起來與其說是時刻表，不如說是一連串附著船體的依賴關係。	8299	1	[]	7
+lane13-f3S	long	p15	The cost model added a further constraint that nobody had expected. Running the same number of crossings with a wider buffer cost slightly less in fuel, because boats that are not racing a deadline hold a steadier speed, and slightly more in staff hours, because the turnaround allowance grew at both ends of the day.	成本模型增加了一項出乎意料的限制。在相同數量的過渡過程中，若緩衝成本較高，燃料消耗會略微減少，因為未在截止日期前競賽的船隻速度較穩定；而若轉向容許時間在一天的兩端均有所增加，則人員工時會略微增加。	8262	1	[]	7
+lane13-f3S	long	p16	Island residents made the environmental case in the plainest terms available. The ferry is the clinic's supply line, the school's second bus, and the only way a plumber reaches a broken pump in February, so a schedule that fails quietly in bad weather is a public health problem dressed as a transport problem.	島民們以最簡單的措辭，闡明了環境問題的必要性。渡輪是診所的供水管線、學校的第二輛巴士，也是水管工在二月份才能觸及故障泵的唯一管道；因此，在惡劣天氣下悄然失效的時刻表，就像是一場偽裝成交通問題的公共衛生問題。	8300	1	[]	7
+lane13-f3S	long	p17	Ticketing changed too, though more slowly than the schedule. The authority replaced its paper punch cards with a scanner that works in the rain, and the first month produced a predictable crop of duplicate charges. The refunds were quick, and the goodwill survived mostly because the office answered the telephone.	票務系統也發生了變化，但進度比原定計劃慢。該機構將紙質打孔卡更換為可在雨中使用的掃描器，而首個月的重複計費情況十分可預見。退款速度很快，且良好的信譽之所以能維持，主要是因為辦公室會接聽電話。	9627	1	[]	7
+lane13-f3S	long	p18	By the time the final draft went to the board, the document had grown four appendices and lost two sailings. It also contained a sentence that would have been unthinkable a year earlier: when conditions exceed the stated limits, the crossing will not depart, and the decision will be published within twenty minutes.	等到最終草案提交給董事會時，文件已增加四個附件，並遺失了兩節航行紀錄。其中還包含一句一年前絕對無法想像的話：當條件超過規定限值時，航行將不發起，且決定將在二十分鐘內公布。	9555	1	[]	7
+lane13-f3S	long	p19	The board approved it by a single vote, which the harbourmaster described afterwards as the correct margin for a document that promises less and delivers more. The new schedule takes effect in three weeks, and the first test of it will not be the weather but whether anyone bothers to read the appendices.	董事會以單票通過，港口局長隨後將此評價為一份承諾少而交付多的文件所應有的正確分數。新時刻表將於三週後生效，而其首個考驗將非天氣，而是是否有人願意閱讀附錄。	9514	1	[]	7
+lane13-f3S	long	rail-title	In this report	本報告內容	1993	0	[]	
+lane13-f3S	long	rail-1	How the review began	評論是如何開始的	598	0	[]	
+lane13-f3S	long	rail-2	The tidal window	潮汐窗	1730	0	[]	
+lane13-f3S	long	rail-3	What passengers said	乘客的評價	1830	0	[]	
+lane13-f3S	long	rail-4	Freight and crews	貨運與船員	2935	0	[]	
+lane13-f3S	long	rail-5	Decision timeline	決策時程	3047	0	[]	
+lane13-f3S	long	rail-data-title	From the data desk	來自數據台	3147	0	[]	
+lane13-f3S	long	rail-d1	3.1 years of crossings	3.1 年的航行	3247	0	[]	
+lane13-f3S	long	rail-d2	4,012 survey replies	4,012 份調查回覆	3363	0	[]	
+lane13-f3S	long	rail-d3	19 staff interviews	19 次員工訪談	3464	0	[]	
+lane13-f3S	long	foot-1	Harbor Review — coastal reporting since 1998	Harbor Review — 1998 年以來的沿海報導	8899	0	[]	
+lane13-f3S	en	nav	Local news	當地新聞	467	0	[]	
+lane13-f3S	en	aside	More transport stories	更多交通報導	591	0	[]	
+lane13-f3S	en	title	Weekend timetable changes	週末時刻表變更	197	0	[]	
+lane13-f3S	en	p0	The north entrance will remain closed until Friday. Trains will not stop here tonight.	北入口將關閉至週五。今晚列車將不在此停靠。	648	1	[]	7
+lane13-f3S	en	p1	The first train leaves at 7:30 tomorrow morning.	首班車於明天早上 7:30 出發。	635	1	[]	7
+lane13-f3S	en	p2	Passengers may use the east gate at no extra cost.	乘客可免費使用東門。	702	1	[]	7
+lane13-f3S	en	p3	A free bus runs between the station and the museum every fifteen minutes.	車站與博物館之間每十五分鐘有一班免費巴士。	919	1	[]	7
+lane13-f3S	en	p4	Staff will be available to help visitors with heavy bags.	工作人員將為參觀者提供重型行李協助。	920	1	[]	7
+lane13-f3S	en	p5	The new timetable does not affect the airport express.	新時刻表不影響機場快線。	565	1	[]	7
+lane13-f3S	enCache	nav	Local news	當地新聞	7	0	[]	
+lane13-f3S	enCache	aside	More transport stories	更多交通報導	25	0	[]	
+lane13-f3S	enCache	title	Weekend timetable changes	週末時刻表變更	25	0	[]	
+lane13-f3S	enCache	p0	The north entrance will remain closed until Friday. Trains will not stop here tonight.	北入口將關閉至週五。今晚列車將不在此停靠。	25	1	[]	7
+lane13-f3S	enCache	p1	The first train leaves at 7:30 tomorrow morning.	首班車於明天早上 7:30 出發。	25	1	[]	7
+lane13-f3S	enCache	p2	Passengers may use the east gate at no extra cost.	乘客可免費使用東門。	25	1	[]	7
+lane13-f3S	enCache	p3	A free bus runs between the station and the museum every fifteen minutes.	車站與博物館之間每十五分鐘有一班免費巴士。	25	1	[]	7
+lane13-f3S	enCache	p4	Staff will be available to help visitors with heavy bags.	工作人員將為參觀者提供重型行李協助。	25	1	[]	7
+lane13-f3S	enCache	p5	The new timetable does not affect the airport express.	新時刻表不影響機場快線。	25	1	[]	7
+lane13-f3A	cold	p0	市立図書館は今週の金曜日まで休館します。土曜日の午前九時から通常どおり開館します。	市立圖書館將關閉至本週五。週六上午九點起將恢復正常開館。	399	1	[]	8
+lane13-f3A	cold	p1	返却期限は自動的に延長されます。	還書期限將自動延長。	441	1	[]	8
+lane13-f3A	blind-three-1	h1	A school watches the river through a dry summer	一所學校在乾旱的夏天注視著河流	910	1	[]	8
+lane13-f3A	blind-three-1	1	Our class has been measuring the river behind the sports ground since April. Every Monday two pupils walk down with a notebook before the first lesson.	我們班從四月起就在運動場後方的河流邊量測。每週一，兩名學生在第一節課前會帶著筆記本走下去。	289	1	[]	8
+lane13-f3A	blind-three-1	2	A retired engineer helped us fix a ruler to one of the wooden posts under the footbridge. Even from the path we can see where the water reaches.	一名退休工程師幫我們修理了天橋下方一根木柱的尺子。即使從路徑上也能看出水流的位置。	843	1	[]	8
+lane13-f3A	blind-three-1	3	We took our first reading from the bridge and then tried again from the steps. From below we could see that the ruler was leaning slightly to the left.	我們先從橋上讀了第一遍，然後從階梯上再次試讀。從下方可以看到尺子稍微向左傾斜。	843	1	[]	8
+lane13-f3A	blind-three-1	4	By the middle of June the bank on our side was dry enough to walk on. We found a pair of glasses in the mud but couldn't find their owner.	到了六月中旬，我們這邊的水已經乾到可以走路了。我們在泥濘中發現了一副眼鏡，但沒找到它的主人。	931	1	[]	8
+lane13-f3A	blind-three-1	5	There was hardly any current near the edge, so we threw an orange peel a little farther out. It went under the bridge in less than a minute.	水邊幾乎沒有水流，所以我們把一片橘子皮扔得稍微遠一點。不到一分鐘，它就穿過了橋底。	931	1	[]	8
+lane13-f3A	blind-three-1	6	We never enter the water, even when it looks shallow. If something gets stuck, we leave it there and tell the teacher where it is.	即使看起來很淺，我們也從不進入水裡。如果有東西卡住了，我們就把它留在那裡，並告訴老師在哪裡。	909	1	[]	8
+lane13-f3A	blind-three-1	7	After the storm our usual spot was under water. For the first time since we started, the only entry in the book was the date.	風暴過後，我們平時的位置就在水下。自從開始以來，書中唯一的記載就是日期。	909	1	[]	8
+lane13-f3A	blind-three-1	8	The following week the level had fallen by twelve centimetres. That was still high enough to cover the bottom step.	接下來的一週，高度下降了 12 公分。這仍足以覆蓋底層階梯。	784	1	[]	8
+lane13-f3A	blind-three-1	9	In September we'll give our notes to the new class. They can carry on with the same ruler, but they'll need a new book.	九月我們會將筆記交給新班級。他們可以繼續使用同一把尺子，但需要一本新書。	784	1	[]	8
+lane13-f3A	blind-three-2	h1	町のパン屋で朝の仕事を教わった	在鎮上的麵包店學了早上的工作	826	1	[]	4
+lane13-f3A	blind-three-2	10	駅前のパン屋で働き始めて、今日で三週間になります。朝の五時に裏口を開けるのは、まだ店長の役目です。	在車站前的麵包店工作到今天已經三週了。早上五點開後門，還在擔任店長的職責。	234	1	[]	8
+lane13-f3A	blind-three-2	11	最初の一週間は、前の日に使った道具を棚に戻すところから始めました。先週からは粉の重さも量っています。	第一週，我從將前一天用過的工具放回架子開始。從上週起，我也開始量粉的重量。	729	1	[]	8
+lane13-f3A	blind-three-2	12	月曜日はいつもより少し多めに水を入れます。日曜日に休んでいる間に、袋の中の粉が乾いてしまうからだそうです。	週一我會比平時多加一些水。據說是因為在週日休息期間，聽說袋子裡的粉會乾掉。	729	1	[]	8
+lane13-f3A	blind-three-2	13	生地が手にくっついても、すぐに粉を足してはいけません。店長は私に、手を少しぬらしてからもう一度触ってみるように言いました。	布料黏在手上，也不要立刻補粉。店長叫我把手稍微弄濕一下，再摸一下。	798	1	[]	8
+lane13-f3A	blind-three-2	14	丸めたものから順に布をかけ、十分ほど休ませます。その間に、隣の台でくるみを細かく刻んでおきます。	依序將捲好的布料覆在上面，讓它靜置十分鐘左右。這期間，在旁邊的台上將核桃切碎。	798	1	[]	8
+lane13-f3A	blind-three-2	15	型に入れる前に、中の空気を軽く抜きます。昨日は力を入れすぎたせいか、焼き上がっても思ったほど高さが出ませんでした。	在放入模具之前，先輕輕排出裡面的空氣。可能是昨天用力過猛，烤好後的高度沒有想像中那麼高。	799	1	[]	8
+lane13-f3A	blind-three-2	16	最初の二本は、奥よりも手前のほうに焼き色がついていました。そこで次の二本は途中で向きを変えました。	前兩根的烤色偏向前方而非後方。因此，接下來的兩根我在半路改變了方向。	799	1	[]	8
+lane13-f3A	blind-three-2	17	耳を切り落としてほしいと言われても、焼いた直後は包丁を入れません。冷めるまでは、切ったところからつぶれてしまうそうです。	即便被要求切掉耳朵，剛烤好時也不會動刀。據說在冷卻之前，聽說會從切割處就被壓扁。	790	1	[]	8
+lane13-f3A	blind-three-2	18	開店前に売り場へ出したのは六本だけでした。残りは、昼に受け取りに来るお客さんのために取ってあります。	開店前，賣場僅將六根送到賣場。其餘的則留給中午來取貨的顧客。	790	1	[]	8
+lane13-f3A	long	nav-1	Coastal	沿海	1335	1	[]	5
+lane13-f3A	long	nav-2	Transit	過境	1335	1	[]	5
+lane13-f3A	long	nav-3	Weather	天氣	1335	1	[]	5
+lane13-f3A	long	nav-4	Data desk	資料櫃	1335	1	[]	5
+lane13-f3A	long	nav-5	Archive	檔案	1335	1	[]	5
+lane13-f3A	long	nav-6	Subscribe	訂閱	1335	1	[]	5
+lane13-f3A	long	title	The long road to a reliable ferry timetable	通往可靠渡輪時刻表的漫長路程	988	1	[]	10
+lane13-f3A	long	standfirst	For eleven months, a small harbor authority rewrote the schedule that six thousand people depend on every day. The arguments over minutes turned out to be arguments about trust.	十一個月來，一家小型港口管理機構改寫了每天有六千人依賴的時刻表。關於分鐘數的爭論，最終變成了關於信任的爭論。	332	1	[]	10
+lane13-f3A	long	p1	The first draft of the winter timetable arrived on a Tuesday, stapled into three bundles and left on the counter of the booking office beside a bowl of peppermints. It moved the seven o'clock sailing four minutes earlier and the last crossing eleven minutes later, and nobody who read it believed those numbers were the important part.	冬季時刻表的初稿於週二送達，被分成三束，放在預訂處的櫃檯上，旁邊擺著一碗薄荷糖。它將七點航行提前了四分鐘，最後一次航行則提前了十一分鐘，而閱讀它的人都不認為這些數字才是關鍵。	1041	1	[]	8
+lane13-f3A	long	p2	A timetable is a promise made in advance by people who understand how rarely the sea keeps promises. The authority had spent the previous season apologising for cancellations, and the new document was an attempt to apologise less often by admitting more about the weather, the tides, and the age of the boats.	時刻表是那些明白大海很少遵守承諾的人，事先做出的承諾。當局在上一個季節中一直為取消行程道歉，而這份新文件則是試圖透過更多地提及天氣、潮汐以及船隻年代，來減少道歉的次數。	962	1	[]	8
+lane13-f3A	long	h2-1	How the review began	評論是如何開始的	1035	1	[]	-22
+lane13-f3A	long	p3	The review began with a spreadsheet of every crossing made in the previous three years, joined to a log of wind speeds recorded at the outer buoy. Two analysts spent a fortnight matching delays to conditions and found that almost half of the late sailings happened in a narrow band of wind directions that funnelled between the headland and the eastern breakwater.	審查工作始於一份記錄過去三年所有過境航行的試算表，並將其與外浮標所記錄的風速日誌相結合。兩名分析師花了兩週時間將延遲時間與航況進行比對，發現近半數的延遲航行發生在一個狹窄的風向帶中，該風向從岬角與東部防波堤之間匯流。	1127	1	[]	8
+lane13-f3A	long	p4	That finding changed the shape of the conversation. Instead of arguing about whether a particular morning had been unusually rough, the committee could point at a pattern that repeated itself three or four times a month and ask what the schedule should do about it in advance rather than afterwards.	這項發現改變了對話的形式。委員會不再爭論某個特定早晨是否異常艱苦，而是可以指出一個每月重複三到四次的模式，並提前而非事後詢問日程應如何處理。	797	1	[]	8
+lane13-f3A	long	p5	The harbourmaster, who had worked the crossing for nineteen years before taking the desk job, was sceptical of the spreadsheet at first. She pointed out that the buoy measures wind at a height no deck experiences and that a single number cannot describe a sea that arrives from two directions at once.	港口管理員在接手這份文職之前，曾在渡口工作十九年，起初對那份試算表持懷疑態度。她指出，浮標在高空測量的風力是任何甲板都不會經歷的，而單一數字無法描述一片同時從兩面而來的海域。	1995	1	[]	8
+lane13-f3A	long	quote	We do not need a forecast that is always right. We need a promise that is honest enough that people can plan around it.	我們不需要一個總是正確的預報。我們需要的是一個足夠誠實的承諾，讓人們能據此制定計畫。	1672	1	[]	8
+lane13-f3A	long	h2-2	The tidal window	潮汐窗	2233	1	[]	-22
+lane13-f3A	long	p6	The eastern pier was built for boats that were shorter than the ones now in service, and at the lowest tides of the month the ramp sits at an angle that makes loading slow. The authority had quietly absorbed the cost of that angle for years by padding the turnaround time, which meant the published schedule was already a generous document nobody trusted.	東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過延長周轉時間來抵銷這種角度的成本，這意味著公布的時刻表已是一份寬厚的文件，卻不被任何人信任。	2164	1	[]	8
+lane13-f3A	long	p7	Padding is a strange kind of honesty. It protects the operator from blame and costs the passenger a few minutes every day, and because the pad is invisible, passengers learn to treat the printed time as an aspiration. One of the review's recommendations was to publish the tide window instead of hiding it inside an unexplained gap.	填充是一種奇特的誠實。它能讓駕駛者免於被指責，每天也能為乘客省去幾分鐘；而且由於填充處是隱形的，乘客會學會將印製的時間視為一種嚮往。評論中的建議之一，是將潮汐窗公開，而非將其隱藏在一個不明原因的空隙中。	2183	1	[]	8
+lane13-f3A	long	p8	That recommendation produced the longest argument of the winter. Publishing the window would mean admitting that some crossings cannot be punctual, and the authority's board was worried that a visible constraint would look like an excuse rather than a plan.	那項建議引發了整個冬天最長久的爭論。公布窗口意味著必須承認某些交叉點無法準時，而當局的董事會則擔心，一旦出現明顯的限制，這看起來會像是一個藉口，而非一項計畫。	2255	1	[]	8
+lane13-f3A	long	figure	Crossings delayed by more than five minutes, by month, 2023 to 2026. The autumn band is narrower than the spring band but twice as deep, and both track the same wind direction.	2023 至 2026 年，交叉路徑延遲了五分鐘以上。秋季帶狀區域比春季帶狀區域更窄，但深度為兩倍，且兩者的風向均相同。	3286	1	[]	7
+lane13-f3A	long	h2-3	What passengers said	乘客的說法	3420	1	[]	-22
+lane13-f3A	long	p9	The survey went out in three languages and came back with four thousand replies, which for a route of this size was unprecedented. The free-text answers were more useful than the ratings, because they described the situations that made a late boat expensive: a hospital appointment, a shift handover, a school gate that closes at ten past eight.	該調查以三種語言發布，共收到四千份回覆，在如此規模的路線中，此舉尚屬前所未有。自由回答比評分更為實用，因為它們描述了導致船程延遲而產生費用的情況：醫院預約、班次交接，以及晚上八點十分關閉的校門。	2625	1	[]	8
+lane13-f3A	long	p10	One respondent wrote that she did not mind waiting when she knew the wait was coming, and that the worst mornings were the ones where the board showed a time that had already passed. Several others described the same thing in different words, and the pattern was impossible to ignore.	一名受訪者寫道，她不介意等待，因為她知道等待的時刻已然到來；而最糟糕的早晨，就是那些時間表上已過的早晨。其他幾人也用不同的措辭描述了同樣的情況，這種模式令人無法忽視。	2714	1	[]	8
+lane13-f3A	long	p11	The review team began to think of the timetable as two documents: the one printed on the wall and the one the authority actually believed. Closing the distance between them looked like a cheaper improvement than buying a faster boat, and it had the advantage of being possible within a single budget cycle.	審查團隊開始將時刻表視為兩份文件：一份印在牆上的，另一份則是當局實際認為的版本。縮短兩者之間的距離看起來比購買更快的船更便宜，且具有能在單一預算週期內完成的優勢。	2739	1	[]	8
+lane13-f3A	long	h2-4	Freight, crews, and the night crossing	貨運、船班與夜間航行	3449	1	[]	11
+lane13-f3A	long	p12	Freight operators had the least patience for the review and the most to lose from a badly sequenced change. A van that misses the nine o'clock crossing loses a morning of deliveries on the far side, and two of the island's three grocers plan their week around that single sailing.	貨運業者對這次調度糟糕的變動最不耐煩，也最難以承受。一輛錯過九點交匯處的貨車，會損失另一端早晨的配送量，而島上三家雜貨店中的兩家，則將整週的行程都圍繞著那次航行展開。	2806	1	[]	8
+lane13-f3A	long	p13	Crew rest rules set a hard boundary around any discussion of the night crossing. The last boat cannot leave later than it does without shortening the interval before the first morning sailing, and shortening that interval is the one change the union has consistently refused to consider.	船員休息規則為任何關於夜間航行的討論設定了嚴格的界限。最後一艘船不得比原先更晚離開，否則將縮短首航前的間隔；而縮短該間隔正是該聯盟一直拒絕考慮的唯一變動。	3002	1	[]	8
+lane13-f3A	long	p14	So the review worked backwards from the morning. Everything else, including the length of the evening gap, was negotiable as long as the first boat left on time with a full crew and a rested master, which is why the final document looks less like a timetable than a chain of dependencies with a hull attached.	所以那份審核是從早上起就反向操作的。其他所有細節，包括晚上的空檔時間，只要第一艘船能準時出發、船員全員到齊且船長已休息，這些都可以協商。這就是為什麼最終文件看起來與其說是時刻表，不如說是一連串附著船體的依賴關係。	3915	1	[]	8
+lane13-f3A	long	p15	The cost model added a further constraint that nobody had expected. Running the same number of crossings with a wider buffer cost slightly less in fuel, because boats that are not racing a deadline hold a steadier speed, and slightly more in staff hours, because the turnaround allowance grew at both ends of the day.	成本模型增加了一項出乎意料的限制。在相同數量的過渡過程中，若緩衝成本較高，燃料消耗會略微減少，因為未在截止日期前競賽的船隻速度較穩定；而若轉向容許時間在一天的兩端均有所增加，則人員工時會略微增加。	4079	1	[]	8
+lane13-f3A	long	p16	Island residents made the environmental case in the plainest terms available. The ferry is the clinic's supply line, the school's second bus, and the only way a plumber reaches a broken pump in February, so a schedule that fails quietly in bad weather is a public health problem dressed as a transport problem.	島民們以最簡單的措辭，闡明了環境問題的必要性。渡輪是診所的供水管線、學校的第二輛巴士，也是水管工在二月份才能觸及故障泵的唯一管道；因此，在惡劣天氣下悄然失效的時刻表，就像是一場偽裝成交通問題的公共衛生問題。	5237	1	[]	8
+lane13-f3A	long	p17	Ticketing changed too, though more slowly than the schedule. The authority replaced its paper punch cards with a scanner that works in the rain, and the first month produced a predictable crop of duplicate charges. The refunds were quick, and the goodwill survived mostly because the office answered the telephone.	票務系統也發生了變化，但進度比原定計劃慢。該機構將紙質打孔卡更換為可在雨中使用的掃描器，而首個月的重複計費情況十分可預見。退款速度很快，且良好的信譽之所以能維持，主要是因為辦公室會接聽電話。	5197	1	[]	8
+lane13-f3A	long	p18	By the time the final draft went to the board, the document had grown four appendices and lost two sailings. It also contained a sentence that would have been unthinkable a year earlier: when conditions exceed the stated limits, the crossing will not depart, and the decision will be published within twenty minutes.	等到最終草案提交給董事會時，文件已增加四個附件，並遺失了兩節航行紀錄。其中還包含一句一年前絕對無法想像的話：當條件超過規定限值時，航行將不發起，且決定將在二十分鐘內公布。	6156	1	[]	8
+lane13-f3A	long	p19	The board approved it by a single vote, which the harbourmaster described afterwards as the correct margin for a document that promises less and delivers more. The new schedule takes effect in three weeks, and the first test of it will not be the weather but whether anyone bothers to read the appendices.	董事會以單票通過，港口局長隨後將此評價為一份承諾少而交付多的文件所應有的正確分數。新時刻表將於三週後生效，而其首個考驗將非天氣，而是是否有人願意閱讀附錄。	6137	1	[]	8
+lane13-f3A	long	rail-title	In this report	本報告中	1236	1	[]	-16
+lane13-f3A	long	rail-1	How the review began	評論如何開始	1421	1	[]	4
+lane13-f3A	long	rail-2	The tidal window	潮汐窗	1421	1	[]	4
+lane13-f3A	long	rail-3	What passengers said	乘客評價	1421	1	[]	4
+lane13-f3A	long	rail-4	Freight and crews	貨運與船員	1421	1	[]	4
+lane13-f3A	long	rail-5	Decision timeline	決策時程	1421	1	[]	4
+lane13-f3A	long	rail-data-title	From the data desk	來自資料台	1236	1	[]	2
+lane13-f3A	long	rail-d1	3.1 years of crossings	3.1 年的跨越	1317	1	[]	4
+lane13-f3A	long	rail-d2	4,012 survey replies	4,012 則調查回覆	1350	1	[]	4
+lane13-f3A	long	rail-d3	19 staff interviews	19 次員工訪談	1435	1	[]	4
+lane13-f3A	long	foot-1	Harbor Review — coastal reporting since 1998	Harbor Review — 1998 年以來的沿海報導	6835	1	[]	6
+lane13-f3A	en	nav	Local news	當地新聞	530	1	[]	-20
+lane13-f3A	en	aside	More transport stories	更多交通故事	558	1	[]	6
+lane13-f3A	en	title	Weekend timetable changes	週末時刻表變更	487	1	[]	-33
+lane13-f3A	en	p0	The north entrance will remain closed until Friday. Trains will not stop here tonight.	北入口將關閉至週五。今晚列車將不在此停靠。	163	1	[]	8
+lane13-f3A	en	p1	The first train leaves at 7:30 tomorrow morning.	第一班列車將於明天早上 7:30 出發。	284	1	[]	8
+lane13-f3A	en	p2	Passengers may use the east gate at no extra cost.	乘客可免費使用東門。	433	1	[]	8
+lane13-f3A	en	p3	A free bus runs between the station and the museum every fifteen minutes.	每十五分鐘就有一班免費巴士在車站與博物館之間往返。	508	1	[]	8
+lane13-f3A	en	p4	Staff will be available to help visitors with heavy bags.	工作人員將會協助訪客搬運重型行李。	487	1	[]	8
+lane13-f3A	en	p5	The new timetable does not affect the airport express.	新時刻表不影響機場快線。	452	1	[]	8
+lane13-f3A	enCache	nav	Local news	當地新聞	5	1	[]	-20
+lane13-f3A	enCache	aside	More transport stories	更多交通故事	5	1	[]	6
+lane13-f3A	enCache	title	Weekend timetable changes	週末時刻表變更	5	1	[]	-33
+lane13-f3A	enCache	p0	The north entrance will remain closed until Friday. Trains will not stop here tonight.	北入口將關閉至週五。今晚列車將不在此停靠。	3	1	[]	8
+lane13-f3A	enCache	p1	The first train leaves at 7:30 tomorrow morning.	第一班列車將於明天早上 7:30 出發。	5	1	[]	8
+lane13-f3A	enCache	p2	Passengers may use the east gate at no extra cost.	乘客可免費使用東門。	5	1	[]	8
+lane13-f3A	enCache	p3	A free bus runs between the station and the museum every fifteen minutes.	每十五分鐘就有一班免費巴士在車站與博物館之間往返。	5	1	[]	8
+lane13-f3A	enCache	p4	Staff will be available to help visitors with heavy bags.	工作人員將會協助訪客搬運重型行李。	5	1	[]	8
+lane13-f3A	enCache	p5	The new timetable does not affect the airport express.	新時刻表不影響機場快線。	5	1	[]	8
+lane13-f3Q	cold	p0	市立図書館は今週の金曜日まで休館します。土曜日の午前九時から通常どおり開館します。	市立圖書館將關閉至本週五。週六上午九點起將恢復正常開館。	686	1	[]	8
+lane13-f3Q	cold	p1	返却期限は自動的に延長されます。	還書期限將自動延長。	730	1	[]	8
+lane13-f3Q	blind-three-1	h1	A school watches the river through a dry summer	一所學校在乾旱的夏天注視著河流	977	1	[]	8
+lane13-f3Q	blind-three-1	1	Our class has been measuring the river behind the sports ground since April. Every Monday two pupils walk down with a notebook before the first lesson.	我們班從四月起就在運動場後方的河流邊量測。每週一，兩名學生在第一節課前會帶著筆記本走下去。	310	1	[]	8
+lane13-f3Q	blind-three-1	2	A retired engineer helped us fix a ruler to one of the wooden posts under the footbridge. Even from the path we can see where the water reaches.	一名退休工程師幫我們修理了天橋下方一根木柱的尺子。即使從路徑上也能看出水流的位置。	925	1	[]	8
+lane13-f3Q	blind-three-1	3	We took our first reading from the bridge and then tried again from the steps. From below we could see that the ruler was leaning slightly to the left.	我們先從橋上讀了第一遍，然後從階梯上再次試讀。從下方可以看到尺子稍微向左傾斜。	925	1	[]	8
+lane13-f3Q	blind-three-1	4	By the middle of June the bank on our side was dry enough to walk on. We found a pair of glasses in the mud but couldn't find their owner.	到了六月中旬，我們這邊的水已經乾到可以走路了。我們在泥濘中發現了一副眼鏡，但沒找到它的主人。	1007	1	[]	8
+lane13-f3Q	blind-three-1	5	There was hardly any current near the edge, so we threw an orange peel a little farther out. It went under the bridge in less than a minute.	水邊幾乎沒有水流，所以我們把一片橘子皮扔得稍微遠一點。不到一分鐘，它就穿過了橋底。	1007	1	[]	8
+lane13-f3Q	blind-three-1	6	We never enter the water, even when it looks shallow. If something gets stuck, we leave it there and tell the teacher where it is.	即使看起來很淺，我們也從不進入水裡。如果有東西卡住了，我們就把它留在那裡，並告訴老師在哪裡。	984	1	[]	8
+lane13-f3Q	blind-three-1	7	After the storm our usual spot was under water. For the first time since we started, the only entry in the book was the date.	風暴過後，我們平時的位置就在水下。自從開始以來，書中唯一的記載就是日期。	984	1	[]	8
+lane13-f3Q	blind-three-1	8	The following week the level had fallen by twelve centimetres. That was still high enough to cover the bottom step.	接下來的一週，高度下降了 12 公分。這仍足以覆蓋底層階梯。	851	1	[]	8
+lane13-f3Q	blind-three-1	9	In September we'll give our notes to the new class. They can carry on with the same ruler, but they'll need a new book.	九月我們會將筆記交給新班級。他們可以繼續使用同一把尺子，但需要一本新書。	851	1	[]	8
+lane13-f3Q	blind-three-2	h1	町のパン屋で朝の仕事を教わった	在鎮上的麵包店學了早上的工作	868	1	[]	4
+lane13-f3Q	blind-three-2	10	駅前のパン屋で働き始めて、今日で三週間になります。朝の五時に裏口を開けるのは、まだ店長の役目です。	在車站前的麵包店工作到今天已經三週了。早上五點開後門，還在擔任店長的職責。	235	1	[]	8
+lane13-f3Q	blind-three-2	11	最初の一週間は、前の日に使った道具を棚に戻すところから始めました。先週からは粉の重さも量っています。	第一週，我從將前一天用過的工具放回架子開始。從上週起，我也開始量粉的重量。	760	1	[]	8
+lane13-f3Q	blind-three-2	12	月曜日はいつもより少し多めに水を入れます。日曜日に休んでいる間に、袋の中の粉が乾いてしまうからだそうです。	週一我會比平時多加一些水。據說是因為在週日休息期間，聽說袋子裡的粉會乾掉。	760	1	[]	8
+lane13-f3Q	blind-three-2	13	生地が手にくっついても、すぐに粉を足してはいけません。店長は私に、手を少しぬらしてからもう一度触ってみるように言いました。	布料黏在手上，也不要立刻補粉。店長叫我把手稍微弄濕一下，再摸一下。	826	1	[]	8
+lane13-f3Q	blind-three-2	14	丸めたものから順に布をかけ、十分ほど休ませます。その間に、隣の台でくるみを細かく刻んでおきます。	依序將捲好的布料覆在上面，讓它靜置十分鐘左右。這期間，在旁邊的台上將核桃切碎。	826	1	[]	8
+lane13-f3Q	blind-three-2	15	型に入れる前に、中の空気を軽く抜きます。昨日は力を入れすぎたせいか、焼き上がっても思ったほど高さが出ませんでした。	在放入模具之前，先輕輕排出裡面的空氣。可能是昨天用力過猛，烤好後的高度沒有想像中那麼高。	827	1	[]	8
+lane13-f3Q	blind-three-2	16	最初の二本は、奥よりも手前のほうに焼き色がついていました。そこで次の二本は途中で向きを変えました。	前兩根的烤色偏向前方而非後方。因此，接下來的兩根我在半路改變了方向。	827	1	[]	8
+lane13-f3Q	blind-three-2	17	耳を切り落としてほしいと言われても、焼いた直後は包丁を入れません。冷めるまでは、切ったところからつぶれてしまうそうです。	即便被要求切掉耳朵，剛烤好時也不會動刀。據說在冷卻之前，聽說會從切割處就被壓扁。	819	1	[]	8
+lane13-f3Q	blind-three-2	18	開店前に売り場へ出したのは六本だけでした。残りは、昼に受け取りに来るお客さんのために取ってあります。	開店前，賣場僅將六根送到賣場。其餘的則留給中午來取貨的顧客。	819	1	[]	8
+lane13-f3Q	long	nav-1	Coastal	沿海	1367	1	[]	5
+lane13-f3Q	long	nav-2	Transit	過境	1367	1	[]	5
+lane13-f3Q	long	nav-3	Weather	天氣	1367	1	[]	5
+lane13-f3Q	long	nav-4	Data desk	資料櫃	1367	1	[]	5
+lane13-f3Q	long	nav-5	Archive	檔案	1367	1	[]	5
+lane13-f3Q	long	nav-6	Subscribe	訂閱	1367	1	[]	5
+lane13-f3Q	long	title	The long road to a reliable ferry timetable	通往可靠渡輪時刻表的漫長路程	1012	1	[]	10
+lane13-f3Q	long	standfirst	For eleven months, a small harbor authority rewrote the schedule that six thousand people depend on every day. The arguments over minutes turned out to be arguments about trust.	十一個月來，一家小型港口管理機構改寫了每天有六千人依賴的時刻表。關於分鐘數的爭論，最終變成了關於信任的爭論。	320	1	[]	10
+lane13-f3Q	long	p1	The first draft of the winter timetable arrived on a Tuesday, stapled into three bundles and left on the counter of the booking office beside a bowl of peppermints. It moved the seven o'clock sailing four minutes earlier and the last crossing eleven minutes later, and nobody who read it believed those numbers were the important part.	冬季時刻表的初稿於週二送達，被分成三束，放在預訂處的櫃檯上，旁邊擺著一碗薄荷糖。它將七點航行提前了四分鐘，最後一次航行則提前了十一分鐘，而閱讀它的人都不認為這些數字才是關鍵。	1095	1	[]	8
+lane13-f3Q	long	p2	A timetable is a promise made in advance by people who understand how rarely the sea keeps promises. The authority had spent the previous season apologising for cancellations, and the new document was an attempt to apologise less often by admitting more about the weather, the tides, and the age of the boats.	時刻表是那些明白大海很少遵守承諾的人，事先做出的承諾。當局在上一個季節中一直為取消行程道歉，而這份新文件則是試圖透過更多地提及天氣、潮汐以及船隻年代，來減少道歉的次數。	992	1	[]	8
+lane13-f3Q	long	h2-1	How the review began	評論是如何開始的	1056	1	[]	-22
+lane13-f3Q	long	p3	The review began with a spreadsheet of every crossing made in the previous three years, joined to a log of wind speeds recorded at the outer buoy. Two analysts spent a fortnight matching delays to conditions and found that almost half of the late sailings happened in a narrow band of wind directions that funnelled between the headland and the eastern breakwater.	審查工作始於一份記錄過去三年所有過境航行的試算表，並將其與外浮標所記錄的風速日誌相結合。兩名分析師花了兩週時間將延遲時間與航況進行比對，發現近半數的延遲航行發生在一個狹窄的風向帶中，該風向從岬角與東部防波堤之間匯流。	1172	1	[]	8
+lane13-f3Q	long	p4	That finding changed the shape of the conversation. Instead of arguing about whether a particular morning had been unusually rough, the committee could point at a pattern that repeated itself three or four times a month and ask what the schedule should do about it in advance rather than afterwards.	這項發現改變了對話的形式。委員會不再爭論某個特定早晨是否異常艱苦，而是可以指出一個每月重複三到四次的模式，並提前而非事後詢問日程應如何處理。	826	1	[]	8
+lane13-f3Q	long	p5	The harbourmaster, who had worked the crossing for nineteen years before taking the desk job, was sceptical of the spreadsheet at first. She pointed out that the buoy measures wind at a height no deck experiences and that a single number cannot describe a sea that arrives from two directions at once.	港口管理員在接手這份文職之前，曾在渡口工作十九年，起初對那份試算表持懷疑態度。她指出，浮標在高空測量的風力是任何甲板都無法體驗到的，而單一數字無法描述一片同時從兩面而來的海域。	2159	1	[]	8
+lane13-f3Q	long	quote	We do not need a forecast that is always right. We need a promise that is honest enough that people can plan around it.	我們不需要一個總是正確的預報。我們需要的是一個足夠誠實的承諾，讓人們能據此制定計畫。	1790	1	[]	8
+lane13-f3Q	long	h2-2	The tidal window	潮汐窗	2405	1	[]	-22
+lane13-f3Q	long	p6	The eastern pier was built for boats that were shorter than the ones now in service, and at the lowest tides of the month the ramp sits at an angle that makes loading slow. The authority had quietly absorbed the cost of that angle for years by padding the turnaround time, which meant the published schedule was already a generous document nobody trusted.	東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過延長周轉時間來抵銷這種角度的成本，這意味著公布的時刻表已是一份寬厚的文件，卻不被任何人信任。	2334	1	[]	8
+lane13-f3Q	long	p7	Padding is a strange kind of honesty. It protects the operator from blame and costs the passenger a few minutes every day, and because the pad is invisible, passengers learn to treat the printed time as an aspiration. One of the review's recommendations was to publish the tide window instead of hiding it inside an unexplained gap.	填充是一種奇特的誠實。它能讓駕駛者免於被指責，每天也能為乘客省去幾分鐘；而且由於填充處是隱形的，乘客會學會將印製的時間視為一種嚮往。評論中的建議之一，是將潮汐窗公開，而非將其隱藏在一個不明原因的空隙中。	2354	1	[]	8
+lane13-f3Q	long	p8	That recommendation produced the longest argument of the winter. Publishing the window would mean admitting that some crossings cannot be punctual, and the authority's board was worried that a visible constraint would look like an excuse rather than a plan.	那項建議引發了整個冬天最長久的爭論。公布窗口意味著必須承認某些交叉點無法準時，而當局的董事會則擔心，一旦出現明顯的限制，這看起來會像是一個藉口，而非一項計畫。	2468	1	[]	8
+lane13-f3Q	long	figure	Crossings delayed by more than five minutes, by month, 2023 to 2026. The autumn band is narrower than the spring band but twice as deep, and both track the same wind direction.	2023 至 2026 年，交叉路徑延遲了五分鐘以上。秋季帶狀區域比春季帶狀區域更窄，但深度為兩倍，且兩者的風向均相同。	3542	1	[]	7
+lane13-f3Q	long	h2-3	What passengers said	乘客的說法	3664	1	[]	-22
+lane13-f3Q	long	p9	The survey went out in three languages and came back with four thousand replies, which for a route of this size was unprecedented. The free-text answers were more useful than the ratings, because they described the situations that made a late boat expensive: a hospital appointment, a shift handover, a school gate that closes at ten past eight.	該調查以三種語言發布，共收到四千份回覆，在如此規模的路線中，此舉尚屬前所未有。自由回答比評分更為實用，因為它們描述了導致船程延遲而產生費用的情況：醫院預約、班次交接，以及晚上八點十分關閉的校門。	2831	1	[]	8
+lane13-f3Q	long	p10	One respondent wrote that she did not mind waiting when she knew the wait was coming, and that the worst mornings were the ones where the board showed a time that had already passed. Several others described the same thing in different words, and the pattern was impossible to ignore.	一名受訪者寫道，她不介意等待，因為她知道等待的時刻已然到來；而最糟糕的早晨，就是那些時間表上已過的早晨。其他幾人也用不同的措辭描述了同樣的情況，這種模式令人無法忽視。	2931	1	[]	8
+lane13-f3Q	long	p11	The review team began to think of the timetable as two documents: the one printed on the wall and the one the authority actually believed. Closing the distance between them looked like a cheaper improvement than buying a faster boat, and it had the advantage of being possible within a single budget cycle.	審查團隊開始將時刻表視為兩份文件：一份印在牆上的，另一份則是當局實際認為的版本。縮短兩者之間的距離看起來比購買更快的船更便宜，且具有能在單一預算週期內完成的優勢。	2958	1	[]	8
+lane13-f3Q	long	h2-4	Freight, crews, and the night crossing	貨運、船班與夜間航行	3697	1	[]	11
+lane13-f3Q	long	p12	Freight operators had the least patience for the review and the most to lose from a badly sequenced change. A van that misses the nine o'clock crossing loses a morning of deliveries on the far side, and two of the island's three grocers plan their week around that single sailing.	貨運業者對這次調度糟糕的變動最不耐煩，也最難以承受。一輛錯過九點交匯處的貨車，會損失另一端早晨的配送量，而島上三家雜貨店中的兩家，則將整週的行程都圍繞著那次航行展開。	3066	1	[]	8
+lane13-f3Q	long	p13	Crew rest rules set a hard boundary around any discussion of the night crossing. The last boat cannot leave later than it does without shortening the interval before the first morning sailing, and shortening that interval is the one change the union has consistently refused to consider.	船員休息規則為任何關於夜間航行的討論設定了嚴格的界限。最後一艘船不得比原先更晚離開，否則將縮短首航前的間隔；而縮短該間隔正是該聯盟一直拒絕考慮的唯一變動。	3252	1	[]	8
+lane13-f3Q	long	p14	So the review worked backwards from the morning. Everything else, including the length of the evening gap, was negotiable as long as the first boat left on time with a full crew and a rested master, which is why the final document looks less like a timetable than a chain of dependencies with a hull attached.	所以那份審核是從早上起就反向操作的。其他所有細節，包括晚上的空檔時間，只要第一艘船能準時出發、船員全員到齊且船長已休息，這些都可以協商。這就是為什麼最終文件看起來與其說是時刻表，不如說是一連串附著船體的依賴關係。	4197	1	[]	8
+lane13-f3Q	long	p15	The cost model added a further constraint that nobody had expected. Running the same number of crossings with a wider buffer cost slightly less in fuel, because boats that are not racing a deadline hold a steadier speed, and slightly more in staff hours, because the turnaround allowance grew at both ends of the day.	成本模型增加了一項出乎意料的限制。在相同數量的過渡過程中，若緩衝成本較高，燃料消耗會略微減少，因為未在截止日期前競賽的船隻速度較穩定；而若轉向容許時間在一天的兩端均有所增加，則人員工時會略微增加。	4181	1	[]	8
+lane13-f3Q	long	p16	Island residents made the environmental case in the plainest terms available. The ferry is the clinic's supply line, the school's second bus, and the only way a plumber reaches a broken pump in February, so a schedule that fails quietly in bad weather is a public health problem dressed as a transport problem.	島民們以最簡單的措辭，闡明了環境問題的必要性。渡輪是診所的供水管線、學校的第二輛巴士，也是水管工在二月份才能觸及故障泵的唯一管道；因此，在惡劣天氣下悄然失效的時刻表，就像是一場偽裝成交通問題的公共衛生問題。	5258	1	[]	8
+lane13-f3Q	long	p17	Ticketing changed too, though more slowly than the schedule. The authority replaced its paper punch cards with a scanner that works in the rain, and the first month produced a predictable crop of duplicate charges. The refunds were quick, and the goodwill survived mostly because the office answered the telephone.	票務系統也發生了變化，但進度比原定計劃慢。該機構將紙質打孔卡更換為可在雨中使用的掃描器，而首個月的重複計費情況十分可預見。退款速度很快，且良好的信譽之所以能維持，主要是因為辦公室會接聽電話。	5217	1	[]	8
+lane13-f3Q	long	p18	By the time the final draft went to the board, the document had grown four appendices and lost two sailings. It also contained a sentence that would have been unthinkable a year earlier: when conditions exceed the stated limits, the crossing will not depart, and the decision will be published within twenty minutes.	等到最終草案提交給董事會時，文件已增加四個附件，並遺失了兩節航行紀錄。其中還包含一句一年前絕對無法想像的話：當條件超過規定限值時，航行將不發起，且決定將在二十分鐘內公布。	6204	1	[]	8
+lane13-f3Q	long	p19	The board approved it by a single vote, which the harbourmaster described afterwards as the correct margin for a document that promises less and delivers more. The new schedule takes effect in three weeks, and the first test of it will not be the weather but whether anyone bothers to read the appendices.	董事會以單票通過，港口局長隨後將此評價為一份承諾少而交付多的文件所應有的正確分數。新時刻表將於三週後生效，而其首個考驗將非天氣，而是是否有人願意閱讀附錄。	6182	1	[]	8
+lane13-f3Q	long	rail-title	In this report	本報告中	1289	1	[]	-16
+lane13-f3Q	long	rail-1	How the review began	評論如何開始	1483	1	[]	4
+lane13-f3Q	long	rail-2	The tidal window	潮汐窗	1483	1	[]	4
+lane13-f3Q	long	rail-3	What passengers said	乘客評價	1483	1	[]	4
+lane13-f3Q	long	rail-4	Freight and crews	貨運與船員	1483	1	[]	4
+lane13-f3Q	long	rail-5	Decision timeline	決策時程	1483	1	[]	4
+lane13-f3Q	long	rail-data-title	From the data desk	來自資料台	1289	1	[]	2
+lane13-f3Q	long	rail-d1	3.1 years of crossings	3.1 年的跨越	1386	1	[]	4
+lane13-f3Q	long	rail-d2	4,012 survey replies	4,012 則調查回覆	1430	1	[]	4
+lane13-f3Q	long	rail-d3	19 staff interviews	19 次員工訪談	1500	1	[]	4
+lane13-f3Q	long	foot-1	Harbor Review — coastal reporting since 1998	Harbor Review — 1998 年以來的沿海報導	6869	1	[]	6
+lane13-f3Q	en	nav	Local news	當地新聞	515	1	[]	-20
+lane13-f3Q	en	aside	More transport stories	更多交通故事	543	1	[]	6
+lane13-f3Q	en	title	Weekend timetable changes	週末時刻表變更	477	1	[]	-33
+lane13-f3Q	en	p0	The north entrance will remain closed until Friday. Trains will not stop here tonight.	北入口將關閉至週五。今晚列車將不在此停靠。	151	1	[]	8
+lane13-f3Q	en	p1	The first train leaves at 7:30 tomorrow morning.	第一班列車將於明天早上 7:30 出發。	272	1	[]	8
+lane13-f3Q	en	p2	Passengers may use the east gate at no extra cost.	乘客可免費使用東門。	417	1	[]	8
+lane13-f3Q	en	p3	A free bus runs between the station and the museum every fifteen minutes.	每十五分鐘就有一班免費巴士在車站與博物館之間往返。	493	1	[]	8
+lane13-f3Q	en	p4	Staff will be available to help visitors with heavy bags.	工作人員將會協助訪客搬運重型行李。	470	1	[]	8
+lane13-f3Q	en	p5	The new timetable does not affect the airport express.	新時刻表不影響機場快線。	436	1	[]	8
+lane13-f3Q	enCache	nav	Local news	當地新聞	5	1	[]	-20
+lane13-f3Q	enCache	aside	More transport stories	更多交通故事	5	1	[]	6
+lane13-f3Q	enCache	title	Weekend timetable changes	週末時刻表變更	5	1	[]	-33
+lane13-f3Q	enCache	p0	The north entrance will remain closed until Friday. Trains will not stop here tonight.	北入口將關閉至週五。今晚列車將不在此停靠。	3	1	[]	8
+lane13-f3Q	enCache	p1	The first train leaves at 7:30 tomorrow morning.	第一班列車將於明天早上 7:30 出發。	5	1	[]	8
+lane13-f3Q	enCache	p2	Passengers may use the east gate at no extra cost.	乘客可免費使用東門。	5	1	[]	8
+lane13-f3Q	enCache	p3	A free bus runs between the station and the museum every fifteen minutes.	每十五分鐘就有一班免費巴士在車站與博物館之間往返。	5	1	[]	8
+lane13-f3Q	enCache	p4	Staff will be available to help visitors with heavy bags.	工作人員將會協助訪客搬運重型行李。	5	1	[]	8
+lane13-f3Q	enCache	p5	The new timetable does not affect the airport express.	新時刻表不影響機場快線。	5	1	[]	8
+lane13-d1A	cold	p0	市立図書館は今週の金曜日まで休館します。土曜日の午前九時から通常どおり開館します。	市立圖書館將關閉至本週五。週六上午九點起將恢復正常開館。	444	1	[]	8
+lane13-d1A	cold	p1	返却期限は自動的に延長されます。	還書期限將自動延長。	490	1	[]	8
+lane13-d1A	blind-three-1	h1	A school watches the river through a dry summer	一所學校在乾旱的夏天注視著河流	1021	1	[]	8
+lane13-d1A	blind-three-1	1	Our class has been measuring the river behind the sports ground since April. Every Monday two pupils walk down with a notebook before the first lesson.	我們班從四月起就在運動場後方的河流邊量測。每週一，兩名學生在第一節課前會帶著筆記本走下去。	292	1	[]	8
+lane13-d1A	blind-three-1	2	A retired engineer helped us fix a ruler to one of the wooden posts under the footbridge. Even from the path we can see where the water reaches.	一名退休工程師幫我們修理了天橋下方一根木柱的尺子。即使從路徑上也能看出水流的位置。	948	1	[]	8
+lane13-d1A	blind-three-1	3	We took our first reading from the bridge and then tried again from the steps. From below we could see that the ruler was leaning slightly to the left.	我們先從橋上讀了第一遍，然後從階梯上再次試讀。從下方可以看到尺子稍微向左傾斜。	948	1	[]	8
+lane13-d1A	blind-three-1	4	By the middle of June the bank on our side was dry enough to walk on. We found a pair of glasses in the mud but couldn't find their owner.	到了六月中旬，我們這邊的水已經乾到可以走路了。我們在泥濘中發現了一副眼鏡，但沒找到它的主人。	1066	1	[]	8
+lane13-d1A	blind-three-1	5	There was hardly any current near the edge, so we threw an orange peel a little farther out. It went under the bridge in less than a minute.	水邊幾乎沒有水流，所以我們把一片橘子皮扔得稍微遠一點。不到一分鐘，它就穿過了橋底。	1066	1	[]	8
+lane13-d1A	blind-three-1	6	We never enter the water, even when it looks shallow. If something gets stuck, we leave it there and tell the teacher where it is.	即使看起來很淺，我們也從不進入水裡。如果有東西卡住了，我們就把它留在那裡，並告訴老師在哪裡。	1035	1	[]	8
+lane13-d1A	blind-three-1	7	After the storm our usual spot was under water. For the first time since we started, the only entry in the book was the date.	風暴過後，我們平時的位置就在水下。自從開始以來，書中唯一的記載就是日期。	1035	1	[]	8
+lane13-d1A	blind-three-1	8	The following week the level had fallen by twelve centimetres. That was still high enough to cover the bottom step.	接下來的一週，高度下降了 12 公分。這仍足以覆蓋底層階梯。	819	1	[]	8
+lane13-d1A	blind-three-1	9	In September we'll give our notes to the new class. They can carry on with the same ruler, but they'll need a new book.	九月我們會將筆記交給新班級。他們可以繼續使用同一把尺子，但需要一本新書。	819	1	[]	8
+lane13-d1A	blind-three-2	h1	町のパン屋で朝の仕事を教わった	在鎮上的麵包店學了早上的工作	1189	1	[]	4
+lane13-d1A	blind-three-2	10	駅前のパン屋で働き始めて、今日で三週間になります。朝の五時に裏口を開けるのは、まだ店長の役目です。	在車站前的麵包店工作到今天已經三週了。早上五點開後門，還在擔任店長的職責。	243	1	[]	8
+lane13-d1A	blind-three-2	11	最初の一週間は、前の日に使った道具を棚に戻すところから始めました。先週からは粉の重さも量っています。	第一週，我從將前一天用過的工具放回架子開始。從上週起，我也開始量粉的重量。	1000	1	[]	8
+lane13-d1A	blind-three-2	12	月曜日はいつもより少し多めに水を入れます。日曜日に休んでいる間に、袋の中の粉が乾いてしまうからだそうです。	週一我會比平時多加一些水。據說是因為在週日休息期間，聽說袋子裡的粉會乾掉。	1000	1	[]	8
+lane13-d1A	blind-three-2	13	生地が手にくっついても、すぐに粉を足してはいけません。店長は私に、手を少しぬらしてからもう一度触ってみるように言いました。	布料黏在手上，也不要立刻補粉。店長叫我把手稍微弄濕一下，再摸一下。	1136	1	[]	8
+lane13-d1A	blind-three-2	14	丸めたものから順に布をかけ、十分ほど休ませます。その間に、隣の台でくるみを細かく刻んでおきます。	依序將捲好的布料覆在上面，讓它靜置十分鐘左右。這期間，在旁邊的台上將核桃切碎。	1136	1	[]	8
+lane13-d1A	blind-three-2	15	型に入れる前に、中の空気を軽く抜きます。昨日は力を入れすぎたせいか、焼き上がっても思ったほど高さが出ませんでした。	在放入模具之前，先輕輕排出裡面的空氣。可能是昨天用力過猛，烤好後的高度沒有想像中那麼高。	1137	1	[]	8
+lane13-d1A	blind-three-2	16	最初の二本は、奥よりも手前のほうに焼き色がついていました。そこで次の二本は途中で向きを変えました。	前兩根的烤色偏向前方而非後方。因此，接下來的兩根我在半路改變了方向。	1137	1	[]	8
+lane13-d1A	blind-three-2	17	耳を切り落としてほしいと言われても、焼いた直後は包丁を入れません。冷めるまでは、切ったところからつぶれてしまうそうです。	即便被要求切掉耳朵，剛烤好時也不會動刀。據說在冷卻之前，聽說會從切割處就被壓扁。	1124	1	[]	8
+lane13-d1A	blind-three-2	18	開店前に売り場へ出したのは六本だけでした。残りは、昼に受け取りに来るお客さんのために取ってあります。	開店前，賣場僅將六根送到賣場。其餘的則留給中午來取貨的顧客。	1124	1	[]	8
+lane13-d1A	long	nav-1	Coastal	沿海	1468	1	[]	5
+lane13-d1A	long	nav-2	Transit	過境	1468	1	[]	5
+lane13-d1A	long	nav-3	Weather	天氣	1468	1	[]	5
+lane13-d1A	long	nav-4	Data desk	資料櫃	1468	1	[]	5
+lane13-d1A	long	nav-5	Archive	檔案	1468	1	[]	5
+lane13-d1A	long	nav-6	Subscribe	訂閱	1468	1	[]	5
+lane13-d1A	long	title	The long road to a reliable ferry timetable	通往可靠渡輪時刻表的漫長路程	1063	1	[]	10
+lane13-d1A	long	standfirst	For eleven months, a small harbor authority rewrote the schedule that six thousand people depend on every day. The arguments over minutes turned out to be arguments about trust.	十一個月來，一家小型港口管理機構改寫了每天有六千人依賴的時刻表。關於分鐘數的爭論，最終變成了關於信任的爭論。	316	1	[]	10
+lane13-d1A	long	p1	The first draft of the winter timetable arrived on a Tuesday, stapled into three bundles and left on the counter of the booking office beside a bowl of peppermints. It moved the seven o'clock sailing four minutes earlier and the last crossing eleven minutes later, and nobody who read it believed those numbers were the important part.	冬季時刻表的初稿於週二送達，被分成三束，放在預訂處的櫃檯上，旁邊擺著一碗薄荷糖。它將七點航行提前了四分鐘，最後一次航行則提前了十一分鐘，而閱讀它的人都不認為這些數字才是關鍵。	1158	1	[]	8
+lane13-d1A	long	p2	A timetable is a promise made in advance by people who understand how rarely the sea keeps promises. The authority had spent the previous season apologising for cancellations, and the new document was an attempt to apologise less often by admitting more about the weather, the tides, and the age of the boats.	時刻表是那些明白大海很少遵守承諾的人，事先做出的承諾。當局在上一個季節中一直為取消行程道歉，而這份新文件則是試圖透過更多地提及天氣、潮汐以及船隻年代，來減少道歉的次數。	988	1	[]	8
+lane13-d1A	long	h2-1	How the review began	評論是如何開始的	1071	1	[]	-22
+lane13-d1A	long	p3	The review began with a spreadsheet of every crossing made in the previous three years, joined to a log of wind speeds recorded at the outer buoy. Two analysts spent a fortnight matching delays to conditions and found that almost half of the late sailings happened in a narrow band of wind directions that funnelled between the headland and the eastern breakwater.	審查工作始於一份記錄過去三年所有過境航行的試算表，並將其與外浮標所記錄的風速日誌相結合。兩名分析師花了兩週時間將延遲時間與航況進行比對，發現近半數的延遲航行發生在一個狹窄的風向帶中，該風向從岬角與東部防波堤之間匯流。	1236	1	[]	8
+lane13-d1A	long	p4	That finding changed the shape of the conversation. Instead of arguing about whether a particular morning had been unusually rough, the committee could point at a pattern that repeated itself three or four times a month and ask what the schedule should do about it in advance rather than afterwards.	這項發現改變了對話的形式。委員會不再爭論某個特定早晨是否異常艱苦，而是可以指出一個每月重複三到四次的模式，並提前而非事後詢問日程應如何處理。	822	1	[]	8
+lane13-d1A	long	p5	The harbourmaster, who had worked the crossing for nineteen years before taking the desk job, was sceptical of the spreadsheet at first. She pointed out that the buoy measures wind at a height no deck experiences and that a single number cannot describe a sea that arrives from two directions at once.	港口管理員在接手這份文職之前，曾在渡口工作十九年，起初對那份試算表持懷疑態度。她指出，浮標在高空測量的風力是任何甲板都不會經歷的，而單一數字無法描述一片同時從兩面而來的海域。	2801	1	[]	8
+lane13-d1A	long	quote	We do not need a forecast that is always right. We need a promise that is honest enough that people can plan around it.	我們不需要一個總是正確的預報。我們需要的是一個足夠誠實的承諾，讓人們能據此制定計畫。	1976	1	[]	8
+lane13-d1A	long	h2-2	The tidal window	潮汐窗	2907	1	[]	-22
+lane13-d1A	long	p6	The eastern pier was built for boats that were shorter than the ones now in service, and at the lowest tides of the month the ramp sits at an angle that makes loading slow. The authority had quietly absorbed the cost of that angle for years by padding the turnaround time, which meant the published schedule was already a generous document nobody trusted.	東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過延長周轉時間來抵銷這種角度的成本，這意味著公布的時刻表已是一份寬厚的文件，卻不被任何人信任。	3222	1	[]	8
+lane13-d1A	long	p7	Padding is a strange kind of honesty. It protects the operator from blame and costs the passenger a few minutes every day, and because the pad is invisible, passengers learn to treat the printed time as an aspiration. One of the review's recommendations was to publish the tide window instead of hiding it inside an unexplained gap.	填充是一種奇特的誠實。它能讓駕駛者免於被指責，每天也能為乘客省去幾分鐘；而且由於填充處是隱形的，乘客會學會將印製的時間視為一種嚮往。評論中的建議之一，是將潮汐窗公開，而非將其隱藏在一個不明原因的空隙中。	3291	1	[]	8
+lane13-d1A	long	p8	That recommendation produced the longest argument of the winter. Publishing the window would mean admitting that some crossings cannot be punctual, and the authority's board was worried that a visible constraint would look like an excuse rather than a plan.	那項建議引發了整個冬天最長久的爭論。公布窗口意味著必須承認某些交叉點無法準時，而當局的董事會則擔心，一旦出現明顯的限制，這看起來會像是一個藉口，而非一項計畫。	3359	1	[]	8
+lane13-d1A	long	figure	Crossings delayed by more than five minutes, by month, 2023 to 2026. The autumn band is narrower than the spring band but twice as deep, and both track the same wind direction.	2023 至 2026 年，交叉路徑延遲了五分鐘以上。秋季帶狀區域比春季帶狀區域更窄，但深度為兩倍，且兩者的風向均相同。	4453	1	[]	7
+lane13-d1A	long	h2-3	What passengers said	乘客的說法	4515	1	[]	-22
+lane13-d1A	long	p9	The survey went out in three languages and came back with four thousand replies, which for a route of this size was unprecedented. The free-text answers were more useful than the ratings, because they described the situations that made a late boat expensive: a hospital appointment, a shift handover, a school gate that closes at ten past eight.	該調查以三種語言發布，共收到四千份回覆，在如此規模的路線中，此舉尚屬前所未有。自由回答比評分更為實用，因為它們描述了導致船程延遲而產生費用的情況：醫院預約、班次交接，以及晚上八點十分關閉的校門。	3965	1	[]	8
+lane13-d1A	long	p10	One respondent wrote that she did not mind waiting when she knew the wait was coming, and that the worst mornings were the ones where the board showed a time that had already passed. Several others described the same thing in different words, and the pattern was impossible to ignore.	一名受訪者寫道，她不介意等待，因為她知道等待的時刻已然到來；而最糟糕的早晨，就是那些時間表上已過的早晨。其他幾人也用不同的措辭描述了同樣的情況，這種模式令人無法忽視。	4026	1	[]	8
+lane13-d1A	long	p11	The review team began to think of the timetable as two documents: the one printed on the wall and the one the authority actually believed. Closing the distance between them looked like a cheaper improvement than buying a faster boat, and it had the advantage of being possible within a single budget cycle.	審查團隊開始將時刻表視為兩份文件：一份印在牆上的，另一份則是當局實際認為的版本。縮短兩者之間的距離看起來比購買更快的船更便宜，且具有能在單一預算週期內完成的優勢。	4027	1	[]	8
+lane13-d1A	long	h2-4	Freight, crews, and the night crossing	貨運、船班與夜間航行	5591	1	[]	11
+lane13-d1A	long	p12	Freight operators had the least patience for the review and the most to lose from a badly sequenced change. A van that misses the nine o'clock crossing loses a morning of deliveries on the far side, and two of the island's three grocers plan their week around that single sailing.	貨運業者對這次調度糟糕的變動最不耐煩，也最難以承受。一輛錯過九點交匯處的貨車，會損失另一端早晨的配送量，而島上三家雜貨店中的兩家，則將整週的行程都圍繞著那次航行展開。	4121	1	[]	8
+lane13-d1A	long	p13	Crew rest rules set a hard boundary around any discussion of the night crossing. The last boat cannot leave later than it does without shortening the interval before the first morning sailing, and shortening that interval is the one change the union has consistently refused to consider.	船員休息規則為任何關於夜間航行的討論設定了嚴格的界限。最後一艘船不得比原先更晚離開，否則將縮短首航前的間隔；而縮短該間隔，正是該聯盟一直拒絕考慮的唯一變動。	5194	1	[]	8
+lane13-d1A	long	p14	So the review worked backwards from the morning. Everything else, including the length of the evening gap, was negotiable as long as the first boat left on time with a full crew and a rested master, which is why the final document looks less like a timetable than a chain of dependencies with a hull attached.	所以那份審核是從早上起就反向操作的。其他所有細節，包括晚上的空檔時間，只要第一艘船能準時出發、船員全員到齊且船長已休息，這些都可以協商。這就是為什麼最終文件看起來與其說是時刻表，不如說是一連串附著船體的依賴關係。	5464	1	[]	8
+lane13-d1A	long	p15	The cost model added a further constraint that nobody had expected. Running the same number of crossings with a wider buffer cost slightly less in fuel, because boats that are not racing a deadline hold a steadier speed, and slightly more in staff hours, because the turnaround allowance grew at both ends of the day.	成本模型增加了一項出乎意料的限制。在相同數量的過渡過程中，若緩衝成本較高，燃料消耗會略微減少，因為未在截止日期前競賽的船隻速度較穩定；而若轉向容許時間在一天的兩端均有所增加，則人員工時會略微增加。	5410	1	[]	8
+lane13-d1A	long	p16	Island residents made the environmental case in the plainest terms available. The ferry is the clinic's supply line, the school's second bus, and the only way a plumber reaches a broken pump in February, so a schedule that fails quietly in bad weather is a public health problem dressed as a transport problem.	島民們以最簡單的措辭，闡明了環境問題的必要性。渡輪是診所的供水管線、學校的第二輛巴士，也是水管工在二月份才能觸及故障泵的唯一管道；因此，在惡劣天氣下悄然失效的時刻表，就像是一場偽裝成交通問題的公共衛生問題。	5480	1	[]	8
+lane13-d1A	long	p17	Ticketing changed too, though more slowly than the schedule. The authority replaced its paper punch cards with a scanner that works in the rain, and the first month produced a predictable crop of duplicate charges. The refunds were quick, and the goodwill survived mostly because the office answered the telephone.	票務系統也發生了變化，但進度比原定計劃慢。該機構將紙質打孔卡更換為可在雨中使用的掃描器，而首個月的重複計費情況十分可預見。退款速度很快，且良好的信譽之所以能維持，主要是因為辦公室會接聽電話。	6127	1	[]	8
+lane13-d1A	long	p18	By the time the final draft went to the board, the document had grown four appendices and lost two sailings. It also contained a sentence that would have been unthinkable a year earlier: when conditions exceed the stated limits, the crossing will not depart, and the decision will be published within twenty minutes.	等到最終草案提交給董事會時，文件已增加四個附件，並遺失了兩節航行紀錄。其中還包含一句一年前絕對無法想像的話：當條件超過規定限值時，航行將不發起，且決定將在二十分鐘內公布。	6255	1	[]	8
+lane13-d1A	long	p19	The board approved it by a single vote, which the harbourmaster described afterwards as the correct margin for a document that promises less and delivers more. The new schedule takes effect in three weeks, and the first test of it will not be the weather but whether anyone bothers to read the appendices.	董事會以單票通過，港口局長隨後將此評價為一份承諾少而交付多的文件所應有的正確分數。新時刻表將於三週後生效，而其首個考驗將非天氣，而是是否有人願意閱讀附錄。	6226	1	[]	8
+lane13-d1A	long	rail-title	In this report	本報告中	1362	1	[]	-16
+lane13-d1A	long	rail-1	How the review began	評論如何開始	1608	1	[]	4
+lane13-d1A	long	rail-2	The tidal window	潮汐窗	1608	1	[]	4
+lane13-d1A	long	rail-3	What passengers said	乘客評價	1608	1	[]	4
+lane13-d1A	long	rail-4	Freight and crews	貨運與船員	1608	1	[]	4
+lane13-d1A	long	rail-5	Decision timeline	決策時程	1608	1	[]	4
+lane13-d1A	long	rail-data-title	From the data desk	來自資料台	1363	1	[]	2
+lane13-d1A	long	rail-d1	3.1 years of crossings	3.1 年的跨越	1469	1	[]	4
+lane13-d1A	long	rail-d2	4,012 survey replies	4,012 則調查回覆	1487	1	[]	4
+lane13-d1A	long	rail-d3	19 staff interviews	19 次員工訪談	1626	1	[]	4
+lane13-d1A	long	foot-1	Harbor Review — coastal reporting since 1998	Harbor Review — 1998 年以來的沿海報導	5873	1	[]	6
+lane13-d1A	en	nav	Local news	當地新聞	554	1	[]	-20
+lane13-d1A	en	aside	More transport stories	更多交通故事	582	1	[]	6
+lane13-d1A	en	title	Weekend timetable changes	週末時刻表變更	508	1	[]	-33
+lane13-d1A	en	p0	The north entrance will remain closed until Friday. Trains will not stop here tonight.	北入口將關閉至週五。今晚列車將不在此停靠。	159	1	[]	8
+lane13-d1A	en	p1	The first train leaves at 7:30 tomorrow morning.	第一班列車將於明天早上 7:30 出發。	290	1	[]	8
+lane13-d1A	en	p2	Passengers may use the east gate at no extra cost.	乘客可免費使用東門。	453	1	[]	8
+lane13-d1A	en	p3	A free bus runs between the station and the museum every fifteen minutes.	每十五分鐘就有一班免費巴士在車站與博物館之間往返。	531	1	[]	8
+lane13-d1A	en	p4	Staff will be available to help visitors with heavy bags.	工作人員將會協助訪客搬運重型行李。	508	1	[]	8
+lane13-d1A	en	p5	The new timetable does not affect the airport express.	新時刻表不影響機場快線。	471	1	[]	8
+lane13-d1A	enCache	nav	Local news	當地新聞	5	1	[]	-20
+lane13-d1A	enCache	aside	More transport stories	更多交通故事	5	1	[]	6
+lane13-d1A	enCache	title	Weekend timetable changes	週末時刻表變更	5	1	[]	-33
+lane13-d1A	enCache	p0	The north entrance will remain closed until Friday. Trains will not stop here tonight.	北入口將關閉至週五。今晚列車將不在此停靠。	3	1	[]	8
+lane13-d1A	enCache	p1	The first train leaves at 7:30 tomorrow morning.	第一班列車將於明天早上 7:30 出發。	5	1	[]	8
+lane13-d1A	enCache	p2	Passengers may use the east gate at no extra cost.	乘客可免費使用東門。	5	1	[]	8
+lane13-d1A	enCache	p3	A free bus runs between the station and the museum every fifteen minutes.	每十五分鐘就有一班免費巴士在車站與博物館之間往返。	5	1	[]	8
+lane13-d1A	enCache	p4	Staff will be available to help visitors with heavy bags.	工作人員將會協助訪客搬運重型行李。	5	1	[]	8
+lane13-d1A	enCache	p5	The new timetable does not affect the airport express.	新時刻表不影響機場快線。	5	1	[]	8
+lane13-d1Q	cold	p0	市立図書館は今週の金曜日まで休館します。土曜日の午前九時から通常どおり開館します。	市立圖書館將關閉至本週五。週六上午九點起將恢復正常開館。	474	1	[]	8
+lane13-d1Q	cold	p1	返却期限は自動的に延長されます。	還書期限將自動延長。	527	1	[]	8
+lane13-d1Q	blind-three-1	h1	A school watches the river through a dry summer	一所學校在乾旱的夏天注視著河流	1591	1	[]	8
+lane13-d1Q	blind-three-1	1	Our class has been measuring the river behind the sports ground since April. Every Monday two pupils walk down with a notebook before the first lesson.	我們班從四月起就在運動場後方的河流邊量測。每週一，兩名學生在第一節課前會帶著筆記本走下去。	329	1	[]	8
+lane13-d1Q	blind-three-1	2	A retired engineer helped us fix a ruler to one of the wooden posts under the footbridge. Even from the path we can see where the water reaches.	一名退休工程師幫我們修理了天橋下方一根木柱的尺子。即使從路徑上也能看出水流的位置。	1351	1	[]	8
+lane13-d1Q	blind-three-1	3	We took our first reading from the bridge and then tried again from the steps. From below we could see that the ruler was leaning slightly to the left.	我們先從橋上讀了第一遍，然後從階梯上再次試讀。從下方可以看到尺子稍微向左傾斜。	1351	1	[]	8
+lane13-d1Q	blind-three-1	4	By the middle of June the bank on our side was dry enough to walk on. We found a pair of glasses in the mud but couldn't find their owner.	到了六月中旬，我們這邊的水已經乾到可以走路了。我們在泥濘中發現了一副眼鏡，但沒找到它的主人。	1649	1	[]	8
+lane13-d1Q	blind-three-1	5	There was hardly any current near the edge, so we threw an orange peel a little farther out. It went under the bridge in less than a minute.	水邊幾乎沒有水流，所以我們把一片橘子皮扔得稍微遠一點。不到一分鐘，它就穿過了橋底。	1649	1	[]	8
+lane13-d1Q	blind-three-1	6	We never enter the water, even when it looks shallow. If something gets stuck, we leave it there and tell the teacher where it is.	即使看起來很淺，我們也從不進入水裡。如果有東西卡住了，我們就把它留在那裡，並告訴老師在哪裡。	1608	1	[]	8
+lane13-d1Q	blind-three-1	7	After the storm our usual spot was under water. For the first time since we started, the only entry in the book was the date.	風暴過後，我們平時的位置就在水下。自從開始以來，書中唯一的記載就是日期。	1608	1	[]	8
+lane13-d1Q	blind-three-1	8	The following week the level had fallen by twelve centimetres. That was still high enough to cover the bottom step.	接下來的一週，高度下降了 12 公分。這仍足以覆蓋底層階梯。	1305	1	[]	8
+lane13-d1Q	blind-three-1	9	In September we'll give our notes to the new class. They can carry on with the same ruler, but they'll need a new book.	九月我們會將筆記交給新班級。他們可以繼續使用同一把尺子，但需要一本新書。	1305	1	[]	8
+lane13-d1Q	blind-three-2	h1	町のパン屋で朝の仕事を教わった	在鎮上的麵包店學了早上的工作	1238	1	[]	4
+lane13-d1Q	blind-three-2	10	駅前のパン屋で働き始めて、今日で三週間になります。朝の五時に裏口を開けるのは、まだ店長の役目です。	在車站前的麵包店工作到今天已經三週了。早上五點開後門，還在擔任店長的職責。	256	1	[]	8
+lane13-d1Q	blind-three-2	11	最初の一週間は、前の日に使った道具を棚に戻すところから始めました。先週からは粉の重さも量っています。	第一週，我從將前一天用過的工具放回架子開始。從上週起，我也開始量粉的重量。	1019	1	[]	8
+lane13-d1Q	blind-three-2	12	月曜日はいつもより少し多めに水を入れます。日曜日に休んでいる間に、袋の中の粉が乾いてしまうからだそうです。	週一我會比平時多加一些水。據說是因為在週日休息期間，聽說袋子裡的粉會乾掉。	1019	1	[]	8
+lane13-d1Q	blind-three-2	13	生地が手にくっついても、すぐに粉を足してはいけません。店長は私に、手を少しぬらしてからもう一度触ってみるように言いました。	布料黏在手上，也不要立刻補粉。店長叫我把手稍微弄濕一下，再摸一下。	1204	1	[]	8
+lane13-d1Q	blind-three-2	14	丸めたものから順に布をかけ、十分ほど休ませます。その間に、隣の台でくるみを細かく刻んでおきます。	依序將捲好的布料覆在上面，讓它靜置十分鐘左右。這期間，在旁邊的台上將核桃切碎。	1204	1	[]	8
+lane13-d1Q	blind-three-2	15	型に入れる前に、中の空気を軽く抜きます。昨日は力を入れすぎたせいか、焼き上がっても思ったほど高さが出ませんでした。	在放入模具之前，先輕輕排出裡面的空氣。可能是昨天用力過猛，烤好後的高度沒有想像中那麼高。	1206	1	[]	8
+lane13-d1Q	blind-three-2	16	最初の二本は、奥よりも手前のほうに焼き色がついていました。そこで次の二本は途中で向きを変えました。	前兩根的烤色偏向前方而非後方。因此，接下來的兩根我在半路改變了方向。	1206	1	[]	8
+lane13-d1Q	blind-three-2	17	耳を切り落としてほしいと言われても、焼いた直後は包丁を入れません。冷めるまでは、切ったところからつぶれてしまうそうです。	即便被要求切掉耳朵，剛烤好時也不會動刀。據說在冷卻之前，聽說會從切割處就被壓扁。	1183	1	[]	8
+lane13-d1Q	blind-three-2	18	開店前に売り場へ出したのは六本だけでした。残りは、昼に受け取りに来るお客さんのために取ってあります。	開店前，賣場僅將六根送到賣場。其餘的則留給中午來取貨的顧客。	1184	1	[]	8
+lane13-d1Q	long	nav-1	Coastal	沿海	1918	1	[]	5
+lane13-d1Q	long	nav-2	Transit	轉運	1964	1	[]	5
+lane13-d1Q	long	nav-3	Weather	天氣	2007	1	[]	5
+lane13-d1Q	long	nav-4	Data desk	資料桌	2047	1	[]	5
+lane13-d1Q	long	nav-5	Archive	檔案	2084	1	[]	5
+lane13-d1Q	long	nav-6	Subscribe	訂閱	2121	1	[]	5
+lane13-d1Q	long	title	The long road to a reliable ferry timetable	通往可靠渡輪時刻表的漫長路程	1480	1	[]	10
+lane13-d1Q	long	standfirst	For eleven months, a small harbor authority rewrote the schedule that six thousand people depend on every day. The arguments over minutes turned out to be arguments about trust.	十一個月來，一家小型港口管理機構改寫了每天有六千人依賴的時刻表。關於分鐘數的爭論，最終變成了關於信任的爭論。	363	1	[]	10
+lane13-d1Q	long	p1	The first draft of the winter timetable arrived on a Tuesday, stapled into three bundles and left on the counter of the booking office beside a bowl of peppermints. It moved the seven o'clock sailing four minutes earlier and the last crossing eleven minutes later, and nobody who read it believed those numbers were the important part.	冬季時刻表的初稿於週二送達，被分成三束，放在預訂處的櫃檯上，旁邊擺著一碗薄荷糖。它將七點航行提前了四分鐘，最後一次航行則提前了十一分鐘，而閱讀它的人都不認為這些數字才是關鍵。	1632	1	[]	8
+lane13-d1Q	long	p2	A timetable is a promise made in advance by people who understand how rarely the sea keeps promises. The authority had spent the previous season apologising for cancellations, and the new document was an attempt to apologise less often by admitting more about the weather, the tides, and the age of the boats.	時刻表是那些明白大海很少遵守承諾的人，事先做出的承諾。當局在上一個季節中一直為取消行程道歉，而這份新文件則是試圖透過更多地提及天氣、潮汐以及船隻年代，來減少道歉的次數。	1447	1	[]	8
+lane13-d1Q	long	h2-1	How the review began	評論是如何開始的	1584	1	[]	-22
+lane13-d1Q	long	p3	The review began with a spreadsheet of every crossing made in the previous three years, joined to a log of wind speeds recorded at the outer buoy. Two analysts spent a fortnight matching delays to conditions and found that almost half of the late sailings happened in a narrow band of wind directions that funnelled between the headland and the eastern breakwater.	審查工作始於一份記錄過去三年所有過境航行的試算表，並將其與外浮標所記錄的風速日誌相結合。兩名分析師花了兩週時間將延遲時間與航況進行比對，發現近半數的延遲航行發生在一個狹窄的風向帶中，該風向從岬角與東部防波堤之間匯流。	1817	1	[]	8
+lane13-d1Q	long	p4	That finding changed the shape of the conversation. Instead of arguing about whether a particular morning had been unusually rough, the committee could point at a pattern that repeated itself three or four times a month and ask what the schedule should do about it in advance rather than afterwards.	這項發現改變了對話的形式。委員會不再爭論某個特定早晨是否異常艱苦，而是可以指出一個每月重複三到四次的模式，並提前而非事後詢問日程應如何處理。	1078	1	[]	8
+lane13-d1Q	long	p5	The harbourmaster, who had worked the crossing for nineteen years before taking the desk job, was sceptical of the spreadsheet at first. She pointed out that the buoy measures wind at a height no deck experiences and that a single number cannot describe a sea that arrives from two directions at once.	港口管理員在接手這份文職之前，曾在渡口工作十九年，起初對那份試算表持懷疑態度。她指出，浮標在高空測量的風力是任何甲板都不會經歷的，而單一數字無法描述一片同時從兩面而來的海域。	3656	1	[]	8
+lane13-d1Q	long	quote	We do not need a forecast that is always right. We need a promise that is honest enough that people can plan around it.	我們不需要一個總是正確的預報。我們需要的是一個足夠誠實的承諾，讓人們能據此制定計畫。	3117	1	[]	8
+lane13-d1Q	long	h2-2	The tidal window	潮汐窗	3993	1	[]	-22
+lane13-d1Q	long	p6	The eastern pier was built for boats that were shorter than the ones now in service, and at the lowest tides of the month the ramp sits at an angle that makes loading slow. The authority had quietly absorbed the cost of that angle for years by padding the turnaround time, which meant the published schedule was already a generous document nobody trusted.	東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過延長周轉時間來抵銷這種角度的成本，這意味著公布的時刻表已是一份寬厚的文件，卻不被任何人信任。	3992	1	[]	8
+lane13-d1Q	long	p7	Padding is a strange kind of honesty. It protects the operator from blame and costs the passenger a few minutes every day, and because the pad is invisible, passengers learn to treat the printed time as an aspiration. One of the review's recommendations was to publish the tide window instead of hiding it inside an unexplained gap.	填充是一種奇特的誠實。它能讓駕駛者免於被指責，每天也能為乘客省去幾分鐘；而且由於填充處是隱形的，乘客會學會將印製的時間視為一種嚮往。評論中的建議之一，是將潮汐窗公開，而非將其隱藏在一個不明原因的空隙中。	4077	1	[]	8
+lane13-d1Q	long	p8	That recommendation produced the longest argument of the winter. Publishing the window would mean admitting that some crossings cannot be punctual, and the authority's board was worried that a visible constraint would look like an excuse rather than a plan.	那項建議引發了整個冬天最長久的爭論。公布窗口意味著必須承認某些交叉點無法準時，而當局的董事會則擔心，一旦出現明顯的限制，這看起來會像是一個藉口，而非一項計畫。	4163	1	[]	8
+lane13-d1Q	long	figure	Crossings delayed by more than five minutes, by month, 2023 to 2026. The autumn band is narrower than the spring band but twice as deep, and both track the same wind direction.	2023 至 2026 年，交叉路徑延遲了五分鐘以上。秋季帶狀區域比春季帶狀區域更窄，但深度為兩倍，且兩者的風向均相同。	5047	1	[]	7
+lane13-d1Q	long	h2-3	What passengers said	乘客的說法	5049	1	[]	-22
+lane13-d1Q	long	p9	The survey went out in three languages and came back with four thousand replies, which for a route of this size was unprecedented. The free-text answers were more useful than the ratings, because they described the situations that made a late boat expensive: a hospital appointment, a shift handover, a school gate that closes at ten past eight.	該調查以三種語言發布，共收到四千份回覆，在如此規模的路線中，此舉尚屬前所未有。自由回答比評分更為實用，因為它們描述了導致船程延遲而產生費用的情況：醫院預約、班次交接，以及晚上八點十分關閉的校門。	4561	1	[]	8
+lane13-d1Q	long	p10	One respondent wrote that she did not mind waiting when she knew the wait was coming, and that the worst mornings were the ones where the board showed a time that had already passed. Several others described the same thing in different words, and the pattern was impossible to ignore.	一名受訪者寫道，她不介意等待，因為她知道等待的時刻已然到來；而最糟糕的早晨，就是那些時間表上已過的早晨。其他幾人也用不同的措辭描述了同樣的情況，這種模式令人無法忽視。	6023	1	[]	8
+lane13-d1Q	long	p11	The review team began to think of the timetable as two documents: the one printed on the wall and the one the authority actually believed. Closing the distance between them looked like a cheaper improvement than buying a faster boat, and it had the advantage of being possible within a single budget cycle.	審查團隊開始將時刻表視為兩份文件：一份印在牆上的，另一份則是當局實際認為的版本。縮短兩者之間的距離看起來比購買更快的船更便宜，且具有能在單一預算週期內完成的優勢。	6197	1	[]	8
+lane13-d1Q	long	h2-4	Freight, crews, and the night crossing	貨運、船班與夜間航行	5330	1	[]	11
+lane13-d1Q	long	p12	Freight operators had the least patience for the review and the most to lose from a badly sequenced change. A van that misses the nine o'clock crossing loses a morning of deliveries on the far side, and two of the island's three grocers plan their week around that single sailing.	貨運業者對這次調度糟糕的變動最不耐煩，也最難以承受。一輛錯過九點交匯處的貨車，會損失另一端早晨的配送量，而島上三家雜貨店中的兩家，則將整週的行程都圍繞著那次航行展開。	6421	1	[]	8
+lane13-d1Q	long	p13	Crew rest rules set a hard boundary around any discussion of the night crossing. The last boat cannot leave later than it does without shortening the interval before the first morning sailing, and shortening that interval is the one change the union has consistently refused to consider.	船員休息規則為任何關於夜間航行的討論設定了嚴格的界限。最後一艘船不得比原先更晚離開，否則將縮短首航前的間隔；而縮短該間隔，正是該聯盟一直拒絕考慮的唯一變動。	6390	1	[]	8
+lane13-d1Q	long	p14	So the review worked backwards from the morning. Everything else, including the length of the evening gap, was negotiable as long as the first boat left on time with a full crew and a rested master, which is why the final document looks less like a timetable than a chain of dependencies with a hull attached.	所以那份審核是從早上起就反向操作的。其他所有細節，包括晚上的空檔時間，只要第一艘船能準時出發、船員全員到齊且船長已休息，這些都可以協商。這就是為什麼最終文件看起來與其說是時刻表，不如說是一連串附著船體的依賴關係。	7437	1	[]	8
+lane13-d1Q	long	p15	The cost model added a further constraint that nobody had expected. Running the same number of crossings with a wider buffer cost slightly less in fuel, because boats that are not racing a deadline hold a steadier speed, and slightly more in staff hours, because the turnaround allowance grew at both ends of the day.	成本模型增加了一項出乎意料的限制。在相同數量的過渡過程中，若緩衝成本較高，燃料消耗會略微減少，因為未在截止日期前競賽的船隻速度較穩定；而若轉向容許時間在一天的兩端均有所增加，則人員工時會略微增加。	7464	1	[]	8
+lane13-d1Q	long	p16	Island residents made the environmental case in the plainest terms available. The ferry is the clinic's supply line, the school's second bus, and the only way a plumber reaches a broken pump in February, so a schedule that fails quietly in bad weather is a public health problem dressed as a transport problem.	島民們以最簡單的措辭，闡明了環境問題的必要性。渡輪是診所的供水管線、學校的第二輛巴士，也是水管工在二月份才能觸及故障泵的唯一管道；因此，在惡劣天氣下悄然失效的時刻表，就像是一場偽裝成交通問題的公共衛生問題。	7719	1	[]	8
+lane13-d1Q	long	p17	Ticketing changed too, though more slowly than the schedule. The authority replaced its paper punch cards with a scanner that works in the rain, and the first month produced a predictable crop of duplicate charges. The refunds were quick, and the goodwill survived mostly because the office answered the telephone.	票務系統也發生了變化，但進度比原定計劃慢。該機構將紙質打孔卡更換為可在雨中使用的掃描器，而首個月的重複計費情況十分可預見。退款速度很快，且良好的信譽之所以能維持，主要是因為辦公室會接聽電話。	7601	1	[]	8
+lane13-d1Q	long	p18	By the time the final draft went to the board, the document had grown four appendices and lost two sailings. It also contained a sentence that would have been unthinkable a year earlier: when conditions exceed the stated limits, the crossing will not depart, and the decision will be published within twenty minutes.	等到最終草案提交給董事會時，文件已增加四個附件，並遺失了兩節航行紀錄。其中還包含一句一年前絕對無法想像的話：當條件超過規定限值時，航行將不發起，且決定將在二十分鐘內公布。	8303	1	[]	8
+lane13-d1Q	long	p19	The board approved it by a single vote, which the harbourmaster described afterwards as the correct margin for a document that promises less and delivers more. The new schedule takes effect in three weeks, and the first test of it will not be the weather but whether anyone bothers to read the appendices.	董事會以單票通過，港口局長隨後將此評價為一份承諾少而交付多的文件所應有的正確分數。新時刻表將於三週後生效，而其首個考驗將非天氣，而是是否有人願意閱讀附錄。	8268	1	[]	8
+lane13-d1Q	long	rail-title	In this report	本報告中	2208	1	[]	-16
+lane13-d1Q	long	rail-1	How the review began	評論是如何開始的	2123	1	[]	4
+lane13-d1Q	long	rail-2	The tidal window	潮汐窗	2313	1	[]	4
+lane13-d1Q	long	rail-3	What passengers said	乘客的說法	2338	1	[]	4
+lane13-d1Q	long	rail-4	Freight and crews	貨運與船員	2339	1	[]	4
+lane13-d1Q	long	rail-5	Decision timeline	決策時程	2338	1	[]	4
+lane13-d1Q	long	rail-data-title	From the data desk	來自資料台	2410	1	[]	2
+lane13-d1Q	long	rail-d1	3.1 years of crossings	3.1 年的跨越	2527	1	[]	4
+lane13-d1Q	long	rail-d2	4,012 survey replies	4,012 則調查回覆	2641	1	[]	4
+lane13-d1Q	long	rail-d3	19 staff interviews	19 次員工訪談	2559	1	[]	4
+lane13-d1Q	long	foot-1	Harbor Review — coastal reporting since 1998	Harbor Review — 1998 年以來的沿海報導	7830	1	[]	6
+lane13-d1Q	en	nav	Local news	當地新聞	689	1	[]	-20
+lane13-d1Q	en	aside	More transport stories	更多交通故事	729	1	[]	6
+lane13-d1Q	en	title	Weekend timetable changes	週末時刻表變更	536	1	[]	-33
+lane13-d1Q	en	p0	The north entrance will remain closed until Friday. Trains will not stop here tonight.	北入口將關閉至週五。今晚列車將不在此停靠。	179	1	[]	8
+lane13-d1Q	en	p1	The first train leaves at 7:30 tomorrow morning.	第一班列車將於明天早上 7:30 出發。	328	1	[]	8
+lane13-d1Q	en	p2	Passengers may use the east gate at no extra cost.	乘客可免費使用東門。	418	1	[]	8
+lane13-d1Q	en	p3	A free bus runs between the station and the museum every fifteen minutes.	每十五分鐘就有一班免費巴士在車站與博物館之間往返。	655	1	[]	8
+lane13-d1Q	en	p4	Staff will be available to help visitors with heavy bags.	工作人員將會協助訪客搬運重型行李。	627	1	[]	8
+lane13-d1Q	en	p5	The new timetable does not affect the airport express.	新時刻表不影響機場快線。	580	1	[]	8
+lane13-d1Q	enCache	nav	Local news	當地新聞	3	1	[]	-20
+lane13-d1Q	enCache	aside	More transport stories	更多交通故事	3	1	[]	6
+lane13-d1Q	enCache	title	Weekend timetable changes	週末時刻表變更	3	1	[]	-33
+lane13-d1Q	enCache	p0	The north entrance will remain closed until Friday. Trains will not stop here tonight.	北入口將關閉至週五。今晚列車將不在此停靠。	2	1	[]	8
+lane13-d1Q	enCache	p1	The first train leaves at 7:30 tomorrow morning.	第一班列車將於明天早上 7:30 出發。	3	1	[]	8
+lane13-d1Q	enCache	p2	Passengers may use the east gate at no extra cost.	乘客可免費使用東門。	3	1	[]	8
+lane13-d1Q	enCache	p3	A free bus runs between the station and the museum every fifteen minutes.	每十五分鐘就有一班免費巴士在車站與博物館之間往返。	3	1	[]	8
+lane13-d1Q	enCache	p4	Staff will be available to help visitors with heavy bags.	工作人員將會協助訪客搬運重型行李。	3	1	[]	8
+lane13-d1Q	enCache	p5	The new timetable does not affect the airport express.	新時刻表不影響機場快線。	3	1	[]	8
+lane13-d1Sretry	cold	p0	市立図書館は今週の金曜日まで休館します。土曜日の午前九時から通常どおり開館します。	市立圖書館將關閉至本週五。週六上午九點起將恢復正常開館。	1117	1	[]	7
+lane13-d1Sretry	cold	p1	返却期限は自動的に延長されます。	還款期限將自動延長。	1275	1	[]	7
+lane13-d1Sretry	blind-three-1	h1	A school watches the river through a dry summer	一所學校在乾旱的夏天注視著河流	194	0	[]	
+lane13-d1Sretry	blind-three-1	1	Our class has been measuring the river behind the sports ground since April. Every Monday two pupils walk down with a notebook before the first lesson.	我們班從四月起就在運動場後方的河流邊量測。每週一，兩名學生在第一節課前會帶著筆記本走下去。	1619	1	[]	7
+lane13-d1Sretry	blind-three-1	2	A retired engineer helped us fix a ruler to one of the wooden posts under the footbridge. Even from the path we can see where the water reaches.	一名退休工程師幫我們修理了一座尺子，用來固定在天橋下方的一根木柱上。即使從路徑上也能看出水流的位置。	1657	1	[]	7
+lane13-d1Sretry	blind-three-1	3	We took our first reading from the bridge and then tried again from the steps. From below we could see that the ruler was leaning slightly to the left.	我們先從橋上看了一下，然後從階梯上再次試驗。從下方可以看到尺子稍微向左傾斜。	2285	1	[]	7
+lane13-d1Sretry	blind-three-1	4	By the middle of June the bank on our side was dry enough to walk on. We found a pair of glasses in the mud but couldn't find their owner.	到了六月中旬，我們這邊的河岸已乾到可以行走。我們在泥濘中發現了一副眼鏡，但沒找到主人。	2976	1	[]	7
+lane13-d1Sretry	blind-three-1	5	There was hardly any current near the edge, so we threw an orange peel a little farther out. It went under the bridge in less than a minute.	邊緣附近幾乎沒有水流，所以我們將一片橘子皮扔得稍微遠一點。不到一分鐘，它就穿過了橋底。	3564	1	[]	7
+lane13-d1Sretry	blind-three-1	6	We never enter the water, even when it looks shallow. If something gets stuck, we leave it there and tell the teacher where it is.	即使水看起來很淺，我們也從不下水。如果有東西卡住了，我們就把它留在那裡，並告訴老師在哪裡。	1675	1	[]	7
+lane13-d1Sretry	blind-three-1	7	After the storm our usual spot was under water. For the first time since we started, the only entry in the book was the date.	風暴過後，我們平時的位置就在水下。自從開始以來，書中唯一的記載就是日期。	2209	1	[]	7
+lane13-d1Sretry	blind-three-1	8	The following week the level had fallen by twelve centimetres. That was still high enough to cover the bottom step.	接下來的一週，水位下降了 12 公分。這仍足以覆蓋底部的階梯。	2776	1	[]	7
+lane13-d1Sretry	blind-three-1	9	In September we'll give our notes to the new class. They can carry on with the same ruler, but they'll need a new book.	九月份我們會把筆記交給新班級。他們可以繼續使用同一把尺子，但需要一本新書。	3292	1	[]	7
+lane13-d1Sretry	blind-three-2	h1	町のパン屋で朝の仕事を教わった	在鎮上的麵包店學了早上的工作	179	0	[]	
+lane13-d1Sretry	blind-three-2	10	駅前のパン屋で働き始めて、今日で三週間になります。朝の五時に裏口を開けるのは、まだ店長の役目です。	在車站前的麵包店工作到今天已經三週了。早上五點開後門，還在擔任店長的職責。	1928	1	[]	7
+lane13-d1Sretry	blind-three-2	11	最初の一週間は、前の日に使った道具を棚に戻すところから始めました。先週からは粉の重さも量っています。	第一週，我從把前一天用過的工具放回架子開始。從上週開始，我也在量粉的重量。	1983	1	[]	7
+lane13-d1Sretry	blind-three-2	12	月曜日はいつもより少し多めに水を入れます。日曜日に休んでいる間に、袋の中の粉が乾いてしまうからだそうです。	週一我會比平常多加一些水，說是因為週日休息的時候，袋子裡的粉會乾掉。	2647	1	[]	7
+lane13-d1Sretry	blind-three-2	13	生地が手にくっついても、すぐに粉を足してはいけません。店長は私に、手を少しぬらしてからもう一度触ってみるように言いました。	如果麵團黏在手上，也不能馬上加粉。店長叫我先把手弄濕一下，再再摸一下。	3198	1	[]	7
+lane13-d1Sretry	blind-three-2	14	丸めたものから順に布をかけ、十分ほど休ませます。その間に、隣の台でくるみを細かく刻んでおきます。	我先從捲起來的開始，將布料覆上去，讓它休息約十分鐘。這期間，我會在旁邊的台上將核桃切碎。	3811	1	[]	7
+lane13-d1Sretry	blind-three-2	15	型に入れる前に、中の空気を軽く抜きます。昨日は力を入れすぎたせいか、焼き上がっても思ったほど高さが出ませんでした。	在放入模具之前，會先輕輕排出內部的空氣。可能是昨天用力過猛，烤好後的高度沒有想像中那麼高。	2131	1	[]	7
+lane13-d1Sretry	blind-three-2	16	最初の二本は、奥よりも手前のほうに焼き色がついていました。そこで次の二本は途中で向きを変えました。	前兩根的烤色較靠近前方而非後方。因此，接下來的兩根我在半路就改變了方向。	2748	1	[]	7
+lane13-d1Sretry	blind-three-2	17	耳を切り落としてほしいと言われても、焼いた直後は包丁を入れません。冷めるまでは、切ったところからつぶれてしまうそうです。	即便被要求剪掉邊緣，剛烤好時也不會動刀。據說在冷卻之前，會從切割處就被壓扁。	3365	1	[]	7
+lane13-d1Sretry	blind-three-2	18	開店前に売り場へ出したのは六本だけでした。残りは、昼に受け取りに来るお客さんのために取ってあります。	開店前送到賣場的只有六根。其餘的則留給中午來領貨的顧客。	3747	1	[]	7
+lane13-d1Sretry	long	nav-1	Coastal	沿海	4023	0	[]	
+lane13-d1Sretry	long	nav-2	Transit	過海	4023	0	[]	
+lane13-d1Sretry	long	nav-3	Weather	天氣	4140	0	[]	
+lane13-d1Sretry	long	nav-4	Data desk	資料櫃	4140	0	[]	
+lane13-d1Sretry	long	nav-5	Archive	檔案	4256	0	[]	
+lane13-d1Sretry	long	nav-6	Subscribe	訂閱	4358	0	[]	
+lane13-d1Sretry	long	title	The long road to a reliable ferry timetable	通往可靠渡輪時刻表的漫長路程	193	0	[]	
+lane13-d1Sretry	long	standfirst	For eleven months, a small harbor authority rewrote the schedule that six thousand people depend on every day. The arguments over minutes turned out to be arguments about trust.	十一個月來，一家小型港口管理機構改寫了每天有六千人依賴的時刻表。關於分鐘數的爭論，最終變成了關於信任的爭論。	1832	1	[]	9
+lane13-d1Sretry	long	p1	The first draft of the winter timetable arrived on a Tuesday, stapled into three bundles and left on the counter of the booking office beside a bowl of peppermints. It moved the seven o'clock sailing four minutes earlier and the last crossing eleven minutes later, and nobody who read it believed those numbers were the important part.	冬季時刻表的初稿於週二送達，被分成三束，放在預訂處的櫃檯上，旁邊擺著一碗薄荷糖。它將七點航行提前了四分鐘，最後一次航行則提前了十一分鐘，而閱讀它的人都不認為這些數字才是關鍵。	3024	1	[]	7
+lane13-d1Sretry	long	p2	A timetable is a promise made in advance by people who understand how rarely the sea keeps promises. The authority had spent the previous season apologising for cancellations, and the new document was an attempt to apologise less often by admitting more about the weather, the tides, and the age of the boats.	時刻表是那些明白大海很少遵守承諾的人，事先做出的承諾。當局在上一個季節中一直為取消行程道歉，而這份新文件則是試圖透過更多地提及天氣、潮汐以及船隻年代，來減少道歉的頻率。	2744	1	[]	7
+lane13-d1Sretry	long	h2-1	How the review began	評論是如何開始的	714	0	[]	
+lane13-d1Sretry	long	p3	The review began with a spreadsheet of every crossing made in the previous three years, joined to a log of wind speeds recorded at the outer buoy. Two analysts spent a fortnight matching delays to conditions and found that almost half of the late sailings happened in a narrow band of wind directions that funnelled between the headland and the eastern breakwater.	審查工作始於一份記錄過去三年所有過境航行的試算表，並將其與外浮標所記錄的風速日誌相結合。兩名分析師花了兩週時間將延遲時間與航況進行比對，發現近半數的延遲航行發生在一個狹窄的風向帶中，該風向從岬角與東部防波堤之間匯流。	5664	1	[]	7
+lane13-d1Sretry	long	p4	That finding changed the shape of the conversation. Instead of arguing about whether a particular morning had been unusually rough, the committee could point at a pattern that repeated itself three or four times a month and ask what the schedule should do about it in advance rather than afterwards.	這項發現改變了對話的形式。委員會不再爭論某個特定早晨是否異常艱苦，而是可以指出一個每月重複三到四次的模式，並提前而非事後詢問日程應如何處理。	4956	1	[]	7
+lane13-d1Sretry	long	p5	The harbourmaster, who had worked the crossing for nineteen years before taking the desk job, was sceptical of the spreadsheet at first. She pointed out that the buoy measures wind at a height no deck experiences and that a single number cannot describe a sea that arrives from two directions at once.	港口管理員在接手這份文職之前，曾在渡口工作十九年，起初對那份試算表持懷疑態度。她指出，浮標在高空測量的風力是任何甲板都不會經歷的，而單一數字無法描述一片同時從兩面而來的海域。	7857	1	[]	7
+lane13-d1Sretry	long	quote	We do not need a forecast that is always right. We need a promise that is honest enough that people can plan around it.	我們不需要一個總是正確的預報。我們需要的是一個足夠誠實的承諾，讓人們能據此制定計畫。	7200	1	[]	7
+lane13-d1Sretry	long	h2-2	The tidal window	潮汐窗	3801	0	[]	
+lane13-d1Sretry	long	p6	The eastern pier was built for boats that were shorter than the ones now in service, and at the lowest tides of the month the ramp sits at an angle that makes loading slow. The authority had quietly absorbed the cost of that angle for years by padding the turnaround time, which meant the published schedule was already a generous document nobody trusted.	東碼頭是為比目前在役船隻更短的船隻而建，在每月最低潮位時，船坡會形成一種會讓裝載速度減緩的角度。當局多年來一直悄悄地透過延長周轉時間來抵銷這種角度的成本，這意味著公布的時刻表已是一份寬厚的文件，卻不被任何人信任。	8055	1	[]	7
+lane13-d1Sretry	long	p7	Padding is a strange kind of honesty. It protects the operator from blame and costs the passenger a few minutes every day, and because the pad is invisible, passengers learn to treat the printed time as an aspiration. One of the review's recommendations was to publish the tide window instead of hiding it inside an unexplained gap.	填充是一種奇特的誠實。它能讓駕駛者免於被指責，每天也能為乘客省去幾分鐘；而且由於填充處是隱形的，乘客會學會將印製的時間視為一種嚮往。評論中的建議之一，是將潮汐窗公開，而非將其隱藏在一個不明原因的空隙中。	11541	1	[]	7
+lane13-d1Sretry	long	p8	That recommendation produced the longest argument of the winter. Publishing the window would mean admitting that some crossings cannot be punctual, and the authority's board was worried that a visible constraint would look like an excuse rather than a plan.	那項建議引發了整個冬天最長久的爭論。公布窗口意味著必須承認某些交叉點無法準時，而當局的董事會則擔心，一旦出現明顯的限制，這看起來會像是一個藉口，而非一項計畫。	11175	1	[]	7
+lane13-d1Sretry	long	figure	Crossings delayed by more than five minutes, by month, 2023 to 2026. The autumn band is narrower than the spring band but twice as deep, and both track the same wind direction.	2023 至 2026 年，交叉路徑延遲了五分鐘以上。秋季樂團的陣容比春季樂團更窄，但深度是兩倍，且兩者的風向均相同。	10806	0	[]	
+lane13-d1Sretry	long	h2-3	What passengers said	乘客的評價	3944	0	[]	
+lane13-d1Sretry	long	p9	The survey went out in three languages and came back with four thousand replies, which for a route of this size was unprecedented. The free-text answers were more useful than the ratings, because they described the situations that made a late boat expensive: a hospital appointment, a shift handover, a school gate that closes at ten past eight.	該調查以三種語言發布，共收到四千份回覆，在如此規模的路線中，此舉尚屬前所未有。自由回答比評分更為實用，因為它們描述了導致船程延遲而產生費用的情況：醫院預約、班次交接，以及晚上八點十分關閉的校門。	11406	1	[]	7
+lane13-d1Sretry	long	p10	One respondent wrote that she did not mind waiting when she knew the wait was coming, and that the worst mornings were the ones where the board showed a time that had already passed. Several others described the same thing in different words, and the pattern was impossible to ignore.	一名受訪者寫道，她不介意等待，因為她知道等待的時刻已然到來；而最糟糕的早晨，就是那些時間表上已過的早晨。其他幾人也用不同的措辭描述了同樣的情況，這種模式令人無法忽視。	13745	1	[]	7
+lane13-d1Sretry	long	p11	The review team began to think of the timetable as two documents: the one printed on the wall and the one the authority actually believed. Closing the distance between them looked like a cheaper improvement than buying a faster boat, and it had the advantage of being possible within a single budget cycle.	審查團隊開始將時刻表視為兩份文件：一份印在牆上的，另一份則是當局實際認為的版本。縮短兩者之間的距離看起來比購買更快的船更便宜，且具有能在單一預算週期內完成的優勢。	13657	1	[]	7
+lane13-d1Sretry	long	h2-4	Freight, crews, and the night crossing	貨運、船班與夜間航行	12407	0	[]	
+lane13-d1Sretry	long	p12	Freight operators had the least patience for the review and the most to lose from a badly sequenced change. A van that misses the nine o'clock crossing loses a morning of deliveries on the far side, and two of the island's three grocers plan their week around that single sailing.	貨運業者對這次調度糟糕的變動最不耐煩，也最難以承受。一輛錯過九點交匯處的貨車，會損失另一端早晨的配送量，而島上三家雜貨店中的兩家，則將整週的行程都圍繞著那次航行展開。	13933	1	[]	7
+lane13-d1Sretry	long	p13	Crew rest rules set a hard boundary around any discussion of the night crossing. The last boat cannot leave later than it does without shortening the interval before the first morning sailing, and shortening that interval is the one change the union has consistently refused to consider.	船員休息規則為任何關於夜間航行的討論設定了嚴格的界限。最後一艘船不得比原先更晚離開，否則將縮短首航前的間隔；而縮短該間隔正是該聯盟一直拒絕考慮的唯一變動。	17269	1	[]	7
+lane13-d1Sretry	long	p14	So the review worked backwards from the morning. Everything else, including the length of the evening gap, was negotiable as long as the first boat left on time with a full crew and a rested master, which is why the final document looks less like a timetable than a chain of dependencies with a hull attached.	所以那份審核是從早上起就反向操作的。其他所有細節，包括晚上的空檔時間，只要第一艘船能準時出發、船員全員到齊且船長已休息，這些都可以協商。這就是為什麼最終文件看起來與其說是時刻表，不如說是一連串附著船體的依賴關係。	18006	1	[]	7
+lane13-d1Sretry	long	p15	The cost model added a further constraint that nobody had expected. Running the same number of crossings with a wider buffer cost slightly less in fuel, because boats that are not racing a deadline hold a steadier speed, and slightly more in staff hours, because the turnaround allowance grew at both ends of the day.	成本模型增加了一項出乎意料的限制。在相同數量的過渡過程中，若緩衝成本較高，燃料消耗會略微減少，因為未在截止日期前競賽的船隻速度較穩定；而若轉向容許時間在一天的兩端均有所增加，則人員工時會略微增加。	17924	1	[]	7
+lane13-d1Sretry	long	p16	Island residents made the environmental case in the plainest terms available. The ferry is the clinic's supply line, the school's second bus, and the only way a plumber reaches a broken pump in February, so a schedule that fails quietly in bad weather is a public health problem dressed as a transport problem.	島民們以最簡單的措辭，闡明了環境問題的必要性。渡輪是診所的供水管線、學校的第二輛巴士，也是水管工在二月份才能觸及故障泵的唯一管道；因此，在惡劣天氣下悄然失效的時刻表，就像是一場偽裝成交通問題的公共衛生問題。	18031	1	[]	7
+lane13-d1Sretry	long	p17	Ticketing changed too, though more slowly than the schedule. The authority replaced its paper punch cards with a scanner that works in the rain, and the first month produced a predictable crop of duplicate charges. The refunds were quick, and the goodwill survived mostly because the office answered the telephone.	票務系統也發生了變化，但進度比原定計劃慢。該機構將紙質打孔卡更換為可在雨中使用的掃描器，而首個月的重複計費情況十分可預見。退款速度很快，且良好的信譽之所以能維持，主要是因為辦公室會接聽電話。	20393	1	[]	7
+lane13-d1Sretry	long	p18	By the time the final draft went to the board, the document had grown four appendices and lost two sailings. It also contained a sentence that would have been unthinkable a year earlier: when conditions exceed the stated limits, the crossing will not depart, and the decision will be published within twenty minutes.	等到最終草案提交給董事會時，文件已增加四個附件，並遺失了兩節航行紀錄。其中還包含一句一年前絕對無法想像的話：當條件超過規定限值時，航行將不發起，且決定將在二十分鐘內公布。	20289	1	[]	7
+lane13-d1Sretry	long	p19	The board approved it by a single vote, which the harbourmaster described afterwards as the correct margin for a document that promises less and delivers more. The new schedule takes effect in three weeks, and the first test of it will not be the weather but whether anyone bothers to read the appendices.	董事會以單票通過，港口局長隨後將此評價為一份承諾少而交付多的文件所應有的正確分數。新時刻表將於三週後生效，而其首個考驗將非天氣，而是是否有人願意閱讀附錄。	20231	1	[]	7
+lane13-d1Sretry	long	rail-title	In this report	本報告內容	4459	0	[]	
+lane13-d1Sretry	long	rail-1	How the review began	評論是如何開始的	757	0	[]	
+lane13-d1Sretry	long	rail-2	The tidal window	潮汐窗	3807	0	[]	
+lane13-d1Sretry	long	rail-3	What passengers said	乘客的評價	4023	0	[]	
+lane13-d1Sretry	long	rail-4	Freight and crews	貨運與船員	6439	0	[]	
+lane13-d1Sretry	long	rail-5	Decision timeline	決策時程	6556	0	[]	
+lane13-d1Sretry	long	rail-data-title	From the data desk	來自數據台	6675	0	[]	
+lane13-d1Sretry	long	rail-d1	3.1 years of crossings	3.1 年的航行	6860	0	[]	
+lane13-d1Sretry	long	rail-d2	4,012 survey replies	4,012 份調查回覆	7157	0	[]	
+lane13-d1Sretry	long	rail-d3	19 staff interviews	19 次員工訪談	7323	0	[]	
+lane13-d1Sretry	long	foot-1	Harbor Review — coastal reporting since 1998	Harbor Review — 1998 年以來的沿海報導	19241	0	[]	
+lane13-d1Sretry	en	nav	Local news	當地新聞	421	0	[]	
+lane13-d1Sretry	en	aside	More transport stories	更多交通報導	563	0	[]	
+lane13-d1Sretry	en	title	Weekend timetable changes	週末時刻表變更	118	0	[]	
+lane13-d1Sretry	en	p0	The north entrance will remain closed until Friday. Trains will not stop here tonight.	北入口將關閉至週五。今晚列車將不在此停靠。	669	1	[]	7
+lane13-d1Sretry	en	p1	The first train leaves at 7:30 tomorrow morning.	首班車於明天早上 7:30 出發。	639	1	[]	7
+lane13-d1Sretry	en	p2	Passengers may use the east gate at no extra cost.	乘客可免費使用東門。	759	1	[]	7
+lane13-d1Sretry	en	p3	A free bus runs between the station and the museum every fifteen minutes.	車站與博物館之間每十五分鐘有一班免費巴士。	945	1	[]	7
+lane13-d1Sretry	en	p4	Staff will be available to help visitors with heavy bags.	工作人員將為參觀者提供重型行李協助。	1126	1	[]	7
+lane13-d1Sretry	en	p5	The new timetable does not affect the airport express.	新時刻表不影響機場快線。	546	1	[]	7
+lane13-d1Sretry	enCache	nav	Local news	當地新聞	9	0	[]	
+lane13-d1Sretry	enCache	aside	More transport stories	更多交通報導	29	0	[]	
+lane13-d1Sretry	enCache	title	Weekend timetable changes	週末時刻表變更	29	0	[]	
+lane13-d1Sretry	enCache	p0	The north entrance will remain closed until Friday. Trains will not stop here tonight.	北入口將關閉至週五。今晚列車將不在此停靠。	29	1	[]	7
+lane13-d1Sretry	enCache	p1	The first train leaves at 7:30 tomorrow morning.	首班車於明天早上 7:30 出發。	29	1	[]	7
+lane13-d1Sretry	enCache	p2	Passengers may use the east gate at no extra cost.	乘客可免費使用東門。	29	1	[]	7
+lane13-d1Sretry	enCache	p3	A free bus runs between the station and the museum every fifteen minutes.	車站與博物館之間每十五分鐘有一班免費巴士。	29	1	[]	7
+lane13-d1Sretry	enCache	p4	Staff will be available to help visitors with heavy bags.	工作人員將為參觀者提供重型行李協助。	29	1	[]	7
+lane13-d1Sretry	enCache	p5	The new timetable does not affect the airport express.	新時刻表不影響機場快線。	29	1	[]	7
