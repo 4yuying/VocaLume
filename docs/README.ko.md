@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/clark970417-eng/VocaLume/releases/latest"><img src="https://img.shields.io/github/v/release/clark970417-eng/VocaLume?label=release" alt="최신 릴리스"></a>
+  <a href="https://github.com/4yuying/VocaLume/releases/tag/4.7.2"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="최신 릴리스"></a>
   <a href="https://github.com/clark970417-eng/VocaLume/actions/workflows/compatibility.yml"><img src="https://github.com/clark970417-eng/VocaLume/actions/workflows/compatibility.yml/badge.svg" alt="호환성 및 안정성 검사"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-informational" alt="플랫폼: Windows, macOS">
   <img src="https://img.shields.io/badge/status-public%20beta-orange" alt="상태: 공개 베타">
@@ -36,16 +36,16 @@ VocaLume은 데스크톱 앱과 브라우저 확장 프로그램으로 구성됩
 
 ## 다운로드
 
-**최신 버전: [VocaLume 4.6.7](https://github.com/clark970417-eng/VocaLume/releases/latest)** (공개 베타). 내 컴퓨터에 맞는 파일을 고르세요. *Source code* 압축 파일은 필요 없습니다.
+**최신 버전: [VocaLume 4.7.2](https://github.com/4yuying/VocaLume/releases/tag/4.7.2)**. 내 컴퓨터에 맞는 파일을 고르세요. *Source code* 압축 파일은 필요 없습니다.
 
 | 내 컴퓨터 | 설치 파일 |
 | --- | --- |
-| Windows x64 | [VocaLume.Setup.4.6.7.exe](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume.Setup.4.6.7.exe) |
-| Mac · Apple Silicon (M1–M5) | [VocaLume-4.6.7-arm64.dmg](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume-4.6.7-arm64.dmg) |
-| Mac · Intel | [VocaLume-4.6.7.dmg](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/VocaLume-4.6.7.dmg) |
-| 브라우저 확장 프로그램 · Windows (Chrome／Edge) | [vocalume-extension-windows.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/vocalume-extension-windows.zip) |
-| 브라우저 확장 프로그램 · 공용 (Chrome／Edge／Opera GX, Windows 연결 도구 포함) | [vocalume-extension.zip](https://github.com/clark970417-eng/VocaLume/releases/download/4.6.7/vocalume-extension.zip) |
-| Linux x64 · 실험적 | [VocaLume-4.6.6.AppImage](https://github.com/clark970417-eng/VocaLume/releases/download/beta-v4.6.6/VocaLume-4.6.6.AppImage) (마지막 Linux 빌드) |
+| Windows x64 | [VocaLume.Setup.4.7.2.exe](https://github.com/4yuying/VocaLume/releases/download/4.7.2/VocaLume.Setup.4.7.2.exe) |
+| Mac · Apple Silicon (M1–M5) | [VocaLume-4.7.2-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/4.7.2/VocaLume-4.7.2-arm64.dmg) |
+| Mac · Intel | [VocaLume-4.7.2.dmg](https://github.com/4yuying/VocaLume/releases/download/4.7.2/VocaLume-4.7.2.dmg) |
+| 브라우저 확장 프로그램 · Windows (Chrome／Edge) | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.7.2/vocalume-extension-windows.zip) |
+| 브라우저 확장 프로그램 · 공용 (Chrome／Edge／Opera GX, Windows 연결 도구 포함) | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.7.2/vocalume-extension.zip) |
+| Linux x64 · 실험적 | [VocaLume-4.7.2.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.7.2/VocaLume-4.7.2.AppImage) |
 
 어떤 Mac인지 모르겠다면 ** → 이 Mac에 관하여**에서 「칩」 또는 「프로세서」를 확인하세요. 설치 파일은 아직 코드 서명이 되어 있지 않아 Windows나 macOS에서 보안 경고가 나타날 수 있습니다. 릴리스 페이지의 `SHA256SUMS.txt`로 다운로드한 파일을 확인할 수 있습니다([방법, 영어](./installation.md#verify-downloads)).
 
