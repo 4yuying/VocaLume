@@ -66,6 +66,8 @@ jobs:
           if-no-files-found: error
       - name: Package Firefox extension
         run: python3 scripts/package-firefox-extension.py beta/vocalume-extension.zip beta/vocalume-extension-firefox.zip
+      - name: Check browser archives and packaged caption scripts
+        run: python3 scripts/check-candidate.py extension beta
       - uses: actions/upload-artifact@v4
         with:
           name: browser-extension-Firefox
@@ -158,6 +160,7 @@ jobs:
           sudo apt-get install -y xvfb
           npx playwright install --with-deps chromium
           xvfb-run -a npx playwright test desktop-caption-drag obs-caption-layout
+          xvfb-run -a npx playwright test ui-language --grep "extension switches live UI"
       - name: Install Linux packaging tools
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y patchelf
@@ -199,6 +202,14 @@ jobs:
           if [[ "${{ matrix.artifact }}" == macOS-Apple-Silicon ]]; then
             test -x "$MAC_APP/Contents/Resources/bridge-scripts/bin/apple-stt"
             bash scripts/verify-bundled-haas-mac.sh "$MAC_APP"
+          fi
+      - name: Check installer format and record its SHA-256
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            python ../scripts/check-candidate.py Windows dist
+          else
+            python3 ../scripts/check-candidate.py "${{ matrix.artifact }}" dist
           fi
       - uses: actions/upload-artifact@v4
         with:

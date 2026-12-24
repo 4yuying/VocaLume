@@ -28,6 +28,7 @@ if (stable || existsSync(join(root, obsScene))) {
 }
 for (const name of names) if (statSync(join(root, name)).size < 1000) throw new Error(`Missing or empty package: ${name}`);
 const commonInstallerFiles = [
+  'float-caption.js', 'player-audio.js',
   'korean-zipformer-worker.js', 'korean-zipformer.mjs',
   'vendor/sherpa-onnx/sherpa-onnx-asr.js', 'vendor/sherpa-onnx/sherpa-onnx-wasm-web.js',
   'vendor/sherpa-onnx/sherpa-onnx-wasm-web.wasm', 'vendor/sherpa-onnx/LICENSE',

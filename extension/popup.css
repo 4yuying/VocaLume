@@ -457,7 +457,17 @@ footer { padding: 6px var(--gutter); }
   .workspace { padding-block: 8px; }
   .speech-dock .tab-playback { padding-bottom: 4px; }
 }
-@media (max-height: 429px), (max-width: 314px) {
+/* Keep the status and keyboard controls in reach when the tabs stack.
+   Use document scrolling if the live dock needs the remaining height. */
+@media (max-width: 314px) and (min-height: 430px) {
+  main { height: min(580px, 100dvh); }
+  .workspace { min-height: 96px; padding-block: 8px; }
+  .app-header, .task-tabs { padding-block: 4px; }
+  .task-tabs button { padding-block: 3px; }
+  main:has(.speech-dock:not([hidden]), .power-off-note:not([hidden])) { height: auto; }
+  main:has(.speech-dock:not([hidden]), .power-off-note:not([hidden])) .workspace { overflow: visible; flex: auto; }
+}
+@media (max-height: 429px) {
   main { height: auto; min-height: min(500px,100dvh); max-height: none; }
   .workspace { overflow: visible; flex: auto; }
 }
