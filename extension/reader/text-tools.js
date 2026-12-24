@@ -62,13 +62,14 @@
   const SKIP_TAGS = new Set(['RT', 'RP', 'SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'SVG', 'MATH', 'CODE', 'PRE', 'KBD', 'SAMP', 'TEXTAREA', 'INPUT', 'SELECT', 'BUTTON', 'IFRAME', 'CANVAS', 'VIDEO', 'AUDIO']);
 
   /** Visible text of an element, reading ruby base text only (furigana in <rt> is dropped). */
-  function elementText(element) {
+  function elementText(element, preserveLines = false) {
     let out = '';
     const walk = node => {
-      if (node.nodeType === 3) { out += node.nodeValue; return; }
+      if (node.nodeType === 3) { out += preserveLines ? node.nodeValue : node.nodeValue.replace(/[\r\n\t]+/gu, ' '); return; }
       if (node.nodeType !== 1) return;
       if (SKIP_TAGS.has(node.tagName)) return;
-      if (node.hasAttribute?.('data-vlr')) return;
+      if (node.hasAttribute?.('data-vlr') || node.hasAttribute?.('hidden') ||
+        node.matches?.('[translate="no"],.notranslate,[aria-hidden="true"],[contenteditable]:not([contenteditable="false"]),.jtl-social-translation,.jtl-social-controls')) return;
       if (node.tagName === 'BR') { out += '\n'; return; }
       for (const child of node.childNodes) walk(child);
     };
@@ -113,6 +114,1176 @@
     }
     if (rest.trim()) parts.push(rest);
     return parts.filter(part => part.trim());
+  }
+
+  // Keep sentence boundaries ahead of the general 240-character chat splitter.
+  // In particular, an HTML source line wrap and a decimal point are not stops.
+  // Local research scope: only a previous, fully visible, unedited sibling.
+  // Preserve a full short paragraph. Never crop the end of a long sentence.
+  const breakers = new Map();
+  function previousExcerpt(text, direction) {
+    const ja = direction === 'ja-zh';
+    if ((!ja && direction !== 'en-zh') || typeof text !== 'string' ||
+        text.length > 640 || /[\p{C}\p{N}@<>:/\\#=]|(?:https?|www\.|password|passcode|token|[A-Za-z0-9-]+\.[a-z]{2,}\b|電話番号|暗証|住所|パスワード)/iu.test(text)) return '';
+    const valid = ja
+      ? value => value.length >= 6 && value.length <= 56 && /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value) &&
+          /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々ー、。！？・ ]+[。！？]$/u.test(value)
+      : value => /^[A-Z][a-zA-Z ',!?().&’–—-]{5,110}[.!?]$/u.test(value) && !/(?:\b(?:Dr|Mr|Mrs|Prof|Ms|St|etc)|\b[A-Za-z])\.$/iu.test(value);
+    if (text.length <= (ja ? 56 : 80)) return valid(text) ? text : '';
+    if (!Intl.Segmenter) return '';
+    const locale = ja ? 'ja' : 'en';
+    if (!breakers.has(locale)) breakers.set(locale, new Intl.Segmenter(locale, {granularity: 'sentence'}));
+    const last = breakers.get(locale).segment(text).containing(text.length - 1);
+    if (!last) return '';
+    if (last.index === 0) return valid(text) ? text : '';
+    const before = text.slice(0, last.index).trimEnd();
+    if (ja ? !/[。！？]$/u.test(before) : (!/[.!?]$/u.test(before) || /(?:\b(?:Dr|Mr|Mrs|Prof|Ms|St|etc)|\b[A-Za-z])\.$/iu.test(before))) return '';
+    const tail = last.segment.trim();
+    return valid(tail) ? tail : '';
+  }
+  // A following paragraph may refer directly to an object in the last
+  // sentence. Do not use a previous sentence to reinterpret chronology.
+  function refersBack(text) {
+    return /^(?:この|その|これら?(?:が|を|は|も)|それら?(?:が|を|は|も))/u.test(text) &&
+      !/(?:まで|以来|以降|以前|前後|この間|その間|その後|そのあと|これまで|それから|その前|この前|その時|そのとき|直後|直前|さん|ちゃん|くん|さま|様|氏|君|[「」『』@<>])/u.test(text);
+  }
+
+
+  // Only a boolean leaves this function. The evidence is re-read at paint time,
+  // from the same visible section. Never attach a person, a node or its text to a message.
+  const firstPerson = /(?:私|わたし|わたくし|僕|ぼく|あたし|俺|おれ|我々|われわれ|自分|うちの|我が|当社|当店|弊社|皆さん|あなた|君|こちら|[「」『』“”"!?！？])/u;
+  const reportedActor = /(?:[一-龥]{1,6}(?:員|士|長|者|師|手|生|民|部|隊|班|局|係|会|組合|協会|委員会)|たち|一行|職人|子ども|子供|彼女|彼|チーム|グループ|スタッフ|ボランティア|メンバー)(?:ら|たち)?(?:が|は|も|により|によって)/u;
+  function reportedAction(owner, blocks, run) {
+    if (!run || !articleAllowed(owner)) return false;
+    const current = readableParagraph(owner, blocks, run, 'ja-zh');
+    // Preserve narrative voice in first-person accounts, dialogue and requests.
+    if (!current || firstPerson.test(current) ||
+        !/(?:した|った|いた|れた|せた|んだ|なかった|決めた|べた|めた|えた|けた|ねた|ったという)。$/u.test(current) ||
+        /(?:気がし|と思|考え|感じ|嬉し|ほしい|欲しい|お願い|気持ち|たかった|たいと|もら|くれ|いただ|下さ|ください|らしい|かもしれ|そうです|でした|ました)/u.test(current)) return false;
+    let actor = false;
+    let node = owner;
+    for (let count = 0; count < 8; count++) {
+      const prior = precedingParagraph(node);
+      if (!prior) break;
+      const text = readableParagraph(prior, blocks, run, 'ja-zh');
+      if (!text || firstPerson.test(text)) return false;
+      if (reportedActor.test(text)) actor = true;
+      node = prior;
+    }
+    // A cut-off section, an intervening node or an unobserved paragraph
+    // may contain a speaker change. Leave the generated text alone.
+    let heading = node.previousSibling;
+    while (heading?.nodeType === 3 && !heading.nodeValue.trim()) heading = heading.previousSibling;
+    return actor && heading?.nodeType === 1 && heading.matches('h1,h2,h3') &&
+      heading.firstChild?.nodeType === 3 &&
+      ![...heading.childNodes].slice(1).some(n => n.nodeType !== 1 || !n.matches('span.vlr-tr[data-vlr]')) &&
+      heading.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true}) === true &&
+      !firstPerson.test(heading.firstChild.nodeValue);
+  }
+
+  function omitAddedSpeaker(value, source, report) {
+    // Chinese supports the same unexpressed subject as Japanese. Do not
+    // guess gender or number. Keep objects, possessives and explicit speakers.
+    if (!report || firstPerson.test(source) || (source.match(/。/gu) || []).length !== 1 ||
+        (value.match(/我/gu) || []).length !== 1 || /[「」『』“”"!?！？]/u.test(value)) return value;
+    return value.replace(/(^|[，。；])我(?=(?:也|曾|還|又|就|便|才|再|只|已|沒有|並未|先|隨後|於是|接著|決定|開始|試著|嘗試|把|將|用|去|回到|前往|走|來到|進入|沿著|根據|依[據靠照]|參考|詢問|問|檢查|查看|確認|調查|發現|進行|比較|記錄|逐[一個]|往返|選擇|安排|改用|準備|製作|找[出到]|請|向|在|從|到|等[到待]|完成|讓|要求|最後|繼續|寄|收到|打開|關閉|取出|搬[出到運]|拿[起出著]|派|送[到往出]|告訴|試用|看[到見]|重新|更換|測量|調整))/u, '$1');
+  }
+
+
+  // Align only a single declarative sentence. A second clause with a different
+  // time or agent can make a local correction misleading. No edits to quotations.
+  function englishProse(value, source) {
+    if (source.length > 420 || !/^[A-Za-z][^.!?;:\n]*[.]$/u.test(source) ||
+        !/^[^。？！；：\n]+。$/u.test(value) || /[「」『』“”"'‘’<>@#]/u.test(source + value)) return value;
+    const one = re => (value.match(re) || []).length === 1;
+
+    // Habitual used to + bare infinitive. Exclude passive purpose, adaptation,
+    // reduced relatives, negative/questions and an already expressed past.
+    const past = /^(?:I|we|you|he|she|it|they|people|visitors|workers|residents|students|children|families|customers|volunteers|(?:the|my|our|their|his|her|this|these|those|local|many|some) (?:[a-z]+ ){0,3}(?:teachers?|visitors?|residents?|customers?|students?|volunteers?|children|parents?|families|members?|people|workers?|passengers?|passersby|owners?|drivers?|shops?|stations?|post offices?|offices?|schools?|museums?|libraries|library|markets?|teams?|staff|clubs?|family|company|factory|council|department|hotels?|theat(?:re|er)s?|towns?|villages?)) used to (?:be|have|do|go|make|come|run|meet|start|end|open|close|work|play|live|collect|pay|use|stop|put|travel|leave|keep|sell|buy|bring|take|walk|get|offer|carry|deliver|return|move|receive|share|hold|visit|call|give|provide|wait|send|serve|spend|eat|drink|stay|drive|need|allow|grow|require|rely|build|practice|practise|watch|read|wear|host|place|write|teach|ride|own|look|attend|store)\b/iu;
+    if (past.test(source) && !/\b(?:am|is|are|was|were|be|been|being|get|gets|got|getting|not|never|once|now|currently|still|today|which|that|who|but|whereas|although|while)\b|,/iu.test(source.replace(/used to (?:be|get)\b/iu,'used to')) &&
+        !/(?:以前|從前|之前|過去|曾|一度|當時|原本|原先|早先|早年|當年|以往|往常|向來|一直|那時|起初|習慣|用來|用於|被用|用途|現在|目前|如今|不再|將會|那年|當初|從來|先前|原來|從那|昔日|往日|往昔)/u.test(value)) {
+      value = '以前，' + value;
+    }
+    // Mark temporal proximity only if the prepositional phrase can be located
+    // unambiguously and the translation already has the correct direction.
+    if (/\b(?:just|shortly|immediately) before (?:the|an?|we|they|she|he|it|I)\b/iu.test(source) &&
+        /在[^，。前後]{0,12}(?:開始|開演|入場|進場|出發|抵達|出現|到達|到來|到場|上場|進來|回來|回家|結束|關閉|開放|啟程|動工|開始營業|離開|起飛|到期|發生|開門|關門|上班|下班|上課|下課|睡覺|出門|日出|日落|天亮|天黑|清晨|中午|午夜)(?:之)?前/u.test(value) &&
+        !/\b(?:after|until|ago|earlier|within|only|never|not|no|minutes?|hours?|days?|years?)\b|,/iu.test(source) &&
+        !/(?:不久|馬上|隨即|立刻|即將|緊接|就在|正要|正值|前夕|剛|才|快要|臨近|稍|早些|不會|沒有|將近)/u.test(value) &&
+        one(/在/gu) && one(/前/gu)) {
+      value = value.replace(/在([^，。前後]{2,16}(?:之)?前)(?=[，。]|就|便|會|先|[開關抵離停結回取送出完做把將到來入])/u, '就在$1');
+    }
+    // Physical delivery versus land.
+    if (/\bparcels?\b/iu.test(source) &&
+        /\b(?:sign(?:s|ing|ed)? for|mail(?:ed|ing)?|postal|delivery|postage|packages?|couriers?|postman|recipient|shipp(?:ing|ed))\b/iu.test(source) &&
+        !/\b(?:land|property|plot|real estate|deed|acres?|fields?|site|estate|farm)\b/iu.test(source) && one(/地塊/gu)) {
+      value = value.replace('地塊', '包裹');
+    }
+    if (/\b(?:twice|three times|four times) as (?:many|much|long)\b/iu.test(source) &&
+        !/\b(?:ratio|multiple|factor|mathematics|maths)\b/iu.test(source)) {
+      value = value.replace(/([兩二三四234]倍)數的(?=[\p{Script=Han}])/u, '$1的');
+    }
+    return value;
+  }
+
+  // An isolated age condition should not inherit another paragraph's subject.
+  // Parse a single explicit predicate. No attempt to infer a number or a boundary.
+  function ageCondition(source, direction) {
+    if (/[?？'"「」『』“”‘’<>–~～]|\d[-/.:]\d/u.test(source)) return;
+    const numeral = text => {
+      if (/^[1-9][0-9]?$/u.test(text)) return Number(text);
+      if (/^(?:[一二三四五六七八九]?十[一二三四五六七八九]?|[一二三四五六七八九])$/u.test(text)) {
+        const n = v => '〇一二三四五六七八九'.indexOf(v);
+        if (!text.includes('十')) return n(text);
+        const [a,b] = text.split('十');
+        return (a ? n(a) : 1) * 10 + (b ? n(b) : 0);
+      }
+      const small = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+      const tens = ['twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety'];
+      const [a,b] = text.toLowerCase().split('-');
+      if (!b && small.includes(a)) return small.indexOf(a);
+      if (tens.includes(a) && (!b || (small.indexOf(b) > 0 && small.indexOf(b) < 10))) return (tens.indexOf(a)+2)*10+(b?small.indexOf(b):0);
+    };
+    let number, relation;
+    if (direction === 'en-zh') {
+      if (/\b(?:not|no|never|neither|except|between|through|from|or|nor|until|almost|about|nearly|around|than half|per cent|percent|months?|days?|weeks?|tickets?|dollars?|pounds?|miles?|hours?|minutes?)\b|[$%]/iu.test(source)) return;
+      const m = /\b(?:people|anyone|everyone|person|somebody|adults?|kids?|children|child|visitors?|residents?|passengers?|students?|members?|applicants?|participants?|travell?ers?|guests?|drivers?|workers?|pupils?|customers?|riders?|seniors?|readers?) (?:who (?:is|are) )?(?:aged? )?(over|under|older than|younger than|at least|at most) (?:the age of )?([a-z]+(?:-[a-z]+)?|\d{1,2})(?: years? old)?(?=[., ]|$)/iu.exec(source);
+      if (!m || !/^(?:[.,]| (?:must|may|can|shall|will|would|should|need|are|is|were|was|have|has|to|with|without|get|receive|pay|ride|qualif\w*)\b)/iu.test(source.slice(m.index+m[0].length))) return;
+      relation = ({over:'gt',under:'lt','older than':'gt','younger than':'lt','at least':'ge','at most':'le'})[m[1].toLowerCase()];
+      number = numeral(m[2]);
+    } else if (direction === 'ja-zh') {
+      if (/(?:ではな|未満でな|以外|を除|ぐらい|くらい|およそ|から|まで|または|もしくは|以上[、と]|以下[、と])/u.test(source)) return;
+      const m = /(?<![0-9一二三四五六七八九十百])([1-9][0-9]?|[一二三四五六七八九十]{1,3})(?:歳|才)(未満|以上|以下|を超え)/u.exec(source);
+      if (!m || (source.match(/[歳才]/gu)||[]).length!==1) return;
+      relation = ({未満:'lt',以上:'ge',以下:'le',を超え:'gt'})[m[2]];
+      number = numeral(m[1]);
+    }
+    if (relation && number > 0 && number < 100) return {relation,number,numeral};
+  }
+
+  function preserveAge(value, source, direction) {
+    if (!value.includes('歲') || (value.match(/歲/gu)||[]).length!==1 ||
+        /(?:並非|不是|不滿足|不超過|不得|而非|年滿|以外|除外|至少|至多|以下者除外|不超出|不低於|不高於|不及|未達|大約|大概)/u.test(value)) return value;
+    const expected = ageCondition(source, direction);
+    if (!expected) return value;
+    return value.replace(/(^|[，、。或限指為凡是])(?:(未滿|不滿|超過|小於|大於) *)?((?:[1-9][0-9]?|[一二三四五六七八九十]{1,3}) *歲)(以上|以下|以下者|以內|以後)?(?=(?:[的者，。]|人|旅客|民眾|學生|兒童|居民|會員|遊客|乘客|才|即可|就|可|能|必|得|須|應|需|請|均|都|適用))/u, (all,lead,left,age,right) => {
+      if (!!left === !!right || expected.numeral(age.slice(0,-1).trim()) !== expected.number) return all;
+      const actual = ({未滿:'lt',不滿:'lt',小於:'lt',大於:'gt',超過:'gt',以上:'ge',以下:'le'})[left || right];
+      if (!actual || actual === expected.relation) return all;
+      return lead + ({lt:'未滿 ' + age,gt:'超過 ' + age,ge:age + '以上',le:age + '以下'})[expected.relation].replace(/ (?=[一二三四五六七八九十])/gu,'');
+    });
+  }
+
+  // The Taiwan dictionary also sees technical uses of "set". Disambiguate only
+  // an explicitly physical object. Leave its price, time and settings unchanged.
+  function physicalTerms(value, source, direction) {
+    if (!/(?:設定|對映|資料夾|佔地|店主|屋主|製作|開發|製備)/u.test(value) ||
+        /(?:価格|料金|日付|上限|定員|時間帯|時間を設定|設定|予約|プログラム|端末|アプリ|ネット|制度|システム|環境|接続|ソフト|\b(?:set(?:ting)?s?|configur\w*|capacity|prices?|times?|costs?|schedule|rules?|standards?|budgets?|limits?|accounts?|parameters?|system|new hours|targets?|dates?|requirements?|website|software|online|digital|app|devices?|virtual)\b)/iu.test(source)) return value;
+    if ((direction === 'ja-zh' && /(?:設(?:け|置|立)|整備|新設|開設)/u.test(source)) ||
+        (direction === 'en-zh' && /\b(?:space|room|instal{1,2}(?:led|lation|ling)?|provide|add|open|build|erect|establish|place|put|create)\b/iu.test(source))) {
+      value = value.replace(/設定(?=(?:了|一[座個間條處]|新[的增]?|第[一二三四五六七八九十0-9]+[座個間處條家臺張所]?|公用|臨時|專用|公共|免費|大型|小型){0,3}(?:腳踏車|自行車|單車|汽車|機車)?(?:櫃檯|站點|車站|站牌|停車場|停放[處場區]|公園|廁所|圖書館|博物館|醫院|診所|座椅|休息[區站]|路標|指示牌|告示牌|標誌|看臺|帳篷|收費站|窗口|圍欄|長椅|電梯|入口|出口|通道|售票[處亭窗]|辦公室|服務[站臺台處]|飲水機|閱讀[室區])(?=[。，、；或及和與等]|的(?:空間|地點|場所|場地|用地|位置)(?:[。，、；]|$)|$))/gu, '設置');
+    }
+    if (direction === 'en-zh' && /\bdevelop(?:ed|s|ing)? (?:their |his |her |our |my |the |a |own |colour |color |camera |photographic ){0,3}film\b/iu.test(source) &&
+        !/\b(?:studios?|movies?|cinema|scripts?|produc(?:er|tion)|directors?|feature|festival|documentary|film industry|story|project|video|chemical|coatings?)\b/iu.test(source) &&
+        (value.match(/底片/gu)||[]).length===1) {
+      value = value.replace(/(?:製作|製備|開發)(了)?底片/u, '沖洗$1底片');
+    }
+    return value;
+  }
+
+
+  // Repair an explicit multiplier only when the same multiplier is present
+  // exactly once on both sides. Never estimate numbers or reverse the operands.
+  function proseStructure(value, source, direction) {
+    if (source.length>420 || /[!?:;“”"'‘’\n！？「」『』；：]/u.test(source + value) ||
+        (value.match(/。/gu) || []).length!==1) return value;
+    if (direction === 'en-zh' && /^[A-Za-z][^.]*\.$/u.test(source)) {
+      const multiplier = /\b(twice|three times|four times) as long as\b/iu.exec(source);
+      if (multiplier && /\b(?:takes?|took|taken|taking)\b/iu.test(source) &&
+          !/\b(?:at (?:most|least)|only|almost|about|roughly|not|never|half|nearly|more|less|no|over|under|approximately)\b/iu.test(source) &&
+          (source.match(/\b(?:twice|times)\b/giu)||[]).length===1 &&
+          (value.match(/倍/gu)||[]).length===1) {
+        const n = {'twice':'兩二2','three times':'三3','four times':'四4'}[multiplier[1].toLowerCase()];
+        value = value.replace(/花(了)?比([\p{Script=Han}]{1,8}?)(?:更?久|更?長)?的?([兩二三四234])倍的?時間/u,
+          (s,aspect,baseline,num) => n.includes(num) && !/[比花倍長久的多少大約近不]/u.test(baseline)
+            ? '花'+(aspect||'')+baseline+num+'倍的時間' : s);
+      }
+    }
+    // Limit edits to duplicated grammatical markers. Intentional repetition
+    // and quoted speech are excluded in the caller.
+    if (!/(?:\bagain\b.*\bagain\b|\bstill\b.*\bstill\b|(?:まだ|すでに|また|もう一度).*(?:まだ|すでに|また|もう一度))/iu.test(source)) {
+      value = value.replace(/(?:已經已|已已經)(?=開始|決定|宣布|完成|恢復|離開|離去|結束|送達|停止|到達)/gu,'已經')
+        .replace(/(?:仍然還是|仍然還|依然還)(?=在|是|有|沒|需要|得|不|要|能|可以|會|繼續|無法|保留|維持)/gu,'仍然')
+        .replace(/必須(?:要|得)(?=由|在|等|先|將|把|出示|提供|提交|確認|填寫|攜帶|取得|遵守|支付|繳交|歸還|簽|完成)/gu,'必須');
+    }
+    return value;
+  }
+
+  // Only polish an eligible final paragraph. Preserve speech and glossaries.
+  function fluentProse(value, source, direction, report = false) {
+    if (!['en-zh', 'ja-zh'].includes(direction) ||
+        /[「」『』“”"<>@#\x60]/u.test(source + value) ||
+        /(?:さん|ちゃん|さま|くん|様)/u.test(source) ||
+        /(?:\b([a-z]{2,})\s+\1\b|([ぁ-んァ-ン一-龥]{2,6})\2)/iu.test(source)) return value;
+    if (direction === 'ja-zh') value = omitAddedSpeaker(value, source, report);
+    if (direction === 'en-zh') value = englishProse(value, source);
+    value = preserveAge(value, source, direction);
+    value = physicalTerms(value, source, direction);
+    value = proseStructure(value, source, direction);
+    // Taiwan phrase conversion also uses technical translations in prose.
+    // Restrict disambiguation to a matching source sense and a single occurrence.
+    const technical = /(?:オブジェクト|不動産|物件|物体|実体|プログラム|コード|データベース|ソフトウェア|\b(?:object|objects|software|database|class|property|real estate|instance|code)\b)/iu;
+    if (!technical.test(source) && value.indexOf('物件') === value.lastIndexOf('物件') &&
+        /(?:対象(?:者|は|が|を|と|に|となる|となった|で)|\b(?:eligible|eligibility|target audience|intended for|open to)\b)/iu.test(source) &&
+        /(?:者|人|学生|子供|児童|生徒|団体|市民|住民|家族|高齢|大人|親子|職員|従業員|\b(?:students?|residents?|people|visitors?|adults?|children|members?|families|participants?)\b)/iu.test(source)) {
+      value = value.replace('物件', '對象');
+    }
+    if (/(?:向かい|向こう側|正面|反対側|\b(?:opposite|across (?:the|a) (?:street|road|river|square|way))\b)/iu.test(source) &&
+        !/(?:麺|めん|パン|小麦|ラーメン|\b(?:noodles?|bread|flour|pasta|dough)\b)/iu.test(source)) {
+      value = value.replace(/對麵(?![包粉食線糰條館湯團])/gu, '對面');
+    }
+    return value.replace(/(仍然|已經|同時|其實|依然|原本|必須|只能|應該|可以|因此|於是|但是|如果|由於|後來|然後)\1(?=[\p{Script=Han}])/gu, '$1')
+      .replace(/(?:可以能夠|能夠可以)(?=[\p{Script=Han}])/gu, '可以')
+      .replace(/(?:依然仍然|仍然依然)(?=[\p{Script=Han}])/gu, '仍然')
+      .replace(/(?:因為由於|由於因為)(?=[\p{Script=Han}])/gu, '因為');
+  }
+
+  // Only a literal, current, visible first-party article paragraph may supply context.
+  // Treat absent checks as denials. Never read form values, attributes or hidden siblings.
+  const privateArea = 'form,input,textarea,select,button,a,dialog,iframe,frame,[contenteditable],[inert],[hidden],[aria-hidden="true" i],[aria-live],[role],[translate="no"],.notranslate,[data-private],[data-sensitive],[data-secret],[data-personal],[data-no-translate-context],[data-no-translate],[data-nosnippet],[autocomplete],[itemprop="comment"],[class*="chat" i],[class*="comment" i],[class*="private" i],[id*="chat" i],[id*="comment" i],[id*="private" i]';
+  const sensitive = /(?:[\p{C}\p{N}@<>:/\\#=]|\b(?:password|passcode|personal|private|medical|address|phone|contact|account|email|secret|credential|token|bank|login|patient|passport|identification|confidential)\b|さん|ちゃん|くん|様|氏|さま|住所|番号|口座|連絡先|本名|氏名|秘密|鍵|勤務先|暗証|個人情報|病歴|認証|パスワード|メール|生年月日|電話|非公開|機密|ログイン|健康保険|振込|身分証|アカウント|マイナンバー|クレジット|取引先|患者|郵便|生まれ|家族構成|契約番号|社員証|社員番号|居住地|自宅|診療|既往症|処方箋|免許証|暗号|口外禁止|振込先|本人確認)/iu;
+  // A semantic section is a boundary. Text between two paragraphs also breaks adjacency.
+  function precedingParagraph(node) {
+    let sibling = node?.previousSibling;
+    while (sibling?.nodeType === 3 && !sibling.nodeValue.trim()) sibling = sibling.previousSibling;
+    return sibling?.nodeType === 1 && sibling.matches('p') ? sibling : null;
+  }
+  function readableParagraph(node, blocks, run, direction) {
+    const entry = blocks.get(node);
+    if (!node?.isConnected || !node.matches(':is(main > article,body > article,main > article > section,body > article > section) > p') || !entry?.source || entry.run !== run ||
+        !node.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true}) ||
+        node.closest(privateArea + ',aside,nav,footer,blockquote,figure,details,pre,code')) return '';
+    const text = node.firstChild;
+    if (text?.nodeType !== 3 || entry.source !== text.nodeValue.trim() || sensitive.test(text.nodeValue) ||
+        [...node.childNodes].slice(1).some(n => n.nodeType !== 1 || !n.matches('span.vlr-tr[data-vlr]'))) return '';
+    const language = node.closest('[lang]')?.lang || document.documentElement.lang;
+    if (directionFor(entry.source, 'zh', language) !== direction) return '';
+    return visibleReference(node, text) ? entry.source : '';
+  }
+  function visibleReference(node, text) {
+    for (let el = node; el; el = el.parentElement) {
+      const css = getComputedStyle(el);
+      if (css.clipPath !== 'none' || css.webkitLineClamp !== 'none' || css.contentVisibility === 'hidden' ||
+          css.clip !== 'auto' || css.maskImage !== 'none' || css.filter !== 'none' ||
+          css.visibility !== 'visible' || Number(css.opacity) < .5 || parseFloat(css.fontSize) < 8 ||
+          /hidden|clip/u.test(css.overflowX) && el.scrollWidth > el.clientWidth ||
+          /hidden|clip/u.test(css.overflowY) && el.scrollHeight > el.clientHeight) return false;
+    }
+    const style = getComputedStyle(node);
+    if ([style.color, style.webkitTextFillColor].some(color => /transparent|rgba\([^)]*,\s*0(?:\.0+)?\)$/iu.test(color)) ||
+        (style.webkitTextSecurity && style.webkitTextSecurity !== 'none')) return false;
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    const lines = [...range.getClientRects()];
+    if (!lines.length || lines.some(r => r.width < 1 || r.height < 7 || r.top < 0 || r.bottom > innerHeight ||
+        r.left < 0 || r.right > innerWidth || !node.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)))) return false;
+    return true;
+  }
+  function eligiblePage() {
+    return !(location.protocol !== 'https:' || location.search || location.hash || location.username || location.password ||
+        document.visibilityState !== 'visible' || window.top !== window ||
+        /(?:^|\.)(?:youtube\.com|twitch\.tv|discord\.com|x\.com|twitter\.com|tiktok\.com|bilibili\.com)$/iu.test(location.hostname) ||
+        /(?:^|[./_-])(?:inbox|mail|messages?|drafts?|contacts?|personal|direct|conversations?|chats?|compose|billing|private|accounts?|settings|profile|password|checkout|payments?|login|signup|secure|patients?)(?=[./_-]|$)/iu.test(location.hostname + location.pathname));
+  }
+  function articleAllowed(owner) {
+    return eligiblePage() && !(!owner?.matches(':is(main > article,body > article,main > article > section,body > article > section) > p') || owner.closest('article')?.querySelector(privateArea));
+  }
+
+  // A definite noun repeated within a short, uninterrupted section can
+  // refer to an earlier paragraph. If the local sentence is sufficient, use it.
+
+  // Prefer one previously introduced subject, never a concatenation. Reuse the
+  // same guarded paragraph reader for every intervening paragraph. A setting
+  // with competing meanings must not select a different reference on its own.
+  function topicReference(prev, blocks, run, current, near) {
+    if (!near || /\b(?:he|she|this|that|they|it|these|those|them|instead|however|therefore)\b/iu.test(current)) return '';
+    const referent = /\b(?:the|its|their) (?:same )?(owners?|staff|crews?|teams?|operators?|members?|company|office|club|shop|station|centre|center|council|museum|hotel|theatre|theater|service|store|department|board|school|bank|coach|class|plant)\b/iu.exec(current);
+    if (!referent) return '';
+    const key = referent[1].toLowerCase().replace(/s$/u,'');
+    const includes = s => s.toLowerCase().split(/[^a-z]+/u).some(w=>w.replace(/s$/u,'')===key);
+    // An explicit introduction normally beats a more distant association.
+    if (includes(near)) return near;
+    const links = [
+      [ /^(?:crew|operator|company)$/u, /\b(?:boats?|deck|docks?|fishing|ferr(?:y|ies)|ship|vessels?|sailing|sailors?|harbou?r|ports?)\b/iu ],
+      [ /^(?:crew|operator|company)$/u, /\b(?:aircraft|airports?|airlines?|pilots?|flights?|plane|passenger jet)\b/iu ],
+      [ /^(?:crew|operator|company)$/u, /\b(?:railways?|trains?|railroad|locomotive|subway|platforms?)\b/iu ],
+      [ /^(?:crew|operator|company)$/u, /\b(?:actors?|cameras?|film|movies?|theatre|theater|studio|concerts?|rehearsals?|playwright)\b/iu ],
+      [ /^(?:owner|shop|store|service)$/u, /\b(?:shops?|custom(?:er|ers)|retail|market|merchants?|business|sales|stalls?|traders?|store|bakery|restaurants?|cafes?)\b/iu ],
+      [ /^(?:owner|office|store)$/u, /\b(?:houses?|residents?|tenants?|flats?|housing|properties|buildings?|apartments?|landlords?)\b/iu ],
+      [ /^(?:member|coach|team|club)$/u, /\b(?:football|swimming|athletes?|soccer|baseball|basketball|tournament|players?|stadium|racing|championship)\b/iu ]
+    ].filter(([noun]) => noun.test(key)).map(([,context])=>context);
+    if (links.some(re=>re.test(near))) return near;
+    const candidates = [];
+    let cursor = prev;
+    for (let n=0;n<7;n++) {
+      cursor = precedingParagraph(cursor);
+      if (!cursor) break;
+      const source = readableParagraph(cursor, blocks, run, 'en-zh');
+      if (!source) break;
+      const line = previousExcerpt(source, 'en-zh');
+      if (!line || /["“”]/u.test(line)) break;
+      if (includes(line)) return line;
+      links.forEach((re,i)=>{if (re.test(line)) candidates.push([i,line]);});
+    }
+    return candidates.length && new Set(candidates.map(([i])=>i)).size===1 ? candidates[0][1] : '';
+  }
+
+  function englishReference(prev, blocks, run, current, excerpt) {
+    const priorTopic = topicReference(prev, blocks, run, current, excerpt);
+    if (priorTopic) return priorTopic;
+    if (!excerpt || !/\b(?:the|their|its|these|those|same|another|now)\b/iu.test(current) ||
+        /^(?:this|that|they|she|he|it|these|those|there|so|but|yet|however|then|instead|as a result)\b/iu.test(current)) return excerpt;
+    const words = text => new Set((text.toLowerCase().match(/[a-z]{5,}/gu) || [])
+      .filter(word => !/^(?:another|after|before|could|every|first|following|having|later|might|other|second|several|since|still|their|there|these|those|through|under|until|where|which|while|would|years?)$/u.test(word))
+      .map(word => word.replace(/([^s])s$/u, '$1')));
+    const shift = /\bnow\b/iu.test(current) && !/\b(?:from now|until now|now that|by now|then|now and then)\b/iu.test(current);
+    const nearby = words(excerpt);
+    const targets = [...current.toLowerCase().matchAll(/\b(?:the|their|its|these|those|another) (?:same )?([a-z]{5,})\b/gu)]
+      .flatMap(m => [...words(m[1])]);
+    if (!shift && (!targets.length || targets.some(w => nearby.has(w)))) return excerpt;
+    let cursor = prev;
+    for (let i = 0; i < 3; i++) {
+      cursor = precedingParagraph(cursor);
+      if (!cursor) break;
+      const text = readableParagraph(cursor, blocks, run, 'en-zh');
+      if (!text) break;
+      const complete = previousExcerpt(text, 'en-zh');
+      if (!complete) break;
+      if (shift && /\b(?:used to|in the past|previously|formerly|last year)\b/iu.test(complete)) return complete;
+      const earlier = words(complete);
+      if (targets.some(w => earlier.has(w))) return complete;
+    }
+    return excerpt;
+  }
+
+  // Only for a single Japanese sentence on the local article path. These are
+  // lexical senses, not completions. Do not attach the preceding paragraph.
+  function articleSense(text, direction) {
+    if (direction !== 'ja-zh' || text.length > 180 || !/^[^。！？\n「」『』“”"@#:<>]+。$/u.test(text) ||
+        /(?:配信|実況|ゲーム|視聴者|コメント|チャンネル|ニックネーム|ハンドル|ユーザー|アカウント|投稿|[VＶ]Tuber)/iu.test(text)) return [];
+    // A delivery containing a physical object. Do not infer this from the word
+    // for an arrival alone, as the honorific and the counter are homographs.
+    if (/(?:届いた|届いていた|運ばれた|送られた|送られてきた|配達された)方には、?[^、。]{1,26}が(?:何も|たくさん|すでに|まだ)?入ってい(?:た|ます|る|ました|ません|ない|なかった|ませんでした)。$/u.test(text) &&
+        (text.match(/方/gu)||[]).length===1 &&
+        !/(?:さん|くん|先生|氏|様|方々|体内|身体|体に|人|患者|職員|選手|参加者|連絡|案内|用事|予約|予定|気合|保険|心|電源|名前|気持ち|担当|依頼|電話)/u.test(text)) {
+      return [{source:'方',target:'那個'}];
+    }
+    // Direction of a benefactive motion verb. Keep the source person intact
+    // and let the model supply its own noun phrase and inflection.
+    if (/(?:私|僕|わたし|うちの|おれ|俺|自分|あなた|君|こちら|あげた|もら|友人の|連絡先|暗証)/u.test(text) ||
+        (text.match(/が/gu)||[]).length!==1 || (text.match(/を/gu)||[]).length!==1 ||
+        !/が[^，、は]{1,24}(?:た|だ)[\p{Script=Han}\p{Script=Katakana}ーぁ-ん]{1,16}を/u.test(text)) return [];
+    const m = /を((届けに来て|見せに来て)くれ(?:た|ました))。$/u.exec(text);
+    if (!m) return [];
+    return m[2] === '届けに来て' ? [{source:m[2],target:'送來'}] : [{source:m[1],target:'拿來給我看'}];
+  }
+
+  function eligibleLead(node, blocks, run, direction) {
+    return document.visibilityState === 'visible' && articleAllowed(node) &&
+      !!readableParagraph(node, blocks, run, direction);
+  }
+  function articleHeading(owner, blocks, direction, run) {
+    if (!run || !articleAllowed(owner)) return '';
+    const prev = precedingParagraph(owner);
+    if (!prev || prev.parentElement !== owner.parentElement || !prev.matches('p')) return '';
+    const current = readableParagraph(owner, blocks, run, direction);
+    if (!current || ageCondition(current, direction)) return '';
+    // In a negative nominal predicate, a preceding positive description can
+    // cause the decoder to repeat its polarity. Keep pairing independent.
+    if (direction === 'ja-zh' && /(?:た|だ)(?:もの|物)では(?:ない|なかった|ありません|ありませんでした)。$/u.test(current)) return '';
+    const original = readableParagraph(prev, blocks, run, direction);
+    if (!original) return '';
+    const excerpt = previousExcerpt(original, direction);
+    if (direction === 'en-zh') return englishReference(prev, blocks, run, current, excerpt);
+    if (!excerpt || direction !== 'ja-zh') return excerpt;
+    // Require a visible, uninterrupted chain in a short section. Prefer
+    // a nearby sentence for negation, contrast, people and time.
+    if (/(?:[「」『』]|以来|以降|以前|前後|この間|その間|その後|そのあと|それから|その前|この前|その時|直後|直前)/u.test(current)) return '';
+    if (current.includes('まで')) {
+      // A destination, unlike a time boundary, can safely use a nearby referent.
+      return /(?:駅|港|入口|出口|学校|交差点|停留所|会場|公園|終点|店|工場|現場|広場|橋|建物)まで(?:歩|走|行|来|向か|戻|運|送)/u.test(current) ? excerpt : '';
+    }
+    // A demonstrative object or a contrast normally points to the
+    // adjacent paragraph, even if the section starts with a broader topic.
+    if (refersBack(current) || /(?:ではなく|一方|しかし|ところが|むしろ|それに対して|反対に|逆に|[一二三四両]人|彼ら|彼女)/u.test(current)) return excerpt;
+    let first = prev;
+    for (let n = 1; n < 8 && precedingParagraph(first); ++n) {
+      const prior = precedingParagraph(first);
+      if (!readableParagraph(prior, blocks, run, direction)) return excerpt;
+      first = prior;
+    }
+    if (first === prev || !first.previousElementSibling?.matches('h1,h2,h3')) return excerpt;
+    if (/(?:氏|者|士|学生|職員|先生|選手|運転手|係|店主|市|町|部|社|組合|協会|委員会|子ども|子供|住民|会員|部員|一行|ら|たち)(?:が|は|も)/u.test(original)) return excerpt;
+    const subject = previousExcerpt(blocks.get(first).source, direction);
+    if (!subject) return excerpt;
+    // Prefer an article's explicit subject for a return, unless the closer topic is financial.
+    if (/(?:返却|返す|返し)/u.test(current)) {
+      if (/(?:返済|融資|貸し?付|銀行|借入|借金|債務|ローン|利息|金利|代金|料金|現金|支払|お金|円|返金|保証金)/u.test(excerpt)) return excerpt;
+      if (/(?:貸し?出|借り|レンタル)/u.test(subject)) return subject;
+    }
+    // An explicit link to the nearby subject outranks an older topic.
+    const terms = current.match(/[\p{Script=Han}]{2,}|[\p{Script=Katakana}ー]{3,}/gu) || [];
+    if (terms.some(word => excerpt.includes(word) && !subject.includes(word))) return excerpt;
+    return subject;
+  }
+
+  /* VocaLume page planner. Source: jammaru/sakutto v1.15.2
+   * packages/core/src/engine/text/{sentences,tokens,plan}.ts
+   *
+   * MIT License
+   *
+   * Copyright (c) 2026 jammaru
+   *
+   * Permission is hereby granted, free of charge, to any person obtaining a copy
+   * of this software and associated documentation files (the "Software"), to deal
+   * in the Software without restriction, including without limitation the rights
+   * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   * copies of the Software, and to permit persons to whom the Software is
+   * furnished to do so, subject to the following conditions:
+   *
+   * The above copyright notice and this permission notice shall be included in all
+   * copies or substantial portions of the Software.
+   *
+   * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   * SOFTWARE.
+   */
+  const sakutto = (() => {
+    // upstream/sentences.ts
+    var DEFAULT_SENTENCE_THRESHOLD = 250;
+    var DEFAULT_MAX_CHUNK_CHARS = 450;
+    var DEFAULT_PIECE_CHARS = 600;
+    var NO_SPACE_TARGETS = /* @__PURE__ */ new Set([
+      "ja",
+      "ja-easy",
+      "zh-hans",
+      "zh-hant",
+      "th"
+    ]);
+    var TERMINATORS = /* @__PURE__ */ new Set([".", "!", "?", "。", "！", "？", "…"]);
+    var CLOSERS = /* @__PURE__ */ new Set([
+      '"',
+      "'",
+      "”",
+      "’",
+      ")",
+      "]",
+      "}",
+      "）",
+      "］",
+      "」",
+      "』",
+      "】",
+      "〕",
+      "〉",
+      "》"
+    ]);
+    var PLACEHOLDER_TAG_NAME = String.raw`i\d+|b|i|u|s|span|strong|small|sub|sup`;
+    var PLACEHOLDER_TAG_SOURCE = `<(\\/?)(${PLACEHOLDER_TAG_NAME})>`;
+    var PLACEHOLDER_TAG_EXACT = new RegExp(`^${PLACEHOLDER_TAG_SOURCE}$`);
+    var HTML_LIKE_TAG_EXACT = /^<\/?[A-Za-z][\w-]*\d*>$/u;
+    function placeholderTagPattern() {
+      return new RegExp(PLACEHOLDER_TAG_SOURCE, "g");
+    }
+    function structuralTagOffsets(text) {
+      const offsets = /* @__PURE__ */ new Set();
+      const stack = [];
+      for (const match of text.matchAll(placeholderTagPattern())) {
+        if (match.index === void 0) continue;
+        const name = match[2];
+        if (!name) continue;
+        if (match[1] !== "/") {
+          stack.push({ name, start: match.index });
+          continue;
+        }
+        let openIndex = -1;
+        for (let index = stack.length - 1; index >= 0; index -= 1) {
+          if (stack[index]?.name === name) {
+            openIndex = index;
+            break;
+          }
+        }
+        if (openIndex === -1) continue;
+        const open = stack[openIndex];
+        if (!open) continue;
+        stack.length = openIndex;
+        offsets.add(open.start);
+        offsets.add(match.index);
+      }
+      return offsets;
+    }
+    var ABBREVIATIONS = /* @__PURE__ */ new Set([
+      "approx",
+      "corp",
+      "dept",
+      "dr",
+      "e.g",
+      "est",
+      "etc",
+      "fig",
+      "i.e",
+      "inc",
+      "jr",
+      "ltd",
+      "mr",
+      "mrs",
+      "ms",
+      "no",
+      "prof",
+      "sr",
+      "st",
+      "u.k",
+      "u.s",
+      "vol",
+      "vs"
+    ]);
+    function findProtectedRanges(text, protectPlaceholderTags = true) {
+      const ranges = [];
+      const patterns = [
+        /(?:https?:\/\/|www\.)[^\s<>"'）)】」』]+/giu,
+        // Try an email once per run, even in paragraphs written without spaces.
+        /(?<=^|[\s<>()"'])[^\s<>()"']+@[^\s<>()"']+\.[a-z]{2,}/giu,
+        ...protectPlaceholderTags ? [placeholderTagPattern()] : []
+      ];
+      for (const pattern of patterns) {
+        for (const match of text.matchAll(pattern)) {
+          if (match.index === void 0) continue;
+          ranges.push({ start: match.index, end: match.index + match[0].length });
+        }
+      }
+      return ranges.sort((a, b) => a.start - b.start);
+    }
+    function insideRange(ranges, index) {
+      return ranges.some((range) => index >= range.start && index < range.end);
+    }
+    function isAsciiWordCharacter(character) {
+      return /[A-Za-z0-9_]/u.test(character);
+    }
+    function isAbbreviation(text, periodIndex) {
+      let start = periodIndex;
+      while (start > 0 && /[A-Za-z.&]/.test(text[start - 1] ?? "")) start -= 1;
+      const word = text.slice(start, periodIndex).toLowerCase().replace(/^[("\u2018\u201c]+/u, "");
+      return word.length > 0 && (ABBREVIATIONS.has(word) || /^[a-z]$/u.test(word));
+    }
+    function isCjkTerminator(character) {
+      return character !== "." && character !== "!" && character !== "?";
+    }
+    function pushTrimmedRange(ranges, text, start, end) {
+      let first = start;
+      let last = end;
+      while (first < last && /\s/u.test(text[first] ?? "")) first += 1;
+      while (last > first && /\s/u.test(text[last - 1] ?? "")) last -= 1;
+      if (last > first) ranges.push({ start: first, end: last });
+    }
+    function rawSentenceRanges(text, ranges) {
+      const sentences = [];
+      let start = 0;
+      let index = 0;
+      while (index < text.length) {
+        const character = text[index] ?? "";
+        if (!TERMINATORS.has(character) || insideRange(ranges, index)) {
+          index += 1;
+          continue;
+        }
+        let end = index + 1;
+        while (end < text.length && TERMINATORS.has(text[end] ?? "")) end += 1;
+        while (end < text.length && CLOSERS.has(text[end] ?? "")) end += 1;
+        const next = text[end];
+        const followedBySpace = next === void 0 || /\s/u.test(next);
+        const cjkBreak = isCjkTerminator(character) && next !== void 0 && !isAsciiWordCharacter(next);
+        if (!followedBySpace && !cjkBreak) {
+          index = end;
+          continue;
+        }
+        if (character === "." && isAbbreviation(text, index)) {
+          index = end;
+          continue;
+        }
+        const before = text[index - 1] ?? "";
+        if (character === "." && /\d/u.test(before) && next !== void 0 && /\d/u.test(next)) {
+          index = end;
+          continue;
+        }
+        pushTrimmedRange(sentences, text, start, end);
+        start = end;
+        index = end;
+      }
+      pushTrimmedRange(sentences, text, start, text.length);
+      return sentences;
+    }
+    function structuralDepthAt(text) {
+      const structural = structuralTagOffsets(text);
+      const events = [];
+      for (const match of text.matchAll(placeholderTagPattern())) {
+        if (match.index === void 0 || !structural.has(match.index)) continue;
+        events.push({ offset: match.index, delta: match[1] === "/" ? -1 : 1 });
+      }
+      return (offset) => {
+        let depth = 0;
+        for (const event of events) {
+          if (event.offset >= offset) break;
+          depth += event.delta;
+        }
+        return depth;
+      };
+    }
+    function joinChunks(left, right) {
+      const needsSpace = !/[\s\u3000-\u303f\uff00-\uffef]$/u.test(left);
+      return needsSpace ? `${left} ${right}` : `${left}${right}`;
+    }
+    function mergeUnbalanced(text, ranges, protectPlaceholderTags = true) {
+      const depthAt = protectPlaceholderTags ? structuralDepthAt(text) : () => 0;
+      const merged = [];
+      let current = "";
+      for (const range of ranges) {
+        const chunk = text.slice(range.start, range.end);
+        current = current.length > 0 ? joinChunks(current, chunk) : chunk;
+        if (depthAt(range.end) === 0) {
+          merged.push(current);
+          current = "";
+        }
+      }
+      if (current.length > 0) merged.push(current);
+      return merged;
+    }
+    function findSplitIndex(text, limit, protectPlaceholderTags = true) {
+      const structural = protectPlaceholderTags ? structuralTagOffsets(text) : /* @__PURE__ */ new Set();
+      let depth = 0;
+      let bestSpace = -1;
+      let bestSafe = -1;
+      let index = 0;
+      while (index < text.length) {
+        if (text[index] === "<") {
+          const end = text.indexOf(">", index + 1);
+          if (end !== -1 && end > index + 1) {
+            const tag = text.slice(index, end + 1);
+            if (HTML_LIKE_TAG_EXACT.test(tag)) {
+              if (protectPlaceholderTags && PLACEHOLDER_TAG_EXACT.test(tag) && structural.has(index)) {
+                if (tag.startsWith("</")) {
+                  depth = Math.max(0, depth - 1);
+                } else {
+                  depth += 1;
+                }
+              }
+              index = end + 1;
+              continue;
+            }
+          }
+        }
+        if (depth === 0 && index <= limit && index > 0) {
+          bestSafe = index;
+          if (/\s/u.test(text[index] ?? "")) bestSpace = index;
+        }
+        index += 1;
+      }
+      return bestSpace > 0 ? bestSpace : bestSafe;
+    }
+    function splitLongChunk(chunk, maxChunkChars, protectPlaceholderTags = true) {
+      if (chunk.length <= maxChunkChars) return [chunk];
+      const pieces = [];
+      let rest = chunk;
+      while (rest.length > maxChunkChars) {
+        const splitIndex = findSplitIndex(rest, maxChunkChars, protectPlaceholderTags);
+        if (splitIndex <= 0) break;
+        const piece = rest.slice(0, splitIndex).trim();
+        if (piece.length > 0) pieces.push(piece);
+        rest = rest.slice(splitIndex).trim();
+      }
+      if (rest.length > 0) pieces.push(rest);
+      return pieces;
+    }
+    function chunkForTranslationMode(text, maxChars, protectPlaceholderTags) {
+      const trimmed = text.trim();
+      if (trimmed.length === 0) return [];
+      if (trimmed.length <= maxChars) return [trimmed];
+      const sentences = mergeUnbalanced(
+        trimmed,
+        rawSentenceRanges(trimmed, findProtectedRanges(trimmed, protectPlaceholderTags)),
+        protectPlaceholderTags
+      );
+      const pieces = [];
+      let current = "";
+      for (const sentence of sentences.flatMap(
+        (chunk) => splitLongChunk(chunk, maxChars, protectPlaceholderTags)
+      )) {
+        const joined = current.length > 0 ? joinChunks(current, sentence) : sentence;
+        if (current.length > 0 && joined.length > maxChars) {
+          pieces.push(current);
+          current = sentence;
+          continue;
+        }
+        current = joined;
+      }
+      if (current.length > 0) pieces.push(current);
+      return pieces;
+    }
+    function chunkForTranslation(text, maxChars = DEFAULT_PIECE_CHARS) {
+      return chunkForTranslationMode(text, maxChars, true);
+    }
+    function sentenceSeparator(tgt) {
+      return NO_SPACE_TARGETS.has(tgt.trim().toLowerCase()) ? "" : " ";
+    }
+    function joinTranslatedSentences(parts, tgt) {
+      const cleaned = parts.map((part) => part.trim()).filter((part) => part.length > 0);
+      if (cleaned.length === 0) return "";
+      return cleaned.join(sentenceSeparator(tgt));
+    }
+
+    // upstream/tokens.ts
+    var CJK_CHARACTER = /[\u2e80-\u2eff\u3000-\u303f\u3040-\u30ff\u3100-\u312f\u31a0-\u31bf\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef\uac00-\ud7af]/u;
+    var WHITESPACE = /\s/u;
+    var EXTENDED_PICTOGRAPHIC = /\p{Extended_Pictographic}/u;
+    var BYTE_FALLBACK_TOKENS = 8;
+    var BMP_SYMBOL_TOKENS = 1;
+    var DIGIT_TOKENS = 1;
+    var PUNCTUATION_TOKENS = 0.5;
+    var SCRIPT_TOKENS = [
+      [256, 591, 1.7],
+      // Latin Extended-A and -B: the letters of Polish, Turkish, Vietnamese
+      [880, 1023, 1],
+      // Greek
+      [1024, 1327, 0.9],
+      // Cyrillic
+      [1328, 1423, 1.15],
+      // Armenian
+      [1424, 1535, 1],
+      // Hebrew
+      [1536, 1791, 1.1],
+      // Arabic
+      [1872, 1919, 1.1],
+      // Arabic Supplement
+      [2304, 2431, 1.3],
+      // Devanagari
+      [2432, 2559, 1.6],
+      // Bengali
+      [2560, 2687, 3.3],
+      // Gurmukhi
+      [2688, 2815, 3.3],
+      // Gujarati
+      [2816, 2943, 3.3],
+      // Oriya
+      [2944, 3071, 1.6],
+      // Tamil
+      [3072, 3199, 3.3],
+      // Telugu
+      [3200, 3327, 3.3],
+      // Kannada
+      [3328, 3455, 2.8],
+      // Malayalam
+      [3456, 3583, 3.3],
+      // Sinhala
+      [3584, 3711, 0.8],
+      // Thai
+      [3712, 4095, 3.3],
+      // Lao, Tibetan
+      [4096, 4255, 3.3],
+      // Myanmar
+      [4256, 4351, 1.05],
+      // Georgian
+      [4352, 4607, 1.2],
+      // Hangul Jamo
+      [4608, 5023, 3.3],
+      // Ethiopic
+      [6016, 6143, 3.3],
+      // Khmer
+      [7680, 7935, 1.7],
+      // Latin Extended Additional: Vietnamese
+      [44032, 55215, 1.2]
+      // Hangul syllables
+    ];
+    function scriptTokens(point) {
+      if (point < 256) return void 0;
+      let low = 0;
+      let high = SCRIPT_TOKENS.length - 1;
+      while (low <= high) {
+        const middle = low + high >> 1;
+        const [first, last, tokens] = SCRIPT_TOKENS[middle];
+        if (point < first) high = middle - 1;
+        else if (point > last) low = middle + 1;
+        else return tokens;
+      }
+      return void 0;
+    }
+    function isEmojiLike(point) {
+      if (point === void 0) return false;
+      if (point > 65535) return true;
+      if (point === 65038 || point === 65039) return true;
+      return EXTENDED_PICTOGRAPHIC.test(String.fromCodePoint(point));
+    }
+    function estimateTokens(text) {
+      let cjk = 0;
+      let other = 0;
+      let spelled = 0;
+      for (const character of text) {
+        const dense = scriptTokens(character.codePointAt(0) ?? 0);
+        if (dense !== void 0) {
+          spelled += dense;
+        } else if (CJK_CHARACTER.test(character)) {
+          cjk += 1;
+        } else if (!WHITESPACE.test(character)) {
+          other += 1;
+        }
+      }
+      return Math.max(1, Math.ceil(cjk / 2 + other / 4 + spelled));
+    }
+    var KANA = /[\u3040-\u30ff]/u;
+    var HAN = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/u;
+    var HAN_WITHOUT_KANA_TOKENS = 0.85;
+    function countSource(text) {
+      const hanTokens = KANA.test(text) ? 0.5 : HAN_WITHOUT_KANA_TOKENS;
+      let letters = 0;
+      let verbatim = 0;
+      let previous;
+      let offset = 0;
+      for (const character of text) {
+        const point = character.codePointAt(0) ?? 0;
+        const nextOffset = offset + character.length;
+        const whitespace = point === 32 || point >= 9 && point <= 13 || point > 127 && point <= 65535 && WHITESPACE.test(character);
+        if (!whitespace) {
+          if (point > 65535) verbatim += BYTE_FALLBACK_TOKENS;
+          else if (point === 8205 && (isEmojiLike(previous) || isEmojiLike(text.codePointAt(nextOffset)))) {
+            verbatim += BYTE_FALLBACK_TOKENS;
+          } else if (point === 65039 && isEmojiLike(previous)) verbatim += BYTE_FALLBACK_TOKENS;
+          else if (nextOffset < text.length && text.charCodeAt(nextOffset) === 65039 && isEmojiLike(point)) {
+            verbatim += BYTE_FALLBACK_TOKENS;
+          } else if (point < 128) {
+            if (point >= 48 && point <= 57) verbatim += DIGIT_TOKENS;
+            else if (point >= 33 && point <= 47 || point >= 58 && point <= 64 || point >= 91 && point <= 96 || point >= 123 && point <= 126) {
+              verbatim += PUNCTUATION_TOKENS;
+            } else letters += 0.25;
+          } else if (HAN.test(character)) letters += hanTokens;
+          else if (CJK_CHARACTER.test(character)) letters += 0.5;
+          else if (EXTENDED_PICTOGRAPHIC.test(character)) verbatim += BMP_SYMBOL_TOKENS;
+          else letters += 0.25;
+        }
+        previous = point;
+        offset = nextOffset;
+      }
+      return { letters, verbatim };
+    }
+    var PLACEHOLDER_TAG = /<\/?i\d+>/gu;
+    var OUTPUT_FACTOR_HEADROOM = 1.25;
+    var DEFAULT_OUTPUT_FACTOR = 2;
+    var UNLISTED_OUTPUT_FACTOR = 4;
+    var OUTPUT_FACTORS = {
+      ja: DEFAULT_OUTPUT_FACTOR,
+      "ja-easy": DEFAULT_OUTPUT_FACTOR,
+      en: DEFAULT_OUTPUT_FACTOR,
+      "zh-hans": 2.5,
+      "zh-hant": 2.5,
+      ca: 3,
+      de: 3,
+      es: 3,
+      fr: 3,
+      id: 3,
+      it: 3,
+      ko: 3,
+      nl: 3,
+      ceb: 3.5,
+      et: 3.5,
+      eu: 3.5,
+      hr: 3.5,
+      jv: 3.5,
+      ms: 3.5,
+      sl: 3.5,
+      sr: 3.5,
+      tl: 3.5,
+      uz: 3.5,
+      hu: 4,
+      lt: 4,
+      lv: 4,
+      pl: 4,
+      sk: 4,
+      sw: 4,
+      az: 4.5,
+      vi: 4.5,
+      ar: 5,
+      th: 5,
+      be: 5.5,
+      bg: 5.5,
+      ru: 5.5,
+      he: 6,
+      fa: 6.5,
+      kk: 7,
+      ka: 7.5,
+      hi: 8.5,
+      hy: 8.5,
+      ne: 8.5,
+      ur: 8.5,
+      mr: 11,
+      bn: 12,
+      ta: 14,
+      pa: 20.5,
+      gu: 21.5,
+      ml: 21.5,
+      si: 22.5,
+      te: 22.5,
+      km: 26.5,
+      my: 28.5
+    };
+    function outputFactor(tgt) {
+      if (tgt === void 0) return DEFAULT_OUTPUT_FACTOR;
+      return OUTPUT_FACTORS[tgt.trim().toLowerCase()] ?? UNLISTED_OUTPUT_FACTOR;
+    }
+    function expectedCompletionTokens(text, tgt) {
+      const { letters, verbatim } = countSource(text.replace(PLACEHOLDER_TAG, ""));
+      return Math.ceil(verbatim + letters * outputFactor(tgt) / OUTPUT_FACTOR_HEADROOM);
+    }
+
+    // upstream/plan.ts
+    var DEFAULT_BATCHING = Object.freeze({
+      maxSegmentTokens: 48,
+      maxBatchTokens: 160
+    });
+    var MAX_BATCH_SEGMENTS = 8;
+    var DEFAULT_PLAN_CONFIG = Object.freeze({
+      ...DEFAULT_BATCHING,
+      sentenceThreshold: DEFAULT_SENTENCE_THRESHOLD,
+      maxChunkChars: DEFAULT_MAX_CHUNK_CHARS,
+      pieceChars: DEFAULT_PIECE_CHARS
+    });
+    function toBatch(segments) {
+      return {
+        kind: "batch",
+        segments,
+        text: segments.map((segment) => segment.text.trim()).join("\n")
+      };
+    }
+    function isBatchable(segment, config) {
+      return !(segment.text.trim().length === 0 || segment.noBatch === true || segment.text.includes("\n") || segment.text.length > config.maxChunkChars || estimateTokens(segment.text) > config.maxSegmentTokens);
+    }
+    function planSegments(segments, config) {
+      const items = [];
+      let batch = [];
+      const flush = () => {
+        if (batch.length === 1) {
+          const only = batch[0];
+          if (only) items.push({ kind: "single", segment: only });
+        } else if (batch.length > 1) {
+          items.push(toBatch(batch));
+        }
+        batch = [];
+      };
+      for (const segment of segments) {
+        const needsOwnRequest = !isBatchable(segment, config);
+        if (needsOwnRequest) {
+          flush();
+          items.push({ kind: "single", segment });
+          continue;
+        }
+        if (batch.length > 0) {
+          const candidate = [...batch, segment];
+          const tokens = estimateTokens(candidate.map((entry) => entry.text.trim()).join("\n"));
+          if (tokens > config.maxBatchTokens || batch.length >= MAX_BATCH_SEGMENTS) flush();
+        }
+        batch.push(segment);
+      }
+      flush();
+      return items;
+    }
+    function planWork(segments, config = DEFAULT_PLAN_CONFIG, eagerFirst = false) {
+      if (!eagerFirst) return planSegments(segments, config);
+      const index = segments.findIndex((segment) => isBatchable(segment, config));
+      const first = index >= 0 ? segments[index] : void 0;
+      if (!first) return planSegments(segments, config);
+      return [
+        ...planSegments(segments.slice(0, index), config),
+        { kind: "single", segment: first },
+        ...planSegments(segments.slice(index + 1), config)
+      ];
+    }
+
+    // VocaLumeReaderPlan.ts
+    return { chunkForTranslation, joinTranslatedSentences, planWork, estimateTokens, expectedCompletionTokens };
+  })();
+
+  // Match Sakutto 1.15.2 in-browser/engine.ts pieceChars with VocaLume's
+  // smaller page envelope (the existing helper has 2,048 tokens per lane).
+  function articlePieces(source, direction) {
+    const cap = direction === 'ja-zh' ? 230 : 420;
+    if (source.length <= cap || /<\/?i\d+>/iu.test(source)) return readerParts(source, cap);
+    const perChar = (sakutto.estimateTokens(source) + sakutto.expectedCompletionTokens(source, 'zh-hant')) / source.length;
+    const max = Math.max(24, Math.min(cap, Math.floor((2048 - 64) / perChar)));
+    const parts = sakutto.chunkForTranslation(source, max);
+    // Never lose a letter, split a name placeholder or introduce lone surrogates.
+    // Keep the original URL guard for text exceeding this worker's envelope.
+    if (!parts.length || parts.some(s => /[\uD800-\uDFFF]/u.test(s) || s.length > cap) ||
+        parts.join('').replace(/\s/gu, '') !== source.replace(/\s/gu, '') ||
+        (parts.length > 1 && /https?:\/\/|www\./iu.test(source))) return readerParts(source, cap);
+    return parts;
+  }
+  const joinArticle = values => sakutto.joinTranslatedSentences(values, 'zh-hant');
+
+  // Sakutto v1.15.2 session.takeBatch: short neighbours share one prompt,
+  // joined by a plain newline. No marker is added, so the model reads the
+  // same input as upstream. Limits per line and per request are upstream's.
+  function lineBatch(texts, width) {
+    const lines = [];
+    let tokens = 0;
+    for (const text of texts.slice(0, width)) {
+      const cost = sakutto.estimateTokens(text);
+      if (!text || /[\p{Cc}\u2028\u2029<>]/u.test(text) || cost > 48 || (lines.length && tokens + cost > 160)) break;
+      lines.push(text);
+      tokens += cost;
+    }
+    return lines.length < 2 ? null : {segments: lines, text: lines.join('\n')};
+  }
+
+  // Lines are matched by position only. A missing, extra or empty line
+  // rejects the whole answer and every member is translated on its own.
+  function acceptLines(text, sources) {
+    if (typeof text !== 'string' || sources.length < 2 || sources.length > 8) return null;
+    const lines = text.trim().split(/\r?\n/u).map(line => line.trim());
+    if (lines.length !== sources.length || lines.some(line => !line || !/\p{Script=Han}/u.test(line))) return null;
+    // Preserve the association between a number and its row. Never repair
+    // reordered model output by shuffling it. Request independent translations.
+    const digits = value => (value.normalize('NFKC').replace(/(\d),(?=\d{3}(?:\D|$))/gu,'$1')
+      .match(/[0-9]+(?:\.[0-9]+)?/gu) || []).sort().join('/');
+    // Spelled-out amounts may legitimately become digits. Without a
+    // digit anywhere in the source we have no numeric row key to check.
+    const anchors = sources.map(digits);
+    if (anchors.some(Boolean) && anchors.some((group, i) => group !== digits(lines[i]))) return null;
+    // Numeric bags alone miss swapped ratios (e.g. 1:4 vs 4:1), a
+    // lost minus sign, or a percentage applied to the wrong amount.
+    // If an explicit numeric notation cannot be aligned, fall back to
+    // separate requests. Never infer or rewrite a unit or a time.
+    if (anchors.some(Boolean)) {
+      const qualifiers = text => {
+        const value = text.normalize('NFKC').replace(/(\d),(?=\d{3}(?:\D|$))/gu, '$1');
+        const result = [];
+        for (const [pair] of value.matchAll(/[0-9]+(?:\s*[:/]\s*[0-9]+)+/gu))
+          result.push(pair.replace(/\s/gu, ''));
+        for (const [, sign, amount] of value.matchAll(/(?:^|[^0-9A-Za-z_])([−±+-])([0-9]+(?:\.[0-9]+)?)/gu))
+          result.push((sign === '−' ? '-' : sign) + amount);
+        for (const [, amount, unit] of value.matchAll(/([0-9]+(?:\.[0-9]+)?)\s*([%‰])/gu))
+          result.push(amount + unit);
+        return result.sort().join('|');
+      };
+      if (sources.some((source, i) => qualifiers(source) !== qualifiers(lines[i]))) return null;
+    }
+    // A negative can be rephrased positively, e.g. “not open” → “closed”.
+    // Only retry if another row picks up a negative at the same time.
+    // This catches misplaced instructions without rewriting any answer.
+    const explicitNegative = /\b(?:not(?!\s+(?:only|just|necessarily)\b)|never|no(?![.])|[a-z]+n['’]t|cannot)\b|(?:ない|なくて|なかった|ません|禁止|不可|お断り)/iu;
+    const negativeReading = /(?:不|勿|無|毋|禁|未|沒|免|嚴禁|切莫|請別|不得)/u;
+    let lost = false, gained = false;
+    for (let i = 0; i < lines.length; i++) {
+      const from = explicitNegative.test(sources[i]), to = negativeReading.test(lines[i]);
+      if (from && !to) lost = true;
+      if (!from && to) gained = true;
+    }
+    if (lost && gained) return null;
+    // A retained abbreviation or model code is evidence of row placement.
+    // Its absence alone proves nothing: it may have been translated. Never
+    // inject spellings or shuffle lines, even if the swap looks obvious.
+    const identifiers = value => (value.normalize('NFKC')
+      .match(/[a-zA-Z0-9]+(?:[-_][a-zA-Z0-9]+)*/gu) || [])
+      .filter(word => word.length >= 2 && word.length <= 40 &&
+        (/^[A-Z]{2,}$/u.test(word) || (/[A-Za-z]/u.test(word) && /[0-9]/u.test(word))));
+    const links = new Map();
+    sources.forEach((source, i) => {
+      for (const id of identifiers(source)) links.set(id, (links.get(id) || 0) | (1 << i));
+    });
+    if (links.size && lines.some((line, i) => identifiers(line).some(id =>
+        links.has(id) && !(links.get(id) & (1 << i))))) return null;
+    return lines;
+  }
+
+  // Navigation/list labels must be plain visible text. The only accepted
+  // wrapper is a single text-only navigation link. Never read its href.
+  function safeLabel(owner, source) {
+    if (!eligiblePage() || sensitive.test(source) || sensitive.test(source.normalize('NFKC')) ||
+        !owner.matches('nav li, nav a, aside li, article li, article td, article th') ||
+        owner.closest('form,button,dialog,iframe,details,[data-no-translate-context],[data-private],[data-personal],[data-sensitive],[data-secret],[data-nosnippet],[hidden],[inert],[role],[contenteditable],[aria-live],[aria-hidden="true" i],[autocomplete],[class*="chat" i],[class*="comment" i],[class*="private" i],[id*="chat" i],[id*="comment" i],[id*="private" i]')) return false;
+    const leaf = owner.matches('nav li') && owner.children.length === 1 && owner.firstElementChild.matches('a') ? owner.firstElementChild : owner;
+    const node = leaf.firstChild;
+    return owner.childNodes.length === 1 && leaf.childNodes.length === 1 && node?.nodeType === 3 &&
+      !leaf.matches('[role],[aria-live],[data-no-translate-context],[contenteditable]') &&
+      node.nodeValue.trim() === source && visibleReference(leaf, node);
+  }
+
+  // Every member is about to be sent by itself after the same page checks.
+  // Require in addition one plain text node in an ordinary public article.
+  function safeShortBody(owner, source) {
+    const text = owner.firstChild;
+    return articleAllowed(owner) && text?.nodeType === 3 && text.nodeValue.trim() === source &&
+      ![...owner.childNodes].slice(1).some(n => n.nodeType !== 1 || !n.matches('span.vlr-tr[data-vlr]'));
+  }
+
+  function readerParts(source, limit = 230) {
+    if (source.length <= limit || /<i\d+>/iu.test(source)) return splitLongText(source, 1500);
+    const parts = [];
+    let rest = source;
+    while (rest.length > limit) {
+      const window = rest.slice(0, limit);
+      let cut = 0;
+      for (const m of window.matchAll(/(?:[。！？]|[.!?](?=\s)|\n)[”’」』"]?/gu)) {
+        if (m[0] === '.' && /\b(?:Dr|Ms|Mr|Mrs|Prof|St|e\.g|i\.e|[A-Z])$/u.test(window.slice(0,m.index))) continue;
+        cut = m.index + m[0].length;
+      }
+      if (!cut) {
+        cut = window.lastIndexOf(' ');
+        if (cut < limit / 2) cut = /[\uD800-\uDBFF]/u.test(window.at(-1)) ? limit - 1 : limit;
+        const token = /(?:https?:\/\/|www\.)\S*$/iu.exec(window);
+        if (token && cut > token.index) cut = token.index || Math.min(1500, /^\S+/u.exec(rest)[0].length);
+      }
+      parts.push(rest.slice(0, cut).trim());
+      rest = rest.slice(cut).trimStart();
+    }
+    if (rest) parts.push(rest);
+    return parts.filter(Boolean);
+  }
+
+  // Resolve ambiguous nouns within a single reading section. Nearby text
+  // is used here only, and never attached to requests or stored in settings.
+  function readingTerms(text, direction, context, user = [], figure = false) {
+    if ((!context && !figure) || user.length || !direction.endsWith('-zh')) return user;
+    const scope = context + ' ' + text;
+    const hints = [];
+    const add = (pattern, target) => {
+      const source = text.match(pattern)?.[0];
+      if (source && source !== text.trim()) hints.push({source, target});
+    };
+    if (direction === 'ja-zh') {
+      const books = /図書館|図書室|蔵書|貸出中の本|借りた本/u.test(scope);
+      const payment = /融資|銀行|借入|返済|ローン|債務|利息|借金|支払/u.test(scope);
+      const equipment = /端末|機器|機材|車両|備品|レンタル|タブレット|ノートパソコン|自転車/u.test(text);
+      if (equipment && !payment) {
+        add(/返却期限|返却期日/u, '歸還期限');
+      } else if (books && !payment && !/鍵/u.test(text)) {
+        if (/返却期限|返却期日/u.test(text)) add(/返却期限|返却期日/u, '還書期限');
+        else add(/返却日/u, '還書日');
+      }
+    } else if (direction === 'en-zh') {
+      // A series in a chart can have a band. Require both a figure and
+      // quantitative context. Do not change music, radio or age groups.
+      if (figure && /\b(?:shaded|percentile|quantile|axis|plotted|median|by (?:day|week|month|year|quarter))\b/iu.test(text) &&
+        /\b(?:narrow(?:er)?|wid(?:e|er|th)|thin(?:ner)?|thick(?:er)?|shaded|upper|lower|darker|lighter)\b/iu.test(text) &&
+        !/\b(?:rock|jazz|music\w*|concerts?|singers?|artists?|stage|songs?|albums?|tour|festival|perform\w*|play\w*|marching|age|salary|radio|frequency|spectrum|wavelength|rubber|wrist|watch|wedding|confidence)\b/iu.test(text)) {
+        add(/\bbands?\b/iu, '帶狀區域');
+      }
+      if (/\b(?:flights?|airports?|boarding pass|airline)\b/iu.test(scope) && !/\b(?:park|stadium|venue)\b/iu.test(scope)) {
+        add(/\bgate(?= [A-Z]?\d)/iu, '登機門');
+      }
+      if (/\b(?:railway|train station|railroad|trains?)\b/iu.test(scope) && !/\b(?:software|digital|online|app)\b/iu.test(scope)) {
+        add(/\bplatform(?= [A-Z]?\d)/iu, '月台');
+      }
+    }
+    return hints;
   }
 
   /** Terms from a glossary that appear in the text, longest first. */
@@ -426,7 +1597,7 @@
   }
 
   root.VocaLumeReaderText = Object.freeze({
-    cleanSubtitle, SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText,
+    cleanSubtitle, SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText, previousExcerpt, articleHeading, eligibleLead, articleAllowed, articleSense, refersBack, reportedAction, fluentProse, articlePieces, joinArticle, lineBatch, acceptLines, safeLabel, safeShortBody, readerParts, readingTerms,
     matchingTerms, requestTranslation, pageStatus, SLOW_ENGINE_MS, parseTagged, stripTags, parseGlossary, formatGlossary, quadBox, groupOcrRegions, groupPdfItems, findBubble
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

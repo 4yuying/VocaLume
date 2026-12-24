@@ -1,3 +1,5 @@
+import { pageParts } from './page-prompt'
+import { validExcerpt } from './page-excerpt'
 import { gameCaptionTerms } from '../engines/japanese-game-context'
 import type { LlamaText } from 'node-llama-cpp'
 import { selectApplicableGlossary } from '../engines/translator/glossary-utils'
@@ -379,7 +381,7 @@ export async function buildPlamo3Prompt(
   from: string,
   to: string,
   glossary?: Array<{ source: string; target: string }>,
-  options: { history?: readonly Plamo3HistorySegment[] } = {}
+  options: { history?: readonly Plamo3HistorySegment[]; pageHeading?: string; pagePrompt?: boolean } = {}
 ): Promise<LlamaText> {
   const { LlamaText, SpecialTokensText } = await (llamaTextModule ??= import('node-llama-cpp'))
   return new LlamaText(buildPlamo3Parts(text, from, to, glossary, options)
@@ -394,7 +396,7 @@ export function buildPlamo3Parts(
   from: string,
   to: string,
   glossary?: Array<{ source: string; target: string }>,
-  options: { history?: readonly Plamo3HistorySegment[] } = {}
+  options: { history?: readonly Plamo3HistorySegment[]; pageHeading?: string; pagePrompt?: boolean } = {}
 ): PlamoPart[] {
   const tokens = (special: string): PlamoPart => ({ special })
   const terms = new Map<string, string>()
@@ -426,6 +428,31 @@ export function buildPlamo3Parts(
 
   const sourceAttribute = !rewriteCantonese && /^[a-z]{2,3}(?:-[a-z]{2,8})?$/u.test(sourceLanguage) ? `${lang}${sourceLanguage}` : ''
   const parts: PlamoPart[] = [tokens(`${tag}dataset${msg}translation`)]
+  // This reference belongs to this input only and must be tokenized literally.
+  if (targetLanguage === 'zh-hant' && !terms.size && !history.length &&
+      validExcerpt(options.pageHeading, sourceLanguage)) {
+    parts.push(tokens(`${tag}context${msg}`), options.pageHeading)
+    // PFML3 permits a literal context followed by a separate glossary.
+    // Only use the non-financial reading when a physical loan is explicit.
+    if (sourceLanguage === 'ja' && !glossary?.length) {
+      const scope = options.pageHeading + ' ' + text
+      const loan = /貸し?出|借り|レンタル/u.test(scope)
+      const item = /図書|書籍|絵本|機材|機器|楽器|器具|用具|備品|道具|制服|端末|自転車|貸出品|レンタカー|カメラ|タブレット|雨傘/u.test(scope)
+      const excluded = /返済|融資|貸し?付|銀行|借入|借金|債務|ローン|利息|金利|代金|料金|現金|支払|お金|円|返金|預金|口座|費用|金銭|寄付|補助金|奨学金|保証金|つり銭|恩|お礼|[「」『』]/u.test(scope)
+      if (loan && item && !excluded) {
+        const matches = [...text.matchAll(/返却(?!日|期限|期日|窓口|箱|場所)|返す(?=とき|時|場合|必要|前|まで|こと|際)|返し(?=に行|に来|てくださ|てほし)/gu)]
+        if (matches.length === 1 && /^(?:[はにへをもがでやと、。ら]|$)/u.test(text.slice(0, matches[0].index).slice(-1))) {
+          terms.set(matches[0][0], '歸還')
+        }
+      }
+    }
+  }
+  if (options.pagePrompt && !history.length && targetLanguage === 'zh-hant' &&
+      (sourceLanguage === 'en' || sourceLanguage === 'ja')) {
+    // The old preconditions still control eligibility for reference text.
+    const heading = typeof parts[2] === 'string' ? parts[2] : undefined
+    return pageParts(text, sourceLanguage, terms, heading)
+  }
   // Model card order: earlier input/output pairs, then the glossary right
   // before the current input. History text stays literal, like the input.
   // Written text carries no caption history; typed Chinese → Korean gets the polite examples instead.

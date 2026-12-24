@@ -1,5 +1,8 @@
+import { PagePair } from './page-pair'
+import { pageSupported } from './page-metal'
 import { performanceState, pressureEscalation, subscribePerformanceState } from './performance-state'
 import { power, DISABLED, disabledReply } from './translation-power'
+import { validExcerpt } from './page-excerpt'
 import { prepareTextModel } from './prepare-text-model'
 import { discardPendingOverlay } from './subtitle-delivery'
 import { liveWork } from './live-work'
@@ -7,7 +10,7 @@ import { isSpeechToneMode } from '../pipeline/SpeechTone'
 /** Private local adapter for the existing browser UI; uses the production pipeline. */
 import { createServer, type Server, type Socket } from 'net'
 import { mkdirSync, chmodSync, existsSync, unlinkSync, writeFileSync, renameSync } from 'fs'
-import { endianness, homedir } from 'os'
+import { endianness, homedir, totalmem } from 'os'
 import { join, posix } from 'path'
 import { createHash } from 'crypto'
 import { ALL_LANGUAGES, type Language, type TranslationResult, type TranslatorEngine } from '../engines/types'
@@ -42,7 +45,6 @@ const OWNER_RELEASE_GRACE_MS = 2000
  * idle native port after 15 s, and on a busy Mac reloading PLaMo 3 for the next
  * message took 5-66 s, while the loaded model answered in about 0.1 s. */
 const TRANSLATOR_IDLE_MS = 10 * 60_000
-
 /** Windows requires a named pipe; Unix systems use a protected domain socket. */
 export function companionEndpoint(directory: string, platform = process.platform, languageOnly = false): string {
   if (platform !== 'win32') {
@@ -202,6 +204,9 @@ export async function startExtensionCompanion(
     socket.setEncoding('utf8')
     let buffer = '', pending = 0, closed = false
     const queue = new CompanionScheduler()
+    const pages = new PagePair()
+    const pageHelper = pageSupported(process.platform, process.arch, totalmem(), true, process.env.VL_PAGE_PAIR) &&
+      !!process.resourcesPath && existsSync(join(process.resourcesPath, 'bridge-scripts/bin/plamo-page'))
     // Equivalent reads can share both a queue slot and a model result. Keep
     // written drafts separate because their fallback and repair are per request.
     const pendingReads = new Map<string, { ids: Array<number | undefined>; promote: AbortController }>()
@@ -217,6 +222,7 @@ export async function startExtensionCompanion(
     const textEscalated = pressureEscalation()
     const unsubscribePerformance = subscribePerformanceState(state => {
       if (ownsSession) send({ event: 'performance', result: state })
+      if (state.speculativeTranslationPaused) pages.stop()
       if (textEscalated(state) && translator) scheduleTranslatorRelease(0)
     })
     type LocalMode = 'offline-hymt2' | 'offline-hymt3' | 'offline-plamo3'
@@ -442,6 +448,7 @@ export async function startExtensionCompanion(
       current = {}; revisions.clear(); lastShown.clear()
     }
     const clearPending = (): void => {
+      pages.stop()
       lastAudio = null; lastEvidence = undefined; current = {}
       revisions.clear(); lastShown.clear(); pendingReads.clear()
       queue.preemptActive(new Error(DISABLED))
@@ -468,7 +475,7 @@ export async function startExtensionCompanion(
       for (;;) {
         const newline = buffer.indexOf('\n'); if (newline < 0) break
         const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1)
-        let m: { id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
+        let m: { pagePrompt?: boolean; pageHeading?: string; pageRun?: string; pageRetryRun?: string; id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
         try { m = JSON.parse(line) } catch { send({ ok: false, error: 'Invalid request' }); continue }
         if (!m || typeof m !== 'object') { send({ ok: false, error: 'Invalid request' }); continue }
         // Snapshot only. Health polling must not wait behind cold model startup
@@ -514,10 +521,32 @@ export async function startExtensionCompanion(
           ? mergeGlossaries(mergeGlossaries(store.get('glossaryTerms') || [], store.get('orgGlossaryTerms') || []), youtubeTerms)
             .filter(term => term.source && m.text!.includes(term.source))
           : []
-        const key = m.op === 'translate' && !writtenRequest && typeof m.text === 'string' && m.text.length <= 3000
+        let key = m.op === 'translate' && !writtenRequest && typeof m.text === 'string' && m.text.length <= 3000
           ? JSON.stringify([m.text, from, to, store.get('translationEngine'), requestTerms])
           : undefined
         const interactive = m.op === 'translate' && m.interactive === true
+        const excerpt = typeof m.pageHeading === 'string' && typeof from === 'string' &&
+          !requestTerms.length && !youtubeTerms.length &&
+          !store.get('glossaryTerms')?.length && !store.get('orgGlossaryTerms')?.length &&
+          validExcerpt(m.pageHeading, from) ? m.pageHeading : undefined
+        // A local single request still needs the page spelling rules. A retry
+        // cannot enter a page group or provide context to another request.
+        const documentRun = m.pageRun ?? m.pageRetryRun
+        const pageRead = !!key && !writtenRequest && !liveCaption && !interactive && !requestTerms.length &&
+          store.get('translationEngine') === 'offline-plamo3' && typeof documentRun === 'string' &&
+          /^[0-9a-f-]{32,36}:[0-9]{1,12}$/i.test(documentRun) && to === 'zh' && (from === 'ja' || from === 'en')
+        const pageNames = pageRead && from === 'ja'
+        const pagePrompt = !!key && !writtenRequest && !interactive && !liveCaption &&
+          (pageRead || m.pagePrompt === true) && store.get('translationEngine') === 'offline-plamo3' &&
+          to === 'zh' && (from === 'en' || from === 'ja')
+        if (pagePrompt) key = JSON.stringify(['page-prompt', key])
+        const webGroup = pageRead && m.pageRetryRun === undefined && pageHelper && store.get('slmKvCacheQuant') !== false &&
+          !ctx.pipeline?.active && !ctx.pipeline?.running && !performanceState().speculativeTranslationPaused &&
+          typeof m.text === 'string' && m.text.length >= 10 && m.text.length <= (m.text.includes('\n') ? 1000 : 420) ? JSON.stringify([m.pageRun, direction, m.quality, m.writingStyle]) : undefined
+        const pageHeading = webGroup ? excerpt : undefined
+        if (webGroup) key = JSON.stringify([webGroup, pageHeading, key])
+        else if (pageNames) key = JSON.stringify(['page-names', documentRun, key])
+        if (!webGroup && (audioPriority || interactive || m.op === 'translate')) pages.stop()
         const existing = key === undefined ? undefined : pendingReads.get(key)
         if (existing && existing.ids.length < 16) {
           existing.ids.push(m.id)
@@ -544,7 +573,7 @@ export async function startExtensionCompanion(
         const priority = m.op === 'translate' && !liveCaption ? 'background'
           : m.op === 'decode' && !m.final && !!m.segment ? 'preview' : 'final'
         let retried = false
-        const run = async (localPreempt: AbortSignal): Promise<boolean> => {
+        const run = async (localPreempt: AbortSignal, joined = false): Promise<boolean> => {
           // Wait before reserving the shared slot: prior teardown may still
           // need that slot to finish draining its accepted messages.
           await previousTeardown
@@ -747,7 +776,7 @@ export async function startExtensionCompanion(
                       for (const id of read?.ids ?? [m.id]) send({ id, event: 'text-preview', text: value })
                     }
                     result = { text: await active.translate(m.text, from, to, {
-                      signal: preempt, previousSegments: [], ...(youtubeGlossary.length && { glossary: youtubeGlossary }),
+                      signal: preempt, previousSegments: [], ...(pageNames && { pageNames }), ...(pagePrompt && { pagePrompt }), ...(webGroup && { webGroup, pageHeading }), ...(youtubeGlossary.length && { glossary: youtubeGlossary }),
                       ...(m.streamOutput === true && { onPartial })
                     }) }
                   }
@@ -767,11 +796,15 @@ export async function startExtensionCompanion(
               }
             }
           }
-          if (m.op === 'settings' || !['translate', 'decode', 'init', 'stop', 'release-capture'].includes(m.op || '')) {
+          if (joined || m.op === 'settings' || !['translate', 'decode', 'init', 'stop', 'release-capture'].includes(m.op || '')) {
             await operate(localPreempt)
           } else {
             try {
-              await work.run(priority, globalPreempt => operate(AbortSignal.any([localPreempt, globalPreempt])),
+              await work.run(priority, globalPreempt => {
+                const signal = AbortSignal.any([localPreempt, globalPreempt])
+                return webGroup && !signal.aborted ? pages.own(webGroup, signal, operate,
+                  totalmem() >= 16 * 1024 ** 3 ? 4 : 2, () => queue.takePage(webGroup)) : operate(signal)
+              },
                 priority === 'background' && work.hasDetachedFinals && turn ? AbortSignal.any([localPreempt, turn]) : turn, read?.promote.signal)
             } catch (error) {
               retryRead = canRetry(localPreempt)
@@ -785,7 +818,10 @@ export async function startExtensionCompanion(
           return retryRead
         }
         const schedule = (): void => {
-          void queue.run(audioPriority, run, read?.promote.signal, interactive, turn).then(retryRead => {
+          const admission = webGroup && !retried ? webGroup : undefined
+          const queued = queue.run(audioPriority, run, read?.promote.signal, interactive, turn, admission)
+          if (admission) pages.pull(admission)
+          void queued.then(retryRead => {
             // A caption may interrupt an unrelated read. Give its waiters one
             // chance to finish after the caption, without reserving a second slot.
             if (retryRead) {

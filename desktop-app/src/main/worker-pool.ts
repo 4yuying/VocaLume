@@ -19,13 +19,14 @@ import {
   WORKER_SUMMARIZE_TIMEOUT_MS
 } from '../engines/constants'
 import { createLogger } from './logger'
+import { PagePair } from './page-pair'
 import { SerialTaskQueue } from './serial-task-queue'
 
 const log = createLogger('worker-pool')
 
 /** Messages received from the slm-worker UtilityProcess */
 export type WorkerMessage =
-  | { type: 'ready' }
+  | { type: 'ready'; paired?: boolean; capacity?: 2 | 3 | 4 }
   | { type: 'partial'; id: string; text: string }
   | { type: 'result'; id: string; text: string }
   | { type: 'error'; id?: string; message: string }
@@ -83,6 +84,9 @@ export class WorkerPool {
   private opLock: Promise<void> = Promise.resolve()
   private requestQueue = new SerialTaskQueue()
   private queuedRequests = 0
+  private pages = new PagePair()
+  private pairReady = false
+  private pageCapacity: 2 | 3 | 4 = 2
   private currentOptionsKey: string | null = null
   /** Rejects the model load in progress, if any. A load waits for a `ready`
    * message, so without this a worker that dies mid-load would hold the request
@@ -107,7 +111,7 @@ export class WorkerPool {
 
   /** Short, bounded lease for a panel the user just opened. Recheck
    * ownership inside the queue so an optional load never swaps a model. */
-  async warmIfIdle(options: WorkerInitOptions, eligible: () => boolean, leaseMs = 60_000): Promise<void> {
+  async warmIfIdle(options: WorkerInitOptions, eligible: () => boolean): Promise<void> {
     await this.exclusive(async () => {
       if (this.worker || this.refCount || !eligible()) return
       try {
@@ -117,7 +121,7 @@ export class WorkerPool {
         await this.killWorker()
         throw error
       }
-      const timer = setTimeout(() => { void this.release().catch(() => {}) }, leaseMs)
+      const timer = setTimeout(() => { void this.release().catch(() => {}) }, 60_000)
       timer.unref?.()
     })
   }
@@ -160,12 +164,37 @@ export class WorkerPool {
       return Promise.reject(new Error('Translation queue is full; please retry'))
     }
     this.queuedRequests++
+    const { webGroup, pageHeading: _pageHeading, ...single } = message
+    const group = this.pairReady && options?.modelType === 'plamo-3' && message.type === 'translate' &&
+      typeof webGroup === 'string' ? JSON.stringify([webGroup, message.from, message.to, options]) : undefined
+    if (group && options) {
+      const send = async (): Promise<string> => {
+        signal?.throwIfAborted()
+        if (!this.refCount) throw new Error('Translation engine was released')
+        return this.dispatchRequest(this.pairReady ? message : single, type, signal, onPartial)
+      }
+      const joined = this.pages.join(group, send)
+      if (joined) return joined.finally(() => { this.queuedRequests-- })
+      // Resolve the first caller as soon as its own work completes. Hold
+      // the model lease until the final job in this window has finished.
+      return new Promise<string>((resolve, reject) => {
+        void this.requestQueue.run(async () => {
+          signal?.throwIfAborted()
+          if (!this.refCount) throw new Error('Translation engine was released')
+          await this.ensureModel(options)
+          await this.pages.own(group, signal ?? new AbortController().signal, () => send().then(resolve, reject), message.from === 'en' || message.from === 'ja' ? this.pageCapacity : 2)
+        }, signal).catch(reject)
+      }).finally(() => { this.queuedRequests-- })
+    }
+    this.pages.stop()
     return this.requestQueue.run(async () => {
       if (signal?.aborted) throw new Error('Translation cancelled')
       if (this.refCount === 0) throw new Error('Translation engine was released')
       if (options) await this.ensureModel(options)
       if (signal?.aborted) throw new Error('Translation cancelled')
-      return this.dispatchRequest(message, type, signal, onPartial)
+      // A failed helper or a different model must use the ordinary serial path,
+      // even if this page was submitted before the engine changed.
+      return this.dispatchRequest(single, type, signal, onPartial)
     }, signal).finally(() => { this.queuedRequests-- })
   }
 
@@ -388,6 +417,8 @@ export class WorkerPool {
               clearTimeout(timeout)
               cleanup()
               this.currentModelPath = options.modelPath
+              this.pairReady = msg.paired === true
+              this.pageCapacity = msg.capacity === 3 || msg.capacity === 4 ? msg.capacity : 2
               resolve()
             } else if (msg.type === 'error') {
               settled = true
@@ -484,6 +515,7 @@ export class WorkerPool {
         return
       }
       if (msg.type === 'error' && msg.id) {
+        if (msg.message === 'PAGE_RETRY_SINGLE') { this.pairReady = false; this.pages.stop() }
         const req = this.pending.get(msg.id)
         if (req) {
           clearTimeout(req.timer)

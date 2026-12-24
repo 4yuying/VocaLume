@@ -1,3 +1,5 @@
+type LocalTask = (preempt: AbortSignal, joined?: boolean) => Promise<void>
+
 /** Serial model access, with bounded preference for live audio over page text.
  *
  * Priority alone cannot protect live captions: a page-text operation that has
@@ -13,7 +15,8 @@ export class CompanionScheduler {
    * and final decode while still bounding page-text starvation. */
   private static readonly MAX_AUDIO_STREAK = 12
   private high: Array<(preempt: AbortSignal) => Promise<void>> = []
-  private normal: Array<(preempt: AbortSignal) => Promise<void>> = []
+  private normal: LocalTask[] = []
+  private readonly pageKeys = new WeakMap<LocalTask, string>()
   private interactive: Array<(preempt: AbortSignal) => Promise<void>> = []
   private interactiveStreak = 0
   private active = false
@@ -23,7 +26,7 @@ export class CompanionScheduler {
   private highStreak = 0
   private idleWaiters: Array<() => void> = []
 
-  run<T>(audioPriority: boolean, operation: (preempt: AbortSignal) => Promise<T>, promoteSignal?: AbortSignal, interactive = false, cancelSignal?: AbortSignal): Promise<T> {
+  run<T>(audioPriority: boolean, operation: (preempt: AbortSignal, joined?: boolean) => Promise<T>, promoteSignal?: AbortSignal, interactive = false, cancelSignal?: AbortSignal, pageKey?: string): Promise<T> {
     audioPriority ||= !!promoteSignal?.aborted
     const result = new Promise<T>((resolve, reject) => {
       if (cancelSignal?.aborted) { reject(cancelSignal.reason); return }
@@ -38,9 +41,9 @@ export class CompanionScheduler {
           }
         }
       }
-      const task = async (preempt: AbortSignal): Promise<void> => {
+      const task = async (preempt: AbortSignal, joined = false): Promise<void> => {
         cancelSignal?.removeEventListener('abort', cancel)
-        try { resolve(await operation(preempt)) } catch (error) { reject(error) }
+        try { resolve(joined ? await operation(preempt, true) : await operation(preempt)) } catch (error) { reject(error) }
         finally { promoteSignal?.removeEventListener('abort', promote) }
       }
       const promote = (): void => {
@@ -57,11 +60,24 @@ export class CompanionScheduler {
       }
       cancelSignal?.addEventListener('abort', cancel, { once: true })
       if (!audioPriority) promoteSignal?.addEventListener('abort', promote, { once: true })
+      if (pageKey && !audioPriority && !interactive) this.pageKeys.set(task, pageKey)
       ;(audioPriority ? this.high : interactive ? this.interactive : this.normal).push(task)
     })
     if (audioPriority) this.activePreemption?.abort(new Error('Preempted by live audio'))
     void this.pump()
     return result
+  }
+
+  // Requests read from one native message burst may be queued before
+  // the first one has acquired the model. Admit only the matching FIFO
+  // head under its existing lease. Never skip a different or promoted task.
+  takePage(key: string): ((signal: AbortSignal) => Promise<void>) | undefined {
+    const next = this.normal[0]
+    if (!next || !this.activeTask || this.high.length || this.interactive.length ||
+        !this.activePreemption || this.activePreemption.signal.aborted ||
+        this.pageKeys.get(this.activeTask) !== key || this.pageKeys.get(next) !== key) return
+    this.normal.shift()
+    return signal => next(signal, true)
   }
 
   /** Ask the active page-text operation to release optional work now, as

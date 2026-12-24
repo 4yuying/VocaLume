@@ -2,6 +2,12 @@
 
 This file records user-facing changes. Public previews use `beta-vX.Y.Z` tags. Stable releases use `X.Y.Z` or `vX.Y.Z` tags.
 
+## 4.9.0 - Unreleased
+
+- Prioritize visible paragraphs and selected text during page translation. Eligible adjacent short blocks can share a local request. Retry them separately if the result does not line up.
+- Keep bilingual labels compact, anchor the selection button to the selection and restore page content after translation stops.
+- Process eligible Japanese and English pages in parallel with local PLaMo 3 on supported Apple Silicon Macs. Other systems keep the existing translation path.
+
 ## 4.8.0 - 2026-12-24
 
 - Bring speech recognition and translation models together in one view. Update the desktop layout, caption preview and extension panel.

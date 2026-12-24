@@ -357,6 +357,11 @@ export interface GlossaryEntry {
 
 /** Context passed to translators that support context-aware translation */
 export interface TranslateContext {
+  /** Japanese page name boundaries also apply to a single local request. */
+  pageNames?: boolean
+  pagePrompt?: boolean
+  webGroup?: string
+  pageHeading?: string
   /** Rewrite spoken Cantonese into standard written Traditional Chinese. */
   cantoneseToWrittenChinese?: boolean
   /** One validated, adjacent source utterance for a spoken reply or explicit reference. */

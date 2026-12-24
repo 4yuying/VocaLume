@@ -134,7 +134,8 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
   private serialContext(text: string, from: Language, to: Language, context?: TranslateContext): Omit<TranslateContext, 'signal' | 'onPartial'> | undefined {
     const terms = selectGameTerminology(text, from, to, context?.glossary)
     if (!context && !terms.length) return undefined
-    const {signal: _signal, onPartial: _onPartial, ...value} = context || {previousSegments: []}
+    // A page group selects a PLaMo transport, never model context or a Hy-MT3 cache key.
+    const {signal: _signal, onPartial: _onPartial, webGroup: _webGroup, pageHeading: _pageHeading, pageNames: _pageNames, pagePrompt: _pagePrompt, ...value} = context || {previousSegments: []}
     return { ...value, previousSegments: value.previousSegments || [], ...(terms.length && {glossary:[...(context?.glossary || []), ...terms]}) }
   }
 
@@ -171,7 +172,9 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
       ? plamoTraditionalCaptionTerms(text, from, to).filter(term => !personalGlossary.some(entry => entry.source === term.source))
       : []
     const namingGlossary = plamoTerms.length ? [...personalGlossary, ...plamoTerms] : context?.glossary
-    const protectedSource = protectNames(text, namingGlossary)
+    const japanesePage = this.id === 'plamo-3' && from === 'ja' && to === 'zh' &&
+      !!(context?.pageNames || context?.webGroup) && !personalGlossary.length
+    const protectedSource = protectNames(text, namingGlossary, [], japanesePage)
     if (!rewriteCantonese && alreadyTargetLanguage(text, from, to) && !hasGlossary) return text
     if (protectedSource.entries.length && !/[\p{L}\p{N}]/u.test(protectedSource.body)) return protectedSource.restore(protectedSource.text)
     if (!hasGlossary) {
@@ -242,10 +245,13 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     if (music) lockedTerms.push({ source: music, target: '背景音樂' })
     const captionSpacing = (value: string): string => music
       ? value.replace(/(?<=\p{Script=Han}) +(?=背景音樂)|(?<=背景音樂) +(?=\p{Script=Han})/gu, '') : value
-    const protectedText = protectNames(modelInput, namingGlossary, lockedTerms)
+    const protectedText = protectNames(modelInput, namingGlossary, lockedTerms, japanesePage)
     // Exact text, direction, model options, register and terminology all belong
     // to the key. Nothing is normalized away from what the model sees.
-    const key = JSON.stringify([this.workerOptions, text, from, to, serialContext])
+    const webGroup = this.id === 'plamo-3' ? context?.webGroup : undefined
+    const pagePrompt = this.id === 'plamo-3' && context?.pagePrompt === true
+    const pageHeading = webGroup ? context?.pageHeading : undefined
+    const key = JSON.stringify([this.workerOptions, text, from, to, serialContext, webGroup, pageHeading, japanesePage, pagePrompt])
     // Validate inside the cache task: rejecting only at the browser leaves the
     // bad native result cached, so retrying the same caption can never recover.
     const result = await this.translationRequests.run(key, async (signal, onPartial) => {
@@ -253,7 +259,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
       const checkLoop = this.id === 'plamo-3' && from === 'ja' && to === 'zh' && !!history?.length
       const looping = (value: string): boolean => checkLoop && unpromptedCaptionLoop(text, value)
       const request = (requestContext: typeof serialContext, requestSignal = signal): Promise<string> => this.pool.sendRequest(
-        { type: 'translate', text: protectedText.text, from: rewriteCantonese ? 'yue' : from, to, context: requestContext },
+        { type: 'translate', text: protectedText.text, from: rewriteCantonese ? 'yue' : from, to, context: requestContext, ...(pagePrompt && { pagePrompt }), ...(webGroup && { webGroup, pageHeading }) },
         'translate', this.workerOptions, requestSignal,
         context?.onPartial ? value => { if (!requestSignal.aborted && !looping(value)) onPartial(value) } : undefined
       )
@@ -262,7 +268,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
         const localized = this.id === 'plamo-3' && from === 'ja' && to === 'zh'
           ? localizeSquad(text, restored, serialContext?.previousSegments ?? [], personalGlossary)
           : restored
-        return validateTranslation(localized, `${from}-${to}`, text, serialContext?.glossary)
+        return validateTranslation(localized, `${from}-${to}`, text, serialContext?.glossary, false, japanesePage)
       }
       const output = await request(serialContext)
       let validated: string

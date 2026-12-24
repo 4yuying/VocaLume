@@ -1,0 +1,33 @@
+import {fileURLToPath} from 'node:url';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import vm from 'node:vm';
+const ctx=vm.createContext({});
+vm.runInContext(readFileSync(join(fileURLToPath(new URL('../',import.meta.url)),'reader/text-tools.js'),'utf8'),ctx);
+const {acceptLines}=ctx.VocaLumeReaderText;
+for(const [note,src,ok,bad] of [
+ ['numbers match but item moved', ['Model A-40','Model B-40'],['型號 A-40','型號 B-40'],['型號 B-40','型號 A-40']],
+ ['full width',['ＷＦＭを確認します。','PCMを録音します。'],['檢查WFM','錄製ＰＣＭ'],['檢查PCM','錄製ＷＦＭ']],
+ ['acronym repeated in another row',['Choose MIDI.','Choose WAV.'],['選取 MIDI。','選取 WAV。'],['選取 MIDI。','選取 MIDI。']],
+ ['shared terms retain multiple locations', ['Open the PNG preview.','Save as PNG.','Print the PDF.'],['開啟PNG預覽','存成PNG','列印PDF'],['開啟PNG預覽','存成PNG','列印PNG']],
+ ['identifier with underscores',['Page pr_A2.','Page pr_B2.'],['pr_A2頁','pr_B2頁'],['pr_B2頁','pr_A2頁']],
+ ['identifier may translate',['USA time zones','UK trains'],['美國時區','英國火車'],['美國時區','USA火車']],
+ ['two acronyms per source',['Use UDP or TCP','Use DNS or HTTPS'],['使用TCP或UDP','使用HTTPS或DNS'],['使用UDP或HTTPS','使用DNS或TCP']]
+]) test(note,()=>{
+ assert.deepEqual([...acceptLines(ok.join('\n'),src)],ok);
+ assert.equal(acceptLines(bad.join('\n'),src),null);
+});
+test('does not override or infer glossary forms, common English words, names, or punctuation',()=>{
+ const out=['原意為第一站','品牌Apple登記於美國'];
+ assert.deepEqual([...acceptLines(out.join('\n'),['Apple first stop','Registered in the US'])],out);
+});
+test('keeps repeated codes on the same combination of rows, only rejects a crossing',()=>{
+ for(let n=2;n<=8;n++)for(let offset=1;offset<n;offset++){
+  const symbols=Array.from({length:n},(_,i)=>String.fromCharCode(65+i)+'-01');
+  const input=symbols.map(i=>'Install '+i),out=symbols.map(i=>'安裝'+i);
+  assert.deepEqual([...acceptLines(out.join('\n'),input)],out);
+  assert.equal(acceptLines(out.slice(offset).concat(out.slice(0,offset)).join('\n'),input),null);
+ }
+});

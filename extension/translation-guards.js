@@ -49,6 +49,18 @@
     '선생', '작가', '작곡가', '가수', '배우', '스트리머', '시청자', '손', '손님', '고객', '하나', '하나님',
     '부모', '부모님', '사장', '사장님', '엄마', '아빠', '여러분', '관리자', '운영자', '의사', '형', '언니'
   ]);
+  // Trades, posts, relations and businesses take さん as well. A list of word classes, with
+  // endings such as 士, 長, 師 or 屋 spelled out because they also end real names
+  // (敦士, 信長, 泰師, 土屋). An unknown word is still treated as a name.
+  const roleNoun = new RegExp('^(?:' + [
+    '(?:.*(?:職人|業者|農家|担当|係員|係|店主|家主|地主|亭主|住民|住人|役人|商人|常連|夫婦|家族|親子|兄弟|姉妹|息子|娘|同僚|友達|上司|部下|後任|代理|助手|旦那|若旦那|女将|若女将|花嫁|花婿|近所|親戚|子供|お子))',
+    '(?:.*[店駅乗社職会係隊組教議工作船業局委役団党駐究査備掃務達売])員', '(?:大|石|細|鉄|左官|塗装|配管|溶接|機械|設備|電|印刷|整備|見習)工', '名人|新人|隣人|知人|友人|本人|他人|老人|大人|大工|左官|板前|庭師|棟梁|親方|運転手|助産師',
+    '(?:.*(?:医|看護|理容|美容|薬剤|調理|漁|猟|牧|講|教|技|整体|調律|写真|庭|占い|花火|獣医|保健|助産|検査技|放射線技))師',
+    '(?:.*(?:弁護|税理|会計|消防|保育|介護|栄養|建築|整備|司法書|行政書|社会保険労務|操縦|航海|理学療法|作業療法))士',
+    '(?:会|部|課|係|店|駅|校|院|園|町|村|市|館|所|局|社|班|船|機|議|組合|自治会|区|支店|工場|編集)長',
+    '(?:パン|魚|肉|花|本|薬|八百|酒|米|豆腐|和菓子|菓子|豆|茶|時計|靴|服|呉服|クリーニング|不動産|電気|古本|古着|そば|蕎麦|うどん|寿司|床|金物|荒物|文房具|自転車|ペンキ|植木|便利)屋',
+    '(?:.*(?:担当|責任|参加|利用|来場|出演|主催|経営|管理|編集|記|研究|読|技術|労働|高齢|患|開発|運営|発表|受賞|出席|応募|購入|契約|飼育|生産))者'
+  ].join('|') + ')$', 'u');
   const latinName = "\\p{Lu}(?:[\\p{Ll}\\p{M}]+(?:\\p{Lu}[\\p{Ll}\\p{M}]+)*|(?=[’'-]))(?:[’'-]\\p{Lu}?[\\p{Ll}\\p{M}]+)*";
   const latinFullName = `${latinName}(?:[ \\t]+${latinName}){1,2}`;
   const introducedName = `(?:\\p{Script=Han}{1,4}(?:[\\p{Script=Hiragana}\\p{Script=Katakana}ー]{1,6})?|\\p{Script=Hiragana}{2,6}|[\\p{Script=Katakana}ー]{2,10}(?:・[\\p{Script=Katakana}ー]{2,10})?|${latinName}(?:[ \\t]+${latinName}){0,2})`;
@@ -78,14 +90,21 @@
     /(?:제 이름은|이름은)\s+(?<name>\p{Script=Hangul}{2,4})(?=(?:입니다|이에요|예요)(?!\p{Script=Hangul}))/dgu
   ];
 
-  function inferredNames(text) {
+  function inferredNames(text, japanesePage = false, mapped) {
     const spans = [];
+    // Keep the original text and offsets. Only the inferred-name matcher sees a boundary
+    // where an ordinary Japanese compound starts. A real preceding honorific can still match.
+    const scan = japanesePage ? text.replace(
+      /(?<=[のながはにをとでも]|ている|ていた|した)様(?=(?:子|式|相|態|々|変わり)(?:$|[\s\p{P}がをにはでもとかのなだらる見し]))/gu,
+      '\u0000'
+    ) : text;
     for (const pattern of namePatterns) {
-      for (const match of text.matchAll(pattern)) {
+      for (const match of scan.matchAll(pattern)) {
         const {name, suffix = '', chineseIntroduction, japaneseIntroduction} = match.groups;
         const [start, nameEnd] = match.indices.groups.name;
         if (!/^[\p{L}\p{M}\p{N}@＠][\p{L}\p{M}\p{N}_・.'’° \t-]*$/u.test(name) ||
             ordinaryHonorifics.has(name) || /^(?:我|你|他|她|它|一[個个]|[個个]|[什甚][麼么]|外送|救護車|救护车|今[日天]|昨日|明日|先週|来週)/u.test(name)) continue;
+        if (/^(?:さん|さま|様)$/u.test(suffix) && roleNoun.test(name) && !mapped?.(start, nameEnd)) continue;
         if (!suffix && /[\p{Script=Han}].*(?:ない|ません|かった|らしい)$/u.test(name)) continue;
         if (chineseIntroduction === '我叫' && (chineseCausativeObject.test(name) || chineseCausativeAction.test(name))) continue;
         if (japaneseIntroduction && japaneseNamePredicates.has(name)) continue;
@@ -138,7 +157,7 @@
     return !/\p{L}/u.test(stripLiterals(text));
   }
 
-  function nameSpans(value, glossary = []) {
+  function nameSpans(value, glossary = [], japanesePage = false) {
     const text = String(value || '');
     // Explicit preserve-as-written entries also work for other personal names.
     const preserved = glossary.filter(entry => entry.source?.trim() && entry.source === entry.target);
@@ -170,7 +189,9 @@
       if (['まほろ','マホロ'].includes(source) && !suffix && /^[\u3040-\u30ff]/u.test(tail) && !/^(?:の|は|が|を|に|と|も|で|へ|って|より|から|です|だ[よねっ]|だった|じゃ)/u.test(tail)) continue;
       addName(start, start + source.length, start + source.length + suffix.length);
     }
-    for (const {start,nameEnd,end} of inferredNames(text)) {
+    // A word the user has given a translation for keeps that exact translation.
+    const mapped = (start, end) => overrides.some(entry => entry.start === start && entry.end === end);
+    for (const {start,nameEnd,end} of inferredNames(text, japanesePage, mapped)) {
       if (!spans.some(span => start < span.end && end > span.start)) addName(start,nameEnd,end);
     }
     for (const {index, text: literal} of literals) {
@@ -181,8 +202,8 @@
 
   const withoutSpans = (source, spans) => spans.reduceRight((text,span) => text.slice(0,span.start) + text.slice(span.end), source);
 
-  function protectNames(value, glossary = [], terminology = []) {
-    const source = String(value || ''), spans = nameSpans(source, glossary);
+  function protectNames(value, glossary = [], terminology = [], japanesePage = false) {
+    const source = String(value || ''), spans = nameSpans(source, glossary, japanesePage);
     // Selected unambiguous terms use the same lossless markers as names.
     // A glossary hint alone is advisory and small models may transliterate it.
     for (const entry of terminology) {

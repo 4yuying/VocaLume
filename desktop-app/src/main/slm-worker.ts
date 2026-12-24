@@ -1,7 +1,9 @@
+import { pageOutput } from './page-prompt'
 import { japaneseChineseInstruction, type WritingStyle } from './japanese-chinese-prompt'
 import { buildHyMt3Prompt, hyMt3PromptEcho, HY_MT3_CAPTION_PARAMS } from './hy-mt3-prompt'
 import { multilingualTranslationInstruction } from './multilingual-prompt'
 import { boundedTranslation, TranslationCancelledError } from './bounded-translation'
+import { PageMetal, pageCacheFormat } from './page-metal'
 import { PlamoMetal, StandardContextRequired, GenerationLimitReached } from './plamo-metal'
 import { buildPlamo3Parts, buildPlamo3Prompt, normalizeWrittenCantonese } from './plamo-3-prompt'
 /**
@@ -28,7 +30,7 @@ import { realpath } from 'node:fs/promises'
 import { LANG_NAMES_EN, LANG_NAMES_ZH } from '../engines/language-names'
 import { formatGlossaryPrompt, selectApplicableGlossary } from '../engines/translator/glossary-utils'
 import { buildJaZhFidelityGuidance, finishJaZhTranslation } from '../engines/translator/ja-zh-fidelity'
-import { applyTaiwanLivestreamTerminology, normalizeHongKongChinese, normalizeTaiwanChinese } from '../../../extension/taiwan-chinese.mjs'
+import { applyTaiwanLivestreamTerminology, normalizeHongKongChinese, normalizePageChinese, normalizeTaiwanChinese } from '../../../extension/taiwan-chinese.mjs'
 import { finishZhJaTranslation } from '../engines/translator/zh-ja-fidelity'
 import { createLogger, getLogLevel } from './logger'
 import { resetTranslationHistory, translationContextForModel } from './translation-session'
@@ -66,7 +68,7 @@ let activeRequest: {id:string,controller:AbortController,streamOutput?:boolean} 
 type WorkerInboundMessage =
   | {type:'cancel';id:string}
   | { type: 'init'; modelPath: string; kvCacheQuant?: boolean; modelType?: ModelType; draftModelPath?: string }
-  | { type: 'translate'; id: string; text: string; from: string; to: string; context?: TranslateContextPayload }
+  | { type: 'translate'; id: string; pagePrompt?: boolean; pageHeading?: string; text: string; from: string; to: string; context?: TranslateContextPayload }
   | { type: 'translate-incremental'; id: string; text: string; previousOutput: string; from: string; to: string; context?: TranslateContextPayload }
   | { type: 'translate-ssbd'; id: string; text: string; previousOutput: string; from: string; to: string; context?: TranslateContextPayload }
   | { type: 'translate-simulmt'; id: string; text: string; previousOutput: string; from: string; to: string; isRevision: boolean; context?: TranslateContextPayload }
@@ -162,7 +164,7 @@ let prefixCacheSession: import('node-llama-cpp').LlamaChatSession | null = null
 let prefixCacheSequence: LlamaContextSequence | null = null
 let prefixCacheSystemPrompt: string | undefined = undefined
 let plamo3Completion: LlamaCompletion | null = null
-let direct: PlamoMetal | null = null
+let direct: PlamoMetal | PageMetal | null = null
 let standardOptions: { modelPath: string; kvCacheQuant?: boolean } | undefined
 let plamoStops: Token[][] | undefined
 
@@ -180,14 +182,23 @@ async function handleInit(
   stage('init')
   activeModelType = modelType ?? 'translategemma'
   if (activeModelType === 'plamo-3' && !draftModelPath && !resume) {
+    // The character tables (Simplified and Traditional input) are slow on first use. Read them while the
+    // decoder process loads the model, not after the first selection is decoded.
+    setImmediate(() => { for (const script of ['内', '內']) normalizeTaiwanChinese(script) })
     try {
-      direct = await PlamoMetal.open(modelPath, !!kvCacheQuant)
+      direct = await PageMetal.open(modelPath, !!kvCacheQuant) ?? await PlamoMetal.open(modelPath, !!kvCacheQuant)
       if (direct) {
         standardOptions = { modelPath, kvCacheQuant }
-        await direct.exchange(buildPlamo3Parts('こんばんは。', 'ja', 'ko'), 64)
-        log.info('Model loaded (backend=metal, decoder=direct, PLaMo 3)')
+        if (direct instanceof PageMetal) direct.onTiming = line => log.info('Model phase native-timing', line)
+        if (direct instanceof PageMetal && process.env.VOCALUME_CAPTION_TIMING === '1') {
+          log.info('Model phase page-cache', pageCacheFormat())
+        }
+        // Exercise the tokenizer, prefill, sampling and end token. No page text is prepared.
+        const probe = await direct.exchange(buildPlamo3Parts('はい。', 'ja', 'zh'), 64)
+        if (!probe.trim()) throw new Error('Empty decoder self-test')
+        log.info('Model loaded (backend=metal, decoder=direct, PLaMo 3)' + (direct instanceof PageMetal ? ' paired-capable' : ''))
         stage('ready')
-        process.parentPort!.postMessage({ type: 'ready' })
+        process.parentPort!.postMessage({ type: 'ready', paired: direct instanceof PageMetal, capacity: direct instanceof PageMetal ? direct.capacity : 2 })
         return
       }
     } catch {
@@ -416,11 +427,11 @@ function taiwanCaption(value: string): string {
   return isGeneralHyMt3('zh') ? normalized.replace(/(?<=\p{Script=Han}) (?=直播)/gu, '') : normalized
 }
 
-function finishTranslationResult(source: string, from: string, to: string, response: string): string {
+function finishTranslationResult(source: string, from: string, to: string, response: string, page = false): string {
   if (isGeneralHyMt3(to) && hyMt3PromptEcho(response)) throw new Error('翻譯服務回傳格式不正確')
   if (to === 'yue') return normalizeHongKongChinese(response).trim()
   if (to === 'zh') {
-    const output = taiwanCaption(response)
+    const output = page ? normalizePageChinese(response) : taiwanCaption(response)
     if (from === 'ja') return finishJaZhTranslation(source, applyTaiwanLivestreamTerminology(source, output))
     if (from === 'yue') {
       const fallback = output.includes('\uFFFD') ? normalizeTaiwanChinese(source) : output
@@ -540,8 +551,7 @@ async function warmPrefixCache(): Promise<void> {
   }
 }
 
-function createPartialEmitter(target?: string, sourceSize = 0): ((chunk: string) => void) | undefined {
-  const request = activeRequest
+function createPartialEmitter(target?: string, sourceSize = 0, request = activeRequest, page = false): ((chunk: string) => void) | undefined {
   if (!request?.streamOutput) return undefined
   let partial = '', lastPartialAt = -Infinity
   return (chunk: string) => {
@@ -552,21 +562,35 @@ function createPartialEmitter(target?: string, sourceSize = 0): ((chunk: string)
       if (/\uFFFD|<\|plamo:|[\x5B［]\s*V*NA(?:M(?:E\d*)?)?$/iu.test(value)) return
       if (target === 'zh' && !/\p{Script=Han}/u.test(value)) return
       lastPartialAt = performance.now()
-      const text = target === 'zh' ? taiwanCaption(value) : value
+      const text = target === 'zh' ? page ? normalizePageChinese(value) : taiwanCaption(value) : value
       process.parentPort!.postMessage({ type: 'partial', id: request.id, text })
     }
   }
 }
 
-async function runPlamo3Inference(text: string, from: string, to: string, translateContext?: TranslateContextPayload): Promise<string> {
+async function runPlamo3Inference(text: string, from: string, to: string, translateContext?: TranslateContextPayload, pagePrompt = false): Promise<string> {
+  pagePrompt = pagePrompt && !translateContext?.previousSegments?.length && to === 'zh' && (from === 'en' || from === 'ja')
+  if (direct instanceof PageMetal && direct.unavailable && standardOptions) {
+    const { modelPath, kvCacheQuant } = standardOptions
+    await direct.close()
+    direct = await PlamoMetal.open(modelPath, !!kvCacheQuant).catch(() => null)
+    if (!direct) {
+      standardOptions = undefined
+      await handleInit(modelPath, kvCacheQuant, 'plamo-3', undefined, true)
+    }
+    activeRequest?.controller.signal.throwIfAborted()
+  }
   if (direct && standardOptions) {
-    const parts = buildPlamo3Parts(text, from, to, translateContext?.glossary, { history: translateContext?.previousSegments })
+    const parts = buildPlamo3Parts(text, from, to, translateContext?.glossary, { history: translateContext?.previousSegments, pagePrompt })
     const signal = activeRequest?.controller.signal
     try {
-      const response = await direct.exchange(parts, Math.min(512, Math.max(64, text.length * 4 + 32)), signal, createPartialEmitter(to, text.length))
-      return finishTranslationResult(text, from, to, response)
+      const response = await direct.exchange(parts, Math.min(512, Math.max(64, text.length * 4 + 32)), signal, createPartialEmitter(to, text.length, activeRequest, pagePrompt))
+      return finishTranslationResult(text, from, to, pagePrompt ? pageOutput(text, response) : response, pagePrompt)
     } catch (error) {
       if (error instanceof TranslationCancelledError || error instanceof GenerationLimitReached) throw error
+      if (direct instanceof PageMetal && direct.unavailable) {
+        return runPlamo3Inference(text, from, to, translateContext, pagePrompt)
+      }
       // A large document needs the standard context-shift implementation.
       // Release the only model before switching. Never switch to a network provider.
       const { modelPath, kvCacheQuant } = standardOptions
@@ -585,7 +609,7 @@ async function runPlamo3Inference(text: string, from: string, to: string, transl
   }
   const completion = plamo3Completion
   // Live captions carry the latest caption pairs; written text sends none.
-  const prompt = await buildPlamo3Prompt(text, from, to, translateContext?.glossary, { history: translateContext?.previousSegments })
+  const prompt = await buildPlamo3Prompt(text, from, to, translateContext?.glossary, { history: translateContext?.previousSegments, pagePrompt })
   const stop = plamoStops ??= [model.tokenize('<|plamo:tag|>', true), model.tokenize('<|plamo:bos|>', true)]
 
   try {
@@ -594,8 +618,8 @@ async function runPlamo3Inference(text: string, from: string, to: string, transl
         const result = await completion.generateCompletionWithMeta(input, { ...options, customStopTriggers: stop })
         return { responseText: result.response, stopReason: result.metadata.stopReason }
       }
-    }, prompt, { temperature: 0, maxTokens: 512, onTextChunk: createPartialEmitter(to, text.length) }, text.length, 15_000, activeRequest?.controller.signal)
-    return finishTranslationResult(text, from, to, response)
+    }, prompt, { temperature: 0, maxTokens: 512, onTextChunk: createPartialEmitter(to, text.length, activeRequest, pagePrompt) }, text.length, 15_000, activeRequest?.controller.signal)
+    return finishTranslationResult(text, from, to, pagePrompt ? pageOutput(text, response) : response, pagePrompt)
   } catch (err) {
     if (!(err instanceof TranslationCancelledError)) {
       completion.dispose()
@@ -1266,15 +1290,39 @@ async function handleDispose(): Promise<void> {
   }
 }
 
+// The parent holds the existing model lease while these two IDs run.
+const pageJobs = new Map<string, AbortController>()
+async function pageJob(engine: PageMetal, msg: Extract<WorkerInboundMessage, {type:'translate'}>): Promise<void> {
+  const controller = new AbortController()
+  pageJobs.set(msg.id, controller)
+  try {
+    const pagePrompt = !msg.context?.previousSegments?.length && msg.to === 'zh' && (msg.from === 'en' || msg.from === 'ja')
+    const emit = createPartialEmitter(msg.to, msg.text.length, { id: msg.id, controller, streamOutput: 'streamOutput' in msg && Boolean(msg.streamOutput) }, pagePrompt)
+    const parts = buildPlamo3Parts(msg.text, msg.from, msg.to, msg.context?.glossary, { history: msg.context?.previousSegments, pageHeading: msg.pageHeading, pagePrompt })
+    const result = await engine.exchange(parts, Math.min(512, Math.max(64, msg.text.length * 4 + 32)), controller.signal, emit)
+    controller.signal.throwIfAborted()
+    const text = finishTranslationResult(msg.text, msg.from, msg.to, pagePrompt ? pageOutput(msg.text, result) : result, pagePrompt)
+    if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Model phase page-batch', engine.steps, engine.paired, 'reference', msg.from, !!msg.pageHeading && parts[2] === msg.pageHeading)
+    process.parentPort!.postMessage({ type: 'result', id: msg.id, text })
+  } catch {
+    process.parentPort!.postMessage({ type: 'error', id: msg.id, message: controller.signal.aborted ? 'Translation cancelled' : 'PAGE_RETRY_SINGLE' })
+  } finally { pageJobs.delete(msg.id) }
+}
+
 // Listen for messages from main process
 // Serialize translate/summarize requests to prevent concurrent context access
 process.parentPort!.on('message', (e: { data: WorkerInboundMessage }) => {
   const msg = e.data
   if (msg.type === 'cancel') {
+    pageJobs.get(msg.id)?.abort()
     if (activeRequest?.id === msg.id) activeRequest.controller.abort()
     return
   }
 
+  if (msg.type === 'translate' && activeModelType === 'plamo-3' && 'webGroup' in msg && direct instanceof PageMetal && !direct.unavailable && !activeRequest && pageJobs.size < (msg.from === 'en' || msg.from === 'ja' ? direct.capacity : 2)) {
+    void pageJob(direct, msg)
+    return
+  }
   const handleMessage = async (): Promise<void> => {
     activeRequest = 'id' in msg ? {id:msg.id,controller:new AbortController(),streamOutput:'streamOutput' in msg && Boolean(msg.streamOutput)} : null
     try {
@@ -1289,7 +1337,7 @@ process.parentPort!.on('message', (e: { data: WorkerInboundMessage }) => {
         if (msg.type === 'translate' || msg.type === 'translate-incremental' || msg.type === 'translate-ssbd' || msg.type === 'translate-simulmt') {
           // The translation-only template never forces a stale interim output as a prefix.
           const t0 = performance.now()
-          const text = await runPlamo3Inference(msg.text, msg.from, msg.to, msg.context)
+          const text = await runPlamo3Inference(msg.text, msg.from, msg.to, msg.context, msg.type === 'translate' && msg.pagePrompt === true)
           const ms = performance.now() - t0
           recordInferenceTiming(msg.type, ms, ms)
           process.parentPort!.postMessage({ type: 'result', id: msg.id, text })

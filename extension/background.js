@@ -1,4 +1,4 @@
-import {applyTaiwanLivestreamTerminology,normalizeTaiwanChinese} from './taiwan-chinese.mjs';
+import {applyTaiwanLivestreamTerminology,normalizePageChinese,normalizeTaiwanChinese} from './taiwan-chinese.mjs';
 import {isYoutubeChannelId,matchingYoutubeGlossary,mergeYoutubeGlossary,youtubeGlossaryPrefix,youtubeGlossaryKey} from './youtube-glossary.mjs';
 import {selectedApi,apiProfile,apiCacheScope,requestApi,RetryableTranslationError,retryTranslationRequest,translationHttpError} from './cloud-api.mjs';
 import {RecordingQueue} from './recording-queue.mjs';
@@ -121,9 +121,9 @@ function parseDirection(direction){const [from,to]=String(direction||'').split('
 async function languageSettings(){const saved=(await chrome.storage.local.get('languageSettings')).languageSettings||{};return {...languageDefaults,...saved};}
 function checkedTranslation(value,direction,source,glossary=[],liveCaption=false){parseDirection(direction);return validateTranslation(value,direction,source,glossary,liveCaption);}
 const deadline=(signal,ms)=>signal?AbortSignal.any([signal,AbortSignal.timeout(ms)]):AbortSignal.timeout(ms);
-function taiwanProviderOutput(text,direction,output,reference){
+function taiwanProviderOutput(text,direction,output,reference,page=false){
  if(!direction.endsWith('-zh')||typeof output!=='string')return output;
- const normalized=normalizeTaiwanChinese(output);
+ const normalized=page?normalizePageChinese(output):normalizeTaiwanChinese(output);
  return direction==='ja-zh'?applyTaiwanLivestreamTerminology(text,polishChinese(text,normalized),reference):normalized;
 }
 async function request(url,key,body,signal){
@@ -172,16 +172,18 @@ async function freeTranslate(text,direction,signal,protectedText=protectNames(te
 }
 let textMemo=new TranslationMemo();
 let localTranslationMemo=new TranslationMemo();
-async function localTranslation(text,direction,timeout=60000,glossary=[],liveCaption=false,interactive=false,onPreview){
+async function localTranslation(text,direction,timeout=60000,glossary=[],liveCaption=false,interactive=false,onPreview,pageRun,pageHeading,pagePrompt=false){
  const epoch=translationEpoch;
  const configured=await settings();checkTranslation(epoch);
  const style=configured.writingStyle||'general';
  const quality=!liveCaption&&['zh-ja','ja-zh'].includes(direction)&&configured.writingQuality==='quality'?'quality':'fast';
  const terms=matchingYoutubeGlossary(text,glossary);
- const key=JSON.stringify([direction,style,quality,text.trim(),terms,liveCaption]);
+ const key=JSON.stringify([direction,style,quality,text.trim(),terms,liveCaption,pageRun,pageHeading,pagePrompt]);
  return localTranslationMemo.run(key,async()=>{
-  const protectedText=protectNames(text,terms);
-  const fields={text:protectedText.text,direction,writingStyle:style,quality,liveCaption,...(interactive&&{interactive:true}),...(onPreview&&{streamOutput:true}),...(terms.length&&{youtubeGlossary:terms})};
+  const japanesePage=!!pageRun && direction==='ja-zh' && !interactive && !liveCaption && !terms.length;
+  let protectedText=protectNames(text,terms,[],japanesePage);
+  let checkAsPage=japanesePage;
+  const fields={text:protectedText.text,direction,writingStyle:style,quality,liveCaption,...(pagePrompt&&!liveCaption&&!interactive&&{pagePrompt:true}),...(pageRun&&{pageRun}),...(pageRun&&pageHeading&&!terms.length&&!interactive&&!liveCaption&&{pageHeading}),...(interactive&&{interactive:true}),...(onPreview&&{streamOutput:true}),...(terms.length&&{youtubeGlossary:terms})};
   const started=Date.now();
   let received=false;
   const request=async budget=>{
@@ -194,13 +196,22 @@ async function localTranslation(text,direction,timeout=60000,glossary=[],liveCap
    let result;
    try{result=await desktop.request('translate',fields,budget,progress);}
    catch(error){
+    if(fields.pageRun&&error.message==='PAGE_RETRY_SINGLE'){
+     checkTranslation(epoch);
+     if(japanesePage && typeof fields.pageRun==='string')fields.pageRetryRun=fields.pageRun;
+     delete fields.pageRun; delete fields.pageHeading;
+     const remaining=timeout-(Date.now()-started);
+     if(remaining<250)throw error;
+     return request(remaining);
+    }
     if(epoch===translationEpoch&&error.message==='TRANSLATION_DISABLED')desktopPaused=true;
     throw error;
    }
    checkTranslation(epoch);
    desktopPaused=false;
    received=true;
-   const translated=checkedTranslation(protectedText.restore(taiwanProviderOutput(text,direction,result?.text)),direction,text,terms);
+   const restored=protectedText.restore(taiwanProviderOutput(text,direction,result?.text,undefined,pagePrompt&&!liveCaption&&!interactive));
+   const translated=checkAsPage?validateTranslation(restored,direction,text,terms,false,true):checkedTranslation(restored,direction,text,terms);
    if(!translated)throw new Error('翻譯回應為空');
    return translated;
   };
@@ -209,6 +220,14 @@ async function localTranslation(text,direction,timeout=60000,glossary=[],liveCap
    // already handles transport recovery, so do not replay transport errors.
    const invalidNativeResult=/^翻譯(?:服務(?:回傳格式不正確|未回傳(?:繁體中文|日文|目標語言))|(?:重複了人名|遺漏人名|人名標記不完整|回應過長)，請重試)$/u.test(error?.message);
    if(!received&&!invalidNativeResult)throw error;
+   // A desktop predating the page guard may have inferred the old span.
+   // Keep the existing one-retry budget. Do not relax output checks.
+   if(checkAsPage){
+    const legacy=protectNames(text,terms);
+    if(legacy.text!==protectedText.text){
+     protectedText=legacy;fields.text=legacy.text;checkAsPage=false;
+    }
+   }
    const remaining=timeout-(Date.now()-started);
    if(remaining<250)throw error;
    return request(remaining);
@@ -318,14 +337,14 @@ async function styledTranslation(text,direction,signal,configured,glossary=[],re
  for(const run of providers){try{const d=await run();if(d.choices?.[0]?.finish_reason==='length')throw new Error('翻譯被截斷');const value=checkedTranslation(protectedText.restore(d.choices?.[0]?.message?.content),direction,text,glossary);if(value)return value;}catch(error){if(signal?.aborted)throw error;}}
  throw new Error('情境翻譯目前無法使用');
 }
-async function translateSingle(text,direction,priority=false,configured,glossary=[],onPreview){
+async function translateSingle(text,direction,priority=false,configured,glossary=[],onPreview,pageRun,pageHeading,pagePrompt=false){
  const terms=matchingYoutubeGlossary(text,glossary);
  const phrase=(fixedGlossaryTranslation(text,terms)??(!greetingTerm(terms)&&phraseTranslation(text,direction,glossaryNames(glossary),terms.length>0)));if(phrase)return phrase;
  if(direction.startsWith('ja-')&&!greetingTerm(terms))text=normalizeGreetingSource(text,glossaryNames(glossary));
  configured ||= await settings();
  if(selectedApi(configured)!=='auto')return styledTranslation(text,direction,undefined,configured,terms);
  if(direction==='zh-ja')return (await makeDraft(text,direction,configured,terms)).draft;
- if(configured.speechMode==='desktop')return localTranslation(text,direction,LOCAL_LOAD_MS,terms,false,priority,onPreview);
+ if(configured.speechMode==='desktop')return localTranslation(text,direction,LOCAL_LOAD_MS,terms,false,priority,onPreview,pageRun,pageHeading,pagePrompt);
  // Chat, titles, posts and pages all go to the on-device model, also beside live captions: the
  // desktop app answers captions first and fits text in between. Page text may wait longer.
  let asked=false;
@@ -348,7 +367,7 @@ async function translateSingle(text,direction,priority=false,configured,glossary
 // read 配信 as 交付 or スパチャ as 水療. Personal glossary entries come first.
 // typeof keeps the source runnable by tests that inject only older policy helpers.
 const protectChatTerms=(text,direction,terms)=>protectNames(text,terms,[...terms,...(typeof chatTerminology==='function'?chatTerminology(text,direction,terms):[])]);
-async function translate(text,direction,priority=false,livestreamChat=false,glossary=[],onPreview){
+async function translate(text,direction,priority=false,livestreamChat=false,glossary=[],onPreview,reading=false,pageHeading){
  parseDirection(direction);if(typeof text!=='string'||!text.trim()||text.length>3000)throw new Error('請輸入 1–3000 字');
  text=text.trim();
  if(livestreamChat){
@@ -365,20 +384,27 @@ async function translate(text,direction,priority=false,livestreamChat=false,glos
  if(slang.phrase)return slang.phrase;
  if(!slang.text)return text;
  text=slang.text;
- return slang.finish(await translateText(text,direction,priority,glossary,onPreview));
+ return slang.finish(await translateText(text,direction,priority,glossary,onPreview,reading,pageHeading));
 }
-async function translateText(text,direction,priority,glossary,onPreview){
+async function translateText(text,direction,priority,glossary,onPreview,reading,pageHeading){
  const epoch=translationEpoch;
  const configured=await settings();checkTranslation(epoch);
- return textMemo.run(JSON.stringify(matchingYoutubeGlossary(text,glossary))+':'+apiCacheScope(configured)+':'+direction+':'+priority+':'+(configured.speechMode||'browser')+':'+(configured.writingStyle||'general')+':'+(configured.writingQuality||'fast')+':'+text,async()=>{
+ return textMemo.run((pageHeading ? JSON.stringify(pageHeading) : "")+(typeof reading==="string"?reading+":":reading?"article:":"")+JSON.stringify(matchingYoutubeGlossary(text,glossary))+':'+apiCacheScope(configured)+':'+direction+':'+priority+':'+(configured.speechMode||'browser')+':'+(configured.writingStyle||'general')+':'+(configured.writingQuality||'fast')+':'+text,async()=>{
+  // A Latin prose paragraph often exceeds the chat budget. Keep its
+  // sentences together on the local model. Retry in smaller parts only
+  // if validation rejected the paragraph.
   checkTranslation(epoch);
+  if(reading&&text.length>240&&text.length<=420&&!/[\r\n]/u.test(text)&&configured.speechMode==='desktop'&&selectedApi(configured)==='auto'){
+   try{return await localTranslation(text,direction,LOCAL_LOAD_MS,glossary,false,priority,onPreview,typeof reading==="string"?reading:undefined,pageHeading,!!reading&&!priority);}
+   catch(error){checkTranslation(epoch);if(!/^翻譯/u.test(error.message))throw error;}
+  }
   // Only the leading part can preview. Later parts may finish out of order.
   let first=true;
   return translateFormatted(text,parseDirection(direction).to,part=>{
    checkTranslation(epoch);
    const show=first?onPreview:undefined;
    first=false;
-   return translateSingle(part,direction,priority,configured,glossary,show);
+   return translateSingle(part,direction,priority,configured,glossary,show,typeof reading==="string"?reading:undefined,pageHeading,!!reading&&!priority);
   });
  });
 }
@@ -1213,5 +1239,26 @@ if(chrome.offscreen?.closeDocument)chrome.offscreen.hasDocument().then(exists=>{
 // Reading tools (page and novel, selection, subtitles, manga OCR, PDF) use the same translator:
 // the selected desktop model first unless the user chose an API. Page text may wait longer for it.
 // typeof keeps the source runnable by tests that strip imports.
-const readerTranslation=(text,direction,glossary,priority,_local,onPreview)=>permitted(()=>translate(text,direction,priority,false,glossary,onPreview));
+const readerTranslation=(text,direction,glossary,priority,local,onPreview,pageRun,pageHeading)=>permitted(async check=>{
+ if(local==='local-lines'){
+  const current=await settings();
+  check();
+  if(!pageRun||priority||onPreview||glossary.length||current.speechMode!=='desktop'||selectedApi(current)!=='auto')throw new Error('cancelled');
+  const value=await localTranslation(text,direction,LOCAL_LOAD_MS,[],false,false,undefined,pageRun,pageHeading,true);
+  check();
+  const sources=text.split('\n');
+  const lines=value.trim().split(/\r?\n/u);
+  if(lines.length!==sources.length)throw new Error('Invalid packed line count');
+  // Each paragraph passes the ordinary single-paragraph output checks.
+  return lines.map((line,i)=>validateTranslation(line.trim(),direction,sources[i],[],false,direction==='ja-zh')).join('\n');
+ }
+ if(local==='recover-lead'){
+  const current=await settings();
+  check();
+  if(!pageRun||priority||glossary.length||current.speechMode!=='desktop'||selectedApi(current)!=='auto')throw new Error('cancelled');
+  // A later final established readiness. Reuse the shorter warm budget.
+  return localTranslation(text,direction,LOCAL_RETRY_MS,[],false,false,undefined,pageRun);
+ }
+ return translate(text,direction,priority,false,glossary,onPreview,pageRun||true,pageHeading);
+});
 if(typeof installReaderTools==='function')installReaderTools({chrome,translate:readerTranslation});
