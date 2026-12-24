@@ -25,9 +25,12 @@ async function fixture(): Promise<Page> {
   `)
   await page.evaluate(() => {
     const saved: Record<string, unknown> = { captionStyleV34: true }
-    Object.defineProperty(window, 'chrome', {
-      value: { storage: { local: { get: async () => saved, set: async (values: object) => Object.assign(saved, values) } } },
-      configurable: true
+    // Full Chromium exposes a non-configurable window.chrome. Headless shell
+    // can omit it. Only supply the storage API the isolated test page needs.
+    const browserWindow = window as Window & { chrome?: object }
+    const api = browserWindow.chrome ??= {}
+    Object.assign(api, {
+      storage: { local: { get: async () => saved, set: async (values: object) => Object.assign(saved, values) } }
     })
     Object.assign(window, { captionWrites: saved, playerClicks: 0 })
     document.querySelector('#under')!.addEventListener('click', () => { (window as any).playerClicks++ })

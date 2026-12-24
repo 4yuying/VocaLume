@@ -139,6 +139,9 @@ jobs:
       - run: npm run lint
         if: runner.os == 'Linux'
       - run: npm test -- --run
+      - name: Verify exclusive browser capture on Windows
+        if: runner.os == 'Windows'
+        run: node --test ../extension/tests/windows-capture-claim.test.mjs
       - name: Exercise Korean Zipformer native decode
         if: runner.os == 'Windows' || runner.os == 'Linux'
         shell: bash
@@ -159,7 +162,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xvfb
           npx playwright install --with-deps chromium
-          xvfb-run -a npx playwright test desktop-caption-drag obs-caption-layout
+          xvfb-run -a npx playwright test desktop-caption-drag obs-caption-layout caption-pointer
           xvfb-run -a npx playwright test ui-language --grep "extension switches live UI"
       - name: Install Linux packaging tools
         if: runner.os == 'Linux'

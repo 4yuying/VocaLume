@@ -29,7 +29,9 @@ function inspect() {
   let node
   while ((node = walker.nextNode())) {
     const el = node.parentElement
-    if (!el || !el.getClientRects().length || el.closest('select,textarea,[hidden],script,style,legend')) continue
+    // Closed disclosure text can have layout rectangles as narrow as the
+    // summary icon. Measure it separately when the user can actually see it.
+    if (!el || !el.checkVisibility() || !el.getClientRects().length || el.closest('select,textarea,[hidden],script,style,legend')) continue
     for (const match of node.textContent.matchAll(/[A-Za-z]{2,32}/g)) {
       range.setStart(node, match.index)
       range.setEnd(node, match.index + match[0].length)
@@ -177,6 +179,14 @@ async function main() {
           await page.locator('#settings-panel-'+tab).waitFor({state:'visible'})
           await page.evaluate(()=>{document.querySelector('.settings-shell').scrollTop=0})
           const result = await page.evaluate(inspect)
+          const help = page.locator('#settings-panel-'+tab+' details.field-help:not([open])')
+          if (await help.count()) {
+            await help.evaluateAll(nodes => nodes.forEach(node => { node.dataset.testOpen = ''; node.open = true }))
+            const expanded = await page.evaluate(inspect)
+            result.helpWidths = await page.locator('details[data-test-open] > div').evaluateAll(nodes => nodes.map(el => el.clientWidth))
+            result.problems.push(...expanded.problems.map(p => 'expanded: '+p))
+            await page.locator('details[data-test-open]').evaluateAll(nodes => nodes.forEach(node => { node.open = false; delete node.dataset.testOpen }))
+          }
           if (tab==='subtitles' && locale==='en' && [520,980].includes(w) && (z===1 || z===1.5)) {
             const reset = page.locator('[data-action=reset-position]')
             if (await reset.isVisible()) {
