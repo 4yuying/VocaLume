@@ -111,7 +111,7 @@ export class WorkerPool {
 
   /** Short, bounded lease for a panel the user just opened. Recheck
    * ownership inside the queue so an optional load never swaps a model. */
-  async warmIfIdle(options: WorkerInitOptions, eligible: () => boolean): Promise<void> {
+  async warmIfIdle(options: WorkerInitOptions, eligible: () => boolean, leaseMs = 60_000): Promise<void> {
     await this.exclusive(async () => {
       if (this.worker || this.refCount || !eligible()) return
       try {
@@ -121,7 +121,7 @@ export class WorkerPool {
         await this.killWorker()
         throw error
       }
-      const timer = setTimeout(() => { void this.release().catch(() => {}) }, 60_000)
+      const timer = setTimeout(() => { void this.release().catch(() => {}) }, leaseMs)
       timer.unref?.()
     })
   }
