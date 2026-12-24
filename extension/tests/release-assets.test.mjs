@@ -22,6 +22,7 @@ test('release gate verifies both extension packages and checksums their provenan
     writeFileSync(join(source,'manifest.json'),JSON.stringify({version,name:'VocaLume'}));
     mkdirSync(join(source, 'vendor', 'sherpa-onnx'), {recursive:true});
     for (const name of [
+      'float-caption.js', 'player-audio.js',
       'korean-zipformer-worker.js', 'korean-zipformer.mjs', 'vendor/sherpa-onnx/LICENSE',
       'vendor/sherpa-onnx/sherpa-onnx-asr.js', 'vendor/sherpa-onnx/sherpa-onnx-wasm-web.js',
       'vendor/sherpa-onnx/sherpa-onnx-wasm-web.wasm',
@@ -70,6 +71,12 @@ test('release gate verifies both extension packages and checksums their provenan
     assert.equal(stable.signed, false);
     assert.equal(stable.assets.length, 10);
     writeFileSync(join(source,'manifest.json'), JSON.stringify({version,name:'VocaLume'}));
+    for (const file of ['float-caption.js', 'player-audio.js']) {
+      makeArchive([file]);
+      const incomplete = spawnSync(process.execPath, args, {cwd:root,encoding:'utf8'});
+      assert.notEqual(incomplete.status, 0);
+      assert.ok(incomplete.stderr.includes(file), incomplete.stderr);
+    }
     makeArchive(['ui-messages-zh-cn.mjs']);
     const missingLocale = spawnSync(process.execPath,args,{cwd:root,encoding:'utf8'});
     assert.notEqual(missingLocale.status,0);
