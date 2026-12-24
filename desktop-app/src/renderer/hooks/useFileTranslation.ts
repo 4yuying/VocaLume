@@ -5,7 +5,8 @@ import { mergeMediaCue, type MediaTranscriptRow } from '../../media-transcript'
 import { receiveMediaCues } from './media-file-delivery'
 import { FILE_STABILITY_MS, MediaFolderQueue } from './media-folder-watch'
 
-export function useFileTranslation({ disabled, handleStart, handleStop, setStatus, sourceLanguage, targetLanguage }: {
+export function useFileTranslation({ enabled = true, disabled, handleStart, handleStop, setStatus, sourceLanguage, targetLanguage }: {
+  enabled?: boolean
   disabled: boolean
   handleStart: (options: { captureAudio: boolean }) => Promise<boolean>
   handleStop: () => Promise<void>
@@ -31,7 +32,7 @@ export function useFileTranslation({ disabled, handleStart, handleStop, setStatu
 
   const mediaBusy = useRef(false)
   const translatePath = async (path: string, name: string, expectedRevision?: string): Promise<void> => {
-    if (mediaBusy.current) return
+    if (!enabled || mediaBusy.current) return
     mediaBusy.current = true
     cancelRequested.current = false
     let started = false
@@ -77,6 +78,7 @@ export function useFileTranslation({ disabled, handleStart, handleStop, setStatu
   const scheduleScan = useRef<(delay: number) => void>(() => {})
   const scanFolder = useRef<() => Promise<void>>(async () => {})
   scanFolder.current = async () => {
+    if (!enabled) return
     const state = watchState.current
     if (!state || disabled || mediaJobId) return
     if (state.busy) { state.dirty = true; return }
@@ -142,6 +144,14 @@ export function useFileTranslation({ disabled, handleStart, handleStop, setStatu
     setStatus('Cancelling file translation...')
     await window.api.cancelMediaFile(mediaJobId)
   }
+
+  useEffect(() => {
+    if (enabled) return
+    setWatchFolder(null)
+    watchState.current = undefined
+    cancelRequested.current = true
+    if (activeJob.current) void window.api.cancelMediaFile(activeJob.current).catch(() => {})
+  }, [enabled])
 
   const toggleWatchFolder = async (): Promise<void> => {
     if (watchFolder) setWatchFolder(null)

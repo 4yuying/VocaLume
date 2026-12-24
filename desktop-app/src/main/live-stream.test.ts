@@ -275,3 +275,18 @@ describe('playLiveStream', () => {
     await expect(playLiveStream(stream, playback)).resolves.toBeUndefined()
   })
 })
+
+it.each([
+  ['twitch.tv/sample_1', true],
+  [' https://www.twitch.tv/sample/?a=1 ', true],
+  ['https://twitch.tv.example.org/channel', false],
+  ['https://example.org/?next=twitch.tv/sample', false],
+  ['https://www.twitch.tv/videos/100', false],
+  ['https://www.youtube.com/watch?v=x', false],
+  ['file:///tmp/twitch.tv/sample', false],
+  ['', false],
+  [undefined, false]
+] as const)('limits the shared channel check to Twitch channels (%s)', async (page, expected) => {
+  const { isTwitchChannel } = await import('../live-channel')
+  expect(isTwitchChannel(page)).toBe(expected)
+})

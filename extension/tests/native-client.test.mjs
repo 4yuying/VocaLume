@@ -75,3 +75,23 @@ test('busy retry remains bounded and respects a request budget too short for bac
  await assert.rejects(client.request('translate',{},100),/queue is full/);assert.equal(attempts,3);
  client.close();
 });
+
+test('power off cancels only on the open port, drops late results and tolerates an older companion',async()=>{
+ let connects=0;const sent=[];
+ const port={onMessage:{addListener:f=>port.receive=f},onDisconnect:{addListener(){}},postMessage:m=>sent.push(m),disconnect(){}};
+ const client=new NativeClient({connectNative(){connects++;return port;}});
+ await client.cancelTranslations();
+ assert.equal(connects,0);
+ const audio=client.request('decode'),text=client.request('translate');
+ const rejected=assert.rejects(text,/TRANSLATION_DISABLED/);
+ const cancel=client.cancelTranslations();
+ assert.deepEqual(sent.at(-1),{op:'cancel-translation',id:3,launch:false});
+ port.receive({id:3,ok:false,error:'Unsupported operation'});
+ port.receive({id:2,ok:true,result:{text:'late'}});
+ port.receive({id:1,ok:true,result:{text:'original'}});
+ await Promise.all([cancel,rejected]);assert.equal((await audio).text,'original');
+ const next=client.request('translate');
+ port.receive({id:4,ok:true,result:{text:'fresh'}});
+ assert.equal((await next).text,'fresh');assert.equal(connects,1);
+ client.close();
+});

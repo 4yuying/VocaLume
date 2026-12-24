@@ -298,7 +298,7 @@ export class TranslationMemo {
  async run(key,task){
   if(this.cache.has(key)){const result=this.cache.get(key);this.cache.delete(key);this.cache.set(key,result);return result;}
   if(this.pending.has(key))return this.pending.get(key);
-  const promise=Promise.resolve().then(task).then(result=>{this.cache.set(key,result);if(this.cache.size>this.limit)this.cache.delete(this.cache.keys().next().value);return result;}).finally(()=>this.pending.delete(key));
+  const promise=Promise.resolve().then(task).then(result=>{if(this.pending.get(key)!==promise)return result;this.cache.set(key,result);if(this.cache.size>this.limit)this.cache.delete(this.cache.keys().next().value);return result;}).finally(()=>{if(this.pending.get(key)===promise)this.pending.delete(key);});
   this.pending.set(key,promise);return promise;
  }
 }

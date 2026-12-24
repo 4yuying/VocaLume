@@ -1,10 +1,11 @@
+import { FittingSelect } from './FittingSelect'
 import { t } from '../../ui-language'
 import React, { useCallback, useEffect, useState } from 'react'
 import { Section } from './Section'
 import { buttonStyle, colorInputStyle, selectStyle, sliderLabelStyle } from './shared'
 import type { DisplayInfo, SubtitlePositionType } from './shared'
 import {
-  CAPTION_FONT_MAX, CAPTION_FONT_MIN, captionBackground, captionOpacityFraction, captionOutlineStyle
+  CAPTION_FONT_MAX, CAPTION_FONT_MIN
 } from '../../caption-style'
 
 interface SubtitleSettingsProps {
@@ -104,25 +105,6 @@ export function SubtitleSettings({
       <Section label={t("字幕外觀")}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {/* The same controls, ranges and order as the extension's 字幕外觀 panel. */}
-          <div style={previewStageStyle}>
-            <div
-              aria-label={t("字幕外觀預覽")}
-              style={{
-                background: captionBackground(bgColor, bgOpacity),
-                opacity: captionOpacityFraction(captionOpacity),
-                fontSize: `${Math.min(26, fontSize)}px`,
-                fontWeight: 600,
-                lineHeight: 1.35,
-                padding: '6px 12px',
-                borderRadius: '6px',
-                textAlign: 'left',
-                ...captionOutlineStyle(showOutline, outlineColor, outlineWidth)
-              }}
-            >
-              <div style={{ color: sourceColor }}>{t("原文字幕")}</div>
-              <div style={{ color: translatedColor }}>{t("翻譯字幕")}</div>
-            </div>
-          </div>
           <div>
             <div className="settings-range-head" style={sliderLabelStyle}><span>{t("文字大小")}</span><output>{fontSize}px</output></div>
             <input
@@ -239,14 +221,14 @@ export function SubtitleSettings({
           <button
             type="button"
             onClick={onResetAppearance}
-            style={{ ...buttonStyle, marginTop: 0, fontSize: '13px', padding: '8px 12px', background: '#334155', fontWeight: 500 }}
+            style={{ ...buttonStyle, marginTop: 0, fontSize: '0.8125rem', padding: '8px 12px', background: 'var(--active)', fontWeight: 500 }}
           >
             {t("恢復預設字幕設定")}
           </button>
           <div className="settings-grid settings-grid-2 settings-grid-center">
             <div>
               <div style={sliderLabelStyle}>{t("Position")}</div>
-              <select
+              <FittingSelect
                 value={position}
                 onChange={(e) => onPositionChange(e.target.value as SubtitlePositionType)}
                 aria-label={t("Subtitle position")}
@@ -254,7 +236,7 @@ export function SubtitleSettings({
               >
                 <option value="bottom">{t("Bottom")}</option>
                 <option value="top">{t("Top")}</option>
-              </select>
+              </FittingSelect>
             </div>
             <div className="settings-checks">
               <label className="settings-check">
@@ -279,7 +261,7 @@ export function SubtitleSettings({
       <Section label={t("Subtitle Display")}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div className="settings-display-row">
-          <select
+          <FittingSelect
             value={selectedDisplay}
             onChange={(e) => onDisplayChange(Number(e.target.value))}
             style={selectStyle}
@@ -290,41 +272,42 @@ export function SubtitleSettings({
                 {d.label}
               </option>
             ))}
-          </select>
+          </FittingSelect>
 
           {/* Drag mode toggle and reset position (#509) */}
-          <div style={{ display: 'flex', gap: '8px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
             <button
               onClick={handleToggleDragMode}
               style={{
                 ...buttonStyle,
-                flex: 1,
-                fontSize: '13px',
+                flex: '1 1 10rem',
+                fontSize: '0.8125rem',
                 padding: '8px 12px',
                 marginTop: 0,
-                background: isDragMode ? '#dc2626' : '#334155',
+                background: isDragMode ? 'var(--danger)' : 'var(--active)',
                 fontWeight: 600
               }}
             >
               {isDragMode ? t("Done Repositioning") : t("Reposition Subtitles")}
             </button>
             <button
+              data-action="reset-position"
               onClick={handleResetPosition}
               style={{
                 ...buttonStyle,
-                flex: 0,
-                whiteSpace: 'nowrap',
-                fontSize: '13px',
+                flex: '0 0 auto',
+                width: 'auto',
+                fontSize: '0.8125rem',
                 padding: '8px 12px',
                 marginTop: 0,
-                background: '#334155',
+                background: 'var(--active)',
                 fontWeight: 500
               }}
             >{t("Reset")} </button>
           </div>
           </div>
           {isDragMode && (
-            <div style={{ fontSize: '11px', color: '#f59e0b' }}>{t("Drag the box anywhere on the screen, or drag its edges and corners to resize it, then click \"Done Repositioning\"")} </div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--warning)' }}>{t("Drag the box anywhere on the screen, or drag its edges and corners to resize it, then click \"Done Repositioning\"")} </div>
           )}
           {!isDragMode && (
             <span className="settings-note">
@@ -339,11 +322,4 @@ export function SubtitleSettings({
       </Section>
     </>
   )
-}
-
-const previewStageStyle: React.CSSProperties = {
-  // A mid-gray checker so both light and dark caption colors stay visible.
-  background: 'repeating-conic-gradient(#475569 0% 25%, #334155 0% 50%) 50% / 16px 16px',
-  borderRadius: '8px',
-  padding: '18px 14px'
 }

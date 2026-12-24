@@ -202,6 +202,7 @@ export function registerSettingsIpc(ctx: AppContext): void {
   })
 
   ipcMain.handle('save-settings', (_event, settings: Record<string, unknown>) => {
+    if ('translationEnabled' in settings) throw new Error('Use the translation switch')
     if ('speechToneMode' in settings && !isSpeechToneMode(settings.speechToneMode)) throw new Error('Invalid speech tone setting')
     if ('systemLoopbackDeviceId' in settings &&
       (typeof settings.systemLoopbackDeviceId !== 'string' || settings.systemLoopbackDeviceId.length > 512)) {

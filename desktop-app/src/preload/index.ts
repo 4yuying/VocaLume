@@ -7,6 +7,8 @@ import type { ObsCaptionMode } from './obs-captions'
 let ttsPlaybackListeners = 0
 
 contextBridge.exposeInMainWorld('api', {
+  getTranslationEnabled: () => ipcRenderer.invoke('get-translation-enabled') as Promise<boolean>,
+  setTranslationEnabled: (enabled: boolean) => ipcRenderer.invoke('set-translation-enabled', enabled) as Promise<boolean>,
   // Pipeline control
   pipelineStart: (config: unknown, captureAudio?: boolean) => ipcRenderer.invoke('pipeline-start', config, captureAudio),
   pipelineStop: () => ipcRenderer.invoke('pipeline-stop'),

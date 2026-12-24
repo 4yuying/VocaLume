@@ -29,7 +29,7 @@ function setup(hostname,japaneseOverride,composerDistractor,semanticOnly=false,g
  const makeElement=tag=>({tagName:tag.toUpperCase(),children:[],isConnected:false,className:'',textContent:'',dataset:{},style:{setProperty(){}},
   classList:{add(){}},setAttribute(){},addEventListener(name,fn){this['on'+name]=fn;},append(...kids){this.children.push(...kids);},
   querySelector(){return null;},remove(){this.isConnected=false;}});
- const document={documentElement:{},body:{append(node){node.isConnected=true;if(node.className==='jtl-social-controls')controls.push(node);}},
+ const document={documentElement:{},body:{append(node){node.isConnected=true;if(node.id==='jtl-social-subtitles')node.parentElement=document.body;if(node.className==='jtl-social-controls')controls.push(node);}},
   querySelectorAll(selector){
    selectors.push(selector);
    if(selector==='.jtl-social-translation,.jtl-social-controls')return [...translationLines,...controls].filter(node=>node.isConnected);
@@ -60,6 +60,7 @@ function setup(hostname,japaneseOverride,composerDistractor,semanticOnly=false,g
    line.nodeType=1;line.closest=selector=>selector.includes('jtl-')?line:null;
    scan([{type:'childList',target:Object.assign(japanese.parentElement,{nodeType:1}),addedNodes:[],removedNodes:[line]}]);
   },
+  fullscreen(element){document.fullscreenElement=element;documentEvents.fullscreenchange?.();},body:document.body,
   poll:()=>documentEvents.visibilitychange(), runtime:chrome.runtime,stopped:()=>disconnected,
   intervalCount:()=>intervalCount,expire:()=>expiry(),
   edit(value){box.value=value;documentEvents.input({composedPath:()=>[box]});},
@@ -93,6 +94,15 @@ test('idle social tabs do not poll, and pushed captions still expire',async()=>{
  t.advance(2005);t.expire();
  assert.equal(t.rendered.at(-1).length,0);
  assert.equal(t.statusRequests.length,1,'display and expiry do not query the background worker');
+});
+
+test('the caption window follows the page into and out of full screen',async()=>{
+ const t=setup('example.com');await settle();
+ let box;const stage={append(node){box=node;node.parentElement=stage;}};
+ t.fullscreen(stage);assert.equal(box,undefined,'nothing to move before the first caption');
+ t.fullscreen(null);t.push({original:'こんにちは',translated:'你好',expiresAt:20},true);
+ t.fullscreen(stage);assert.equal(box.id,'jtl-social-subtitles');
+ t.fullscreen(null);assert.equal(box.parentElement,t.body);
 });
 
 test('an older idle status response cannot erase a pushed caption',async()=>{

@@ -1,3 +1,4 @@
+import { power } from '../translation-power'
 import { ipcMain } from 'electron'
 import { release } from 'os'
 import { findAppleSttBinary } from '../../engines/stt/AppleSpeechTranscriberEngine'
@@ -50,11 +51,11 @@ export function registerVoiceReplyIpc(ctx: AppContext): void {
       if (!ctx.pipeline) throw new Error('Speech recognition is not ready yet.')
       return ctx.pipeline.createSTT(id)
     },
-    translate: (text, from, to) => translate(text, from, to),
+    translate: (text, from, to, signal) => translate(text, from, to, signal),
     synthesize: (text, language) => {
       if (!ctx.ttsManager) throw new Error('Voice output is not ready yet.')
       return ctx.ttsManager.synthesize(text, language)
     }
   })
-  ipcMain.handle('voice-reply', (_event, audio: unknown, from: unknown, to: unknown) => voiceReply.reply(audio, from, to))
+  ipcMain.handle('voice-reply', (_event, audio: unknown, from: unknown, to: unknown) => voiceReply.reply(audio, from, to, power.requireEnabled()))
 }

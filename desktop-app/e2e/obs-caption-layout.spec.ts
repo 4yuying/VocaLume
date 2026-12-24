@@ -4,8 +4,8 @@ import { startObsBrowserCaption, pushObsBrowserCaption } from '../src/main/obs-b
 
 test('the imported OBS source can be moved and retains the newest line in a small viewport', async () => {
   const scene = JSON.parse(readFileSync('src/renderer/components/settings/obs-browser-scene.json', 'utf8'))
-  const source = scene.sources.find(source => source.id === 'browser_source')
-  const item = scene.sources.find(source => source.id === 'scene').settings.items[0]
+  const source = scene.sources.find((source: { id: string }) => source.id === 'browser_source')
+  const item = scene.sources.find((source: { id: string }) => source.id === 'scene').settings.items[0]
   expect(scene.preview_locked).toBe(false)
   expect(item.locked).toBe(false)
   expect(item.source_uuid).toBe(source.uuid)

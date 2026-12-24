@@ -1,3 +1,4 @@
+import { power } from './translation-power'
 import { join } from 'path'
 import { isLocalCaptionMode } from '../engine-selection'
 import { isGGUFDownloaded, getGGUFDir, PLAMO_3_VARIANTS, HY_MT3_VARIANTS } from '../engines/model-downloader'
@@ -9,6 +10,8 @@ import type { AppContext } from './app-context'
 /** A short, shared lease while the user chooses text or enters a reply.
  * Never download a model, displace an active one, or start a second load. */
 export async function prepareTextModel(ctx: AppContext, wanted: () => boolean): Promise<boolean> {
+  if (!power.enabled) return false
+  const turn = power.signal
   const hyMt3 = store.get('translationEngine') === 'offline-hymt3'
   const filename = (hyMt3 ? HY_MT3_VARIANTS : PLAMO_3_VARIANTS).Q4_K_M.filename
   const eligible = (): boolean => {
@@ -16,7 +19,7 @@ export async function prepareTextModel(ctx: AppContext, wanted: () => boolean): 
     // state the OS still permits speculative translation. Keep power-saving,
     // pressure, cooldown, active capture and unavailable models out.
     const state = performanceState()
-    return wanted() && (store.get('translationEngine') === 'offline-hymt3') === hyMt3 &&
+    return !turn.aborted && wanted() && (store.get('translationEngine') === 'offline-hymt3') === hyMt3 &&
       !ctx.pipelineStarting && !ctx.pipeline?.active &&
       !state.speculativeTranslationPaused && !state.lowPowerMode && !state.coolingDown &&
       isGGUFDownloaded(filename)

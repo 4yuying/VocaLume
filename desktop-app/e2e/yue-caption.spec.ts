@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { existsSync, mkdtempSync, symlinkSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
+import type { TranslationResult } from '../src/engines/types'
 
 test('select Cantonese and display mixed Cantonese and English in the caption window', async () => {
   const packaged = process.env.YUE_PACKAGED_APP
@@ -50,7 +51,7 @@ test('select Cantonese and display mixed Cantonese and English in the caption wi
       await window.api.saveSettings({ sourceLanguage, targetLanguage: 'zh' })
       const started = await window.api.pipelineStart({ mode: 'cascade', sttEngineId: 'whisper-local', translatorEngineId: 'google-public-translate' }, true)
       if (!started.success) throw new Error(JSON.stringify(started))
-      return window.api.processAudio(samples)
+      return window.api.processAudio(samples) as Promise<TranslationResult | null>
     }, { samples: audio, sourceLanguage })
     if (packaged) {
       const statuses: string[] = await settings.evaluate(() => Reflect.get(window, 'yueSmokeStatus'))

@@ -1,3 +1,4 @@
+import { FittingSelect } from './FittingSelect'
 import { useEffect, useState } from 'react'
 import { obsCaptionTimeouts } from '../../../obs-caption-timeout'
 import { t } from '../../ui-language'
@@ -59,7 +60,7 @@ export function ObsCaptionSettings() {
       <summary>{t('OBS live captions')}</summary>
       <label className="settings-field">
         {t('OBS caption output')}
-        <select disabled={!status || busy} value={status?.mode ?? 'off'}
+        <FittingSelect disabled={!status || busy} value={status?.mode ?? 'off'}
           onChange={event => {
             const mode = event.target.value as Status['mode']
             void update(() => window.api.configureObsCaptions(mode))
@@ -68,7 +69,7 @@ export function ObsCaptionSettings() {
           <option value="translation">{t('Translation only')}</option>
           <option value="bilingual">{t('Original and translation')}</option>
           <option value="source">{t('Original only')}</option>
-        </select>
+        </FittingSelect>
       </label>
       {status && status.mode !== 'off' && (
         <>
@@ -112,11 +113,11 @@ export function ObsCaptionSettings() {
             <>
               <div className="settings-field">
                 <label htmlFor="obs-output-method">{t('OBS output method')}</label>
-                <select id="obs-output-method" disabled={busy} value={transport}
+                <FittingSelect id="obs-output-method" disabled={busy} value={transport}
                   onChange={event => setTransport(event.target.value as Status['transport'])}>
                   <option value="file">{t('Caption file')}</option>
                   <option value="push">{t('Direct push to OBS')}</option>
-                </select>
+                </FittingSelect>
               </div>
               {transport === 'push' && (
                 <>

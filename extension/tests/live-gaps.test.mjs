@@ -1,0 +1,100 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import fs from 'node:fs';
+import * as cloud from '../cloud-api.mjs';
+import * as policy from '../translation-policy.mjs';
+import * as taiwan from '../taiwan-chinese.mjs';
+import * as youtubeGlossary from '../youtube-glossary.mjs';
+import {RecordingQueue} from '../recording-queue.mjs';
+import {SpeechResultFilter,cleanText,ResultGate} from '../stream-core.mjs';
+import {Agreement,DecodeQueue,Measurements} from '../streaming.mjs';
+import {PreviewBudget} from '../preview-budget.mjs';
+import {CueCursor} from '../cue-cursor.mjs';
+const read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
+const source=f=>read(f).replace(/^import .*;\n/gm,'');
+const flush=()=>new Promise(r=>setImmediate(r));
+
+function player(){
+ const element=(volume=1)=>({writes:0,v:volume,listeners:new Set(),get volume(){return this.v;},set volume(x){this.writes++;this.v=x;},
+  addEventListener(_n,f){this.listeners.add(f);},removeEventListener(_n,f){this.listeners.delete(f);},captureStream:()=>({getAudioTracks:()=>[]})});
+ const h={video:element(),element};let timers=[];
+ const port={onDisconnect:{addListener:f=>h.gone=f},onMessage:{addListener:f=>h.level=level=>f({level})},postMessage(){},disconnect(){}};
+ const ctx={document:{querySelector:()=>h.video},addEventListener:(n,f)=>{if(n==='pagehide')h.hide=f;},MediaStreamTrackProcessor:class{},
+  setTimeout:(f,ms)=>{const t={f,ms};timers.push(t);return t;},clearTimeout:t=>{timers=timers.filter(x=>x!==t);},
+  chrome:{runtime:{id:'vl',connect:()=>port,onMessage:{addListener(){}}}}};
+ ctx.window=ctx;ctx.top=ctx;vm.runInNewContext(read('player-audio.js'),ctx);
+ h.run=async ms=>{const due=timers.filter(t=>t.ms===ms);timers=timers.filter(t=>t.ms!==ms);due.forEach(t=>t.f());await flush();};
+ h.outside=async v=>{h.video.v=v;h.video.listeners.forEach(f=>f());await h.run(50);};
+ h.api=ctx.VocaLumePlayerAudio;h.api.start('A');return h;
+}
+test('video-only volume scales the player, never writes zero and restores it',async()=>{
+ const h=player();h.level(100);assert.equal(h.video.writes,0,'default playback is untouched');
+ h.video.v=.8;h.level(50);assert.equal(h.video.volume,.4);
+ for(const bad of [-1,101,1.5,'9',null])h.level(bad);
+ assert.equal(h.video.volume,.4);
+ h.level(0);assert.ok(h.video.volume>0&&h.video.volume<=.0001);
+ h.level(50);await h.outside(.6);assert.equal(h.video.volume,.3,'scales a level chosen in YouTube');
+ await h.outside(0);assert.equal(h.video.volume,0,'a silent player is not turned up');
+ await h.outside(.6);
+ const old=h.video;h.video=h.element(1);await h.run(700);
+ assert.equal(old.volume,.6);assert.equal(h.video.volume,.5);
+ h.hide();assert.equal(h.video.volume,1);assert.equal(h.video.listeners.size,0);
+});
+test('a finished video is attached only once it plays again',async()=>{
+ let taken=0;const h=player();h.api.stop();
+ h.video={...h.element(1),ended:true,captureStream:()=>{taken++;return {getAudioTracks:()=>[]};}};
+ h.api.start('B');await flush();await h.run(700);assert.equal(taken,0);
+ h.video.ended=false;await h.run(700);assert.equal(taken,1);
+});
+test('losing the capture document restores the player',()=>{
+ const h=player();h.level(20);assert.equal(h.video.volume,.2);h.gone();assert.equal(h.video.volume,1);
+});
+test('popup volume reaches the connected player with the same access checks',async()=>{
+ let listen,connect;const got=[],popup={id:'vl',url:'popup.html'};
+ class Worker{postMessage(){} terminate(){}}
+ vm.runInNewContext(source('offscreen.js'),{Worker,DesktopWorker:Worker,SpeechResultFilter,cleanText,Agreement,DecodeQueue,Measurements,PreviewBudget,
+  performance:{now:()=>0},setTimeout:()=>1,clearTimeout(){},setInterval:()=>1,clearInterval(){},
+  chrome:{runtime:{id:'vl',getURL:p=>p,sendMessage:async()=>({ok:true}),onMessage:{addListener:f=>listen=f},onConnect:{addListener:f=>connect=f}}}});
+ const call=(m,s={})=>new Promise(r=>listen(m,s,r)),adjust=(action,o={})=>call({type:'tab-playback',action,tabId:9,session:'A',...o},popup);
+ await call({type:'offscreen-start',playerAudio:true,mode:'browser',session:'A',tabId:9});
+ assert.equal((await adjust('read')).ok,false,'hidden until the player connects');
+ connect({name:'player-audio:A',sender:{id:'vl',tab:{id:9},frameId:0},postMessage:m=>got.push(m.level),onMessage:{addListener(){}},onDisconnect:{addListener(){}},disconnect(){}});
+ assert.equal((await adjust('read')).text.level,100);assert.deepEqual(got,[]);
+ await adjust('set',{level:35});await adjust('toggle');assert.equal((await adjust('toggle')).text.level,35);
+ for(const o of [{tabId:8},{session:'B'},{level:101}])assert.equal((await adjust('set',{level:5,...o})).ok,false);
+ assert.deepEqual(got,[35,0,35]);
+ await call({type:'offscreen-stop'});assert.equal((await adjust('read')).ok,false);
+});
+async function capture(url,captionInput='auto',selected){
+ let listener,updated;const injected=[];
+ class NativeClient{async request(op,f){if(op==='browser-claim'&&selected)return {role:selected,subscription:f.subscription};return {role:'browser'};}close(){}}
+ const chrome={storage:{local:{get:async()=>({subtitleSettings:{captionMode:'realtime',captionInput}}),set:async()=>{}}},
+  scripting:{insertCSS:async()=>{},executeScript:async o=>injected.push(o.target.tabId)},
+  tabs:{get:async()=>({url}),sendMessage:async()=>{},onRemoved:{addListener(){}},onUpdated:{addListener:f=>updated=f}},
+  offscreen:{hasDocument:async()=>true},tabCapture:{getMediaStreamId:async()=>'s'},
+  runtime:{getURL:p=>'x/'+p,onMessage:{addListener:f=>listener=f},sendMessage:async()=>({ok:true})}};
+ vm.runInNewContext(source('background.js'),{...cloud,...policy,...taiwan,...youtubeGlossary,NativeClient,RecordingQueue,ResultGate,CueCursor,chrome,URLSearchParams,AbortSignal,AbortController,Date,console,setTimeout:()=>1,clearTimeout(){}});
+ const control=action=>new Promise(r=>listener({type:'subtitle-control',action,tabId:7},{},r));
+ const started=await control('start');assert.equal(started.ok,true,started.error);
+ return {injected,control,update:async(id,status)=>{updated(id,{status});await flush();}};
+}
+test('reloading the captured tab injects the window again, and nothing else does',async()=>{
+ const h=await capture('https://x.com/home');assert.equal(h.injected.length,1);
+ await h.update(7,'loading');await h.update(8,'complete');assert.equal(h.injected.length,1);
+ await h.update(7,'complete');assert.deepEqual(h.injected,[7,7]);
+ await h.control('stop');await h.update(7,'complete');assert.equal(h.injected.length,2);
+ for(const args of [['https://www.youtube.com/watch?v=a'],['https://www.youtube.com/watch?v=a','player'],['https://x.com/home','auto','shared']]){
+  const other=await capture(...args);await other.update(7,'complete');assert.equal(other.injected.length,0,args.join());
+ }
+});
+test('no second window where the site script already owns one',()=>{
+ let made=0;
+ const run=social=>{
+  const root={classList:{toggle(){}},remove(){}},event={addListener(){},removeListener(){}};
+  const ctx={__jtlSocial:social,document:{querySelector:()=>null,createElement:()=>{made++;return root;},body:{append(){}},addEventListener(){}},
+   JtlCaptionWindow:class{render(){}},clearTimeout(){},chrome:{runtime:{onMessage:event,sendMessage:async()=>({ok:false})},storage:{onChanged:event}}};
+  ctx.window=ctx;ctx.top=ctx;vm.runInNewContext(read('float-caption.js'),ctx);
+ };
+ run(true);assert.equal(made,0);run(undefined);assert.equal(made,1);
+});

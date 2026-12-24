@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { MacEngineAvailability } from '../../engine-selection'
 import { AudioCaptureStartError, type UseAudioCaptureReturn } from './useAudioCapture'
 import { isNetworkCascadeTranslator } from '../../engine-selection'
@@ -188,7 +188,9 @@ export interface SettingsState {
   handleGenerateSummary: () => Promise<void>
 }
 
-export function useSettingsState(): SettingsState {
+export function useSettingsState(enabled = true): SettingsState {
+  const revision = useRef(0)
+  const previousEnabled = useRef(enabled)
   // UI state (trivial, kept in composer)
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [showApiOptions, setShowApiOptions] = useState(false)
@@ -259,8 +261,22 @@ export function useSettingsState(): SettingsState {
     catch (error) { console.warn('[settings] Could not roll back failed capture:', error) }
   }
 
+  useEffect(() => {
+    if (previousEnabled.current !== enabled) {
+      previousEnabled.current = enabled
+      revision.current++
+      if (session.isRunning || session.isStarting) {
+        session.audio.stop()
+        session.stopSessionTimer()
+        session.setIsRunning(false)
+        session.setStatus('Stopped')
+      }
+    }
+  }, [enabled])
+
   const handleStart = async (options?: { captureAudio?: boolean }): Promise<boolean> => {
-    if (session.isStarting) return false
+    const request = revision.current
+    if ((!enabled && options?.captureAudio === false) || session.isStarting) return false
     session.setIsStarting(true)
     let pipelineStarted = false
 
@@ -268,6 +284,7 @@ export function useSettingsState(): SettingsState {
       session.setStatus('Starting pipeline...')
 
       await saveCurrentSettings()
+      if (request !== revision.current) return false
 
       if (options?.captureAudio !== false && session.audio.audioSource === 'stream') {
         // Validate the link before capture. Local prewarming can run during resolution.
@@ -276,9 +293,10 @@ export function useSettingsState(): SettingsState {
         if (error) throw new AudioCaptureStartError(error)
       }
 
+      if (request !== revision.current) return false
       const cantoneseTarget = language.targetLanguage === 'yue'
       const resolvedMode = cantoneseTarget ? 'offline-plamo3' : resolveEngineMode(engine.engineMode, apiKeys, engine.gpuInfo, language.platform)
-      const config = buildEngineConfig(resolvedMode, language.sttEngine, apiKeys, {
+      const config = !enabled ? { mode: 'cascade' as const, sttEngineId: language.sttEngine, translatorEngineId: 'transcription-only' } : buildEngineConfig(resolvedMode, language.sttEngine, apiKeys, {
         // File import is a finite cascade job. Realtime cloud engines only accept
         // a live PCM stream and would otherwise return no result for the file.
         cloudRealtimeEnabled: !cantoneseTarget && options?.captureAudio !== false && engine.cloudRealtimeEnabled,
@@ -288,6 +306,7 @@ export function useSettingsState(): SettingsState {
       // The general and spoken Cantonese routes share the 1.35 GB Hy-MT3 download.
       const startTimeout = cantoneseTarget || config.translatorEngineId === 'hunyuan-mt-3' ? 15 * 60_000 : 120_000
       const result = await withIpcTimeout(window.api.pipelineStart({ ...config, mediaFileSession: options?.captureAudio === false }, options?.captureAudio !== false), startTimeout, 'pipelineStart')
+      if (request !== revision.current) return false
       if (result.error) {
         session.setStatus(`Error: ${result.error}`)
         session.setIsStarting(false)
@@ -305,6 +324,7 @@ export function useSettingsState(): SettingsState {
           ...(config.mode === 'cascade' && isNetworkCascadeTranslator(config.translatorEngineId) ? { preferPauseBoundaries: true } : {})
         })
       }
+      if (request !== revision.current) { session.audio.stop(); return false }
       session.setIsRunning(true)
       session.startSessionTimer()
       session.setStatus(options?.captureAudio === false ? 'Ready to process audio file...' : 'Listening...')
@@ -339,13 +359,15 @@ export function useSettingsState(): SettingsState {
   }
 
   const handleResume = async (): Promise<void> => {
-    if (!session.crashedSession || session.isStarting) return
+    const request = revision.current
+    if (!enabled || !session.crashedSession || session.isStarting) return
     session.setIsStarting(true)
     let pipelineStarted = false
 
     try {
       session.setStatus('Resuming previous session...')
       const result = await withIpcTimeout(window.api.pipelineStart(session.crashedSession.config), 120_000, 'pipelineStart')
+      if (request !== revision.current) return
       if (result.error) {
         session.setStatus(`Resume failed: ${result.error}`)
         session.setIsStarting(false)
@@ -360,6 +382,7 @@ export function useSettingsState(): SettingsState {
         guidedCaptions: result.guidedCaptions,
         ...(resumeMode === 'cascade' && isNetworkCascadeTranslator(session.crashedSession.config.translatorEngineId) ? { preferPauseBoundaries: true } : {})
       })
+      if (request !== revision.current) { session.audio.stop(); return }
       session.setIsRunning(true)
       session.setCrashedSession(null)
       session.startSessionTimer()

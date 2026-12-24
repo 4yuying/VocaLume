@@ -1,3 +1,4 @@
+import { FittingSelect } from './FittingSelect'
 import { t } from '../../ui-language'
 import React, { useEffect, useState } from 'react'
 import { Section } from './Section'
@@ -21,11 +22,11 @@ export function SpeechToneSettings(): React.JSX.Element {
   }
   return <Section label={t("Tone & laughter")}>
     <label htmlFor="speech-tone">{t("Laughter style")}</label>
-    <select id="speech-tone" value={mode} disabled={busy} onChange={event => void change(event.target.value)}
-      style={{ display: 'block', width: '100%', marginTop: 6, padding: 10, background: '#1e293b', color: '#f1f5f9', borderRadius: 8 }}>
+    <FittingSelect id="speech-tone" value={mode} disabled={busy} onChange={event => void change(event.target.value)}
+      style={{ display: 'block', width: '100%', marginTop: 6, padding: 10, background: 'var(--inset)', color: 'var(--text)', borderRadius: 8 }}>
       <option value="off">{t("Off")}</option><option value="natural">{t("Natural laughter markers")}</option>
       <option value="ww">{t("ww")}</option><option value="笑">笑</option><option value="草">草</option>
-    </select>
+    </FittingSelect>
     {/Windows/i.test(navigator.userAgent) && <p className="settings-note">{t('Windows detects laughter locally. The first use downloads about 11 MB of model data.')}</p>}
     {error && <p role="alert">{t(error)}</p>}
   </Section>

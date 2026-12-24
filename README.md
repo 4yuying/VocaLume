@@ -65,7 +65,7 @@ Not sure which Mac you have? Open ** → About This Mac** and check *Chip* or *P
 | **Listen** | Live bilingual captions from any audio on your computer, with one or four caption groups. YouTube **CC mode** translates a video's own captions instead. |
 | **Read** | Translations under posts, titles and chat messages on YouTube, X, Discord, Twitch and other supported sites. |
 | **Reply** | Type in your language and press the translate button (or Tab) to turn the draft into the other language inside the site's own composer. Nothing is sent automatically. |
-| **Speak** | Press ⌘⇧Y (Ctrl+Shift+Y on Windows), speak in your language and press again. VocaLume translates it and says it out loud on your speakers, or on a virtual microphone so Zoom, Meet or Discord hear it. |
+| **Speak** | Open **Voice reply** to start and stop recording in your language. VocaLume translates it and says it out loud on your speakers, or on a virtual microphone so Zoom, Meet or Discord hear it. |
 | **Read more** | Translate a whole page (Alt+A) or a selection (Alt+S), subtitles on Netflix, Prime Video, Crunchyroll and other players, manga speech bubbles (Alt+M) and PDFs, with per-site glossaries. |
 | **On your phone** | Read live captions and translate text on your phone through a private Tailscale Serve link and a pairing code. |
 | **Stream** | Show captions in OBS through a Browser Source or a text file; Windows can also push straight to an OBS text source. Show the translation alone or with the original. |

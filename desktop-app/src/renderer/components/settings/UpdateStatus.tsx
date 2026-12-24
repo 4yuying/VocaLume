@@ -68,13 +68,13 @@ export function UpdateStatus(): React.JSX.Element {
 
   const channelControl = (
     <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '10px' }}>
-      <label htmlFor="update-channel" style={{ fontSize: '12px', color: '#94a3b8' }}>{t("Update channel")}</label>
+      <label htmlFor="update-channel" style={{ fontSize: '0.75rem', color: 'var(--label)' }}>{t("Update channel")}</label>
       <select id="update-channel" value={update.channel ?? 'beta'} onChange={handleChannelChange}
-        style={{ background: '#0f172a', color: '#e2e8f0', border: '1px solid #475569', borderRadius: '6px', padding: '6px' }}>
+        style={{ background: 'var(--canvas)', color: 'var(--text)', border: '1px solid var(--line)', borderRadius: '6px', padding: '6px' }}>
         <option value="stable">{t("Stable")}</option>
         <option value="beta">{t("Beta")}</option>
       </select>
-      {update.currentVersion && <span style={{ fontSize: '12px', color: '#64748b' }}>{t("Current v")}{update.currentVersion}</span>}
+      {update.currentVersion && <span style={{ fontSize: '0.75rem', color: 'var(--dim)' }}>{t("Current v")}{update.currentVersion}</span>}
     </div>
   )
 
@@ -84,7 +84,7 @@ export function UpdateStatus(): React.JSX.Element {
       <Section label={t("App Updates")}>
         {channelControl}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span style={{ fontSize: '13px', color: '#94a3b8' }}>
+          <span style={{ fontSize: '0.8125rem', color: 'var(--label)' }}>
             {update.state === 'not-available' && update.version
               ? t("Up to date (v{0})", [update.version])
               : t("No update info")}
@@ -93,10 +93,10 @@ export function UpdateStatus(): React.JSX.Element {
             onClick={handleCheck}
             style={{
               padding: '6px 12px',
-              fontSize: '12px',
+              fontSize: '0.75rem',
               fontWeight: 600,
-              background: '#334155',
-              color: '#e2e8f0',
+              background: 'var(--active)',
+              color: 'var(--text)',
               border: 'none',
               borderRadius: '6px',
               cursor: 'pointer',
@@ -112,26 +112,26 @@ export function UpdateStatus(): React.JSX.Element {
     <Section label={t("App Updates")}>
       {channelControl}
       <div style={{
-        background: '#1e293b',
-        borderRadius: '8px',
+        background: 'var(--inset)',
+        borderRadius: '5px',
         padding: '12px 16px',
         border: update.state === 'available' || update.state === 'downloaded'
-          ? '1px solid #3b82f6'
-          : '1px solid #334155'
+          ? '1px solid var(--primary)'
+          : '1px solid var(--active)'
       }}>
         {update.state === 'checking' && (
-          <div style={{ fontSize: '13px', color: '#94a3b8' }}>{t("Checking for updates...")} </div>
+          <div style={{ fontSize: '0.8125rem', color: 'var(--label)' }}>{t("Checking for updates...")} </div>
         )}
 
         {update.state === 'available' && (
           <>
-            <div style={{ fontSize: '13px', color: '#e2e8f0', marginBottom: '8px' }}>{t("Version")} {update.version} {t("is available")} </div>
+            <div style={{ fontSize: '0.8125rem', color: 'var(--text)', marginBottom: '8px' }}>{t("Version")} {update.version} {t("is available")} </div>
             <button
               onClick={handleDownload}
               style={{
                 ...buttonStyle,
-                background: '#3b82f6',
-                fontSize: '13px',
+                background: 'var(--primary)',
+                fontSize: '0.8125rem',
                 padding: '8px',
                 marginTop: 0
               }}
@@ -143,19 +143,19 @@ export function UpdateStatus(): React.JSX.Element {
 
         {update.state === 'downloading' && (
           <div>
-            <div style={{ fontSize: '13px', color: '#e2e8f0', marginBottom: '8px' }}>{t("Downloading update...")} {update.progress !== undefined ? `${update.progress}%` : ''}
+            <div style={{ fontSize: '0.8125rem', color: 'var(--text)', marginBottom: '8px' }}>{t("Downloading update...")} {update.progress !== undefined ? `${update.progress}%` : ''}
             </div>
             <div style={{
               width: '100%',
               height: '6px',
-              background: '#334155',
+              background: 'var(--active)',
               borderRadius: '3px',
               overflow: 'hidden'
             }}>
               <div style={{
                 width: `${update.progress ?? 0}%`,
                 height: '100%',
-                background: '#3b82f6',
+                background: 'var(--primary)',
                 borderRadius: '3px',
                 transition: 'width 0.3s ease'
               }} />
@@ -165,9 +165,9 @@ export function UpdateStatus(): React.JSX.Element {
 
         {update.state === 'downloaded' && (
           <>
-            <div style={{ fontSize: '13px', color: '#e2e8f0', marginBottom: '8px' }}>{t("Version")} {update.version} {t("is ready to install")} </div>
+            <div style={{ fontSize: '0.8125rem', color: 'var(--text)', marginBottom: '8px' }}>{t("Version")} {update.version} {t("is ready to install")} </div>
             {update.error && (
-              <div style={{ fontSize: '12px', color: '#f59e0b', marginBottom: '8px' }}>
+              <div style={{ fontSize: '0.75rem', color: 'var(--warning)', marginBottom: '8px' }}>
                 {t(update.error)}
               </div>
             )}
@@ -175,8 +175,8 @@ export function UpdateStatus(): React.JSX.Element {
               onClick={handleInstall}
               style={{
                 ...buttonStyle,
-                background: '#16a34a',
-                fontSize: '13px',
+                background: 'var(--primary)',
+                fontSize: '0.8125rem',
                 padding: '8px',
                 marginTop: 0
               }}
@@ -186,16 +186,16 @@ export function UpdateStatus(): React.JSX.Element {
 
         {update.state === 'error' && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', maxWidth: '100%' }}>
-            <span style={{ fontSize: '12px', color: '#ef4444', wordBreak: 'break-word', minWidth: 0 }}>{t("Update check failed")}{update.error ? `: ${t(update.error)}` : ''}
+            <span style={{ fontSize: '0.75rem', color: 'var(--error)', wordBreak: 'break-word', minWidth: 0 }}>{t("Update check failed")}{update.error ? `: ${t(update.error)}` : ''}
             </span>
             <button
               onClick={handleCheck}
               style={{
                 padding: '6px 12px',
-                fontSize: '12px',
+                fontSize: '0.75rem',
                 fontWeight: 600,
-                background: '#334155',
-                color: '#e2e8f0',
+                background: 'var(--active)',
+                color: 'var(--text)',
                 border: 'none',
                 borderRadius: '6px',
                 cursor: 'pointer',

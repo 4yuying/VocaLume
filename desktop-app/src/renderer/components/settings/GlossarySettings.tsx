@@ -15,14 +15,13 @@ interface GlossarySettingsProps {
 
 const glossaryButtonStyle: React.CSSProperties = {
   padding: '6px 10px',
-  fontSize: '11px',
+  fontSize: '0.75rem',
   fontWeight: 600,
-  background: '#334155',
-  color: '#e2e8f0',
+  background: 'var(--active)',
+  color: 'var(--text)',
   border: 'none',
   borderRadius: '4px',
   cursor: 'pointer',
-  whiteSpace: 'nowrap',
   minHeight: '44px'
 }
 
@@ -141,17 +140,17 @@ export function GlossarySettings({
               <button onClick={() => handleExport('personal', 'csv')} disabled={disabled} style={glossaryButtonStyle}>{t("Export CSV")} </button>
             </>
           )}
-          <span style={{ fontSize: '11px', color: '#94a3b8', alignSelf: 'center' }}>
+          <span style={{ fontSize: '0.75rem', color: 'var(--label)', alignSelf: 'center' }}>
             {glossaryTerms.length} {t("terms")} </span>
         </div>
         {glossaryTerms.length === 0 ? (
           <div
             style={{
-              fontSize: '12px',
-              color: '#94a3b8',
+              fontSize: '0.75rem',
+              color: 'var(--label)',
               textAlign: 'center',
               padding: '16px 0',
-              borderBottom: '1px solid #1e293b'
+              borderBottom: '1px solid var(--inset)'
             }}
           >{t("No glossary terms added yet")} </div>
         ) : (
@@ -164,33 +163,29 @@ export function GlossarySettings({
                   alignItems: 'center',
                   gap: '8px',
                   padding: '4px 0',
-                  borderBottom: '1px solid #1e293b',
-                  fontSize: '12px'
+                  borderBottom: '1px solid var(--inset)',
+                  fontSize: '0.75rem'
                 }}
               >
                 <span
                   style={{
                     flex: 1,
                     minWidth: 0,
-                    color: '#e2e8f0',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap'
+                    color: 'var(--text)',
+                    overflowWrap: 'anywhere'
                   }}
                   title={term.misheard?.length ? `${term.source} (${term.misheard.join(', ')})` : term.source}
                 >
                   {term.source}
-                  {!!term.misheard?.length && <span style={{ color: '#94a3b8' }}> ({term.misheard.join(', ')})</span>}
+                  {!!term.misheard?.length && <span style={{ color: 'var(--label)' }}> ({term.misheard.join(', ')})</span>}
                 </span>
-                <span style={{ color: '#94a3b8', flexShrink: 0 }}>→</span>
+                <span style={{ color: 'var(--label)', flexShrink: 0 }}>→</span>
                 <span
                   style={{
                     flex: 1,
                     minWidth: 0,
-                    color: '#93c5fd',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap'
+                    color: 'var(--link)',
+                    overflowWrap: 'anywhere'
                   }}
                   title={term.target}
                 >
@@ -206,9 +201,9 @@ export function GlossarySettings({
                   style={{
                     padding: '8px 16px',
                     minHeight: '44px',
-                    fontSize: '12px',
-                    background: '#334155',
-                    color: '#ef4444',
+                    fontSize: '0.75rem',
+                    background: 'var(--active)',
+                    color: 'var(--error)',
                     border: 'none',
                     borderRadius: '4px',
                     cursor: disabled ? 'not-allowed' : 'pointer'
@@ -222,13 +217,13 @@ export function GlossarySettings({
           <div style={{ marginBottom: '8px' }}>
             <button onClick={handleSuggest} disabled={disabled || searching} style={glossaryButtonStyle}>{t("Find misheard words in past captions")}</button>
             {suggestions?.length === 0 && (
-              <div role="status" style={{ fontSize: '11px', color: '#94a3b8', marginTop: '6px' }}>{t("No similar spellings found")}</div>
+              <div role="status" style={{ fontSize: '0.75rem', color: 'var(--label)', marginTop: '6px' }}>{t("No similar spellings found")}</div>
             )}
             {suggestions?.map((item) => (
-              <div key={`${item.source}\n${item.spelling}`} style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', padding: '4px 0', borderBottom: '1px solid #1e293b', fontSize: '12px' }}>
-                <span style={{ flex: 1, minWidth: '160px', color: '#e2e8f0' }} title={item.example}>
-                  {item.spelling} → {item.source} <span style={{ color: '#94a3b8' }}>×{item.count}</span>
-                  <span style={{ display: 'block', fontSize: '11px', color: '#94a3b8' }}>{item.example}</span>
+              <div key={`${item.source}\n${item.spelling}`} style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', padding: '4px 0', borderBottom: '1px solid var(--inset)', fontSize: '0.75rem' }}>
+                <span style={{ flex: 1, minWidth: '160px', color: 'var(--text)' }} title={item.example}>
+                  {item.spelling} → {item.source} <span style={{ color: 'var(--label)' }}>×{item.count}</span>
+                  <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--label)' }}>{item.example}</span>
                 </span>
                 <button onClick={() => answerSuggestion(item.source, item.spelling, true)} disabled={disabled} style={glossaryButtonStyle}>{t("Add")}</button>
                 <button onClick={() => answerSuggestion(item.source, item.spelling, false)} style={glossaryButtonStyle}>{t("Ignore")}</button>
@@ -284,10 +279,10 @@ export function GlossarySettings({
             disabled={disabled || !newGlossarySource.trim() || !newGlossaryTarget.trim()}
             style={{
               padding: '8px 12px',
-              fontSize: '12px',
+              fontSize: '0.75rem',
               fontWeight: 600,
-              background: '#334155',
-              color: '#e2e8f0',
+              background: 'var(--active)',
+              color: 'var(--text)',
               border: 'none',
               borderRadius: '6px',
               cursor: (disabled || !newGlossarySource.trim() || !newGlossaryTarget.trim()) ? 'not-allowed' : 'pointer',
@@ -295,7 +290,7 @@ export function GlossarySettings({
             }}
           >{t("Add")} </button>
         </div>
-        <div id="glossary-misheard-help" style={{ fontSize: '11px', color: '#94a3b8', marginTop: '6px' }}>
+        <div id="glossary-misheard-help" style={{ fontSize: '0.75rem', color: 'var(--label)', marginTop: '6px' }}>
           {t("For Japanese captions with Haas-ja: enter the wrong spellings you see, separated by commas. Spellings without kanji need at least 4 characters.")}
         </div>
       </Section>
@@ -304,7 +299,7 @@ export function GlossarySettings({
         <button
           onClick={() => setShowOrgGlossary(!showOrgGlossary)}
           aria-expanded={showOrgGlossary}
-          style={{ ...disclosureToggleStyle, fontSize: '12px' }}
+          style={{ ...disclosureToggleStyle, fontSize: '0.75rem' }}
         >
           <span style={disclosureArrowStyle(showOrgGlossary)}>
             &#9654;
@@ -326,16 +321,16 @@ export function GlossarySettings({
                       setGlossaryStatus('Organization glossary cleared')
                     }}
                     disabled={disabled}
-                    style={{ ...glossaryButtonStyle, color: '#ef4444' }}
+                    style={{ ...glossaryButtonStyle, color: 'var(--error)' }}
                   >{t("Clear")} </button>
                 </>
               )}
-              <span style={{ fontSize: '11px', color: '#94a3b8', alignSelf: 'center' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--label)', alignSelf: 'center' }}>
                 {orgGlossaryTerms.length} {t("terms")} </span>
             </div>
 
             {orgGlossaryTerms.length === 0 ? (
-              <div style={{ fontSize: '12px', color: '#94a3b8', textAlign: 'center', padding: '12px 0' }}>{t("No organization glossary imported. Import a JSON or CSV file shared by your team.")} </div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--label)', textAlign: 'center', padding: '12px 0' }}>{t("No organization glossary imported. Import a JSON or CSV file shared by your team.")} </div>
             ) : (
               <div style={{ maxHeight: '150px', overflowY: 'auto' }}>
                 {orgGlossaryTerms.map((term, idx) => (
@@ -346,15 +341,15 @@ export function GlossarySettings({
                       alignItems: 'center',
                       gap: '8px',
                       padding: '4px 0',
-                      borderBottom: '1px solid #1e293b',
-                      fontSize: '12px'
+                      borderBottom: '1px solid var(--inset)',
+                      fontSize: '0.75rem'
                     }}
                   >
-                    <span style={{ flex: 1, minWidth: 0, color: '#e2e8f0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={term.source}>
+                    <span style={{ flex: 1, minWidth: 0, color: 'var(--text)', overflowWrap: 'anywhere' }} title={term.source}>
                       {term.source}
                     </span>
-                    <span style={{ color: '#94a3b8', flexShrink: 0 }}>→</span>
-                    <span style={{ flex: 1, minWidth: 0, color: '#a78bfa', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={term.target}>
+                    <span style={{ color: 'var(--label)', flexShrink: 0 }}>→</span>
+                    <span style={{ flex: 1, minWidth: 0, color: 'var(--link)', overflowWrap: 'anywhere' }} title={term.target}>
                       {term.target}
                     </span>
                   </div>
@@ -363,20 +358,20 @@ export function GlossarySettings({
             )}
 
             {conflicts.length > 0 && (
-              <div style={{ marginTop: '8px', padding: '8px', background: '#1e293b', borderRadius: '6px' }}>
-                <div style={{ fontSize: '11px', fontWeight: 600, color: '#f59e0b', marginBottom: '4px' }}>
+              <div style={{ marginTop: '8px', padding: '8px', background: 'var(--inset)', borderRadius: '6px' }}>
+                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--warning)', marginBottom: '4px' }}>
                   {conflicts.length} {t("conflict")}{conflicts.length > 1 ? 's' : ''} {t("(org overrides personal)")} </div>
                 {conflicts.slice(0, 5).map((c, idx) => (
-                  <div key={idx} style={{ fontSize: '11px', color: '#94a3b8', padding: '2px 0' }}>
-                    <span style={{ color: '#e2e8f0' }}>{c.source}</span>
+                  <div key={idx} style={{ fontSize: '0.75rem', color: 'var(--label)', padding: '2px 0' }}>
+                    <span style={{ color: 'var(--text)' }}>{c.source}</span>
                     {' '}
-                    <span style={{ textDecoration: 'line-through', color: '#94a3b8' }}>{c.personalTarget}</span>
+                    <span style={{ textDecoration: 'line-through', color: 'var(--label)' }}>{c.personalTarget}</span>
                     {' '}
-                    <span style={{ color: '#a78bfa' }}>{c.orgTarget}</span>
+                    <span style={{ color: 'var(--link)' }}>{c.orgTarget}</span>
                   </div>
                 ))}
                 {conflicts.length > 5 && (
-                  <div style={{ fontSize: '11px', color: '#94a3b8' }}>{t("...and")} {conflicts.length - 5} {t("more")} </div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--label)' }}>{t("...and")} {conflicts.length - 5} {t("more")} </div>
                 )}
               </div>
             )}
@@ -384,7 +379,7 @@ export function GlossarySettings({
         )}
 
         {glossaryStatus && (
-          <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '6px' }}>
+          <div style={{ fontSize: '0.75rem', color: 'var(--label)', marginTop: '6px' }}>
             {t(glossaryStatus)}
           </div>
         )}

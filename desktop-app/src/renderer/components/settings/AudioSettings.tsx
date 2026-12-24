@@ -1,3 +1,4 @@
+import { FittingSelect } from './FittingSelect'
 import { t } from '../../ui-language'
 import React, { useEffect, useRef, useSyncExternalStore } from 'react'
 import { LiveStreamSource } from './LiveStreamSource'
@@ -50,7 +51,7 @@ function InputLevelMeter({ level }: { level: InputLevel }): React.JSX.Element {
 
   return (
     <div ref={element}>
-      <div style={{ marginTop: '6px', height: '4px', background: '#1e293b', borderRadius: '2px' }}>
+      <div style={{ marginTop: '6px', height: '4px', background: 'var(--inset)', borderRadius: '2px' }}>
         <div
           role="progressbar"
           aria-label={t('Volume level')}
@@ -60,13 +61,13 @@ function InputLevelMeter({ level }: { level: InputLevel }): React.JSX.Element {
           style={{
             height: '100%',
             width: `${percent}%`,
-            background: percent > 70 ? '#ef4444' : '#22c55e',
+            background: percent > 70 ? 'var(--error)' : 'var(--ok)',
             borderRadius: '2px',
             transition: 'width 0.1s'
           }}
         />
       </div>
-      <div style={{ fontSize: '11px', color: '#94a3b8', marginTop: '2px' }}>{t('Input level:')} {percent}%</div>
+      <div style={{ fontSize: '0.75rem', color: 'var(--label)', marginTop: '2px' }}>{t('Input level:')} {percent}%</div>
     </div>
   )
 }
@@ -80,7 +81,7 @@ export function AudioSettings({ audio, showLevel, disabled, noiseSuppressionEnab
   return (
     <Section label={t("Sound source")}>
       {/* #501: Audio source selector */}
-      <select
+      <FittingSelect
         value={audio.audioSource}
         onChange={(e) => audio.setAudioSource(e.target.value as AudioSource)}
         style={{ ...selectStyle, marginBottom: '8px' }}
@@ -92,7 +93,7 @@ export function AudioSettings({ audio, showLevel, disabled, noiseSuppressionEnab
             {t(opt.label)}
           </option>
         ))}
-      </select>
+      </FittingSelect>
       {audio.audioSource === 'stream' && (
         <LiveStreamSource url={audio.liveStreamUrl} onUrlChange={audio.setLiveStreamUrl} disabled={disabled} platform={platform} />
       )}
@@ -102,7 +103,7 @@ export function AudioSettings({ audio, showLevel, disabled, noiseSuppressionEnab
       {showWindowsLoopback && (
         <label className="settings-field">
           {t('Windows system audio input')}
-          <select
+          <FittingSelect
             value={audio.systemLoopbackDeviceId}
             onChange={event => audio.setSystemLoopbackDeviceId(event.target.value)}
             style={selectStyle}
@@ -113,13 +114,13 @@ export function AudioSettings({ audio, showLevel, disabled, noiseSuppressionEnab
               <option value={audio.systemLoopbackDeviceId}>{t('Previously selected audio input')}</option>
             )}
             {loopbackInputs.map(input => <option key={input.deviceId} value={input.deviceId}>{input.label}</option>)}
-          </select>
+          </FittingSelect>
           <span className="settings-note">{t('Use Stereo Mix or a routed virtual cable for audio-only capture. Screen sharing is used if the input is unavailable.')}</span>
         </label>
       )}
       {/* Microphone device selector — hidden when system-only mode */}
       {showMicSelector && (
-        <select
+        <FittingSelect
           value={audio.selectedDevice}
           onChange={(e) => audio.setSelectedDevice(e.target.value)}
           style={selectStyle}
@@ -135,7 +136,7 @@ export function AudioSettings({ audio, showLevel, disabled, noiseSuppressionEnab
               </option>
             ))
           )}
-        </select>
+        </FittingSelect>
       )}
       {showLevel && <InputLevelMeter level={audio.inputLevel} />}
       <details className="settings-disclosure"><summary>{t("Audio options")}</summary>
@@ -146,8 +147,8 @@ export function AudioSettings({ audio, showLevel, disabled, noiseSuppressionEnab
           alignItems: 'center',
           gap: '8px',
           marginTop: '8px',
-          fontSize: '13px',
-          color: '#94a3b8',
+          fontSize: '0.8125rem',
+          color: 'var(--label)',
           cursor: disabled ? 'default' : 'pointer'
         }}>
           <input
@@ -175,14 +176,14 @@ export function AudioSettings({ audio, showLevel, disabled, noiseSuppressionEnab
           style={{ width: '100%' }}
           aria-label={t("Streaming interval in milliseconds")}
         />
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: '#64748b' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--dim)' }}>
           <span>{t("500ms (lower latency)")}</span>
           <span>{t("3000ms (less frequent updates)")}</span>
         </div>
       </div>
       </details>
       {audio.permissionError && (
-        <div role="alert" style={{ marginTop: '6px', fontSize: '12px', color: '#ef4444' }}>
+        <div role="alert" style={{ marginTop: '6px', fontSize: '0.75rem', color: 'var(--error)' }}>
           {t(audio.permissionError)}
         </div>
       )}

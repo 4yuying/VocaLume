@@ -3,7 +3,7 @@ if(window.__jtlV3)return;window.__jtlV3=true;
 let translated = new WeakMap();
 const lineOwners = new WeakMap();
 let streamerChatMode=false;
-let extensionOn=true,optedIn=false,websiteTextOptInEnabled=false, textEpoch=0, contextInvalid=false,pageWork;
+let translateOn=true,extensionOn=true,optedIn=false,websiteTextOptInEnabled=false, textEpoch=0, contextInvalid=false,pageWork;
 let languageSettings={readSource:'ja',readTarget:'zh',typeSource:'zh',typeTarget:'ja',speechSource:'ja',speechTarget:'zh',syncTextLanguages:true};
 const pageUi = globalThis.VocaLumePageLanguage;
 const domChanges = globalThis.VocaLumeDomChanges;
@@ -69,7 +69,7 @@ function pumpTranslations() {
   while (activeTranslations < MAX_ACTIVE_TRANSLATIONS && translationQueue.length) {
     translationQueue.sort((a, b) => b.order - a.order);
     const task = translationQueue.shift();
-    if (![...task.consumers].some(isValid => isValid())) {
+    if (!websiteTextOptInEnabled || task.epoch !== textEpoch || ![...task.consumers].some(isValid => isValid())) {
       if (inFlight.get(task.key) === task) inFlight.delete(task.key);
       task.reject(new Error("留言已離開畫面"));
       continue;
@@ -300,6 +300,7 @@ function applySubtitleSettings(settings) {
 }
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes.websiteTextOptInEnabled) {optedIn=changes.websiteTextOptInEnabled.newValue === true;setWebsiteText(optedIn);}
+  if (area === 'local' && changes.translationEnabled) {translateOn=changes.translationEnabled.newValue !== false;setWebsiteText(optedIn,translateOn);}
   if (area === "local" && changes.extensionEnabled) {extensionOn=changes.extensionEnabled.newValue !== false;setWebsiteText(optedIn);}
   if (area === "local" && changes.streamerChatMode) {
     streamerChatMode = changes.streamerChatMode.newValue === true;
@@ -327,7 +328,7 @@ let nativePlayerVideo=null, nativeVideoKey='', blockedNativeCaption='', nativeCh
 let subtitleVisible=false;
 function updateNativeVisibility() {
  const language=languageSettings.speechSource||'ja';
- const hide=nativeCaptionsAllowed&&subtitleVisible&&Boolean(lastNativeCaption)&&activeCaptionInput!=='audio'&&
+ const hide=nativeCaptionsAllowed&&subtitleVisible&&Boolean(lastNativeCaption)&&!['audio','player'].includes(activeCaptionInput)&&
   (activeCaptionInput==='youtube'||matchesLanguage(lastNativeCaption,language));
  document.querySelector('#movie_player')?.classList.toggle('jtl-native-active',hide);
 }
@@ -386,7 +387,7 @@ function readNativeCaption(){
   return;
  }
  nativePlayerVideo=video;nativeVideoKey=videoKey;
- if(activeCaptionInput==='audio'||video?.seeking){document.querySelector('#movie_player')?.classList.remove('jtl-native-active');return;}
+ if(['audio','player'].includes(activeCaptionInput)||video?.seeking){document.querySelector('#movie_player')?.classList.remove('jtl-native-active');return;}
  observeNativeContainer();
  const text=video&&!video.paused ? [...document.querySelectorAll('#movie_player .ytp-caption-window-container .ytp-caption-segment')].map(el=>el.textContent).join(' ').replace(/\s+/g,' ').trim() : '';
  if(text&&text===blockedNativeCaption)return;
@@ -427,7 +428,7 @@ function setCaptionRunning(running,readImmediately=true){
  }
 }
 function syncNativeCaptionPolling(readImmediately){
- if(!nativeCaptionsAllowed||activeCaptionInput==='audio'){
+ if(!nativeCaptionsAllowed||['audio','player'].includes(activeCaptionInput)){
   clearInterval(nativeTimer);nativeTimer=undefined;detachNativeObserver();
   updateNativeVisibility();
   return;
@@ -587,7 +588,7 @@ function installComposerButton(boxes) {
         preview.hidden = inserted;
         setUi(status, inserted ? '已放入譯文，確認後自行送出' : '留言框未接受譯文；請複製下方草稿後貼入。');
       } catch (error) {
-        setUi(status, '翻譯失敗，請再試一次。');
+        setUi(status, error?.message === 'TRANSLATION_DISABLED' ? '請在 VocaLume 桌面 App 開啟翻譯。' : '翻譯失敗，請再試一次。');
       } finally { button.disabled = false; }
     });
     controls.translateKey = event=>{
@@ -608,15 +609,22 @@ function installComposerButton(boxes) {
   }
 }
 
-function setWebsiteText(enabled){
- enabled=enabled&&extensionOn;
+function setWebsiteText(enabled,resuming=false){
+ enabled=enabled&&extensionOn&&translateOn;
  websiteTextOptInEnabled=enabled;textEpoch++;translated=new WeakMap();
  pageWork?.sync();
+ if(!enabled){
+  for(const task of translationQueue.splice(0))task.reject(new Error('TRANSLATION_DISABLED'));
+  inFlight.clear();cache.clear();
+ }
  if(!enabled)document.querySelectorAll('.jtl-title,.jtl-translation,.jtl-comment-action,.jtl-composer-controls').forEach(el=>el.remove());
- else scan();
+ else if(resuming){
+  if(window.top===window)installCommentButtons(domChanges.select(undefined,commentSelector));
+  installComposerButton(domChanges.select(undefined,composerSelector));
+ }else scan();
 }
-chrome.storage.local.get(['websiteTextOptInEnabled','languageSettings','streamerChatMode','captionsHidden','extensionEnabled']).then(s=>{
- extensionOn=s.extensionEnabled!==false;optedIn=s.websiteTextOptInEnabled===true;
+chrome.storage.local.get(['websiteTextOptInEnabled','languageSettings','streamerChatMode','captionsHidden','extensionEnabled','translationEnabled']).then(s=>{
+ translateOn=s.translationEnabled!==false;extensionOn=s.extensionEnabled!==false;optedIn=s.websiteTextOptInEnabled===true;
  streamerChatMode=s.streamerChatMode === true;
  languageSettings={...languageSettings,...(s.languageSettings||{})};
  setWebsiteText(s.websiteTextOptInEnabled === true);

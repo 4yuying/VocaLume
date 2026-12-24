@@ -10,7 +10,7 @@ const send=(s,type,extra={})=>{if(type==='speech-error')s.stopFailure=extra.erro
 function stop(){
  const s=active;active=null;if(!s)return;
  clearInterval(s.monitor);clearTimeout(s.timeout);clearTimeout(s.vadTimeout);clearTimeout(s.flushTimeout);clearTimeout(s.restartTimer);
- s.worker?.terminate();s.vad?.terminate();s.node?.disconnect();s.source?.disconnect();s.playback?.disconnect();
+ s.player?.close();s.worker?.terminate();s.vad?.terminate();s.node?.disconnect();s.source?.disconnect();s.playback?.disconnect();
  s.stream?.getTracks().forEach(t=>{t.onended=null;t.stop();});s.context?.close().catch(()=>{});
  s.stopResolve?.({ok:!s.stopFailure,error:s.stopFailure});
 }
@@ -40,7 +40,7 @@ function stopCapture(drain){
  s.source?.disconnect();s.stream?.getTracks().forEach(t=>{t.onended=null;t.stop();});
  send(s,'model-status',{text:'已停止收音，正在完成剩餘字幕…'});
  s.flushTimeout=setTimeout(()=>{if(active===s){send(s,'speech-error',{error:'收音收尾逾時，字幕未全部完成'});stop();}},5000);
- s.node.port.postMessage({type:'flush'});
+ if(s.player){s.player.close();finishInput(s);}else s.node.port.postMessage({type:'flush'});
  return s.stopPromise;
 }
 function resetAudio(s){
@@ -210,6 +210,7 @@ async function start(m){
   s.profile=!s.desktop&&m.speechProfile==='small-fp16'?'small-fp16':'default';
   s.performanceRevision=0;
   if(s.desktop)s.performance=m.performance;
+  if(m.playerAudio){startPlayer(s,m);return;}
   s.stream=await navigator.mediaDevices.getUserMedia({audio:{mandatory:{chromeMediaSource:'tab',chromeMediaSourceId:m.streamId}},video:false});
   if(active!==s){s.stream.getTracks().forEach(t=>t.stop());return;}
   s.context=new AudioContext();await s.context.resume();if(active!==s)return;
@@ -223,10 +224,46 @@ async function start(m){
   s.node=new AudioWorkletNode(s.context,'subtitle-capture');s.node.port.onmessage=e=>{if(e.data?.type==='flushed')finishInput(s);else sample(s,e.data);};s.source.connect(s.node);s.node.connect(s.context.destination);
   s.stream.getAudioTracks()[0].onended=()=>{if(active===s){send(s,'speech-error',{error:'分頁音訊已中斷，請重新開始'});stop();}};
   initializeVad(s);initializeWorker(s);
-  s.monitor=setInterval(()=>send(s,'audio-health',{frames:s.frames,level:s.level,ready:s.ready&&s.vadReady,model:s.model,dtype:s.dtype,probability:s.probability||0,busy:Boolean(s.busy),decodeMs:Math.round(s.decodeMs),metrics:s.metrics.summary(),dropped:s.queue.dropped,expired:s.expired,rejected:s.rejected,overruns:s.overruns,cadenceMs:s.performance?.previewsPaused?null:Math.round(s.previewBudget.intervalMs(s.performance)),previewsSkipped:s.previewsSkipped,finalRecognition:s.finalRecognition,performance:s.performance,queueDepth:s.queue.jobs.length}),1000);
+  monitor(s);
   send(s,'model-status',{text:'正在載入人聲與辨識模型…'});
  }catch(error){send(s,'speech-error',{error:error.message});stop();throw error;}
 }
+function monitor(s){
+  s.monitor=setInterval(()=>send(s,'audio-health',{frames:s.frames,level:s.level,ready:s.ready&&s.vadReady,model:s.model,dtype:s.dtype,probability:s.probability||0,busy:Boolean(s.busy),decodeMs:Math.round(s.decodeMs),metrics:s.metrics.summary(),dropped:s.queue.dropped,expired:s.expired,rejected:s.rejected,overruns:s.overruns,cadenceMs:s.performance?.previewsPaused?null:Math.round(s.previewBudget.intervalMs(s.performance)),previewsSkipped:s.previewsSkipped,finalRecognition:s.finalRecognition,performance:s.performance,queueDepth:s.queue.jobs.length}),1000);
+}
+// Sound of one player, sent by the page itself. The page cannot choose the
+// tab, the session or any setting. A paused or skipped stretch becomes silence
+// so an unfinished sentence still ends.
+const PLAYER_RATE=16000,PLAYER_FRAME=2048;
+const PLAYER_ERRORS={protected:'這部影片受版權保護，無法使用「僅影片聲音」',unsupported:'這個瀏覽器無法只擷取影片聲音，請改用「語音辨識」'};
+function startPlayer(s,m){
+ s.context={sampleRate:PLAYER_RATE,close:async()=>{}};s.tabId=m.tabId;
+ const frameMs=PLAYER_FRAME/PLAYER_RATE*1000;
+ let heard=0,port=null;
+ const idle=setInterval(()=>{if(active===s&&port&&Date.now()-heard>frameMs*2)sample(s,new Float32Array(PLAYER_FRAME));},frameMs);
+ const wait=setTimeout(()=>{if(active===s&&!port){send(s,'speech-error',{error:'影片聲音未連線，請重新載入分頁'});stop();}},8000);
+ s.player={
+  accepts:p=>!port&&p.name==='player-audio:'+s.owner&&p.sender?.id===chrome.runtime.id&&p.sender.tab?.id===s.tabId&&p.sender.frameId===0,
+  attach(p){
+   port=p;clearTimeout(wait);
+   // This sound never passes through here, so the page sets its own player.
+   s.playback={setLevel:level=>p.postMessage({level}),disconnect(){}};s.playbackLevel=100;s.lastAudible=100;
+   p.onMessage.addListener(d=>{
+    if(active!==s||port!==p)return;
+    if(d?.error){send(s,'speech-error',{error:PLAYER_ERRORS[d.error]||PLAYER_ERRORS.unsupported});stop();return;}
+    if(typeof d?.pcm!=='string'||d.pcm.length!==5464)return;
+    const raw=atob(d.pcm),data=new Float32Array(PLAYER_FRAME);
+    for(let i=0;i<PLAYER_FRAME;i++){const v=raw.charCodeAt(i*2)|raw.charCodeAt(i*2+1)<<8;data[i]=(v>32767?v-65536:v)/32768;}
+    heard=Date.now();sample(s,data);
+   });
+   p.onDisconnect.addListener(()=>{if(active===s&&port===p&&!s.stopping){send(s,'speech-error',{error:'影片分頁已重新載入，請重新開始'});stop();}});
+  },
+  close(){clearInterval(idle);clearTimeout(wait);const p=port;port=null;try{p?.disconnect();}catch{}}
+ };
+ initializeVad(s);initializeWorker(s);monitor(s);
+ send(s,'model-status',{text:'正在載入人聲與辨識模型…'});
+}
+chrome.runtime.onConnect?.addListener(p=>{if(!p.name.startsWith('player-audio:'))return;if(active?.player?.accepts(p))active.player.attach(p);else p.disconnect();});
 chrome.runtime.onMessage.addListener((m,s,reply)=>{
  if(m.type==='tab-playback'){
   if(!s.id||s.id!==chrome.runtime.id||s.url!==chrome.runtime.getURL('popup.html'))return;
@@ -238,10 +275,13 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
    if(!a.session||m.session!==a.session){reply({ok:false});return;}
    const level=m.action==='toggle'?(a.playbackLevel===0?a.lastAudible:0):m.action==='set'?m.level:null;
    if(!Number.isInteger(level)||level<0||level>100){reply({ok:false});return;}
+   if(a.playback.setLevel)a.playback.setLevel(level);
+   else{
    const gain=a.playback.gain,now=a.context.currentTime;
    if(gain.cancelAndHoldAtTime)gain.cancelAndHoldAtTime(now);
    else{const current=gain.value;gain.cancelScheduledValues(now);gain.setValueAtTime(current,now);}
    gain.linearRampToValueAtTime(level/100,now+0.015);
+   }
    if(level>0)a.lastAudible=level;
    a.playbackLevel=level;
   }

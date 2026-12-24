@@ -153,7 +153,7 @@
         setUi(status, '可以修改草稿，再放入留言框。');
         if (applyWhenReady && (document.activeElement === box || box.contains(document.activeElement))) apply.click();
       } catch (error) {
-        if (epoch === textEpoch && controls.isConnected) setUi(status, '翻譯失敗，請再試一次。');
+        if (epoch === textEpoch && controls.isConnected) setUi(status, error?.message === 'TRANSLATION_DISABLED' ? '請在 VocaLume 桌面 App 開啟翻譯。' : '翻譯失敗，請再試一次。');
       } finally { translate.disabled = false; }
     }
     const translate = button(() => `${langLabel(languageSettings.typeSource)}/${langLabel(languageSettings.typeTarget)}`, () => translateDraft(false));
@@ -187,14 +187,16 @@
     const result = document.createElement('div');
     result.setAttribute('role', 'status');
     const translate = button(() => `${langLabel(languageSettings.readSource)}/${langLabel(languageSettings.readTarget)}`, async () => {
-      const source = read(text);
+      if (!websiteTextOptInEnabled || !controls.isConnected) return;
+      const epoch = textEpoch, source = read(text);
       translate.disabled = true;
       setUi(result, '翻譯中…');
       try {
         const value = await message({type: 'translate', text: source, direction: direction('read'), priority: true});
+        if (epoch !== textEpoch || !websiteTextOptInEnabled || !controls.isConnected) return;
         if (read(text) === source) setUi(result, () => value);
         else setUi(result, '貼文已更新，請再按一次翻譯。');
-      } catch (error) { setUi(result, '翻譯失敗，請再試一次。'); }
+      } catch (error) { setUi(result, error?.message === 'TRANSLATION_DISABLED' ? '請在 VocaLume 桌面 App 開啟翻譯。' : '翻譯失敗，請再試一次。'); }
       finally { translate.disabled = false; }
     });
     setUi(translate, '翻譯貼文', 'aria-label');
@@ -339,16 +341,17 @@
     }
     syncSpacePanel(scope);
   }
-  let extensionOn=true,optedIn=false;
+  let translateOn=true,extensionOn=true,optedIn=false;
   function setWebsiteText(enabled){
-    optedIn=enabled;enabled=enabled&&extensionOn;
+    optedIn=enabled;enabled=enabled&&extensionOn&&translateOn;
     websiteTextOptInEnabled=enabled;textEpoch++;
     if(!enabled)document.querySelectorAll('.jtl-x-controls').forEach(el=>el.remove());
     scan();
   }
-  chrome.storage.local.get(['websiteTextOptInEnabled','languageSettings','extensionEnabled']).then(s=>{extensionOn=s.extensionEnabled!==false;languageSettings={...languageSettings,...(s.languageSettings||{})};setWebsiteText(s.websiteTextOptInEnabled === true);});
+  chrome.storage.local.get(['websiteTextOptInEnabled','languageSettings','extensionEnabled','translationEnabled']).then(s=>{translateOn=s.translationEnabled!==false;extensionOn=s.extensionEnabled!==false;languageSettings={...languageSettings,...(s.languageSettings||{})};setWebsiteText(s.websiteTextOptInEnabled === true);});
   chrome.storage.onChanged.addListener((changes,area)=>{
     if(area==='local'&&changes.websiteTextOptInEnabled)setWebsiteText(changes.websiteTextOptInEnabled.newValue === true);
+    if (area === 'local' && changes.translationEnabled) {translateOn=changes.translationEnabled.newValue !== false;setWebsiteText(optedIn);}
     if(area==='local'&&changes.extensionEnabled){extensionOn=changes.extensionEnabled.newValue!==false;setWebsiteText(optedIn);}
     if(area==='local'&&changes.languageSettings){languageSettings={...languageSettings,...changes.languageSettings.newValue};document.querySelectorAll('.jtl-x-controls').forEach(el=>el.remove());setWebsiteText(optedIn);}
   });

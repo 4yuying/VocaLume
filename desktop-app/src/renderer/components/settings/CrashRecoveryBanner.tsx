@@ -10,28 +10,28 @@ interface CrashRecoveryBannerProps {
 export function CrashRecoveryBanner({ isStarting, onResume, onDismiss }: CrashRecoveryBannerProps): React.JSX.Element {
   return (
     <div role="alert" aria-live="assertive" aria-atomic="true" style={{
-      background: '#1e293b',
-      border: '1px solid #f59e0b',
-      borderRadius: '8px',
+      background: 'var(--inset)',
+      border: '1px solid var(--warning)',
+      borderRadius: '5px',
       padding: '12px 16px',
       marginBottom: '16px',
-      fontSize: '13px'
+      fontSize: '0.8125rem'
     }}>
-      <div style={{ color: '#f59e0b', fontWeight: 600, marginBottom: '6px' }}>{t("Previous session ended unexpectedly")} </div>
-      <div style={{ color: '#94a3b8', marginBottom: '8px' }}>{t("Resume with the same engine configuration?")} </div>
+      <div style={{ color: 'var(--warning)', fontWeight: 600, marginBottom: '6px' }}>{t("Previous session ended unexpectedly")} </div>
+      <div style={{ color: 'var(--label)', marginBottom: '8px' }}>{t("Resume with the same engine configuration?")} </div>
       <div style={{ display: 'flex', gap: '8px' }}>
         <button
           onClick={onResume}
           disabled={isStarting}
           style={{
             padding: '6px 16px',
-            fontSize: '13px',
+            fontSize: '0.8125rem',
             fontWeight: 600,
             border: 'none',
             borderRadius: '6px',
             cursor: 'pointer',
             color: '#fff',
-            background: '#16a34a',
+            background: 'var(--primary)',
             minHeight: '44px'
           }}
         >{t("Resume")} </button>
@@ -39,12 +39,12 @@ export function CrashRecoveryBanner({ isStarting, onResume, onDismiss }: CrashRe
           onClick={onDismiss}
           style={{
             padding: '6px 16px',
-            fontSize: '13px',
+            fontSize: '0.8125rem',
             fontWeight: 600,
-            border: '1px solid #334155',
+            border: '1px solid var(--active)',
             borderRadius: '6px',
             cursor: 'pointer',
-            color: '#94a3b8',
+            color: 'var(--label)',
             background: 'transparent',
             minHeight: '44px'
           }}

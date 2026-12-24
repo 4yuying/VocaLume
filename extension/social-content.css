@@ -1,5 +1,5 @@
 .jtl-social-translation {
-  color: #2fbe7c !important;
+  color: inherit !important;
   font: 500 0.92em/1.4 -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif !important;
   margin-top: 3px !important;
   white-space: pre-wrap !important;
@@ -35,10 +35,10 @@
   margin: 4px 0 !important;
   padding: 0 !important;
   border: 0 !important;
-  border-radius: 12px !important;
+  border-radius: 5px !important;
   background: transparent !important;
   font: 12px/1.4 -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif !important;
-  color: #bdcec3 !important;
+  color: inherit !important;
   pointer-events: auto !important;
 }
 
@@ -60,10 +60,10 @@
   width: 100% !important;
   min-height: 70px !important;
   padding: 9px !important;
-  border: 1px solid #456a56 !important;
+  border: 1px solid #686868 !important;
   border-radius: 8px !important;
-  color: #f0fff5 !important;
-  background: #101d16 !important;
+  color: #e2e2e2 !important;
+  background: #222 !important;
   font: inherit !important;
   white-space: pre-wrap !important;
   resize: vertical !important;
@@ -75,12 +75,12 @@
   touch-action: none !important;
   user-select: none !important;
   appearance: none !important;
-  border: 1px solid #438668 !important;
-  border-radius: 999px !important;
+  border: 1px solid #686868 !important;
+  border-radius: 5px !important;
   min-height: 30px !important;
   padding: 4px 11px !important;
-  color: #d4f8e4 !important;
-  background: #204d38 !important;
+  color: #e2e2e2 !important;
+  background: #242424 !important;
   white-space: nowrap !important;
   cursor: pointer !important;
   font: 600 12px/1.4 -apple-system, BlinkMacSystemFont, sans-serif !important;
@@ -88,8 +88,8 @@
 }
 
 .jtl-social-language:disabled { opacity: .55 !important; cursor: wait !important; }
-.jtl-social-language:hover:not(:disabled) { background: #2a6349 !important; }
-.jtl-social-language:focus-visible { outline: 2px solid #91e8bb !important; outline-offset: 3px !important; }
+.jtl-social-language:hover:not(:disabled) { background: #414141 !important; }
+.jtl-social-language:focus-visible { outline: 2px solid #8fb4ea !important; outline-offset: 3px !important; }
 #jtl-social-subtitles[hidden] { display: none !important; }
 
 .jtl-social-translation .jtl-retry {
@@ -101,17 +101,36 @@
   min-height: 30px !important;
   margin: 4px 0 4px 8px !important;
   padding: 4px 11px !important;
-  border: 1px solid #438668 !important;
-  border-radius: 999px !important;
-  background: #173e2e !important;
-  color: #c8f6dd !important;
+  border: 1px solid #686868 !important;
+  border-radius: 5px !important;
+  background: #242424 !important;
+  color: #e2e2e2 !important;
   font: 600 12px/1.4 -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif !important;
   white-space: nowrap !important;
   vertical-align: middle !important;
   cursor: pointer !important;
 }
 .jtl-social-translation .jtl-retry::before { content: "↻"; font-size: 19px; line-height: 1; }
-.jtl-social-translation .jtl-retry:hover:not(:disabled) { background: #265e43 !important; border-color: #76ca9e !important; }
-.jtl-social-translation .jtl-retry:active:not(:disabled) { background: #102b20 !important; }
-.jtl-social-translation .jtl-retry:focus-visible { outline: 2px solid #91e8bb !important; outline-offset: 3px !important; }
+.jtl-social-translation .jtl-retry:hover:not(:disabled) { background: #414141 !important; border-color: #8fb4ea !important; }
+.jtl-social-translation .jtl-retry:active:not(:disabled) { background: #1c1c1c !important; }
+.jtl-social-translation .jtl-retry:focus-visible { outline: 2px solid #8fb4ea !important; outline-offset: 3px !important; }
 .jtl-social-translation .jtl-retry:disabled { opacity: .55 !important; cursor: wait !important; }
+
+/* The source page chooses its own light or dark palette. Keep its foreground
+   on transparent surfaces. Give detached status text a matching backdrop. */
+.jtl-social-translation[data-site="generic"],
+.jtl-social-controls[data-site="generic"] {
+  color: inherit !important;
+}
+.jtl-social-translation[data-site="generic"] {
+  border-inline-start: 2px solid var(--vocalume-reader-accent, #5489ce) !important;
+  padding-inline-start: .5em !important;
+  box-sizing: border-box !important;
+  max-width: 100% !important;
+}
+.jtl-social-controls[data-placement="floating"] .jtl-social-status:not(:empty) {
+  padding: 3px 6px !important;
+  border-radius: 6px !important;
+  color: var(--vocalume-reader-status-text, #e2e2e2) !important;
+  background: var(--vocalume-reader-status-bg, #18392b) !important;
+}

@@ -1,15 +1,15 @@
-.jtl-x-controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; font: 13px/1.5 -apple-system, sans-serif; color: #39aa7a; }
-.jtl-x-controls button, .jtl-x-live button { border: 1px solid #329766; background: #173e30; color: #e9fff3; border-radius: 16px; padding: 6px 12px; cursor: pointer; font: inherit; }
+.jtl-x-controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; font: 13px/1.5 -apple-system, sans-serif; color: inherit; }
+.jtl-x-controls button, .jtl-x-live button { border: 1px solid #686868; background: #242424; color: #e2e2e2; border-radius: 16px; padding: 6px 12px; cursor: pointer; font: inherit; }
 .jtl-x-controls button:disabled, .jtl-x-live button:disabled { opacity: .5; cursor: wait; }
-.jtl-x-controls textarea { box-sizing: border-box; width: 100%; min-height: 76px; padding: 10px; border: 1px solid #329766; border-radius: 8px; font: inherit; color: #ecfff5; background: #17251e; }
+.jtl-x-controls textarea { box-sizing: border-box; width: 100%; min-height: 76px; padding: 10px; border: 1px solid #686868; border-radius: 8px; font: inherit; color: #e2e2e2; background: #222; }
 .jtl-x-controls [hidden] { display: none; }
 .jtl-x-controls > div { width: 100%; white-space: pre-wrap; }
-.jtl-x-live { position: fixed; left: auto; right: 16px; bottom: 16px; z-index: 2147483646; box-sizing: border-box; width: min(520px, calc(100% - 28px)); padding: 8px 10px; transform: none; border: 1px solid #2f7f59; border-radius: 12px; background: rgba(10, 18, 14, .94); color: white; font: 13px/1.4 -apple-system, sans-serif; box-shadow: 0 3px 12px #0005; }
+.jtl-x-live { position: fixed; left: auto; right: 16px; bottom: 16px; z-index: 2147483646; box-sizing: border-box; width: min(520px, calc(100% - 28px)); padding: 8px 10px; transform: none; border: 1px solid #505050; border-radius: 5px; background: rgba(45, 45, 45, .97); color: white; font: 13px/1.4 -apple-system, sans-serif; box-shadow: 0 3px 12px #0005; }
 .jtl-x-live button { padding: 5px 10px; }
-.jtl-x-live-status { display: inline; margin-left: 8px; font-size: 11px; color: #afc9bb; }
+.jtl-x-live-status { display: inline; margin-left: 8px; font-size: 11px; color: #bcbcbc; }
 .jtl-x-original { color: #ddd; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .jtl-x-translated { color: #fff; margin-top: 2px; font-size: 14px; font-weight: 600; max-height: 42px; overflow: auto; text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000; }
 
 .jtl-x-composer { position: relative; flex: 0 0 auto; width: 100%; box-sizing: border-box; min-width: 0; padding: 4px 0; }
 
-.jtl-x-controls .jtl-x-language { background: #fff; color: #111; border: 1px solid #d4d4d4; border-radius: 12px; padding: 3px 8px; font: 600 12px/1.4 -apple-system, sans-serif; }
+.jtl-x-controls .jtl-x-language { background: #242424; color: #e2e2e2; border: 1px solid #686868; border-radius: 5px; padding: 3px 8px; font: 600 12px/1.4 -apple-system, sans-serif; }

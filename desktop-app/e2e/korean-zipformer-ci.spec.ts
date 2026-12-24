@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { openObsRelease } from './obs-release-render'
+import type { TranslationResult } from '../src/engines/types'
 
 test('desktop starts and displays Korean captions from Zipformer', async () => {
   test.setTimeout(360_000)
@@ -52,7 +53,7 @@ test('desktop starts and displays Korean captions from Zipformer', async () => {
         const path = process.getBuiltinModule('node:path')!
         const load = process.getBuiltinModule('node:module')!.createRequire(path.join(app.getAppPath(), 'package.json'))
         const pa = load('naudiodon')
-        const device = pa.getDevices().find(item => item.id === id)
+        const device = pa.getDevices().find((item: { id: number }) => item.id === id)
         const output = new pa.AudioIO({ outOptions: {
           channelCount: 1, sampleFormat: pa.SampleFormatFloat32, sampleRate: device.defaultSampleRate,
           deviceId: id, closeOnError: false
@@ -60,7 +61,7 @@ test('desktop starts and displays Korean captions from Zipformer', async () => {
         output.start()
         const signal = Float32Array.from({ length: Math.round(device.defaultSampleRate / 4) },
           (_, i) => 0.25 * Math.sin(2 * Math.PI * 440 * i / device.defaultSampleRate))
-        await new Promise<void>((resolve, reject) => output.write(Buffer.from(signal.buffer), error => error ? reject(error) : resolve()))
+        await new Promise<void>((resolve, reject) => output.write(Buffer.from(signal.buffer), (error?: Error | null) => error ? reject(error) : resolve()))
         await new Promise(resolve => setTimeout(resolve, 600))
         output.quit()
       }, device!.id)
@@ -79,7 +80,7 @@ test('desktop starts and displays Korean captions from Zipformer', async () => {
       await window.api.saveSettings({ sourceLanguage: 'ko', targetLanguage: 'ko' })
       const started = await window.api.pipelineStart({ mode: 'cascade', sttEngineId: 'whisper-local', translatorEngineId: 'google-public-translate' }, true)
       if (!started.success) throw new Error(JSON.stringify(started))
-      return window.api.processAudio(samples)
+      return window.api.processAudio(samples) as Promise<TranslationResult | null>
     }, audio)
     expect(result).toBeTruthy()
     expect(await settings.evaluate(() => Reflect.get(window, 'koreanSmokeStatuses'))).toContain('Korean Zipformer ready')

@@ -1,5 +1,7 @@
 // Interface copy only. Product/model names and user-generated text stay unchanged.
 export const UI_ZH_TW = {
+  "Paused": "已暫停",
+  "Extension": "擴充功能",
   "Mobile companion": "手機連線",
   "Use your phone to translate text or read live captions from this computer.": "用手機貼文字翻譯，或閱讀這台電腦產生的即時字幕。",
   "Stop mobile companion": "關閉手機連線",
@@ -86,7 +88,7 @@ export const UI_ZH_TW = {
   "Turn VocaLume on or off": "\u958b\u555f\u6216\u95dc\u9589 VocaLume",
   "VocaLume is off. Page translation, captions and shortcuts are paused on every site.": "VocaLume \u5df2\u95dc\u9589\u3002\u6240\u6709\u7db2\u7ad9\u7684\u9801\u9762\u7ffb\u8b6f\u3001\u5b57\u5e55\u8207\u5feb\u6377\u9375\u90fd\u5df2\u66ab\u505c\u3002",
   'Interface language': '介面語言',
-  'Automatic (IP region)': '自動（依 IP 地區）',
+  "Automatic": "自動",
   'Follow system': '跟隨系統',
   'Translate': '翻譯', 'Subtitles': '字幕', 'Models': '模型', 'More': '更多',
   'Live captions & translation': '即時字幕與翻譯',
@@ -506,6 +508,7 @@ export const UI_ZH_TW = {
 // Popup copy is authored in Traditional Chinese. English is an explicit option.
 export const UI_EN = Object.fromEntries(Object.entries(UI_ZH_TW).map(([en, zh]) => [zh, en]));
 Object.assign(UI_EN, {
+  '自動': 'Automatic',
   '讀懂、回覆，也聽懂。': 'Read, reply, and understand what you hear.',
   '文字翻譯': 'Text translation', '語音字幕': 'Live captions', '字幕與設定': 'Appearance & settings',
   '選擇翻譯功能': 'Translation tasks', '翻譯設定': 'Translation settings',
@@ -681,6 +684,13 @@ Object.assign(UI_EN, {
   "人聲模型載入逾時": "Speech detection model loading timed out.",
   "人聲模型載入失敗": "Could not load the speech detection model.",
   "分頁音訊已中斷，請重新開始": "Tab audio disconnected. Restart captions.",
+  "僅影片聲音": "Video sound only",
+  "「僅影片聲音」請在 YouTube 影片分頁使用": "Use “Video sound only” on a YouTube video tab.",
+  "請重新載入 YouTube 分頁後再開始": "Reload the YouTube tab, then start again.",
+  "這部影片受版權保護，無法使用「僅影片聲音」": "This video is copy-protected, so “Video sound only” is not available.",
+  "這個瀏覽器無法只擷取影片聲音，請改用「語音辨識」": "This browser cannot capture only the video sound. Use Speech Recognition instead.",
+  "影片聲音未連線，請重新載入分頁": "The video sound did not connect. Reload the tab.",
+  "影片分頁已重新載入，請重新開始": "The video tab was reloaded. Start captions again.",
   "字幕記錄無法儲存，請匯出記錄並檢查儲存空間": "Could not save caption history. Export the history and check available space.",
   "字幕記錄無法儲存": "Could not save caption history.",
   "部分字幕未完成，請檢查記錄": "Some captions are incomplete. Check the history.",

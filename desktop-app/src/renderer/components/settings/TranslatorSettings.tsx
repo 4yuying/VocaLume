@@ -1,3 +1,4 @@
+import { FittingSelect } from './FittingSelect'
 import { t } from '../../ui-language'
 import React from 'react'
 import { Section } from './Section'
@@ -117,14 +118,14 @@ export function TranslatorSettings({
   return (
     <>
       <Section label={t("Translation Engine")} helpText={t("Auto picks the best engine for your setup. PLaMo 3 Translate 0.8B is the recommended offline default.")}>
-        <fieldset role="radiogroup" aria-label={t("Translation Engine")} style={{ border: 'none', margin: 0, padding: 0, minInlineSize: 0 }}>
+        <fieldset className="model-options" role="radiogroup" aria-label={t("Translation Engine")} style={{ border: 'none', margin: 0, padding: 0, minInlineSize: 0 }}>
         <legend style={{ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>{t("Translation Engine")}</legend>
         <label style={radioLabelStyle}>
           <input type="radio" name="engine" checked={engineMode === 'online-public'}
             onChange={() => onEngineModeChange('online-public')} disabled={disabled} />
           <div>
             <div style={{ fontWeight: 500 }}>{t('Google Translate (no API key)')}</div>
-            <div style={{ fontSize: '11px', color: '#94a3b8' }}>{t('Recognized text is sent to Google Translate. Internet connection required.')}</div>
+            <div className="settings-description" style={{ fontSize: '0.75rem', color: 'var(--label)' }}>{t('Recognized text is sent to Google Translate. Internet connection required.')}</div>
           </div>
         </label>
         <label style={radioLabelStyle}>
@@ -172,7 +173,7 @@ export function TranslatorSettings({
             disabled={disabled}
           />
           <div>
-            <div style={{ fontWeight: 500 }}>{t("Hunyuan-MT 7B (High Quality, GPU recommended)")}</div>
+            <div className="settings-description" style={{ fontWeight: 500 }}>{t("Hunyuan-MT 7B (High Quality, GPU recommended)")}</div>
           </div>
         </label>
         {appleTranslateAvailable && (
@@ -207,7 +208,7 @@ export function TranslatorSettings({
         {showLlmOptions && (
           <>
             {gpuInfo && !gpuInfo.hasGpu && (
-              <div style={{ fontSize: '11px', color: '#f59e0b', padding: '4px 0 4px 24px' }}>{t("No GPU detected — translation may be slow on CPU-only systems")} </div>
+              <div style={{ fontSize: '0.75rem', color: 'var(--warning)', padding: '4px 0 4px 24px' }}>{t("No GPU detected — translation may be slow on CPU-only systems")} </div>
             )}
             <label style={{ ...radioLabelStyle, paddingLeft: '24px' }}>
               <input
@@ -217,8 +218,8 @@ export function TranslatorSettings({
                 disabled={disabled}
               />
               <div>
-                <div style={{ fontWeight: 500, fontSize: '12px' }}>{t("KV cache quantization (Q8_0)")}</div>
-                <div style={{ fontSize: '11px', color: '#94a3b8' }}>{t("Reduces VRAM ~50%")}</div>
+                <div style={{ fontWeight: 500, fontSize: '0.75rem' }}>{t("KV cache quantization (Q8_0)")}</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--label)' }}>{t("Reduces VRAM ~50%")}</div>
               </div>
             </label>
             {(engineMode === 'offline-hymt2' || engineMode === 'offline-hunyuan-mt') && (
@@ -230,9 +231,9 @@ export function TranslatorSettings({
                   disabled={disabled}
                 />
                 <div>
-                  <div style={{ fontWeight: 500, fontSize: '12px' }}>{t("Speculative decoding (LFM2 draft)")}</div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8' }}>{t("LFM2-350M proposes draft tokens for the main model to verify. Speed gains depend on the selected model and input.")} </div>
-                  <div style={{ fontSize: '10px', color: '#64748b' }}>{t("Requires LFM2 model (~230MB). Extra memory: ~230MB on top of the main model.")} </div>
+                  <div style={{ fontWeight: 500, fontSize: '0.75rem' }}>{t("Speculative decoding (LFM2 draft)")}</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--label)' }}>{t("LFM2-350M proposes draft tokens for the main model to verify. Speed gains depend on the selected model and input.")} </div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--dim)' }}>{t("Requires LFM2 model (~230MB). Extra memory: ~230MB on top of the main model.")} </div>
                 </div>
               </label>
             )}
@@ -244,13 +245,13 @@ export function TranslatorSettings({
                 disabled={disabled}
               />
               <div>
-                <div style={{ fontWeight: 500, fontSize: '12px' }}>{t("Conversational SimulMT (recommended for live streams)")}</div>
-                <div style={{ fontSize: '11px', color: '#94a3b8' }}>{t("Show an early provisional translation with KV cache reuse, then correct it when the sentence completes.")}</div>
+                <div style={{ fontWeight: 500, fontSize: '0.75rem' }}>{t("Conversational SimulMT (recommended for live streams)")}</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--label)' }}>{t("Show an early provisional translation with KV cache reuse, then correct it when the sentence completes.")}</div>
               </div>
             </label>
             {simulMtEnabled && (
               <div style={{ paddingLeft: '48px', marginTop: '-4px', marginBottom: '4px' }}>
-                <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px' }}>{t("Wait-k: start after")} {simulMtWaitK} {t("words/chars")} </div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--label)', marginBottom: '4px' }}>{t("Wait-k: start after")} {simulMtWaitK} {t("words/chars")} </div>
                 <input
                   type="range"
                   aria-label={t("Wait-k value")}
@@ -277,25 +278,25 @@ export function TranslatorSettings({
                 disabled={disabled}
               />
               <div>
-                <div style={{ fontWeight: 500, fontSize: '12px' }}>{t("Adaptive quality routing")}</div>
-                <div style={{ fontSize: '11px', color: '#94a3b8' }}>{t("Auto-route: short sentences use fast engine, complex ones use quality engine")} </div>
+                <div style={{ fontWeight: 500, fontSize: '0.75rem' }}>{t("Adaptive quality routing")}</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--label)' }}>{t("Auto-route: short sentences use fast engine, complex ones use quality engine")} </div>
               </div>
             </label>
             {adaptiveRoutingEnabled && (
               <div style={{ marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '2px' }}>{t("Quality engine")} </div>
-                  <select
+                  <div style={{ fontSize: '0.75rem', color: 'var(--label)', marginBottom: '2px' }}>{t("Quality engine")} </div>
+                  <FittingSelect
                     value={adaptiveRoutingQualityEngine}
                     onChange={(e) => onAdaptiveRoutingQualityEngineChange(e.target.value)}
                     disabled={disabled}
-                    style={{ ...selectStyle, fontSize: '12px', padding: '6px 8px' }}
+                    style={{ ...selectStyle, fontSize: '0.75rem', padding: '6px 8px' }}
                   >
                     <option value="hunyuan-mt">{t("Hunyuan-MT 7B (Quality, ~4GB)")}</option>
-                  </select>
+                  </FittingSelect>
                 </div>
                 <div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '2px' }}>{t("Fast-only threshold: <")}{adaptiveRoutingShortThreshold} {t("tokens")} </div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--label)', marginBottom: '2px' }}>{t("Fast-only threshold: <")}{adaptiveRoutingShortThreshold} {t("tokens")} </div>
                   <input
                     type="range"
                     aria-label={t("Short threshold")}
@@ -308,7 +309,7 @@ export function TranslatorSettings({
                   />
                 </div>
                 <div>
-                  <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '2px' }}>{t("Quality threshold: >")}{adaptiveRoutingLongThreshold} {t("tokens")} </div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--label)', marginBottom: '2px' }}>{t("Quality threshold: >")}{adaptiveRoutingLongThreshold} {t("tokens")} </div>
                   <input
                     type="range"
                     aria-label={t("Long threshold")}
@@ -321,7 +322,7 @@ export function TranslatorSettings({
                   />
                 </div>
                 {adaptiveRoutingShortThreshold >= adaptiveRoutingLongThreshold && (
-                  <div style={{ fontSize: '11px', color: '#f59e0b', marginTop: '4px' }}>{t("Warning: thresholds overlap — all text will use the fast engine only")} </div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--warning)', marginTop: '4px' }}>{t("Warning: thresholds overlap — all text will use the fast engine only")} </div>
                 )}
               </div>
             )}
@@ -386,8 +387,8 @@ export function TranslatorSettings({
                 style={inputStyle}
                 disabled={disabled}
               />
-              <div style={{ marginTop: '6px', padding: '8px', border: '1px solid #334155', borderRadius: '6px' }}>
-                <div style={{ fontSize: '12px', fontWeight: 600, color: '#cbd5e1', marginBottom: '4px' }}>{t("Use one provider directly")} </div>
+              <div style={{ marginTop: '6px', padding: '8px', border: '1px solid var(--active)', borderRadius: '6px' }}>
+                <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--label)', marginBottom: '4px' }}>{t("Use one provider directly")} </div>
                 {([
                   ['online', 'Google Cloud Translation', !!apiKey],
                   ['online-deepl', 'DeepL', !!deeplApiKey],
@@ -404,7 +405,7 @@ export function TranslatorSettings({
                     />
                     <div>
                       <div style={{ fontWeight: 500 }}>{label}</div>
-                      <div style={{ fontSize: '11px', color: '#94a3b8' }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--label)' }}>
                         {available ? t("Use this provider only") : t("Add the required key above")}
                       </div>
                     </div>
@@ -451,7 +452,7 @@ export function TranslatorSettings({
           />
           <div>
             <div style={{ fontWeight: 500 }}>{t("Enable cloud realtime interpretation (BYOK)")}</div>
-            <div style={{ fontSize: '12px', color: '#94a3b8' }}>
+            <div style={{ fontSize: '0.75rem', color: 'var(--label)' }}>
               {hasOpenaiKey
                 ? t("Overrides the engine above while active. Cloud — audio leaves your device. ~$0.034/min. Output language follows your target-language setting.")
                 : t("Add an OpenAI API key in \"API Keys\" above to enable cloud realtime interpretation.")}
@@ -459,7 +460,7 @@ export function TranslatorSettings({
           </div>
         </label>
         {cloudRealtimeEnabled && hasOpenaiKey && (
-          <div style={{ fontSize: '11px', color: '#f59e0b', padding: '4px 0 0 24px' }}>{t("Cloud mode active — the offline engine selection above is bypassed while this is on.")} </div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--warning)', padding: '4px 0 0 24px' }}>{t("Cloud mode active — the offline engine selection above is bypassed while this is on.")} </div>
         )}
       </Section>
 
@@ -472,11 +473,11 @@ export function TranslatorSettings({
         <div
           style={{
             display: 'inline-block',
-            fontSize: '10px',
+            fontSize: '0.75rem',
             fontWeight: 700,
             letterSpacing: '0.5px',
-            color: '#f59e0b',
-            border: '1px solid #f59e0b',
+            color: 'var(--warning)',
+            border: '1px solid var(--warning)',
             borderRadius: '3px',
             padding: '1px 5px',
             marginBottom: '6px'
@@ -491,7 +492,7 @@ export function TranslatorSettings({
           />
           <div>
             <div style={{ fontWeight: 500 }}>{t("Enable Gemini Live interpretation (BYOK, preview)")}</div>
-            <div style={{ fontSize: '12px', color: '#94a3b8' }}>
+            <div style={{ fontSize: '0.75rem', color: 'var(--label)' }}>
               {hasGeminiLiveKey
                 ? t("Preview model — quality and availability may change without notice. Cloud — audio leaves your device. ~$0.0368/min. Output language follows your target-language setting.")
                 : t("Add a Gemini Live API key in \"API Keys\" above to enable this experimental path.")}
@@ -499,14 +500,14 @@ export function TranslatorSettings({
           </div>
         </label>
         {geminiLiveEnabled && hasGeminiLiveKey && geminiLiveSupersededByOpenai && (
-          <div style={{ fontSize: '11px', color: '#f59e0b', padding: '4px 0 0 24px' }}>
+          <div style={{ fontSize: '0.75rem', color: 'var(--warning)', padding: '4px 0 0 24px' }}>
             {hasOpenaiKey
               ? t("Inactive — \"Realtime Interpretation (Cloud)\" takes precedence. Turn that off to run Gemini Live.")
               : t("Inactive — \"Realtime Interpretation (Cloud)\" is on but has no API key, so the offline engine is translating. Turn that off to run Gemini Live.")}
           </div>
         )}
         {geminiLiveEnabled && hasGeminiLiveKey && !geminiLiveSupersededByOpenai && (
-          <div style={{ fontSize: '11px', color: '#f59e0b', padding: '4px 0 0 24px' }}>{t("Preview cloud mode active — the offline engine selection above is bypassed while this is on.")} </div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--warning)', padding: '4px 0 0 24px' }}>{t("Preview cloud mode active — the offline engine selection above is bypassed while this is on.")} </div>
         )}
       </Section>
 

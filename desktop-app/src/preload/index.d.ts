@@ -12,6 +12,8 @@ export interface VoiceReplyResult {
 }
 
 export interface ElectronAPI {
+  getTranslationEnabled: () => Promise<boolean>
+  setTranslationEnabled: (enabled: boolean) => Promise<boolean>
   pipelineStart: (config: unknown, captureAudio?: boolean) => Promise<{ success?: boolean; error?: string; prepareTranslation?: boolean; guidedCaptions?: boolean }>
   pipelineStop: () => Promise<{ logPath?: string }>
   processAudio: (audioData: number[]) => Promise<unknown>

@@ -67,6 +67,8 @@ export interface TranslationResult {
   sourceText: string
   /** Translated text */
   translatedText: string
+  /** Intentionally recognized without translation. Distinct from a failed translation. */
+  transcriptionOnly?: boolean
   /** Undecorated translation for TTS; caption-only laughter must not be spoken as letters. */
   spokenText?: string
   /** Source language */
@@ -455,6 +457,8 @@ export type PipelineMode = 'cascade' | 'e2e'
 export interface EngineConfig {
   overlapLocalStream?: boolean
   separateLiveVoices?: boolean
+  /** Start the local recognizer while opening a Twitch channel. No secondary recognition. */
+  parallelHaasStartup?: boolean
   /** cascade: STT + Translator separately. e2e: single engine does both */
   mode: PipelineMode
   /** STT engine ID (cascade mode only) */

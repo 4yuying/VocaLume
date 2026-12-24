@@ -18,17 +18,17 @@ export type ShortcutAction =
   | 'toggle-edit-mode'
   | 'voice-reply'
 
-/** Default shortcut accelerators (platform-aware via CommandOrControl) */
-const DEFAULT_SHORTCUTS: Record<ShortcutAction, string> = {
-  'toggle-capture': 'CommandOrControl+Shift+T',
-  'toggle-overlay': 'CommandOrControl+Shift+O',
-  'increase-font': 'CommandOrControl+Shift+=',
-  'decrease-font': 'CommandOrControl+Shift+-',
-  'copy-last-subtitle': 'CommandOrControl+Shift+C',
-  'switch-languages': 'CommandOrControl+Shift+L',
-  'toggle-edit-mode': 'CommandOrControl+Shift+E',
-  'voice-reply': 'CommandOrControl+Shift+Y'
+const actionNames: Record<ShortcutAction, string> = {
+  'toggle-capture': 'Toggle capture',
+  'toggle-overlay': 'Toggle overlay',
+  'increase-font': 'Increase font',
+  'decrease-font': 'Decrease font',
+  'copy-last-subtitle': 'Copy last subtitle',
+  'switch-languages': 'Switch languages',
+  'toggle-edit-mode': 'Toggle edit mode',
+  'voice-reply': 'Speak a translated reply'
 }
+const active = new Map<ShortcutAction, string>()
 
 /** Common language pairs for cycling */
 const LANGUAGE_PAIRS: Array<{ source: SourceLanguage; target: Language }> = [
@@ -46,11 +46,11 @@ export function setLastSubtitleText(text: string): void {
   lastSubtitleText = text
 }
 
-/** Get the configured shortcut map, merging user overrides with defaults */
-function getShortcutMap(): Record<ShortcutAction, string> {
-  const userShortcuts = store.get('globalShortcuts' as never) as Record<string, string> | undefined
-  if (!userShortcuts) return { ...DEFAULT_SHORTCUTS }
-  return { ...DEFAULT_SHORTCUTS, ...userShortcuts }
+// Global shortcuts are opt-in. Never persist, complete or migrate a partial map.
+function getShortcutMap(): Record<string, unknown> {
+  const saved: unknown = store.get('globalShortcuts' as never)
+  return saved && typeof saved === 'object' && !Array.isArray(saved)
+    ? Object.fromEntries(Object.entries(saved)) : {}
 }
 
 /**
@@ -59,13 +59,15 @@ function getShortcutMap(): Record<ShortcutAction, string> {
  */
 export function registerGlobalShortcuts(ctx: AppContext): () => void {
   const shortcuts = getShortcutMap()
-  const registered: string[] = []
+  const registered = new Map<ShortcutAction, string>()
 
-  function tryRegister(action: ShortcutAction, accelerator: string, handler: () => void): void {
+  function tryRegister(action: ShortcutAction, accelerator: unknown, handler: () => void): void {
+    if (typeof accelerator !== 'string' || !accelerator.trim()) return
     try {
       const success = globalShortcut.register(accelerator, handler)
       if (success) {
-        registered.push(accelerator)
+        registered.set(action, accelerator)
+        active.set(action, accelerator)
         log.info(`Registered shortcut: ${accelerator} -> ${action}`)
       } else {
         log.warn(`Failed to register shortcut (conflict?): ${accelerator} -> ${action}`)
@@ -196,29 +198,28 @@ export function registerGlobalShortcuts(ctx: AppContext): () => void {
   })
 
   return () => {
-    for (const accelerator of registered) {
-      globalShortcut.unregister(accelerator)
+    for (const [action, accelerator] of registered) {
+      try {
+        globalShortcut.unregister(accelerator)
+      } catch (error) {
+        log.warn('Unable to release shortcut for ' + action, error)
+      } finally {
+        if (active.get(action) === accelerator) active.delete(action)
+      }
     }
-    log.info(`Unregistered ${registered.length} global shortcuts`)
+    registered.clear()
   }
 }
 
-/** Get the default shortcut map for display in settings UI */
-export function getDefaultShortcuts(): Record<ShortcutAction, string> {
-  return { ...DEFAULT_SHORTCUTS }
+export function getDefaultShortcuts(): Partial<Record<ShortcutAction, string>> {
+  return {}
 }
 
-/** Get human-readable shortcut labels (Cmd/Ctrl based on platform) */
-export function getShortcutLabels(): Record<ShortcutAction, { action: string; shortcut: string }> {
+/** Report only accelerators accepted by the OS for this application. */
+export function getShortcutLabels(): Record<string, { action: string; shortcut: string }> {
   const mod = process.platform === 'darwin' ? 'Cmd' : 'Ctrl'
-  return {
-    'toggle-capture': { action: 'Toggle capture', shortcut: `${mod}+Shift+T` },
-    'toggle-overlay': { action: 'Toggle overlay', shortcut: `${mod}+Shift+O` },
-    'increase-font': { action: 'Increase font', shortcut: `${mod}+Shift+=` },
-    'decrease-font': { action: 'Decrease font', shortcut: `${mod}+Shift+-` },
-    'copy-last-subtitle': { action: 'Copy last subtitle', shortcut: `${mod}+Shift+C` },
-    'switch-languages': { action: 'Switch languages', shortcut: `${mod}+Shift+L` },
-    'toggle-edit-mode': { action: 'Toggle edit mode', shortcut: `${mod}+Shift+E` },
-    'voice-reply': { action: 'Speak a translated reply', shortcut: `${mod}+Shift+Y` }
-  }
+  return Object.fromEntries(Array.from(active, ([action, value]) => [action, {
+    action: actionNames[action],
+    shortcut: value.replace(/\b(?:CommandOrControl|CmdOrCtrl)\b/gi, mod)
+  }]))
 }

@@ -5,6 +5,7 @@ import { mkdtempSync, symlinkSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { openObsRelease } from './obs-release-render'
+import type { TranslationResult } from '../src/engines/types'
 
 test('Intel DMG starts and writes Japanese desktop and OBS captions', async () => {
   test.skip(!process.env.QA_INTEL_APP || !process.env.QA_MODELS, 'Requires a mounted Intel DMG and SenseVoice model')
@@ -38,7 +39,7 @@ test('Intel DMG starts and writes Japanese desktop and OBS captions', async () =
       await window.api.saveSettings({ sourceLanguage: 'ja', targetLanguage: 'ja' })
       const start = await window.api.pipelineStart({ mode: 'cascade', sttEngineId: 'sensevoice-sherpa', translatorEngineId: 'google-public-translate' }, true)
       if (!start.success) throw Error(JSON.stringify(start))
-      return window.api.finalizeStreaming(samples)
+      return window.api.finalizeStreaming(samples) as Promise<TranslationResult | null>
     }, audio)
     expect(result?.sourceText).toMatch(/[\u3040-\u30ff]/)
     await expect(overlay.getByText(result!.translatedText, { exact: true }).first()).toBeVisible()

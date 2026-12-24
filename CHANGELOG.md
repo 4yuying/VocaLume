@@ -2,6 +2,14 @@
 
 This file records user-facing changes. Public previews use `beta-vX.Y.Z` tags. Stable releases use `X.Y.Z` or `vX.Y.Z` tags.
 
+## 4.8.0 - Unreleased
+
+- Bring speech recognition and translation models together in one view. Update the desktop layout, caption preview and extension panel.
+- Add independent desktop and browser translation switches. Keep transcripts and saved preferences, cancel pending translations and ignore late results.
+- Register only explicitly configured desktop shortcuts. Use Voice reply from the app if no shortcut is assigned.
+- Capture only the YouTube player's audio in supported Chromium browsers. Restore volume on stop and handle replay and video changes.
+- Keep a single floating caption window on more sites and move it with the full-screen element.
+
 ## 4.7.2 - 2026-12-20
 
 - Choose local Hy-MT3 1.8B for desktop captions, text translation and connected browser requests. It shares the existing spoken Cantonese download. PLaMo 3 stays the offline default.

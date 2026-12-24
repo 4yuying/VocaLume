@@ -37,6 +37,8 @@ export function captionOutlineStyle(
   const color = typeof outlineColor === 'string' && HEX.test(outlineColor) ? outlineColor : '#000000'
   const w = `${width}px`
   return {
+    // Draw the glyph last. A stroke on top can obscure thin CJK stems.
+    paintOrder: 'stroke fill',
     WebkitTextStroke: `0.4px ${color}`,
     textShadow: [`-${w} -${w}`, `${w} -${w}`, `-${w} ${w}`, `${w} ${w}`].map(offset => `${offset} 1px ${color}`).join(', ')
   }

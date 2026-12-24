@@ -1,3 +1,4 @@
+import { power } from '../translation-power'
 import { dialog, ipcMain } from 'electron'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { watch, type FSWatcher, type Stats } from 'node:fs'
@@ -65,10 +66,17 @@ export function registerMediaFileIpc(ctx: AppContext): void {
     return true
   })
   let watched: { path: string; owner: Electron.WebContents; native?: FSWatcher; close: () => void } | undefined
+  power.onChange(() => {
+    if (!power.enabled) {
+      watched?.close()
+      activeJobs.forEach(cancelMediaJob)
+    }
+  })
   ipcMain.handle('choose-media-folder', async ({ sender }) => {
+    const turn = power.requireEnabled()
     const result = await dialog.showOpenDialog({ properties: ['openDirectory'] })
     const folder = result.filePaths[0]
-    if (result.canceled || !folder || sender.isDestroyed()) return null
+    if (turn.aborted || result.canceled || !folder || sender.isDestroyed()) return null
     watched?.close()
     let notification: ReturnType<typeof setTimeout> | undefined
     const notify = (): void => {
@@ -130,6 +138,7 @@ export function registerMediaFileIpc(ctx: AppContext): void {
   })
 
   ipcMain.handle('process-media-file', async (event, requestedPath: string, jobId: string, review = false, expectedRevision?: string) => {
+    power.requireEnabled()
     const pipeline = ctx.pipeline
     if (!pipeline?.running) throw new Error('Start the translation engine before importing a media file.')
     if (ctx.pipelineStarting || ctx.pipelineInputOwner !== 'file') throw new Error('Start a file translation session before importing media.')

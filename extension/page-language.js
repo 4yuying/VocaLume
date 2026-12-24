@@ -20,6 +20,7 @@
     '請複製上方草稿後貼入留言框。': ['请复制上方草稿后粘贴到留言框。', 'Copy the draft above and paste it into the reply field.', '上の下書きをコピーして返信欄に貼り付けてください。', '위 초안을 복사해 답장 입력란에 붙여 넣으세요.'],
     '網站未接受這次修改。請複製上方譯文，手動貼上再送出。': ['网站未接受这次修改。请复制上方译文，手动粘贴后再发送。', 'The site did not accept the edit. Copy the translation above and paste it before sending.', 'サイトに変更が反映されませんでした。上の翻訳をコピーし、貼り付けてから送信してください。', '사이트에 수정이 반영되지 않았습니다. 위 번역을 복사해 붙여 넣은 뒤 전송하세요.'],
     '可以修改草稿，再放入留言框。': ['可以修改草稿，再放入留言框。', 'Edit the draft before inserting it.', '下書きを編集してから返信欄に挿入できます。', '초안을 수정한 뒤 답장 입력란에 넣을 수 있습니다.'],
+    '請在 VocaLume 桌面 App 開啟翻譯。': ['请在 VocaLume 桌面应用中开启翻译。', 'Turn on translation in the VocaLume desktop app.', 'VocaLume デスクトップアプリで翻訳をオンにしてください。', 'VocaLume 데스크톱 앱에서 번역을 켜세요.'],
     '翻譯失敗，請再試一次。': ['翻译失败，请重试。', 'Translation failed. Try again.', '翻訳に失敗しました。再試行してください。', '번역에 실패했습니다. 다시 시도하세요.'],
     '仍在翻譯，請稍候…': ['仍在翻译，请稍候…', 'Still translating…', 'まだ翻訳しています…', '아직 번역 중입니다…'],
     '翻譯逾時，請再試一次。': ['翻译超时，请重试。', 'Translation timed out. Try again.', '翻訳がタイムアウトしました。再試行してください。', '번역 시간이 초과되었습니다. 다시 시도하세요.'],

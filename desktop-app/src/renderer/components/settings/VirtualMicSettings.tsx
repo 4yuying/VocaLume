@@ -1,3 +1,4 @@
+import { FittingSelect } from './FittingSelect'
 import { t } from '../../ui-language'
 import React from 'react'
 import { Section } from './Section'
@@ -74,7 +75,7 @@ export function VirtualMicSettings({
 
   return (
     <Section label={t("Virtual Microphone (Meeting Sharing)")} helpText={helpText}>
-      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#94a3b8', cursor: disabled || loading ? 'default' : 'pointer', marginBottom: '8px' }}>
+      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.8125rem', color: 'var(--label)', cursor: disabled || loading ? 'default' : 'pointer', marginBottom: '8px' }}>
         <input type="checkbox" checked={enabled}
           onChange={(event) => void selectDevice(event.target.checked ? (virtualDevices[0]?.deviceId ?? '') : '')}
           disabled={disabled || loading || virtualDevices.length === 0} aria-label={t("Enable virtual microphone output")} />
@@ -84,14 +85,14 @@ export function VirtualMicSettings({
       </label>
 
       {virtualDevices.length > 1 && (
-        <select value={activeDevice?.deviceId ?? ''} onChange={(event) => void selectDevice(event.target.value)}
+        <FittingSelect value={activeDevice?.deviceId ?? ''} onChange={(event) => void selectDevice(event.target.value)}
           style={{ ...selectStyle, marginBottom: '8px' }} disabled={disabled || loading} aria-label={t("Virtual audio device")}>
           <option value="">{t("Disabled")}</option>
           {virtualDevices.map((device) => <option key={device.deviceId} value={device.deviceId}>{device.label}</option>)}
-        </select>
+        </FittingSelect>
       )}
 
-      {enabled && <div role="status" style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '6px' }}>
+      {enabled && <div role="status" style={{ fontSize: '0.75rem', color: 'var(--label)', marginBottom: '6px' }}>
         {!ttsEnabled && <div>{t('Enable text-to-speech to send translated speech to the virtual microphone.')}</div>}
         {recordingLabel
           ? t("Select {0} as the microphone in Discord, OBS, Zoom or Meet.", [recordingLabel])
@@ -110,7 +111,7 @@ export function VirtualMicSettings({
         {t('Allow microphone access')}
       </button>}
       <button type="button" onClick={() => void refresh()} disabled={disabled || loading}
-        style={{ fontSize: '12px', color: '#94a3b8', background: 'transparent', border: '1px solid #334155', borderRadius: '4px', padding: '4px 10px', cursor: disabled || loading ? 'default' : 'pointer', marginBottom: '6px' }}>{t("Refresh Devices")} </button>
+        style={{ fontSize: '0.75rem', color: 'var(--label)', background: 'transparent', border: '1px solid var(--active)', borderRadius: '4px', padding: '4px 10px', cursor: disabled || loading ? 'default' : 'pointer', marginBottom: '6px' }}>{t("Refresh Devices")} </button>
     </Section>
   )
 }

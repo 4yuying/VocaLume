@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events'
 import { expect, it, vi } from 'vitest'
 import type { STTEngine, TranslatorEngine } from '../engines/types'
 import { EngineManager } from './EngineManager'
@@ -60,3 +61,38 @@ it('hands a matching translator to its next owner without disposing it', async (
   await manager.disposeEngines()
   expect(dispose).not.toHaveBeenCalled()
 })
+
+it.each(['live', 'cancel', 'retire', 'transcription-only', 'ordinary', 'unsupported'])(
+  'limits parallel recognition to a current local live session (%s)', async mode => {
+    const manager = new EngineManager()
+    const emitter = new EventEmitter()
+    const error = vi.fn()
+    const turn = new AbortController()
+    emitter.on('error', error)
+    const start = vi.fn((_failed: (err: unknown) => void) => mode !== 'unsupported')
+    const init = vi.fn(async () => {})
+    manager.registerSTT('haas-ja-fast', () => ({
+      id: 'haas-ja-fast', name: 'Fast', isOffline: true, startDuringCapture: start,
+      processAudio: async () => null, initialize: init, dispose: async () => {}
+    }))
+    const translator = vi.fn(() => ({
+      id: 'plamo-3', name: 'Local', isOffline: true, translate: async () => '',
+      initialize: async () => {}, dispose: async () => {}
+    }))
+    manager.registerTranslator('plamo-3', translator)
+    await manager.initializeEngines({
+      mode: 'cascade', sttEngineId: 'haas-ja-fast', parallelHaasStartup: true,
+      overlapLocalStream: mode !== 'ordinary',
+      translatorEngineId: mode === 'transcription-only' ? mode : 'plamo-3'
+    }, emitter, 'ja', turn.signal)
+    const parallel = mode !== 'ordinary' && mode !== 'transcription-only'
+    expect(start).toHaveBeenCalledTimes(parallel ? 1 : 0)
+    expect(init).toHaveBeenCalledTimes(!parallel || mode === 'unsupported' ? 1 : 0)
+    expect(translator).toHaveBeenCalledTimes(mode === 'transcription-only' ? 0 : 1)
+    if (mode === 'cancel') turn.abort()
+    if (mode === 'retire') await manager.disposeEngines()
+    if (parallel && mode !== 'unsupported') start.mock.calls[0][0](new Error('load failed'))
+    expect(error).toHaveBeenCalledTimes(mode === 'live' ? 1 : 0)
+    await manager.disposeEngines()
+  }
+)

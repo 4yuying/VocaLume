@@ -97,7 +97,7 @@ export function installReaderTools({translate, chrome: api = globalThis.chrome})
     return reply;
   }
 
-  const isOff = async () => (await api.storage?.local?.get?.('extensionEnabled').catch(() => ({})))?.extensionEnabled === false;
+  const isOff = async () => (await api.storage?.local?.get?.(['extensionEnabled','translationEnabled']).then(s => s.extensionEnabled === false || s.translationEnabled === false).catch(() => true)) === true;
   api.contextMenus.onClicked.addListener(async (info, tab) => {
     if (await isOff()) return;
     if (info.menuItemId === 'vlr-pdf') { api.tabs.create({url: readerPdfUrl(api.runtime, info.linkUrl), index: (tab?.index ?? 0) + 1}); return; }
@@ -134,13 +134,19 @@ export function installReaderTools({translate, chrome: api = globalThis.chrome})
     if (message?.type === 'reader-capture') {
       // Only a tab's own content script may ask, and only for that tab's visible area.
       if (!Number.isInteger(sender.tab?.windowId) || sender.tab.active !== true) { reply({ok: false, error: 'no active tab'}); return; }
-      api.tabs.captureVisibleTab(sender.tab.windowId, {format: 'png'})
+      isOff().then(off => {
+        if (off) throw new Error('TRANSLATION_DISABLED');
+        return api.tabs.captureVisibleTab(sender.tab.windowId, {format: 'png'});
+      })
         .then(text => reply({ok: true, text}), error => reply({ok: false, error: error?.message || String(error)}));
       return true;
     }
     if (message?.type === 'reader-open-pdf') {
       const src = typeof message.src === 'string' && /^(?:https?|file):\/\//iu.test(message.src) ? message.src : '';
-      api.tabs.create({url: readerPdfUrl(api.runtime, src)}).then(() => reply({ok: true}), error => reply({ok: false, error: error.message}));
+      isOff().then(off => {
+        if (off) throw new Error('TRANSLATION_DISABLED');
+        return api.tabs.create({url: readerPdfUrl(api.runtime, src)});
+      }).then(() => reply({ok: true}), error => reply({ok: false, error: error.message}));
       return true;
     }
   });

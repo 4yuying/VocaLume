@@ -615,3 +615,175 @@ it('uses the saved Hy-MT3 engine for browser reads and borrows active Hy-MT3 for
     rmSync(directory, { recursive: true, force: true })
   }
 })
+
+it('honours either translation switch, reports capability and resumes legacy decodes on fresh audio', async () => {
+  const { power } = await import('./translation-power')
+  const directory = mkdtempSync(join(tmpdir(), 'vl-power-'))
+  const pipeline = Object.assign(new EventEmitter(), {
+    running: true, active: false, stop: vi.fn(), setTranslationSuspended: vi.fn(),
+    currentConfig: { translatorEngineId: 'transcription-only' },
+    transcribe: vi.fn(async () => ({ sourceText: '原文' })),
+    process: vi.fn(async () => ({ sourceText: '新規', translatedText: '新譯文' }))
+  })
+  vi.mocked(store.get).mockImplementation(key => ({
+    sttEngine: 'whisper-local', translationEngine: 'offline-plamo3'
+  } as Record<string, unknown>)[key] as never)
+  const server = await startExtensionCompanion({ pipeline } as unknown as AppContext, directory, 80)
+  const socket = connect(companionEndpoint(directory))
+  socket.setEncoding('utf8')
+  const messages = new Map<number, unknown>()
+  let buffer = '', id = 0
+  socket.on('data', chunk => {
+    buffer += chunk
+    let end: number
+    while ((end = buffer.indexOf('\n')) >= 0) {
+      const reply = JSON.parse(buffer.slice(0, end))
+      messages.set(reply.id, reply)
+      buffer = buffer.slice(end + 1)
+    }
+  })
+  const request = async (op: string, fields = {}) => {
+    const n = ++id
+    socket.write(JSON.stringify({ id: n, op, ...fields }) + '\n')
+    await vi.waitFor(() => expect(messages.has(n)).toBe(true), { interval: 5 })
+    return messages.get(n)
+  }
+  const audio = Buffer.alloc(640).toString('base64')
+  const disabled = { ok: false, code: 'TRANSLATION_DISABLED', error: 'TRANSLATION_DISABLED' }
+  const source = { ok: true, result: { text: '原文', translated: '', transcriptionOnly: true } }
+  const prior = loadTextModel.mock.calls.length
+  try {
+    power.set(false)
+    expect(await request('status')).toMatchObject({ result: { translationEnabled: false, supportsTranscriptionOnly: true } })
+    expect(await request('prepare-text')).toMatchObject(disabled)
+    expect(await request('translate', { text: 'テスト' })).toMatchObject(disabled)
+    expect(await request('init')).toMatchObject({ ok: true, result: { translationEnabled: false } })
+    expect(vi.mocked(startPipeline).mock.calls.at(-1)?.[1]).toEqual({
+      sttEngineId: 'whisper-local', translatorEngineId: 'transcription-only', mode: 'cascade'
+    })
+    expect(await request('decode', { audio })).toMatchObject(source)
+    power.set(true)
+    expect(await request('decode', { audio, translationEnabled: false })).toMatchObject(source)
+    expect(loadTextModel.mock.calls).toHaveLength(prior)
+    expect(pipeline.process).not.toHaveBeenCalled()
+    expect(await request('translate', { translationEnabled: false, text: 'テスト' })).toMatchObject(disabled)
+    expect(await request('decode', { audio })).toMatchObject({ result: { translated: '新譯文' } })
+    expect(pipeline.transcribe).toHaveBeenCalledTimes(2)
+    expect(pipeline.process).toHaveBeenCalledOnce()
+
+    pipeline.active = true
+    pipeline.currentConfig = { translatorEngineId: 'plamo-3' }
+    let suspended = false
+    pipeline.setTranslationSuspended.mockImplementation((value: boolean) => { suspended = value })
+    Object.defineProperty(pipeline, 'transcriptionOnly', { get: () => suspended })
+    expect(await request('cancel-translation')).toMatchObject({ ok: true })
+    expect(suspended).toBe(true)
+    expect(await request('init', { translationEnabled: true })).toMatchObject({ result: { translationEnabled: true } })
+    expect(suspended).toBe(false)
+    expect(pipeline.process).toHaveBeenCalledOnce()
+    pipeline.active = false
+
+    // A non-cooperative provider can complete after cancellation. Neither a
+    // queued operation, a duplicate nor the late result may survive the turn.
+    for (const via of ['browser', 'desktop']) {
+      const before = textInference.mock.calls.length
+      let release: ((s: string) => void) | undefined
+      textInference.mockImplementationOnce(() => new Promise(resolve => { release = resolve }))
+      const first = request('translate', { text: '画面を開く' })
+      await vi.waitFor(() => expect(release).toBeTypeOf('function'), { interval: 5 })
+      const queued = request('translate', { text: '入力を待っています' })
+      const duplicate = request('translate', { text: '入力を待っています' })
+      try {
+        if (via === 'browser') {
+          expect(await request('cancel-translation')).toMatchObject({ ok: true, result: { cancelled: true } })
+          expect(power.enabled).toBe(true)
+        } else {
+          // A socket data event has to reach the scheduler before toggling.
+          await new Promise(resolve => setTimeout(resolve, 20))
+          power.set(false)
+          power.set(true)
+        }
+      } finally {
+        release?.('過期的譯文')
+      }
+      for (const reply of await Promise.all([first, queued, duplicate])) expect(reply).toMatchObject(disabled)
+      expect(textInference.mock.calls).toHaveLength(before + 1)
+      expect(await request('status')).toMatchObject({ result: { translationEnabled: true } })
+      expect(await request('translate', { text: '新しい文章' })).toMatchObject({ ok: true })
+      expect(textInference.mock.calls).toHaveLength(before + 2)
+    }
+  } finally {
+    power.set(true)
+    socket.destroy()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+  }
+})
+
+
+it('returns read-only status without using a model slot, even at capacity or during cancellation', async () => {
+  const { power } = await import('./translation-power')
+  const directory = mkdtempSync(join(tmpdir(), 'vl-status-'))
+  const pipeline = Object.assign(new EventEmitter(), { active: false, running: true, stop: vi.fn() })
+  const server = await startExtensionCompanion({ pipeline } as unknown as AppContext, directory)
+  const socket = connect(companionEndpoint(directory))
+  socket.setEncoding('utf8')
+  const messages = new Map<number, unknown>()
+  let buffer = ''
+  socket.on('data', chunk => {
+    buffer += chunk
+    let end: number
+    while ((end = buffer.indexOf('\n')) >= 0) {
+      const reply = JSON.parse(buffer.slice(0, end))
+      messages.set(reply.id, reply)
+      buffer = buffer.slice(end + 1)
+    }
+  })
+  const send = (id: number, op: string, text?: string): void => {
+    socket.write(JSON.stringify({ id, op, text }) + '\n')
+  }
+  const reply = async (id: number): Promise<unknown> => {
+    await vi.waitFor(() => expect(messages.has(id)).toBe(true), { interval: 5 })
+    return messages.get(id)
+  }
+  const prior = loadTextModel.mock.calls.length
+  let release: ((value: string) => void) | undefined
+  try {
+    power.set(false)
+    send(0, 'status')
+    expect(await reply(0)).toMatchObject({ ok: true, result: { translationEnabled: false, captureActive: false } })
+    expect(loadTextModel.mock.calls).toHaveLength(prior)
+    power.set(true)
+    textInference.mockImplementationOnce(() => new Promise(resolve => { release = resolve }))
+    send(1, 'translate', '最初の文')
+    await vi.waitFor(() => expect(release).toBeTypeOf('function'))
+    for (let id = 2; id <= 12; id++) send(id, 'status')
+    send(13, 'translate', '二番目の文')
+    // Eleven polls do not occupy the eleven remaining translation slots.
+    for (let id = 14; id <= 23; id++) send(id, 'translate', '別の文' + id)
+    send(24, 'translate', '超過')
+    send(25, 'status')
+    expect(await reply(24)).toMatchObject({ ok: false, error: 'Desktop queue is full; please retry' })
+    for (const id of [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 25]) {
+      expect(await reply(id)).toMatchObject({ ok: true, result: { translationEnabled: true, supportsTranscriptionOnly: true } })
+    }
+    for (let id = 13; id <= 23; id++) expect(messages.has(id)).toBe(false)
+    send(26, 'cancel-translation')
+    expect(await reply(26)).toMatchObject({ ok: true, result: { cancelled: true } })
+    power.set(false)
+    send(27, 'status')
+    send(28, 'translate', '翻訳しない')
+    expect(await reply(27)).toMatchObject({ ok: true, result: { translationEnabled: false } })
+    expect(await reply(28)).toMatchObject({ ok: false, code: 'TRANSLATION_DISABLED' })
+    release?.('遅れた文')
+    for (const id of [1, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]) {
+      expect(await reply(id)).toMatchObject({ ok: false, code: 'TRANSLATION_DISABLED' })
+    }
+    expect(socket.destroyed).toBe(false)
+  } finally {
+    release?.('遅れた文')
+    power.set(true)
+    socket.destroy()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    rmSync(directory, { recursive: true, force: true })
+  }
+})

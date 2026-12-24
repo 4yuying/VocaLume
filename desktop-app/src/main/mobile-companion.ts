@@ -1,3 +1,4 @@
+import { power } from './translation-power'
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { BlockList } from 'node:net'
@@ -224,7 +225,11 @@ function createMobileCompanion(translate: Translate, wifi: boolean) {
       return
     }
 
+    const turn = power.signal
+    const paused = (): RequestError => new RequestError(409, 'Translation is off. Turn it on in VocaLume.')
+    if (!power.enabled) throw paused()
     const { text, from, to } = await readJson(request)
+    if (turn.aborted) throw paused()
     if (response.destroyed) return
     if (stopped || session.expiresAt <= Date.now()) throw new RequestError(401, 'Pair with VocaLume again.')
     if (typeof text !== 'string' || !text.trim() || text.length > maximumTextLength ||
@@ -241,9 +246,11 @@ function createMobileCompanion(translate: Translate, wifi: boolean) {
     translating = true
     try {
       const translated = await translate(text.trim(), from as Language, to as Language, controller.signal)
+      if (turn.aborted) throw paused()
       if (!translated.trim()) throw new Error('Empty translation')
       sendJson(response, 200, { text: translated })
     } catch {
+      if (turn.aborted) throw paused()
       throw new RequestError(502, 'Translation failed. Check your model in the VocaLume Models tab and try again.')
     } finally {
       response.removeListener('close', cancel)

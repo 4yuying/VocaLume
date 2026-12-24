@@ -1,38 +1,38 @@
-/** Centralized design tokens — Tailwind Slate palette */
+/** Panel tokens resolve within the desktop UI. Captions keep their own palette. */
 export const colors = {
   bg: {
-    primary: '#0f172a',    // slate-900
-    secondary: '#1e293b',  // slate-800
-    tertiary: '#334155',   // slate-700
+    primary: 'var(--canvas)',
+    secondary: 'var(--field)',
+    tertiary: 'var(--active)',
   },
   border: {
-    default: '#334155',    // slate-700
-    subtle: '#1e293b',     // slate-800
+    default: 'var(--line)',
+    subtle: 'var(--inset)',
   },
   text: {
-    primary: '#e2e8f0',    // slate-200
-    secondary: '#cbd5e1',  // slate-300
-    muted: '#94a3b8',      // slate-400
-    dim: '#64748b',        // slate-500
+    primary: 'var(--text)',
+    secondary: 'var(--label)',
+    muted: 'var(--label)',
+    dim: 'var(--dim)',
   },
   accent: {
-    blue: '#3b82f6',
-    success: '#22c55e',
-    error: '#ef4444',
-    warning: '#f59e0b',
-    info: '#60a5fa',
+    blue: 'var(--primary)',
+    success: 'var(--ok)',
+    error: 'var(--error)',
+    warning: 'var(--warning)',
+    info: 'var(--link)',
   },
   translated: '#7dd3fc',   // sky-300 — default translated text color
 } as const
 
 export const fontSize = {
-  xs: '10px',
-  sm: '11px',
-  base: '12px',
-  md: '13px',
-  lg: '14px',
-  xl: '18px',
-  '2xl': '20px',
+  xs: '0.75rem',
+  sm: '0.75rem',
+  base: '0.75rem',
+  md: '0.8125rem',
+  lg: '0.875rem',
+  xl: '1.125rem',
+  '2xl': '1.25rem',
 } as const
 
 export const spacing = {

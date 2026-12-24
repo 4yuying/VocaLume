@@ -1,7 +1,7 @@
 // VocaLume reading tools on any website: whole-page and web-novel translation, selection
 // translation, translated subtitles for streaming video (anime and more), and on-screen
 // OCR translation for manga. Text goes through the same engine VocaLume uses everywhere
-// else (local PLaMo / desktop app / the API the user chose).
+// else (the selected desktop model or the API the user chose).
 (() => {
   // A copy left behind by an extension reload has a dead connection; the one the background
   // injects for Alt+A must still start next to it. Older versions marked the page with `true`.
@@ -22,15 +22,17 @@
       const all = saved.readerGlossary || {};
       settings.glossary = [...(all.global || []), ...(all[host] || [])];
     }
-    if ('extensionEnabled' in saved) extensionOn = saved.extensionEnabled !== false;
+    if ('extensionEnabled' in saved) masterOn = saved.extensionEnabled !== false;
+    if ('translationEnabled' in saved) translateOn = saved.translationEnabled !== false;
+    extensionOn = masterOn && translateOn;
     if ('readerSelectionButton' in saved) settings.selectionButton = saved.readerSelectionButton !== false;
     if ('readerSubtitles' in saved) settings.subtitles = {enabled: false, mode: 'bilingual', ...(saved.readerSubtitles || {})};
     if ('readerAutoSites' in saved) settings.autoSites = saved.readerAutoSites || {};
     if ('readerPageMode' in saved) settings.pageMode = saved.readerPageMode === 'replace' ? 'replace' : 'bilingual';
   }
-  let extensionOn = true;
-  const SETTING_KEYS = ['extensionEnabled', 'languageSettings', 'readerGlossary', 'readerSelectionButton', 'readerSubtitles', 'readerAutoSites', 'readerPageMode'];
-  const ready = chrome.storage.local.get(SETTING_KEYS).then(applySettings).catch(() => {});
+  let masterOn = true, translateOn = true, extensionOn = true;
+  const SETTING_KEYS = ['extensionEnabled', 'translationEnabled', 'languageSettings', 'readerGlossary', 'readerSelectionButton', 'readerSubtitles', 'readerAutoSites', 'readerPageMode'];
+  const ready = chrome.storage.local.get(SETTING_KEYS).then(applySettings).catch(() => { extensionOn = false; });
 
   // ---------- translation client ----------
   let contextLost = false;
@@ -54,6 +56,7 @@
     pump();
   });
   async function request(text, direction, priority, local, onPreview) {
+    if (!extensionOn) throw new Error('cancelled');
     if (contextLost) throw new Error('reload');
     const previewId = onPreview ? ++nextPreview : undefined;
     if (onPreview) previews.set(previewId, onPreview);
@@ -97,24 +100,28 @@
     hostEl.setAttribute('data-vlr', '');
     const shadow = hostEl.attachShadow({mode: 'closed'});
     shadow.innerHTML = `<style>
-      :host{all:initial}
-      .pill{position:fixed;right:16px;bottom:16px;z-index:2147483646;display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:min(560px,calc(100vw - 32px));
-        font:13px/1.4 system-ui,-apple-system,"Segoe UI","PingFang TC","Noto Sans TC",sans-serif;color:#0f172a;background:#fff;border:1px solid #cbd5e1;border-radius:12px;padding:6px 8px;box-shadow:0 6px 24px rgba(15,23,42,.18)}
+      :host{all:initial;display:contents}
+      :host([data-reader-toolbar]){display:block!important;box-sizing:border-box;min-width:0;flex:0 0 auto;grid-column:1/-1}
+      :host([data-reader-toolbar]) .pill{position:relative;inset:auto;z-index:auto;margin:8px auto;width:fit-content;max-width:calc(100% - 8px)}
+      .pill.above{bottom:auto;top:12px}
+      .pill{box-sizing:border-box;position:fixed;right:16px;bottom:16px;z-index:2147483646;display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:min(560px,calc(100vw - 32px));
+        font:13px/1.4 system-ui,-apple-system,"Segoe UI","PingFang TC","Noto Sans TC",sans-serif;color:#262626;background:#fff;border:1px solid #bcbcbc;border-radius:6px;padding:6px 8px;box-shadow:0 6px 24px rgba(15,23,42,.18)}
       .pill[hidden]{display:none}
-      .brand{font-weight:700;color:#2563eb;margin-right:2px}
+      .brand{font-weight:700;color:#0165dd;margin-right:2px}
       .msg{padding:0 4px}
       button,label{font:inherit;color:inherit}
-      button{border:1px solid #cbd5e1;background:#f8fafc;border-radius:8px;padding:3px 8px;cursor:pointer}
-      button:hover{background:#e2e8f0}
-      button.primary{background:#2563eb;border-color:#2563eb;color:#fff}
+      button{border:1px solid #bcbcbc;background:#f7f7f7;border-radius:5px;padding:3px 8px;cursor:pointer}
+      button:hover{background:#e2e2e2}
+      button.primary{background:#0165dd;border-color:#0165dd;color:#fff}
       label{display:flex;align-items:center;gap:4px;cursor:pointer}
       .x{border:0;background:transparent;font-size:16px;line-height:1;padding:2px 6px}
-      .bubble{position:fixed;z-index:2147483647;max-width:min(420px,calc(100vw - 24px));max-height:50vh;overflow:auto;background:#fff;color:#0f172a;border:1px solid #cbd5e1;border-radius:12px;
-        box-shadow:0 10px 30px rgba(15,23,42,.22);padding:10px 12px;font:15px/1.6 system-ui,-apple-system,"PingFang TC","Noto Sans TC","Hiragino Sans",sans-serif;white-space:pre-wrap}
+      .bubble{box-sizing:border-box;overflow-wrap:anywhere;position:fixed;z-index:2147483647;max-width:min(420px,calc(100vw - 24px));max-height:50vh;overflow:auto;background:#fff;color:#262626;border:1px solid #bcbcbc;border-radius:6px;
+        box-shadow:0 10px 30px rgba(15,23,42,.22);padding:10px 12px;font:15px/1.6 system-ui,-apple-system,"PingFang TC","Noto Sans TC","Hiragino Sans",sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
       .bubble .bar{display:flex;gap:6px;justify-content:flex-end;margin-top:8px;font-size:12px}
-      .bubble .src{color:#64748b;font-size:12px;margin-bottom:6px;max-height:4.8em;overflow:hidden}
-      .fab{position:fixed;z-index:2147483647;width:28px;height:28px;border-radius:50%;border:0;background:#2563eb;color:#fff;font:700 13px/28px system-ui,sans-serif;padding:0;text-align:center;box-shadow:0 3px 10px rgba(37,99,235,.4);cursor:pointer}
-      @media (prefers-color-scheme: dark){.pill,.bubble{background:#0f172a;color:#e2e8f0;border-color:#334155}button{background:#1e293b;border-color:#334155}button:hover{background:#334155}.bubble .src{color:#94a3b8}}
+      .bubble .src{color:#595959;font-size:12px;margin-bottom:6px;max-height:6.4em;overflow:auto}
+      .fab{position:fixed;z-index:2147483647;width:28px;height:28px;border-radius:50%;border:0;background:#0165dd;color:#fff;font:700 13px/28px system-ui,sans-serif;padding:0;text-align:center;box-shadow:0 3px 10px rgba(1,101,221,.4);cursor:pointer}
+      @media (prefers-color-scheme: dark){.brand{color:#98c5ff}.pill,.bubble{background:#2d2d2d;color:#e2e2e2;border-color:#505050}button{background:#242424;border-color:#505050}button:hover{background:#505050}.bubble .src{color:#bcbcbc}}
+    button:focus-visible,input:focus-visible{outline:2px solid currentColor;outline-offset:2px}input{accent-color:#0165dd}
     </style><div class="pill" hidden></div>`;
     (document.body || document.documentElement).append(hostEl);
     ui = {host: hostEl, shadow, pill: shadow.querySelector('.pill')};
@@ -122,18 +129,35 @@
   }
   let pillOwner = '';
   function showPill(owner, build) {
-    const {pill} = uiRoot();
+    const {pill,host: container} = uiRoot();
+    const toolbar = owner === 'page';
+    if (toolbar && !container.hasAttribute('data-reader-toolbar')) {
+      const body = document.body;
+      // Keep controls in flow, leaving text and fields unobstructed.
+      // Avoid inserting a sibling into a horizontal flex row.
+      if (body && !(/flex/.test(getComputedStyle(body).display) && getComputedStyle(body).flexDirection.startsWith('row')))
+        body.prepend(container);
+    }
+    container.toggleAttribute('data-reader-toolbar', toolbar);
+    pill.classList.remove('above');
     pillOwner = owner;
     pill.replaceChildren();
     const brand = document.createElement('span');
     brand.className = 'brand'; brand.textContent = 'VocaLume';
     pill.append(brand, ...build());
-    const close = button('×', () => { pill.hidden = true; if (owner === 'manga') clearManga(); });
+    const close = button('×', () => { if (owner === 'page') page.dismissed = true; pill.hidden = true; if (owner === 'manga') clearManga(); });
     close.className = 'x'; close.title = t('關閉');
     pill.append(close);
     pill.hidden = false;
+    if (owner === 'selection' && selectionAnchor?.getBoundingClientRect().bottom > pill.getBoundingClientRect().top - 8)
+      pill.classList.add('above');
   }
-  const hidePill = owner => { if (ui && pillOwner === owner) ui.pill.hidden = true; };
+  const hidePill = owner => {
+    if (!ui || pillOwner !== owner) return;
+    ui.pill.hidden = true;
+    ui.host.removeAttribute('data-reader-toolbar');
+    if (!ui.shadow.querySelector('.fab,.bubble')) ui.host.remove();
+  };
   function button(label, onClick, primary = false) {
     const element = document.createElement('button');
     element.type = 'button'; element.textContent = label;
@@ -363,10 +387,25 @@
       output.className = 'vlr-tr';
       output.setAttribute('data-vlr', '');
       output.style.setProperty('--vlr-size', fontSizeOf(element) || '1em');
+      const style = getComputedStyle(element);
+      if (style.webkitLineClamp !== 'none' || /hidden|clip/u.test(style.overflowY) || style.textOverflow === 'ellipsis') {
+        element.setAttribute('data-vlr-expand', '');
+      }
+      if (/flex/u.test(style.display) && style.flexDirection.startsWith('row')) element.setAttribute('data-vlr-wrap', '');
       element.append(output);
     }
+    // Only style our own translation, never wrap the original or replace a link.
+    const short = text.length <= 30 && (page.blocks.get(element)?.source.length ?? Infinity) <= 32;
+    output.toggleAttribute('data-vlr-label', short && !element.hasAttribute('data-vlr-wrap') &&
+      element.matches('header a,nav a,aside p,h1,h2,h3,th,td,[role="heading"],[role="log"] > div') &&
+      !element.querySelector('br,input,button,[contenteditable],a,[role="button"]'));
     output.lang = settings.target === 'zh' ? 'zh-Hant' : settings.target;
-    output.textContent = text;
+    if (output.hasAttribute('data-vlr-label')) {
+      const phrase = document.createElement('span');
+      phrase.setAttribute('data-vlr-phrase', '');
+      phrase.textContent = text;
+      output.replaceChildren(phrase);
+    } else output.textContent = text;
   }
   async function translateBlock(element) {
     const entry = page.blocks.get(element);
@@ -406,11 +445,12 @@
     }
   }
   function updatePagePill() {
-    if (!top || !page.active) return;
+    if (!top || !page.active || page.dismissed) return;
     const status = T.pageStatus({total: page.blocks.size, done: page.done, pending: page.pending, failed: page.failed, skipped: page.skipped,
       scanned: page.scanned, startedAt: page.startedAt, error: page.error}, Date.now());
     showPill('page', () => {
       const parts = [message(t(status.key, status.values))];
+      if (page.error.includes('TRANSLATION_DISABLED')) parts.push(message(t('請在 VocaLume 桌面 App 開啟翻譯。')));
       if (page.failed) parts.push(button(t('{failed} 段失敗，點此重試', {failed: page.failed}), retryFailed));
       parts.push(button(page.mode === 'replace' ? t('雙語對照') : t('只看譯文'), () => setPageMode(page.mode === 'replace' ? 'bilingual' : 'replace')));
       const auto = document.createElement('label');
@@ -449,9 +489,11 @@
   }
   async function startPage(mode) {
     await ready;
+    if (!extensionOn) return;
     if (page.active) { if (mode) setPageMode(mode); return; }
+    restoreSelections();
     page.active = true; page.done = 0; page.failed = 0; page.pending = 0; page.skipped = 0; page.error = '';
-    page.scanned = false; page.startedAt = Date.now();
+    page.dismissed = false; page.scanned = false; page.startedAt = Date.now();
     // Redraw once the engine has had time to answer, so a slow start says so.
     clearTimeout(page.slowTimer);
     page.slowTimer = setTimeout(throttledPill, T.SLOW_ENGINE_MS + 100);
@@ -476,36 +518,45 @@
     page.mutations.observe(document.body, {childList: true, subtree: true});
     scanPage();
   }
+  function detachBlock(element, entry) {
+    page.observer?.unobserve(element);
+    page.blocks.delete(element);
+    if (entry.state === 'busy') page.pending--;
+    if (entry.state === 'done') page.done--;
+    if (entry.state === 'failed') page.failed--;
+    element.removeAttribute('data-vlr-block');
+    element.removeAttribute('data-vlr-expand');
+    element.removeAttribute('data-vlr-wrap');
+    entry.swaps?.forEach(restoreSwap);
+    element.querySelector(':scope > .vlr-tr[data-vlr]')?.remove();
+  }
   function clearPage() {
     for (const job of queue.splice(0)) job.reject(new Error('cancelled'));
-    for (const [element, entry] of page.blocks) {
-      page.observer?.unobserve(element);
-      element.removeAttribute('data-vlr-block');
-      entry.swaps?.forEach(restoreSwap);
-    }
+    for (const [element, entry] of page.blocks) detachBlock(element, entry);
+    for (const span of document.querySelectorAll('[data-vlr-seg]')) span.replaceWith(...span.childNodes);
     page.blocks.clear();
     page.done = 0; page.failed = 0; page.pending = 0; page.skipped = 0; page.error = '';
-    document.querySelectorAll('.vlr-tr').forEach(node => node.remove());
+
   }
   function stopPage(user = false) {
+    restoreSelections();
     if (!page.active) return;
     page.active = false;
-    page.observer?.disconnect(); page.mutations?.disconnect(); clearTimeout(page.scanTimer); clearTimeout(page.slowTimer);
+    page.observer?.disconnect(); page.mutations?.disconnect(); clearTimeout(page.scanTimer); page.scanTimer = 0; clearTimeout(page.slowTimer);
     clearPage();
     document.documentElement.classList.remove('vlr-on');
-    hidePill('page');
+    removeSelectionUi(); closeBubble(); hidePill('page');
     if (user && settings.autoSites[host]) saveAutoSite(false);
   }
 
   // ---------- selection ----------
-  let fab, bubble;
+  let fab, bubble, selectionAnchor;
   const removeSelectionUi = () => { fab?.remove(); fab = null; };
   function closeBubble() { bubble?.remove(); bubble = null; }
   function selectionRect() {
     const selection = getSelection();
     if (!selection?.rangeCount) return null;
-    const rects = selection.getRangeAt(0).getClientRects();
-    return rects.length ? rects[rects.length - 1] : selection.getRangeAt(0).getBoundingClientRect();
+    return selection.getRangeAt(0).getBoundingClientRect();
   }
   function selectedText() {
     const selection = getSelection();
@@ -537,9 +588,13 @@
     shadow.append(bubble);
     const left = Math.max(12, Math.min((rect?.left ?? innerWidth / 2 - 200), innerWidth - 432));
     const below = (rect?.bottom ?? 80) + 8;
+    const above = (rect?.top ?? 80) - 8;
+    const down = innerHeight - below >= above;
+    const room = down ? innerHeight - below : above;
+    bubble.style.maxHeight = Math.max(52, Math.min(innerHeight / 2, room - 12)) + 'px';
     bubble.style.left = left + 'px';
-    if (below + 160 < innerHeight) bubble.style.top = below + 'px';
-    else bubble.style.bottom = Math.max(12, innerHeight - (rect?.top ?? innerHeight) + 8) + 'px';
+    if (down) bubble.style.top = Math.max(12, Math.min(innerHeight - 64, below)) + 'px';
+    else bubble.style.bottom = Math.max(12, Math.min(innerHeight - 64, innerHeight - above)) + 'px';
     try {
       const translated = await translate(text, {priority: true, local: true, onPreview: value => {
         if (owner === bubble && owner.isConnected) body.textContent = value + '…';
@@ -548,7 +603,7 @@
       copy.disabled = !translated;
       body.textContent = translated || t('已經是目標語言。');
     } catch (_error) {
-      body.textContent = t('翻譯失敗，請再試一次。');
+      body.textContent = t(_error.message?.includes('TRANSLATION_DISABLED') ? '請在 VocaLume 桌面 App 開啟翻譯。' : '翻譯失敗，請再試一次。');
     }
   }
   const swaps = new Set();
@@ -565,16 +620,35 @@
     }
     return null;
   }
-  function undoSwap(swap) { restoreSwap(swap); swaps.delete(swap); }
+  let selectionGeneration = 0;
+  function undoSwap(swap) { if (swaps.delete(swap)) restoreSwap(swap); }
+  function restoreSelections() {
+    selectionGeneration++;
+    for (const swap of swaps) undoSwap(swap);
+    selectionAnchor = null;
+    removeSelectionUi(); closeBubble(); hidePill('selection');
+  }
   async function replaceSelection(groups) {
+    selectionAnchor = groups[0][0].node.parentElement;
     getSelection().removeAllRanges();
     showPill('selection', () => [message(t('翻譯中…'))]);
-    const results = await Promise.allSettled(groups.map(slots => swapGroup(slots, {priority: true, local: true})));
-    const done = results.map(result => result.value).filter(Boolean);
-    done.forEach(swap => swaps.add(swap));
+    const generation = epoch, selection = selectionGeneration;
+    const cancelled = () => generation !== epoch || selection !== selectionGeneration || !extensionOn;
+    const results = await Promise.allSettled(groups.map(async slots => {
+      const swap = await swapGroup(slots, {priority: true, local: true, cancelled});
+      // A fast paragraph can finish before its neighbours. Register it at
+      // once, so restoring or disabling the extension reverts it immediately.
+      if (swap) {
+        if (cancelled()) { restoreSwap(swap); return null; }
+        swaps.add(swap);
+      }
+      return swap;
+    }));
+    const done = results.map(result => result.value).filter(swap => swaps.has(swap));
+    if (cancelled()) return;
     if (!done.length) {
       const failed = results.some(result => result.status === 'rejected');
-      showPill('selection', () => [message(failed ? t('翻譯失敗，請再試一次。') : t('已經是目標語言。'))]);
+      showPill('selection', () => [message(results.some(r => r.reason?.message?.includes('TRANSLATION_DISABLED')) ? t('請在 VocaLume 桌面 App 開啟翻譯。') : failed ? t('翻譯失敗，請再試一次。') : t('已經是目標語言。'))]);
       return;
     }
     showPill('selection', () => {
@@ -582,7 +656,7 @@
         await navigator.clipboard.writeText(done.map(swap => swap.translated).join('\n')).catch(() => {});
         copy.textContent = t('已複製');
       });
-      const restore = button(t('還原原文'), () => { done.forEach(undoSwap); hidePill('selection'); });
+      const restore = button(t('還原原文'), restoreSelections);
       const failed = results.some(result => result.status === 'rejected') ? [message(t('翻譯失敗，請再試一次。'))] : [];
       return [...failed, restore, copy];
     });
@@ -603,8 +677,8 @@
     if (!value) return false;
     removeSelectionUi();
     // Without a live selection there is nothing to replace, so show the floating card.
-    if (groups.length) replaceSelection(groups);
-    else showTranslation(value, selectionRect());
+    if (groups.length && !page.active && !range.commonAncestorContainer.parentElement?.closest('[contenteditable]')) replaceSelection(groups);
+    else showTranslation(value, range?.getBoundingClientRect() || selectionRect());
     return true;
   }
   document.addEventListener('mouseup', event => {
@@ -618,7 +692,7 @@
       fab = document.createElement('button');
       fab.className = 'fab'; fab.type = 'button'; fab.textContent = '譯';
       fab.title = t('翻譯選取文字');
-      fab.style.left = Math.min(innerWidth - 36, rect.right + 4) + 'px';
+      fab.style.left = Math.max(4, Math.min(innerWidth - 36, rect.right + 4)) + 'px';
       fab.style.top = Math.max(4, rect.bottom + 4 > innerHeight - 32 ? rect.top - 32 : rect.bottom + 4) + 'px';
       fab.addEventListener('mousedown', event2 => event2.preventDefault());
       fab.addEventListener('click', () => translateSelection(text));
@@ -631,7 +705,11 @@
     closeBubble();
   }, true);
   document.addEventListener('keydown', event => { if (event.key === 'Escape') { removeSelectionUi(); closeBubble(); } }, true);
-  addEventListener('scroll', removeSelectionUi, {capture: true, passive: true});
+  addEventListener('scroll', event => {
+    removeSelectionUi();
+    if (bubble && !event.composedPath().includes(ui?.host)) closeBubble();
+  }, {capture: true, passive: true});
+  addEventListener('resize', () => { removeSelectionUi(); closeBubble(); });
 
   // ---------- translated subtitles for streaming video (anime, dramas, films) ----------
   // Text containers the players draw their own subtitles into.
@@ -1042,7 +1120,7 @@
         clearManga(); reply?.({ok: true});
         return;
       case 'reader-state':
-        if (top) reply?.({ok: true, active: page.active, mode: page.mode, done: page.done, total: page.blocks.size, manga: manga.items.length, auto: settings.autoSites[host] === true});
+        if (top) reply?.({ok: true, active: page.active, mode: page.mode, done: page.done, total: page.blocks.size, pending: page.pending, failed: page.failed, manga: manga.items.length, auto: settings.autoSites[host] === true});
         return;
     }
   });
@@ -1052,15 +1130,20 @@
     for (const name of SETTING_KEYS) if (changes[name]) values[name] = changes[name].newValue;
     const targetChanged = changes.languageSettings && changes.languageSettings.newValue?.readTarget !== changes.languageSettings.oldValue?.readTarget;
     applySettings(values);
-    if (changes.extensionEnabled) {
-      if (!extensionOn) { removeSelectionUi(); closeBubble(); if (page.active) stopPage(true); }
+    if (changes.extensionEnabled || changes.translationEnabled) {
+      if (!extensionOn) {
+        stopPage();
+        ui?.host?.remove();
+        for (const job of queue.splice(0)) job.reject(new Error('cancelled'));
+      }
       applySubtitleSettings();
-      if (extensionOn && settings.autoSites[host] && !page.active && (top || document.body?.innerText?.length > 200)) startPage();
+
     }
-    if (targetChanged || changes.readerGlossary || changes.extensionEnabled) {
-      epoch++; memo.clear(); previews.clear(); closeBubble(); clearManga();
+    if (targetChanged || changes.readerGlossary || changes.extensionEnabled || changes.translationEnabled) {
+      epoch++; memo.clear(); previews.clear(); restoreSelections(); clearManga();
       for (const job of urgent.splice(0)) job.reject(new Error('cancelled'));
     }
+    if (changes.extensionEnabled && extensionOn && settings.autoSites[host] && !page.active && (top || document.body?.innerText?.length > 200)) startPage();
     if (changes.readerSubtitles || targetChanged || changes.readerGlossary) applySubtitleSettings();
     if ((targetChanged || changes.readerGlossary) && page.active) { stopPage(); startPage(); }
   });

@@ -91,3 +91,27 @@ it('warms the selected Hy-MT3 file only while the saved choice still matches', a
   mode = 'offline-plamo3'
   expect(eligible()).toBe(false)
 })
+
+it('blocks text and livestream warmup while off and invalidates an older lease on a quick restart', async () => {
+  const { power } = await import('./translation-power')
+  const settings: Record<string, unknown> = {
+    hasCompletedSetup: true, audioSource: 'stream', translationEngine: 'offline-plamo3',
+    liveStreamUrl: 'https://example.org/stream'
+  }
+  mocks.get.mockImplementation((key: string) => settings[key])
+  const ctx = {} as AppContext
+  prepareStreamModel(ctx, () => true)
+  expect(mocks.warm).toHaveBeenCalledOnce()
+  const previous = mocks.warm.mock.calls[0][1]
+  expect(previous()).toBe(true)
+  try {
+    power.set(false)
+    prepareStreamModel(ctx, () => true)
+    expect(await prepareTextModel(ctx, () => true)).toBe(false)
+    expect(mocks.warm).toHaveBeenCalledOnce()
+    expect(previous()).toBe(false)
+  } finally { power.set(true) }
+  expect(previous()).toBe(false)
+  prepareStreamModel(ctx, () => true)
+  expect(mocks.warm).toHaveBeenCalledTimes(2)
+})

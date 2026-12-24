@@ -1,6 +1,8 @@
 // Popup controls for the reading tools. Settings live in chrome.storage.local and every open
 // page reacts to them; actions go to the active tab's content script.
-const T = globalThis.VocaLumeReaderText, {t, ready} = globalThis.VocaLumeReaderI18n;
+const T = globalThis.VocaLumeReaderText, reader = globalThis.VocaLumeReaderI18n;
+const {ready} = reader;
+const t = (key, values) => reader.forLocale?.(document.documentElement?.lang, key, values) ?? reader.t(key, values);
 const $ = id => document.getElementById(id);
 
 const status = text => { $('readerStatus').textContent = text; };
@@ -22,6 +24,11 @@ async function sendToTab(message, frameId) {
   }
 }
 
+function actionLabel(id, key) {
+  const element = $(id);
+  if (element.dataset) element.dataset.vlrKey = key;
+  element.textContent = t(key);
+}
 function localize() {
   for (const element of document.querySelectorAll('#readerTools [data-vlr-key]')) element.textContent = t(element.dataset.vlrKey);
   for (const element of document.querySelectorAll('#readerTools [data-vlr-placeholder]')) element.placeholder = t(element.dataset.vlrPlaceholder);
@@ -50,6 +57,7 @@ async function saveGlossary() {
 
 async function init() {
   await ready;
+  document.addEventListener?.('vocalume-popup-language', localize);
   localize();
   // The interface language can arrive after the popup opens (IP region lookup) or change in
   // the popup itself; the reader i18n module updates first, then this relabels the section.
@@ -66,13 +74,13 @@ async function init() {
   $('readerSubtitleReplace').checked = saved.readerSubtitles?.mode === 'replace';
   $('readerSubtitleReplace').disabled = !$('readerSubtitles').checked;
   $('readerSelection').checked = saved.readerSelectionButton !== false;
-  if (looksLikePdf(tab?.url)) $('readerPdf').textContent = t('翻譯此 PDF');
+  if (looksLikePdf(tab?.url)) actionLabel('readerPdf', '翻譯此 PDF');
   const state = await chrome.tabs.sendMessage(tab?.id, {type: 'reader-state'}, {frameId: 0}).catch(() => null);
-  if (state?.active) $('readerPage').textContent = t('還原原文');
+  if (state?.active) actionLabel('readerPage', '還原原文');
 
   $('readerPage').addEventListener('click', async () => {
     const reply = await sendToTab({type: 'reader-page', action: 'toggle'});
-    if (reply) $('readerPage').textContent = reply.active ? t('還原原文') : t('翻譯此頁');
+    if (reply) actionLabel('readerPage', reply.active ? '還原原文' : '翻譯此頁');
   });
   $('readerManga').addEventListener('click', async () => {
     if (await sendToTab({type: 'reader-manga'}, 0)) close();
@@ -92,7 +100,7 @@ async function init() {
     const next = {...readerAutoSites};
     if (event.target.checked) next[host] = true; else delete next[host];
     await chrome.storage.local.set({readerAutoSites: next});
-    if (event.target.checked) { const reply = await sendToTab({type: 'reader-page', action: 'start'}); if (reply) $('readerPage').textContent = t('還原原文'); }
+    if (event.target.checked) { const reply = await sendToTab({type: 'reader-page', action: 'start'}); if (reply) actionLabel('readerPage', '還原原文'); }
   });
   const saveSubtitles = () => chrome.storage.local.set({readerSubtitles: {enabled: $('readerSubtitles').checked, mode: $('readerSubtitleReplace').checked ? 'replace' : 'bilingual'}});
   $('readerSubtitles').addEventListener('change', () => { $('readerSubtitleReplace').disabled = !$('readerSubtitles').checked; saveSubtitles(); });

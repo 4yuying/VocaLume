@@ -1,4 +1,5 @@
 import React, { useRef } from 'react'
+import { ToolIcon } from '../ToolIcon'
 import { t } from '../../ui-language'
 import { MEDIA_FILE_ACCEPT } from '../../../media-formats'
 import type { MediaTranscriptRow } from '../../../media-transcript'
@@ -24,8 +25,10 @@ export function FileTranslationSettings({ active, disabled, jobId, watchFolder, 
 }): React.JSX.Element {
   const fileInput = useRef<HTMLInputElement>(null)
   return <>
-      <div>
+      <div className="file-open">
+        <ToolIcon name="files" />
         <h2>{t("Translate an audio or video file")}</h2>
+        <p className="settings-intro">{t("MP3, M4A, WAV, FLAC, WebM, MP4 and other common formats.")}</p>
         <button type="button" className="settings-input" disabled={disabled}
           aria-label={t("Choose a file to begin translation")}
           title={t("MP3, M4A, WAV, FLAC, WebM, MP4 and other common formats.")}
@@ -37,7 +40,7 @@ export function FileTranslationSettings({ active, disabled, jobId, watchFolder, 
             if (file) void onTranslateFile(file)
           }} />
       </div>
-      <label className="settings-field">
+      <label className="settings-check">
         <input type="checkbox" checked={review} disabled={disabled} onChange={event => onReview(event.target.checked)} />
         {t('Review uncertain file segments')}
       </label>

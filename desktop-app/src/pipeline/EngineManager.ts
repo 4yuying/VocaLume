@@ -112,7 +112,8 @@ export class EngineManager {
    * Initialize engines for the given configuration.
    * Emits 'engine-loading' status updates via the provided emitter.
    */
-  async initializeEngines(config: EngineConfig, emitter: EventEmitter, sourceLanguage: SourceLanguage = 'auto'): Promise<void> {
+  async initializeEngines(config: EngineConfig, emitter: EventEmitter, sourceLanguage: SourceLanguage = 'auto', signal?: AbortSignal): Promise<void> {
+    signal?.throwIfAborted()
     this.config = config
 
     if (config.mode === 'cascade') {
@@ -125,27 +126,33 @@ export class EngineManager {
       const sttFactory = this.sttFactories.get(sttId)
       const translatorFactory = this.translatorFactories.get(translatorId)
       if (!sttFactory) throw new Error(`STT engine not found: ${sttId}`)
-      if (!translatorFactory) throw new Error(`Translator engine not found: ${translatorId}`)
+      if (translatorId !== 'transcription-only' && !translatorFactory) throw new Error(`Translator engine not found: ${translatorId}`)
 
       try {
         emitter.emit('engine-loading', 'Loading STT model...')
         this.sttEngine = await Promise.resolve(sttFactory())
         this.sttEngine.setLanguage?.(sourceLanguage)
         const stt = this.sttEngine
-        const capturing = config.separateLiveVoices && stt.id === 'haas-ja-fast' && stt.isOffline &&
+        signal?.throwIfAborted()
+        const startWithCapture = config.separateLiveVoices ||
+          (config.parallelHaasStartup && config.overlapLocalStream && translatorId === 'plamo-3')
+        const capturing = startWithCapture && stt.id === 'haas-ja-fast' && stt.isOffline &&
           stt.startDuringCapture?.(error => {
-            if (this.sttEngine === stt) emitter.emit('error', error)
+            if (!signal?.aborted && this.sttEngine === stt) emitter.emit('error', error)
           })
         if (!capturing) {
           await this.withTimeout(stt.initialize(), ENGINE_INIT_TIMEOUT_MS, 'STT initialization')
         }
 
+        signal?.throwIfAborted()
+        if (!translatorFactory || translatorId === 'transcription-only') return
         emitter.emit('engine-loading', 'Initializing translator...')
         this.translator = await Promise.resolve(translatorFactory())
+        signal?.throwIfAborted()
         const translator = this.translator
         const overlapping = config.overlapLocalStream && isLocalCaptionTranslator(translator.id) && translator.isOffline &&
           translator.startDuringCapture?.(error => {
-            if (this.translator === translator) emitter.emit('error', error)
+            if (!signal?.aborted && this.translator === translator) emitter.emit('error', error)
           })
         if (!overlapping) {
           // Allow time for the 1.35 GB first download before the UI deadline.
@@ -173,6 +180,7 @@ export class EngineManager {
 
       emitter.emit('engine-loading', 'Loading translation model...')
       this.e2eEngine = await Promise.resolve(e2eFactory())
+      signal?.throwIfAborted()
       await this.withTimeout(this.e2eEngine.initialize(), ENGINE_INIT_TIMEOUT_MS, 'E2E engine initialization')
     }
   }

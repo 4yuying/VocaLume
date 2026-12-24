@@ -241,6 +241,7 @@ interface ResultData {
   timestamp: number
   sourceText: string
   translatedText: string
+  transcriptionOnly?: boolean
   translationFailed?: boolean
   confirmedText?: string
   interimText?: string
@@ -322,7 +323,7 @@ function SubtitleOverlay(): React.JSX.Element {
         return
       }
       if (!result.isInterim && !result.captionRevision) setProvisional(null)
-      if (result.isInterim || !result.translatedText?.trim()) return
+      if (result.isInterim || (!result.transcriptionOnly && !result.translatedText?.trim())) return
       if (result.captionRevision) {
         setCompletedCaptions(previous => previous.map(caption =>
           caption.timestamp === result.timestamp ? { ...caption, ...result } : caption
@@ -357,7 +358,7 @@ function SubtitleOverlay(): React.JSX.Element {
       setInterimText('')
     }
 
-    if (result.translatedText || result.translationFailed) {
+    if (result.transcriptionOnly || result.translatedText || result.translationFailed) {
       setTranslatedText(result.translatedText)
     }
 
@@ -578,7 +579,7 @@ function SubtitleOverlay(): React.JSX.Element {
       setVisible(true)
       resetSilenceTimer(at)
     })
-    const unsubClear = mac ? window.api.onSubtitleClear(() => {
+    const unsubClear = window.api.onSubtitleClear(() => {
       if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current)
       silenceTimerRef.current = null
       clearTimeout(overlapTimer)
@@ -595,7 +596,7 @@ function SubtitleOverlay(): React.JSX.Element {
       setVisible(false)
       setIsEditing(false)
       setEditValue('')
-    }) : undefined
+    })
 
     window.api.subtitleReady()
 
@@ -851,14 +852,14 @@ function SubtitleOverlay(): React.JSX.Element {
         {/* The edge handles stay outside this scroller so they keep to the box edges. */}
         <div ref={captionScrollRef} style={{ minHeight: 0, overflowY: 'auto', scrollbarWidth: 'thin' }}>
         {recordMode && completedCaptions.slice(0, -1).map(caption => (
-          <div key={caption.timestamp} style={{ marginBottom: '0.5rem', wordBreak: 'break-word', ...outlineStyle, ...spacingStyle }}>
+          <div key={caption.timestamp} style={{ marginBottom: '0.5rem', wordBreak: 'normal', overflowWrap: 'anywhere', ...outlineStyle, ...spacingStyle }}>
             <div style={{ color: effectiveSourceColor, fontSize: effectiveFontSize, fontWeight: 600 }}>
               {caption.speakerLabel && <strong>{caption.speakerLabel}{' '}</strong>}
               {caption.sourceText}
             </div>
-            <div style={{ color: effectiveTranslatedColor, fontSize: translatedFontSize, fontWeight: 600 }}>
+            {!caption.transcriptionOnly && <div style={{ color: effectiveTranslatedColor, fontSize: translatedFontSize, fontWeight: 600 }}>
               {caption.translatedText}
-            </div>
+            </div>}
           </div>
         ))}
         {/* Speaker label from diarization (#549) */}
@@ -886,7 +887,7 @@ function SubtitleOverlay(): React.JSX.Element {
             lineHeight: 1.5,
             ...outlineStyle,
             overflow: 'hidden',
-            wordBreak: 'break-word',
+            wordBreak: 'normal', overflowWrap: 'anywhere',
             ...spacingStyle
           }}
         >
@@ -899,7 +900,7 @@ function SubtitleOverlay(): React.JSX.Element {
         {/* Translation: only updates on finalized results — assertive for screen readers */}
         {preview && !preview.translationFailed && <div data-opening-preview={preview.openingPreview || undefined} aria-live="off" aria-busy="true" style={{
           color: effectiveTranslatedColor, fontSize: translatedFontSize, fontWeight: 600,
-          lineHeight: 1.5, marginTop: '0.25rem', wordBreak: 'break-word', ...outlineStyle, ...spacingStyle
+          lineHeight: 1.5, marginTop: '0.25rem', wordBreak: 'normal', overflowWrap: 'anywhere', ...outlineStyle, ...spacingStyle
         }}>{preview.translatedText}…</div>}
         {!preview && translatedText && !isEditing && (
           <div
@@ -920,7 +921,7 @@ function SubtitleOverlay(): React.JSX.Element {
               lineHeight: 1.5,
               marginTop: '0.25rem',
               ...outlineStyle,
-              wordBreak: 'break-word',
+              wordBreak: 'normal', overflowWrap: 'anywhere',
               cursor: isEditMode ? 'text' : 'inherit',
               borderBottom: isEditMode ? '1px dashed rgba(255,255,255,0.3)' : 'none',
               paddingBottom: isEditMode ? '2px' : 0,
@@ -985,7 +986,7 @@ function SubtitleOverlay(): React.JSX.Element {
               disabled={editSaving || !editValue.trim() || editValue.trim() === translatedText}
               aria-label={t("Save correction")}
               style={{
-                background: '#22c55e',
+                background: '#0165dd',
                 color: '#fff',
                 border: 'none',
                 borderRadius: '4px',
@@ -1003,7 +1004,7 @@ function SubtitleOverlay(): React.JSX.Element {
               onClick={handleEditCancel}
               aria-label={t("Cancel edit")}
               style={{
-                background: '#64748b',
+                background: '#3f3f3f',
                 color: '#fff',
                 border: 'none',
                 borderRadius: '4px',

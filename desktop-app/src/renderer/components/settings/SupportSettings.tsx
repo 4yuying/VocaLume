@@ -10,8 +10,8 @@ const links = {
 }
 
 const actionStyle: React.CSSProperties = {
-  minHeight: '40px', padding: '7px 10px', borderRadius: '6px', border: '1px solid #475569',
-  background: '#1e293b', color: '#e2e8f0', cursor: 'pointer', fontSize: '12px'
+  minHeight: '40px', padding: '7px 10px', borderRadius: '6px', border: '1px solid var(--line)',
+  background: 'var(--inset)', color: 'var(--text)', cursor: 'pointer', fontSize: '0.75rem'
 }
 
 export function SupportSettings(): React.JSX.Element {
@@ -28,7 +28,7 @@ export function SupportSettings(): React.JSX.Element {
   }
   return (
     <Section label={t("Support & Privacy")}>
-      <p style={{ color: '#94a3b8', fontSize: '12px', lineHeight: 1.5 }}>{t("Diagnostic exports exclude API keys, microphone audio, captions, and translation text.")} </p>
+      <p style={{ color: 'var(--label)', fontSize: '0.75rem', lineHeight: 1.5 }}>{t("Diagnostic exports exclude API keys, microphone audio, captions, and translation text.")} </p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
         <button type="button" style={actionStyle} onClick={() => open(localizedWebsiteUrl(preference))}>{t("Official website")}</button>
         <button style={actionStyle} onClick={exportDiagnostics}>{t("Export Diagnostics")}</button>
@@ -36,7 +36,7 @@ export function SupportSettings(): React.JSX.Element {
         <button style={actionStyle} onClick={() => open(links.translation)}>{t("Report Translation Quality")}</button>
         <button style={actionStyle} onClick={() => open(links.privacy)}>{t("Privacy Information")}</button>
       </div>
-      {message && <p role="status" style={{ color: '#93c5fd', fontSize: '12px' }}>{t(message)}</p>}
+      {message && <p role="status" style={{ color: 'var(--link)', fontSize: '0.75rem' }}>{t(message)}</p>}
     </Section>
   )
 }

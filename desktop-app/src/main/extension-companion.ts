@@ -1,4 +1,5 @@
 import { performanceState, pressureEscalation, subscribePerformanceState } from './performance-state'
+import { power, DISABLED, disabledReply } from './translation-power'
 import { prepareTextModel } from './prepare-text-model'
 import { discardPendingOverlay } from './subtitle-delivery'
 import { liveWork } from './live-work'
@@ -295,7 +296,8 @@ export async function startExtensionCompanion(
       textRequests--
       scheduleTranslatorRelease(mustFreeTextModel() ? 0 : translatorIdleMs)
     }
-    const translatorForText = async (mode: LocalMode): Promise<TranslatorEngine> => {
+    const translatorForText = async (mode: LocalMode, turn: AbortSignal): Promise<TranslatorEngine> => {
+      turn.throwIfAborted()
       const pipeline = ctx.pipeline
       const shared = mode !== 'offline-hymt2' ? pipeline?.getTranslatorForBackgroundText?.() : null
       if (shared) return shared
@@ -303,6 +305,7 @@ export async function startExtensionCompanion(
         throw new Error('Pause live captions to translate text while simultaneous translation is enabled.')
       }
       const engine = await translatorFor(mode)
+      turn.throwIfAborted()
       await engine.initialize()
       return engine
     }
@@ -322,21 +325,28 @@ export async function startExtensionCompanion(
      * already queued. Scheduled as its own task: awaiting it from inside the
      * current task would deadlock the serial scheduler. */
     const deferDraft = (id: number | undefined, text: string, mode: LocalMode, writingStyle?: 'general' | 'viewer' | 'polite', japaneseSource = false, youtubeGlossary: GlossaryEntry[] = []): void => {
+      const turn = AbortSignal.any([power.requireEnabled(), browserTurn.signal])
       pending++
       beginTextRequest()
       void queue.run(false, async localPreempt => {
         try {
           await work.run('background', async globalPreempt => {
             if (closed) return
-            const fallbackPreempt = AbortSignal.any([localPreempt, globalPreempt])
-            const small = await translatorForText(mode)
+            const fallbackPreempt = AbortSignal.any([turn, localPreempt, globalPreempt])
+            turn.throwIfAborted()
+            const small = await translatorForText(mode, turn)
+            turn.throwIfAborted()
             const draft = await writtenDraft(small, text, writingStyle, fallbackPreempt, japaneseSource, youtubeGlossary)
+            turn.throwIfAborted()
             send({ id, ok: true, result: { ...draft, fallbackModel: true, ...(japaneseSource && { quality: 'fast' }) } })
-          }, work.hasDetachedFinals ? localPreempt : undefined)
+          }, work.hasDetachedFinals ? AbortSignal.any([turn, localPreempt]) : turn)
         } catch (error) {
-          send({ id, ok: false, error: error instanceof Error ? error.message : String(error) })
+          send(turn.aborted ? { id, ...disabledReply } : { id, ok: false, error: error instanceof Error ? error.message : String(error) })
         } finally { pending--; finishTextRequest() }
-      }).catch(() => { socket.destroy() })
+      }, undefined, false, turn).catch(() => {
+        if (!turn.aborted) { socket.destroy(); return }
+        pending--; finishTextRequest(); send({ id, ...disabledReply })
+      })
     }
     let current: { segment?: string; id?: number } = {}
     let lastAudio: Float32Array | null = null
@@ -351,7 +361,7 @@ export async function startExtensionCompanion(
      * segment are a new caption and are always sent. */
     const lastShown = new Map<string, string>()
     const captionFor = (segment: string | undefined, r: TranslationResult): void => {
-      if (!segment) return
+      if (!segment || !browserTranslation || !power.enabled || ctx.pipeline?.transcriptionOnly) return
       // Recorded before the repeat check: a later correction may name this timestamp.
       revisions.set(r.timestamp, segment)
       if (revisions.size > 100) revisions.delete(revisions.keys().next().value!)
@@ -369,29 +379,48 @@ export async function startExtensionCompanion(
     const drainFinals = async (): Promise<void> => { await Promise.all(finals) }
     const prepareFinal = async (audio: Float32Array, segment: string, evidence: SpeechEvidence | undefined): Promise<unknown> => {
       const pipeline = ctx.pipeline!
+      const turn = AbortSignal.any([power.signal, browserTurn.signal])
       if (finals.size >= 4) await Promise.race(finals)
+      turn.throwIfAborted()
       const prepared = await pipeline.prepareFinalStreaming(audio, 16000, evidence)
       if (!prepared) return { text: '', translated: '' }
       const sourceText = prepared.sourceText
       const completion: Promise<void> = work.trackFinal(prepared.completion).then(result => {
+        if (turn.aborted) return
         if (result) captionFor(segment, result)
         else send({ event: 'caption', segment, result: { text: sourceText, translated: '', final: true, error: 'Translation did not complete' } })
       }).catch(error => {
+        if (turn.aborted) return
         send({ event: 'caption', segment, result: { text: sourceText, translated: '', final: true, error: String(error) } })
       }).finally(() => { finals.delete(completion) })
       finals.add(completion)
       return { text: sourceText, translated: '', pending: true }
     }
     const correction = (r: TranslationResult): void => {
+      if (!browserTranslation || !power.enabled || ctx.pipeline?.transcriptionOnly) return
       const segment = revisions.get(r.timestamp)
       if (segment) send({ event: 'caption', segment, result: { text: r.sourceText, translated: r.translatedText, correction: true, timestamp: r.timestamp, revision: r.captionRevision ?? 1 } })
       sharedCaption(r, true)
     }
+    const startBrowserSession = async (sourceOnly: boolean, request?: AbortSignal): Promise<void> => {
+      const sttEngineId = store.get('sttEngine') as SttEngineType
+      let config: PipelineStartConfig = { mode: 'cascade', sttEngineId, translatorEngineId: 'transcription-only' }
+      if (!sourceOnly) {
+        const keys = { apiKey: store.get('googleApiKey'), deeplApiKey: store.get('deeplApiKey'),
+          geminiApiKey: store.get('geminiApiKey'), microsoftApiKey: store.get('microsoftApiKey'),
+          microsoftRegion: store.get('microsoftRegion') }
+        const mode = resolveEngineMode(store.get('translationEngine') as EngineMode, keys, null, process.platform)
+        config = buildEngineConfig(mode, sttEngineId, keys) as unknown as PipelineStartConfig
+      }
+      const started = await startPipeline(ctx, config, 'extension', request)
+      if ('error' in started) throw new Error(started.error)
+    }
+    let browserTranslation = true
     const sharedCaption = (r: TranslationResult, revised = false): void => {
       if (!sharedSubscription || !ctx.pipeline?.active || ownsSession ||
-          ctx.pipelineInputOwner === 'file' || r.isInterim || !r.translatedText.trim()) return
+          ctx.pipelineInputOwner === 'file' || r.isInterim || (!r.translatedText.trim() && power.enabled && browserTranslation && !ctx.pipeline.transcriptionOnly)) return
       send({ event: 'shared-caption', subscription: sharedSubscription, result: {
-        text: r.sourceText, translated: r.translatedText, sourceLanguage: r.sourceLanguage, targetLanguage: r.targetLanguage,
+        text: r.sourceText, translated: browserTranslation && power.enabled ? r.translatedText : '', sourceLanguage: r.sourceLanguage, targetLanguage: r.targetLanguage,
         timestamp: r.timestamp, revision: r.captionRevision ?? (revised ? 1 : 0), correction: revised
       } })
     }
@@ -403,7 +432,7 @@ export async function startExtensionCompanion(
     }
     const stopOwnedCapture = async (): Promise<void> => {
       const pipeline = ctx.pipeline
-      if (ownsSession && pipeline && lastAudio) {
+      if (ownsSession && pipeline && lastAudio && browserTranslation && !pipeline.transcriptionOnly && power.enabled) {
         const result = await pipeline.finalizeStreaming(lastAudio, 16000, lastEvidence)
         if (result) caption(result)
       }
@@ -411,6 +440,22 @@ export async function startExtensionCompanion(
       if (ownsSession) { await drainFinals(); adoptCaptionTranslator(await pipeline?.stop({ retainTranslator: 'plamo-3' })); ctx.logger?.endSession(); ctx.logger = null }
       ownsSession = false; ownerSubscription = undefined; ctx.extensionConnected = false
       current = {}; revisions.clear(); lastShown.clear()
+    }
+    const clearPending = (): void => {
+      lastAudio = null; lastEvidence = undefined; current = {}
+      revisions.clear(); lastShown.clear(); pendingReads.clear()
+      queue.preemptActive(new Error(DISABLED))
+    }
+    const offPower = power.onChange(clearPending)
+    // Cancelling one browser never changes the desktop preference or stops
+    // standalone recording. A fresh operation cannot inherit the old signal.
+    let browserTurn = new AbortController()
+    const cancelBrowser = (): void => {
+      browserTurn.abort(new Error(DISABLED))
+      browserTurn = new AbortController()
+      browserTranslation = false
+      clearPending()
+      if (ownsSession) ctx.pipeline?.setTranslationSuspended?.(true)
     }
     ctx.pipeline?.on('interim-result', caption)
     ctx.pipeline?.on('draft-stt-result', caption)
@@ -423,9 +468,40 @@ export async function startExtensionCompanion(
       for (;;) {
         const newline = buffer.indexOf('\n'); if (newline < 0) break
         const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1)
-        let m: { id?: number; op?: string; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
+        let m: { id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
         try { m = JSON.parse(line) } catch { send({ ok: false, error: 'Invalid request' }); continue }
         if (!m || typeof m !== 'object') { send({ ok: false, error: 'Invalid request' }); continue }
+        // Snapshot only. Health polling must not wait behind cold model startup
+        // or use up the bounded work queue after the browser stops listening.
+        if (m.op === 'status') {
+          if (closed) return
+          const pipeline = ctx.pipeline
+          if (!pipeline) send({ id: m.id, ok: false, error: 'Desktop pipeline not ready' })
+          else send({ id: m.id, ok: true, result: { translationEnabled: power.enabled, supportsTranscriptionOnly: true, desktopUI: !!ctx.mainWindow, desktopOverlay: !!ctx.subtitleWindow, captureActive: pipeline.active } })
+          continue
+        }
+        if (m.op === 'cancel-translation') {
+          cancelBrowser()
+          send({ id: m.id, ok: true, result: { cancelled: true } })
+          continue
+        }
+        if (browserTranslation && m.translationEnabled === false && (m.op === 'decode' || m.op === 'init')) cancelBrowser()
+        const requiresTranslation = m.op === 'translate' || m.op === 'prepare-text'
+        if (requiresTranslation && (!power.enabled || m.translationEnabled === false)) {
+          send({ id: m.id, ...disabledReply }); continue
+        }
+        const turn = ['translate', 'prepare-text', 'init', 'decode', 'browser-claim'].includes(m.op ?? '')
+          ? AbortSignal.any([power.signal, browserTurn.signal]) : undefined
+        // The browser omits the flag while enabled, including immediately after
+        // resuming. It is a property of this request, never a sticky opt-out.
+        const sourceOnly = !power.enabled || m.translationEnabled === false
+        if (m.op === 'init' || m.op === 'decode' || m.op === 'browser-claim') {
+          browserTranslation = m.translationEnabled !== false
+          if (ownsSession && sourceOnly) {
+            lastAudio = null; lastEvidence = undefined; revisions.clear()
+            ctx.pipeline?.setTranslationSuspended?.(true)
+          }
+        }
         // Caption translations from the extension wait like audio, not like page text.
         const liveCaption = m.op === 'translate' && m.liveCaption === true
         const audioPriority = liveCaption || ['decode', 'init', 'stop', 'browser-claim', 'release-capture'].includes(m.op || '')
@@ -455,7 +531,7 @@ export async function startExtensionCompanion(
         const read = key === undefined ? undefined : { ids: [m.id], promote: new AbortController() }
         if (key !== undefined && read) pendingReads.set(key, read)
         const reply = (value: { ok: boolean; result?: unknown; error?: string }): void => {
-          for (const id of read?.ids ?? [m.id]) send({ id, ...value })
+          for (const id of read?.ids ?? [m.id]) send({ id, ...(turn?.aborted ? disabledReply : value) })
         }
         if (ownsSession && m.op === 'decode' && m.final === true) {
           const ending = typeof m.speechEndSample === 'number' && typeof m.speechSeconds === 'number'
@@ -473,24 +549,24 @@ export async function startExtensionCompanion(
           // need that slot to finish draining its accepted messages.
           await previousTeardown
           let retryRead = false
-          const canRetry = (signal: AbortSignal): boolean => !!read && !retried && !closed && signal.aborted
+          const canRetry = (signal: AbortSignal): boolean => !!read && !retried && !closed && !turn?.aborted && signal.aborted
           const operate = async (preempt: AbortSignal): Promise<void> => {
             let deferred = false
             const alreadyOwned = ownsSession
             try {
               if (closed) return
+              if (turn) {
+                turn.throwIfAborted()
+                preempt = AbortSignal.any([preempt, turn])
+              }
               const pipeline = ctx.pipeline
               if (!pipeline) throw new Error('Desktop pipeline not ready')
               const subscription = typeof m.subscription === 'string' && /^[a-z0-9_-]{1,64}$/iu.test(m.subscription)
                 ? m.subscription : undefined
               let result: unknown
-              if (m.op === 'status') {
-                // Read-only health information: do not create a renderer just to
-                // inspect whether background translation owns desktop windows.
-                result = { desktopUI: !!ctx.mainWindow, desktopOverlay: !!ctx.subtitleWindow, captureActive: pipeline.active }
-              } else if (m.op === 'prepare-text') {
+              if (m.op === 'prepare-text') {
                 // Do not hold the companion command queue while warming up.
-                void prepareTextModel(ctx, () => !closed && !textRequests && !pipeline.running &&
+                void prepareTextModel(ctx, () => !turn?.aborted && !closed && !textRequests && !pipeline.running &&
                   isLocalCaptionMode(store.get('translationEngine'))).catch(() => {})
                 result = { accepted: true }
               } else if (m.op === 'settings') {
@@ -555,17 +631,15 @@ export async function startExtensionCompanion(
                 ownsSession = true; ctx.extensionConnected = true
                 discardPendingOverlay(ctx)
                 if (subscription) ownerSubscription = subscription
-                if (!pipeline.active) {
-                  const keys = { apiKey: store.get('googleApiKey'), deeplApiKey: store.get('deeplApiKey'),
-                    geminiApiKey: store.get('geminiApiKey'), microsoftApiKey: store.get('microsoftApiKey'),
-                    microsoftRegion: store.get('microsoftRegion') }
-                  const mode = resolveEngineMode(store.get('translationEngine') as EngineMode, keys, null, process.platform)
-                  const selectedStt = store.get('sttEngine') as SttEngineType
-                  const config = buildEngineConfig(mode, selectedStt, keys) as unknown as PipelineStartConfig
-                  const started = await startPipeline(ctx, config, 'extension')
-                  if ('error' in started) throw new Error(started.error)
+                if (!pipeline.active || (!sourceOnly && pipeline.currentConfig?.translatorEngineId === 'transcription-only')) {
+                  await startBrowserSession(sourceOnly, turn)
+                } else {
+                  // Re-init may reuse a live translator suspended by the browser.
+                  // Report the resumed state before the next audio packet.
+                  turn?.throwIfAborted()
+                  pipeline.setTranslationSuspended?.(sourceOnly)
                 }
-                result = { role: 'desktop', model: `${pipeline.currentConfig?.sttEngineId} + ${pipeline.currentConfig?.translatorEngineId}`, dtype: 'native', performance: performanceState() }
+                result = { role: 'desktop', translationEnabled: !sourceOnly && !pipeline.transcriptionOnly, supportsTranscriptionOnly: true, model: `${pipeline.currentConfig?.sttEngineId} + ${pipeline.currentConfig?.translatorEngineId}`, dtype: 'native', performance: performanceState() }
               } else if (m.op === 'decode') {
                 if (!ownsSession || !pipeline.running || typeof m.audio !== 'string') throw new Error('Start desktop mode first')
                 const bytes = Buffer.from(m.audio, 'base64')
@@ -579,26 +653,43 @@ export async function startExtensionCompanion(
                 if (!audio.every(Number.isFinite)) throw new Error('Invalid audio samples')
                 // Optional: an older browser sends none, and invalid values count as none.
                 const evidence = speechEvidenceFor(m.speechSeconds, audio.length / 16000, m)
-                if (lastAudio && current.segment && current.segment !== m.segment) {
-                  if (pipeline.canOverlapFinalTranslation && typeof pipeline.prepareFinalStreaming === 'function') await prepareFinal(lastAudio, current.segment, lastEvidence)
-                  else { const prior = await pipeline.finalizeStreaming(lastAudio, 16000, lastEvidence); if (prior) caption(prior) }
+                if (!sourceOnly && pipeline.currentConfig?.translatorEngineId === 'transcription-only') {
+                  // Only a new decode may resume a recognizer-only browser session.
+                  ctx.logger?.endSession()
+                  ctx.logger = null
+                  await startBrowserSession(false, turn)
+                  turn?.throwIfAborted()
                 }
-                current = { id: m.id, segment: m.segment }
-                lastAudio = m.final ? null : audio
-                lastEvidence = m.final ? undefined : evidence
-                let original = ''
-                const source = (text: string): void => { original = text; send({ id: m.id, segment: m.segment, event: 'source', text }) }
-                pipeline.on('source-result', source)
-                try {
-                  if (m.final && m.segment && pipeline.canOverlapFinalTranslation && typeof pipeline.prepareFinalStreaming === 'function') {
-                    result = await prepareFinal(audio, m.segment, evidence)
-                  } else {
-                  const translated = m.segment ? (m.final ? await pipeline.finalizeStreaming(audio, 16000, evidence) : await pipeline.processStreaming(audio, 16000, evidence)) : await pipeline.process(audio, 16000)
-                  if (translated && m.final && m.segment) revisions.set(translated.timestamp, m.segment)
-                  result = { text: translated?.sourceText || original, translated: translated?.translatedText || '', targetLanguage: translated?.targetLanguage,
-                    ...(translated?.guide && { guide: translated.guide }) }
+                if (sourceOnly) {
+                  lastAudio = null; lastEvidence = undefined; current = {}
+                  pipeline.setTranslationSuspended?.(true)
+                  const heard = await pipeline.transcribe(audio, 16000, !m.final && !!m.segment)
+                  turn?.throwIfAborted()
+                  result = { text: heard?.sourceText ?? '', translated: '', translationEnabled: false, transcriptionOnly: true }
+                } else {
+                  pipeline.setTranslationSuspended?.(false)
+                  if (lastAudio && current.segment && current.segment !== m.segment) {
+                    if (pipeline.canOverlapFinalTranslation && typeof pipeline.prepareFinalStreaming === 'function') await prepareFinal(lastAudio, current.segment, lastEvidence)
+                    else { const prior = await pipeline.finalizeStreaming(lastAudio, 16000, lastEvidence); if (prior) caption(prior) }
                   }
-                } finally { pipeline.off('source-result', source) }
+                  current = { id: m.id, segment: m.segment }
+                  lastAudio = m.final ? null : audio
+                  lastEvidence = m.final ? undefined : evidence
+                  let original = ''
+                  const source = (text: string): void => { original = text; send({ id: m.id, segment: m.segment, event: 'source', text }) }
+                  pipeline.on('source-result', source)
+                  try {
+                    turn?.throwIfAborted()
+                    if (m.final && m.segment && pipeline.canOverlapFinalTranslation && typeof pipeline.prepareFinalStreaming === 'function') {
+                      result = await prepareFinal(audio, m.segment, evidence)
+                    } else {
+                    const translated = m.segment ? (m.final ? await pipeline.finalizeStreaming(audio, 16000, evidence) : await pipeline.processStreaming(audio, 16000, evidence)) : await pipeline.process(audio, 16000)
+                    if (translated && m.final && m.segment) revisions.set(translated.timestamp, m.segment)
+                    result = { text: translated?.sourceText || original, translated: translated?.translatedText || '', targetLanguage: translated?.targetLanguage,
+                      ...(translated?.guide && { guide: translated.guide }) }
+                    }
+                  } finally { pipeline.off('source-result', source) }
+                }
               } else if (m.op === 'translate') {
                 if (typeof m.text !== 'string' || !m.text.trim() || m.text.length > 3000) throw new Error('Invalid text')
                 if (!from || !to || !ALL_LANGUAGES.includes(from) || !ALL_LANGUAGES.includes(to) || from === to) throw new Error('Invalid language')
@@ -621,19 +712,20 @@ export async function startExtensionCompanion(
                 const displacesCaptions = isDraft && requestedMode !== captionMode
                 if (displacesCaptions && !preempt.aborted) {
                   const large = await translatorFor(requestedMode)
+                  turn?.throwIfAborted()
                   const signal = japaneseQualityDraft ? AbortSignal.any([preempt, AbortSignal.timeout(4_700)]) : preempt
                   const interrupt = (): void => { large.interrupt?.('Live captions started during a large-model draft') }
                   signal.addEventListener('abort', interrupt, { once: true })
                   try {
                     // Captions may have arrived while the previous text model was
                     // being released, before this listener existed.
-                    if (signal.aborted) interrupt()
+                    signal.throwIfAborted()
                     await large.initialize()
                     signal.throwIfAborted()
                     const draft = await writtenDraft(large, m.text, writingStyle, signal, japaneseQualityDraft, youtubeGlossary)
                     result = { ...draft, ...(japaneseQualityDraft && { quality: 'quality' }) }
                   } catch (error) {
-                    if (!preempt.aborted) throw error
+                    if (turn?.aborted || !preempt.aborted) throw error
                     // The large model produced nothing before captions needed the
                     // hardware. Finish this draft on the caption model after them.
                     deferDraft(m.id, m.text, captionMode, writingStyle, japaneseQualityDraft, youtubeGlossary)
@@ -644,7 +736,8 @@ export async function startExtensionCompanion(
                     if (signal.aborted) await discardTranslator()
                   }
                 } else {
-                  const active = await translatorForText(displacesCaptions ? captionMode : requestedMode)
+                  const active = await translatorForText(displacesCaptions ? captionMode : requestedMode, turn!)
+                  turn?.throwIfAborted()
                   if (isDraft) {
                     const draft = await writtenDraft(active, m.text, writingStyle, preempt, japaneseQualityDraft, youtubeGlossary)
                     result = { ...draft, ...(japaneseQualityDraft && { quality: captureBusy || preempt.aborted ? 'fast' : 'quality' }) }
@@ -674,12 +767,12 @@ export async function startExtensionCompanion(
               }
             }
           }
-          if (m.op === 'status' || m.op === 'settings' || !['translate', 'decode', 'init', 'stop', 'release-capture'].includes(m.op || '')) {
+          if (m.op === 'settings' || !['translate', 'decode', 'init', 'stop', 'release-capture'].includes(m.op || '')) {
             await operate(localPreempt)
           } else {
             try {
               await work.run(priority, globalPreempt => operate(AbortSignal.any([localPreempt, globalPreempt])),
-                priority === 'background' && work.hasDetachedFinals ? localPreempt : undefined, read?.promote.signal)
+                priority === 'background' && work.hasDetachedFinals && turn ? AbortSignal.any([localPreempt, turn]) : turn, read?.promote.signal)
             } catch (error) {
               retryRead = canRetry(localPreempt)
               if (!retryRead) {
@@ -692,16 +785,21 @@ export async function startExtensionCompanion(
           return retryRead
         }
         const schedule = (): void => {
-          void queue.run(audioPriority, run, read?.promote.signal, interactive).then(retryRead => {
+          void queue.run(audioPriority, run, read?.promote.signal, interactive, turn).then(retryRead => {
             // A caption may interrupt an unrelated read. Give its waiters one
             // chance to finish after the caption, without reserving a second slot.
             if (retryRead) {
               retried = true
               schedule()
-            } else if (key !== undefined) {
+            } else if (key !== undefined && pendingReads.get(key) === read) {
               pendingReads.delete(key)
             }
-          }, () => { socket.destroy() })
+          }, () => {
+            if (!turn?.aborted) { socket.destroy(); return }
+            pending--
+            if (m.op === 'translate') finishTextRequest()
+            reply(disabledReply)
+          })
         }
         schedule()
       }
@@ -709,6 +807,8 @@ export async function startExtensionCompanion(
     socket.on('error', () => socket.destroy())
     socket.on('close', () => {
       closed = true
+      offPower()
+      browserTurn.abort(new Error(DISABLED))
       clearTranslatorTimer()
       browserCapture?.release()
       browserCapture = undefined

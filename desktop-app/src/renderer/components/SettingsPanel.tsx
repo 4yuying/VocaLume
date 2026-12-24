@@ -8,12 +8,15 @@ import { MobileCompanionSettings } from './settings/MobileCompanionSettings'
 import { t } from '../ui-language'
 import React, { useEffect, useRef, useState } from 'react'
 import { useSettingsState } from '../hooks/useSettingsState'
-import { SettingsNavigation, type SettingsTab } from './SettingsNavigation'
+import { SettingsNavigation, SETTINGS_TABS, type SettingsTab } from './SettingsNavigation'
 import './settings-panel.css'
+import { ToolIcon } from './ToolIcon'
+import { TranslationSwitch, inspectorLabel } from './TranslationSwitch'
+import { CaptionStage } from './CaptionStage'
 import { EXTENSION_CAPTION_DEFAULTS } from '../caption-style'
 import { Onboarding } from './Onboarding'
 import { InterfaceLanguage } from './InterfaceLanguage'
-import { useUiLanguage } from '../ui-language'
+import { uiLocale, useUiLanguage } from '../ui-language'
 import { SpeechToneSettings } from './settings/SpeechToneSettings'
 import { resolveMacSpeechEngine } from '../../engine-selection'
 import {
@@ -38,13 +41,37 @@ import {
 
 function SettingsPanel(): React.JSX.Element {
   useUiLanguage()
-  const s = useSettingsState()
+  const [enabled, setEnabled] = useState(false)
+  const [saving, setSaving] = useState(true)
+  const [powerError, setPowerError] = useState(false)
+  const [inspectorOpen, setInspectorOpen] = useState(true)
+  useEffect(() => {
+    let valid = true
+    void window.api.getTranslationEnabled().then(value => { if (valid) setEnabled(value) })
+      .catch(() => { if (valid) setPowerError(true) })
+      .finally(() => { if (valid) setSaving(false) })
+    return () => { valid = false }
+  }, [])
+  const toggle = async (): Promise<void> => {
+    if (saving) return
+    setSaving(true)
+    setPowerError(false)
+    if (enabled) setEnabled(false)
+    try { setEnabled(await window.api.setTranslationEnabled(!enabled)) }
+    catch {
+      setPowerError(true)
+      setEnabled(await window.api.getTranslationEnabled().catch(() => false))
+    } finally { setSaving(false) }
+  }
+  const power = <TranslationSwitch enabled={enabled} pending={saving} error={powerError} onToggle={() => void toggle()} />
+  const s = useSettingsState(enabled)
   const [selectedTab, setSelectedTab] = useState<SettingsTab>('translate')
   const [visited, setVisited] = useState<Partial<Record<SettingsTab, boolean>>>({ translate: true })
   const [voiceReplyPresses, setVoiceReplyPresses] = useState(0)
   const contentRef = useRef<HTMLElement>(null)
   const selectTab = (tab: SettingsTab): void => {
     setSelectedTab(tab)
+    setInspectorOpen(true)
     setVisited(previous => ({ ...previous, [tab]: true }))
     if (contentRef.current) contentRef.current.scrollTop = 0
   }
@@ -53,12 +80,20 @@ function SettingsPanel(): React.JSX.Element {
   const disabled = s.isRunning || s.isStarting
   const { mediaJobId, translatePath, cancelMediaFile, watchFolder, toggleWatchFolder, rows, editCue, reviewFile, setReviewFile,
     playbackSource, fileLanguages } = useFileTranslation({
-      disabled, handleStart: s.handleStart, handleStop: s.handleStop, setStatus: s.setStatus,
+      disabled, enabled, handleStart: s.handleStart, handleStop: s.handleStop, setStatus: s.setStatus,
       sourceLanguage: s.sourceLanguage, targetLanguage: s.targetLanguage
     })
 
   const [showOnboarding, setShowOnboarding] = useState(false)
   const [onboardingChecked, setOnboardingChecked] = useState(false)
+
+  const transcriptionTitle = {
+    en: 'Transcription only', 'zh-TW': '只轉錄原文', 'zh-CN': '仅转录原文', ja: '文字起こしのみ', ko: '받아쓰기 전용'
+  }[uiLocale()]
+  const pageTitle = t(showOnboarding ? 'Quick Start' : SETTINGS_TABS.find(tab => tab.id === selectedTab)!.label)
+  useEffect(() => {
+    if (onboardingChecked) document.title = s.platform === 'darwin' ? pageTitle : pageTitle + ' – VocaLume'
+  }, [onboardingChecked, pageTitle, s.platform])
 
   // Decide whether to show the first-run Onboarding (#708)
   useEffect(() => {
@@ -71,9 +106,15 @@ function SettingsPanel(): React.JSX.Element {
   }, [])
 
   // Listen for global shortcut actions from main process (#551)
+  const startupShortcut = useRef<string | null>(null)
+  const powerLoaded = useRef(false)
   useEffect(() => {
-    const unsub = window.api.onShortcutAction?.((action: string) => {
+    const handleShortcut = (action: string): void => {
+      // Opening settings from a shortcut can race the initial IPC preference read.
+      if (!powerLoaded.current) { startupShortcut.current = action; return }
+      if (saving) return
       if (action === 'voice-reply-toggle') {
+        if (!enabled) return
         selectTab('text')
         setVoiceReplyPresses(count => count + 1)
       } else if (action === 'toggle-capture-start' && !s.isRunning && !s.isStarting) {
@@ -81,7 +122,13 @@ function SettingsPanel(): React.JSX.Element {
       } else if (action === 'toggle-capture-stop' && s.isRunning) {
         s.handleStop()
       }
-    })
+    }
+    if (!saving && !powerLoaded.current) {
+      powerLoaded.current = true
+      if (startupShortcut.current) handleShortcut(startupShortcut.current)
+      startupShortcut.current = null
+    }
+    const unsub = window.api.onShortcutAction?.(handleShortcut)
     const unsubLang = window.api.onLanguageSwitched?.((data: { sourceLanguage: string; targetLanguage: string }) => {
       s.setSourceLanguage(data.sourceLanguage as never)
       s.setTargetLanguage(data.targetLanguage as never)
@@ -90,7 +137,7 @@ function SettingsPanel(): React.JSX.Element {
       unsub?.()
       unsubLang?.()
     }
-  }, [s.isRunning, s.isStarting, s.handleStart, s.handleStop])
+  }, [enabled, saving, s.isRunning, s.isStarting, s.handleStart, s.handleStop])
 
   // A finished livestream ends the session with its last sentence already captioned.
   useEffect(() => s.audio.onSourceEnded(reason => {
@@ -105,8 +152,12 @@ function SettingsPanel(): React.JSX.Element {
   // Show the three-step onboarding for first-time users (#708)
   if (showOnboarding) {
     return (
-      <div style={containerStyle}>
-        <InterfaceLanguage />
+      <div className="setup-shell" data-os={s.platform}>
+        <header className="settings-header">
+          <h1><img src="./vocalume.png" alt="" />VocaLume</h1>
+          {power}
+          <InterfaceLanguage />
+        </header>
         <Onboarding onComplete={() => setShowOnboarding(false)} />
       </div>
     )
@@ -115,7 +166,7 @@ function SettingsPanel(): React.JSX.Element {
   const captionModeControl = (
     <>
           {(s.platform === 'win32' || s.platform === 'darwin') && (
-            <label className="settings-field" style={{ marginBottom: '14px' }}>
+            <label className="settings-field caption-mode">
               {t('字幕顯示')}
               <select value={s.captionMode} onChange={event => {
                 const mode = event.target.value === 'record' ? 'record' : 'realtime'
@@ -131,16 +182,24 @@ function SettingsPanel(): React.JSX.Element {
   )
 
   return (
-    <div className="settings-shell">
+    <div className="settings-shell" data-os={s.platform} data-inspector={inspectorOpen}>
       <header className="settings-header">
+        <h1><img src="./vocalume.png" alt="" />VocaLume</h1>
+        {power}
         <InterfaceLanguage />
-        <h1>VocaLume</h1>
+        {selectedTab !== 'more' && selectedTab !== 'files' && selectedTab !== 'models' &&
+          <button type="button" className="inspector-toggle" title={inspectorLabel()} aria-label={inspectorLabel()}
+            aria-expanded={inspectorOpen} onClick={() => setInspectorOpen(open => !open)}>
+            <ToolIcon name="inspector" />
+          </button>}
       </header>
+      <div className="settings-layout">
       <SettingsNavigation selected={selectedTab} onSelect={selectTab} />
       <main className="settings-content" ref={contentRef}>
-        {disabled && selectedTab !== 'text' && <div className="settings-notice">{t("Translation is active. Stop to change languages or models; subtitle appearance can be adjusted now.")}</div>}
-        {s.crashedSession && !s.isRunning && <CrashRecoveryBanner isStarting={s.isStarting} onResume={s.handleResume} onDismiss={s.handleDismissResume} />}
+        {disabled && selectedTab !== 'text' && <div className="settings-notice">{enabled ? t("Translation is active. Stop to change languages or models; subtitle appearance can be adjusted now.") : transcriptionTitle}</div>}
+        {s.crashedSession && !s.isRunning && <CrashRecoveryBanner isStarting={s.isStarting || !enabled} onResume={s.handleResume} onDismiss={s.handleDismissResume} />}
       <ModelDownloadProgress
+        offer={enabled || selectedTab === 'models'}
         onSwitchToLocal={(engine) => {
           s.setEngineMode(engine as never)
           window.api.saveSettings({ translationEngine: engine })
@@ -152,9 +211,10 @@ function SettingsPanel(): React.JSX.Element {
       />
 
         <section id="settings-panel-translate" role="tabpanel" aria-labelledby="settings-tab-translate" tabIndex={0} hidden={selectedTab !== 'translate'}>
-          <h2>{t("What would you like to translate?")}</h2>
-          {captionModeControl}
+          <div className="workspace-canvas">
+          <h2>{enabled ? t("What would you like to translate?") : transcriptionTitle}</h2>
           <LanguageSettings
+            transcriptionOnly={!enabled}
             sourceLanguage={s.sourceLanguage}
             onSourceLanguageChange={s.setSourceLanguage}
             targetLanguage={s.targetLanguage}
@@ -162,7 +222,18 @@ function SettingsPanel(): React.JSX.Element {
             disabled={disabled}
           />
 
-      <AudioSettings
+          <div className="stage-bar live-preview-bar">
+            {captionModeControl}
+            <span className="stage-name">{t('字幕外觀預覽')}</span>
+            <button type="button" onClick={() => {
+              selectTab('subtitles')
+              document.getElementById('settings-tab-subtitles')?.focus()
+            }}><ToolIcon name="more" />{t('字幕外觀')}</button>
+          </div>
+          <CaptionStage settings={s} monitor={selectedTab === 'translate'} transcriptionOnly={!enabled} />
+          </div>
+          <div className="inspector">
+          <AudioSettings
         showLevel={selectedTab === 'translate'}
         audio={s.audio}
         disabled={disabled}
@@ -183,12 +254,13 @@ function SettingsPanel(): React.JSX.Element {
             orgGlossaryTerms={s.orgGlossaryTerms}
             onOrgGlossaryTermsChange={s.setOrgGlossaryTerms}
           />
+          </div>
 
         </section>
         <section id="settings-panel-files" role="tabpanel" aria-labelledby="settings-tab-files" tabIndex={0} hidden={selectedTab !== 'files'}>
           {visited.files && <FileTranslationSettings
             active={selectedTab === 'files'}
-            disabled={disabled || mediaJobId !== null}
+            disabled={!enabled || disabled || mediaJobId !== null}
             jobId={mediaJobId}
             watchFolder={watchFolder}
             onToggleWatchFolder={toggleWatchFolder}
@@ -204,7 +276,13 @@ function SettingsPanel(): React.JSX.Element {
         </section>
         <section id="settings-panel-subtitles" role="tabpanel" aria-labelledby="settings-tab-subtitles" tabIndex={0} hidden={selectedTab !== 'subtitles'}>
           {visited.subtitles && <>
-            <h2>{t("Subtitles & OBS")}</h2>
+            <div className="workspace-canvas">
+              <h2>{t("Subtitles & OBS")}</h2>
+              <CaptionStage settings={s} transcriptionOnly={!enabled} />
+              <ObsCaptionSettings />
+              <MobileCompanionSettings />
+            </div>
+            <div className="inspector">
           {captionModeControl}
           <SubtitleSettings
             fontSize={s.subtitleFontSize}
@@ -258,8 +336,6 @@ function SettingsPanel(): React.JSX.Element {
             onDisplayChange={s.handleDisplayChange}
           />
 
-            <ObsCaptionSettings />
-            <MobileCompanionSettings />
             <details className="settings-disclosure"><summary>{t("Reading & accessibility")}</summary>
           <AccessibilitySettings
             highContrast={s.accessibility.highContrast}
@@ -275,10 +351,12 @@ function SettingsPanel(): React.JSX.Element {
           />
 
             </details>
+            </div>
           </>}
         </section>
         <section id="settings-panel-models" role="tabpanel" aria-labelledby="settings-tab-models" tabIndex={0} hidden={selectedTab !== 'models'}>
           {visited.models && <>
+            <div className="workspace-canvas model-workspace">
             <h2>{t("Models & translation quality")}</h2>
       <ConfigSummary
         sttEngine={s.macEngines ? resolveMacSpeechEngine(s.sourceLanguage, s.sttEngine, s.macEngines) : s.sttEngine}
@@ -364,6 +442,7 @@ function SettingsPanel(): React.JSX.Element {
           />
 
             </details>
+            </div>
           </>}
         </section>
         <section id="settings-panel-more" role="tabpanel" aria-labelledby="settings-tab-more" tabIndex={0} hidden={selectedTab !== 'more'}>
@@ -394,7 +473,7 @@ function SettingsPanel(): React.JSX.Element {
         sessions={s.sessions}
       />
 
-              {!s.sessions.length && !s.lastTranscriptPath && <p className="settings-intro">{t("Completed sessions will appear here.")}</p>}
+              {!s.sessions.length && !s.lastTranscriptPath && <p className="empty-session"><ToolIcon name="history" />{t("Completed sessions will appear here.")}</p>}
             </details>
             <details className="settings-disclosure"><summary>{t("Keyboard shortcuts")}</summary><KeyboardShortcuts /></details>
             <details className="settings-disclosure"><summary>{t("Help & updates")}</summary><UpdateStatus /><SupportSettings /></details>
@@ -402,16 +481,17 @@ function SettingsPanel(): React.JSX.Element {
           </>}
         </section>
         <section id="settings-panel-text" role="tabpanel" aria-labelledby="settings-tab-text" tabIndex={0} hidden={selectedTab !== 'text'}>
-          {visited.text && <><VoiceReply shortcutPresses={voiceReplyPresses} /><TextTranslation active={selectedTab === 'text'} /></>}
+          {visited.text && <>
+            <div className="workspace-canvas"><TextTranslation enabled={enabled} active={selectedTab === 'text'} /></div>
+            <div className="inspector"><VoiceReply enabled={enabled} shortcutPresses={voiceReplyPresses} /></div>
+          </>}
         </section>
       </main>
+      </div>
       <footer className="settings-footer" hidden={selectedTab === 'text' && !disabled}>
         <div className="settings-footer-actions">
-          <div>
-            <button type="button" className="settings-save" onClick={s.handleSaveSettings} disabled={s.isStarting}>{t("Save settings")}</button>
-          </div>
-          <div>
-      <SessionControls view="controls"
+          <button type="button" className="settings-save" onClick={s.handleSaveSettings} disabled={s.isStarting}><ToolIcon name="save" />{t("Save settings")}</button>
+      <SessionControls view="controls" enabled={enabled}
         isRunning={s.isRunning}
         isStarting={s.isStarting}
         engineMode={s.engineMode}
@@ -432,7 +512,6 @@ function SettingsPanel(): React.JSX.Element {
         sessions={s.sessions}
       />
 
-          </div>
         </div>
       </footer>
     </div>
@@ -442,8 +521,8 @@ function SettingsPanel(): React.JSX.Element {
 const containerStyle: React.CSSProperties = {
   padding: '1.25rem 1.5rem',
   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-  color: '#e2e8f0',
-  background: '#0f172a',
+  color: '#e2e2e2',
+  background: '#1c1c1c',
   minHeight: '100%',
   fontSize: '0.875rem'
 }

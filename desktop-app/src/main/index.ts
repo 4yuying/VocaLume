@@ -7,6 +7,7 @@ import { publishMobileCaption, setMobileCaptioning, stopMobileCompanion } from '
 import { updatePerformanceState } from './performance-state'
 import { startMacLowPowerMonitor } from './mac-low-power'
 import { bindMemoryPressure } from './memory-pressure'
+import { power } from './translation-power'
 import { isUiTest } from './ui-test-mode'
 import { initAutoUpdater } from './auto-updater'
 import type { Language } from '../engines/types'
@@ -301,6 +302,11 @@ async function initPipeline(): Promise<void> {
   }
 
   const liveRevisions = new LiveCaptionRevisions()
+  power.onChange(() => {
+    liveRevisions.clear()
+    void clearObsCaption()
+    ctx.mainWindow?.webContents.send('subtitle-clear')
+  })
   ctx.pipeline.on('state-change', state => {
     if (state === PipelineState.RUNNING) setMobileCaptioning(true)
     if (state !== PipelineState.RUNNING) {
@@ -320,6 +326,7 @@ async function initPipeline(): Promise<void> {
 
   // Late speaker metadata never replaces a translation, appends history or triggers speech.
   ctx.pipeline.on('overlap-caption', data => {
+    if (!power.enabled || ctx.pipeline?.transcriptionOnly) return
     const window = ctx.subtitleWindow
     if (window && !window.isDestroyed()) window.webContents.send('overlap-caption', data)
   })
@@ -330,6 +337,7 @@ async function initPipeline(): Promise<void> {
 
   // Forward results to subtitle window and logger
   ctx.pipeline.on('result', (result: TranslationResult) => {
+    if ((!power.enabled || ctx.pipeline?.transcriptionOnly) && result.translatedText) return
     liveRevisions.record(result)
     publishObsCaption(result)
     if (!result.isInterim && result.translatedText.trim()) {
@@ -353,6 +361,7 @@ async function initPipeline(): Promise<void> {
 
   // Forward interim (streaming) results to subtitle window
   const sendOverlayPreview = (channel: 'interim-result' | 'draft-result', result: TranslationResult & { translationFailed?: boolean }): void => {
+    if ((!power.enabled || ctx.pipeline?.transcriptionOnly) && result.translatedText) return
     const overlay = ctx.subtitleWindow
     if (overlay?.isVisible() && !overlay.isMinimized()) sendOverlayCaption(ctx, channel, result)
   }
@@ -383,6 +392,7 @@ async function initPipeline(): Promise<void> {
   })
 
   ctx.pipeline.on('ger-corrected', (revision: TranslationResult) => {
+    if (!power.enabled || ctx.pipeline?.transcriptionOnly) return
     const accepted = liveRevisions.correct(revision)
     if (!accepted) return
     // Keep the version in history without counting or speaking it again.
@@ -568,9 +578,12 @@ app.whenReady().then(async () => {
 
   // #694: Start progressive model download for instant offline start
   // Tier 1 (fast-start ~371MB) downloads first, Tier 2 (full-quality) follows
+  if (!power.enabled) return
+  const firstRun = power.signal
   if (store.get('isFirstRun') && !isTier1Ready()) {
     // Delay to avoid competing with app startup I/O
     setTimeout(() => {
+      if (firstRun.aborted) return
       startOnboardingDownload(ctx.mainWindow).then((engineMode) => {
         if (engineMode) {
           log.info(`Tier 1 models ready: ${engineMode} — basic offline translation available`)
@@ -582,6 +595,7 @@ app.whenReady().then(async () => {
   } else if (store.get('isFirstRun') && isTier1Ready() && !isTier2Ready()) {
     // Tier 1 is ready but Tier 2 still needs downloading — resume in background
     setTimeout(() => {
+      if (firstRun.aborted) return
       startOnboardingDownload(ctx.mainWindow).catch((err) => {
         log.error('Tier 2 background download failed:', err)
       })

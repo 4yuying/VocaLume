@@ -4,6 +4,18 @@
 
 [Chinese installation video (~2 minutes)](https://github.com/4yuying/VocaLume/releases/download/beta-v4.6.2/VocaLume-Chrome-Setup-Guide-Final-ZH.mp4). The video uses the 4.6.0 interface. Follow the written steps below for the current App connection, model download and first capture.
 
+## Controls in 4.8.0
+
+**Desktop and extension controls.** Select speech and translation models in one place. Preview captions on the live screen and collapse the settings panel. Adjust playback volume or stop capture from the bottom of the extension panel.
+
+**Transcription only.** The app and extension have separate translation switches. Turning one off cancels pending translations and keeps the original text, history and preferences. Turning it back on handles new content only. Changing the desktop switch stops desktop capture. Start capture again to continue. Enable both switches for browser captions translated by the desktop engine. Update both components together.
+
+**Video sound only.** On a YouTube video in a supported Chromium browser, choose this caption source before starting capture. It isolates player sound from other tab audio. Stopping capture restores the volume. Use the extension for near-silent playback. Muting the player itself may interrupt captions. Restart capture after reloading. Protected videos are unsupported.
+
+**Floating captions.** More sites now show a single draggable caption window that follows full-screen changes where supported. Firefox still lacks tab capture.
+
+**Desktop shortcuts.** The eight default global shortcuts no longer activate automatically. Saved custom bindings are preserved. Use the app controls, including Voice reply, if you have no shortcut.
+
 ## Desktop App
 
 The [4.7.2 release](https://github.com/4yuying/VocaLume/releases/tag/4.7.2) provides a DMG or ZIP for Apple Silicon (arm64) and Intel Macs, an EXE for Windows x64 and an AppImage for Linux x64. Verify the file against `SHA256SUMS.txt`. These packages have no publisher signature. Mac builds are ad hoc signed and not notarized. Quit other VocaLume versions before opening the app. A normal launch reuses local settings, models and browser companion registration.

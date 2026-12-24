@@ -35,3 +35,45 @@ li > .vlr-tr, td > .vlr-tr, th > .vlr-tr, [data-vlr-seg] > .vlr-tr { margin-top:
   box-decoration-break: clone;
   text-shadow: 0 0 2px #000, 0 0 4px #000;
 }
+
+/* Only expand the text owner while bilingual output is attached. */
+[data-vlr-block][data-vlr-expand] {
+  -webkit-line-clamp: unset !important;
+  max-height: none !important;
+  height: auto !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+[data-vlr-block][data-vlr-wrap] { flex-wrap: wrap !important; }
+[data-vlr-block] > .vlr-tr[data-vlr] {
+  flex: 1 0 100% !important;
+  min-width: 0 !important;
+  overflow-wrap: anywhere !important;
+  white-space: pre-wrap !important;
+  text-overflow: clip !important;
+  line-height: max(1.4em, 1lh);
+}
+
+/* The separator collapses at a line break. Keep each short translation
+   together when the remaining part of the source line is too narrow. */
+[data-vlr-block]:not([data-vlr-wrap]) > .vlr-tr[data-vlr][data-vlr-label] {
+  display: inline !important;
+  line-height: inherit !important;
+  white-space: normal !important;
+  margin: 0 !important;
+  font-size: inherit !important;
+}
+[data-vlr-block]:not([data-vlr-wrap]) > .vlr-tr[data-vlr][data-vlr-label]::before {
+  content: ' ' !important;
+  white-space: normal !important;
+  word-spacing: .35em !important;
+}
+[data-vlr-block] > .vlr-tr[data-vlr][data-vlr-label] > [data-vlr-phrase] {
+  all: unset !important;
+  line-height: max(1.4em, 1lh) !important;
+  display: inline-block !important;
+  max-inline-size: 100% !important;
+  overflow-wrap: anywhere !important;
+  white-space: pre-wrap !important;
+  text-align: start !important;
+}

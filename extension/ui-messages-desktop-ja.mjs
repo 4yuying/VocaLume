@@ -1,5 +1,7 @@
 // Desktop settings, onboarding, and status text.
 export const UI_DESKTOP_JA = {
+  "Google Translate (no API key)": "Google 翻訳（API キー不要）",
+  "Recognized text is sent to Google Translate. Internet connection required.": "認識したテキストを Google 翻訳に送信します。インターネット接続が必要です。",
   "Mobile companion": "スマートフォン連携",
   "Use your phone to translate text or read live captions from this computer.": "このパソコンの翻訳機能とライブ字幕をスマートフォンで利用できます。",
   "Stop mobile companion": "スマートフォン連携を停止",

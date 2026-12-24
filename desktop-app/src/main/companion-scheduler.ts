@@ -23,10 +23,23 @@ export class CompanionScheduler {
   private highStreak = 0
   private idleWaiters: Array<() => void> = []
 
-  run<T>(audioPriority: boolean, operation: (preempt: AbortSignal) => Promise<T>, promoteSignal?: AbortSignal, interactive = false): Promise<T> {
+  run<T>(audioPriority: boolean, operation: (preempt: AbortSignal) => Promise<T>, promoteSignal?: AbortSignal, interactive = false, cancelSignal?: AbortSignal): Promise<T> {
     audioPriority ||= !!promoteSignal?.aborted
     const result = new Promise<T>((resolve, reject) => {
+      if (cancelSignal?.aborted) { reject(cancelSignal.reason); return }
+      const cancel = (): void => {
+        for (const list of [this.normal, this.interactive, this.high]) {
+          const index = list.indexOf(task)
+          if (index >= 0) {
+            list.splice(index, 1)
+            promoteSignal?.removeEventListener('abort', promote)
+            reject(cancelSignal?.reason)
+            break
+          }
+        }
+      }
       const task = async (preempt: AbortSignal): Promise<void> => {
+        cancelSignal?.removeEventListener('abort', cancel)
         try { resolve(await operation(preempt)) } catch (error) { reject(error) }
         finally { promoteSignal?.removeEventListener('abort', promote) }
       }
@@ -42,6 +55,7 @@ export class CompanionScheduler {
         this.high.push(task)
         this.preemptActive(new Error('Preempted by live audio'))
       }
+      cancelSignal?.addEventListener('abort', cancel, { once: true })
       if (!audioPriority) promoteSignal?.addEventListener('abort', promote, { once: true })
       ;(audioPriority ? this.high : interactive ? this.interactive : this.normal).push(task)
     })

@@ -61,9 +61,9 @@ test('Japanese and Korean localize both popup and desktop copy', () => {
   assert.equal(translateUiText('允許 example.org 翻譯', 'ko'), 'example.org에서 번역 허용');
   assert.match(translateUiText('Watch folder and translate automatically', 'ja'), /フォルダ/);
   assert.match(translateUiText('Watch folder and translate automatically', 'ko'), /폴더/);
-  assert.equal(translateUiText('自動（依 IP 地區）', 'en'), 'Automatic (IP region)');
-  assert.equal(translateUiText('自動（依 IP 地區）', 'ja'), '自動（IP アドレスの地域）');
-  assert.equal(translateUiText('自動（依 IP 地區）', 'ko'), '자동 (IP 주소 지역)');
+  assert.equal(translateUiText('自動', 'en'), 'Automatic');
+  assert.equal(translateUiText('自動', 'ja'), '自動');
+  assert.equal(translateUiText('自動', 'ko'), '자동');
 });
 
 test('unrecognized content and proper names remain literal; the formatter executes no markup', () => {

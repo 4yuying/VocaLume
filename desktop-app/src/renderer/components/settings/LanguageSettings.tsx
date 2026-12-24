@@ -1,5 +1,7 @@
+import { FittingSelect } from './FittingSelect'
 import { t } from '../../ui-language'
 import React from 'react'
+import { ToolIcon } from '../ToolIcon'
 import { Section } from './Section'
 import { ALL_LANGUAGES, LANGUAGE_LABELS, selectStyle } from './shared'
 import type { Language, SourceLanguage } from './shared'
@@ -10,6 +12,7 @@ interface LanguageSettingsProps {
   targetLanguage: Language
   onTargetLanguageChange: (v: Language) => void
   disabled: boolean
+  transcriptionOnly?: boolean
 }
 
 export function LanguageSettings({
@@ -17,14 +20,15 @@ export function LanguageSettings({
   onSourceLanguageChange,
   targetLanguage,
   onTargetLanguageChange,
-  disabled
+  disabled,
+  transcriptionOnly = false
 }: LanguageSettingsProps): React.JSX.Element {
   return (
     <Section label={t("Language")}>
-      <div style={{ display: 'flex', gap: '8px', alignItems: 'end' }}>
+      <div className="text-translation-languages">
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginBottom: '4px' }}>{t("Spoken language")} </div>
-          <select
+          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--label)', marginBottom: '4px' }}>{t("Spoken language")} </div>
+          <FittingSelect
             value={sourceLanguage}
             onChange={(e) => {
               const newSource = e.target.value as SourceLanguage
@@ -42,20 +46,20 @@ export function LanguageSettings({
             {ALL_LANGUAGES.map((lang) => (
               <option key={lang} value={lang}>{t(LANGUAGE_LABELS[lang])}</option>
             ))}
-          </select>
+          </FittingSelect>
         </div>
         <button type="button" aria-label={t("Swap translation languages")}
           title={sourceLanguage === 'auto' ? t("Choose a spoken language before swapping") : t("Swap languages")}
-          disabled={disabled || sourceLanguage === 'auto' || sourceLanguage === 'yue'}
+          disabled={disabled || transcriptionOnly || sourceLanguage === 'auto' || sourceLanguage === 'yue'}
           onClick={() => {
             if (sourceLanguage === 'auto' || sourceLanguage === 'yue') return
             onSourceLanguageChange(targetLanguage)
             onTargetLanguageChange(sourceLanguage)
           }}
-          style={{ minWidth: 36, height: 40, padding: 0, background: 'transparent', border: 0, color: '#8ce4d4', fontSize: 22, cursor: 'pointer' }}>⇄</button>
+          ><ToolIcon name="swap" /></button>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginBottom: '4px' }}>{t("Translate into")} </div>
-          <select
+          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--label)', marginBottom: '4px' }}>{t("Translate into")} </div>
+          <FittingSelect
             value={targetLanguage}
             onChange={(e) => {
               const newTarget = e.target.value as Language
@@ -65,14 +69,14 @@ export function LanguageSettings({
               }
             }}
             style={selectStyle}
-            disabled={disabled}
+            disabled={disabled || transcriptionOnly}
             aria-label={t("Target language")}
           >
             <option value="yue">{t("Spoken Cantonese")} · Hy-MT3</option>
             {ALL_LANGUAGES.map((lang) => (
               <option key={lang} value={lang}>{t(LANGUAGE_LABELS[lang])}</option>
             ))}
-          </select>
+          </FittingSelect>
         </div>
       </div>
     </Section>

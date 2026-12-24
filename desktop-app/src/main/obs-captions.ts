@@ -14,7 +14,7 @@ function isCaptionMode(value: unknown): value is ObsCaptionMode {
 }
 
 type Transport = 'file' | 'push'
-type Caption = { sourceText: string; translatedText: string; timestamp?: number; captionRevision?: number; isInterim?: boolean }
+type Caption = { transcriptionOnly?: boolean; sourceText: string; translatedText: string; timestamp?: number; captionRevision?: number; isInterim?: boolean }
 let recordMode = (process.platform === 'win32' || process.platform === 'darwin') && store.get('subtitleSettings')?.captionMode === 'record'
 let captions: Array<{ text: string; timestamp?: number }> = []
 const savedTimeout = store.get('obsCaptionTimeout')
@@ -242,8 +242,8 @@ function wrapObsText(text: string): string {
 }
 
 // Keep only the selected text in the four-caption history, shared by all OBS outputs.
-function captionText({ sourceText, translatedText }: Caption): string {
-  if (mode === 'source') {
+function captionText({ sourceText, translatedText, transcriptionOnly }: Caption): string {
+  if (mode === 'source' || (mode === 'bilingual' && transcriptionOnly)) {
     return sourceText.split(/[\r\n\u2028\u2029]+/u).map(line => line.trim()).filter(Boolean).join('\n')
   }
   const translation = translatedText?.trim()

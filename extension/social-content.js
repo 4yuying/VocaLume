@@ -366,6 +366,7 @@
     if (!line) {
       line = document.createElement('div');
       line.className = `jtl-social-translation${isTitle ? ' jtl-social-title' : ''}`;
+      if (site === 'generic') line.dataset.site = site;
       if (site === 'discord') {
         line.dataset.site = 'discord';
         discordLines.set(node, line);
@@ -581,6 +582,7 @@
     composerLayoutObserver?.disconnect();
     const controls = document.createElement('div');
     controls.className = 'jtl-social-controls';
+    if (site === 'generic') controls.dataset.site = site;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'jtl-social-language';
@@ -698,8 +700,9 @@
         end(shown, inserted ? '已放入譯文，確認後自行送出' : '留言框未接受譯文；請複製下方草稿後貼入。');
       } catch (error) {
         clearTimeout(slowTimer); clearTimeout(deadline);
+        if (!enabled || currentEpoch !== epoch) return;
         end(current(), contextInvalid ? contextRecoveryMessage
-          : error?.message === '翻譯逾時' ? '翻譯逾時，請再試一次。' : '翻譯失敗，請再試一次。');
+          : error?.message === '翻譯逾時' ? '翻譯逾時，請再試一次。' : error?.message === 'TRANSLATION_DISABLED' ? '請在 VocaLume 桌面 App 開啟翻譯。' : '翻譯失敗，請再試一次。');
       } finally {
         draftsInFlight.delete(box);
         // A request dropped because the settings or the editor changed leaves no stale 「翻譯中…」.
@@ -746,6 +749,12 @@
     if (isUsableComposer(box)) installComposer(box, true);
   }
 
+  // Only descendants of the full-screen element are visible in full screen.
+  function mountCaptionBox() {
+    const parent = document.fullscreenElement || document.body;
+    if (captionBox && captionBox.parentElement !== parent) parent.append(captionBox);
+  }
+
   function installCaptionBox() {
     if (window.top !== window || captionBox?.isConnected || !document.body) return;
     captionBox = document.createElement('div');
@@ -754,7 +763,7 @@
     captionBox.hidden = true;
     captionBox.controller = new window.JtlCaptionWindow(captionBox, `${site}CaptionRect`);
     lastSubtitleSignature = '';
-    document.body.append(captionBox);
+    mountCaptionBox();
   }
 
   function renderSubtitles(data) {
@@ -823,23 +832,33 @@
     }
   }
 
-  function setEnabled(value) {
+  function setEnabled(value, resuming = false) {
     enabled = value !== false;
     pageObserver?.sync?.();
     epoch++;
     translated = new WeakMap();
     if (!enabled) {
       document.querySelectorAll('.jtl-social-translation,.jtl-social-controls').forEach(node => node.remove());
+      for (const task of translationQueue.splice(0)) task.reject(new Error('TRANSLATION_DISABLED'));
+      translationInFlight.clear();
+      cache.clear();
       activeComposer = null;
       activeControls = null;
       composerLayoutObserver?.disconnect();
     }
-    else scan();
+    else if (resuming) {
+      // Reattach controls and listen for new messages. Do not resend an
+      // interrupted chat backlog just because the switch was re-enabled.
+      for (const selector of composerSelectors) {
+        const box = domChanges.select(undefined, selector).find(isUsableComposer);
+        if (box) { installComposer(box); break; }
+      }
+    } else scan();
   }
 
-  let extensionOn = true;
-  function applyTextAccess() {
-    setEnabled(extensionOn && globalTextEnabled && currentSiteEnabled);
+  let translateOn = true, extensionOn = true;
+  function applyTextAccess(resuming = false) {
+    setEnabled(extensionOn && translateOn && globalTextEnabled && currentSiteEnabled, resuming);
   }
 
   chrome.runtime.onMessage.addListener(payload => {
@@ -848,7 +867,8 @@
       renderSubtitles({running: payload.running??Boolean(payload.item), items: [payload.item]});
     }
   });
-  chrome.storage.local.get(['websiteTextOptInEnabled','languageSettings','genericSiteAccess','streamerChatMode','captionsHidden','extensionEnabled']).then(settings => {
+  chrome.storage.local.get(['websiteTextOptInEnabled','languageSettings','genericSiteAccess','streamerChatMode','captionsHidden','extensionEnabled','translationEnabled']).then(settings => {
+    translateOn = settings.translationEnabled !== false;
     extensionOn = settings.extensionEnabled !== false;
     streamerChatMode = settings.streamerChatMode === true;
     languageSettings={...languageSettings,...(settings.languageSettings||{})};
@@ -859,6 +879,7 @@
   });
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.websiteTextOptInEnabled) {globalTextEnabled=changes.websiteTextOptInEnabled.newValue === true;applyTextAccess();}
+    if (area === 'local' && changes.translationEnabled) { translateOn = changes.translationEnabled.newValue !== false; applyTextAccess(translateOn); }
     if (area === 'local' && changes.extensionEnabled) {extensionOn=changes.extensionEnabled.newValue !== false;applyTextAccess();}
     if (area === 'local' && changes.genericSiteAccess && !dedicatedSite) {currentSiteEnabled=changes.genericSiteAccess.newValue?.[host] === true;applyTextAccess();}
     if (area === 'local' && changes.streamerChatMode && site === 'twitch') {
@@ -885,6 +906,7 @@
     active: () => enabled && !contextInvalid && !document.hidden,
     attributeFilter: ['contenteditable', 'disabled', 'aria-disabled', 'data-testid', 'data-a-target', 'data-test-selector', 'data-e2e', 'role', 'aria-live']
   });
+  document.addEventListener('fullscreenchange', mountCaptionBox);
   document.addEventListener('focusin', focusedComposer, true);
   document.addEventListener('input', event => {
     if (activeComposer === composerFromEvent(event)) activeControls?.noteDraftEdit();

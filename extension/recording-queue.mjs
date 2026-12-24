@@ -92,7 +92,7 @@ export class RecordingQueue {
   this.history=history||(factory?new RecordingHistory(factory):null);
   this.byKey=new Map();this.waiting=new Set();this.views=new Map();
   this.pendingCount=0;this.failureCount=0;this.viewOrder=0;
-  this.busy=false;this.writes=Promise.resolve();
+  this.enabled=true;this.generation=0;this.busy=false;this.writes=Promise.resolve();
  }
  get entries(){return [...this.byKey.values()];}
  get pending(){return this.pendingCount;}
@@ -144,6 +144,7 @@ export class RecordingQueue {
    if(state!==raw.state)recovered.push(entry);
   }
   if(this.history&&recovered.length)await this.persist(recovered);
+  if(!this.enabled){this.enabled=true;this.setEnabled(false);return;}
   this.onChange();this.pump();
  }
  persist(changed,{insertOnly=false}={}){
@@ -160,7 +161,20 @@ export class RecordingQueue {
    if(old.state==='done'&&!this.views.get(old.session)?.has(old.group))this.byKey.delete(key);
   }
  }
+ setEnabled(enabled){
+  if(this.enabled===enabled)return;
+  this.enabled=enabled;this.generation++;
+  if(enabled)return;
+  const changed=[];
+  for(const entry of this.byKey.values()){
+   if(!needsTranslation(entry.state))continue;
+   this.changeState(entry,'failed');entry.error='TRANSLATION_DISABLED';changed.push(entry);
+  }
+  this.waiting.clear();this.onChange();
+  if(changed.length)this.persist(changed).catch(this.onError);
+ }
  async add(row){
+  const generation=this.generation;
   if(this.byKey.has(row.key))return;
   const entry={...row,translated:''};this.byKey.set(entry.key,entry);
   // Queue eligibility begins only after the original has been committed.
@@ -177,6 +191,10 @@ export class RecordingQueue {
     await this.persist([entry]);this.waiting.add(entry.key);
    }
   }catch(error){this.byKey.delete(entry.key);this.waiting.delete(entry.key);this.onError(error);throw error;}
+  if(!this.enabled||generation!==this.generation){
+   this.changeState(entry,'failed');this.waiting.delete(entry.key);entry.error='TRANSLATION_DISABLED';
+   await this.persist([entry]);this.onChange();return;
+  }
   this.onChange();this.pump();
  }
  async updateExternal(row){
@@ -197,13 +215,15 @@ export class RecordingQueue {
     if(key===undefined)break;
     const entry=this.byKey.get(key);this.waiting.delete(key);
     if(!entry||entry.state!=='pending')continue;
+    const generation=this.generation;
     this.changeState(entry,'working');this.onChange();
     let timer;
     try{
-     entry.translated=await Promise.race([this.translate(entry.original,entry),
+     const translated=await Promise.race([this.translate(entry.original,entry),
       new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('翻譯逾時，可重試')),this.timeoutMs);})]);
-     delete entry.error;this.changeState(entry,'done');
-    }catch(error){entry.error=String(error.message||error);this.changeState(entry,'failed');}
+     if(generation!==this.generation)continue;
+     entry.translated=translated;delete entry.error;this.changeState(entry,'done');
+    }catch(error){if(generation!==this.generation)continue;entry.error=String(error.message||error);this.changeState(entry,'failed');}
     finally{clearTimeout(timer);}
     try{await this.persist([entry]);this.compact(entry);}catch(error){this.onError(error);break;}
     this.onChange();
@@ -211,8 +231,10 @@ export class RecordingQueue {
   }finally{this.busy=false;}
  }
  async retry(){
+  const generation=this.generation;
   const failed=this.history?await this.history.failedEntries():this.entries.filter(entry=>entry.state==='failed');
   const changed=[];
+  if(!this.enabled||generation!==this.generation)return;
   for(const row of failed){
    let entry=this.byKey.get(row.key);
    if(!entry){entry={...row};this.byKey.set(row.key,entry);}
