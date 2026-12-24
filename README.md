@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/4yuying/VocaLume/releases/tag/4.7.2"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="Latest release"></a>
+  <a href="https://github.com/4yuying/VocaLume/releases/tag/4.8.0"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="Latest release"></a>
   <a href="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml"><img src="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml/badge.svg" alt="Compatibility and stability gates"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-informational" alt="Platforms: Windows and macOS">
   <img src="https://img.shields.io/badge/status-stable-brightgreen" alt="Status: stable">
@@ -36,16 +36,16 @@ VocaLume is a desktop app and browser extension. The app listens to your compute
 
 ## Download
 
-**Latest: [VocaLume 4.7.2](https://github.com/4yuying/VocaLume/releases/tag/4.7.2)**. Pick the file for your computer; you do not need the *Source code* archives.
+**Latest: [VocaLume 4.8.0](https://github.com/4yuying/VocaLume/releases/tag/4.8.0)**. Pick the file for your computer; you do not need the *Source code* archives.
 
 | Your computer | Installer |
 | --- | --- |
-| Windows x64 | [VocaLume.Setup.4.7.2.exe](https://github.com/4yuying/VocaLume/releases/download/4.7.2/VocaLume.Setup.4.7.2.exe) |
-| Mac · Apple Silicon (M1–M5) | [VocaLume-4.7.2-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/4.7.2/VocaLume-4.7.2-arm64.dmg) |
-| Mac · Intel | [VocaLume-4.7.2.dmg](https://github.com/4yuying/VocaLume/releases/download/4.7.2/VocaLume-4.7.2.dmg) |
-| Browser extension · Windows (Chrome / Edge) | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.7.2/vocalume-extension-windows.zip) |
-| Browser extension · universal (Chrome / Edge / Opera GX; includes Windows setup) | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.7.2/vocalume-extension.zip) |
-| Linux x64 · experimental | [VocaLume-4.7.2.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.7.2/VocaLume-4.7.2.AppImage) |
+| Windows x64 | [VocaLume.Setup.4.8.0.exe](https://github.com/4yuying/VocaLume/releases/download/4.8.0/VocaLume.Setup.4.8.0.exe) |
+| Mac · Apple Silicon (M1–M5) | [VocaLume-4.8.0-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/4.8.0/VocaLume-4.8.0-arm64.dmg) |
+| Mac · Intel | [VocaLume-4.8.0.dmg](https://github.com/4yuying/VocaLume/releases/download/4.8.0/VocaLume-4.8.0.dmg) |
+| Browser extension · Windows (Chrome / Edge) | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.8.0/vocalume-extension-windows.zip) |
+| Browser extension · universal (Chrome / Edge / Opera GX; includes Windows setup) | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.8.0/vocalume-extension.zip) |
+| Linux x64 · experimental | [VocaLume-4.8.0.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.8.0/VocaLume-4.8.0.AppImage) |
 
 Not sure which Mac you have? Open ** → About This Mac** and check *Chip* or *Processor*. Installers are not code-signed yet, so Windows or macOS may show a security prompt; check your download against `SHA256SUMS.txt` on the release page ([how](./docs/installation.md#verify-downloads)).
 

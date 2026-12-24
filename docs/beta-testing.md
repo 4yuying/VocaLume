@@ -4,7 +4,7 @@ This preview is intended for people who agree to test unfinished software and re
 
 ## Download and install
 
-Download the installer for your computer from [4.7.2](https://github.com/4yuying/VocaLume/releases/tag/4.7.2). For browser features, use `vocalume-extension-windows.zip` on Windows Chrome or Edge, or use the universal `vocalume-extension.zip`. New users can follow the [English quick start](../README.md) or [完整中文使用手冊](user-guide.md).
+Download the installer for your computer from [4.8.0](https://github.com/4yuying/VocaLume/releases/tag/4.8.0). For browser features, use `vocalume-extension-windows.zip` on Windows Chrome or Edge, or use the universal `vocalume-extension.zip`. New users can follow the [English quick start](../README.md) or [完整中文使用手冊](user-guide.md).
 
 ### Verify the download
 
