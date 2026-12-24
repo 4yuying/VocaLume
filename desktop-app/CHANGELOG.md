@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.8.0] - 2026-12-24
+
+- Manage speech and translation engines together in Models. Preview subtitles and collapse the settings panel.
+- Switch to transcription only without losing saved settings. Changing the switch stops active desktop capture.
+- Use explicitly configured shortcuts only. Voice reply also works from the app controls.
+
 ## [Unreleased]
 
 ### Release readiness

@@ -2,6 +2,8 @@
 
 The latest release is [4.7.2](https://github.com/4yuying/VocaLume/releases/tag/4.7.2). See the [4.7.2 release notes](4.7.2.md), [installation guide](../installation.md) and [changelog](../../CHANGELOG.md).
 
+For the unsigned 4.8.0 release, run the public build from main, then stage the successful run with the unsigned draft workflow. Verify the target commit, all twelve assets and the published checksums before marking it as latest. Use the numeric tag `4.8.0` for this flow. The signed workflow below uses a different tag format.
+
 VocaLume uses two release channels:
 
 - **Beta** tags use `beta-vX.Y.Z`. They are public previews and may be unsigned.

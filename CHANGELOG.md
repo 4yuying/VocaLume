@@ -2,7 +2,7 @@
 
 This file records user-facing changes. Public previews use `beta-vX.Y.Z` tags. Stable releases use `X.Y.Z` or `vX.Y.Z` tags.
 
-## 4.8.0 - Unreleased
+## 4.8.0 - 2026-12-24
 
 - Bring speech recognition and translation models together in one view. Update the desktop layout, caption preview and extension panel.
 - Add independent desktop and browser translation switches. Keep transcripts and saved preferences, cancel pending translations and ignore late results.
