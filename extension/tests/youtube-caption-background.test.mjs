@@ -11,7 +11,7 @@ const bindings = Object.fromEntries((await Promise.all(imports.map(async ([, nam
  return names.split(',').map(name => name.trim()).map(name => [name,module[name]]);
 }))).flat());
 
-function captureFixture({desktop = false, history} = {}) {
+function captureFixture({desktop = false, history, holdSeconds} = {}) {
  let listener, now = Date.now();
  const requests = [], updates = [], nativeOps = [];
  class Clock extends Date {
@@ -19,7 +19,7 @@ function captureFixture({desktop = false, history} = {}) {
  }
  const chrome = {
   storage:{local:{get:async()=>({
-   subtitleSettings:{captionMode:history?'record':'realtime',captionInput:'youtube'},
+   subtitleSettings:{holdSeconds,captionMode:history?'record':'realtime',captionInput:'youtube'},
    speechMode:desktop?'desktop':'browser'
   }),set:async()=>{}}},
   tabs:{
@@ -58,7 +58,7 @@ function captureFixture({desktop = false, history} = {}) {
   await settle();
   return result;
  };
- return {call,native,nativeOps,requests,updates,settle};
+ return {call,native,nativeOps,requests,updates,settle,advance:ms=>{now+=ms;}};
 }
 
 test('rolling capture sends one translation for a growing cue and discards old work after a timeline reset',async()=>{
@@ -126,4 +126,49 @@ test('record mode follows a YouTube seek while late translations stay in the exp
  assert.deepEqual(Array.from(visible,r=>r.translated),['這是新影片。']);
  assert.deepEqual((await call({type:'recording-export'})).text.map(r=>r.translated),['這是上一部影片。','這是新影片。']);
  await call({type:'subtitle-control',action:'stop'});
+});
+
+test('record overlay expires independently of history, polling and late translations',async()=>{
+ const saved=new Map();
+ const history={
+  restore:async()=>({entries:[],failed:0}),
+  write:async rows=>{for(const row of rows)saved.set(row.key,{...row});return rows.length;},
+  export:async()=>[...saved.values()]
+ };
+ const {call,native,advance,requests,settle}=captureFixture({history,holdSeconds:6});
+ await call({type:'subtitle-control',action:'start',tabId:7});
+ const view=async()=> (await call({type:'subtitles'})).text.items[0];
+ await native('前の動画です。');
+ const first=await view();
+ assert.equal(first.recordingRows.length,1);
+ advance(5900);
+ assert.equal((await view()).expiresAt,first.expiresAt);
+ advance(101);
+ assert.equal((await view()).recordingRows.length,0);
+ requests[0].respond('上一部影片。');
+ await settle();
+ assert.equal((await view()).recordingRows.length,0);
+ await native('新しい動画です。');
+ assert.deepEqual(Array.from((await view()).recordingRows,r=>r.original),['新しい動画です。']);
+ requests[1].respond('新影片。');
+ await settle();
+ assert.equal((await call({type:'recording-export'})).text.length,2);
+ await call({type:'subtitle-control',action:'stop'});
+ assert.equal(await view(),undefined);
+});
+
+test('single caption expires while pending even with repeated CC, and stop rejects late delivery',async()=>{
+ const {call,native,requests,settle,updates,advance}=captureFixture({holdSeconds:1});
+ await call({type:'subtitle-control',action:'start',tabId:7});
+ await native('前の動画です。');
+ const view=async()=> (await call({type:'subtitles'})).text.items[0];
+ assert.ok(await view());
+ await native('前の動画です。',undefined,800);
+ advance(201);
+ assert.equal(await view(),undefined);
+ await call({type:'subtitle-control',action:'stop'});
+ requests[0].respond('上一部影片。');
+ await settle();
+ assert.equal(await view(),undefined);
+ assert.equal(updates.at(-1).item,null);
 });

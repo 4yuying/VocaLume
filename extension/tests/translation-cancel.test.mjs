@@ -67,9 +67,11 @@ test('a final caption can show a valid translation after the three-second networ
  const call=(m,s={})=>new Promise(resolve=>listener(m,s,resolve)),flush=()=>new Promise(r=>setTimeout(r,0));
  const emit=final=>listener({type:'speech-result',session,id:1,text:'今日は遊びません。',final},{url:'chrome-extension://test/offscreen.html'},()=>{});
  await call({type:'subtitle-control',action:'start',tabId:7});emit(false);await flush();emit(true);
- now+=5000;
+ now+=2500;
  let rows=(await call({type:'subtitles'},{tab:{id:7}})).text.items;
  assert.equal(rows[0].original,'今日は遊びません。');assert.equal(rows[0].pending,true);
+ now+=2500;
+ assert.equal((await call({type:'subtitles'},{tab:{id:7}})).text.items.length,0);
  finish();await flush();rows=(await call({type:'subtitles'},{tab:{id:7}})).text.items;
  assert.equal(rows[0].translated,'今天不玩。');assert.equal(rows[0].pending,false);
  assert.equal(updates.at(-1).item.translated,'今天不玩。');

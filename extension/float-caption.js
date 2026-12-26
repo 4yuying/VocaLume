@@ -9,12 +9,12 @@
  const mount=()=>{const host=document.fullscreenElement||document.body;if(root.parentElement!==host)host.append(root);};
  function render(item){
   clearTimeout(timer);
-  const live=item&&!item.recordingRows,expires=item?.expiresAt??(item?.updatedAt+3);
-  const rows=item?.recordingRows?.slice()??(live&&!item.expired&&item.original&&Date.now()/1000<expires?[item]:[]);
+  const expires=item?.expiresAt??(item?.updatedAt+3);
+  const rows=item&&!item.expired&&Date.now()/1000<expires?(item.recordingRows?.slice()??(item.original?[item]:[])):[];
   // An X Space panel brings its own caption window.
   if(document.querySelector('.jtl-x-live'))rows.length=0;
   view.render(rows);root.classList.toggle('jtl-visible',rows.length>0);
-  if(live&&rows.length)timer=setTimeout(()=>render(null),Math.max(0,expires*1000-Date.now()));
+  if(rows.length)timer=setTimeout(()=>render(null),Math.max(0,expires*1000-Date.now()));
  }
  function close(){clearTimeout(timer);chrome.runtime.onMessage.removeListener(update);chrome.storage.onChanged.removeListener(restyle);document.removeEventListener('fullscreenchange',mount);view.dispose();root.remove();}
  function update(m,sender){

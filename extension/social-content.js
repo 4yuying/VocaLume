@@ -774,7 +774,7 @@
     const item = data.running ? data.items?.at(-1) : null;
     const expiresIn = ((item?.expiresAt ?? item?.updatedAt + 3) * 1000) - Date.now();
     const fresh = item && !item.expired && expiresIn > 0;
-    const rows = data.running ? (item?.recordingRows || (fresh ? [item] : [])) : [];
+    const rows = fresh ? (item.recordingRows || [item]) : [];
     if(rows.length)installCaptionBox();
     if(!captionBox)return;
     const signature = JSON.stringify(rows);
@@ -783,7 +783,7 @@
       captionBox.controller.render(rows);
     }
     captionBox.hidden = !rows.length;
-    if (fresh && !item.recordingRows) subtitleExpiryTimer = setTimeout(() => renderSubtitles({running: true}), expiresIn + 5);
+    if (rows.length) subtitleExpiryTimer = setTimeout(() => renderSubtitles({running: true}), expiresIn + 5);
   }
 
   async function refreshSubtitles() {

@@ -293,9 +293,9 @@ test('zero outline and the outline switch leave caption background unchanged', a
   assert.equal(h.state.saved.subtitleSettings.backgroundColor, '#cc3344');
 });
 
-test('caption hold is available in single-pair mode and appearance reset preserves timing and tone', async () => {
+test('caption hold is available in both modes and appearance reset preserves timing and tone', async () => {
   const h = await harness({saved: {speechMode: 'desktop', subtitleSettings: {holdSeconds: 5, captionMode: 'record', speechToneMode: 'ww', fontSize: 36}}});
-  assert.equal(h.get('#holdSeconds').disabled, true);
+  assert.equal(h.get('#holdSeconds').disabled, false);
   await h.click('#reset');
   assert.equal(h.state.saved.subtitleSettings.fontSize, 22);
   assert.equal(h.state.saved.subtitleSettings.captionMode, 'record');

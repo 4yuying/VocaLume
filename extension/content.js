@@ -442,7 +442,11 @@ function syncNativeCaptionPolling(readImmediately){
 }
 function renderSubtitle(item) {
   if(item?.recordingRows){
-    clearTimeout(subtitleExpiryTimer);installSubtitleOverlay();
+    const remaining=item.expiresAt*1000-Date.now();
+    if(!item.recordingRows.length||!(remaining>0))return renderSubtitle(null);
+    clearTimeout(subtitleExpiryTimer);
+    subtitleExpiryTimer=setTimeout(()=>renderSubtitle(null),remaining+5);
+    installSubtitleOverlay();
     const overlay=document.querySelector('#jtl-subtitles');
     subtitleVisible=Boolean(overlay&&item.recordingRows.length);
     if(overlay){overlay.captionWindow.render(item.recordingRows);overlay.classList.toggle('jtl-visible',subtitleVisible);}
@@ -509,7 +513,7 @@ chrome.runtime.onMessage.addListener(message => {
     activeCaptionInput=message.captionInput||'auto';
     nativeCaptionsAllowed=message.nativeCaptions!==false;
     if (typeof message.running === 'boolean') setCaptionRunning(message.running);
-    renderSubtitle(message.item);
+    renderSubtitle(message.running===false ? null : message.item);
   }
 });
 

@@ -295,14 +295,14 @@
     const item = data.items?.at(-1);
     const expiresIn = ((item?.expiresAt ?? item?.updatedAt + 3) * 1000) - Date.now();
     const fresh = listening && item && !item.expired && expiresIn > 0;
-    const rows = listening ? (item?.recordingRows || (fresh ? [item] : [])) : [];
+    const rows = fresh ? (item.recordingRows || [item]) : [];
     const signature = JSON.stringify(rows);
     if (captionBox) {
       if (subtitleSignature !== signature) { captionBox.controller.render(rows); subtitleSignature = signature; }
       captionBox.hidden = !rows.length;
     }
     setUi(panel.querySelector('.jtl-x-live-status'), listening ? '正在接收分頁聲音' : '字幕已停止，可重新開始。');
-    if (fresh && !item.recordingRows) subtitleExpiryTimer = setTimeout(() => renderSubtitles({running: true}), expiresIn + 5);
+    if (rows.length) subtitleExpiryTimer = setTimeout(() => renderSubtitles({running: true}), expiresIn + 5);
   }
 
   async function refreshSubtitles() {

@@ -272,7 +272,6 @@ function paintLabels() {
   preview.style.backgroundColor = value.backgroundColor + Math.round(value.backgroundOpacity * 2.55).toString(16).padStart(2, '0');
   $('#outlineColor').disabled = !value.showOutline;
   $('#outlineWidth').disabled = !value.showOutline;
-  $('#holdSeconds').disabled = value.captionMode !== 'realtime';
   preview.style.webkitTextStroke = outline ? `0.4px ${value.outlineColor}` : '0 transparent';
   const radius = Math.min(4, Math.max(0, value.outlineWidth)) + 'px';
   preview.style.textShadow = outline ? [`-${radius} -${radius}`, `${radius} -${radius}`, `-${radius} ${radius}`, `${radius} ${radius}`]
