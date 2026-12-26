@@ -216,7 +216,17 @@ export function validateTranslation(value,direction,source='',glossary=[],liveCa
  const [from,to]=String(direction||'').split('-');
  if(from==='ja'&&to==='zh'&&source&&text){
   text=repairComparativeStatistics(source,text);
-  if(liveCaption)text=repairIncompleteCaptionComparison(source,text);
+  if(liveCaption){
+   text=repairIncompleteCaptionComparison(source,text);
+   // Translation engines can pad a protected term as if it were Latin text.
+   // Keep spacing inside terms and around Latin words, digits and punctuation.
+   if(text.includes(' ')&&!glossary?.length){
+    for(const {target} of selectGameTerminology(source,from,to)){
+     if(!/^\p{Script=Han}+$/u.test(target))continue;
+     text=text.replace(new RegExp('(?<=\\p{Script=Han}) +(?='+target+')|(?<='+target+') +(?=\\p{Script=Han})','gu'),'');
+    }
+   }
+  }
  }
  if(!text || /<think>|```|^(?:Translation|翻譯|译文)\s*[:：]/iu.test(text))throw new TranslationValidationError('翻譯服務回傳格式不正確');
  if(isNonLinguisticText(source) && text===source.trim())return text;
