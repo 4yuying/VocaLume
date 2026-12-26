@@ -42,6 +42,8 @@ export const UI_JA = {
   "Read posts and chats": "投稿・チャットを読む",
   "Source language": "原文の言語",
   "Translate into": "翻訳先の言語",
+  "Live chat translation color": "チャットの訳文の色",
+  "Use site color": "サイトに合わせる",
   "Auto-translate live chat": "ライブチャットを自動翻訳",
   "Translate my reply": "返信を翻訳",
   "Reverse reply direction": "読むときと逆の言語で返信",

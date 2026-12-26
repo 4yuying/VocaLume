@@ -51,3 +51,26 @@ test('scan batches inspect only added subtrees and changed ancestors, skipping e
   observe([children(container, [added])]);
   assert.equal(scheduled.length, 0, 'disabled translation does not queue page work');
 });
+
+test('live chat colors only change owned lines, including late arrivals and reset', () => {
+  const lines = [];
+  const context = vm.createContext({document:{querySelectorAll:()=>lines}});
+  vm.runInContext(source,context);
+  const paint = context.VocaLumeDomChanges.chatColors('.jtl-translation');
+  function line() {
+    const style = {setProperty(k,v,p){assert.equal(p,'important');this[k]=v},removeProperty(k){delete this[k]}};
+    lines.push({style});return lines.at(-1);
+  }
+  const other=line(),a=line();
+  paint.attach(a);
+  assert.equal(a.style.color,undefined);
+  paint.update('#aabbcc');
+  assert.equal(a.style.color,'#aabbcc');
+  assert.equal(other.style.color,undefined);
+  const b=line();paint.attach(b);
+  assert.equal(b.style.color,'#aabbcc');
+  paint.update('red!important');
+  assert.equal(a.style.color,undefined);
+  paint.update('#000000');paint.update(null);
+  assert.equal(b.style.color,undefined);
+});

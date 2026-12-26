@@ -7,6 +7,7 @@ let translateOn=true,extensionOn=true,optedIn=false,websiteTextOptInEnabled=fals
 let languageSettings={readSource:'ja',readTarget:'zh',typeSource:'zh',typeTarget:'ja',speechSource:'ja',speechTarget:'zh',syncTextLanguages:true};
 const pageUi = globalThis.VocaLumePageLanguage;
 const domChanges = globalThis.VocaLumeDomChanges;
+const chatColors = domChanges.chatColors('.jtl-translation');
 const youtubeChannel = globalThis.VocaLumeYoutubeChannel;
 const channelIdsByHandle = new Map();
 let pendingChannel;
@@ -156,6 +157,7 @@ async function translateElement(element, className, priority = false, queueOrder
     anchor.insertAdjacentElement("afterend", line);
   }
   const owner = {};
+  if (liveChat) chatColors.attach(line);
   lineOwners.set(line, owner);
   const ownsLine = () => lineOwners.get(line) === owner;
   const discard = () => {
@@ -299,6 +301,7 @@ function applySubtitleSettings(settings) {
   if (settings) apply(settings); else chrome.storage.local.get("subtitleSettings", ({subtitleSettings}) => apply(subtitleSettings));
 }
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.chatTranslationColor) chatColors.update(changes.chatTranslationColor.newValue);
   if (area === "local" && changes.websiteTextOptInEnabled) {optedIn=changes.websiteTextOptInEnabled.newValue === true;setWebsiteText(optedIn);}
   if (area === 'local' && changes.translationEnabled) {translateOn=changes.translationEnabled.newValue !== false;setWebsiteText(optedIn,translateOn);}
   if (area === "local" && changes.extensionEnabled) {extensionOn=changes.extensionEnabled.newValue !== false;setWebsiteText(optedIn);}
@@ -623,8 +626,9 @@ function setWebsiteText(enabled,resuming=false){
   installComposerButton(domChanges.select(undefined,composerSelector));
  }else scan();
 }
-chrome.storage.local.get(['websiteTextOptInEnabled','languageSettings','streamerChatMode','captionsHidden','extensionEnabled','translationEnabled']).then(s=>{
+chrome.storage.local.get(['websiteTextOptInEnabled','languageSettings','streamerChatMode','chatTranslationColor','captionsHidden','extensionEnabled','translationEnabled']).then(s=>{
  translateOn=s.translationEnabled!==false;extensionOn=s.extensionEnabled!==false;optedIn=s.websiteTextOptInEnabled===true;
+ chatColors.update(s.chatTranslationColor);
  streamerChatMode=s.streamerChatMode === true;
  languageSettings={...languageSettings,...(s.languageSettings||{})};
  setWebsiteText(s.websiteTextOptInEnabled === true);

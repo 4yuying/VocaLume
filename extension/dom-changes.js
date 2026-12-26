@@ -85,5 +85,27 @@
 
   }
 
-  globalThis.VocaLumeDomChanges = { select, observe };
+  // Only style translation lines created by this frame. No page-wide CSS or retranslation.
+  function chatColors(selector) {
+    const ownedLines = new WeakSet();
+    let color = '';
+    function paint(line) {
+      if (color) line.style.setProperty('color', color, 'important');
+      else line.style?.removeProperty?.('color');
+    }
+    return {
+      attach(line) {
+        ownedLines.add(line);
+        if (color) paint(line);
+      },
+      update(value) {
+        const next = typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value) ? value : '';
+        if (next === color) return;
+        color = next;
+        for (const line of document.querySelectorAll(selector)) if (ownedLines.has(line)) paint(line);
+      }
+    };
+  }
+
+  globalThis.VocaLumeDomChanges = { select, observe, chatColors };
 })();

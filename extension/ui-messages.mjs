@@ -654,6 +654,8 @@ Object.assign(UI_EN, {
 });
 
 Object.assign(UI_EN, {
+  "直播留言譯文顏色": "Live chat translation color",
+  "跟隨網站": "Use site color",
   "自動翻譯直播留言": "Auto-translate live chat",
   "最後一組字幕停留時間": "Final caption hold time",
   "字幕預覽、文字大小與顏色 →": "Caption preview, size & colors →",

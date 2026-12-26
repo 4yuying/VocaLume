@@ -462,3 +462,17 @@ test('a missing style version keeps legacy custom subtitle values', async () => 
   assert.equal(h.get('#previewJa').style.color, subtitleSettings.japaneseColor);
   assert.equal(h.get('#previewZh').style.color, subtitleSettings.chineseColor);
 });
+
+test('chat translation color is independent, persisted, resettable and rolls back on failure', async () => {
+  const h = await harness({saved:{chatTranslationColor:'#fe5720'}});
+  assert.equal(h.get('#chatTranslationColor').value, '#fe5720');
+  await h.change('chatTranslationColor','#22ddcc');
+  assert.deepEqual(h.writes.at(-1), {chatTranslationColor:'#22ddcc'});
+  h.state.writeError = new Error('storage full');
+  await h.change('chatTranslationColor','#22aaaa');
+  assert.equal(h.get('#chatTranslationColor').value, '#22ddcc');
+  h.state.writeError = null;
+  await h.click('#resetChatColor');
+  assert.deepEqual(h.writes.at(-1), {chatTranslationColor:null});
+  assert.equal(h.get('#resetChatColor').disabled,true);
+});

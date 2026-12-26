@@ -173,6 +173,7 @@
   let languageSettings={readSource:'ja',readTarget:'zh',typeSource:'zh',typeTarget:'ja',speechSource:'ja',speechTarget:'zh',syncTextLanguages:true};
   const pageUi = globalThis.VocaLumePageLanguage;
   const domChanges = globalThis.VocaLumeDomChanges;
+  const chatColors = domChanges.chatColors('.jtl-social-translation');
   const uiText = value => pageUi?.text(value) ?? value;
   function setUi(element, value, property = 'textContent') {
     if (pageUi) { pageUi.bind(element, value, property); return; }
@@ -376,6 +377,7 @@
     }
     const owner = {source};
     translated.set(node, owner);
+    if (site === 'twitch' && !isTitle) chatColors.attach(line);
     lineOwners.set(line, owner);
     const ownsLine = () => lineOwners.get(line) === owner;
     const valid = () => ownsLine() && enabled && currentEpoch === epoch && node.isConnected && readText() === source;
@@ -867,9 +869,10 @@
       renderSubtitles({running: payload.running??Boolean(payload.item), items: [payload.item]});
     }
   });
-  chrome.storage.local.get(['websiteTextOptInEnabled','languageSettings','genericSiteAccess','streamerChatMode','captionsHidden','extensionEnabled','translationEnabled']).then(settings => {
+  chrome.storage.local.get(['websiteTextOptInEnabled','languageSettings','genericSiteAccess','streamerChatMode','chatTranslationColor','captionsHidden','extensionEnabled','translationEnabled']).then(settings => {
     translateOn = settings.translationEnabled !== false;
     extensionOn = settings.extensionEnabled !== false;
+    chatColors.update(settings.chatTranslationColor);
     streamerChatMode = settings.streamerChatMode === true;
     languageSettings={...languageSettings,...(settings.languageSettings||{})};
     globalTextEnabled=settings.websiteTextOptInEnabled === true;
@@ -878,6 +881,7 @@
     if (extensionOn && settings.captionsHidden === false) void refreshSubtitles();
   });
   chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.chatTranslationColor) chatColors.update(changes.chatTranslationColor.newValue);
     if (area === 'local' && changes.websiteTextOptInEnabled) {globalTextEnabled=changes.websiteTextOptInEnabled.newValue === true;applyTextAccess();}
     if (area === 'local' && changes.translationEnabled) { translateOn = changes.translationEnabled.newValue !== false; applyTextAccess(translateOn); }
     if (area === 'local' && changes.extensionEnabled) {extensionOn=changes.extensionEnabled.newValue !== false;applyTextAccess();}

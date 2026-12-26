@@ -42,6 +42,8 @@ export const UI_KO = {
   "Read posts and chats": "게시물 및 채팅 읽기",
   "Source language": "원문 언어",
   "Translate into": "번역할 언어",
+  "Live chat translation color": "실시간 채팅 번역 색상",
+  "Use site color": "사이트 색상 사용",
   "Auto-translate live chat": "라이브 채팅 자동 번역",
   "Translate my reply": "내 답장 번역",
   "Reverse reply direction": "읽기와 반대 방향으로 번역",

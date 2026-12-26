@@ -219,6 +219,25 @@ async function loadCurrentSiteAccess() {
   renderTextAccess();
   renderSpeech();
 }
+function renderChatColor(value) {
+  const input = $('#chatTranslationColor');
+  const custom = typeof value === 'string' && /^#[a-f0-9]{6}$/i.test(value);
+  input.value = custom ? value : '#98c5ff';
+  input.dataset.inherit = String(!custom);
+  $('#resetChatColor').disabled = !custom;
+}
+async function saveChatColor(color) {
+  try {
+    await savePreferences({chatTranslationColor: color});
+    renderChatColor(color);
+  } catch (error) {
+    renderChatColor((await chrome.storage.local.get('chatTranslationColor')).chatTranslationColor);
+    throw error;
+  }
+}
+listen('#chatTranslationColor', 'change', () => saveChatColor($('#chatTranslationColor').value));
+listen('#resetChatColor', 'click', () => saveChatColor(null));
+
 listen('#streamerChatMode', 'change', async () => {
   const chosen = $('#streamerChatMode').checked;
   try { await savePreferences({streamerChatMode: chosen}); }
@@ -538,6 +557,7 @@ translationToggle.addEventListener('change', async () => {
 });
 chrome.storage.onChanged?.addListener((changes, area) => {
   if (area !== 'local') return;
+  if (changes.chatTranslationColor) renderChatColor(changes.chatTranslationColor.newValue);
   if (changes.extensionEnabled) renderPower(changes.extensionEnabled.newValue !== false);
   if (changes.translationEnabled || changes.extensionEnabled || changes['vocalume.uiLanguage'] || changes['vocalume.uiRegionLocale'])
     translationPower(changes.translationEnabled ? changes.translationEnabled.newValue !== false : translationOn);
@@ -548,7 +568,7 @@ async function initialize() {
   await globalThis.VocaLumeReaderI18n?.ready;
   translationPower((await chrome.storage.local.get('translationEnabled')).translationEnabled !== false);
   $('#extensionVersion').textContent = 'v' + chrome.runtime.getManifest().version;
-  const saved = await chrome.storage.local.get(['languageSettings', 'subtitleSettings', 'captionStyleV34', 'speechMode', 'browserSpeechProfile', 'writingStyle', 'websiteTextOptInEnabled', 'streamerChatMode', 'popupPanel']);
+  const saved = await chrome.storage.local.get(['languageSettings', 'subtitleSettings', 'captionStyleV34', 'speechMode', 'browserSpeechProfile', 'writingStyle', 'websiteTextOptInEnabled', 'streamerChatMode', 'chatTranslationColor', 'popupPanel']);
   const languages = {...languageDefaults, ...saved.languageSettings};
   for (const id of languageIds) {
     if (id === 'syncTextLanguages') $('#' + id).checked = Boolean(languages[id]);
@@ -566,6 +586,7 @@ async function initialize() {
     else $('#' + id).value = subtitles[id];
   }
   paintLabels();
+  renderChatColor(saved.chatTranslationColor);
   $('#streamerChatMode').checked = saved.streamerChatMode === true;
   $('#websiteText').checked = saved.websiteTextOptInEnabled === true;
   $('#engineMode').value = saved.speechMode === 'desktop' ? 'desktop' : 'browser';
