@@ -142,7 +142,11 @@ export class SpeechWindows {
   if(!this.active){
    if(this.frames.length>this.frameLengths.length)this.frames.shift();
    if(this.onset<1024)return null;
-   this.active=true;this.continued=false;this.id++;this.utterance++;this.frameCount=Math.min(this.frameCount,16);this.samples=Math.min(this.recentSamples(16),this.clock-this.captionEnd);
+   this.active=true;this.continued=false;this.id++;this.utterance++;
+   // A soft onset after a pause can precede the first confident frame.
+   // Never cross a caption boundary or change the voiced-sample count.
+   const leadFrames=this.shortCues&&this.id>1?32:16;
+   this.frameCount=Math.min(this.frameCount,leadFrames);this.samples=Math.min(this.recentSamples(leadFrames),this.clock-this.captionEnd);
    this.start=this.clock-this.samples;this.speechStart=this.clock-this.onset;this.voiced=this.onset;this.confident=this.onset;this.silent=0;
    // The first cadence starts at acoustic onset, not after VAD activation.
    // Otherwise the two-frame onset confirmation is added to the configured
@@ -184,6 +188,12 @@ export class SpeechWindows {
   // A guided caption ends soon after its last words, so hear them during the pause.
   const unheard=guided&&this.silent>=PAUSE_TO_HEAR&&this.voiced>(this.lastPreviewVoiced??0);
   if((this.voiced>=3200||this.continued) && ((ended||cut) || (previewAllowed&&(unheard||newSpeech&&previewReady&&this.clock-this.lastEmission>=interval*16000)))){
+   // A quick guided stop can include the soft beginning of the next word.
+   // Leave unvoiced tail samples in the ring for that next onset instead of
+   // discarding them. Never move the boundary into confirmed speech.
+   if(ended&&guided&&this.shortCues&&this.silent>3072&&this.silent<=10400&&this.voiced>=3200){
+    return this.endAt(this.lastSpeechSample+2048);
+   }
    job=this.job(ended||cut,ended);
    this.lastEmission=this.clock;
    if(!job.final)this.lastPreviewVoiced=this.voiced;

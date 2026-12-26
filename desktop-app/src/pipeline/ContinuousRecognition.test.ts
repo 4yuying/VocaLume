@@ -222,3 +222,21 @@ it('excludes the game character from live speech and prevents mixed speaker trai
     expect(preview?.text).toBe(final?.text)
   }
 })
+
+describe('short turn between two longer captions', () => {
+  for (const recover of [true, false]) {
+    it(recover ? 'keeps an isolated reply and its repetition after silence' : 'does not invent a reply from silence', async () => {
+      const recognition = new ContinuousRecognition()
+      const { engine } = listener(audio => {
+        if (audio[0] === 0) return [said('今度の旅行はどうする', 0, 1.8)]
+        if (audio[0] === 2 * RATE) return recover ? [said('本当', .1, .38)] : []
+        return [said('本当に楽しみだったんだ', .1, 1.8)]
+      })
+      const run = (c: ReturnType<typeof caption>) => recognition.final(engine, c.audio, RATE, c.evidence)
+      expect((await run(caption(1, 0, 2)))?.text).toBe('今度の旅行はどうする')
+      const reply = await run(caption(2, 2, 3.6, 2.4))
+      expect(reply?.text).toBe(recover ? '本当' : undefined)
+      expect((await run(caption(3, 3.6, 5.6)))?.text).toBe('本当に楽しみだったんだ')
+    })
+  }
+})

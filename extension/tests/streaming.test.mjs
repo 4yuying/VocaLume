@@ -153,3 +153,35 @@ test('a deferred packet preview consumes fresh speech once and never synthesizes
  assert.equal(w.finish().final,true);
  assert.equal(w.packetPreview(),null);
 });
+
+test('short cues keep soft starts after a pause without replaying the previous caption',()=>{
+ const windows=new SpeechWindows({shortCues:true});
+ const push=(value,p)=>windows.push(new Float32Array(512).fill(value),p);
+ for(let i=0;i<18;i++)push(1,.9);
+ const first=windows.finish();
+ for(let i=0;i<22;i++)push(2,.08);
+ for(let i=0;i<12;i++)push(3,.9);
+ const next=windows.finish();
+ assert.equal(next.startSample,first.endSample);
+ assert.equal(next.audio[0],2);
+ assert.ok(!next.audio.includes(1));
+ assert.equal(next.speechSeconds,12*512/16000);
+});
+
+test('guided pause assigns a soft next onset once, without crossing into the last word',()=>{
+ const windows=new SpeechWindows({shortCues:true});
+ const push=(value,p)=>windows.push(new Float32Array(512).fill(value),p);
+ for(let i=0;i<24;i++)push(1,.9);
+ windows.hint('終わりました',1,1,24*512,{pauseSamples:7680});
+ let first;
+ for(let i=0;i<15;i++)first=push(2,.05);
+ assert.ok(first?.final);
+ assert.equal(first.lastSpeechSample,24*512);
+ assert.ok(first.endSample>first.lastSpeechSample);
+ for(let i=0;i<12;i++)push(3,.9);
+ const next=windows.finish();
+ assert.equal(next.startSample,first.endSample);
+ assert.equal(next.audio[0],2);
+ assert.ok(!next.audio.includes(1));
+ assert.equal(first.audio.length+next.audio.length,51*512);
+});

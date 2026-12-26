@@ -154,8 +154,18 @@ export class ContinuousRecognition {
     const settled = this.settled?.end === end && this.settled.source.segment === segment ? this.settled : undefined
     const complete = latest?.segment === segment && latest.speechEnd === start + evidence.speechEndSample ? latest : undefined
     const source = settled?.source ?? complete
-    const heard = source ?? await this.read(engine, audio, rate, evidence)
-    const text = wordsText(settled?.words ?? heard?.words ?? []).trim()
+    let heard = source ?? await this.read(engine, audio, rate, evidence)
+    let text = wordsText(settled?.words ?? heard?.words ?? []).trim()
+    // A short reply can disappear behind a much longer preceding caption.
+    // Retry only its own samples after a real pause, without the previous lead.
+    const detached = !settled && !letters(text) && !!heard?.before && this.previous?.end === start &&
+        evidence.speechSeconds >= .16 && evidence.speechSeconds <= .8 && audio.length <= rate * 2.8 &&
+        audio.length - evidence.speechEndSample >= rate * .65 && !evidence.liveDialogue
+    if (detached) {
+      this.previous = undefined
+      heard = await this.read(engine, audio, rate, evidence)
+      text = wordsText(heard?.words ?? []).trim()
+    }
     const spoken = this.heardBefore(text, start / rate, end / rate, source) ||
       (!!letters(text) && await this.heardAlone(engine, text, audio, rate))
     this.settled = undefined
@@ -199,7 +209,7 @@ export class ContinuousRecognition {
       return { text: dialogue, language: 'ja', isFinal: true, timestamp: Date.now(), mixedAnnouncement: true }
     }
     const trailingQuiet = end - start - evidence.speechEndSample
-    this.previous = trailingQuiet >= rate * 0.45 && pauseAfter(text) <= 0.65
+    this.previous = detached || (trailingQuiet >= rate * 0.45 && pauseAfter(text) <= 0.65)
       ? undefined : { end, text, audio: joined.slice(-LEAD_SECONDS * rate) }
     return isUnspokenOutro(result, evidence) || (evidence.liveDialogue && gameAnnouncement(result)) ? null : { text: result, language: 'ja', isFinal: true, timestamp: Date.now() }
   }
