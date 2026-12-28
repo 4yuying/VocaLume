@@ -277,7 +277,7 @@ export function canPrepareClause(text: string, agreed: string): boolean {
   const value = text.trim()
   if (!agreed || !value.startsWith(agreed) || value.length < 10 || value.length > 48 ||
       value.length - agreed.length > 4 || letters(agreed).length < 7 ||
-      /[「」『』“”"。！？!?\[\]\n]|って|という|https?:/u.test(value) ||
+      /[「」『』“”"。！？!?[\]\n]|って|という|https?:/u.test(value) ||
       captionEnding(value) !== 'clause') return false
   // Require a predicate before a connective rather than a bare particle
   // (e.g. a place followed by から). Recheck the entire final separately.
