@@ -11,9 +11,20 @@ const source = fs.readFileSync(new URL('../popup.js', import.meta.url), 'utf8').
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
 // Exercise the shipped controller against real markup IDs without requiring a browser in CI.
-async function harness({saved = {}, url = 'https://www.youtube.com/watch?v=example', health = {running: false}} = {}) {
+async function harness({saved = {}, url = 'https://www.youtube.com/watch?v=example', health = {running: false}, duringRead = {}, pending, shared, locks} = {}) {
   const elements = [], writes = [], requests = [], timers = [];
+  const changes = new Set(), reads = [];
+  const notify = update => {
+    const delta = {};
+    for (const [key,value] of Object.entries(update)) {
+      delta[key] = {oldValue:state.saved[key],newValue:value};
+      state.saved[key] = structuredClone(value);
+    }
+    for (const fn of changes) fn(delta,'local');
+  };
+  let changed=false;
   const state = {saved: {captionStyleV34: true, ...structuredClone(saved)}, health, focused: '', writeError: null, handler: null, url, permissionAllowed: true, permissions: []};
+  if (shared) state.saved = shared;
   class Element {
     constructor(tag, attrs = {}) {
       this.tag = tag;
@@ -50,14 +61,29 @@ async function harness({saved = {}, url = 'https://www.youtube.com/watch?v=examp
   }
   const get = selector => { const el = elements.find(el => matches(el, selector)); assert.ok(el, `Missing element: ${selector}`); return el; };
   const context = {
-    ...cloudApi,
+    ...cloudApi, navigator: {locks},
     document: {documentElement: {lang: 'zh-TW'}, querySelector: get, querySelectorAll: selector => elements.filter(el => matches(el, selector)), createElement: tag => new Element(tag)},
     Option: class { constructor(label, value) { this.label = label; this.value = value; } },
     chrome: {
       permissions: {request: async value => {state.permissions.push(value); return state.permissionAllowed;}},
-      storage: {local: {
-        get: async keys => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).filter(key => key in state.saved).map(key => [key, structuredClone(state.saved[key])])),
-        set: async values => { if (state.writeError) throw state.writeError; writes.push(structuredClone(values)); Object.assign(state.saved, structuredClone(values)); },
+      storage: {onChanged:{addListener:fn=>changes.add(fn)}, local: {
+        get: async keys => {
+          const names = Array.isArray(keys) ? keys : [keys];
+          reads.push(names);
+          const saved = Object.fromEntries(names.filter(key=>key in state.saved).map(key=>[key,structuredClone(state.saved[key])]));
+          if (pending && names.includes('extensionEnabled')) await pending;
+          if (!changed && names.some(key=>key in duringRead)) { changed=true; notify(duringRead); }
+          return saved;
+        },
+        set: values => {
+          if (state.writeError) {
+            const fail=Promise.reject(state.writeError);
+            fail.catch(()=>{});
+            return fail;
+          }
+          writes.push(structuredClone(values));Object.assign(state.saved, structuredClone(values));
+          return Promise.resolve();
+        },
       }},
       tabs: {query: async () => [{id: 42, url: state.url}]},
       runtime: {
@@ -73,10 +99,11 @@ async function harness({saved = {}, url = 'https://www.youtube.com/watch?v=examp
     captureStatus, translateUiText, URL, Blob, Date,
     setInterval: fn => timers.push(fn), setTimeout: () => {},
   };
+  vm.runInNewContext(fs.readFileSync(new URL('../caption-fonts.js', import.meta.url), 'utf8'), context);
   vm.runInNewContext(source, context);
   await settle();
   return {
-    get, state, writes, requests,
+    get, state, writes, requests, reads, notify,
     click: async selector => { get(selector).click(); await settle(); },
     change: async (id, value, event = 'change') => {
       const el = get('#' + id);
@@ -87,6 +114,87 @@ async function harness({saved = {}, url = 'https://www.youtube.com/watch?v=examp
     poll: async () => { for (const fn of timers) fn(); await settle(); },
   };
 }
+
+for (const key of ['translationEnabled','extensionEnabled']) test('a newer '+key+' stop during popup startup prevents desktop preparation',async()=>{
+ const h=await harness({saved:{extensionEnabled:true,translationEnabled:true,speechMode:'desktop'},duringRead:{[key]:false}});
+ assert.equal(h.get('#'+key).checked,false);
+ assert.equal(h.requests.some(m=>m.type==='prepare-text'),false);
+});
+
+for (const fail of [true,false]) test('the master switch waits for its stored state, read error='+fail,async()=>{
+ let done;
+ const pending=new Promise((resolve,reject)=>{done=fail?()=>reject(new Error('offline')):resolve;});
+ const h=await harness({saved:{extensionEnabled:false,speechMode:'desktop'},pending});
+ assert.equal(h.get('#extensionEnabled').disabled,true);
+ assert.equal(h.get('#translationEnabled').disabled,true);
+ h.state.writeError=new Error('quota');
+ await h.change('extensionEnabled',false);
+ done();await settle();
+ assert.equal(h.get('#extensionEnabled').disabled,fail);
+ if (!fail) assert.equal(h.get('#extensionEnabled').checked,false);
+ assert.ok(!h.requests.some(m=>m.type==='prepare-text'));
+});
+
+test('independent popup edits merge even before cross-window change notifications arrive',async()=>{
+ let tail=Promise.resolve();
+ const locks={request:(key,fn)=>{assert.ok(key);return tail=tail.then(fn,fn);}};
+ const shared={captionStyleV34:true,subtitleSettings:{fontSize:19,chineseColor:'#000000',futureField:'keep'}};
+ const a=await harness({shared,locks}),b=await harness({shared,locks});
+ await Promise.all([a.change('chineseColor','#abcdef','input'),b.change('fontSize',28,'input')]);
+ await Promise.all([a.change('showOutline',false,'input'),b.change('backgroundOpacity',0,'input')]);
+ const s=shared.subtitleSettings;
+ assert.equal(s.chineseColor,'#abcdef');assert.equal(s.fontSize,28);
+ assert.equal(s.showOutline,false);assert.equal(s.backgroundOpacity,0);assert.equal(s.futureField,'keep');
+ const fresh=await harness({saved:shared});
+ assert.equal(fresh.get('#previewZh').style.color,'#abcdef');
+ assert.equal(fresh.get('#showOutline').checked,false);
+ assert.equal(Number(fresh.get('#backgroundOpacity').value),0);
+});
+
+test('a second popup sees live caption edits, including zero values and cleared preferences',async()=>{
+ const h=await harness();
+ h.notify({subtitleSettings:{chineseColor:'#afdefe',backgroundOpacity:0,showOutline:false,fontSize:31}});
+ assert.equal(h.get('#previewZh').style.color,'#afdefe');
+ assert.equal(Number(h.get('#backgroundOpacity').value),0);
+ assert.equal(h.get('#showOutline').checked,false);
+ h.notify({subtitleSettings:undefined});
+ assert.equal(Number(h.get('#fontSize').value),22);
+ assert.equal(h.writes.length,0);
+});
+
+test('a popup storage error restores the extension switch and keeps the independent translation state',async()=>{
+ const h=await harness({saved:{extensionEnabled:true,translationEnabled:true}});
+ h.state.writeError=new Error('quota');
+ await h.change('extensionEnabled',false);
+ assert.equal(h.get('#extensionEnabled').checked,true);
+ assert.equal(h.get('#extensionEnabled').disabled,false);
+ assert.equal(h.get('#translationEnabled').disabled,false);
+ h.state.writeError=null;
+ await h.change('extensionEnabled',false);
+ assert.equal(h.get('#extensionEnabled').checked,false);
+ assert.equal(h.get('#translationEnabled').disabled,true);
+ assert.equal(h.state.saved.translationEnabled,true);
+ await h.change('extensionEnabled',true);
+ assert.equal(h.get('#translationEnabled').disabled,false);
+});
+
+test('a newer caption style and chat color take precedence over an old initial popup snapshot',async()=>{
+ const h=await harness({saved:{subtitleSettings:{fontSize:18},captionStyleV34:false,chatTranslationColor:'#111111'},
+  duringRead:{captionStyleV34:true,subtitleSettings:{fontSize:26},chatTranslationColor:'#123456'}});
+ assert.equal(Number(h.get('#fontSize').value),26);
+ assert.equal(h.get('#chatTranslationColor').value,'#123456');
+ assert.equal(h.state.saved.subtitleSettings.fontSize,26);
+ assert.equal(h.writes.length,0);
+});
+
+test('power, subtitle style and the engine preference use one startup snapshot without API credentials',async()=>{
+ const h=await harness({saved:{speechMode:'desktop'}});
+ const snapshots=h.reads.filter(names=>names.some(k=>['translationEnabled','extensionEnabled','subtitleSettings'].includes(k)));
+ assert.equal(snapshots.length,1);
+ for(const key of ['speechMode','translationEnabled','extensionEnabled','subtitleSettings'])assert.ok(snapshots[0].includes(key));
+ assert.ok(!snapshots[0].some(k=>/apiKey|nvidiaKey|openrouterKey|cloudTranslation/i.test(k)));
+ assert.equal(h.requests.filter(r=>r.type==='prepare-text').length,1);
+});
 
 test('new popup keeps opt-in off, all languages, saved captions and engine settings', async () => {
   const saved = {websiteTextEnabled: true, speechMode: 'desktop', writingStyle: 'polite', subtitleSettings: {showOutline: false, outlineWidth: 0, backgroundColor: '#aabbcc', backgroundOpacity: 40}, languageSettings: {readSource: 'ko', readTarget: 'ja'}};
@@ -475,4 +583,47 @@ test('chat translation color is independent, persisted, resettable and rolls bac
   await h.click('#resetChatColor');
   assert.deepEqual(h.writes.at(-1), {chatTranslationColor:null});
   assert.equal(h.get('#resetChatColor').disabled,true);
+});
+
+test('caption fonts are separate, previewed, persisted, reset and kept out of recognition preferences', async () => {
+  const h = await harness({ saved: {subtitleSettings: {captionMode: 'record', fontSize: 26}} });
+  assert.equal(h.get('#sourceFont').value, 'auto');
+  assert.equal(h.get('#translatedFont').value, 'auto');
+  assert.equal(h.get('#previewJa').lang, 'ja');
+  assert.equal(h.get('#previewZh').lang, 'zh-Hant-TW');
+  assert.match(h.get('#previewZh').style.fontFamily, /PingFang TC/);
+  await h.change('sourceFont', 'serif', 'input');
+  await h.change('translatedFont', 'local:', 'input');
+  assert.equal(h.get('#translatedFontName').hidden, false);
+  await h.change('translatedFontName', '   ', 'input');
+  assert.match(h.get('#previewZh').style.fontFamily, /PingFang TC/);
+  await h.change('translatedFontName', 'Kaiti TC', 'input');
+  assert.match(h.get('#previewJa').style.fontFamily, /Hiragino Mincho/);
+  assert.match(h.get('#previewZh').style.fontFamily, /^"Kaiti TC"/);
+  assert.equal(h.state.saved.subtitleSettings.translatedFont, 'local:Kaiti TC');
+  const opened = await harness({saved: h.state.saved});
+  assert.equal(opened.get('#sourceFont').value, 'serif');
+  assert.equal(opened.get('#translatedFont').value, 'local:');
+  assert.equal(opened.get('#translatedFontName').value, 'Kaiti TC');
+  assert.equal(opened.get('#fontSize').value, 26);
+  await opened.change('translatedFontName', 'bad;url(x)', 'input');
+  assert.equal(opened.get('#translatedFontName').attrs['aria-invalid'], 'true');
+  assert.equal(opened.state.saved.subtitleSettings.translatedFont, 'local:');
+  assert.doesNotMatch(opened.get('#previewZh').style.fontFamily, /bad/);
+  await opened.click('#reset');
+  assert.equal(opened.state.saved.subtitleSettings.sourceFont, 'auto');
+  assert.equal(opened.state.saved.subtitleSettings.translatedFont, 'auto');
+  assert.equal(opened.state.saved.subtitleSettings.captionMode, 'record');
+  assert.equal(opened.get('#captionFontHint').hidden, true);
+});
+
+test('unknown saved fonts never become CSS or override the caption language', async () => {
+  const h = await harness({saved: {subtitleSettings: {sourceFont: 'constructor', translatedFont: 'local:../../etc'}}});
+  assert.equal(h.get('#sourceFont').value, 'auto');
+  assert.equal(h.get('#translatedFont').value, 'auto');
+  await h.change('speechSource', 'en');
+  await h.change('speechTarget', 'ja');
+  await h.change('translatedFont', 'rounded', 'input');
+  assert.match(h.get('#previewZh').style.fontFamily, /Maru Gothic/);
+  assert.equal(h.get('#previewZh').lang, 'ja');
 });

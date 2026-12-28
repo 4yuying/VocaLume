@@ -1,3 +1,4 @@
+export type PageCapacity = 2 | 3 | 4 | 5
 type TakePageTask = () => ((signal: AbortSignal) => Promise<void>) | undefined
 
 // A page owns the existing serial lease until all in-flight jobs settle.
@@ -8,7 +9,7 @@ export class PagePair {
     key: string
     signal: AbortSignal
     running: Set<Promise<void>>
-    capacity: 2 | 3 | 4
+    capacity: PageCapacity
     open: boolean
     take?: TakePageTask
   }
@@ -47,7 +48,7 @@ export class PagePair {
     return result
   }
 
-  async own<T>(key: string, signal: AbortSignal, operation: (signal: AbortSignal) => Promise<T>, capacity: 2 | 3 | 4 = 2, take?: TakePageTask): Promise<T> {
+  async own<T>(key: string, signal: AbortSignal, operation: (signal: AbortSignal) => Promise<T>, capacity: PageCapacity = 2, take?: TakePageTask): Promise<T> {
     const slot = { key, signal, capacity, running: new Set<Promise<void>>(), open: true, take }
     this.current = slot
     try {

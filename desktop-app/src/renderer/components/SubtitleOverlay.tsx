@@ -1,7 +1,7 @@
 import { t, useUiLanguage } from '../ui-language'
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { absorbedAcknowledgement } from '../overlap-caption'
-import { captionBackground, captionOpacityFraction, captionOutlineStyle } from '../caption-style'
+import { captionFont, captionLanguage, captionBackground, captionOpacityFraction, captionOutlineStyle } from '../caption-style'
 
 type ResizeSide = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
 const ALL_RESIZE_SIDES: readonly ResizeSide[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']
@@ -52,6 +52,8 @@ const DEFAULT_ACCESSIBILITY: AccessibilityConfig = {
 
 interface SubtitleConfig {
   fontSize: number
+  sourceFont?: string
+  translatedFont?: string
   sourceTextColor: string
   translatedTextColor: string
   backgroundOpacity: number
@@ -71,6 +73,8 @@ interface SubtitleConfig {
 
 const DEFAULT_CONFIG: SubtitleConfig = {
   fontSize: 30,
+  sourceFont: 'auto',
+  translatedFont: 'auto',
   sourceTextColor: '#ffffff',
   translatedTextColor: '#7dd3fc',
   backgroundOpacity: 78,
@@ -237,6 +241,9 @@ const ConfidenceText = React.memo(function ConfidenceText({
 })
 
 interface ResultData {
+  guide?: { pauseSamples: number }
+  sourceLanguage?: string
+  targetLanguage?: string
   liveDialogue?: boolean
   timestamp: number
   sourceText: string
@@ -259,6 +266,8 @@ interface ResultData {
 
 function SubtitleOverlay(): React.JSX.Element {
   useUiLanguage()
+  const [sourceLanguage, setSourceLanguage] = useState<string>()
+  const [targetLanguage, setTargetLanguage] = useState<string>()
   const [confirmedText, setConfirmedText] = useState('')
   const [interimText, setInterimText] = useState('')
   const [translatedText, setTranslatedText] = useState('')
@@ -276,7 +285,7 @@ function SubtitleOverlay(): React.JSX.Element {
   const linux = !windows && !mac && /Linux/i.test(navigator.userAgent)
   const [provisional, setProvisional] = useState<ResultData | null>(null)
   useEffect(() => {
-    if (!provisional?.openingPreview) return
+    if (!provisional?.openingPreview && !provisional?.guide) return
     const timer = setTimeout(() => setProvisional(current => current === provisional ? null : current), 4800)
     return () => clearTimeout(timer)
   }, [provisional])
@@ -311,6 +320,18 @@ function SubtitleOverlay(): React.JSX.Element {
     const result = data as ResultData
     if (!result.sourceText?.trim()) return
     if (supportsCaptionModes) {
+      // Only expose the recognizer's vetted Japanese preview. It never
+      // owns a translation or a history slot, and must not erase a freshly
+      // completed cue or a newer translated preview in realtime mode.
+      if (result.isInterim && result.guide && result.sourceLanguage === 'ja' &&
+          !result.translatedText && !result.translationFailed && !result.transcriptionOnly &&
+          result.timestamp > (latestCaption.current ?? 0) &&
+          (recordMode || performance.now() - lastArrival.current >= 900 || latestCaption.current === undefined)) {
+        setProvisional(prior => prior?.translatedText && prior.timestamp >= result.timestamp ? prior : result)
+        setVisible(true)
+        resetSilenceTimer()
+        return
+      }
       // The opening draft is display-only and expires even if a source
       // never settles. History, corrections and editing use final cues.
       // A failed final can show its original in realtime mode without
@@ -348,6 +369,7 @@ function SubtitleOverlay(): React.JSX.Element {
       }
     }
 
+    setSourceLanguage(result.sourceLanguage)
     // If confirmed/interim split is available, use it for stable display
     if (result.confirmedText !== undefined) {
       setConfirmedText(result.confirmedText)
@@ -359,6 +381,7 @@ function SubtitleOverlay(): React.JSX.Element {
     }
 
     if (result.transcriptionOnly || result.translatedText || result.translationFailed) {
+      setTargetLanguage(result.targetLanguage)
       setTranslatedText(result.translatedText)
     }
 
@@ -377,7 +400,7 @@ function SubtitleOverlay(): React.JSX.Element {
 
     setVisible(true)
     resetSilenceTimer()
-  }, [resetSilenceTimer, supportsCaptionModes])
+  }, [resetSilenceTimer, supportsCaptionModes, recordMode])
 
   const startDrag = (event: React.PointerEvent<HTMLDivElement>): void => {
     if (isEditMode || event.button !== 0 || !event.isPrimary || dragRef.current || resizeRef.current) return
@@ -667,7 +690,7 @@ function SubtitleOverlay(): React.JSX.Element {
   // Resolve display values based on accessibility settings
   const effectiveFontSize = a11y.highContrast ? Math.max(config.fontSize + 4, 34) : config.fontSize
   const translatedFontSize = Math.max(effectiveFontSize - 2, 16)
-  const preview = !recordMode && !isEditing && !isEditMode ? provisional : null
+  const preview = !isEditing && !isEditMode && (!recordMode || provisional?.guide) ? provisional : null
   const hasContent = preview || confirmedText || interimText
   const previous = !isEditing && !recordMode && !overlap && retained !== undefined
     ? completedCaptions.find(c => c.timestamp === retained && !c.translationFailed &&
@@ -712,6 +735,9 @@ function SubtitleOverlay(): React.JSX.Element {
   const boxResizeSides: readonly ResizeSide[] = config.position === 'top' ? ['e', 'w', 'n', 'ne', 'nw'] : ['e', 'w', 's', 'se', 'sw']
   const directPointer = windows || mac
   const effectiveFontFamily = a11y.dyslexiaFont ? DYSLEXIA_FONT_FAMILY : BASE_FONT_FAMILY
+
+  const sourceFace = (code?: string) => captionFont(code, a11y.dyslexiaFont, config.sourceFont)
+  const translationFace = (code?: string) => captionFont(code, a11y.dyslexiaFont, config.translatedFont)
 
   // Transition: instant for reduced motion, normal otherwise
   const staticAppearance = a11y.reducedMotion || config.lowPowerRendering
@@ -851,13 +877,13 @@ function SubtitleOverlay(): React.JSX.Element {
         {directPointer && captionVisible && !captionHoverHidden && !isEditMode && !isDragMode && resizeHandles(boxResizeSides)}
         {/* The edge handles stay outside this scroller so they keep to the box edges. */}
         <div ref={captionScrollRef} style={{ minHeight: 0, overflowY: 'auto', scrollbarWidth: 'thin' }}>
-        {recordMode && completedCaptions.slice(0, -1).map(caption => (
+        {recordMode && completedCaptions.slice(0, preview ? undefined : -1).map(caption => (
           <div key={caption.timestamp} style={{ marginBottom: '0.5rem', wordBreak: 'normal', overflowWrap: 'anywhere', ...outlineStyle, ...spacingStyle }}>
-            <div style={{ color: effectiveSourceColor, fontSize: effectiveFontSize, fontWeight: 600 }}>
+            <div lang={captionLanguage(caption.sourceLanguage)} style={{ fontFamily: sourceFace(caption.sourceLanguage), color: effectiveSourceColor, fontSize: effectiveFontSize, fontWeight: 600 }}>
               {caption.speakerLabel && <strong>{caption.speakerLabel}{' '}</strong>}
               {caption.sourceText}
             </div>
-            {!caption.transcriptionOnly && <div style={{ color: effectiveTranslatedColor, fontSize: translatedFontSize, fontWeight: 600 }}>
+            {!caption.transcriptionOnly && <div lang={captionLanguage(caption.targetLanguage)} style={{ fontFamily: translationFace(caption.targetLanguage), color: effectiveTranslatedColor, fontSize: translatedFontSize, fontWeight: 600 }}>
               {caption.translatedText}
             </div>}
           </div>
@@ -881,7 +907,9 @@ function SubtitleOverlay(): React.JSX.Element {
         {/* Source text: confirmed (stable) + interim (dimmed, still changing) */}
         <div
           aria-live="polite"
+          lang={captionLanguage(preview?.sourceLanguage ?? sourceLanguage)}
           style={{
+            fontFamily: sourceFace(preview?.sourceLanguage ?? sourceLanguage),
             fontSize: `${effectiveFontSize}px`,
             fontWeight: 600,
             lineHeight: 1.5,
@@ -891,19 +919,21 @@ function SubtitleOverlay(): React.JSX.Element {
             ...spacingStyle
           }}
         >
-          <span style={{ color: speakerLabel ? SPEAKER_COLORS[speakerIndex % SPEAKER_COLORS.length] : effectiveSourceColor }}>{preview?.sourceText ?? confirmedText}</span>
+          <span style={{ color: !preview && speakerLabel ? SPEAKER_COLORS[speakerIndex % SPEAKER_COLORS.length] : effectiveSourceColor }}>{preview?.sourceText ?? confirmedText}</span>
           {!preview && interimText && (
             <span style={{ color: a11y.highContrast ? 'rgba(255,255,255,0.7)' : INTERIM_TEXT_COLOR }}>{interimText}</span>
           )}
         </div>
 
         {/* Translation: only updates on finalized results — assertive for screen readers */}
-        {preview && !preview.translationFailed && <div data-opening-preview={preview.openingPreview || undefined} aria-live="off" aria-busy="true" style={{
+        {preview && preview.translatedText && !preview.translationFailed && <div data-opening-preview={preview.openingPreview || undefined} aria-live="off" aria-busy="true" lang={captionLanguage(preview.targetLanguage ?? targetLanguage)} style={{
+          fontFamily: translationFace(preview.targetLanguage ?? targetLanguage),
           color: effectiveTranslatedColor, fontSize: translatedFontSize, fontWeight: 600,
           lineHeight: 1.5, marginTop: '0.25rem', wordBreak: 'normal', overflowWrap: 'anywhere', ...outlineStyle, ...spacingStyle
         }}>{preview.translatedText}…</div>}
         {!preview && translatedText && !isEditing && (
           <div
+            lang={captionLanguage(targetLanguage)}
             aria-live="assertive"
             role={isEditMode ? 'button' : undefined}
             tabIndex={isEditMode ? 0 : undefined}
@@ -916,6 +946,7 @@ function SubtitleOverlay(): React.JSX.Element {
             } : undefined}
             style={{
               color: effectiveTranslatedColor,
+              fontFamily: translationFace(targetLanguage),
               fontSize: `${translatedFontSize}px`,
               fontWeight: 600,
               lineHeight: 1.5,
@@ -943,16 +974,16 @@ function SubtitleOverlay(): React.JSX.Element {
         )}
 
         {previous && (
-          <div data-previous-caption={previous.timestamp}
-            style={{ color: effectiveTranslatedColor, opacity: .88, fontSize: Math.max(14, translatedFontSize * .74),
+          <div data-previous-caption={previous.timestamp} lang={captionLanguage(previous.targetLanguage)}
+            style={{ fontFamily: translationFace(previous.targetLanguage), color: effectiveTranslatedColor, opacity: .88, fontSize: Math.max(14, translatedFontSize * .74),
               fontWeight: 600, lineHeight: 1.4, ...outlineStyle, ...spacingStyle }}>
             {previous.speakerLabel && <strong>{previous.speakerLabel}{' '}</strong>}
             {previous.translatedText}
           </div>
         )}
         {overlap && !isEditing && !recordMode && (
-          <div data-overlap-caption={overlap.sourceText} aria-live="polite"
-            style={{ color: effectiveTranslatedColor, fontSize: Math.max(14, translatedFontSize * .78),
+          <div data-overlap-caption={overlap.sourceText} aria-live="polite" lang={captionLanguage(targetLanguage)}
+            style={{ fontFamily: translationFace(targetLanguage), color: effectiveTranslatedColor, fontSize: Math.max(14, translatedFontSize * .78),
               fontWeight: 600, lineHeight: 1.4, ...outlineStyle, ...spacingStyle }}>
             ↳ {overlap.translatedText}
           </div>
@@ -961,6 +992,7 @@ function SubtitleOverlay(): React.JSX.Element {
         {isEditing && (
           <div style={{ marginTop: '0.25rem', display: 'flex', gap: '4px', alignItems: 'center' }}>
             <input
+              lang={captionLanguage(targetLanguage)}
               ref={editInputRef}
               type="text"
               value={editValue}
@@ -973,7 +1005,7 @@ function SubtitleOverlay(): React.JSX.Element {
                 color: effectiveTranslatedColor,
                 fontSize: `${translatedFontSize}px`,
                 fontWeight: 600,
-                fontFamily: effectiveFontFamily,
+                fontFamily: translationFace(targetLanguage) ?? effectiveFontFamily,
                 border: `1px solid ${effectiveTranslatedColor}`,
                 borderRadius: '4px',
                 padding: '2px 6px',

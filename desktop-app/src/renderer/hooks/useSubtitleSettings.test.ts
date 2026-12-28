@@ -34,3 +34,17 @@ describe('subtitle settings saved before the extension-style options', () => {
     }))
   })
 })
+
+it('loads source and translation fonts independently and round trips a user choice', async () => {
+  const saveSubtitleSettings = vi.fn()
+  const sub = {sourceFont: 'serif', translatedFont: 'local:楷體'}
+  vi.stubGlobal('navigator', {userAgent: 'Macintosh'})
+  vi.stubGlobal('window', {api: {saveSubtitleSettings, getSettings: async () => ({subtitleSettings: sub})}})
+  const state = useSubtitleSettings()
+  slots.effects.forEach(effect => effect())
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(state.setSourceFont).toHaveBeenCalledWith('serif')
+  expect(state.setTranslatedFont).toHaveBeenCalledWith('local:楷體')
+  state.pushSubtitleSettings(sub)
+  expect(saveSubtitleSettings).toHaveBeenCalledWith(expect.objectContaining(sub))
+})

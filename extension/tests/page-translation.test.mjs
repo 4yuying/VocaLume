@@ -6,19 +6,24 @@ import fs from 'node:fs';
 /** Live chat and comment translation with a recyclable node, as a virtualized
  * list gives us: the same element object is reused for a different message. */
 function setup(semanticOnly=false,titleConfig=null){
- const chat=[], requests=[], statusRequests=[], rendered=[], intervals=new Map(), selectors=[], events={}, listeners=[]; let change, navigate;
+ const chat=[], comments=[], labels=[], requests=[], statusRequests=[], rendered=[], intervals=new Map(), selectors=[], events={}, listeners=[]; let change, navigate;
  let now=Date.now(), nativeText='', nativeContainer, fastRead, nativeMutation;
+ const leases=new Map();
  const video={tagName:'VIDEO',paused:false,seeking:false};
  const makeLine=()=>({className:'',textContent:'',dataset:{},children:[],isConnected:false,
   classList:{add(){},remove(){},toggle(){}},style:{setProperty(){}},
   setAttribute(){},append(...kids){this.children.push(...kids);},replaceChildren(...kids){this.children=kids;},
-  addEventListener(name,fn){this['on'+name]=fn;},insertAdjacentElement(){},remove(){this.removed=true;}});
+  addEventListener(name,fn){this['on'+name]=fn;},insertAdjacentElement(){},remove(){this.removed=true;this.isConnected=false;}});
  const makeNode=text=>{
   const lines=[];
   const node={textContent:text,isConnected:true,lines,
    closest(){return node;},
    parentElement:{querySelector:selector=>selector.includes('jtl-')?lines.find(l=>!l.removed):null},
-   insertAdjacentElement(_,line){lines.push(line);}};
+   get nextElementSibling(){return lines.find(line=>!line.removed)||null;},
+   insertAdjacentElement(_,line){
+    line.isConnected=true;line.removed=false;line.parentElement=this.parentElement;
+    if(!lines.includes(line))lines.unshift(line);
+   }};
   return node;
  };
  const title=titleConfig?makeNode(titleConfig.text):null;
@@ -32,6 +37,8 @@ function setup(semanticOnly=false,titleConfig=null){
    selectors.push(selector);
    if(selector.includes('.ytp-caption-segment'))return nativeText?[{textContent:nativeText}]:[];
    if(selector==='.jtl-title')return title?.lines.filter(line=>!line.removed)||[];
+   if(selector.includes('ytd-comment-thread-renderer'))return comments;
+   if(selector.includes('.jtl-translation'))return [...labels,...chat.flatMap(n=>n.lines),...comments.flatMap(n=>n.lines),...(selector.includes('.jtl-title')?title?.lines||[]:[])].filter(l=>l.isConnected);
    if(selector===titleConfig?.selector)return [title].filter(node=>node.isConnected);
    if(!semanticOnly&&selector.includes('yt-live-chat-text-message-renderer'))return chat;
    if(semanticOnly&&selector==='[role="log"]')return [{querySelectorAll:()=>chat}];
@@ -49,10 +56,24 @@ function setup(semanticOnly=false,titleConfig=null){
  const root={nodeType:1,isConnected:true,closest:()=>null,matches:()=>false,querySelectorAll:document.querySelectorAll};
  vm.runInNewContext(['translation-guards.js','dom-changes.js','content.js'].map(file=>fs.readFileSync(new URL(`../${file}`,import.meta.url),'utf8')).join('\n'),
   {chrome,window,location,document,Date:{now:()=>now},MutationObserver:class{constructor(fn){this.fn=fn;}observe(target){if(target===document.documentElement)scan=this.fn;else if(target===nativeContainer)nativeMutation=this.fn;}disconnect(){if(this.fn===nativeMutation)nativeMutation=undefined;}},
-   setInterval(fn,delay){intervals.set(delay,fn);return delay;},clearInterval(id){intervals.delete(id);},setTimeout(fn,delay){if(delay===250)fn();if(delay===50)fastRead=fn;return delay;},clearTimeout(id){if(id===50)fastRead=undefined;},console});
- return {chat,title,requests,statusRequests,makeNode,selectors,intervals,mutate:records=>scan(records),
+   setInterval(fn,delay){intervals.set(delay,fn);return delay;},clearInterval(id){intervals.delete(id);},
+   setTimeout(fn,delay){
+    if(delay===250)fn();
+    if(delay===50)fastRead=fn;
+    if(delay>250){leases.set(fn,now+delay);return fn;}
+    return delay;
+   },clearTimeout(id){if(id===50)fastRead=undefined;leases.delete(id);},console});
+ return {chat,comments,labels,title,requests,statusRequests,makeNode,selectors,intervals,mutate:records=>scan(records),
+  hasPageObserver:()=>typeof scan==='function',
+  change:values=>change(Object.fromEntries(Object.entries(values).map(([key,newValue])=>[key,{newValue}])),'local'),
   scan:()=>scan([{type:'childList',target:root,addedNodes:[root],removedNodes:[]}]),navigate:href=>{if(href)window.location.href=href;navigate?.();},runtime:chrome.runtime,
-  rendered,poll:()=>events.visibilitychange(),
+  rendered,overlay,leases,get now(){return now/1000;},
+  elapse(ms){
+   now+=ms;
+   for(const [fn,at] of [...leases])if(at<=now&&leases.delete(fn))fn();
+  },
+  poll:()=>events.visibilitychange(),
+  visible:on=>{document.hidden=!on;events.visibilitychange();},
   changeVideo(id){location.searchParams.set('v',id);},
   push:(item,running,revisionOrNative)=>listeners.forEach(receive=>receive({type:'subtitle-update',item,running,
    ...(typeof revisionOrNative==='boolean'?{nativeCaptions:revisionOrNative}:{nativeRevision:revisionOrNative})},{})),
@@ -66,6 +87,213 @@ function setup(semanticOnly=false,titleConfig=null){
 }
 
 const settle=async()=>{for(let i=0;i<4;i++)await Promise.resolve();};
+
+test('a newer stop wins even when the first stored settings snapshot arrives late',async()=>{
+ for(const option of ['translationEnabled','extensionEnabled','websiteTextOptInEnabled']){
+  const t=setup();t.chat.push(t.makeNode('後から来る設定です。'));
+  t.change({[option]:false});await settle();
+  assert.equal(t.hasPageObserver(),false,option);
+  assert.equal(t.requests.length,0,option);
+  assert.equal(t.chat[0].nextElementSibling,null);
+ }
+});
+
+test('simultaneous opt-in and stop never queue a transient translation',async()=>{
+ for(const option of ['translationEnabled','extensionEnabled']){
+  const t=setup();await settle();t.toggle(false);
+  t.chat.push(t.makeNode('手を振っています。'));
+  t.change({websiteTextOptInEnabled:true,[option]:false});
+  await settle();assert.equal(t.requests.length,0,option);
+ }
+});
+
+test('resume with a language change does not send a pre-stop chat backlog',async()=>{
+ const t=setup();await settle();t.change({translationEnabled:false});
+ t.chat.push(t.makeNode('これは古いコメントです。'));
+ t.change({translationEnabled:true,languageSettings:{readSource:'ja',readTarget:'en'}});
+ await settle();assert.equal(t.requests.length,0);
+ const next=t.makeNode('再開してから書きました。');
+ Object.assign(next,{nodeType:1,closest:()=>null,querySelectorAll:()=>[],matches:s=>s.includes('yt-live-chat-text-message-renderer')});
+ t.mutate([{type:'childList',target:{nodeType:1,isConnected:true,closest:()=>null},addedNodes:[next],removedNodes:[]}]);
+ await settle();assert.equal(t.requests.length,1);
+ assert.equal(t.requests[0].message.text,next.textContent);assert.equal(t.requests[0].message.direction,'ja-en');
+});
+
+test('removing just a chat source leaves no orphaned line in a shared container',async()=>{
+ const t=setup();await settle();
+ const a=t.makeNode('また来週も会えます。');a.nodeType=1;a.closest=()=>null;t.chat.push(a);t.scan();await settle();
+ t.requests[0].reply({ok:true,text:'下週也能再見。'});await settle();
+ assert.ok(a.nextElementSibling?.isConnected);
+ a.isConnected=false;t.chat.length=0;
+ t.mutate([{type:'childList',target:{nodeType:1,isConnected:true,closest:()=>null},addedNodes:[],removedNodes:[a]}]);await settle();
+ assert.equal(a.nextElementSibling,null);
+});
+
+test('semantic chat removes just its own translation when the source changes language',async()=>{
+ const t=setup(true);await settle();
+ const node=t.makeNode('また会いましょう');node.children=[];node.querySelectorAll=()=>[];node.closest=()=>null;
+ t.chat.push(node);t.scan();await settle();
+ t.requests[0].reply({ok:true,text:'下次見'});await settle();
+ assert.equal(node.nextElementSibling.textContent,'中：下次見');
+ node.textContent='已經到家了';t.scan();await settle();
+ assert.equal(node.nextElementSibling,null);assert.equal(t.requests.length,1);
+});
+
+test('disabling site text removes only VocaLume labels and keeps site content',async()=>{
+ const t=setup();await settle();
+ const native={textContent:'網站原有標籤',className:'jtl-translation',isConnected:true,remove(){this.isConnected=false;}};
+ t.labels.push(native);t.chat.push(t.makeNode('先ほど着きました'));t.scan();await settle();
+ t.toggle(false);
+ assert.equal(native.isConnected,true);
+ assert.equal(t.chat[0].nextElementSibling,null);
+ t.requests[0].reply({ok:true,text:'舊結果'});await settle();assert.equal(t.chat[0].nextElementSibling,null);
+});
+
+test('an unchanged comment and chat reused by another video lose only extension-owned UI',async()=>{
+ const t=setup();await settle();
+ const chat=t.makeNode('お知らせがあります'),comment=t.makeNode('昨日も見ました');
+ const native={className:'jtl-translation',isConnected:true,remove(){this.isConnected=false;}};
+ t.labels.push(native);t.comments.push(comment);t.chat.push(chat);t.scan();await settle();
+ const old=comment.nextElementSibling;
+ const work=old.onclick();await settle();
+ t.requests[0].reply({ok:true,text:'有消息要宣布'});t.requests[1].reply({ok:true,text:'昨天也看了'});
+ await work;await settle();
+ assert.ok(chat.nextElementSibling&&comment.nextElementSibling);
+ t.navigate('https://www.youtube.com/watch?v=another');
+ assert.equal(chat.nextElementSibling,null);
+ assert.equal(comment.nextElementSibling,null);
+ assert.equal(native.isConnected,true);
+ assert.equal(comment.textContent,'昨日も見ました');
+ t.scan();await settle();
+ assert.notEqual(comment.nextElementSibling,old);
+ assert.equal(comment.nextElementSibling.className,'jtl-comment-action');
+ assert.equal(t.requests.length,3);
+ t.requests[2].reply({ok:true,text:'我有件事要說'});await settle();
+ assert.equal(chat.nextElementSibling.textContent,'中：我有件事要說');
+});
+test('a recycled comment resets the action, clears the old line and waits for another click',async()=>{
+ const t=setup();await settle();
+ const comment=t.makeNode('昨日も見ました');t.comments.push(comment);t.scan();await settle();
+ const old=comment.nextElementSibling;assert.equal(old.className,'jtl-comment-action');
+ const work=old.onclick();await settle();
+ assert.equal(t.requests.length,1);
+ comment.textContent='これは別の話です';t.scan();await settle();
+ assert.equal(old.isConnected,false);
+ assert.equal(comment.nextElementSibling.className,'jtl-comment-action');
+ t.requests[0].reply({ok:true,text:'昨天也看了'});await work;await settle();
+ assert.equal(t.requests.length,1);
+ assert.equal(comment.lines.filter(line=>line.isConnected).length,1);
+ await old.onclick();await settle();assert.equal(t.requests.length,1);
+ const next=comment.nextElementSibling.onclick();await settle();
+ assert.equal(t.requests[1].message.text,comment.textContent);
+ t.requests[1].reply({ok:true,text:'這是另一件事'});await next;
+ assert.equal(comment.nextElementSibling.textContent,'中：這是另一件事');
+ // All-Han messages may be ambiguous. A manual action can remain, never
+ // the previous text or its result. A definite target-language line needs neither.
+ comment.textContent='不用翻了';t.scan();await settle();
+ assert.equal(comment.lines.some(l=>l.isConnected&&l.className==='jtl-translation'),false);
+ assert.equal(t.requests.length,2);
+ comment.textContent='這則留言已經是中文了';t.scan();await settle();
+ assert.equal(comment.nextElementSibling,null);
+});
+
+test('two comments sharing one container still have independent on-demand actions',async()=>{
+ const t=setup();await settle();
+ const a=t.makeNode('それを買いました。'),b=t.makeNode('そこへ行きました。');
+ const parent={querySelector:()=>[...a.lines,...b.lines].find(l=>l.isConnected)};
+ a.parentElement=b.parentElement=parent;t.comments.push(a,b);t.scan();await settle();
+ assert.equal(a.nextElementSibling?.className,'jtl-comment-action');
+ assert.equal(b.nextElementSibling?.className,'jtl-comment-action');
+ assert.equal(t.requests.length,0);
+});
+
+test('adjacent chat messages keep their own line with responses in reverse order',async()=>{
+ const t=setup();await settle();
+ const a=t.makeNode('どこで待っていますか？'),b=t.makeNode('入口の横で待っています。');
+ const parent={querySelector:()=>[...a.lines,...b.lines].find(l=>l.isConnected)};
+ a.parentElement=b.parentElement=parent;
+ t.chat.push(a,b);t.scan();await settle();
+ assert.equal(t.requests.length,2);
+ t.requests[1].reply({ok:true,text:'你在哪裡等？'});await settle();
+ t.requests[0].reply({ok:true,text:'我在入口旁邊等。'});await settle();
+ assert.equal(a.nextElementSibling?.textContent,'中：你在哪裡等？');
+ assert.equal(b.nextElementSibling?.textContent,'中：我在入口旁邊等。');
+ a.textContent='謝謝，我看到了';t.scan();await settle();
+ assert.equal(a.nextElementSibling,null);
+ assert.equal(b.nextElementSibling?.textContent,'中：我在入口旁邊等。');
+});
+
+test('a recycled neighbour cannot remove a duplicate translation or overwrite a site-owned label',async()=>{
+ const t=setup();await settle();
+ const a=t.makeNode('よく聞こえますよ'),b=t.makeNode(a.textContent);
+ const label={className:'jtl-translation',textContent:'Live',isConnected:true};
+ const parent={querySelector:()=>label};
+ a.parentElement=b.parentElement=parent;
+ t.chat.push(a,b);t.scan();await settle();
+ assert.equal(label.textContent,'Live');assert.equal(t.requests.length,1);
+ a.textContent='大丈夫ですか？';t.scan();await settle();
+ t.requests[0].reply({ok:true,text:'聽得很清楚喔'});await settle();
+ t.requests[1].reply({ok:true,text:'你還好嗎？'});await settle();
+ assert.equal(a.nextElementSibling?.textContent,'中：你還好嗎？');
+ assert.equal(b.nextElementSibling?.textContent,'中：聽得很清楚喔');
+ assert.equal(a.lines.length,1);assert.equal(b.lines.length,1);
+ assert.equal(label.textContent,'Live');
+});
+
+test('a single caption can return after a recording group without keeping its old rows',async()=>{
+ const t=setup();await settle();
+ const item={id:1,original:'はじめよう',translated:'開始吧',expiresAt:t.now+5};
+ t.push(item);
+ t.push({recordingRows:[{original:'はい'},{original:'はい'}],expiresAt:t.now+5});
+ assert.equal(t.rendered.at(-1).length,2);
+ t.push({...item});
+ assert.deepEqual(Array.from(t.rendered.at(-1),x=>x.original),['はじめよう']);
+ t.elapse(5010);
+ assert.equal(t.rendered.at(-1).length,0);
+});
+
+test('an expired or blank recording and a missing single-cue deadline hide immediately',async()=>{
+ for(const stale of [
+  {recordingRows:[{original:'終了'}],expired:true},
+  {recordingRows:[{original:'   '},{translated:'\n'}]},
+  {original:'　',translated:' '},
+  {original:'時刻不明',expiresAt:undefined},
+  {original:'時刻不明',expiresAt:Infinity}
+ ]){
+  const t=setup();await settle();
+  t.push({original:'話しています',updatedAt:t.now});
+  t.push({expiresAt:t.now+3,...stale});
+  assert.equal(t.rendered.at(-1).length,0,JSON.stringify(stale));
+ }
+});
+
+test('an older timeout cannot erase a renewed caption or a new mode',async()=>{
+ const t=setup();await settle();
+ const item={id:33,original:'もう一度',pending:true,updatedAt:t.now};
+ t.push(item);
+ const first=[...t.leases].find(([,at])=>Math.abs(at-t.now*1000-3000)<10)?.[0];
+ assert.ok(first);
+ t.elapse(1500);t.push({...item,updatedAt:t.now});
+ first();
+ assert.equal(t.rendered.at(-1)[0]?.original,item.original);
+ assert.equal(t.rendered.length,1);
+ t.elapse(1600);
+ assert.equal(t.rendered.at(-1)[0]?.original,item.original);
+ t.push({recordingRows:[{}, {original:'これは残す'}, {original:'  '}],expiresAt:t.now+2});
+ assert.equal(t.rendered.at(-1).length,1);
+ assert.equal(t.rendered.at(-1)[0].original,'これは残す');
+ t.elapse(1500);assert.equal(t.rendered.at(-1).length,1);
+ t.elapse(510);assert.equal(t.rendered.at(-1).length,0);
+});
+
+test('caption dedupe respects field boundaries and final failure state',async()=>{
+ const t=setup();await settle();
+ const item={id:6,original:'A:B',translated:'C',expiresAt:t.now+3};
+ t.push(item);t.push({...item,original:'A',translated:'B:C'});
+ assert.equal(t.rendered.at(-1)[0].translated,'B:C');
+ t.push({...item,original:'A',translated:'B:C',failed:1});
+ assert.equal(t.rendered.at(-1)[0].failed,1);
+});
 
 test('Chinese containing a Japanese name and name-only chat do not add translation rows',async()=>{
  const t=setup();await settle();
@@ -198,6 +426,23 @@ test('a queued duplicate remains valid after its first consumer leaves the scree
  assert.equal(second.lines[0].textContent,'中：翻譯中…');
  t.requests[3].reply({ok:true,text:'這是同一則留言'});await settle();
  assert.equal(second.lines[0].textContent,'中：這是同一則留言');
+});
+
+test('returning to YouTube never paints a hidden tab caption while waiting for fresh status',async()=>{
+ const t=setup();await settle();
+ const first={id:'a',original:'しばらく待って',expiresAt:t.now+5};
+ t.push(first,true,false);
+ assert.equal(t.rendered.at(-1)[0].id,'a');
+ t.visible(false);
+ assert.equal(t.rendered.at(-1).length,0);
+ t.push({...first,id:'b'},true,false);
+ assert.equal(t.rendered.at(-1).length,0);
+ assert.ok(t.intervals.has(700),'hiding a tab does not stop capture');
+ t.visible(true);
+ assert.equal(t.rendered.at(-1).length,0);
+ t.statusRequests.at(-1).reply({ok:true,text:{running:true,nativeCaptions:false,items:[{...first,id:'c'}]}});
+ await settle();
+ assert.equal(t.rendered.at(-1)[0].id,'c');
 });
 
 test('an older subtitle poll cannot clear a newly pushed caption',async()=>{

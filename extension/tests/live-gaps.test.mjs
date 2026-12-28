@@ -94,7 +94,80 @@ test('no second window where the site script already owns one',()=>{
   const root={classList:{toggle(){}},remove(){}},event={addListener(){},removeListener(){}};
   const ctx={__jtlSocial:social,document:{querySelector:()=>null,createElement:()=>{made++;return root;},body:{append(){}},addEventListener(){}},
    JtlCaptionWindow:class{render(){}},clearTimeout(){},chrome:{runtime:{onMessage:event,sendMessage:async()=>({ok:false})},storage:{onChanged:event}}};
-  ctx.window=ctx;ctx.top=ctx;vm.runInNewContext(read('float-caption.js'),ctx);
+  ctx.window=ctx;ctx.top=ctx;vm.runInNewContext(read('dom-changes.js')+'\n'+read('float-caption.js'),ctx);
  };
  run(true);assert.equal(made,0);run(undefined);assert.equal(made,1);
+});
+
+function floating() {
+ const rows=[],timers=[],reads=[],events={};
+ const event=()=>({addListener(f){this.fn=f;},removeListener(f){if(this.fn===f)delete this.fn;}});
+ const onMessage=event(),onChanged=event();
+ const root={classList:{toggle(_name,visible){root.visible=visible;}},remove(){root.connected=false;}};
+ const document={hidden:false,createElement:()=>root,querySelector:()=>null,body:{append(el){el.connected=true;el.parentElement=this;}},
+  addEventListener:(name,f)=>{events[name]=f;},removeEventListener:(name,f)=>{if(events[name]===f)delete events[name];}};
+ const ctx={Date:{now:()=>10000},document,
+  JtlCaptionWindow:class{render(items){rows.push(items);}apply(){}dispose(){root.disposed=true;}},
+  setTimeout(fn){timers.push(fn);return timers.length;},clearTimeout(){},
+  chrome:{runtime:{id:'own',onMessage,sendMessage:()=>new Promise(resolve=>reads.push(resolve))},storage:{onChanged}}};
+ ctx.window=ctx;ctx.top=ctx;
+ vm.runInNewContext(read('dom-changes.js')+'\n'+read('float-caption.js'),ctx);
+ return {root,rows,timers,reads,events,push:(item,running=true,sender={id:'own'})=>onMessage.fn?.({type:'subtitle-update',item,running},sender),
+  visibility:hidden=>{document.hidden=hidden;events.visibilitychange?.();}};
+}
+test('the floating window starts empty and ignores a late stopped snapshot after newer speech',async()=>{
+ const t=floating();
+ assert.equal(t.root.visible,false);
+ t.push({original:'今は大丈夫。',expiresAt:14});
+ t.reads[0]({ok:true,text:{running:false,items:[]}});
+ await flush();
+ assert.equal(t.root.connected,true);
+ assert.equal(t.rows.at(-1)[0].original,'今は大丈夫。');
+});
+test('a late startup reply never repaints a closed floating window',async()=>{
+ const t=floating();
+ t.push(null,false);
+ const count=t.rows.length;
+ t.reads[0]({ok:true,text:{running:true,items:[{original:'前の録音',expiresAt:14}]}});
+ await flush();
+ assert.equal(t.root.disposed,true);
+ assert.equal(t.root.connected,false);
+ assert.equal(t.rows.length,count);
+ assert.equal(t.timers.length,0);
+});
+test('an obsolete expiry cannot hide a new floating line and blank groups clear immediately',()=>{
+ const t=floating();
+ t.push({original:'さっき',expiresAt:11});
+ t.push({original:'今',expiresAt:15});
+ t.timers[0]();
+ assert.equal(t.root.visible,true);
+ assert.equal(t.rows.at(-1)[0].original,'今');
+ t.push({recordingRows:[{original:'  '},{translated:'　'}],expiresAt:15});
+ assert.equal(t.root.visible,false);
+});
+test('floating caption ignores messages from another tab and keeps genuine repeated rows',()=>{
+ const t=floating();
+ t.push({recordingRows:[{original:'絶対'},{original:'絶対'}],expiresAt:13});
+ t.push(null,false,{id:'own',tab:{id:8}});
+ t.push(null,false,{id:'unrelated'});
+ assert.equal(t.rows.at(-1).length,2);
+ assert.equal(t.root.connected,true);
+ t.timers.at(-1)();
+ assert.equal(t.root.visible,false);
+});
+test('returning to a floating tab needs fresh status; closing it also retires visibility events',async()=>{
+ const t=floating();
+ t.push({original:'前の行',expiresAt:14});
+ t.visibility(true);
+ assert.equal(t.root.visible,false);
+ t.push({original:'裏の行',expiresAt:14});
+ assert.equal(t.root.visible,false);
+ t.visibility(false);
+ assert.equal(t.reads.length,2);
+ t.push({original:'新しい行',expiresAt:14});
+ t.reads[1]({ok:true,text:{running:false,items:[]}});
+ await flush();
+ assert.equal(t.rows.at(-1)[0].original,'新しい行');
+ t.push(null,false);
+ assert.equal(Object.keys(t.events).length,0);
 });

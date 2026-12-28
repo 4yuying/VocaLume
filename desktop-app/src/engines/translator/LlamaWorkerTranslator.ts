@@ -1,3 +1,4 @@
+import { independentMessage, spokenModelInput, spokenSpacing, spokenSubject } from './spoken-japanese'
 import { CaptionLoopError, unpromptedCaptionLoop } from './caption-loop'
 import { isLocalCaptionTranslator } from '../../engine-selection'
 import { matchingYoutubeGlossary } from '../../../../extension/youtube-glossary.mjs'
@@ -135,7 +136,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     const terms = selectGameTerminology(text, from, to, context?.glossary)
     if (!context && !terms.length) return undefined
     // A page group selects a PLaMo transport, never model context or a Hy-MT3 cache key.
-    const {signal: _signal, onPartial: _onPartial, webGroup: _webGroup, pageHeading: _pageHeading, pageNames: _pageNames, pagePrompt: _pagePrompt, ...value} = context || {previousSegments: []}
+    const {signal: _signal, onPartial: _onPartial, spokenCaption: _spokenCaption, webGroup: _webGroup, pageHeading: _pageHeading, pageNames: _pageNames, pagePrompt: _pagePrompt, ...value} = context || {previousSegments: []}
     return { ...value, previousSegments: value.previousSegments || [], ...(terms.length && {glossary:[...(context?.glossary || []), ...terms]}) }
   }
 
@@ -243,7 +244,15 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     const music = this.id === 'plamo-3' && from === 'en' && to === 'zh' && !hasGlossary
       ? text.match(/\bbackground music\b/iu)?.[0] : undefined
     if (music) lockedTerms.push({ source: music, target: '背景音樂' })
-    const captionSpacing = (value: string): string => music
+    const spoken = !!context?.spokenCaption && this.id === 'plamo-3' && from === 'ja' && to === 'zh' &&
+      !context.pagePrompt && !context.pageNames && !context.webGroup && !hasGlossary
+    if (spoken) {
+      const isolated = independentMessage(modelInput)
+      modelInput = spokenModelInput(modelInput)
+      if (isolated && serialContext && !personalGlossary.length) serialContext.previousSegments = []
+    }
+    const captionSpacing = (value: string): string => spoken
+      ? spokenSubject(text, spokenSpacing(value, lockedTerms)) : music
       ? value.replace(/(?<=\p{Script=Han}) +(?=背景音樂)|(?<=背景音樂) +(?=\p{Script=Han})/gu, '') : value
     const protectedText = protectNames(modelInput, namingGlossary, lockedTerms, japanesePage)
     // Exact text, direction, model options, register and terminology all belong
@@ -251,7 +260,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     const webGroup = this.id === 'plamo-3' ? context?.webGroup : undefined
     const pagePrompt = this.id === 'plamo-3' && context?.pagePrompt === true
     const pageHeading = webGroup ? context?.pageHeading : undefined
-    const key = JSON.stringify([this.workerOptions, text, from, to, serialContext, webGroup, pageHeading, japanesePage, pagePrompt])
+    const key = JSON.stringify([this.workerOptions, text, from, to, serialContext, webGroup, pageHeading, japanesePage, pagePrompt, spoken, modelInput])
     // Validate inside the cache task: rejecting only at the browser leaves the
     // bad native result cached, so retrying the same caption can never recover.
     const result = await this.translationRequests.run(key, async (signal, onPartial) => {
@@ -318,6 +327,20 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
         const retry = accept(await request({ ...serialContext, previousSegments: [] }))
         if (looping(retry)) throw new CaptionLoopError('Repeated translation after caption recovery')
         return retry
+      }
+      // A demonstrative at the end of a complete utterance sometimes
+      // becomes an unfinished Chinese determiner. A single time-bounded
+      // retry is safer than inserting a noun or re-punctuating every cue.
+      if (spoken && history?.length && !this.pool.hasPendingRequests &&
+          performance.now() - t0 < 700 && /(?:あれ|それ|これ)(?:だ[よね]|です[よね]?)[。！!]?$/u.test(text) &&
+          /(?:這|那)(?:種|個類型的|樣的)$/u.test(validated) && !/[「」『』]/u.test(text)) {
+        signal.throwIfAborted()
+        const bounded = AbortSignal.any([signal, AbortSignal.timeout(450)])
+        try {
+          const revised = accept(await request({ ...serialContext, previousSegments: [] }, bounded))
+          bounded.throwIfAborted()
+          if (!looping(revised) && !/(?:這|那)(?:種|個類型的|樣的)$/u.test(revised)) return revised
+        } catch { signal.throwIfAborted() }
       }
       if (!looping(validated)) return validated
 

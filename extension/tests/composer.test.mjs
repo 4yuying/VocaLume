@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import fs from 'node:fs';
 const source=['translation-guards.js','dom-changes.js','content.js'].map(file=>fs.readFileSync(new URL(`../${file}`,import.meta.url),'utf8')).join('\n');
-function setup(){
+function setup(topLevel=false){
+ let navigate;
  const boxes=[], controls=[], replies=[];let change,scan;
  const makeBox=()=>{
   const listeners=new Map();
@@ -14,12 +15,22 @@ function setup(){
    emit(type,event){listeners.get(type)?.(event);}};
   boxes.push(box);return box;
  };
- const document={documentElement:{},querySelector:()=>null,querySelectorAll:s=>s.includes('#contenteditable-root')?boxes:s.includes('.jtl-composer-controls')?controls:[],createElement:()=>({children:[],setAttribute(){},append(...c){this.children.push(...c);},addEventListener(_,fn){this.click=fn;},remove(){this.isConnected=false;}}),addEventListener(){},createRange:()=>({selectNodeContents(){}}),execCommand(cmd,_,text){if(cmd==='insertText'){this.activeElement.textContent=text;this.activeElement.emit('input',{isTrusted:true});}return true;}};
+ const document={documentElement:{},querySelector:()=>null,querySelectorAll:s=>s.includes('#contenteditable-root')?boxes:s.includes('.jtl-composer-controls')?controls:[],createElement:()=>({children:[],setAttribute(){},append(...c){this.children.push(...c);},addEventListener(_,fn){this.click=fn;},remove(){this.isConnected=false;}}),addEventListener(name,fn){if(name==='yt-navigate-start')navigate=fn;},createRange:()=>({selectNodeContents(){}}),execCommand(cmd,_,text){if(cmd==='insertText'){this.activeElement.textContent=text;this.activeElement.emit('input',{isTrusted:true});}return true;}};
  const chrome={storage:{local:{get:async()=>({websiteTextOptInEnabled:true})},onChanged:{addListener:f=>change=f}},runtime:{onMessage:{addListener(){}},sendMessage:(message,reply)=>replies.push({message,reply})}};
  const root={nodeType:1,isConnected:true,closest:()=>null,matches:()=>false,querySelectorAll:document.querySelectorAll};
- vm.runInNewContext(source,{document,window:{top:{},getSelection:()=>({removeAllRanges(){},addRange(){}})},chrome,MutationObserver:class{constructor(fn){scan=fn;}observe(){}disconnect(){}},setTimeout(fn){fn();return 0;},clearTimeout(){},setInterval(){},InputEvent:class{},Event:class{}});
- return {boxes,controls,replies,document,makeBox,scan:()=>scan([{type:'childList',target:root,addedNodes:[root],removedNodes:[]}]),toggle:v=>change({websiteTextOptInEnabled:{newValue:v}},'local')};
+ const window={top:{},getSelection:()=>({removeAllRanges(){},addRange(){}})};
+ if(topLevel)window.top=window;
+ vm.runInNewContext(source,{document,window,chrome,MutationObserver:class{constructor(fn){scan=fn;}observe(){}disconnect(){}},setTimeout(fn){fn();return 0;},clearTimeout(){},setInterval(){},InputEvent:class{},Event:class{}});
+ return {boxes,controls,replies,document,makeBox,navigate:()=>navigate(),scan:()=>scan([{type:'childList',target:root,addedNodes:[root],removedNodes:[]}]),toggle:v=>change({websiteTextOptInEnabled:{newValue:v}},'local')};
 }
+test('an old detached draft button cannot send text once the user disables translation',async()=>{
+ const t=setup();await Promise.resolve();const box=t.makeBox();t.scan();
+ const button=t.controls[0].children[0];
+ t.toggle(false);void button.click();await Promise.resolve();
+ assert.equal(t.replies.length,0);
+ assert.equal(box.textContent,'都好好聽啊');
+});
+
 test('separate comment and reply editors get independent controls; dynamic replacements are discovered',async()=>{
  const t=setup();await Promise.resolve();const a=t.makeBox(),b=t.makeBox();a.dispatchEvent=b.dispatchEvent=()=>{};t.scan();t.scan();assert.equal(t.controls.length,2);
  const pending=t.controls[1].children[0].click();assert.equal(t.replies[0].message.type,'make-draft');t.replies[0].reply({ok:true,text:{draft:'どれも素敵です！',mode:'本機草稿'}});await pending;
@@ -68,4 +79,14 @@ test('YouTube does not report an edit that lacks a native input transaction as a
  await pending;
  assert.equal(t.controls[0].children[2].hidden,false);
  assert.match(t.controls[0].children[1].textContent,/未接受/);
+});
+
+test('video navigation detaches the old draft button without editing the current input',async()=>{
+ const t=setup(true);await Promise.resolve();const box=t.makeBox();t.scan();
+ const previous=t.controls[0];
+ t.navigate();assert.equal(previous.isConnected,false);
+ assert.equal(box.textContent,'都好好聽啊');
+ void previous.children[0].click();await Promise.resolve();assert.equal(t.replies.length,0);
+ t.scan();assert.equal(t.controls.length,2);
+ assert.equal(t.controls[1].isConnected,true);
 });

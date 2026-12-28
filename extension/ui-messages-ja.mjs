@@ -1,5 +1,18 @@
 // Browser extension interface strings.
 export const UI_JA = {
+  "Source font": "原文フォント",
+  "Translation font": "訳文フォント",
+  "Source font name": "原文フォント名",
+  "Translation font name": "訳文フォント名",
+  "Font name": "フォント名",
+  "Auto by language": "言語に合わせる",
+  "Sans serif": "ゴシック体",
+  "Serif": "明朝体",
+  "Rounded": "丸ゴシック体",
+  "Kai": "楷書体",
+  "Monospace": "等幅フォント",
+  "Custom font": "フォントを指定",
+  "Enter an installed font name. If unavailable, a fallback font is used.": "インストール済みのフォント名を入力してください。見つからない場合は自動で選びます。",
   "Paused": "一時停止中",
   "Extension": "拡張機能",
   "Tab volume": "タブ音量",

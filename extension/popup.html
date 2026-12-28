@@ -158,6 +158,20 @@
         <section id="appearance" class="caption-settings" aria-label="字幕外觀">
           <div id="captionPreviewStage"><div id="captionPreview" aria-label="字幕外觀預覽"><span id="previewJa">原文字幕</span><span id="previewZh">翻譯字幕</span></div></div>
           <label for="fontSize" class="range-field"><span class="range-head">文字大小 <output id="fontSizeValue">22 px</output></span><input id="fontSize" type="range" min="14" max="42" step="1" value="22"></label>
+          <div class="field-row caption-fonts">
+            <div>
+              <label for="sourceFont">原文字體</label>
+              <select id="sourceFont"></select>
+              <input id="sourceFontName" type="text" maxlength="64" autocomplete="off" spellcheck="false" placeholder="字體名稱" aria-label="原文字體名稱" aria-describedby="captionFontHint" list="captionFontNames" hidden>
+            </div>
+            <div>
+              <label for="translatedFont">譯文字體</label>
+              <select id="translatedFont"></select>
+              <input id="translatedFontName" type="text" maxlength="64" autocomplete="off" spellcheck="false" placeholder="字體名稱" aria-label="譯文字體名稱" aria-describedby="captionFontHint" list="captionFontNames" hidden>
+            </div>
+          </div>
+          <datalist id="captionFontNames"></datalist>
+          <p id="captionFontHint" class="hint" hidden>輸入已安裝的字體名稱。找不到時會自動選字。</p>
           <div class="swatch-row"><label for="japaneseColor">原文顏色<input id="japaneseColor" type="color" value="#ffffff"></label><label for="chineseColor">譯文顏色<input id="chineseColor" type="color" value="#ffffff"></label><label for="outlineColor">描邊顏色<input id="outlineColor" type="color" value="#000000"></label></div>
           <div class="field-row align-center"><label class="switch" for="showOutline"><span><strong>文字描邊</strong></span><input id="showOutline" type="checkbox" role="switch" checked><span class="switch-track" aria-hidden="true"></span></label><label for="outlineWidth" class="range-field"><span class="range-head">粗細 <output id="outlineWidthValue">1 px</output></span><input id="outlineWidth" type="range" min="0" max="4" step="0.5" value="1"></label></div>
           <details class="nested"><summary>背景與透明度</summary>
@@ -210,6 +224,7 @@
   <footer><span class="save-dot" aria-hidden="true"></span><p id="languageStatus" role="status" aria-live="polite">正在讀取設定…</p><a id="officialWebsite" href="https://vocalume.4yuying.tech/" target="_blank" rel="noopener noreferrer">官方網站</a></footer>
 </main>
 <script type="module" src="popup-locale.mjs"></script>
+<script src="caption-fonts.js"></script>
 <script type="module" src="popup.js"></script>
 <script src="reader/text-tools.js"></script>
 <script src="reader/messages.js"></script>

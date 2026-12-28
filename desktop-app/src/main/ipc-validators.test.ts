@@ -133,6 +133,16 @@ describe('validateSubtitleSettings', () => {
     position: 'bottom'
   }
 
+  it('accepts old settings, known styles and local names but rejects arbitrary CSS', () => {
+    for (const sourceFont of ['auto', 'sans', 'serif', 'rounded', 'kai', 'mono', 'local:', 'local:標楷體', 'local:Noto Sans TC']) {
+      expect(validateSubtitleSettings({ ...validSettings, sourceFont, translatedFont: 'auto' })).toBeNull()
+    }
+    for (const bad of [false, null, 42, [], 'inherit', 'local:Example; src:url(test)', 'local:' + 'x'.repeat(65)]) {
+      expect(validateSubtitleSettings({ ...validSettings, translatedFont: bad })).toMatch(/translatedFont/)
+      expect(validateSubtitleSettings({ ...validSettings, sourceFont: bad })).toMatch(/sourceFont/)
+    }
+  })
+
   it('accepts valid subtitle settings', () => {
     expect(validateSubtitleSettings(validSettings)).toBeNull()
     expect(validateSubtitleSettings({ ...validSettings, position: 'top' })).toBeNull()

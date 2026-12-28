@@ -6,6 +6,7 @@ import { totalmem } from 'node:os'
 import { createInterface } from 'node:readline'
 import { StringDecoder } from 'node:string_decoder'
 import type { PlamoPart } from './plamo-3-prompt'
+import type { PageCapacity } from './page-pair'
 import { TranslationCancelledError } from './bounded-translation'
 import { GenerationLimitReached, StandardContextRequired } from './plamo-metal'
 
@@ -26,7 +27,7 @@ export class PageMetal {
   private closed = false
   get unavailable(): boolean { return this.closed }
   onTiming?: (timing: string) => void
-  capacity: 2 | 3 | 4 = 2
+  capacity: PageCapacity = 2
   steps = 0
   paired = 0
 
@@ -42,8 +43,8 @@ export class PageMetal {
     createInterface({ input: child.stdout }).on('line', line => {
       const [id, message, steps, paired, width] = line.split(' ')
       // The original helper sends only "ready". Never admit extra jobs without confirmation.
-      if (id === 'ready' && message === 'ready' && this.jobs.has(0) && (width === '3' || width === '4')) {
-        this.capacity = width === '3' ? 3 : 4
+      if (id === 'ready' && message === 'ready' && this.jobs.has(0) && (width === '3' || width === '4' || width === '5')) {
+        this.capacity = width === '5' ? 5 : width === '4' ? 4 : 3
       }
       if (steps) {
         this.steps = Number(steps); this.paired = Number(paired)
@@ -60,10 +61,10 @@ export class PageMetal {
     const bin = join(root, 'bridge-scripts/bin/plamo-page')
     const lib = join(root, 'app.asar.unpacked/node_modules/@node-llama-cpp/mac-arm64-metal/bins/mac-arm64-metal')
     if (!existsSync(model) || !existsSync(bin) || !existsSync(join(lib, 'libllama.metal.v0.9.0.dylib'))) return null
-    // Use the larger cache only on systems eligible for four lanes.
+    // The optional title slot is limited to systems already using the larger cache.
     const kv = pageCacheFormat()
     const decoder = new PageMetal(spawn(bin, [model, lib, kv], {
-      env: { ...process.env, VL_PAGE_LANES: totalmem() >= 16 * 1024 ** 3 ? '4' : '2' }
+      env: { ...process.env, VL_PAGE_LANES: kv === 'f16' ? '5' : '2' }
     }))
     try { await decoder.exchange(null); return decoder }
     catch { await decoder.close(); return null }

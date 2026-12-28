@@ -30,6 +30,65 @@ vi.mock('../engines/translator/PLaMo3Translator', () => ({ PLaMo3Translator: cla
   async translate(...args: unknown[]) { return textInference(...(args as [])) }
 } }))
 
+it('reads a fresh, consistent set of page preferences for each admission only', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'jtl-page-read-'))
+  const pipeline = Object.assign(new EventEmitter(), { active: false, running: false })
+  const server = await startExtensionCompanion({ pipeline } as unknown as AppContext, directory)
+  const socket = connect(companionEndpoint(directory))
+  socket.setEncoding('utf8')
+  let buffer = ''
+  const messages: Array<{ id: number; ok: boolean }> = []
+  socket.on('data', chunk => {
+    buffer += chunk
+    const lines = buffer.split('\n')
+    buffer = lines.pop()!
+    for (const line of lines) messages.push(JSON.parse(line))
+  })
+  const params = { translationEngine: 'offline-plamo3', glossaryTerms: [] as Array<{ source: string; target: string }> }
+  const read = vi.fn(() => ({ ...params }))
+  Object.defineProperty(store, 'store', { get: read, configurable: true })
+  vi.mocked(store.get).mockImplementation(key => params[key as keyof typeof params] as never)
+  loadTextModel.mockClear()
+  disposeTextModel.mockClear()
+  textInference.mockClear()
+  const request = async (id: number, interactive = false) => {
+    socket.write(JSON.stringify({ id, op: 'translate', direction: 'en-zh',
+      text: 'Please return the stone.', interactive, ...(!interactive && { pageRun: 'f3d00ca4-4804-4109-8deb-8b89c45bd6ae:1' }) }) + '\n')
+    await vi.waitFor(() => expect(messages[id - 1]).toMatchObject({ id, ok: true }), { interval: 5 })
+  }
+  try {
+    await request(1)
+    const calls: unknown[][] = textInference.mock.calls
+    expect(read).toHaveBeenCalledOnce()
+    expect(calls[0][3]).toMatchObject({ pagePrompt: true })
+    expect(calls[0][3]).not.toHaveProperty('glossary')
+    params.glossaryTerms = [{ source: 'stone', target: '石頭' }]
+    await request(2)
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(calls[1][3]).toMatchObject({ glossary: params.glossaryTerms })
+    expect(calls[1][3]).not.toHaveProperty('webGroup')
+    params.glossaryTerms = [{ source: 'stone', target: '石塊' }]
+    await request(3, true)
+    expect(read).toHaveBeenCalledTimes(3)
+    expect(calls[2][3]).toMatchObject({ glossary: params.glossaryTerms })
+    expect(calls[2][3]).not.toHaveProperty('webGroup')
+    expect(calls[2][3]).not.toHaveProperty('pagePrompt')
+    params.glossaryTerms = []
+    await request(4, true)
+    expect(read).toHaveBeenCalledTimes(4)
+    expect(calls[3][3]).not.toHaveProperty('glossary')
+  } finally {
+    Reflect.deleteProperty(store, 'store')
+    vi.mocked(store.get).mockReset()
+    socket.destroy()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    for (const [model] of loadTextModel.mock.calls) {
+      await vi.waitFor(() => expect(disposeTextModel).toHaveBeenCalledWith(model), { interval: 5 })
+    }
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
 it('releases a drafts-only model while the pipe stays connected without stopping a live App session', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'jtl-idle-draft-'))
   const pipeline = Object.assign(new EventEmitter(), { running: true, active: true, stop: vi.fn() })

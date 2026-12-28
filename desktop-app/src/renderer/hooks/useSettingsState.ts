@@ -96,6 +96,10 @@ export interface SettingsState {
   setSpeakerDiarizationEnabled: (v: boolean) => void
 
   // Subtitle
+  sourceFont: string
+  setSourceFont: (v: string) => void
+  translatedFont: string
+  setTranslatedFont: (v: string) => void
   subtitleFontSize: number
   setSubtitleFontSize: (v: number) => void
   subtitleSourceColor: string
@@ -446,6 +450,8 @@ export function useSettingsState(enabled = true): SettingsState {
     handleDisplayChange: display.handleDisplayChange,
 
     // Subtitle
+    sourceFont: subtitle.sourceFont, setSourceFont: subtitle.setSourceFont,
+    translatedFont: subtitle.translatedFont, setTranslatedFont: subtitle.setTranslatedFont,
     subtitleFontSize: subtitle.subtitleFontSize, setSubtitleFontSize: subtitle.setSubtitleFontSize,
     subtitleSourceColor: subtitle.subtitleSourceColor, setSubtitleSourceColor: subtitle.setSubtitleSourceColor,
     lowPowerRendering: subtitle.lowPowerRendering, setLowPowerRendering: subtitle.setLowPowerRendering,

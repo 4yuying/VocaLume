@@ -32,7 +32,8 @@
   let panel,captionBox;
   let spaceHost, spaceControl, spacePath;
   let listening = false;
-  let subtitleRevision = 0, subtitleExpiryTimer;
+  let subtitleRevision = 0;
+  const subtitleLease = domChanges.captionLease();
   let subtitleSignature;
 
   function message(payload) {
@@ -180,23 +181,31 @@
 
   function addPost(text) {
     const existing=posts.get(text);
-    if (!matchesReadLanguage(read(text))) {existing?.remove();postControls.delete(existing);posts.delete(text);return;}
-    if(existing?.isConnected){if(text.nextElementSibling!==existing)text.insertAdjacentElement('afterend',existing);return;}
+    const body = read(text);
+    if (existing && existing.jtlBody !== body) {
+      existing.remove(); postControls.delete(existing); posts.delete(text);
+    }
+    if (!matchesReadLanguage(body)) return;
+    if(existing?.isConnected && existing.jtlBody === body){if(text.nextElementSibling!==existing)text.insertAdjacentElement('afterend',existing);return;}
     const controls = document.createElement('div');
-    controls.className = 'jtl-x-controls';controls.jtlSource=text;postControls.add(controls);
+    controls.className = 'jtl-x-controls';controls.jtlSource=text;controls.jtlBody=body;
     const result = document.createElement('div');
     result.setAttribute('role', 'status');
     const translate = button(() => `${langLabel(languageSettings.readSource)}/${langLabel(languageSettings.readTarget)}`, async () => {
-      if (!websiteTextOptInEnabled || !controls.isConnected) return;
+      if (!websiteTextOptInEnabled || !controls.isConnected || posts.get(text)!==controls || !text.isConnected || read(text)!==body) return;
       const epoch = textEpoch, source = read(text);
       translate.disabled = true;
       setUi(result, '翻譯中…');
       try {
         const value = await message({type: 'translate', text: source, direction: direction('read'), priority: true});
-        if (epoch !== textEpoch || !websiteTextOptInEnabled || !controls.isConnected) return;
+        if (epoch !== textEpoch || !websiteTextOptInEnabled || !controls.isConnected || posts.get(text)!==controls || !text.isConnected) return;
         if (read(text) === source) setUi(result, () => value);
         else setUi(result, '貼文已更新，請再按一次翻譯。');
-      } catch (error) { setUi(result, error?.message === 'TRANSLATION_DISABLED' ? '請在 VocaLume 桌面 App 開啟翻譯。' : '翻譯失敗，請再試一次。'); }
+      } catch (error) {
+        if (epoch === textEpoch && websiteTextOptInEnabled && controls.isConnected && text.isConnected && posts.get(text)===controls && read(text)===body) {
+          setUi(result, error?.message === 'TRANSLATION_DISABLED' ? '請在 VocaLume 桌面 App 開啟翻譯。' : '翻譯失敗，請再試一次。');
+        }
+      }
       finally { translate.disabled = false; }
     });
     setUi(translate, '翻譯貼文', 'aria-label');
@@ -222,7 +231,9 @@
         if (listening) {
           await message({type:'subtitle-control',action:'stop'});
           listening = false;
-          if(captionBox){captionBox.controller.render([]);captionBox.hidden=true;}
+          subtitleRevision++;
+          subtitleLease.cancel();
+          paintRows([]);
           setUi(status, '字幕已停止。');
         } else {
           await message({type: 'subtitle-control', action: 'start'});
@@ -277,7 +288,7 @@
     if (spaceHost) {
       if (!panel?.isConnected) installPanel();
     } else if (panel?.isConnected) {
-      subtitleRevision++; clearTimeout(subtitleExpiryTimer);
+      subtitleRevision++; subtitleLease.cancel();
       panel.remove();captionBox?.controller.dispose();captionBox?.remove();captionBox=null;
       panel = null;subtitleSignature=undefined;
       if (listening) {
@@ -288,21 +299,25 @@
   }
 
   function renderSubtitles(data) {
-    clearTimeout(subtitleExpiryTimer);
-    if (!panel?.isConnected || document.hidden) return;
+    if (!panel?.isConnected || document.hidden) {
+      subtitleLease.cancel();
+      paintRows([]);
+      return;
+    }
     listening = Boolean(data.running);
     setUi(panel.querySelector('button'), listening ? '停止語音字幕' : '開始語音字幕');
-    const item = data.items?.at(-1);
-    const expiresIn = ((item?.expiresAt ?? item?.updatedAt + 3) * 1000) - Date.now();
-    const fresh = listening && item && !item.expired && expiresIn > 0;
-    const rows = fresh ? (item.recordingRows || [item]) : [];
+    const {rows} = subtitleLease.read(listening ? data.items?.at(-1) : null, () => paintRows([]));
+    paintRows(rows);
+    setUi(panel.querySelector('.jtl-x-live-status'), listening ? '正在接收分頁聲音' : '字幕已停止，可重新開始。');
+  }
+
+  // Expiry changes only visibility, never the Space's listening state.
+  function paintRows(rows) {
     const signature = JSON.stringify(rows);
     if (captionBox) {
       if (subtitleSignature !== signature) { captionBox.controller.render(rows); subtitleSignature = signature; }
       captionBox.hidden = !rows.length;
     }
-    setUi(panel.querySelector('.jtl-x-live-status'), listening ? '正在接收分頁聲音' : '字幕已停止，可重新開始。');
-    if (rows.length) subtitleExpiryTimer = setTimeout(() => renderSubtitles({running: true}), expiresIn + 5);
   }
 
   async function refreshSubtitles() {
@@ -342,18 +357,37 @@
     syncSpacePanel(scope);
   }
   let translateOn=true,extensionOn=true,optedIn=false;
+  function removeOwnedControls() {
+    for (const control of document.querySelectorAll('.jtl-x-controls')) {
+      const source = control.jtlSource;
+      if (posts.get(source) !== control && composers.get(source) !== control) continue;
+      postControls.delete(control);
+      control.remove();
+    }
+  }
   function setWebsiteText(enabled){
     optedIn=enabled;enabled=enabled&&extensionOn&&translateOn;
     websiteTextOptInEnabled=enabled;textEpoch++;
-    if(!enabled)document.querySelectorAll('.jtl-x-controls').forEach(el=>el.remove());
+    if(!enabled)removeOwnedControls();
     scan();
   }
-  chrome.storage.local.get(['websiteTextOptInEnabled','languageSettings','extensionEnabled','translationEnabled']).then(s=>{translateOn=s.translationEnabled!==false;extensionOn=s.extensionEnabled!==false;languageSettings={...languageSettings,...(s.languageSettings||{})};setWebsiteText(s.websiteTextOptInEnabled === true);});
+  const initialAccess = domChanges.initialSettings(['websiteTextOptInEnabled','languageSettings','extensionEnabled','translationEnabled']);
+  initialAccess.load(s=>{
+    translateOn=s.translationEnabled!==false;
+    extensionOn=s.extensionEnabled!==false;
+    languageSettings={...languageSettings,...(s.languageSettings||{})};
+    setWebsiteText(s.websiteTextOptInEnabled === true);
+  });
   chrome.storage.onChanged.addListener((changes,area)=>{
-    if(area==='local'&&changes.websiteTextOptInEnabled)setWebsiteText(changes.websiteTextOptInEnabled.newValue === true);
-    if (area === 'local' && changes.translationEnabled) {translateOn=changes.translationEnabled.newValue !== false;setWebsiteText(optedIn);}
-    if(area==='local'&&changes.extensionEnabled){extensionOn=changes.extensionEnabled.newValue!==false;setWebsiteText(optedIn);}
-    if(area==='local'&&changes.languageSettings){languageSettings={...languageSettings,...changes.languageSettings.newValue};document.querySelectorAll('.jtl-x-controls').forEach(el=>el.remove());setWebsiteText(optedIn);}
+    if(area!=='local'||initialAccess.collect(changes))return;
+    if(changes.websiteTextOptInEnabled)optedIn=changes.websiteTextOptInEnabled.newValue===true;
+    if(changes.translationEnabled)translateOn=changes.translationEnabled.newValue!==false;
+    if(changes.extensionEnabled)extensionOn=changes.extensionEnabled.newValue!==false;
+    if(changes.languageSettings){
+      languageSettings={...languageSettings,...changes.languageSettings.newValue};
+      removeOwnedControls();
+    }
+    if(changes.websiteTextOptInEnabled||changes.translationEnabled||changes.extensionEnabled||changes.languageSettings)setWebsiteText(optedIn);
   });
   chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes.subtitleSettings)captionBox?.controller.apply(changes.subtitleSettings.newValue);});
   chrome.runtime.onMessage.addListener(message => {
@@ -367,7 +401,11 @@
     const box = event.target?.closest?.(composerSelector);
     if (box) addComposer(box);
   });
-  document.addEventListener('visibilitychange',()=>{subtitleRevision++;if(!document.hidden){scan();void refreshSubtitles();}});
+  document.addEventListener('visibilitychange',()=>{
+    subtitleRevision++;
+    if(document.hidden){subtitleLease.cancel();paintRows([]);return;}
+    scan();void refreshSubtitles();
+  });
   window.addEventListener('popstate', () => syncSpacePanel());
   scan();
 })();

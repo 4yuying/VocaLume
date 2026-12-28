@@ -1,3 +1,4 @@
+import { captionFonts } from '../caption-style'
 import { useEffect, useState } from 'react'
 import { bool, num, rec, str } from './settingsCastUtils'
 import type { SubtitlePositionType } from '../components/settings/shared'
@@ -16,6 +17,10 @@ export interface AccessibilityState {
 }
 
 export interface SubtitleSettingsState {
+  sourceFont: string
+  setSourceFont: (v: string) => void
+  translatedFont: string
+  setTranslatedFont: (v: string) => void
   subtitleFontSize: number
   setSubtitleFontSize: (v: number) => void
   subtitleSourceColor: string
@@ -49,6 +54,8 @@ export interface SubtitleSettingsState {
 }
 
 export function useSubtitleSettings(): SubtitleSettingsState {
+  const [sourceFont, setSourceFont] = useState('auto')
+  const [translatedFont, setTranslatedFont] = useState('auto')
   const [subtitleFontSize, setSubtitleFontSize] = useState(30)
   const [subtitleSourceColor, setSubtitleSourceColor] = useState('#ffffff')
   const [subtitleTranslatedColor, setSubtitleTranslatedColor] = useState('#7dd3fc')
@@ -76,6 +83,8 @@ export function useSubtitleSettings(): SubtitleSettingsState {
     window.api.getSettings().then((s) => {
       const sub = rec(s.subtitleSettings)
       if (sub) {
+        setSourceFont(captionFonts.normalize(sub.sourceFont))
+        setTranslatedFont(captionFonts.normalize(sub.translatedFont))
         if (sub.fontSize) setSubtitleFontSize(num(sub.fontSize, 30))
         if (sub.sourceTextColor) setSubtitleSourceColor(str(sub.sourceTextColor, '#ffffff'))
         if (sub.translatedTextColor) setSubtitleTranslatedColor(str(sub.translatedTextColor, '#7dd3fc'))
@@ -108,6 +117,7 @@ export function useSubtitleSettings(): SubtitleSettingsState {
 
   const pushSubtitleSettings = (overrides: Record<string, unknown> = {}): void => {
     const settings = {
+      sourceFont, translatedFont,
       fontSize: subtitleFontSize,
       sourceTextColor: subtitleSourceColor,
       translatedTextColor: subtitleTranslatedColor,
@@ -134,6 +144,8 @@ export function useSubtitleSettings(): SubtitleSettingsState {
   }
 
   return {
+    sourceFont, setSourceFont,
+    translatedFont, setTranslatedFont,
     subtitleFontSize, setSubtitleFontSize,
     subtitleSourceColor, setSubtitleSourceColor,
     subtitleTranslatedColor, setSubtitleTranslatedColor,

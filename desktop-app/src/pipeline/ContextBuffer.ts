@@ -35,7 +35,8 @@ export class ContextBuffer {
    * PLaMo 3 is trained on source/translation history and keeps it; its
    * prompt bounds the pairs and drops near-duplicates (plamoHistory). */
   forCaption(from: Language, to: Language, glossary?: GlossaryEntry[], sourceContext?: string, translatorId?: string): TranslateContext {
-    const context = from === 'ja' && to === 'zh' && translatorId !== 'plamo-3' ? { previousSegments: [], glossary } : this.getContext(glossary)
+    const context: TranslateContext = from === 'ja' && to === 'zh' && translatorId !== 'plamo-3' ? { previousSegments: [], glossary } : this.getContext(glossary)
+    if (from === 'ja' && to === 'zh' && translatorId === 'plamo-3') context.spokenCaption = true
     return sourceContext ? { ...context, sourceContext } : context
   }
 

@@ -263,3 +263,25 @@ it('rechecks only fresh packet audio after a busy preview, without synthesizing 
     expect(preview).toHaveBeenCalledOnce()
   } finally { vi.useRealTimers() }
 })
+
+it('opens one clear microphone preview early without accelerating subsequent calls or bypassing admission', async () => {
+  const roll = async (interval: number, admit: boolean) => {
+    const at: number[] = []
+    const session = new GuidedCapture({
+      preview: async (_audio, evidence) => { at.push(evidence.captureEndSample!); return WAIT },
+      canPreview: () => admit, previewDelay: async () => 0,
+      final: () => { throw new Error('Should still be speaking') }
+    }, interval)
+    for (let i = 0; i < 52; i++) {
+      session.push(new Float32Array(512), VOICE)
+      await new Promise(resolve => setImmediate(resolve))
+    }
+    return at
+  }
+  const at = await roll(.8, true)
+  expect(at).toHaveLength(2)
+  expect(at[0]).toBeLessThan(.6 * RATE)
+  expect(at[1] - at[0]).toBeGreaterThanOrEqual(.8 * RATE)
+  expect(await roll(.8, false)).toEqual([])
+  expect((await roll(1.2, true))[0]).toBeGreaterThanOrEqual(1.2 * RATE)
+})

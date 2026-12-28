@@ -163,8 +163,10 @@ test('the background passes a guided capture on only with its positions',async()
  const call=(m,s={})=>new Promise(resolve=>listener(m,s,resolve));
  await call({type:'subtitle-control',action:'start',tabId:7});
  const positions={captureStartSample:0,captureEndSample:16000};
- for(const [i,fields] of [{...positions,guided:true},{...positions,guided:'yes'},positions,{guided:true}].entries())
+ for(const [i,fields] of [{...positions,guided:true,fragmentedOnset:true,faintTail:true},{...positions,guided:'yes',fragmentedOnset:true,faintTail:true},positions,{guided:true}, {...positions,guided:true,fragmentedOnset:'yes',faintTail:'true'}].entries())
   await call({type:'desktop-request',op:'decode',segment:String(i),utterance:String(i),final:true,audio:'test',...fields,speechAt:Date.now(),audioEndAt:Date.now()},{url:'chrome-extension://test/offscreen.html'});
- assert.deepEqual(requests.filter(r=>r.op==='decode').map(r=>r.fields.guided),[true,undefined,undefined,undefined]);
+ assert.deepEqual(requests.filter(r=>r.op==='decode').map(r=>r.fields.guided),[true,undefined,undefined,undefined,true]);
+ assert.deepEqual(requests.filter(r=>r.op==='decode').map(r=>r.fields.fragmentedOnset),[true,undefined,undefined,undefined,undefined]);
+ assert.deepEqual(requests.filter(r=>r.op==='decode').map(r=>r.fields.faintTail),[true,undefined,undefined,undefined,undefined]);
  await call({type:'subtitle-control',action:'stop'});
 });

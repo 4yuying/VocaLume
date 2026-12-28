@@ -60,7 +60,7 @@ export class SpeechWindows {
   this.frameLengths=new Uint32Array(32);
   this.reset();
  }
- reset(){this.clearAudio();this.clock=0;this.onset=0;this.silent=0;this.voiced=0;this.confident=0;this.active=false;this.id=0;this.lastEmission=0;this.lastPreviewVoiced=undefined;this.overlap=false;this.utterance=0;this.sentenceComplete=false;this.sentenceUnfinished=false;this.lastSpeechSample=0;this.hintSample=0;this.guidedPause=0;this.guideClock=0;this.captionEnd=0;this.continued=false;}
+ reset(){this.quietUntil=0;this.earlySample=0;this.clearAudio();this.clock=0;this.onset=0;this.silent=0;this.voiced=0;this.confident=0;this.active=false;this.id=0;this.lastEmission=0;this.lastPreviewVoiced=undefined;this.overlap=false;this.utterance=0;this.sentenceComplete=false;this.sentenceUnfinished=false;this.lastSpeechSample=0;this.hintSample=0;this.guidedPause=0;this.guideClock=0;this.closeThrough=0;this.captionEnd=0;this.captionSpeechEnd=0;this.continued=false;}
  clearAudio(){this.pcm.clear();this.frameIndex=0;this.frameCount=0;this.samples=0;this.frames=[];}
  recentSamples(count){
   let samples=0;
@@ -86,13 +86,92 @@ export class SpeechWindows {
   // and Chinese continuation words need the longer pause even with punctuation.
   const value=String(text||'').trim();
   if(!Number.isFinite(sampleCount)||sampleCount<this.start||sampleCount>this.clock||sampleCount<this.hintSample)return;
-  this.hintSample=sampleCount;
+  this.hintSample=sampleCount;this.quietUntil=0;
+  // No usable words on that read: retain the first regular opportunity.
+  // It still needs three newly voiced frames, a free worker and budget.
+  if(this.earlySample===sampleCount){
+   this.earlySample=0;
+   if(!value&&this.id===1&&this.lastEmission===this.speechStart+8000&&
+      this.clock-this.speechStart<12800)this.lastEmission=this.speechStart;
+  }
   this.sentenceUnfinished=unfinishedSentence(value)||/(?:から|とか|でも)[、，,。.!！?？\s]*$/u.test(value);
   this.sentenceComplete=completeSpokenClause(value)&&!this.sentenceUnfinished;
   this.guidedPause=guide?.pauseSamples>0?Math.min(LONGEST_PAUSE,Math.max(SHORTEST_PAUSE,guide.pauseSamples)):0;
   this.guideClock=this.clock;
+  this.closeThrough=0;
   const end=guide?.endSample;
-  return this.guidedPause&&Number.isSafeInteger(end)&&end>this.start&&end<=sampleCount?this.endAt(end):undefined;
+  if(this.guidedPause&&Number.isSafeInteger(end)&&end>this.start&&end<=sampleCount)return this.endAt(end);
+  // A short reply can already have ended while the recognizer was busy.
+  // Word times only identify the region to inspect. Require voiced frames,
+  // a real gap before the word and a second gap after it. Keep every new
+  // onset in the ring, even if the callback arrived in the next word.
+  const reply=guide?.replyEndSample;
+  if(this.shortCues&&this.captionEnd>0&&this.start===this.captionEnd&&
+     Number.isSafeInteger(reply)&&reply>=this.start+9600&&reply<=sampleCount&&
+     sampleCount-reply<=21600&&this.speechStart-this.captionSpeechEnd>=4096&&
+     /^[一-龯々]{2,5}[、。！!]?$/u.test(value)){
+   const near=this.speechBetween(this.start,reply-1280);
+   if(near.confident>=3584){
+    let tail=near.last;
+    for(const frame of this.frames){
+     if(!frame.speech||frame.end<=tail)continue;
+     if(frame.end-frame.length-tail>=6144)break;
+     tail=frame.end;
+    }
+    if(tail>=reply-2560&&tail<=reply+8704){
+     if(this.clock-tail>=6144)return this.endAt(tail+2048);
+     if(tail===this.lastSpeechSample&&tail<=sampleCount)this.guidedPause=6144;
+    }
+   }
+  }
+  // A brief breath may be followed by a laugh before the asynchronous
+  // result comes back. Test the audio at the recognizer's actual boundary.
+  // Do not infer silence from a delayed worker or discard a later onset.
+  if(this.shortCues&&guide?.closedTurn===true&&guide.pauseSamples===SHORTEST_PAUSE){
+   const heard=this.speechBetween(this.start,sampleCount);
+   if(heard.confident>=28800&&heard.last){
+    // A fully heard sentence may end just before the next onset. Permit
+    // the ordinary 128 ms of trailing audio only when the recognizer itself
+    // heard at least 96 ms of that gap. Never reduce the VAD threshold or
+    // alter the audio after the cut, even when the callback is delayed.
+    const gap=this.clock-heard.last;
+    if(this.sentenceComplete&&!this.sentenceUnfinished&&sampleCount-heard.last>=1536&&
+       /^[^「」『』“”"。、，,.！？!?\r\n]+。$/u.test(value)&&!/って|という/u.test(value)&&gap<=6144){
+     // At equal audio boundaries, an earlier callback may still need one
+     // more genuinely quiet packet. A fresh onset cancels that opportunity.
+     if(gap<2048&&this.lastSpeechSample===heard.last)this.quietUntil=heard.last+2048;
+     else if(gap>=2048&&!this.speechBetween(heard.last,heard.last+2048).voiced&&
+          this.clearBreath(2048,gap-2048))return this.endAt(heard.last+2048);
+    }
+    // The reply can arrive a few frames into the same syllable. Inspect
+    // those queued frames under the same rules as subsequent push() calls.
+    // Allow at most 256 ms of contiguous tail; the final will hear every
+    // sample. Never borrow an onset after a hesitation.
+    let tail=heard.last;
+    const through=tail===sampleCount?sampleCount+4096:sampleCount;
+    for(const frame of this.frames){
+     if(frame.end<=tail||!frame.speech)continue;
+     const gap=frame.end-frame.length-tail;
+     if(gap>=PAUSE_TO_HEAR)break;
+     if(gap>=1024||frame.end>through)return;
+     tail=frame.end;
+    }
+    if(this.clock-tail>=PAUSE_TO_HEAR)return this.endAt(tail+2048);
+    this.closeThrough=through;
+    this.guidedPause=PAUSE_TO_HEAR;
+   }
+  }
+ }
+ // Validate low energy independently of VAD. Compare against real
+ // preceding speech, so low-volume words alone cannot count as a pause.
+ clearBreath(gap,later=0){
+  const before=6144,all=before+gap+later;
+  if(this.samples<all||this.pcm.length<all)return false;
+  const recent=this.pcm.snapshot(all);
+  let talking=0,rest=0;
+  for(let i=0;i<before;i++)talking+=recent[i]*recent[i];
+  for(let i=before;i<all-later;i++)rest+=recent[i]*recent[i];
+  return talking>0&&rest/gap<=.035**2&&rest/gap<=talking/before*.45**2;
  }
  speechBetween(start,end){
   const found={voiced:0,confident:0,first:0,last:0};
@@ -108,7 +187,10 @@ export class SpeechWindows {
  endAt(end){
   const spoken=this.speechBetween(this.start,end),rest=this.speechBetween(end,this.clock);
   const job={id:this.id,utteranceId:this.utterance,utteranceEnd:!rest.voiced,audio:this.pcm.snapshot(this.samples).slice(0,end-this.start),final:true,overlap:this.overlap,voicedSeconds:spoken.voiced/16000,speechSeconds:spoken.confident/16000,sampleCount:end,startSample:this.start,endSample:end,speechStartSample:spoken.first||this.start,lastSpeechSample:spoken.last||end};
-  this.start=this.captionEnd=end;this.hintSample=0;this.lastPreviewVoiced=undefined;this.overlap=false;this.sentenceComplete=false;this.sentenceUnfinished=false;
+  // The last word can precede the cut. Count real quiet retained at the
+  // end of this caption exactly once when checking the next reply.
+  this.captionSpeechEnd=spoken.last||end;
+  this.quietUntil=0;this.start=this.captionEnd=end;this.hintSample=0;this.lastPreviewVoiced=undefined;this.overlap=false;this.sentenceComplete=false;this.sentenceUnfinished=false;
   this.frames=this.frames.filter(frame=>frame.end>end);
   this.continued=this.active=rest.voiced>0;
   if(!this.active){this.samples=0;this.onset=0;return job;}
@@ -129,15 +211,50 @@ export class SpeechWindows {
   const job=this.voiced>=3584?this.job(true,true):null;
   this.clearAudio();return job;
  }
+ // Flag only a tentative onset followed by a separate, weak sound.
+ // Keep the waveform, frame counts, identifiers and closing times intact.
+ fragmentedOnset(){
+  if(!this.shortCues||this.id<=1||this.overlap||this.continued||
+     this.voiced>7680||this.confident>5120||this.confident<1024)return false;
+  let last=0,voiced=0,gap=false;
+  for(const frame of this.frames){
+   if(frame.end<=this.start)continue;
+   if(frame.strong)return false;
+   if(!frame.speech||frame.end<=this.speechStart)continue;
+   if(last&&voiced<=1536&&frame.end-frame.length-last>=9216)gap=true;
+   last=frame.end;voiced+=frame.length;
+  }
+  return gap;
+ }
+ // A brief uncertain activation inside a louder sound as playback
+ // goes quiet. A hint only; never change the audio or discard a cue.
+ faintTail(audio){
+  if(!this.shortCues||this.id<=1||this.overlap||this.continued||
+     this.voiced>5120||this.confident>3584||this.confident<1024||
+     this.silent<15360||this.frames.some(f=>f.end>this.start&&f.clear))return false;
+  const onset=this.speechStart-this.start,end=this.lastSpeechSample-this.start;
+  const span=5120; // 320 ms of context on either side.
+  if(onset<span||end<=onset||end-onset>5120||end+2*span>audio.length)return false;
+  const power=(a,b)=>{
+   let sum=0;
+   for(let i=a;i<b;i++)sum+=audio[i]*audio[i];
+   return sum/(b-a);
+  };
+  const pulse=power(onset,end);
+  // Keep isolated soft answers after a true pause, sustained background
+  // speech and noisy rooms out of this path, even at low VAD confidence.
+  return pulse>1e-6&&power(onset-span,onset)>=pulse/16&&
+   power(end,end+span)<pulse/9&&power(end+span,audio.length)<pulse/100;
+ }
  job(final,utteranceEnd){
   const audio=this.pcm.snapshot(this.samples);
-  return {id:this.id,utteranceId:this.utterance,utteranceEnd,audio,final,overlap:this.overlap,voicedSeconds:this.voiced/16000,speechSeconds:this.confident/16000,sampleCount:this.clock,startSample:this.start,endSample:this.clock,speechStartSample:this.speechStart,lastSpeechSample:this.lastSpeechSample};
+  return {id:this.id,utteranceId:this.utterance,utteranceEnd,audio,final,...(this.fragmentedOnset()&&{fragmentedOnset:true}),...(final&&this.faintTail(audio)&&{faintTail:true}),overlap:this.overlap,voicedSeconds:this.voiced/16000,speechSeconds:this.confident/16000,sampleCount:this.clock,startSample:this.start,endSample:this.clock,speechStartSample:this.speechStart,lastSpeechSample:this.lastSpeechSample};
  }
- push(frame,probability,interval=.65,previewAllowed=true){
+ push(frame,probability,interval=.65,previewAllowed=true,opening=false){
   const n=frame.length;this.clock+=n;
   this.appendFrame(frame);
   const speech=probability>=(this.active?.15:.30);
-  this.frames.push({end:this.clock,length:n,speech,confident:probability>=.30});
+  this.frames.push({end:this.clock,length:n,speech,confident:probability>=.30,strong:probability>=.60,clear:probability>=.50});
   this.onset=speech?this.onset+n:0;
   if(!this.active){
    if(this.frames.length>this.frameLengths.length)this.frames.shift();
@@ -155,11 +272,21 @@ export class SpeechWindows {
    return null;
   }
   this.samples+=n;
-  if(speech){this.voiced+=n;this.lastSpeechSample=this.clock;}
+  if(speech){
+   if(this.silent>=1024)this.closeThrough=0;
+   this.voiced+=n;this.lastSpeechSample=this.clock;
+  }
   // Speech at the onset probability, which the companion's outro check was calibrated on.
   if(probability>=.30)this.confident+=n;
   this.silent=speech?0:this.silent+n;
-  const freshHint=this.hintSample>=this.lastSpeechSample;
+  if(this.quietUntil&&(speech||this.clock>=this.quietUntil)){
+   const until=this.quietUntil;
+   this.quietUntil=0;
+   if(!speech&&this.lastSpeechSample===until-2048&&this.clock===until&&this.clearBreath(2048))
+    return this.endAt(until);
+  }
+  const freshHint=this.hintSample>=this.lastSpeechSample||
+   this.hintSample>this.start&&this.closeThrough>=this.lastSpeechSample;
   const guided=this.guidedPause>0&&this.clock-Math.max(this.guideClock,this.speechStart)<GUIDE_LIFETIME;
   const pause=guided?(freshHint?this.guidedPause:LONGEST_PAUSE):this.sentenceMode?(this.sentenceComplete&&freshHint?7680:22400):9216;
   // A hanging ending only describes audio the recognizer has actually heard.
@@ -183,19 +310,40 @@ export class SpeechWindows {
   // to create unstable one-token captions.
   const confidentRatio=this.voiced?this.confident/this.voiced:0;
   const previewReady=speechSamples>=(confidentRatio>=.75?8000:10400);
+  // On the first guided read only, wait for real voiced samples rather
+  // than a brief onset followed by silence. A weak onset, an overloaded
+  // decoder, or a pending final still uses the normal schedule.
+  const first=this.shortCues&&opening&&this.id===1&&this.lastPreviewVoiced===undefined;
+  const clear=first&&this.confident>=6656&&confidentRatio>=.80&&this.onset>=4608&&probability>=.60;
+  const fast=clear&&interval===.5&&speechSamples<8000;
+  // An idle interval before the very first voiced frame has already
+  // counted toward the memory-only floor. All intervals between reads
+  // still go through the unmodified admission and duty-cycle limits.
+  const rested=clear&&interval===1.5&&this.clock>=24000&&this.confident>=8192;
+  const normal=previewReady&&this.clock-this.lastEmission>=interval*16000&&
+   !(first&&interval===.5&&this.confident<6656&&this.voiced<8192&&speechSamples<22400);
   let job=null;
   const newSpeech=this.lastPreviewVoiced===undefined||this.voiced-this.lastPreviewVoiced>=1536;
   // A guided caption ends soon after its last words, so hear them during the pause.
   const unheard=guided&&this.silent>=PAUSE_TO_HEAR&&this.voiced>(this.lastPreviewVoiced??0);
-  if((this.voiced>=3200||this.continued) && ((ended||cut) || (previewAllowed&&(unheard||newSpeech&&previewReady&&this.clock-this.lastEmission>=interval*16000)))){
+  // A six-frame reply (192 ms) used to disappear behind the 200 ms
+  // gate when a complete turn had just closed. Admit it only in that
+  // conversation, after a real pause and with six confident frames.
+  // It still needs the normal short-word confirmation at recognition.
+  const reply=this.shortCues&&this.captionEnd>0&&this.speechStart>=this.captionEnd&&
+   this.speechStart-this.captionEnd<=32000&&this.confident>=3072&&this.silent>=3072;
+  if((this.voiced>=3200||this.continued||reply) && ((ended||cut) || (previewAllowed&&(unheard||newSpeech&&(normal||fast||rested))))){
    // A quick guided stop can include the soft beginning of the next word.
    // Leave unvoiced tail samples in the ring for that next onset instead of
    // discarding them. Never move the boundary into confirmed speech.
-   if(ended&&guided&&this.shortCues&&this.silent>3072&&this.silent<=10400&&this.voiced>=3200){
+   if(ended&&guided&&this.shortCues&&this.silent>=3072&&this.silent<=10400&&this.voiced>=3200){
     return this.endAt(this.lastSpeechSample+2048);
    }
    job=this.job(ended||cut,ended);
-   this.lastEmission=this.clock;
+   // Keep the following read aligned to the regular cadence. The faster
+   // first preview is a replacement for that read, not an extra request.
+   this.earlySample=fast&&!job.final?this.clock:0;
+   this.lastEmission=fast&&!job.final?this.speechStart+8000:this.clock;
    if(!job.final)this.lastPreviewVoiced=this.voiced;
   }
   if(ended){this.active=false;this.clearAudio();this.onset=0;}

@@ -34,7 +34,7 @@ struct PageDecoder {
     llama_token tag, bos;
 
     const int lanes;
-    Lane stream[4];
+    Lane stream[5];
     llama_batch batch=llama_batch_init(512,0,1);
     ~PageDecoder(){ llama_batch_free(batch); }
     bool start(int s, NSDictionary *job) {
@@ -230,13 +230,21 @@ int main(int argc,char **argv){
         if(tag.size()!=1||bos.size()!=1)return 4;
         auto cp=llama_context_default_params();
         const char *requested=std::getenv("VL_PAGE_LANES");
-        const int lanes=requested && std::string(requested)=="4" ? 4 :
+        int lanes=requested && std::string(requested)=="5" && std::string(argv[3])=="f16" ? 5 :
+                        requested && std::string(requested)=="4" ? 4 :
                         requested && std::string(requested)=="3" ? 3 : 2;
         cp.n_ctx=2048*lanes;cp.n_seq_max=lanes;cp.kv_unified=true;
         cp.n_batch=cp.n_ubatch=512;cp.n_threads=cp.n_threads_batch=1;
         cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;
         if(std::string(argv[3])=="q8")cp.type_k=cp.type_v=GGML_TYPE_Q8_0;
         auto *ctx=llama_init_from_model(model,cp);
+        // Never advertise an optional lane unless the entire KV reservation
+        // succeeded. Older machines still open the original two-lane context.
+        if(lanes==5 && (!ctx || llama_n_ctx(ctx)<cp.n_ctx)){
+            if(ctx)llama_free(ctx);
+            lanes=4;cp.n_ctx=2048*lanes;cp.n_seq_max=lanes;
+            ctx=llama_init_from_model(model,cp);
+        }
         if(!ctx||llama_n_ctx(ctx)<cp.n_ctx)return 5;
         int rc=0;
         try {

@@ -200,3 +200,27 @@ it('prepares complete conversational turns without cutting off a continuation', 
   expect(prepareLongTurn(turn + 'でも', .14)).toBe(false)
   expect(prepareLongTurn(turn, .10)).toBe(false)
 })
+
+describe('acoustic turns for uninterrupted Japanese captions', () => {
+  it('separates a repeated opening only across a word-timed breath', () => {
+    const a = speak('本','当',.56,'本','当に','動いた','のか')
+    expect(findCaptionEnd(a, a.at(-1)!.end, a.at(-1)!.end)).toMatchObject({ count: 2 })
+    for (const x of [speak('本当', .08, '本当に'), speak('ここで',.52,'ここで','待つ'),
+      speak('先生',.48,'学生','です'), speak('「昨日', .6, '昨日から」'), speak('35',.6,'35分')]) {
+      const stop = x.at(-1)!.end
+      expect(findCaptionEnd(x, stop, stop)).not.toMatchObject({ count: 1 })
+    }
+  })
+  it('requires a sentence-final particle, not a conditional or a quote', () => {
+    expect(pauseAfter('次の映画はもう予約してあるからね')).toBeLessThanOrEqual(.32)
+    expect(pauseAfter('次の映画はもう予約してあるから')).toBeGreaterThan(.5)
+    expect(pauseAfter('「新しい本を取りに行くからね')).toBeGreaterThan(.4)
+    expect(pauseAfter('今からね')).toBeGreaterThan(.4)
+  })
+  it('only advances a settled opinion before an independently heard new topic', () => {
+    const x = speak('一緒に','行きたい','んだ','けど','それは','別の話')
+    expect(findCaptionEnd(x,x.at(-1)!.end,x.at(-1)!.end)).toMatchObject({count:4})
+    const y=speak('一緒に','行きたい','んだ','けど','まだ')
+    expect(findCaptionEnd(y,y.at(-1)!.end,y.at(-1)!.end)).toBeNull()
+  })
+})

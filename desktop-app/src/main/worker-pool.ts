@@ -19,14 +19,14 @@ import {
   WORKER_SUMMARIZE_TIMEOUT_MS
 } from '../engines/constants'
 import { createLogger } from './logger'
-import { PagePair } from './page-pair'
+import { PagePair, type PageCapacity } from './page-pair'
 import { SerialTaskQueue } from './serial-task-queue'
 
 const log = createLogger('worker-pool')
 
 /** Messages received from the slm-worker UtilityProcess */
 export type WorkerMessage =
-  | { type: 'ready'; paired?: boolean; capacity?: 2 | 3 | 4 }
+  | { type: 'ready'; paired?: boolean; capacity?: PageCapacity }
   | { type: 'partial'; id: string; text: string }
   | { type: 'result'; id: string; text: string }
   | { type: 'error'; id?: string; message: string }
@@ -86,7 +86,7 @@ export class WorkerPool {
   private queuedRequests = 0
   private pages = new PagePair()
   private pairReady = false
-  private pageCapacity: 2 | 3 | 4 = 2
+  private pageCapacity: PageCapacity = 2
   private currentOptionsKey: string | null = null
   /** Rejects the model load in progress, if any. A load waits for a `ready`
    * message, so without this a worker that dies mid-load would hold the request
@@ -418,7 +418,7 @@ export class WorkerPool {
               cleanup()
               this.currentModelPath = options.modelPath
               this.pairReady = msg.paired === true
-              this.pageCapacity = msg.capacity === 3 || msg.capacity === 4 ? msg.capacity : 2
+              this.pageCapacity = msg.capacity === 3 || msg.capacity === 4 || msg.capacity === 5 ? msg.capacity : 2
               resolve()
             } else if (msg.type === 'error') {
               settled = true

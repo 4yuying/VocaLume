@@ -150,3 +150,36 @@ for(const failedDelivery of [false,true]) test(`stop drains queued speech and fi
  assert.equal(result.ok,!failedDelivery);assert.equal(asr.terminated,true);assert.equal(delivering,3);
  if(failedDelivery)assert.match(result.error,/傳送失敗/);
 });
+
+test('a single guided first read is gated by language, desktop budget and power state',async()=>{
+ let listener,capture;const workers=[];
+ class Worker{constructor(url){this.url=url;this.posts=[];workers.push(this);}postMessage(m){this.posts.push(m);}terminate(){}}
+ class AudioContext{constructor(){this.sampleRate=48000;this.audioWorklet={addModule:async()=>{}};}resume(){}createMediaStreamSource(){return {connect(){},disconnect(){}};}close(){return Promise.resolve();}}
+ class AudioWorkletNode{constructor(){this.port={};capture=this;}connect(){}disconnect(){}}
+ const track={stop(){}};
+ const chrome={runtime:{id:'test',sendMessage:async()=>({ok:true}),onMessage:{addListener:f=>listener=f}}};
+ const src=fs.readFileSync(new URL('../offscreen.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
+ let now=0;
+ vm.runInNewContext(src,{chrome,Worker,DesktopWorker:class extends Worker{constructor(){super('speech-desktop');}},AudioContext,AudioWorkletNode,navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[track],getAudioTracks:()=>[track]})}},SpeechResultFilter,cleanText,Agreement,DecodeQueue,Measurements,PreviewBudget,Date,performance:{now:()=>now},setTimeout:()=>1,clearTimeout(){},setInterval:()=>1,clearInterval(){}});
+ const call=m=>new Promise(r=>listener(m,{},r));
+ const nominal={previewsPaused:false,thermalState:'nominal',speedLimit:100,lowPowerMode:false,
+  coolingDown:false,memoryPressure:'nominal',previewFloorMs:0,previewDutyCycle:.85};
+ for(const [sourceLanguage,config,expected]of [
+  ['ja',{},true],['ja',{memoryPressure:'warning',previewFloorMs:1500},true],
+  ['en',{},false],['auto',{},false],['ja',{speedLimit:80},false],['ja',{lowPowerMode:true},false],
+  ['ja',{coolingDown:true},false],['ja',{previewsPaused:true},false],['ja',{thermalState:'serious'},false],
+  ['ja',{memoryPressure:'critical'},false],['ja',{memoryPressure:'unknown'},false]]){
+  workers.length=0;
+  await call({type:'offscreen-start',session:'one',streamId:'test',mode:'desktop',
+    sourceLanguage,performance:{...nominal,...config}});
+  const [vad,asr]=workers;
+  await asr.onmessage({data:{type:'ready',model:'test'}});
+  vad.onmessage({data:{type:'ready'}});
+  capture.port.onmessage({data:new Float32Array(2048)});
+  const packet=vad.posts.at(-1);
+  assert.equal(packet.type,'audio');
+  assert.equal(packet.opening,expected);
+  if(expected)assert.equal(packet.interval,config.previewFloorMs===1500?1.5:.5);
+  await call({type:'offscreen-stop'});
+ }
+});

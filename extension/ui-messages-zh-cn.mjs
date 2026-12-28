@@ -1,5 +1,18 @@
 // Interface copy only; never convert user text or interpolation values.
 export const UI_ZH_CN = {
+  "原文字體": "原文字体",
+  "譯文字體": "译文字体",
+  "原文字體名稱": "原文字体名称",
+  "譯文字體名稱": "译文字体名称",
+  "字體名稱": "字体名称",
+  "依語言自動": "按语言自动",
+  "黑體": "黑体",
+  "明體／宋體": "宋体",
+  "圓體": "圆体",
+  "楷體": "楷体",
+  "等寬字體": "等宽字体",
+  "指定字體": "指定字体",
+  "輸入已安裝的字體名稱。找不到時會自動選字。": "输入已安装的字体名称。找不到时会自动选择字体。",
   "Google Translate (no API key)": "Google 翻译（无需 API 密钥）",
   "Recognized text is sent to Google Translate. Internet connection required.": "识别的文字会发送到 Google 翻译。需要连接互联网。",
   "已暫停": "已暂停",

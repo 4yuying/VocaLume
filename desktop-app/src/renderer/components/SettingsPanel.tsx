@@ -285,6 +285,10 @@ function SettingsPanel(): React.JSX.Element {
             <div className="inspector">
           {captionModeControl}
           <SubtitleSettings
+            sourceFont={s.sourceFont}
+            onSourceFontChange={v => { s.setSourceFont(v); s.pushSubtitleSettings({ sourceFont: v }) }}
+            translatedFont={s.translatedFont}
+            onTranslatedFontChange={v => { s.setTranslatedFont(v); s.pushSubtitleSettings({ translatedFont: v }) }}
             fontSize={s.subtitleFontSize}
             onFontSizeChange={(v) => { s.setSubtitleFontSize(v); s.pushSubtitleSettings({ fontSize: v }) }}
             sourceColor={s.subtitleSourceColor}
@@ -305,6 +309,8 @@ function SettingsPanel(): React.JSX.Element {
             onOutlineWidthChange={(v) => { s.setOutlineWidth(v); s.pushSubtitleSettings({ outlineWidth: v }) }}
             onResetAppearance={() => {
               const d = EXTENSION_CAPTION_DEFAULTS
+              s.setSourceFont(d.sourceFont)
+              s.setTranslatedFont(d.translatedFont)
               s.setSubtitleFontSize(d.fontSize)
               s.setSubtitleSourceColor(d.sourceTextColor)
               s.setSubtitleTranslatedColor(d.translatedTextColor)

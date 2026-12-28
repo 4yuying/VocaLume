@@ -134,7 +134,22 @@
   // Which message node each translation line was created for. Another node in the same
   // parent gets its own line instead of taking this one over.
   const lineSources = new WeakMap();
-  const discordLines = new WeakMap();
+  const sourceLines = new WeakMap();
+  const ownedControls = new WeakSet();
+  function removeOwnedText(includeControls = true) {
+    const selector = includeControls ? '.jtl-social-translation,.jtl-social-controls' : '.jtl-social-translation';
+    for (const item of document.querySelectorAll(selector)) {
+      if (lineSources.has(item) || (includeControls && ownedControls.has(item))) item.remove();
+    }
+  }
+  function retireMessage(source) {
+    const line = sourceLines.get(source);
+    if (!line || source.isConnected) return;
+    lineOwners.delete(line);
+    sourceLines.delete(source);
+    translated.delete(source);
+    line.remove();
+  }
   const composers = new WeakMap();
   const composing = new WeakSet();
   // A reply draft can wait for VocaLume to load PLaMo 3 (up to 120 s) and then for a fallback.
@@ -166,13 +181,13 @@
   let currentSiteEnabled = dedicatedSite;
   let epoch = 0;
   let subtitleRevision = 0;
-  let subtitleExpiryTimer;
   let lastSubtitleSignature = '';
   let captionBox;
   let streamerChatMode = false;
   let languageSettings={readSource:'ja',readTarget:'zh',typeSource:'zh',typeTarget:'ja',speechSource:'ja',speechTarget:'zh',syncTextLanguages:true};
   const pageUi = globalThis.VocaLumePageLanguage;
   const domChanges = globalThis.VocaLumeDomChanges;
+  const subtitleLease = domChanges.captionLease();
   const chatColors = domChanges.chatColors('.jtl-social-translation');
   const uiText = value => pageUi?.text(value) ?? value;
   function setUi(element, value, property = 'textContent') {
@@ -239,7 +254,7 @@
     if (!contextInvalid && !/extension context invalidated/i.test(description)) return new Error(description);
     if (!contextInvalid) {
       contextInvalid = true;
-      clearTimeout(subtitleExpiryTimer);
+      subtitleLease.cancel();
       pageObserver?.disconnect?.();
       composerLayoutObserver?.disconnect();
       if (captionBox) {
@@ -340,20 +355,13 @@
     const detectionEpoch = epoch;
     const readText = () => String(node.innerText || node.textContent || '').trim();
     const source = readText();
-    const parent = node.parentElement;
     // The background translator safely splits long messages. Keep only a
     // generous guard against accidentally selecting an entire chat timeline.
     const readDirection = auto
       ? await globalThis.VocaLumeTranslationGuards.streamerChatDirection(source, languageSettings.readTarget, value => chrome.i18n.detectLanguage(value))
       : matchesReadLanguage(source) ? direction('read') : null;
     if (detectionEpoch !== epoch || !node.isConnected || readText() !== source) return;
-    let line;
-    if (site === 'discord') line = discordLines.get(node);
-    else {
-      const siblings = parent?.querySelectorAll ? [...parent.querySelectorAll(':scope > .jtl-social-translation')]
-        : [parent?.querySelector?.(':scope > .jtl-social-translation')].filter(Boolean);
-      line = siblings.find(candidate => lineSources.get(candidate) === node) || siblings.find(candidate => !lineSources.has(candidate));
-    }
+    let line = sourceLines.get(node);
     if (line && !line.isConnected) line = undefined;
     if (!source || source.length > 3000 || !readDirection) {
       if (translated.has(node)) {
@@ -362,20 +370,23 @@
       }
       return;
     }
-    if (translated.get(node)?.source === source && (site !== 'twitch' || line)) return;
+    const prior = line && lineOwners.get(line);
+    if (prior && prior.parent !== node.parentElement) {
+      node.insertAdjacentElement('afterend', line);
+      prior.parent = node.parentElement;
+    }
+    if (translated.get(node)?.source === source && line) return;
     const currentEpoch = epoch;
     if (!line) {
       line = document.createElement('div');
       line.className = `jtl-social-translation${isTitle ? ' jtl-social-title' : ''}`;
       if (site === 'generic') line.dataset.site = site;
-      if (site === 'discord') {
-        line.dataset.site = 'discord';
-        discordLines.set(node, line);
-      }
+      if (site === 'discord') line.dataset.site = 'discord';
       node.insertAdjacentElement('afterend', line);
       lineSources.set(line, node);
+      sourceLines.set(node, line);
     }
-    const owner = {source};
+    const owner = {source, parent: node.parentElement};
     translated.set(node, owner);
     if (site === 'twitch' && !isTitle) chatColors.attach(line);
     lineOwners.set(line, owner);
@@ -584,6 +595,7 @@
     composerLayoutObserver?.disconnect();
     const controls = document.createElement('div');
     controls.className = 'jtl-social-controls';
+    ownedControls.add(controls);
     if (site === 'generic') controls.dataset.site = site;
     const button = document.createElement('button');
     button.type = 'button';
@@ -769,12 +781,8 @@
   }
 
   function renderSubtitles(data) {
-    clearTimeout(subtitleExpiryTimer);
-    if (document.hidden) return;
-    const item = data.running ? data.items?.at(-1) : null;
-    const expiresIn = ((item?.expiresAt ?? item?.updatedAt + 3) * 1000) - Date.now();
-    const fresh = item && !item.expired && expiresIn > 0;
-    const rows = fresh ? (item.recordingRows || [item]) : [];
+    const item = !document.hidden && !contextInvalid && data.running ? data.items?.at(-1) : null;
+    const {rows} = subtitleLease.read(item, () => renderSubtitles({running:false}));
     if(rows.length)installCaptionBox();
     if(!captionBox)return;
     const signature = JSON.stringify(rows);
@@ -783,7 +791,6 @@
       captionBox.controller.render(rows);
     }
     captionBox.hidden = !rows.length;
-    if (rows.length) subtitleExpiryTimer = setTimeout(() => renderSubtitles({running: true}), expiresIn + 5);
   }
 
   async function refreshSubtitles() {
@@ -840,7 +847,7 @@
     epoch++;
     translated = new WeakMap();
     if (!enabled) {
-      document.querySelectorAll('.jtl-social-translation,.jtl-social-controls').forEach(node => node.remove());
+      removeOwnedText();
       for (const task of translationQueue.splice(0)) task.reject(new Error('TRANSLATION_DISABLED'));
       translationInFlight.clear();
       cache.clear();
@@ -869,7 +876,8 @@
       renderSubtitles({running: payload.running??Boolean(payload.item), items: [payload.item]});
     }
   });
-  chrome.storage.local.get(['websiteTextOptInEnabled','languageSettings','genericSiteAccess','streamerChatMode','chatTranslationColor','captionsHidden','extensionEnabled','translationEnabled']).then(settings => {
+  const initialAccess = domChanges.initialSettings(['websiteTextOptInEnabled','languageSettings','genericSiteAccess','streamerChatMode','chatTranslationColor','captionsHidden','extensionEnabled','translationEnabled']);
+  initialAccess.load((settings, resuming) => {
     translateOn = settings.translationEnabled !== false;
     extensionOn = settings.extensionEnabled !== false;
     chatColors.update(settings.chatTranslationColor);
@@ -877,36 +885,41 @@
     languageSettings={...languageSettings,...(settings.languageSettings||{})};
     globalTextEnabled=settings.websiteTextOptInEnabled === true;
     currentSiteEnabled=dedicatedSite || settings.genericSiteAccess?.[host] === true;
-    applyTextAccess();
+    applyTextAccess(resuming);
     if (extensionOn && settings.captionsHidden === false) void refreshSubtitles();
   });
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes.chatTranslationColor) chatColors.update(changes.chatTranslationColor.newValue);
-    if (area === 'local' && changes.websiteTextOptInEnabled) {globalTextEnabled=changes.websiteTextOptInEnabled.newValue === true;applyTextAccess();}
-    if (area === 'local' && changes.translationEnabled) { translateOn = changes.translationEnabled.newValue !== false; applyTextAccess(translateOn); }
-    if (area === 'local' && changes.extensionEnabled) {extensionOn=changes.extensionEnabled.newValue !== false;applyTextAccess();}
-    if (area === 'local' && changes.genericSiteAccess && !dedicatedSite) {currentSiteEnabled=changes.genericSiteAccess.newValue?.[host] === true;applyTextAccess();}
-    if (area === 'local' && changes.streamerChatMode && site === 'twitch') {
+    if (area !== 'local') return;
+    if (changes.subtitleSettings) captionBox?.controller.apply(changes.subtitleSettings.newValue);
+    if (initialAccess.collect(changes)) return;
+    if (changes.chatTranslationColor) chatColors.update(changes.chatTranslationColor.newValue);
+    if (changes.websiteTextOptInEnabled) globalTextEnabled=changes.websiteTextOptInEnabled.newValue === true;
+    if (changes.translationEnabled) translateOn=changes.translationEnabled.newValue !== false;
+    if (changes.extensionEnabled) extensionOn=changes.extensionEnabled.newValue !== false;
+    const siteChange = changes.genericSiteAccess && !dedicatedSite;
+    if (siteChange) currentSiteEnabled=changes.genericSiteAccess.newValue?.[host] === true;
+    const chatChange = changes.streamerChatMode && site === 'twitch';
+    if (chatChange) {
       streamerChatMode = changes.streamerChatMode.newValue === true;
-      document.querySelectorAll('.jtl-social-translation').forEach(node => node.remove());
-      applyTextAccess();
+      removeOwnedText(false);
     }
-    if (area === 'local' && changes.subtitleSettings) captionBox?.controller.apply(changes.subtitleSettings.newValue);
-    if (area === 'local' && (changes.languageSettings || changes.speechMode || changes.cloudTranslation || changes.nvidiaKey || changes.openrouterKey)) {
+    const refresh = changes.languageSettings || changes.speechMode || changes.cloudTranslation || changes.nvidiaKey || changes.openrouterKey;
+    if (refresh) {
       if (changes.languageSettings) languageSettings = {...languageSettings, ...changes.languageSettings.newValue};
-      epoch++;
-      translated = new WeakMap();
       cache.clear();
-      document.querySelectorAll('.jtl-social-translation,.jtl-social-controls').forEach(node=>node.remove());
+      removeOwnedText();
       activeComposer = null;
       activeControls = null;
       composerLayoutObserver?.disconnect();
-      pumpTranslations();
-      scan();
+    }
+    if (refresh || siteChange || chatChange || changes.websiteTextOptInEnabled || changes.translationEnabled || changes.extensionEnabled) {
+      applyTextAccess(Boolean(changes.translationEnabled && translateOn));
+      if (refresh) pumpTranslations();
     }
   });
   pageObserver = domChanges.observe(scan, {
     onOwnedRemoved: site === 'twitch' ? restoreTwitchLine : undefined,
+    onSourceRemoved: retireMessage,
     active: () => enabled && !contextInvalid && !document.hidden,
     attributeFilter: ['contenteditable', 'disabled', 'aria-disabled', 'data-testid', 'data-a-target', 'data-test-selector', 'data-e2e', 'role', 'aria-live']
   });
@@ -921,7 +934,7 @@
   }, true);
   document.addEventListener('visibilitychange', () => {
     subtitleRevision++;
-    if (document.hidden || contextInvalid) return;
+    if (document.hidden || contextInvalid) { renderSubtitles({running:false}); return; }
     void refreshSubtitles();
     scan();
   });

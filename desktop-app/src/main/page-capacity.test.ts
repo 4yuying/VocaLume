@@ -13,13 +13,13 @@ function pipe() {
   return { child, decoder, emit }
 }
 
-for (const banner of ['ready', 'ready ready 0 0 1', 'ready ready 0 0 64', 'ready ready 0 0 3', 'ready ready 0 0 4']) {
+for (const banner of ['ready', 'ready ready 0 0 1', 'ready ready 0 0 64', 'ready ready 0 0 3', 'ready ready 0 0 4', 'ready ready 0 0 5', 'ready ready 0 0 6']) {
   it('admits exactly the negotiated number of jobs for ' + banner, async () => {
     const { child, decoder, emit } = pipe()
     const ack = decoder.exchange(null)
     child.stdout.write(banner + '\n')
     await ack
-    const width = banner.endsWith(' 3') ? 3 : banner.endsWith(' 4') ? 4 : 2
+    const width = banner.endsWith(' 3') ? 3 : banner.endsWith(' 4') ? 4 : banner.endsWith(' 5') ? 5 : 2
     expect(decoder.capacity).toBe(width)
     child.stdout.write('ready ready 0 0 4\n')
     expect(decoder.capacity).toBe(width)

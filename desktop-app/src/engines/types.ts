@@ -59,6 +59,10 @@ export interface CaptionGuide {
   endSample?: number
   /** Quiet, in samples, that ends the caption if nothing more is said. */
   pauseSamples: number
+  /** A long, measured, sentence-final spoken turn. Still requires a real quiet gap. */
+  closedTurn?: true
+  /** Two aligned readings of a brief reply. A real gap is required on both sides. */
+  replyEndSample?: number
 }
 
 /** Translation pipeline result */
@@ -132,6 +136,10 @@ export interface SpeechEvidence {
   continuationExpected?: boolean
   /** The capture ends captions where a recognition result's guide says. */
   guided?: true
+  /** Two weak, separated bursts. Only used to verify a conflicting word time. */
+  fragmentedOnset?: true
+  /** Very weak final burst followed by a large drop in energy. Never sufficient to reject speech. */
+  faintTail?: true
   /** Opt-in live gaming dialogue only. */
   liveDialogue?: true
   opening?: true
@@ -357,6 +365,8 @@ export interface GlossaryEntry {
 
 /** Context passed to translators that support context-aware translation */
 export interface TranslateContext {
+  /** Local speech translation only. Not serialized to any model or provider. */
+  spokenCaption?: true
   /** Japanese page name boundaries also apply to a single local request. */
   pageNames?: boolean
   pagePrompt?: boolean

@@ -26,6 +26,8 @@ export interface AccessibilitySettings {
 
 export interface SubtitleSettings {
   fontSize: number
+  sourceFont?: string
+  translatedFont?: string
   sourceTextColor: string
   translatedTextColor: string
   backgroundOpacity: number
@@ -221,6 +223,8 @@ export const store = new Store<AppSettings>({
     subtitleSettings: {
       // The same look as the browser extension's captions.
       fontSize: 22,
+      sourceFont: 'auto',
+      translatedFont: 'auto',
       sourceTextColor: '#ffffff',
       translatedTextColor: '#ffffff',
       backgroundOpacity: 60,

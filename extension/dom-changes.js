@@ -27,7 +27,7 @@
     });
   }
 
-  function observe(scan, { active = () => true, delay = 250, onOwnedRemoved, attributeFilter = ['contenteditable'] } = {}) {
+  function observe(scan, { active = () => true, delay = 250, onOwnedRemoved, onSourceRemoved, attributeFilter = ['contenteditable'] } = {}) {
     let timer, scheduled = false, observing = false, disconnected = false;
     const shouldObserve = () => !disconnected && !document.hidden && active();
     let added = new Set(), changed = new Set(), removed = false;
@@ -49,6 +49,7 @@
         }
         for (const node of record.removedNodes) {
           if (owned(node)) { onOwnedRemoved?.(node, target); continue; }
+          if (node.nodeType === 1) onSourceRemoved?.(node);
           removed = pageChanged = true;
         }
         if (pageChanged) changed.add(target);
@@ -107,5 +108,57 @@
     };
   }
 
-  globalThis.VocaLumeDomChanges = { select, observe, chatColors };
+  // The background owns the deadline. Polling the same cue must not extend
+  // it, and a callback already in the event queue cannot clear a newer cue.
+  function captionLease() {
+    let timer, generation = 0;
+    function cancel() {
+      generation++;
+      clearTimeout(timer);
+      timer = undefined;
+    }
+    function read(item, hide) {
+      cancel();
+      const group = Array.isArray(item?.recordingRows);
+      const expiresAt = item?.expiresAt ?? (!group && Number.isFinite(item?.updatedAt) ? item.updatedAt + 3 : 0);
+      const remaining = expiresAt * 1000 - Date.now();
+      const fresh = item && !item.expired && Number.isFinite(expiresAt) && remaining > 0;
+      const rows = fresh ? (group ? item.recordingRows : [item]).filter(row =>
+        row && !row.expired && (String(row.original || '').trim() || String(row.translated || '').trim())
+      ) : [];
+      if (rows.length) {
+        const current = generation;
+        timer = setTimeout(() => {
+          if (current === generation) { cancel(); hide(); }
+        }, Math.ceil(remaining));
+      }
+      return {rows, group, expiresAt};
+    }
+    return {read, cancel};
+  }
+
+  // Only remember the requested public preference fields until the initial
+  // storage read resolves. A newer stop must override an older snapshot.
+  function initialSettings(keys) {
+    let newer = Object.create(null);
+    return {
+      collect(changes) {
+        if (!newer) return false;
+        for (const key of keys) if (changes[key]) newer[key] = changes[key].newValue;
+        return true;
+      },
+      load(apply) {
+        return chrome.storage.local.get(keys).then(saved => {
+          const latest = newer;
+          newer = null;
+          apply({...saved, ...latest}, Object.hasOwn(latest, 'translationEnabled') && latest.translationEnabled !== false);
+        }, () => {
+          newer = null;
+          apply({websiteTextOptInEnabled:false, extensionEnabled:false, translationEnabled:false}, false);
+        });
+      }
+    };
+  }
+
+  globalThis.VocaLumeDomChanges = { select, observe, chatColors, captionLease, initialSettings };
 })();

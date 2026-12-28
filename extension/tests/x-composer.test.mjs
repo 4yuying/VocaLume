@@ -5,7 +5,48 @@ import vm from 'node:vm';
 import {shouldTranslateReading} from '../translation-guards.mjs';
 const source=fs.readFileSync(new URL('../x-content.js',import.meta.url),'utf8');
 const localize=source.slice(source.indexOf('  const pageUi'),source.indexOf('  const langLabel'));
+test('disabling X cleans only controls created for our posts and composers',()=>{
+ const make=()=>({isConnected:true,jtlSource:{},remove(){this.isConnected=false;}});
+ const ownPost=make(),ownDraft=make(),host=make();
+ const start=source.indexOf('  let translateOn='),stop=source.indexOf('\n  }',source.indexOf('  function setWebsiteText(',start))+4;
+ const disable=vm.runInNewContext(source.slice(start,stop)+'\nsetWebsiteText',{
+   websiteTextOptInEnabled:true,textEpoch:0,
+   posts:new WeakMap([[ownPost.jtlSource,ownPost]]),composers:new WeakMap([[ownDraft.jtlSource,ownDraft]]),
+   postControls:new Set([ownPost]),document:{querySelectorAll:()=>[ownPost,ownDraft,host]},scan(){}
+ });
+ disable(false);
+ assert.equal(ownPost.isConnected,false);
+ assert.equal(ownDraft.isConnected,false);
+ assert.equal(host.isConnected,true);
+});
 const body={};const locate=vm.runInNewContext(source.slice(source.indexOf('  function composerToolbar'),source.indexOf('  function addComposer'))+'\ncomposerToolbar',{document:{body}});
+for (const state of ['waiting','finished']) test('a recycled post drops its '+state+' translation until the next explicit click',async()=>{
+ const controls=[], requests=[];
+ const node={isConnected:true,textContent:'明日も来てください。',insertAdjacentElement(_,el){
+  this.nextElementSibling=el;el.isConnected=true;controls.push(el);
+ }};
+ const document={createElement:()=>({children:[],classList:{add(){}},setAttribute(){},append(...children){this.children.push(...children);},remove(){this.isConnected=false;}})};
+ const add=vm.runInNewContext(localize+source.slice(source.indexOf('  function addPost'),source.indexOf('  function installPanel'))+'\naddPost',{
+  document,posts:new WeakMap(),postControls:new Set(),read:n=>n.textContent,matchesReadLanguage:text=>shouldTranslateReading(text,'ja','zh'),
+  languageSettings:{readSource:'ja',readTarget:'zh'},langLabel:x=>x,button:(_,click)=>({click,classList:{add(){}},setAttribute(){}}),
+  textEpoch:1,websiteTextOptInEnabled:true,direction:()=> 'ja-zh',message:request=>new Promise((resolve,reject)=>requests.push({request,resolve,reject}))
+ });
+ add(node);
+ const old=controls[0].children[0].click();
+ if(state==='finished'){requests[0].resolve('明天也要來。');await old;}
+ node.textContent='今日はもう帰ります。';add(node);
+ assert.equal(controls[0].isConnected,false);
+ assert.equal(controls.length,2);
+ assert.equal(requests.length,1);
+ await controls[0].children[0].click();
+ assert.equal(requests.length,1);
+ const fresh=controls[1].children[0].click();
+ assert.equal(requests[1].request.text,node.textContent);
+ requests[1].resolve('今天要回家了。');await fresh;
+ if(state==='waiting'){requests[0].reject(new Error('old'));await old;}
+ assert.equal(controls[1].children[1].textContent,'今天要回家了。');
+});
+
 test('X offers reading translation for a Japanese sentence but not Chinese containing a kana name',()=>{
  const controls=[];
  const node=text=>({textContent:text,insertAdjacentElement(_,control){control.isConnected=true;controls.push(control);}});
@@ -90,16 +131,40 @@ test('X Spaces controls stay outside native positioning and are reused on repeat
 
 function pollingFixture() {
  let reply, reject, renders=0, writes=0;
+ const shared=fs.readFileSync(new URL('../dom-changes.js',import.meta.url),'utf8');
+ const timers=[],visible=[];
  const tracked=()=>{let text='';return {get textContent(){return text;},set textContent(value){writes++;text=value;}};};
  const toggle=tracked(),status=tracked();
  const panel={isConnected:true,querySelector:s=>s==='button'?toggle:status};
- const captionBox={controller:{render(){renders++;}}};
- const api=vm.runInNewContext('let listening=false,subtitleSignature,subtitleRevision=0,subtitleExpiryTimer; let panel=initialPanel,captionBox=initialCaption;\n'+localize+source.slice(source.indexOf('  function renderSubtitles(data)'),source.indexOf('  const composerSelector'))+'\n({poll:refreshSubtitles,close(){panel.isConnected=false;panel=null;captionBox=null;},replace(value){panel=value;},getListening:()=>listening})',{
+ const captionBox={controller:{render(rows){renders++;visible.push(rows);}}};
+ const api=vm.runInNewContext(shared+'\nlet listening=false,subtitleSignature,subtitleRevision=0,subtitleExpiryTimer; let panel=initialPanel,captionBox=initialCaption;\n'+localize+'const subtitleLease=domChanges.captionLease?.();\n'+source.slice(source.indexOf('  function renderSubtitles(data)'),source.indexOf('  const composerSelector'))+'\n({poll:refreshSubtitles,close(){panel.isConnected=false;panel=null;captionBox=null;},replace(value){panel=value;},getListening:()=>listening})',{
   initialPanel:panel,initialCaption:captionBox,document:{hidden:false},Date,JSON,clearTimeout(){},
+  setTimeout(fn){timers.push(fn);return timers.length;},
   message:()=>new Promise((resolve,fail)=>{reply=resolve;reject=fail;})
  });
- return {api,panel,respond:data=>reply(data),reject:error=>reject(error),counts:()=>({renders,writes})};
+ return {api,panel,timers,visible,respond:data=>reply(data),reject:error=>reject(error),counts:()=>({renders,writes})};
 }
+test('a late X subtitle timeout cannot restart a stopped Space or clear the next cue',async()=>{
+ const t=pollingFixture();
+ const show=async text=>{
+  const request=t.api.poll();
+  t.respond({running:Boolean(text),items:text?[{original:text,expiresAt:Date.now()/1000+2}]:[]});
+  await request;
+ };
+ await show('一つ目');await show('二つ目');
+ t.timers[0]();
+ assert.equal(t.visible.at(-1)[0]?.original,'二つ目');
+ await show(null);t.timers[1]();
+ assert.equal(t.api.getListening(),false);
+ assert.equal(t.visible.at(-1).length,0);
+});
+
+test('an empty X recording never leaves a visible blank group',async()=>{
+ const t=pollingFixture();const request=t.api.poll();
+ t.respond({running:true,items:[{recordingRows:[{original:' '},{translated:'  '}],expiresAt:Date.now()/1000+2}]});
+ await request;assert.equal(t.visible.at(-1).length,0);
+ assert.equal(t.api.getListening(),true);
+});
 test('X discards subtitle results after closing or replacing the Space',async()=>{
  for(const fail of [false,true]){
   const t=pollingFixture();const pending=t.api.poll();t.api.close();

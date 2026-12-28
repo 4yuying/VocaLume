@@ -23,6 +23,7 @@ export class GuidedCapture {
   private readonly windows = new SpeechWindows({ shortCues: true })
   private readonly name = `guided-${++nextCapture}`
   private previewing = false
+  private previewSent = false
   private nextPreviewAt = 0
   private tailTimer?: ReturnType<typeof setTimeout>
 
@@ -121,7 +122,12 @@ export class GuidedCapture {
       // next opportunity is an entire HLS packet later. Use a phrase.
       // Take the fullest available phrase in the first packet. A network
       // gap can trigger a preview but is never evidence of a speech pause.
-      const interval = !this.filterEffects ? this.intervalSeconds
+      // The first strongly voiced window can give the reader a source
+      // before the usual cadence. Keep all admission and power limits,
+      // slow user intervals, and the independent dialogue detector.
+      const firstInterval = this.first && !this.previewSent && this.intervalSeconds <= .8
+        ? Math.min(.5, this.intervalSeconds) : this.intervalSeconds
+      const interval = !this.filterEffects ? firstInterval
         : this.first ? (packetEnd ? 1.16 : 1.72)
         : packetEnd ? Math.min(.32, this.intervalSeconds) : this.intervalSeconds
       let window = this.windows.push(frame.subarray(start, start + STEP_SAMPLES), probability, interval, ready)
@@ -212,6 +218,7 @@ export class GuidedCapture {
   }
 
   private async preview(window: SpeechWindow): Promise<void> {
+    this.previewSent = true
     this.previewing = true
     try {
       const result = await this.delivery.preview(window.audio, this.evidence(window))

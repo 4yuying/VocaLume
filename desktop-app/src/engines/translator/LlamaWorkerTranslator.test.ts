@@ -712,3 +712,59 @@ it('restores background music without marker gaps and honors personal terminolog
     expect(pool.sendRequest.mock.calls[1][0]).toMatchObject({ text: source })
   } finally { await engine.dispose() }
 })
+
+it('isolates spoken Japanese normalization from web pages, personal terms and the request cache', async () => {
+  const {pool}=fakePool(), engine=new PLaMo3Translator({pool:pool as unknown as WorkerPool})
+  await engine.initialize()
+  const source = '間に合いましたってメール来た'
+  const base = { previousSegments: [] }
+  pool.sendRequest.mockResolvedValueOnce('有一封信說趕上了').mockResolvedValueOnce('收到郵件說趕上了')
+    .mockResolvedValueOnce('收到信說趕上了')
+  expect(await engine.translate(source, 'ja','zh', base)).toBe('有一封信說趕上了')
+  expect(await engine.translate(source, 'ja','zh', { ...base, spokenCaption:true })).toBe('收到郵件說趕上了')
+  expect(pool.sendRequest.mock.calls[0][0]).toMatchObject({text:source})
+  expect(pool.sendRequest.mock.calls[1][0]).toMatchObject({text:'「間に合いました」というメールが来た。'})
+  expect((pool.sendRequest.mock.calls[1][0] as {context:TranslateContext}).context).not.toHaveProperty('spokenCaption')
+  expect(await engine.translate(source, 'ja','zh', base)).toBe('有一封信說趕上了')
+  await engine.translate(source, 'ja','zh', { ...base, spokenCaption:true, glossary:[{source:'メール',target:'信'}] })
+  expect((pool.sendRequest.mock.calls[2][0] as {text:string}).text).not.toContain('という')
+  await engine.dispose()
+})
+
+it('repairs only an unfinished spoken demonstrative and keeps the original when the second pass fails', async () => {
+  const {pool}=fakePool(), engine=new PLaMo3Translator({pool:pool as unknown as WorkerPool})
+  await engine.initialize()
+  const history = [{source:'明日の授業', translated:'明天的課'}]
+  const options: TranslateContext = { previousSegments: history, spokenCaption: true }
+  pool.sendRequest.mockResolvedValueOnce('下雨的時候常有那種').mockResolvedValueOnce('下雨時經常遇到那種情況。')
+  expect(await engine.translate('雨が降ったときよくあれだよ','ja','zh',options)).toBe('下雨時經常遇到那種情況。')
+  expect((pool.sendRequest.mock.calls[1][0] as {context: TranslateContext}).context.previousSegments).toEqual([])
+  pool.sendRequest.mockResolvedValueOnce('看電影時經常有這種').mockRejectedValueOnce(Error('offline'))
+  expect(await engine.translate('映画を見た時いつもこれだよ','ja','zh',options)).toBe('看電影時經常有這種')
+  pool.sendRequest.mockResolvedValue('下雨的時候常有那種')
+  await engine.translate('雨が降ったときよくあれだよ','ja','zh',{previousSegments:history})
+  await engine.translate('学校に行く時時々あれですよ','ja','zh',{...options,glossary:[{source:'学校',target:'學校'}]})
+  await engine.translate('今はこれから話します','ja','zh',options)
+  expect(pool.sendRequest).toHaveBeenCalledTimes(7)
+  await engine.dispose()
+})
+
+it('sends one complete preparatory request to local speech only and preserves the literal cache', async () => {
+  const {pool} = fakePool(), engine = new PLaMo3Translator({pool:pool as unknown as WorkerPool})
+  await engine.initialize()
+  const source = 'それを保存しておいて、まだ削除しないから。'
+  const base = { previousSegments: [] }
+  const voice = { ...base, spokenCaption: true as const }
+  pool.sendRequest.mockResolvedValueOnce('請先存起來，暫時不刪除。')
+    .mockResolvedValueOnce('先保存，還沒有刪除。')
+    .mockResolvedValueOnce('先存檔，目前不刪除。')
+  expect(await engine.translate(source, 'ja', 'zh', voice)).toBe('請先存起來，暫時不刪除。')
+  expect(await engine.translate(source, 'ja', 'zh', base)).toBe('先保存，還沒有刪除。')
+  await engine.translate(source, 'ja', 'zh', {...voice, glossary:[{source:'保存',target:'存檔'}]})
+  expect(await engine.translate(source, 'ja', 'zh', voice)).toBe('請先存起來，暫時不刪除。')
+  expect(pool.sendRequest).toHaveBeenCalledTimes(3)
+  expect(pool.sendRequest.mock.calls[0][0]).toMatchObject({text:'先にそれを保存しておいて。当面は削除しないから。'})
+  expect(pool.sendRequest.mock.calls[1][0]).toMatchObject({text:source})
+  expect((pool.sendRequest.mock.calls[2][0] as {text:string}).text).not.toContain('当面は')
+  await engine.dispose()
+})

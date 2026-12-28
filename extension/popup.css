@@ -481,3 +481,9 @@ footer { padding: 6px var(--gutter); }
 @media (forced-colors: active) {
   .task-tabs [aria-selected=true] { outline: 2px solid Highlight; }
 }
+
+.caption-fonts > div { min-width: 0; }
+.caption-fonts label { display: block; margin: 0 0 5px; font-size: 12px; }
+.caption-fonts :is(select, input) { width: 100%; min-width: 0; box-sizing: border-box; }
+.caption-fonts input { margin-top: 6px; }
+.caption-fonts input[hidden], #captionFontHint[hidden] { display: none !important; }

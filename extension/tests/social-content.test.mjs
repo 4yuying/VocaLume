@@ -54,6 +54,11 @@ function setup(hostname,japaneseOverride,composerDistractor,semanticOnly=false,g
  const root={nodeType:1,isConnected:true,closest:()=>null,matches:()=>false,querySelectorAll:document.querySelectorAll};
  vm.runInNewContext(source,{Date:{now:()=>now},VocaLumeStreamerVocabulary:{isStandaloneGreeting},window,document,location:{hostname},chrome,MutationObserver:class{constructor(fn){scan=fn;}observe(){}disconnect(){disconnected=true;}},setTimeout(fn,delay){if(delay===250||delay===350||delay===0)fn();else expiry=fn;return delay;},clearTimeout(){},setInterval(){intervalCount++;},Event:class{},InputEvent:class{}});
  return {requests,statusRequests,translationLines,controls,box,shell,selectors,rendered,node:japanese,
+  removed(node){
+   node.nodeType=1;
+   node.isConnected=false;
+   scan([{type:'childList',target:root,addedNodes:[],removedNodes:[node]}]);
+  },
   scan:()=>scan([{type:'childList',target:root,addedNodes:[root],removedNodes:[]}]),
   removeLine(line){
    line.remove();
@@ -62,9 +67,10 @@ function setup(hostname,japaneseOverride,composerDistractor,semanticOnly=false,g
   },
   fullscreen(element){document.fullscreenElement=element;documentEvents.fullscreenchange?.();},body:document.body,
   poll:()=>documentEvents.visibilitychange(), runtime:chrome.runtime,stopped:()=>disconnected,
-  intervalCount:()=>intervalCount,expire:()=>expiry(),
+  intervalCount:()=>intervalCount,expire:()=>expiry(),expiryCallback:()=>expiry,
   edit(value){box.value=value;documentEvents.input({composedPath:()=>[box]});},
   advance:ms=>now+=ms, visibility:hidden=>{document.hidden=hidden;documentEvents.visibilitychange();}, push:(item,running)=>runtimeListener({type:'subtitle-update',item,running}),
+  update:values=>storageListeners.forEach(fn=>fn(Object.fromEntries(Object.entries(values).map(([key,newValue])=>[key,{newValue}])),'local')),
   languages:value=>storageListeners.forEach(fn=>fn({languageSettings:{newValue:value}},'local')),
   provider:()=>storageListeners.forEach(fn=>fn({cloudTranslation:{newValue:{}}},'local'))};
 }
@@ -82,6 +88,23 @@ test('a translation cannot overwrite a new draft that repeats the earlier text',
  assert.match(status.textContent,/原文已修改/);
 });
 
+test('a newer stop cancels stale startup settings on social sites',async()=>{
+ for(const key of ['translationEnabled','extensionEnabled','websiteTextOptInEnabled']){
+  const t=setup('www.twitch.tv');t.update({[key]:false});await settle();
+  assert.equal(t.requests.length,0,key);
+ }
+});
+
+test('social opt-in and power changes take effect as a single update',async()=>{
+ const t=setup('www.twitch.tv');t.update({websiteTextOptInEnabled:false});await settle();
+ const before=t.requests.length;
+ t.node.textContent='この文章を送信しないでください。';
+ t.update({websiteTextOptInEnabled:true,translationEnabled:false});await settle();
+ assert.equal(t.requests.length,before);
+ t.update({translationEnabled:true,languageSettings:{readSource:'ja',readTarget:'en'}});await settle();
+ assert.equal(t.requests.length,before);
+});
+
 test('idle social tabs do not poll, and pushed captions still expire',async()=>{
  const t=setup('example.com');await settle();
  assert.equal(t.intervalCount(),0);
@@ -94,6 +117,29 @@ test('idle social tabs do not poll, and pushed captions still expire',async()=>{
  t.advance(2005);t.expire();
  assert.equal(t.rendered.at(-1).length,0);
  assert.equal(t.statusRequests.length,1,'display and expiry do not query the background worker');
+});
+
+test('a hidden tab cannot show stale captions until its next successful poll',async()=>{
+ const t=setup('example.com');await settle();
+ t.push({original:'まだ話しています',expiresAt:3},true);
+ t.visibility(true);t.push({original:'別の文です',expiresAt:5},true);
+ t.advance(6000);t.visibility(false);
+ assert.equal(t.rendered.at(-1).length,0);
+ assert.equal(t.statusRequests.length,1);
+ t.statusRequests[0].reply({ok:true,text:{running:true,items:[{original:'新しい話です',expiresAt:10}]}});await settle();
+ assert.equal(t.rendered.at(-1)[0].original,'新しい話です');
+});
+
+test('social caption timers cannot erase a newer lease, and silent rows do not hold the window',async()=>{
+ const t=setup('example.com');await settle();
+ t.push({original:'一つ目',expiresAt:1},true);
+ const first=t.expiryCallback();
+ t.advance(500);
+ t.push({recordingRows:[{original:'本当に'},{original:'本当に'}],expiresAt:4},true);
+ t.advance(600);first();
+ assert.equal(t.rendered.at(-1).length,2);
+ t.push({recordingRows:[{original:' '},{original:'まだです',expired:true}],expiresAt:5},true);
+ assert.equal(t.rendered.at(-1).length,0);
 });
 
 test('the caption window follows the page into and out of full screen',async()=>{
@@ -439,6 +485,62 @@ test('Twitch never sends its own pending status as a message, and the first repl
  t.requests[0].reply({ok:true,text:'燃燒哥吉拉期'});await settle();
  assert.equal(lines.filter(line=>line.isConnected).length,1);
  assert.equal(lines[0].textContent,'中：燃燒哥吉拉期');
+});
+
+for (const site of ['www.twitch.tv', 'www.instagram.com', 'discord.com']) {
+ test(site+' retires just the removed source and ignores the associated late reply',async()=>{
+  const t=setup(site);await settle();
+  assert.equal(t.translationLines.length,1);
+  const line=t.translationLines[0];
+  assert.ok(line.isConnected);
+  t.removed(t.node);
+  assert.equal(line.isConnected,false);
+  t.requests[0].reply({ok:true,text:'舊的一則'});await settle();
+  assert.equal(line.isConnected,false);
+ });
+}
+
+test('a website label and control with the same CSS class stay intact on language change and stop',async()=>{
+ const t=setup('www.twitch.tv');await settle();
+ const foreign={isConnected:true,textContent:'網頁說明',remove(){this.isConnected=false;}};
+ const control={isConnected:true,remove(){this.isConnected=false;}};
+ t.translationLines.push(foreign);t.controls.push(control);
+ t.languages({readSource:'ko',readTarget:'zh'});
+ await settle();
+ assert.ok(foreign.isConnected&&control.isConnected);
+ t.update({translationEnabled:false});
+ assert.ok(foreign.isConnected&&control.isConnected);
+ assert.equal(foreign.textContent,'網頁說明');
+});
+
+test('a foreign sibling is never reused as a translation slot',async()=>{
+ const foreign={isConnected:true,textContent:'網頁說明',style:{setProperty(){}},classList:{add(){}},dataset:{}};
+ const lines=[foreign];
+ const parent={querySelectorAll:()=>lines.filter(line=>line.isConnected)};
+ const node={textContent:'今日はありがとう',innerText:'今日はありがとう',children:[],isConnected:true,
+  querySelector(){return null;},querySelectorAll(){return [];},closest:()=>null,parentElement:parent,
+  insertAdjacentElement(_,line){line.isConnected=true;lines.push(line);}};
+ const t=setup('www.twitch.tv',node);await settle();
+ t.requests[0].reply({ok:true,text:'今天謝謝你'});await settle();
+ assert.equal(foreign.textContent,'網頁說明');
+ assert.equal(lines.length,2);
+ assert.equal(lines[1].textContent,'中：今天謝謝你');
+});
+
+test('moving a chat message to another parent moves exactly its own live line',async()=>{
+ const first=[],second=[];
+ const parent=lines=>({lines,querySelectorAll:()=>lines.filter(line=>line.isConnected)});
+ const node={textContent:'また明日ね',innerText:'また明日ね',children:[],isConnected:true,
+  querySelector(){return null;},querySelectorAll(){return [];},closest:()=>null,parentElement:parent(first),
+  insertAdjacentElement(_,line){line.isConnected=true;line.parentElement=this.parentElement;this.parentElement.lines.push(line);}};
+ const t=setup('www.twitch.tv',node);await settle();
+ node.parentElement=parent(second);t.scan();await settle();
+ t.requests[0].reply({ok:true,text:'明天見'});await settle();
+ assert.equal(t.requests.length,1);
+ assert.equal(first.length,1);
+ assert.equal(second.length,1);
+ assert.equal(first[0],second[0]);
+ assert.equal(second[0].textContent,'中：明天見');
 });
 
 test('two chat messages under one parent each keep their own translation line',async()=>{

@@ -45,6 +45,14 @@ const OWNER_RELEASE_GRACE_MS = 2000
  * idle native port after 15 s, and on a busy Mac reloading PLaMo 3 for the next
  * message took 5-66 s, while the loaded model answered in about 0.1 s. */
 const TRANSLATOR_IDLE_MS = 10 * 60_000
+
+// Electron Store reads the preferences file on every get(). Read it once
+// while admitting a page or selection. Never retain the full settings object
+// or reuse this projection on another request, even in the same page.
+function pagePreferences() {
+  const { translationEngine, slmKvCacheQuant, glossaryTerms, orgGlossaryTerms } = store.store
+  return { translationEngine, slmKvCacheQuant, glossaryTerms, orgGlossaryTerms }
+}
 /** Windows requires a named pipe; Unix systems use a protected domain socket. */
 export function companionEndpoint(directory: string, platform = process.platform, languageOnly = false): string {
   if (platform !== 'win32') {
@@ -475,7 +483,7 @@ export async function startExtensionCompanion(
       for (;;) {
         const newline = buffer.indexOf('\n'); if (newline < 0) break
         const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1)
-        let m: { pagePrompt?: boolean; pageHeading?: string; pageRun?: string; pageRetryRun?: string; id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
+        let m: { pagePrompt?: boolean; pageHeading?: string; pageRun?: string; pageRetryRun?: string; id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; fragmentedOnset?: unknown; faintTail?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
         try { m = JSON.parse(line) } catch { send({ ok: false, error: 'Invalid request' }); continue }
         if (!m || typeof m !== 'object') { send({ ok: false, error: 'Invalid request' }); continue }
         // Snapshot only. Health polling must not wait behind cold model startup
@@ -516,31 +524,38 @@ export async function startExtensionCompanion(
         const [from, to] = typeof direction === 'string' ? direction.split('-') as [Language, Language] : []
         const writtenRequest = !liveCaption && ((from === 'zh' && to === 'ja') || (from === 'ja' && to === 'zh' && m.quality === 'quality'))
         const youtubeTerms = m.op === 'translate' ? cleanYoutubeGlossary(m.youtubeGlossary) : []
+        const documentRun = m.pageRun ?? m.pageRetryRun
+        // A selection gets a fresh snapshot too. It never joins the page
+        // batch and still rechecks the active engine after leaving the queue.
+        const reading = m.op === 'translate' && !liveCaption && !writtenRequest &&
+          (m.interactive === true || typeof documentRun === 'string') && typeof m.text === 'string' && m.text.length <= 3000
+          ? pagePreferences() : undefined
+        const preference = <K extends keyof ReturnType<typeof pagePreferences>>(field: K) =>
+          reading ? reading[field] : store.get(field)
         // Snapshot only terms that affect this request, before coalescing.
         const requestTerms = m.op === 'translate' && typeof m.text === 'string' && m.text.length <= 3000
-          ? mergeGlossaries(mergeGlossaries(store.get('glossaryTerms') || [], store.get('orgGlossaryTerms') || []), youtubeTerms)
+          ? mergeGlossaries(mergeGlossaries(preference('glossaryTerms') || [], preference('orgGlossaryTerms') || []), youtubeTerms)
             .filter(term => term.source && m.text!.includes(term.source))
           : []
         let key = m.op === 'translate' && !writtenRequest && typeof m.text === 'string' && m.text.length <= 3000
-          ? JSON.stringify([m.text, from, to, store.get('translationEngine'), requestTerms])
+          ? JSON.stringify([m.text, from, to, preference('translationEngine'), requestTerms])
           : undefined
         const interactive = m.op === 'translate' && m.interactive === true
         const excerpt = typeof m.pageHeading === 'string' && typeof from === 'string' &&
           !requestTerms.length && !youtubeTerms.length &&
-          !store.get('glossaryTerms')?.length && !store.get('orgGlossaryTerms')?.length &&
+          !preference('glossaryTerms')?.length && !preference('orgGlossaryTerms')?.length &&
           validExcerpt(m.pageHeading, from) ? m.pageHeading : undefined
         // A local single request still needs the page spelling rules. A retry
         // cannot enter a page group or provide context to another request.
-        const documentRun = m.pageRun ?? m.pageRetryRun
         const pageRead = !!key && !writtenRequest && !liveCaption && !interactive && !requestTerms.length &&
-          store.get('translationEngine') === 'offline-plamo3' && typeof documentRun === 'string' &&
+          preference('translationEngine') === 'offline-plamo3' && typeof documentRun === 'string' &&
           /^[0-9a-f-]{32,36}:[0-9]{1,12}$/i.test(documentRun) && to === 'zh' && (from === 'ja' || from === 'en')
         const pageNames = pageRead && from === 'ja'
         const pagePrompt = !!key && !writtenRequest && !interactive && !liveCaption &&
-          (pageRead || m.pagePrompt === true) && store.get('translationEngine') === 'offline-plamo3' &&
+          (pageRead || m.pagePrompt === true) && preference('translationEngine') === 'offline-plamo3' &&
           to === 'zh' && (from === 'en' || from === 'ja')
         if (pagePrompt) key = JSON.stringify(['page-prompt', key])
-        const webGroup = pageRead && m.pageRetryRun === undefined && pageHelper && store.get('slmKvCacheQuant') !== false &&
+        const webGroup = pageRead && m.pageRetryRun === undefined && pageHelper && preference('slmKvCacheQuant') !== false &&
           !ctx.pipeline?.active && !ctx.pipeline?.running && !performanceState().speculativeTranslationPaused &&
           typeof m.text === 'string' && m.text.length >= 10 && m.text.length <= (m.text.includes('\n') ? 1000 : 420) ? JSON.stringify([m.pageRun, direction, m.quality, m.writingStyle]) : undefined
         const pageHeading = webGroup ? excerpt : undefined
@@ -803,7 +818,7 @@ export async function startExtensionCompanion(
               await work.run(priority, globalPreempt => {
                 const signal = AbortSignal.any([localPreempt, globalPreempt])
                 return webGroup && !signal.aborted ? pages.own(webGroup, signal, operate,
-                  totalmem() >= 16 * 1024 ** 3 ? 4 : 2, () => queue.takePage(webGroup)) : operate(signal)
+                  totalmem() >= 16 * 1024 ** 3 ? 5 : 2, () => queue.takePage(webGroup)) : operate(signal)
               },
                 priority === 'background' && work.hasDetachedFinals && turn ? AbortSignal.any([localPreempt, turn]) : turn, read?.promote.signal)
             } catch (error) {

@@ -1,8 +1,11 @@
+import '../../../extension/caption-fonts.js'
 import type React from 'react'
 
 /** The browser extension's caption look (extension/popup.js defaults). */
 export const EXTENSION_CAPTION_DEFAULTS = {
   fontSize: 22,
+  sourceFont: 'auto',
+  translatedFont: 'auto',
   sourceTextColor: '#ffffff',
   translatedTextColor: '#ffffff',
   showOutline: true,
@@ -46,4 +49,16 @@ export function captionOutlineStyle(
 
 export function captionOpacityFraction(value: unknown): number {
   return clamp(value, 0, 100, 100) / 100
+}
+
+// Language and typeface belong to the caption, not the desktop UI locale.
+// The app's ‘zh’ speech target is Traditional Chinese. Do not convert the
+// text itself: punctuation, edits and exported files retain their codepoints.
+export const captionFonts = VocaLumeCaptionFonts
+export function captionLanguage(code?: string): string | undefined {
+  return captionFonts.language(code) || undefined
+}
+
+export function captionFont(code: string | undefined, dyslexia: boolean, choice?: string): string | undefined {
+  return captionFonts.family(choice, code, dyslexia)
 }

@@ -66,6 +66,7 @@
         "translation-guards.js",
         "dom-changes.js",
         "page-language.js",
+        "caption-fonts.js",
         "caption-window.js",
         "youtube-channel.js",
         "content.js",
@@ -90,6 +91,7 @@
         "translation-guards.js",
         "dom-changes.js",
         "page-language.js",
+        "caption-fonts.js",
         "caption-window.js",
         "x-content.js"
       ],
@@ -114,6 +116,7 @@
         "translation-guards.js",
         "dom-changes.js",
         "page-language.js",
+        "caption-fonts.js",
         "caption-window.js",
         "social-content.js"
       ],
@@ -150,6 +153,7 @@
         "translation-guards.js",
         "dom-changes.js",
         "page-language.js",
+        "caption-fonts.js",
         "caption-window.js",
         "social-content.js"
       ],

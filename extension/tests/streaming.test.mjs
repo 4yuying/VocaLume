@@ -185,3 +185,266 @@ test('guided pause assigns a soft next onset once, without crossing into the las
  assert.ok(!next.audio.includes(1));
  assert.equal(first.audio.length+next.audio.length,51*512);
 });
+
+test('a measured closed turn can use a brief breath without losing the next onset',()=>{
+ const withTurn=()=>{
+  const w=new SpeechWindows({shortCues:true});
+  for(let i=0;i<64;i++)w.push(new Float32Array(512).fill(.25),.92);
+  return w;
+ };
+ const silence=w=>w.push(new Float32Array(512),0);
+ const guide={pauseSamples:4800,closedTurn:true};
+ for(const delay of [0,5,6,8]){
+  const w=withTurn(),at=w.clock;
+  for(let i=0;i<delay;i++)i<6?silence(w):w.push(new Float32Array(512).fill(.75),.9);
+  let job=w.hint('もう試合の結果が出たからね',w.utterance,w.id,at,guide);
+  for(let i=delay;i<6;i++)job=silence(w);
+  assert.equal(job?.final,true);
+  assert.equal(job.endSample,at+2048);
+  assert.equal(job.audio.at(-1),0);
+  for(let i=0;i<12;i++)w.push(new Float32Array(512).fill(.75),.95);
+  const next=w.finish();
+  assert.equal(next.startSample,job.endSample);
+  assert.equal(next.audio.filter(n=>n===.75).length,(12+Math.max(delay-6,0))*512);
+ }
+ const interrupted=withTurn(),at=interrupted.clock;
+ for(let i=0;i<4;i++)silence(interrupted);
+ interrupted.push(new Float32Array(512),.8);
+ for(let i=0;i<3;i++)silence(interrupted);
+ assert.equal(interrupted.hint('まだ発話中',interrupted.utterance,interrupted.id,at,guide),undefined);
+ assert.equal(interrupted.guidedPause,4800);
+ for(const hint of [{pauseSamples:100},{pauseSamples:4800},{pauseSamples:100,closedTurn:true}]){
+  const w=withTurn();
+  w.hint('ここで少し待ってから',w.utterance,w.id,w.clock,hint);
+  for(let i=0;i<6;i++)assert.notEqual(silence(w)?.final,true);
+  assert.equal(w.guidedPause,4800);
+ }
+});
+
+test('a short VAD tail is included and must be decoded, never mistaken for the next word',()=>{
+ function start(){
+  const w=new SpeechWindows({shortCues:true});
+  for(let i=0;i<64;i++)w.push(new Float32Array(512).fill(.2),.91);
+  w.hint('あの道なら近道だよね',w.utterance,w.id,w.clock,{closedTurn:true,pauseSamples:4800});
+  return w;
+ }
+ for(const gap of [0,2])for(const tail of [4,10]){
+  const w=start(),at=w.clock;
+  for(let i=0;i<gap;i++)w.push(new Float32Array(512),.01);
+  for(let i=0;i<tail;i++)w.push(new Float32Array(512).fill(.75),.90);
+  let j;
+  for(let i=0;i<6;i++)j=w.push(new Float32Array(512),.01);
+  if(gap||tail>8)assert.notEqual(j?.final,true);
+  else {
+   assert.equal(j?.final,true);
+   assert.equal(j.lastSpeechSample,at+tail*512);
+   assert.equal(j.audio.filter(x=>x===.75).length,tail*512);
+  }
+ }
+});
+
+test('continuous final syllables behave the same on either side of an async preview reply',()=>{
+ for(const at of [0,1,3,6,8,11,13,14,16,17]){
+  const w=new SpeechWindows({shortCues:true});
+  const step=(p,x)=>w.push(new Float32Array(512).fill(x),p);
+  for(let i=0;i<64;i++)step(.9,.2);
+  const heard=w.clock;
+  let job;
+  for(let i=0;i<=17;i++){
+   if(i===at)job=w.hint('雨が降ってきたからね',w.utterance,w.id,heard,{closedTurn:true,pauseSamples:4800});
+   if(job?.final)break;
+   job=i<8?step(.9,.75):i<14?step(.02,0):step(.9,.25);
+   if(job?.final)break;
+  }
+  assert.equal(job?.endSample,heard+4096+2048,'frame '+at);
+  assert.equal(job.lastSpeechSample,heard+4096);
+  assert.equal(job.audio.filter(n=>n===.75).length,4096);
+  assert.equal(job.audio.includes(.25),false);
+ }
+});
+
+test('a confident six-frame reply survives a recent guided stop but not noise or an isolated onset',()=>{
+ function probe(count,quiet,frames=0,weak=false){
+  const w=new SpeechWindows({shortCues:true});
+  const step=p=>w.push(new Float32Array(512),p);
+  if(quiet!==null){
+   for(let i=0;i<60;i++)step(.9);
+   assert.ok(w.hint('帰りましたよ',w.utterance,w.id,w.clock,{endSample:w.clock,pauseSamples:4800})?.final);
+   for(let i=0;i<quiet;i++)step(.01);
+  }
+  for(let i=0;i<count;i++)step(weak&&i>=2?.19:.9);
+  let last=null;
+  for(let i=0;i<frames;i++)last=step(.01)||last;
+  return last;
+ }
+ assert.equal(probe(6,20,48)?.speechSeconds,.192);
+ assert.equal(probe(6,20,48)?.final,true);
+ assert.equal(probe(6,20,48,true),null);
+ assert.equal(probe(6,20,4),null);
+ assert.equal(probe(5,20,48),null);
+ assert.equal(probe(6,72,48),null);
+ assert.equal(probe(6,null,48),null);
+});
+
+test('a time-aligned reply needs real quiet on both sides and keeps the next onset',()=>{
+ function take({gap=14,pre=17,weak=false,invalid=false,stale=false,tail=0,length=16,word='本当',stop=false}={}){
+  const w=new SpeechWindows({shortCues:true});
+  let sample=0;
+  const frame=p=>w.push(new Float32Array(512).fill(++sample),p,.5);
+  for(let i=0;i<48;i++)frame(.9);
+  for(let i=0;i<tail;i++)frame(.01);
+  const prev=w.clock;
+  w.hint('長く待ってくれたよね',w.utterance,w.id,prev,{endSample:prev,pauseSamples:4800});
+  for(let i=0;i<pre;i++)frame(.01);
+  for(let i=0;i<length;i++)frame(weak&&i>1?.23:.9);
+  const after=w.clock;
+  for(let i=0;i<gap;i++)frame(.01);
+  const at=w.clock;
+  if(!stop)for(let i=0;i<6;i++)frame(.9);
+  const done=w.hint(word,w.utterance,w.id-(stale?1:0),w.clock,{pauseSamples:12800,replyEndSample:invalid?w.clock+1:after-2048});
+  return {w,done,at,after,prev};
+ }
+ const {w,done,at,after,prev}=take();
+ assert.equal(done?.final,true);
+ assert.equal(done?.endSample,after+2048);
+ assert.equal(done?.startSample,prev);
+ assert.equal(done.utteranceEnd,false);
+ assert.equal(w.speechStart,at);
+ assert.equal(w.start,done.endSample);
+ assert.equal(w.lastSpeechSample,w.clock);
+ assert.equal(w.samples,w.clock-done.endSample);
+ assert.equal(w.job(false,false).audio[at-w.start],at/512+1);
+ assert.equal(take({stop:true}).done?.utteranceEnd,true);
+ // Three quiet frames before the cut plus five after are a real 256 ms
+ // gap. The same five frames alone must not split the next phrase.
+ assert.equal(take({pre:5,tail:3}).done,undefined);
+ assert.equal(take({pre:5,tail:3,length:20}).done?.final,true);
+ assert.equal(take({pre:5,tail:2,length:20}).done,undefined);
+ assert.equal(take({pre:5,length:20}).done,undefined);
+ for(const flags of [{gap:11},{gap:0},{pre:2},{weak:true},{invalid:true},{stale:true},{word:'その後で'}]){
+  assert.equal(take(flags).done,undefined,JSON.stringify(flags));
+ }
+});
+
+test('a closed utterance with quiet already heard can use the full recorded padding',()=>{
+ const guide={closedTurn:true,pauseSamples:4800};
+ const make=(quiet=.01,level=.5,wait=3,delay=1,after=false)=>{
+  const w=new SpeechWindows({shortCues:true});
+  for(let i=0;i<64;i++)w.push(new Float32Array(512).fill(level),.94);
+  const end=w.clock;
+  for(let i=0;i<wait+delay;i++)w.push(new Float32Array(512).fill(quiet),.03);
+  if(after)w.push(new Float32Array(512).fill(.82),.85);
+  return {w,end,heard:end+wait*512};
+ };
+ const words='ここでみんなと約束をしたんだよ。';
+ for(const delay of [1,2]){
+  const {w,end,heard}=make(.01,.5,3,delay);
+  const job=w.hint(words,w.utterance,w.id,heard,guide);
+  assert.equal(job?.final,true);
+  assert.equal(job.endSample,end+2048);
+  assert.equal(job.audio.length,job.endSample-job.startSample);
+  assert.deepEqual(job.audio.slice(-2048),new Float32Array(2048).fill(.01));
+  for(let i=0;i<12;i++)w.push(new Float32Array(512).fill(.8),.88);
+  const next=w.finish();
+  assert.equal(next.startSample,job.endSample);
+  assert.equal(next.audio.filter(v=>v>.7).length,12*512);
+ }
+ for(const arg of [[.11,.5],[.03,.04],[.01,.5,1,3],[.01,.5,3,0],[.01,.5,3,0,true]]){
+  const {w,heard}=make(...arg);
+  assert.equal(w.hint(words,w.utterance,w.id,heard,guide),undefined);
+ }
+ for(const text of ['明日はみんなと一緒に行くんだよ！','明日は、みんなと一緒に行くんだよ。','もう決まったって話なんだよ。','来年はみんなと一緒に行きたいよ。','今日はみんなで一緒に帰りたいよ。','「その人と話しました」','昨日の帰りに言われたけど','大切な人と相談してから']){
+  const {w,heard}=make();
+  assert.equal(w.hint(text,w.utterance,w.id,heard,guide),undefined);
+ }
+ for(const hint of [null,{pauseSamples:4800},{closedTurn:true,pauseSamples:12800}]){
+  const {w,heard}=make();
+  assert.equal(w.hint(words,w.utterance,w.id,heard,hint),undefined);
+ }
+});
+
+test('a pending quiet packet never simulates silence or takes an active new word',()=>{
+ const make=()=>{
+  const w=new SpeechWindows({shortCues:true});
+  for(let i=0;i<64;i++)w.push(new Float32Array(512).fill(.5),.98);
+  const end=w.clock;
+  for(let i=0;i<3;i++)w.push(new Float32Array(512).fill(.001),.03);
+  assert.equal(w.hint('来年はみんなと一緒に行くんだよ。',w.utterance,w.id,w.clock,{closedTurn:true,pauseSamples:4800}),undefined);
+  return {w,end};
+ };
+ for(const [level,voice]of [[.4,.98],[.4,.01],[.02,.98]]){
+  const {w}=make();
+  assert.notEqual(w.push(new Float32Array(512).fill(level),voice)?.final,true);
+  assert.equal(w.quietUntil,0);
+ }
+ const {w,end}=make();
+ const job=w.push(new Float32Array(512).fill(.001),.03);
+ assert.equal(job?.endSample,end+2048);
+ assert.equal(job.audio.length,job.endSample-job.startSample);
+ const x=make().w;
+ x.reset();
+ assert.equal(x.quietUntil,0);
+ const y=make().w;
+ y.hint('言いたかったんだけど',y.utterance,y.id,y.clock,{pauseSamples:19200});
+ assert.notEqual(y.push(new Float32Array(512).fill(.001),.03)?.final,true);
+});
+
+test('a delayed reading can see the next voiced packet but leaves it entirely in the ring',()=>{
+ const w=new SpeechWindows({shortCues:true});
+ for(let i=0;i<64;i++)w.push(new Float32Array(512).fill(.5),.98);
+ const end=w.clock;
+ for(let i=0;i<4;i++)w.push(new Float32Array(512).fill(.001),.01);
+ for(let i=0;i<3;i++)w.push(new Float32Array(512).fill(.75),.98);
+ const job=w.hint('今日はみんなで一緒に帰るんだよ。',w.utterance,w.id,end+1536,{closedTurn:true,pauseSamples:4800});
+ assert.equal(job?.endSample,end+2048);
+ for(let i=0;i<11;i++)w.push(new Float32Array(512).fill(.75),.98);
+ const next=w.finish();
+ assert.equal(next.startSample,job.endSample);
+ assert.equal(next.audio.filter(v=>v===.75).length,14*512);
+});
+
+test('two scattered weak onsets carry a hint without changing the audio, ordinary replies do not',()=>{
+ function probe({level=.4,pause=20,onset=2,later=7,id=1}={}){
+  const w=new SpeechWindows({shortCues:true});
+  w.id=id;
+  const jobs=[];
+  function feed(n,p){for(let i=0;i<n;i++){
+   const j=w.push(new Float32Array(512).fill(.03),p,.5,true);
+   if(j)jobs.push(j);
+  }}
+  feed(24,.02);feed(onset,level);feed(pause,.01);feed(later,.45);feed(60,.01);
+  return jobs.at(-1);
+ }
+ const a=probe(),b=probe({level:.95});
+ assert.equal(a.final,true);assert.equal(a.fragmentedOnset,true);
+ assert.equal(a.speechSeconds,b.speechSeconds);
+ assert.equal(a.lastSpeechSample,b.lastSpeechSample);
+ assert.deepEqual(a.audio,b.audio);
+ for(const v of [b,probe({id:0}),probe({pause:3}),probe({onset:5}),probe({later:15})]){
+  assert.equal(v.final,true);
+  assert.equal(v.fragmentedOnset,undefined);
+ }
+});
+
+test('a very brief quiet tail can be verified locally but a reply or ongoing sound is never marked',()=>{
+ function probe({loud=.4,before=.05,after=0,length=7,id=2,short=true}={}){
+  const w=new SpeechWindows({shortCues:short});
+  w.id=id;
+  const jobs=[];
+  function feed(n,p,level){for(let i=0;i<n;i++){
+   const j=w.push(new Float32Array(512).fill(level),p,.5,true);
+   if(j)jobs.push(j);
+  }}
+  feed(38,.01,before);feed(2,loud,.1);feed(length-2,.24,.1);feed(62,.01,after);
+  assert.ok(jobs.length>0);
+  assert.ok(!jobs.filter(j=>!j.final).some(j=>j.faintTail));
+  return jobs.find(j=>j.final);
+ }
+ const final=probe();
+ assert.equal(final.faintTail,true);
+ assert.equal(final.fragmentedOnset,undefined);
+ assert.equal(final.audio.length,final.endSample-final.startSample);
+ assert.equal(final.speechSeconds,.064);
+ for(const options of [{before:0},{after:.025},{length:11},{loud:.5},{short:false},{id:0}])
+  assert.equal(probe(options).faintTail,undefined);
+});

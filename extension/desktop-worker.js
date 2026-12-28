@@ -3,7 +3,7 @@ export class DesktopWorker {
  constructor(){this.token=crypto.randomUUID();this.listener=m=>{if(m.type==='desktop-partial'&&m.workerToken===this.token&&m.decodeId===this.id&&!this.closed)this.onmessage?.({data:{type:'partial',id:this.id,text:m.text}});};chrome.runtime.onMessage.addListener(this.listener);}
  postMessage(data){
   this.id=data.id;
-  const fields={segment:data.segment,utterance:data.utterance,final:data.final,speechSeconds:data.speechSeconds,speechEndSample:data.speechEndSample,captureStartSample:data.captureStartSample,captureEndSample:data.captureEndSample,continuationExpected:data.continuationExpected,guided:data.guided,speechAt:data.speechAt,audioEndAt:data.audioEndAt};
+  const fields={segment:data.segment,utterance:data.utterance,final:data.final,speechSeconds:data.speechSeconds,...(data.fragmentedOnset&&{fragmentedOnset:true}),...(data.final===true&&data.faintTail===true&&{faintTail:true}),speechEndSample:data.speechEndSample,captureStartSample:data.captureStartSample,captureEndSample:data.captureEndSample,continuationExpected:data.continuationExpected,guided:data.guided,speechAt:data.speechAt,audioEndAt:data.audioEndAt};
   if(data.type==='decode'){
    const bytes=new Uint8Array(data.audio.buffer,data.audio.byteOffset,data.audio.byteLength);
    if(typeof bytes.toBase64==='function')fields.audio=bytes.toBase64();

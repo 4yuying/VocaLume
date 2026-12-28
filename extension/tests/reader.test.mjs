@@ -281,7 +281,7 @@ test('a bubble keeps its own colour and textured backgrounds are left alone', ()
   assert.equal(T.findBubble(noisy, {x: 90, y: 70, w: 40, h: 100}, 14), null);
 });
 
-async function readerContent({host = 'watch.example', mode = 'replace', fetchTranslation} = {}) {
+async function readerContent({host = 'watch.example', mode = 'replace', fetchTranslation, initial = {}, beforeReady} = {}) {
   const queries = [];
   const captions = [];
   const videos = [];
@@ -316,7 +316,10 @@ async function readerContent({host = 'watch.example', mode = 'replace', fetchTra
   const calls = [];
   const chrome = {
     storage: {
-      local: {get: async () => ({readerSubtitles: {enabled: true, mode}})},
+      local: {get: async () => {
+        if (initial instanceof Error) throw initial;
+        return {readerSubtitles: {enabled: true, mode}, ...initial};
+      }},
       onChanged: {addListener: fn => { change = fn; }}
     },
     runtime: {
@@ -335,6 +338,7 @@ async function readerContent({host = 'watch.example', mode = 'replace', fetchTra
     addEventListener() {}
   });
   vm.runInContext(readFileSync(new URL('reader/content.js', root), 'utf8'), context);
+  beforeReady?.(changes => change(changes, 'local'), receive);
   await new Promise(resolve => setImmediate(resolve));
   return {
     api: context.__vocalumeReaderInternals, queries, calls, document, makeNode, videos,
@@ -345,11 +349,262 @@ async function readerContent({host = 'watch.example', mode = 'replace', fetchTra
       return node;
     },
     tick: () => timer?.(),
+    disconnect: () => { delete chrome.runtime.id; },
     preview: (id, value) => receive({type:'reader-preview',id,value}),
     change: changes => change(changes, 'local'),
     overlay: parent => (parent || document.documentElement).childNodes.find(node => node.className === 'vlr-subtitle')
   };
 }
+
+test('subtitle power changes beat a stale startup read without changing the saved language', async () => {
+  for (const key of ['translationEnabled', 'extensionEnabled']) {
+    const reader = await readerContent({
+      initial: {translationEnabled: true, extensionEnabled: true, languageSettings: {readTarget: 'en'}},
+      beforeReady: change => change({[key]: {newValue: false}})
+    });
+    reader.caption('朝日がのぼります。');
+    await reader.tick();
+    assert.equal(reader.calls.length, 0);
+    reader.change({[key]: {newValue: true}});
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(reader.calls.map(m => m.direction), ['ja-en']);
+    assert.ok(reader.overlay());
+  }
+});
+
+test('subtitle power and language applied in one storage update issue exactly one fresh request', async () => {
+  const reader = await readerContent({initial: {translationEnabled: false}});
+  reader.caption('もうすぐ電車が来ます。');
+  reader.change({
+    translationEnabled: {newValue: true},
+    languageSettings: {oldValue: {readTarget: 'zh'}, newValue: {readTarget: 'en'}},
+    readerSubtitles: {newValue: {enabled: true, mode: 'bilingual'}}
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(reader.calls.map(m => m.direction), ['ja-en']);
+  assert.ok(reader.overlay()?.childNodes[0].textContent);
+});
+
+test('subtitle power resumes a new cue once, discards a late completion and leaves the original visible', async () => {
+  const replies = [];
+  const reader = await readerContent({mode:'bilingual', fetchTranslation:()=>new Promise(resolve=>replies.push(resolve))});
+  const cue = reader.caption('今、入りました。');
+  const first = reader.tick();
+  reader.preview(reader.calls[0].previewId, '剛進來');
+  assert.ok(reader.overlay());
+  reader.change({translationEnabled:{newValue:false}});
+  assert.equal(reader.overlay(), undefined);
+  assert.ok(!cue.classList.contains('vlr-original-caption-hidden'));
+  reader.change({translationEnabled:{newValue:true}});
+  await reader.tick();
+  assert.equal(reader.calls.length, 1, 'do not replay a stopped cue');
+  cue.childNodes[0].nodeValue = '外で待ってください。';
+  const next = reader.tick();
+  assert.equal(reader.calls.length, 2);
+  reader.preview(reader.calls[0].previewId, '過期');
+  replies[0]({ok:true,text:'過期文字'});
+  await first;
+  assert.equal(reader.overlay(), undefined);
+  replies[1]({ok:true,text:'請在外面等。'});
+  await next;
+  assert.equal(reader.overlay().childNodes[0].textContent, '請在外面等。');
+});
+
+test('a queued subtitle tick cannot inspect the page after translation is disabled', async () => {
+  const reader = await readerContent();
+  let queued;
+  const video = reader.makeNode('VIDEO');
+  video.textTracks = [{mode:'showing', activeCues:[], addEventListener:(_, fn) => { queued = fn; }, removeEventListener() {}}];
+  reader.videos.push(video);
+  reader.change({readerSubtitles:{newValue:{enabled:true,mode:'replace'}}});
+  reader.change({translationEnabled:{newValue:false}});
+  reader.caption('外は暗いです。');
+  reader.queries.length = 0;
+  await queued();
+  assert.deepEqual(reader.queries, []);
+  assert.equal(reader.calls.length, 0);
+});
+
+test('changing speech engines clears the old subtitle preview without replaying it on the new engine', async () => {
+  const replies = [];
+  const reader = await readerContent({mode:'bilingual', initial:{speechMode:'desktop'}, fetchTranslation:()=>new Promise(resolve=>replies.push(resolve))});
+  const cue = reader.caption('この道を渡ります。');
+  const first = reader.tick();
+  reader.preview(reader.calls[0].previewId, '這裡過');
+  assert.ok(reader.overlay());
+  reader.change({speechMode:{oldValue:'desktop',newValue:'browser'}});
+  assert.equal(reader.overlay(), undefined);
+  await reader.tick();
+  assert.equal(reader.calls.length, 1);
+  cue.childNodes[0].nodeValue = '次の道は右です。';
+  const second = reader.tick();
+  assert.equal(reader.calls.length, 2);
+  replies[1]({ok:true,text:'下一條路右轉。'});
+  await second;
+  replies[0]({ok:true,text:'舊內容'});
+  await first;
+  assert.equal(reader.overlay().childNodes[0].textContent, '下一條路右轉。');
+});
+
+test('subtitle startup merges two changes and never starts with a stale translation toggle', async () => {
+  const reader = await readerContent({initial:{translationEnabled:false}, beforeReady: change => {
+    change({translationEnabled:{newValue:true}, languageSettings:{newValue:{readTarget:'en'}}});
+    change({readerSubtitles:{newValue:{enabled:true,mode:'bilingual'}}});
+  }});
+  reader.caption('この電車に乗ってください。');
+  await reader.tick();
+  assert.deepEqual(reader.calls.map(m=>m.direction), ['ja-en']);
+});
+
+test('subtitle power restores a replaced caption and allows an identical line after a real gap', async () => {
+  const reader = await readerContent();
+  const cue = reader.caption('そのまま待ちます。');
+  await reader.tick();
+  assert.ok(cue.classList.contains('vlr-original-caption-hidden'));
+  reader.change({translationEnabled:{newValue:false}});
+  assert.ok(!cue.classList.contains('vlr-original-caption-hidden'));
+  reader.change({translationEnabled:{newValue:true}});
+  await reader.tick();
+  assert.equal(reader.calls.length, 1);
+  cue.childNodes[0].nodeValue = '';
+  await reader.tick();
+  cue.childNodes[0].nodeValue = 'そのまま待ちます。';
+  await reader.tick();
+  assert.ok(cue.classList.contains('vlr-original-caption-hidden'));
+  assert.equal(reader.calls.length, 2);
+});
+
+for(const kind of ['player','track']) for(const updated of [false,true]) {
+ test('resuming with the same '+kind+' node, text changed during pause='+updated,async()=>{
+  const reader=await readerContent(),old='左を見てください。',fresh='右を見てください。';
+  assert.equal(old.length,fresh.length);
+  const cue={text:old},video=reader.makeNode('VIDEO');
+  let node;
+  if(kind==='track'){
+   video.textTracks=[{mode:'showing',language:'ja',activeCues:[cue],addEventListener(){},removeEventListener(){}}];
+   reader.videos.push(video);
+  }else node=reader.caption(old);
+  await reader.tick();
+  assert.equal(reader.calls.length,1);
+  reader.change({translationEnabled:{newValue:false}});
+  reader.queries.length=0;
+  if(updated){if(node)node.childNodes[0].nodeValue=fresh;else cue.text=fresh;}
+  await reader.tick();
+  assert.deepEqual(reader.queries,[]);
+  assert.equal(reader.calls.length,1);
+  reader.change({translationEnabled:{newValue:true}});
+  await new Promise(r=>setImmediate(r));await reader.tick();
+  assert.deepEqual(reader.calls.map(c=>c.text),updated?[old,fresh]:[old]);
+  assert.equal(Boolean(reader.overlay()),updated);
+ });
+}
+
+test('subtitle access stays off after a failed settings read and an unrelated preference change', async () => {
+  const reader = await readerContent({initial:new Error('unavailable')});
+  reader.caption('今日は来ますか。');
+  reader.change({readerSubtitles:{newValue:{enabled:true,mode:'replace'}}});
+  reader.change({languageSettings:{newValue:{readTarget:'en'}}});
+  await reader.tick();
+  assert.equal(reader.calls.length, 0);
+  reader.change({translationEnabled:{newValue:true},extensionEnabled:{newValue:true}});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(reader.calls.map(m => m.direction), ['ja-en']);
+});
+
+test('an invalidated subtitle extension restores the original and retires its listeners', async () => {
+  const reader = await readerContent();
+  const cue = reader.caption('暑いですね。');
+  await reader.tick();
+  assert.ok(cue.classList.contains('vlr-original-caption-hidden'));
+  reader.disconnect();
+  await reader.tick();
+  assert.equal(reader.overlay(), undefined);
+  assert.ok(!cue.classList.contains('vlr-original-caption-hidden'));
+  reader.queries.length = 0;
+  await reader.tick();
+  assert.deepEqual(reader.queries, []);
+});
+
+test('a different native cue is eligible after a stop even if the line text is identical', async () => {
+  const reader = await readerContent();
+  const video = reader.makeNode('VIDEO');
+  const track = {mode:'showing',language:'ja-JP',activeCues:[{text:'絶対。'}],addEventListener(){},removeEventListener(){}};
+  video.textTracks = [track];
+  reader.videos.push(video);
+  await reader.tick();
+  reader.change({translationEnabled:{newValue:false}});
+  assert.equal(track.mode, 'showing');
+  track.activeCues = [{text:'絶対。'}];
+  reader.change({translationEnabled:{newValue:true}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(reader.calls.length, 2);
+  assert.equal(track.mode, 'hidden');
+});
+
+test('subtitle language metadata identifies all-kanji Japanese without translating Chinese or guessing unlabelled text', async () => {
+  const reader = await readerContent();
+  const video = reader.makeNode('VIDEO');
+  const track = {mode:'showing', activeCues:[{text:'出発。'}]};
+  video.textTracks = [track];
+  reader.videos.push(video);
+  await reader.tick();
+  assert.equal(reader.calls.length, 0);
+  track.language = 'ja-JP';
+  await reader.tick();
+  assert.deepEqual(reader.calls.map(m=>m.direction), ['ja-zh']);
+  assert.equal(track.mode,'hidden');
+  track.language = 'zh-Hant';
+  await reader.tick();
+  assert.equal(track.mode,'showing');
+  assert.equal(reader.overlay().hidden, true);
+  assert.equal(reader.calls.length, 1);
+  reader.document.documentElement.lang = 'ja';
+  await reader.tick();
+  assert.equal(reader.calls.length, 1);
+});
+
+test('a player caption language can override the page; a late translation must not cover the other language', async () => {
+  let finish;
+  const reader = await readerContent({fetchTranslation:()=>new Promise(resolve=>{finish=resolve;})});
+  reader.document.documentElement.lang = 'zh-Hant';
+  const cue = reader.caption('明日。');
+  cue.closest = query => query === '[lang]' ? cue : null;
+  cue.lang = 'ja';
+  const pending = reader.tick();
+  assert.deepEqual(reader.calls.map(m => m.direction), ['ja-zh']);
+  cue.lang = 'zh-TW';
+  finish({ok:true,text:'明天'});
+  await pending;
+  assert.equal(reader.overlay(), undefined);
+  assert.ok(!cue.classList.contains('vlr-original-caption-hidden'));
+});
+
+test('a popup command waiting on startup cannot outlive a quick translation off/on switch', async () => {
+  const replies = [];
+  const reader = await readerContent({beforeReady:(change, receive)=>{
+    const held = receive({type:'reader-manga-clear'}, null, value=>replies.push(value));
+    assert.ok(held);
+    change({translationEnabled:{newValue:false}});
+    change({translationEnabled:{newValue:true}});
+  }});
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].ok, false);
+  assert.equal(reader.calls.length, 0);
+  reader.caption('おはようございます。');
+  await reader.tick();
+  assert.equal(reader.calls.length, 1);
+});
+
+test('a popup command delivered during startup reads the current settings once', async () => {
+  const replies = [];
+  await readerContent({initial:{readerAutoSites:{}},beforeReady:(change, receive)=>{
+    change({readerAutoSites:{newValue:{'watch.example':false}}});
+    assert.equal(receive({type:'reader-state'}, null, value=>replies.push(value)), true);
+    assert.equal(replies.length,0);
+  }});
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].auto, false);
+});
 
 test('reader subtitles scan once and preserve player-specific selector precedence', async () => {
   const reader = await readerContent();
@@ -550,6 +805,46 @@ test('a TextTrack cuechange translates immediately and stops listening when disa
   reader.change({readerSubtitles:{newValue:{enabled:false}}});
   assert.equal(listener,undefined);
 });
+
+// Run the production translate function with a controllable queue. Only the
+// selected glossary may leave this module, never the neighbouring paragraph.
+for (const mode of ['valid','edited','edit while queued','private','new run','moved','different sibling','personal','replace','stale replacement']) {
+ test('reading hints check the live neighbour: '+mode,async()=>{
+  const code=readFileSync(new URL('reader/content.js',root),'utf8');
+  const node=value=>({nodeType:1,childNodes:[{nodeType:3,nodeValue:value}],tagName:'P',isConnected:true,
+   matches:q=>q==='p,h1,h2,h3,h4,blockquote',closest:()=>null,getBoundingClientRect:()=>({top:100,bottom:115})});
+  const owner=node('返却期限を確認してください。'),near=node('図書館の貸出中の本です。');
+  owner.parentElement=near.parentElement={};owner.previousElementSibling=near;
+  const entry={source:T.elementText(near),run:7},calls=[],work=[];
+  const page={run:7,route:'local',mode:'bilingual',lead:false,blocks:new Map([[near,entry]])};
+  const settings={target:'zh',desktop:false,glossary:mode==='personal'?[{source:'返却期限',target:'歸還日'}]:[]};
+  const env={T,page,settings,memo:new Map(),queue:[],lineOwners:new WeakMap(),lastLineOwner:0,lineRequest:()=>undefined,
+   location:{href:'local'},epoch:1,extensionOn:true,innerHeight:480,SKIP_SELECTOR:'button',blockSource:T.elementText,
+   automaticPageAllowed:n=>!n.private,swapAlive:s=>s.live,schedule:fn=>new Promise((ok,fail)=>work.push(()=>fn(false).then(ok,fail))),
+   request:async(text,dir,priority,local,terms,preview,prose,run,ref)=>{calls.push({text,terms,ref});return 'ok';}};
+  const translate=vm.runInNewContext(code.slice(code.indexOf('function translate(text, {'),code.indexOf('let ui;'))+';translate',env);
+  if(mode==='edited')near.childNodes[0].nodeValue='銀行のローンの説明です。';
+  if(mode==='new run')entry.run=6;
+  if(mode.includes('replace')){
+   page.mode='replace';entry.rendered=near.childNodes[0].nodeValue='借出中的書。';entry.swaps=[{live:mode==='replace'}];
+  }
+  const send=()=>translate(T.elementText(owner),{owner,lang:'ja'});
+  const task=send();
+  if(mode==='edit while queued')near.childNodes[0].nodeValue='銀行のローンの説明です。';
+  if(mode==='private')near.private=true;
+  if(mode==='moved')owner.parentElement=near.parentElement={};
+  if(mode==='different sibling')owner.previousElementSibling=node(entry.source);
+  await work.shift()();await task;
+  const expected=mode==='personal'?['歸還日']:['valid','replace'].includes(mode)?['還書期限']:[];
+  assert.deepEqual(Array.from(calls[0].terms,t=>t.target),expected);
+  assert.equal(calls[0].ref,'');
+  assert.equal(JSON.stringify(calls).includes('図書館'),false);
+  if(mode==='private'){
+   near.private=false;const again=send();await work.shift()();await again;
+   assert.equal(calls[1].terms[0].target,'還書期限');
+  }
+ });
+}
 
 test('ambiguous reading terms require a local domain and always defer to personal terms',()=>{
  const terms=(text,context,lang='ja',personal=[])=>Array.from(T.readingTerms(text,lang+'-zh',context,personal),x=>x.target);

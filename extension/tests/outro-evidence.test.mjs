@@ -50,6 +50,14 @@ test('offscreen and the desktop worker forward speech seconds with each decode',
  const worker=new context.DesktopWorker();
  worker.postMessage({type:'decode',id:1,audio:new Float32Array(4),segment:'1:1',final:true,speechSeconds:1.5});
  assert.equal(sent.speechSeconds,1.5);
+ assert.equal(Object.hasOwn(sent,'fragmentedOnset'),false);
+ worker.postMessage({type:'decode',id:2,audio:new Float32Array(4800),segment:'1:2',final:true,speechSeconds:.22,guided:true,fragmentedOnset:true});
+ assert.equal(sent.fragmentedOnset,true);
+ assert.equal(sent.speechSeconds,.22);
+ worker.postMessage({type:'decode',id:3,audio:new Float32Array(40000),segment:'1:3',final:true,speechSeconds:.16,guided:true,faintTail:true});
+ assert.equal(sent.faintTail,true);
+ worker.postMessage({type:'decode',id:4,audio:new Float32Array(40000),segment:'1:4',final:false,speechSeconds:.16,guided:true,faintTail:true});
+ assert.equal(sent.faintTail,undefined);
  const offscreen=fs.readFileSync(new URL('../offscreen.js',import.meta.url),'utf8');
  assert.match(offscreen,/type:'decode'[^}]*speechSeconds:job\.speechSeconds/);
 });

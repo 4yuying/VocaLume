@@ -16,9 +16,9 @@ const languageOptions = [
 const languageLabel = value => languageOptions.find(([code]) => code === value)?.[1] || value;
 const languageDefaults = {readSource: 'ja', readTarget: 'zh', typeSource: 'zh', typeTarget: 'ja', speechSource: 'ja', speechTarget: 'zh', syncTextLanguages: true};
 const languageIds = Object.keys(languageDefaults);
-const defaults = {japaneseColor: '#ffffff', chineseColor: '#ffffff', fontSize: 22, showOutline: true, outlineColor: '#000000', outlineWidth: 1, captionOpacity: 100, backgroundColor: '#000000', backgroundOpacity: 60, position: 6, hideOnHover: false, holdSeconds: 3, captionMode: 'realtime', captionInput: 'auto', speechToneMode: 'off'};
+const defaults = {sourceFont: 'auto', translatedFont: 'auto', japaneseColor: '#ffffff', chineseColor: '#ffffff', fontSize: 22, showOutline: true, outlineColor: '#000000', outlineWidth: 1, captionOpacity: 100, backgroundColor: '#000000', backgroundOpacity: 60, position: 6, hideOnHover: false, holdSeconds: 3, captionMode: 'realtime', captionInput: 'auto', speechToneMode: 'off'};
 const controls = Object.keys(defaults);
-const appearanceControls = ['japaneseColor', 'chineseColor', 'fontSize', 'showOutline', 'outlineColor', 'outlineWidth', 'captionOpacity', 'backgroundColor', 'backgroundOpacity', 'position', 'hideOnHover'];
+const appearanceControls = ['sourceFont', 'translatedFont', 'japaneseColor', 'chineseColor', 'fontSize', 'showOutline', 'outlineColor', 'outlineWidth', 'captionOpacity', 'backgroundColor', 'backgroundOpacity', 'position', 'hideOnHover'];
 const checkControls = new Set(['showOutline', 'hideOnHover']);
 const numericControls = ['fontSize', 'outlineWidth', 'position', 'holdSeconds', 'backgroundOpacity', 'captionOpacity'];
 const dedicatedHosts = ['youtube.com', 'x.com', 'twitter.com', 'bilibili.com', 'tiktok.com', 'twitch.tv', 'facebook.com', 'instagram.com', 'discord.com', 'discordapp.com'];
@@ -172,6 +172,7 @@ function applySync() {
 }
 async function saveLanguages() {
   applySync();
+  paintLabels();
   const value = Object.fromEntries(languageIds.map(id => [id, id === 'syncTextLanguages' ? $('#' + id).checked : $('#' + id).value]));
   let invalid = false;
   for (const prefix of ['read', 'type', 'speech']) {
@@ -262,8 +263,26 @@ listen('#currentSiteTranslation', 'change', async () => {
   finally { renderTextAccess(); }
 });
 
+const fontChoices = globalThis.VocaLumeCaptionFonts;
+const fontIds = ['sourceFont', 'translatedFont'];
+for (const id of fontIds) {
+  for (const [value, label] of fontChoices.options) $('#' + id).add(new Option(label, value));
+  listen('#' + id + 'Name', 'input', () => saveSettings([id]));
+}
+for (const face of fontChoices.suggestions) $('#captionFontNames').append?.(new Option(face, face));
+function selectFont(id, choice) {
+  const name = fontChoices.localName(choice);
+  $('#' + id).value = name === undefined ? fontChoices.normalize(choice) : 'local:';
+  $('#' + id + 'Name').value = name ?? '';
+}
 function subtitleValues() {
-  return Object.fromEntries(controls.map(id => [id, checkControls.has(id) ? $('#' + id).checked : numericControls.includes(id) ? Number($('#' + id).value) : $('#' + id).value]));
+  const settings = Object.fromEntries(controls.map(id => [id, checkControls.has(id) ? $('#' + id).checked : numericControls.includes(id) ? Number($('#' + id).value) : $('#' + id).value]));
+  for (const id of fontIds) {
+    if (settings[id] !== 'local:') continue;
+    const choice = 'local:' + $('#' + id + 'Name').value;
+    settings[id] = fontChoices.valid(choice) ? choice : 'local:';
+  }
+  return settings;
 }
 function paintLabels() {
   const value = subtitleValues();
@@ -279,21 +298,63 @@ function paintLabels() {
   preview.style.opacity = value.captionOpacity / 100;
   preview.style.bottom = value.position + '%';
   preview.style.fontSize = Math.min(26, value.fontSize) + 'px';
+  let showHint = false;
+  for (const [id, line, lang] of [['sourceFont', '#previewJa', '#speechSource'], ['translatedFont', '#previewZh', '#speechTarget']]) {
+    const input = $('#' + id + 'Name');
+    input.hidden = $('#' + id).value !== 'local:';
+    input.setAttribute('aria-invalid', String(!input.hidden && !fontChoices.valid('local:' + input.value)));
+    showHint ||= !input.hidden;
+    $(line).lang = fontChoices.language($(lang).value);
+    $(line).style.fontFamily = fontChoices.family(value[id], $(lang).value) || '';
+  }
+  $('#captionFontHint').hidden = !showHint;
   $('#previewJa').style.color = value.japaneseColor;
   $('#previewZh').style.color = value.chineseColor;
   for (const [id, suffix] of [['captionOpacity', '%'], ['backgroundOpacity', '%'], ['holdSeconds', ' 秒'], ['fontSize', ' px'], ['outlineWidth', ' px']]) $('#' + id + 'Value').textContent = value[id] + suffix;
 }
-async function saveSettings() {
-  paintLabels();
-  await savePreferences({subtitleSettings: subtitleValues()});
+const pendingStyle = new Map();
+let styleQueue = Promise.resolve();
+function editStyle(operation) {
+  // All popup views share the extension origin. Hold the lock only across
+  // the read and write. Legacy environments still serialize this view.
+  const locks = globalThis.navigator?.locks;
+  if (locks?.request) return locks.request('vocalume.subtitleSettings', operation);
+  const result = styleQueue.then(operation);
+  styleQueue = result.catch(() => {});
+  return result;
 }
-for (const id of controls) listen('#' + id, 'input', saveSettings);
+function renderSubtitles(raw, previous) {
+  const values = {...defaults, ...raw};
+  for (const id of controls) {
+    if (pendingStyle.has(id) || (previous && previous[id] === raw?.[id])) continue;
+    if (checkControls.has(id)) $('#' + id).checked = values[id] === true;
+    else if (fontIds.includes(id)) selectFont(id, values[id]);
+    else $('#' + id).value = values[id];
+  }
+  paintLabels();
+}
+async function saveSettings(ids) {
+  paintLabels();
+  const values = subtitleValues();
+  const edit = Object.fromEntries(ids.map(id => [id, values[id]]));
+  for (const id of ids) pendingStyle.set(id, edit);
+  try {
+    await editStyle(async () => {
+      const {subtitleSettings} = await chrome.storage.local.get(['subtitleSettings']);
+      await savePreferences({subtitleSettings: {...subtitleSettings, ...edit}});
+    });
+  } finally {
+    for (const id of ids) if (pendingStyle.get(id) === edit) pendingStyle.delete(id);
+  }
+}
+for (const id of controls) listen('#' + id, 'input', () => saveSettings([id]));
 listen('#reset', 'click', async () => {
   for (const id of appearanceControls) {
     if (checkControls.has(id)) $('#' + id).checked = defaults[id];
+    else if (fontIds.includes(id)) selectFont(id, defaults[id]);
     else $('#' + id).value = defaults[id];
   }
-  await saveSettings();
+  await saveSettings(appearanceControls);
 });
 
 function renderEngine() {
@@ -509,14 +570,32 @@ listen('#retryRecording', 'click', async () => {
   await refresh();
 });
 
+const initialKeys = ['extensionEnabled', 'translationEnabled', 'languageSettings', 'subtitleSettings', 'captionStyleV34', 'speechMode', 'browserSpeechProfile', 'writingStyle', 'websiteTextOptInEnabled', 'streamerChatMode', 'chatTranslationColor', 'popupPanel'];
+let openingChanges = {}, masterVersion = 0, translationVersion = 0, masterOn = true;
+$('#extensionEnabled').disabled = $('#translationEnabled').disabled = true;
 function renderPower(on) {
+  masterOn = on;
   $('#extensionEnabled').checked = on;
   $('#powerOffNote').hidden = on;
   document.body?.classList?.toggle('vocalume-off', !on);
 }
-$('#extensionEnabled').addEventListener('change', event => {
-  renderPower(event.target.checked);
-  chrome.storage.local.set({extensionEnabled: event.target.checked});
+$('#extensionEnabled').addEventListener('change', async event => {
+  if (openingChanges || event.target.disabled) { renderPower(masterOn); return; }
+  const toggle = event.target, previous = masterOn, next = toggle.checked, version = ++masterVersion;
+  toggle.disabled = true;
+  renderPower(next);
+  translationPower(translationOn);
+  try {
+    await chrome.storage.local.set({extensionEnabled: next});
+  } catch {
+    if (version === masterVersion) {
+      renderPower(previous);
+    }
+    feedback(tr('設定未儲存，請重試。'), 'error');
+  } finally {
+    toggle.disabled = false;
+    translationPower(translationOn);
+  }
 });
 
 const translationToggle = $('#translationEnabled');
@@ -526,7 +605,7 @@ let translationOn = true, desktopPaused = false, savingPower = false;
 function translationPower(on) {
   translationOn = on;
   translationToggle.checked = on;
-  translationToggle.disabled = savingPower || !$('#extensionEnabled').checked;
+  translationToggle.disabled = Boolean(openingChanges) || savingPower || !$('#extensionEnabled').checked;
   $('#translationLabel').textContent = translateUiText('Translation', document.documentElement.lang);
   $('#translationState').textContent = tr(on ? '已開啟' : '已關閉');
   $('#translationNote').hidden = on && !desktopPaused;
@@ -541,12 +620,13 @@ function translationPower(on) {
 }
 document.addEventListener?.('vocalume-popup-language', () => translationPower(translationOn));
 translationToggle.addEventListener('change', async () => {
-  const next = translationToggle.checked;
+  if (openingChanges || translationToggle.disabled) { translationPower(translationOn); return; }
+  const next = translationToggle.checked, version = ++translationVersion;
   savingPower = true;
   translationToggle.disabled = true;
   try {
     await chrome.storage.local.set({translationEnabled: next});
-    translationOn = next;
+    if (version === translationVersion) translationOn = next;
   } catch {
     feedback(tr('設定未儲存，請重試。'), 'error');
   } finally {
@@ -556,35 +636,47 @@ translationToggle.addEventListener('change', async () => {
 });
 chrome.storage.onChanged?.addListener((changes, area) => {
   if (area !== 'local') return;
+  if (openingChanges) for (const key of initialKeys) {
+    if (changes[key]) openingChanges[key] = changes[key].newValue;
+  }
   if (changes.chatTranslationColor) renderChatColor(changes.chatTranslationColor.newValue);
-  if (changes.extensionEnabled) renderPower(changes.extensionEnabled.newValue !== false);
+  if (!openingChanges && changes.subtitleSettings)
+    renderSubtitles(changes.subtitleSettings.newValue, changes.subtitleSettings.oldValue);
+  if (changes.extensionEnabled) { ++masterVersion; renderPower(changes.extensionEnabled.newValue !== false); }
+  if (changes.translationEnabled) ++translationVersion;
   if (changes.translationEnabled || changes.extensionEnabled || changes['vocalume.uiLanguage'] || changes['vocalume.uiRegionLocale'])
     translationPower(changes.translationEnabled ? changes.translationEnabled.newValue !== false : translationOn);
 });
 
 async function initialize() {
-  renderPower((await chrome.storage.local.get('extensionEnabled')).extensionEnabled !== false);
+  // A single snapshot keeps a newly disabled extension from preparing the
+  // translator during startup. Only named UI fields are held until ready.
+  const saved = await chrome.storage.local.get(initialKeys);
+  renderPower(({...saved, ...openingChanges}).extensionEnabled !== false);
   await globalThis.VocaLumeReaderI18n?.ready;
-  translationPower((await chrome.storage.local.get('translationEnabled')).translationEnabled !== false);
+  if (!(openingChanges.captionStyleV34 ?? saved.captionStyleV34)) {
+    await editStyle(async () => {
+      const current = await chrome.storage.local.get(['subtitleSettings', 'captionStyleV34']);
+      if (!current.captionStyleV34) {
+        const subtitleSettings = {fontSize: 22, japaneseColor: '#ffffff', chineseColor: '#ffffff', outlineWidth: 1, backgroundColor: '#000000', backgroundOpacity: 60, ...current.subtitleSettings};
+        await chrome.storage.local.set({subtitleSettings, captionStyleV34: true});
+        saved.subtitleSettings = subtitleSettings;
+      } else saved.subtitleSettings = current.subtitleSettings;
+    });
+  }
+  Object.assign(saved, openingChanges);
+  openingChanges = null;
+  renderPower(saved.extensionEnabled !== false);
+  $('#extensionEnabled').disabled = false;
+  translationPower(saved.translationEnabled !== false);
   $('#extensionVersion').textContent = 'v' + chrome.runtime.getManifest().version;
-  const saved = await chrome.storage.local.get(['languageSettings', 'subtitleSettings', 'captionStyleV34', 'speechMode', 'browserSpeechProfile', 'writingStyle', 'websiteTextOptInEnabled', 'streamerChatMode', 'chatTranslationColor', 'popupPanel']);
   const languages = {...languageDefaults, ...saved.languageSettings};
   for (const id of languageIds) {
     if (id === 'syncTextLanguages') $('#' + id).checked = Boolean(languages[id]);
     else $('#' + id).value = languageOptions.some(([code]) => code === languages[id]) ? languages[id] : languageDefaults[id];
   }
   applySync();
-  let subtitleSettings = saved.subtitleSettings || {};
-  if (!saved.captionStyleV34) {
-    subtitleSettings = {fontSize: 22, japaneseColor: '#ffffff', chineseColor: '#ffffff', outlineWidth: 1, backgroundColor: '#000000', backgroundOpacity: 60, ...subtitleSettings};
-    await chrome.storage.local.set({subtitleSettings, captionStyleV34: true});
-  }
-  const subtitles = {...defaults, ...subtitleSettings};
-  for (const id of controls) {
-    if (checkControls.has(id)) $('#' + id).checked = subtitles[id] === true;
-    else $('#' + id).value = subtitles[id];
-  }
-  paintLabels();
+  renderSubtitles(saved.subtitleSettings);
   renderChatColor(saved.chatTranslationColor);
   $('#streamerChatMode').checked = saved.streamerChatMode === true;
   $('#websiteText').checked = saved.websiteTextOptInEnabled === true;
@@ -603,6 +695,7 @@ async function initialize() {
   feedback('', 'idle');
 }
 initialize().catch(error => {
+  if (openingChanges) $('#extensionEnabled').disabled = translationToggle.disabled = true;
   feedback(`無法讀取設定，請重新開啟：${error.message}`, 'error');
   $('main').setAttribute('aria-busy', 'false');
 });

@@ -1,6 +1,7 @@
+import { independentMessage } from '../engines/translator/spoken-japanese'
 import { CaptionLoopError } from '../engines/translator/caption-loop'
 import { openingPhrase, dialogueDraft, gameCaptionTerms, unreliableSpeakerCue } from '../engines/japanese-game-context'
-import { prepareLongTurn } from './CaptionBoundary'
+import { prepareLongTurn, canPrepareClause } from './CaptionBoundary'
 import { OverlappingSpeech } from './OverlappingSpeech'
 import { FinalCaptionQueue } from './FinalCaptionQueue'
 import { dialogueBudget, performanceState } from '../main/performance-state'
@@ -703,7 +704,26 @@ export class StreamingProcessor {
             captureEvidence.speechEndSample !== undefined && translator?.isOffline &&
             isLocalJaToZh(translator.id, sttResult.language, targetLang) &&
             prepareLongTurn(fullSourceText, (audioBuffer.length - captureEvidence.speechEndSample) / sampleRate)
-          const ready = guided ? ended || acousticPause || !!prepareLong
+          // A guided final-particle prediction can overlap the end-of-turn
+          // silence on a healthy local device. Keep the translation private
+          // until the final text, session, glossary and history all match.
+          const measuredEnding = guided && !ended && !acousticPause &&
+            !captureEvidence?.liveDialogue && translator?.isOffline && translator.id === 'plamo-3' &&
+            sttResult.language === 'ja' && targetLang === 'zh' && !performanceState().auxiliaryWorkPaused &&
+            (sttResult.guide?.closedTurn === true || (sttResult.guide && (captureEvidence?.speechSeconds ?? 0) >= 1.2 &&
+              independentMessage(fullSourceText)))
+          // A subordinate predicate can be the complete next caption. Only
+          // use spare local capacity after two readings agree on the stem.
+          // It stays private. Never advance the audio boundary or send a
+          // partial to the renderer until the final source matches exactly.
+          const clause = !!(guided && !ended && !measuredEnding && !captureEvidence?.liveDialogue &&
+            sttResult.guide && sttEngine.id === 'haas-ja-fast' && sttEngine.isOffline && !sttEngine.warming &&
+            translator?.isOffline && translator.id === 'plamo-3' &&
+            sttResult.language === 'ja' && targetLang === 'zh' && !performanceState().auxiliaryWorkPaused &&
+            !this.preparedThisCue && (captureEvidence?.speechSeconds ?? 0) >= 1.2 &&
+            canPrepareClause(fullSourceText, agreement.confirmedText) &&
+            this.deps.contextBuffer.getContext().previousSegments?.length && !this.deps.getGlossary().length)
+          const ready = guided ? ended || acousticPause || !!prepareLong || !!measuredEnding || clause
             : captureEvidence?.checkpointOnly && isLocalJaToZh(translator?.id, sttResult.language, targetLang)
               ? localDesktopPause === true
               : acousticPause || (!captureEvidence?.checkpointOnly && fullSourceText === agreement.confirmedText)
@@ -713,7 +733,7 @@ export class StreamingProcessor {
               isLocalJaToZh(translator.id, sttResult.language, targetLang) && !sttEngine.warming) {
             this.previewOpening(fullSourceText, audioBuffer, sttEngine, translator, captureEvidence)
           }
-          this.prepareSentence(fullSourceText, sttResult.language, targetLang, ready, guided || localDesktopPause === true, ended)
+          this.prepareSentence(fullSourceText, sttResult.language, targetLang, ready, guided || localDesktopPause === true, ended, clause)
         }
       } else if (this.supersededDrafts >= MAX_SUPERSEDED_DRAFTS) {
         // This cue keeps revising already translated words. Keep recognizing
@@ -1067,7 +1087,7 @@ export class StreamingProcessor {
     this.deps.emitter.emit('error', new Error(`Translation failed: ${message}`, { cause: error }))
   }
 
-  private prepareSentence(text: string, from: Language, to: Language, ready: boolean, duringPause: boolean, ended: boolean): void {
+  private prepareSentence(text: string, from: Language, to: Language, ready: boolean, duringPause: boolean, ended: boolean, clause: boolean): void {
     if (this.preparation && (this.preparation.text !== text || this.preparation.from !== from || this.preparation.to !== to)) {
       this.preparation.controller.abort()
       this.preparation = undefined
@@ -1085,7 +1105,7 @@ export class StreamingProcessor {
     // Haas may leave off punctuation. A pause permits provisional work on a
     // plausible clause, with the final transcript still required to match exactly.
     // A caption that has already ended is translated as it is.
-    if (!ended && !(duringPause ? !unfinishedSentence(text) : completeSentence(text, from))) return
+    if (!ended && !clause && !(duringPause ? !unfinishedSentence(text) : completeSentence(text, from))) return
     this.preparedThisCue = true
     if (this.measureWork) this.workStats.sentencePreparations++
     const controller = new AbortController()
@@ -1103,9 +1123,11 @@ export class StreamingProcessor {
     }
     const completion = Promise.resolve().then(() => {
       controller.signal.throwIfAborted()
-      if (preparationPaused()) return ''
+      if (preparationPaused() || (clause && performanceState().auxiliaryWorkPaused)) return ''
       return this.deps.getCachedTranslation?.(text, from, to) ?? translator.translate(text, from, to,
-        { previousSegments, glossary, signal: controller.signal, ...(isLocalCaptionTranslator(translator.id) && { onPartial }) })
+        { previousSegments, glossary, signal: controller.signal,
+          ...(translator.id === 'plamo-3' && from === 'ja' && to === 'zh' && { spokenCaption: true as const }),
+          ...(isLocalCaptionTranslator(translator.id) && { onPartial }) })
     }).then(value => value.trim() || null).catch(error => {
       // A promoted preparation has the exact final text, history and glossary.
       // Preserve an exhausted retry budget only for that match. A changed

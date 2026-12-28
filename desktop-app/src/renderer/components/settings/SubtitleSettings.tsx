@@ -5,10 +5,14 @@ import { Section } from './Section'
 import { buttonStyle, colorInputStyle, selectStyle, sliderLabelStyle } from './shared'
 import type { DisplayInfo, SubtitlePositionType } from './shared'
 import {
-  CAPTION_FONT_MAX, CAPTION_FONT_MIN
+  captionFonts, CAPTION_FONT_MAX, CAPTION_FONT_MIN
 } from '../../caption-style'
 
 interface SubtitleSettingsProps {
+  sourceFont: string
+  onSourceFontChange: (v: string) => void
+  translatedFont: string
+  onTranslatedFontChange: (v: string) => void
   fontSize: number
   onFontSizeChange: (v: number) => void
   sourceColor: string
@@ -44,7 +48,29 @@ interface SubtitleSettingsProps {
   onDisplayChange: (displayId: number) => void
 }
 
+function CaptionFontField({label, nameLabel, value, change}: {
+  label: string; nameLabel: string; value: string; change: (value: string) => void
+}): React.JSX.Element {
+  const custom = captionFonts.localName(value)
+  return <div style={{ minWidth: 0 }}>
+    <div style={sliderLabelStyle}>{label}</div>
+    <FittingSelect aria-label={label} style={selectStyle}
+      value={custom === undefined ? captionFonts.normalize(value) : 'local:'}
+      onChange={e => change(e.target.value)}>
+      {captionFonts.options.map(([id, text]) => <option key={id} value={id}>{t(text)}</option>)}
+    </FittingSelect>
+    {custom !== undefined && <input type="text" aria-label={nameLabel} aria-describedby="caption-font-hint"
+      autoComplete="off" spellCheck={false} list="caption-font-names" maxLength={64}
+      value={custom} placeholder={t('字體名稱')} style={{ ...selectStyle, marginTop: 6, boxSizing: 'border-box' }}
+      onChange={event => {
+        const next = 'local:' + event.target.value
+        if (captionFonts.valid(next)) change(next)
+      }} />}
+  </div>
+}
+
 export function SubtitleSettings({
+  sourceFont, onSourceFontChange, translatedFont, onTranslatedFontChange,
   fontSize,
   onFontSizeChange,
   sourceColor,
@@ -118,6 +144,15 @@ export function SubtitleSettings({
               style={{ width: '100%' }}
             />
           </div>
+          <div className="settings-grid settings-grid-2">
+            <CaptionFontField label={t('原文字體')} nameLabel={t('原文字體名稱')} value={sourceFont} change={onSourceFontChange} />
+            <CaptionFontField label={t('譯文字體')} nameLabel={t('譯文字體名稱')} value={translatedFont} change={onTranslatedFontChange} />
+          </div>
+          <datalist id="caption-font-names">
+            {captionFonts.suggestions.map(face => <option key={face} value={face} />)}
+          </datalist>
+          {(sourceFont.startsWith('local:') || translatedFont.startsWith('local:')) &&
+            <div id="caption-font-hint" style={sliderLabelStyle}>{t('輸入已安裝的字體名稱。找不到時會自動選字。')}</div>}
           <div className="settings-grid settings-grid-3">
             <div>
               <div style={sliderLabelStyle}>{t("原文顏色")}</div>

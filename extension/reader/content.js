@@ -31,9 +31,19 @@
     if ('readerAutoSites' in saved) settings.autoSites = saved.readerAutoSites || {};
     if ('readerPageMode' in saved) settings.pageMode = saved.readerPageMode === 'replace' ? 'replace' : 'bilingual';
   }
-  let masterOn = true, translateOn = true, extensionOn = true;
+  let masterOn = true, translateOn = true, extensionOn = false;
   const SETTING_KEYS = ['extensionEnabled', 'translationEnabled', 'languageSettings', 'readerGlossary', 'readerSelectionButton', 'readerSubtitles', 'readerAutoSites', 'readerPageMode', 'writingQuality', 'writingStyle', 'speechMode'];
-  const ready = chrome.storage.local.get(SETTING_KEYS).then(applySettings).catch(() => { extensionOn = false; });
+  // storage.onChanged can arrive before the initial read resolves. Apply the
+  // latest value of each key once, before attaching a track or sending text.
+  let initialChanges = {}, autoOnLoad = true;
+  const ready = chrome.storage.local.get(SETTING_KEYS).then(saved => {
+    applySettings({...saved, ...initialChanges});
+    initialChanges = null;
+  }).catch(() => {
+    initialChanges = null;
+    // A later, unrelated language change cannot grant either permission.
+    masterOn = translateOn = extensionOn = false;
+  });
 
   // ---------- translation client ----------
   let contextLost = false;
@@ -51,6 +61,13 @@
   // Share the engine during sustained scrolling. Finish a short remaining
   // tail of headings/metadata together. A page jump still takes the next slot.
   let running = 0, single = 0, burst = 0, jumped = false, lastScrollTop = 0;
+  // A short subheading and its longer, independent paragraph may
+  // complete concurrently. Never skip over an intervening source node.
+  function canStartBody(head, body) {
+    return head?.initial && head.visible && head.wide && head.owner?.matches('h2,h3') &&
+      preferOpeningBody(body) && body.owner.parentElement === head.owner.parentElement &&
+      adjacentLines(head.owner, body.owner);
+  }
   function nextReadingJob() {
     if (jumped || burst >= 4) {
       const fresh = queue.findIndex(job => job.visible && !job.initial);
@@ -59,7 +76,8 @@
         return queue.splice(fresh, 1)[0];
       }
     }
-    const job = queue.shift();
+    const job = (running >= 2 && !jumped && page.lead && !single && !urgent.length &&
+      canStartBody(queue[0], queue[1])) ? queue.splice(1, 1)[0] : queue.shift();
     burst = job.initial ? burst + job.cost : 0;
     return job;
   }
@@ -143,9 +161,13 @@
   // Wait for the first translation and two more active jobs. Preserve
   // the original order within each list. Never pull a table or article forward.
   let activeLabelBatch = false;
+  function preferOpeningBody(job) {
+    return job?.initial && (job.visible || job.displaced) && job.wide && job.pack &&
+      job.owner.matches('p') && job.pack.text.length >= 150;
+  }
   function takeVisibleLabels() {
     // Do not fill two of the four available slots with metadata at once.
-    if (activeLabelBatch) return null;
+    if (activeLabelBatch || (running === 2 && preferOpeningBody(queue[0]))) return null;
     if (!page.lead || !page.active || page.earlyLabels >= 2 || running < 2 ||
         single || jumped || urgent.length || selectionBusy() ||
         !queue[0]?.wide || !queue[0].initial || (!queue[0].visible && !queue[0].displaced) ||
@@ -193,6 +215,73 @@
     queue.unshift(...retry);
   }
 
+  // Give an article's own visible title and lead independent local decoder
+  // slots. Do not concatenate them or grant a new context permission.
+  function openingPair(owner) {
+    const lead = page.coldLead, p = lead?.element, h = p?.previousElementSibling;
+    if (!lead || page.lead || !page.active || jumped || urgent.length || selectionBusy() ||
+        lead.run !== page.run || lead.generation !== epoch || location.href !== page.route ||
+        !extensionOn || !settings.desktop || settings.target !== 'zh' || settings.glossary.length ||
+        page.mode !== 'bilingual' || page.blocks.size < 8 || !p?.isConnected ||
+        document.visibilityState !== 'visible' || !h?.matches('h1') ||
+        [p,h].some(n => n.closest('nav,aside,footer,[role],form,blockquote,[aria-live],[contenteditable],[hidden],[inert],[aria-hidden="true"],[data-private],[data-sensitive],[translate="no"],[class*="chat" i],[class*="comment" i],[id*="chat" i],[id*="comment" i],[itemprop="comment"]')) ||
+        (owner !== h && owner !== p) || !page.blocks.get(h)?.initial || !h.matches('article > h1, article > section > h1') ||
+        page.blocks.get(p) !== lead.entry || !T.articleAllowed(p)) return false;
+    let from;
+    for (const node of [p,h]) {
+      if (node.firstChild?.nodeType !== 3 || node.childNodes.length !== 1 ||
+          !node.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true}) ||
+          readingRank(node) >= 10) return false;
+      const bounds = node.getBoundingClientRect();
+      const left = Math.max(0, bounds.left), right = Math.min(innerWidth, bounds.right);
+      const top = Math.max(0, bounds.top), bottom = Math.min(innerHeight, bounds.bottom);
+      if (left >= right || top >= bottom || !node.contains(document.elementFromPoint((left+right)/2, (top+bottom)/2))) return false;
+      const text = node.firstChild.nodeValue.trim();
+      if (text.length < 12 || text.length > (node === h ? 180 : 420) ||
+          !automaticPageAllowed(node,text) || (node === p && text !== lead.source)) return false;
+      const lang = T.directionFor(text, settings.target, node.closest('[lang]')?.lang || pageLang());
+      if ((from && lang !== from) || !['en-zh','ja-zh'].includes(lang)) return false;
+      from = lang;
+    }
+    return true;
+  }
+  // A compact article can fill all four lanes with adjacent pairs just
+  // after its lead is complete. Only its own visible, already queued H1
+  // may use an extra slot. Never group it with prose or read ahead.
+  let extraInFlight = false;
+  function canFillTitle(job) {
+    const lead = job?.openingTitle, title = job?.owner;
+    if (!lead || !title || !page.lead || !page.active || extraInFlight ||
+        single || jumped || urgent.length || selectionBusy() || contextLost ||
+        !extensionOn || !settings.desktop || settings.glossary.length || settings.target !== 'zh' ||
+        page.mode !== 'bilingual' || page.blocks.size < 8 || page.route !== location.href ||
+        lead.run !== page.run || lead.generation !== epoch || document.visibilityState !== 'visible' ||
+        !lead.element.isConnected || page.blocks.get(lead.element) !== lead.entry ||
+        lead.entry.state !== 'done' || lead.element.previousElementSibling !== title ||
+        !title.isConnected || page.blocks.get(title)?.state !== 'busy' ||
+        title.childNodes.length !== 1 || title.firstChild?.nodeType !== 3 ||
+        title.firstChild.nodeValue.trim() !== page.blocks.get(title).source ||
+        !title.matches('article > h1, article > section > h1') ||
+        !automaticPageAllowed(title, page.blocks.get(title).source) || readingRank(title) >= 10 ||
+        !title.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})) return false;
+    const r = title.getBoundingClientRect();
+    const x = (Math.max(0,r.left) + Math.min(innerWidth,r.right))/2;
+    const y = (Math.max(0,r.top) + Math.min(innerHeight,r.bottom))/2;
+    return x >= 0 && y >= 0 && x < innerWidth && y < innerHeight && title.contains(document.elementFromPoint(x,y));
+  }
+  // Fill a free helper slot with the next already queued article paragraph.
+  // Never wait for partners, move content ahead of a user action, or extend
+  // the scan. The app enforces actual hardware capacity (2, 4 or 5).
+  function canFillBody(job) {
+    const p = job?.pack, el = job?.owner;
+    return !!(p && job.wide && page.lead && !extraInFlight && !activeLabelBatch &&
+      !single && !jumped && !urgent.length && !selectionBusy() && page.blocks.size >= 8 &&
+      document.visibilityState === 'visible' && el?.matches('p') && p.text.length >= 150 &&
+      el.childNodes.length === 1 && el.firstChild.nodeType === 3 &&
+      !el.closest('[role],[aria-live],form,[contenteditable],[hidden],[inert],[aria-hidden="true"],[data-private],[data-sensitive],aside,nav,footer,figure,blockquote,[class*="chat" i],[class*="comment" i],[id*="chat" i],[id*="comment" i],[itemprop="comment"]') &&
+      el.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true}) &&
+      T.articleAllowed(el) && lineCurrent(job));
+  }
   function pump() {
     // Only already-queued article text may fill the extra slots. No coalescing delay.
     const inArticle = () => page.blocks.size >= 8 && queue[0]?.wide && !jumped && !urgent.length;
@@ -200,28 +289,57 @@
       if (!inArticle()) return 2;
       // A normal job cannot join a page lease. Don't leave a row of page
       // requests waiting in the serial queue behind an unrelated job.
-      if (single || !page.lead) return 1;
+      if (single) return 1;
+      if (!page.lead) {
+        const lead = page.coldLead?.element;
+        const job = queue[0];
+        if (!lead || !running || !job?.initial) return 1;
+        if (job.owner === lead && openingPair(lead)) return page.coldLead.source.length >= 150 ? 2 : 1;
+        if (page.coldLead.scheduled && page.coldLead.run === page.run && page.coldLead.generation === epoch &&
+            page.coldLead.entry === page.blocks.get(lead) && lead.isConnected && page.active &&
+            location.href === page.route && document.visibilityState === 'visible' && settings.desktop &&
+            extensionOn && settings.target === 'zh' && !settings.glossary.length && page.mode === 'bilingual' &&
+            job.owner.matches('p') && job.pack && lineCurrent(job)) {
+          const next = lead.nextElementSibling;
+          if (job.owner === next) return page.coldLead.source.length >= 150 ? 3 : 2;
+          // Refill a slot freed by the heading while the introduction is in
+          // flight. Restrict this to an adjacent opening run of plain text.
+          if (page.coldLead.source.length >= 150 && job.visible && running < 3 &&
+              next?.matches('p') && next.isConnected && page.blocks.get(next)?.initial &&
+              page.blocks.get(next)?.state === 'busy' && readingRank(next) === 0 &&
+              adjacentLines(next, job.owner) && readingRank(job.owner) === 0 &&
+              !settings.glossary.length && T.safeShortBody(job.owner, job.pack.text)) return 3;
+        }
+        return 1;
+      }
       return 4;
     };
-    while ((running < 5 && urgent.length) || (running < available() && queue.length)) {
+    while ((running < 5 + Number(extraInFlight) && urgent.length) ||
+           (running < available() && queue.length) || (running === 4 && (canFillTitle(queue[0]) || canFillBody(queue[0])))) {
       // A selection can start while a page batch is in flight. Let the batch
       // finish but do not fill more page slots until the selection settles.
       if (selectionBusy() && !urgent.length) break;
-      const early = takeVisibleLabels();
+      const extra = running === 4 && !urgent.length;
+      const early = !extra && takeVisibleLabels();
       if (early) activeLabelBatch = true;
-      const job = early?.jobs[0] || urgent.shift() || nextReadingJob();
+      const job = extra ? queue.shift() : early?.jobs[0] || urgent.shift() || nextReadingJob();
+      if (extra) extraInFlight = true;
       if (job.selection) activeSelections.add(job);
       // The first completion releases its job before the browser paints.
       // A queued follower that can already join the same article need not
       // block the rest of the group until its own translation has finished.
       const pack = early || takeLines(job);
-      const separate = !pack && (!job.wide || (!page.lead && !followsParagraph(job.owner)));
+      const opener = !pack && job.wide && !page.lead && openingPair(job.owner) &&
+        (job.owner !== page.coldLead.element || page.coldLead.source.length >= 150);
+      const separate = !pack && (!job.wide || (!page.lead && !opener && !followsParagraph(job.owner)));
+      if (opener && job.owner === page.coldLead.element) page.coldLead.scheduled = true;
       if (separate) single++;
       running++;
       const pending = pack ? sendLines(pack).catch(error => {
         for (const member of pack.jobs) member.reject(error);
-      }) : job.run().then(job.resolve, job.reject);
+      }) : job.run(opener).then(job.resolve, job.reject);
       pending.finally(() => {
+        if (extra) extraInFlight = false;
         if (early) activeLabelBatch = false;
         if (job.selection) activeSelections.delete(job);
         if (separate) single--;
@@ -283,11 +401,27 @@
     const generation = epoch, run = page.run;
     const user = T.matchingTerms(source, settings.glossary);
     const nearby = owner?.previousElementSibling;
-    const context = nearby?.matches('p,h1,h2,h3,h4,blockquote') && !nearby.matches(SKIP_SELECTOR) &&
-      automaticPageAllowed(nearby, T.elementText(nearby)) &&
-      !owner.closest('[role="log"],[role="feed"]') ? (page.blocks.get(nearby)?.source || T.elementText(nearby)).slice(-320) : '';
+    const parent = nearby?.parentElement;
+    // Only local term disambiguation reads this text. Model references use
+    // the stricter articleHeading checks independently at dispatch time.
+    function termContext() {
+      if (!nearby || !parent || owner.parentElement !== parent || nearby.parentElement !== parent ||
+          owner.previousElementSibling !== nearby || !nearby.matches('p,h1,h2,h3,h4,blockquote') ||
+          nearby.matches(SKIP_SELECTOR) || owner.closest('[role="log"],[role="feed"]')) return '';
+      const entry = page.blocks.get(nearby);
+      const live = blockSource(nearby);
+      if (!live || !automaticPageAllowed(nearby, live)) return '';
+      if (!entry?.source) return live.slice(-320);
+      if (entry.run !== run) return '';
+      if (entry.source === live) return live.slice(-320);
+      if (page.mode === 'replace' && entry.rendered === live && entry.swaps?.length &&
+          entry.swaps.every(swapAlive) && automaticPageAllowed(nearby, entry.source)) return entry.source.slice(-320);
+      return '';
+    }
+    const context = user.length || !direction.endsWith('-zh') ? '' : termContext();
     const figure = !!owner?.closest('figure,figcaption,[role="figure"]');
     let glossary = T.readingTerms(source, direction, context, user, figure);
+    const hinted = context && !user.length && glossary.length;
     if (direction === 'ja-zh' && !priority && settings.desktop && extensionOn &&
         page.mode === 'bilingual' && owner && !figure && !glossary.length && !settings.glossary.length &&
         owner.firstChild?.nodeType === 3 && owner.firstChild.nodeValue.trim() === source && T.articleAllowed(owner)) {
@@ -319,13 +453,16 @@
       !owner.closest('[role],[aria-live],form,[contenteditable],[data-private],[data-sensitive],nav,[class*="chat" i],[class*="comment" i],[id*="chat" i],[id*="comment" i],[itemprop="comment"]');
     const pack = owner && !priority && !local && !prose && !glossary.length && !settings.glossary.length
       ? lineRequest(owner, source, direction, generation, run, heading) : undefined;
-    const key = JSON.stringify([direction, local, source, glossary, prose, heading, ...(pack ? [run, pack.id] : [])]);
+    if (hinted && !lineOwners.has(owner)) lineOwners.set(owner, ++lastLineOwner);
+    const key = JSON.stringify([direction, local, source, glossary, prose, heading,
+      ...(pack ? [run, pack.id] : hinted ? [run, lineOwners.get(owner)] : [])]);
     if (!memo.has(key)) {
+      let lostHint = false;
       const article = owner && !priority && !local && !glossary.length && !settings.glossary.length &&
         settings.desktop && page.mode === 'bilingual' && ['en-zh','ja-zh'].includes(direction) &&
         owner.matches('article > p, article > section > p') && !prose && !source.includes('<i');
       const parts = article ? T.articlePieces(source, direction) : owner || priority ? T.readerParts(source, owner && /^(?:en|fr|es|it|pt|de)-/u.test(direction) ? 420 : 230) : T.splitLongText(source, 1500);
-      const task = Promise.all(parts.map((part, index) => schedule(() => {
+      const task = Promise.all(parts.map((part, index) => schedule(opener => {
         if (generation !== epoch || !extensionOn || owner?.isConnected === false ||
             (!priority && owner && (page.run !== run || location.href !== page.route ||
               !automaticPageAllowed(owner, source) || (page.mode === 'bilingual' && blockSource(owner) !== source)))) {
@@ -350,10 +487,11 @@
               !T.eligibleLead(owner, page.blocks, run, direction)) throw new Error('cancelled');
           return request(part, direction, false, local, glossary, undefined, prose, run);
         }
-        return request(part, direction, priority, local, glossary, preview ? value => {
+        if (hinted && termContext() !== context) lostHint = true;
+        return request(part, direction, priority, local, lostHint ? user : glossary, preview ? value => {
           if (generation === epoch && extensionOn) onPreview(value);
         } : undefined, prose,
-          !priority && follower && page.run === run && location.href === page.route && page.blocks.size >= 8 &&
+          !priority && (follower || opener) && page.run === run && location.href === page.route && page.blocks.size >= 8 &&
           ((label && parts.length === 1 && !excerpt && !settings.glossary.length && settings.desktop && owner.childNodes.length === 1) ||
           (((owner?.matches('p') && (part.length >= 60 ||
            (settings.desktop && direction === 'en-zh' && !settings.glossary.length && !glossary.length &&
@@ -372,6 +510,9 @@
         part.length >= 10 && part.length <= 420 && !glossary.length && !settings.glossary.length, parts.length === 1 ? pack : undefined, key, priority && local === true)))
         .then(results => article ? T.joinArticle(results) : results.join(/-(?:zh|ja)$/u.test(direction) ? '' : ' ').trim());
       task.catch(() => { if (memo.get(key) === task) memo.delete(key); });
+      if (hinted) task.then(() => {
+        if (lostHint && memo.get(key) === task) memo.delete(key);
+      }, () => {});
       memo.set(key, task);
       if (memo.size > 3000) memo.delete(memo.keys().next().value);
     } else if (owner && !priority) {
@@ -761,9 +902,15 @@
     });
   }
   function registerBlocks(elements) {
+    // Mark the scan in one pass. Interleaving a CSS mutation and a
+    // geometry read invalidates layout for every block on a long page.
+    const fresh = new Set();
     for (const element of elements) {
-      if (page.blocks.has(element)) continue;
+      if (page.blocks.has(element) || fresh.has(element)) continue;
+      fresh.add(element);
       element.setAttribute('data-vlr-block', '');
+    }
+    for (const element of fresh) {
       const rect = element.getBoundingClientRect();
       const initial = !page.scanned && rect.top < innerHeight && rect.bottom > 0;
       page.blocks.set(element, {state: 'waiting', source: '', initial});
@@ -779,16 +926,15 @@
     if (!page.scanned) { page.scanned = true; throttledPill(); }
   }
   const blockSource = element => T.elementText(element, /^(?:pre|break)/u.test(getComputedStyle(element).whiteSpace));
-  function fontSizeOf(element) {
-    try { return getComputedStyle(element).fontSize; } catch { return ''; }
-  }
   function renderBlock(element, text) {
     let output = element.querySelector(':scope > .vlr-tr');
     if (!output) {
       output = document.createElement('span');
       output.className = 'vlr-tr';
       output.setAttribute('data-vlr', '');
-      output.style.setProperty('--vlr-size', fontSizeOf(element) || '1em');
+      // Resolve against the source block on every reflow, including changes
+      // to a site's own reading-size control after the translation appeared.
+      output.style.setProperty('--vlr-size', '1em');
       const style = getComputedStyle(element);
       if (style.webkitLineClamp !== 'none' || /hidden|clip/u.test(style.overflowY) || style.textOverflow === 'ellipsis') {
         element.setAttribute('data-vlr-expand', '');
@@ -797,7 +943,11 @@
       element.append(output);
     }
     // Only style our own translation, never wrap the original or replace a link.
-    const short = text.length <= 30 && (page.blocks.get(element)?.source.length ?? Infinity) <= 32;
+    // A short heading may fit even with a longer Latin source. Keep the
+    // phrase intact and allow the normal separator to wrap on narrow pages.
+    const plainTitle = element.matches('article > h1,article > section > h1') &&
+      element.firstChild?.nodeType === 3 && element.childNodes.length === 2 && output === element.lastChild;
+    const short = text.length <= 30 && (page.blocks.get(element)?.source.length ?? Infinity) <= (plainTitle ? 80 : 32);
     output.toggleAttribute('data-vlr-label', short && !element.hasAttribute('data-vlr-wrap') &&
       (element.matches('header a,nav a,aside p,h1,h2,h3,th,td,[role="heading"],[role="log"] > div') ||
         // Only isolated captions, cards and comments can share a line.
@@ -1001,6 +1151,7 @@
               el.matches('article > p, article > section > p')) {
             page.coldLead = {element: el, entry, source: blockSource(el), run: page.run, generation: epoch};
           }
+          if (page.coldLead?.source.length >= 150 && openingPair(el)) void translateBlock(el.previousElementSibling);
           void translateBlock(el);
         }
         break;
@@ -1032,6 +1183,9 @@
       }
       const rank = Math.min(ranks.get(owner), ...(job.shared || []).map(readingRank));
       job.visible = rank < 10;
+      if (!job.openingTitle && job.initial && job.visible && job.wide && single &&
+          page.coldLead?.element?.previousElementSibling === owner && page.coldLead?.source.length < 150 &&
+          openingPair(owner)) job.openingTitle = page.coldLead;
       // A translation near the top can push an unread paragraph below the
       // fold without any scroll. Keep its place until the reader moves on.
       const displaced = job.initial && rank >= 10 && Number.isFinite(rank) &&
@@ -1482,22 +1636,63 @@
     subs.overlay.hidden = !canOverlay;
     setOriginalHidden(canOverlay ? found : null);
   }
+  function subtitleLanguage(found) {
+    // A player's selected track may be Japanese even on a Chinese site.
+    // Use the existing script rules; metadata only resolves ambiguities.
+    if (!found) return '';
+    return T.pageLanguage(found.track?.language) ||
+      T.pageLanguage(found.element?.closest('[lang]')?.lang) || T.pageLanguage(pageLang());
+  }
+  // A player can rewrite the same DOM node or native cue while we are off.
+  // Compare only at stop and resume. No polling, text or strong DOM reference
+  // is retained while paused. This local change marker is never persisted.
+  function cueRevision(text) {
+    let revision = 2166136261;
+    for (let i = 0; i < text.length; i++) revision = Math.imul(revision ^ text.charCodeAt(i), 16777619);
+    return revision;
+  }
   async function tickSubtitles() {
-    if (!supportsReaderSubtitles || !settings.subtitles.enabled || document.hidden) return;
+    if (contextLost || !window.__vocalumeReader?.alive()) {
+      contextLost = true;
+      extensionOn = false;
+      applySubtitleSettings();
+      return;
+    }
+    if (!extensionOn || !supportsReaderSubtitles || !settings.subtitles.enabled || document.hidden) return;
     const found = currentSubtitle();
     const text = found?.text || '';
-    if (text === subs.last) { if (text && subs.shown) showSubtitle(found); return; }
+    const cue = found?.track?.activeCues?.[0] || found?.element;
+    if (subs.stopped) {
+      // Do not keep text while off. A new cue (even the same words) can
+      // start immediately. A reused caption element can change in place.
+      const same = cue && cue === subs.stopped.cue.deref();
+      if (same && (subs.last ? subs.last === text : subs.stopped.revision === cueRevision(text))) {
+        subs.last = text;
+        return;
+      }
+      subs.stopped = null;
+      subs.last = '';
+    }
+    subs.cue = cue;
+    const lang = subtitleLanguage(found);
+    if (text === subs.last && lang === subs.lang) { if (text && subs.shown) showSubtitle(found); return; }
     const requestId = ++subs.request;
     subs.last = text;
+    subs.lang = lang;
     // Never leave the previous line's translation under a new line while it loads.
     subs.shown = '';
     if (subs.overlay) subs.overlay.hidden = true;
     setOriginalHidden(null);
     if (!text) return;
     const show = (value, pending) => {
-      if (!value || requestId !== subs.request || document.hidden) return;
+      if (!extensionOn || contextLost || !value || requestId !== subs.request || document.hidden) return;
       const latest = currentSubtitle();
-      if (latest?.text !== text) { subs.last = ''; return; }
+      if (latest?.text !== text || subtitleLanguage(latest) !== lang) {
+        subs.last = ''; subs.shown = '';
+        if (subs.overlay) subs.overlay.hidden = true;
+        setOriginalHidden(null);
+        return;
+      }
       const overlay = subtitleOverlay();
       const line = document.createElement('span');
       line.className = 'vlr-subtitle-line';
@@ -1510,7 +1705,7 @@
     try {
       // Replacement mode must keep the original visible until success.
       const onPreview = settings.subtitles.mode === 'replace' ? undefined : value => show(value, true);
-      const translated = await translate(text, {priority: true, onPreview});
+      const translated = await translate(text, {priority: true, lang, onPreview});
       if (translated && !document.hidden) { show(translated, false); return; }
     } catch (_error) { /* the next cue will try again */ }
     if (requestId === subs.request) {
@@ -1524,6 +1719,7 @@
   // them. Retain polling for custom players, inserted tracks and fallback.
   const watchedTracks = new Set();
   function watchTextTracks() {
+    if (!extensionOn || contextLost || !settings.subtitles.enabled) return;
     const tracks = new Set();
     for (const video of document.querySelectorAll('video')) {
       for (const track of video.textTracks || []) if (track.addEventListener) tracks.add(track);
@@ -1537,16 +1733,20 @@
       watchedTracks.add(track);
     }
   }
-  function applySubtitleSettings() {
+  function applySubtitleSettings(changingEngine = false) {
     // YouTube has VocaLume's own caption mode; leave it alone here.
     clearInterval(subs.timer);
     for (const track of watchedTracks) track.removeEventListener('cuechange', tickSubtitles);
     watchedTracks.clear();
     subs.request++;
+    if ((!extensionOn || changingEngine) && subs.cue) {
+      subs.stopped = {cue: new WeakRef(subs.cue), revision: cueRevision(subs.last)};
+    }
+    subs.cue = null;
     subs.last = ''; subs.shown = '';
     subs.overlay?.remove(); subs.overlay = null;
     setOriginalHidden(null);
-    if (extensionOn && supportsReaderSubtitles && settings.subtitles.enabled) {
+    if (extensionOn && !contextLost && supportsReaderSubtitles && settings.subtitles.enabled) {
       watchTextTracks();
       tickSubtitles();
       let ticks = 0;
@@ -1761,7 +1961,18 @@
   }
 
   // ---------- commands from the popup, context menu and shortcuts ----------
-  chrome.runtime.onMessage.addListener((payload, _sender, reply) => {
+  chrome.runtime.onMessage.addListener(function readerCommand(payload, sender, reply) {
+    if (initialChanges && ['reader-state', 'reader-manga-clear', 'reader-page', 'reader-manga', 'reader-selection'].includes(payload?.type)) {
+      const pendingEpoch = epoch;
+      ready.then(() => {
+        if (pendingEpoch !== epoch && payload.type !== 'reader-state') {
+          reply?.({ok:false, off:true});
+          return;
+        }
+        readerCommand(payload, sender, reply);
+      });
+      return top;
+    }
     if (!extensionOn && payload?.type?.startsWith?.('reader-') && payload.type !== 'reader-state') { reply?.({ok: false, off: true}); return; }
     switch (payload?.type) {
       case 'reader-preview':
@@ -1794,30 +2005,37 @@
     if (area !== 'local' || !SETTING_KEYS.some(name => changes[name])) return;
     const values = {};
     for (const name of SETTING_KEYS) if (changes[name]) values[name] = changes[name].newValue;
+    if (initialChanges) {
+      if (changes.translationEnabled || changes.extensionEnabled) {
+        ++epoch;
+        autoOnLoad = false;
+      }
+      Object.assign(initialChanges, values);
+      return;
+    }
     const profileChanged = changes.writingQuality || changes.writingStyle || changes.speechMode;
     const targetChanged = changes.languageSettings && changes.languageSettings.newValue?.readTarget !== changes.languageSettings.oldValue?.readTarget;
     applySettings(values);
-    if (changes.extensionEnabled || changes.translationEnabled) {
-      if (!extensionOn) {
-        stopPage();
-        ui?.host?.remove();
-        for (const job of queue.splice(0)) job.reject(new Error('cancelled'));
-      }
-      applySubtitleSettings();
-
+    const powerChanged = changes.extensionEnabled || changes.translationEnabled;
+    if (powerChanged && !extensionOn) {
+      stopPage();
+      ui?.host?.remove();
+      for (const job of queue.splice(0)) job.reject(new Error('cancelled'));
     }
-    if (profileChanged || targetChanged || changes.readerGlossary || changes.extensionEnabled || changes.translationEnabled) {
+    if (profileChanged || targetChanged || changes.readerGlossary || powerChanged) {
       epoch++; activeSelections.clear(); memo.clear(); previews.clear(); restoreSelections(); clearManga();
       for (const job of urgent.splice(0)) job.reject(new Error('cancelled'));
     }
-    if (changes.extensionEnabled && extensionOn && settings.autoSites[host] && !page.active && (top || document.body?.innerText?.length > 200)) startPage();
-    if (changes.readerSubtitles || targetChanged || changes.readerGlossary) applySubtitleSettings();
+    if (changes.extensionEnabled && !changes.translationEnabled && extensionOn && settings.autoSites[host] && !page.active && (top || document.body?.innerText?.length > 200)) startPage();
+    if (changes.readerSubtitles || targetChanged || changes.readerGlossary || powerChanged || profileChanged) {
+      applySubtitleSettings(Boolean(changes.speechMode));
+    }
     if (profileChanged && page.active) stopPage();
     if ((targetChanged || changes.readerGlossary) && page.active) { stopPage(); startPage(); }
   });
   ready.then(() => {
     applySubtitleSettings();
-    if (extensionOn && settings.autoSites[host] && (top || document.body?.innerText?.length > 200)) startPage();
+    if (autoOnLoad && extensionOn && settings.autoSites[host] && (top || document.body?.innerText?.length > 200)) startPage();
   });
   // Exposed for tests only.
   globalThis.__vocalumeReaderInternals = {collectBlocks, currentSubtitle, translate, settings, page};

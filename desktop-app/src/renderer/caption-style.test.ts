@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { captionBackground, captionOpacityFraction, captionOutlineStyle } from './caption-style'
+import { captionFont, captionLanguage, captionBackground, captionOpacityFraction, captionOutlineStyle } from './caption-style'
 
 describe('caption style', () => {
   it('draws the extension outline unless it is turned off', () => {
@@ -18,5 +18,48 @@ describe('caption style', () => {
     expect(captionBackground('nope', undefined)).toBe('rgba(0, 0, 0, 0.6)')
     expect(captionOpacityFraction(80)).toBe(0.8)
     expect(captionOpacityFraction('x')).toBe(1)
+  })
+})
+
+describe('subtitle line language', () => {
+  it('uses a Taiwanese font for Traditional Chinese even under a Japanese UI', () => {
+    expect(captionLanguage('zh')).toBe('zh-Hant-TW')
+    for (const lang of ['zh', 'zh-TW', 'zh-Hant', 'zh-Hant-TW']) {
+      const regular = captionFont(lang, false)
+      expect(regular).toContain('PingFang TC')
+      expect(regular).toContain('Microsoft JhengHei')
+      expect(regular).toContain('Noto Sans CJK TC')
+      expect(captionFont(lang, true)).toMatch(/^"Atkinson Hyperlegible".+PingFang TC/)
+    }
+  })
+
+  it('leaves other scripts on their existing fonts and rejects malformed tags', () => {
+    for (const lang of ['ja', 'en', 'de', 'ko', 'zh-CN', 'zh-Hans']) {
+      expect(captionLanguage(lang)).toBe(lang)
+      expect(captionFont(lang, false)).toBeUndefined()
+    }
+    for (const invalid of [undefined, '', 'ja ', 'note', 'zh"><div>']) {
+      expect(captionLanguage(invalid)).toBeUndefined()
+      expect(captionFont(invalid, true)).toBeUndefined()
+    }
+  })
+})
+
+describe('independent local caption fonts', () => {
+  it('keeps the appropriate fallback for each script and honors the accessibility font', () => {
+    expect(captionFont('ja', false, 'serif')).toContain('Mincho')
+    expect(captionFont('zh', false, 'serif')).toContain('Songti TC')
+    expect(captionFont('ko', false, 'serif')).toContain('Batang')
+    expect(captionFont('en', false, 'mono')).toContain('Menlo')
+    expect(captionFont('zh', true, 'kai')).toMatch(/^"Atkinson Hyperlegible".+Kaiti TC/)
+    expect(captionFont('zh', false, 'local:My Font')).toMatch(/^"My Font", "PingFang TC"/)
+    expect(captionFont('ja', false, 'local:')).toBeUndefined()
+    expect(captionFont('ja', false, 'local:  ')).toBeUndefined()
+    expect(captionFont('zh', false, 'local:  ')).toBe(captionFont('zh', false))
+  })
+  it('never interprets malformed saved values as CSS', () => {
+    for (const invalid of ['toString', '__proto__', 'local:../', 'local:url(x)', 'local:' + 'a'.repeat(65)]) {
+      expect(captionFont('zh', false, invalid)).toBe(captionFont('zh', false))
+    }
   })
 })

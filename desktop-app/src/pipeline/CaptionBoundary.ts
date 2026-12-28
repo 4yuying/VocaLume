@@ -76,6 +76,10 @@ export function pauseAfter(text: string, dialogue = false): number {
   // Require a complete polite predicate as well as the recognizer's
   // endpoint. A punctuation guess after a connective is not enough.
   if (/(?:でした|ます|ました|ません|ください|下さい|です)[。！？!?]?$/u.test(text.trim())) return 0.32
+  // A complete spoken sentence may have no ASR punctuation. Only shorten
+  // the wait on an affirmative sentence-final particle, never bare から/けど.
+  if (!dialogue && letters(text).length >= 10 && !/[「『“"]/u.test(text) &&
+      /(?:から|けど|です|ます|だ|[うくすつぬむるぐぶたい]よ)(?:ね|よ)[ねぇー]*$/u.test(text.trim())) return 0.30
   if (REPLY.test(text.trim())) return 0.37
   return PAUSE[captionEnding(text)]
 }
@@ -137,6 +141,25 @@ export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpe
   if (!spoken.length) return null
   const text = wordsText(words)
   const lastWord = spoken[spoken.length - 1].end
+  // Timing can span two occurrences even if a breath trips the VAD.
+  // Accept a repeated opening only across a real, measured inter-word
+  // gap. Keep the second one for the next cue. A stutter, echo in one
+  // token, number, quote or a dependent ending cannot create a new cue.
+  if (!dialogue && spoken.length > 1 && !/[「『“"」』”]/u.test(text)) {
+    let head = ''
+    for (let i = 0; i < words.length - 1; i++) {
+      head += words[i].text
+      const repeat = letters(head)
+      if (repeat.length > 8) break
+      const next = words[i + 1]
+      if (repeat.length < 2 || !letters(next.text) || next.start - words[i].end < .36 ||
+          words[i].end - spoken[0].start < .22 || !/^[ぁ-んァ-ヶー一-龯々]+$/u.test(repeat) ||
+          PARTICLE.test(repeat) || /^(?:あの|えっ|その|この|でも|だから)$/u.test(repeat)) continue
+      if (letters(text.slice(head.length)).startsWith(repeat)) {
+        return { at: (words[i].end + next.start) / 2, count: i + 1 }
+      }
+    }
+  }
   // A packet can already contain the end of a command AND its answer.
   // Look for the hand-off before returning the entire trailing silence.
   // Only cut at a timed gap, never on punctuation alone or inside a quote.
@@ -220,6 +243,15 @@ export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpe
         /^(?:いや[、，]|いやでも|そっか|なるほど|はい[、。]|でも(?:俺|僕|私)|えっ[？?])/u.test(text.slice(offset))) {
       return { at: (previousEnd + next.start) / 2, count: i + 1 }
     }
+    // A completed opinion followed by a new, demonstrative topic can
+    // stand alone. The following words must already be heard, not inferred
+    // from a pause or from a possible けど at the end of a rolling decode.
+    if (!dialogue && free && letters(before).length >= 10 && !/[「『“"]/u.test(before) &&
+        /(?:と思う|と思った|と思います|でした|ません|ました|んだ|んです)(?:けど|けれども?)[、,]?$/u.test(before) &&
+        /^(?:[こそ]ういう|ああいう|[こそあ]んな|それ[はがも]|次[はに]|一方[で、]|実は)/u.test(text.slice(offset)) &&
+        lastWord - next.start >= .30) {
+      return { at: (previousEnd + next.start) / 2, count: i + 1 }
+    }
     if (free === undefined) continue
     const short = previousEnd - spoken[0].start < SHORT_SECONDS || letters(before).length < SHORT_LETTERS
     const cost = (TOPIC.test(before) ? TOPIC_COST : BREAK_COST[ending]) - (COMMA.test(before) ? COMMA_VALUE : 0) -
@@ -236,4 +268,18 @@ export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpe
 export function prepareLongTurn(text: string, quietSeconds: number): boolean {
   if (quietSeconds < .128 || letters(text).length < 15) return false
   return /(?:ました|ません|です|ください|だよね|ますか|でしょうか|てほしい|お願いします|ましょう|だったよ|だったね|なかったよ|できたよ|てるよ)[。！？!?]*$/u.test(text.trim())
+}
+
+// Only a predicate plus a short connective may extend the agreed prefix.
+// Do not close the cue here. A later negative, quote or subject can still
+// change it. This is used for cancellable local work, not segmentation.
+export function canPrepareClause(text: string, agreed: string): boolean {
+  const value = text.trim()
+  if (!agreed || !value.startsWith(agreed) || value.length < 10 || value.length > 48 ||
+      value.length - agreed.length > 4 || letters(agreed).length < 7 ||
+      /[「」『』“”"。！？!?\[\]\n]|って|という|https?:/u.test(value) ||
+      captionEnding(value) !== 'clause') return false
+  // Require a predicate before a connective rather than a bare particle
+  // (e.g. a place followed by から). Recheck the entire final separately.
+  return /(?:[うくすつぬむるぐぶたい]|だ|です|ます|でした|ました|ません)(?:が|ので|のに|から|けど(?:も)?|けれど(?:も)?)[、,]?$/u.test(value)
 }

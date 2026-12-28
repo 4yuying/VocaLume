@@ -16,22 +16,22 @@ function publish(job){
  job.epoch=epoch;job.speechAt=origin+job.speechStartSample/16;job.audioEndAt=origin+job.endSample/16;job.speechEndAt=origin+job.lastSpeechSample/16;
  postMessage({type:'segment',job},[job.audio.buffer]);
 }
-async function processFrame(interval,allowPreview){
+async function processFrame(interval,allowPreview,opening=false){
  gain.push(frame,frame);
  contextual.set(context);contextual.set(frame,64);context.set(frame.subarray(448));
  const out=await session.run({input,state,sr});
  state.dispose();state=out.stateN;
  const probability=Number(out.output.data[0]);out.output.dispose();
- publish(windows.push(frame,probability,interval,allowPreview));
+ publish(windows.push(frame,probability,interval,allowPreview,opening));
  return probability;
 }
-async function processFrames(samples,interval,allowPreview){
+async function processFrames(samples,interval,allowPreview,opening){
  let probability=0;
  for(let offset=0;offset<samples.length;){
   const count=Math.min(frame.length-filled,samples.length-offset);
   frame.set(samples.subarray(offset,offset+count),filled);
   offset+=count;filled+=count;
-  if(filled===frame.length){probability=await processFrame(interval,allowPreview);filled=0;}
+  if(filled===frame.length){probability=await processFrame(interval,allowPreview,opening);filled=0;}
  }
  return probability;
 }
@@ -54,7 +54,7 @@ self.onmessage=({data:m})=>{
   let probability=0;
   const batch=m.batch||[m.audio];
   for(const audio of batch){
-   probability=await processFrames(resampler.push(audio),m.interval,m.allowPreview!==false);
+   probability=await processFrames(resampler.push(audio),m.interval,m.allowPreview!==false,m.opening===true);
   }
   postMessage({type:'processed',epoch,probability,vadMs:(performance.now()-began)/batch.length});
  }).catch(error=>postMessage({type:'error',error:error.message,epoch}));

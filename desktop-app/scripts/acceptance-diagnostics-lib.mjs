@@ -4,7 +4,7 @@ import { createHash } from 'crypto'
 
 /** Extension files Opera actually loads, as installed by the Stage 9 procedure. */
 export const EXTENSION_RUNTIME = [
-  'manifest.json', 'background.js', 'content.js', 'x-content.js', 'social-content.js', 'caption-window.js', 'caption-window.css',
+  'manifest.json', 'background.js', 'content.js', 'x-content.js', 'social-content.js', 'caption-fonts.js', 'caption-window.js', 'caption-window.css',
   'content.css', 'x-content.css', 'social-content.css', 'offscreen.js', 'offscreen.html', 'popup.html', 'popup.js', 'popup.css',
   'audio-worklet.js', 'vad-worker.js', 'speech-worker.js', 'desktop-worker.js', 'streaming.mjs', 'stream-core.mjs',
   'korean-zipformer-worker.js', 'korean-zipformer.mjs', 'vendor/sherpa-onnx/sherpa-onnx-asr.js',

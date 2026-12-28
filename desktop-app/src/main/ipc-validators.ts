@@ -1,3 +1,4 @@
+import '../../../extension/caption-fonts.js'
 import { resolve, relative } from 'path'
 import { realpathSync } from 'fs'
 
@@ -80,6 +81,9 @@ export function validateSubtitleSettings(data: unknown): string | null {
   const hex = (value: unknown): boolean => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
   const inRange = (value: unknown, min: number, max: number): boolean =>
     typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
+  for (const key of ['sourceFont', 'translatedFont']) {
+    if (obj[key] !== undefined && !VocaLumeCaptionFonts.valid(obj[key])) return key + ' must be a valid caption font'
+  }
   if (obj.backgroundColor !== undefined && !hex(obj.backgroundColor)) return 'backgroundColor must be a #rrggbb color'
   if (obj.outlineColor !== undefined && !hex(obj.outlineColor)) return 'outlineColor must be a #rrggbb color'
   if (obj.captionOpacity !== undefined && !inRange(obj.captionOpacity, 0, 100)) return 'captionOpacity must be between 0 and 100'

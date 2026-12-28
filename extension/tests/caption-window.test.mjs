@@ -1,4 +1,52 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import vm from 'node:vm';import fs from 'node:fs';
+function loadingWindow(){
+ let finish;
+ const writes=[];
+ const node=()=>({classList:{add(){}},style:{setProperty(k,v){this[k]=v;}},dataset:{},append(){},replaceChildren(){},addEventListener(){}});
+ const root=node(),window={innerWidth:700,innerHeight:400};
+ const chrome={storage:{local:{get:()=>new Promise(resolve=>{finish=resolve;}),set:async v=>writes.push(v)}}};
+ vm.runInNewContext(fs.readFileSync(new URL('../caption-window.js',import.meta.url),'utf8'),{window,chrome,document:{createElement:node}});
+ const panel=new window.JtlCaptionWindow(root,'rect');
+ return {panel,root,writes,finish};
+}
+
+for(const action of ['pointerup','pointercancel','lostpointercapture','drag','reposition','dispose'])test('restore during a press: '+action,async()=>{
+ const {panel,root,writes,finish}=loadingWindow(),events={};
+ Object.assign(root,{parentElement:{},getBoundingClientRect:()=>({left:10,top:20,width:350,height:160}),
+  addEventListener:(name,fn)=>events[name]=fn,removeEventListener:name=>delete events[name],setPointerCapture(){}});
+ panel.begin({button:0,pointerId:1,clientX:50,clientY:60,target:{dataset:{}},preventDefault(){},stopPropagation(){}});
+ finish({rect:{x:.1,y:.2,w:.65,h:.4}});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(root.style.width,undefined);
+ if(action==='dispose')panel.dispose();
+ if(action==='drag')events.pointermove({pointerId:1,clientX:80,clientY:85});
+ if(action==='reposition')panel.place({x:.25,y:.1,w:.8,h:.2});
+ (events[action]||events.pointerup)?.({pointerId:1});
+ assert.equal(root.style.width,action==='dispose'?undefined:action==='drag'?'50%':action==='reposition'?'80%':'65%');
+ assert.equal(writes.length,action==='drag'?1:0);
+});
+
+test('a delayed style restore does not overwrite fresh font settings or write old preferences back',async()=>{
+ const {panel,root,writes,finish}=loadingWindow();
+ panel.apply({fontSize:29,chineseColor:'#fcdc14'});
+ finish({subtitleSettings:{fontSize:16,chineseColor:'#222222'},captionStyleV34:false,rect:{x:0,y:.05,w:.72,h:.25}});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(root.style['--jtl-size'],'29px');
+ assert.equal(root.style['--jtl-zh'],'#fcdc14');
+ assert.equal(root.style.width,'72%');
+ assert.equal(writes.length,0);
+});
+
+test('a caption moved during startup takes precedence over an old stored position without losing the font',async()=>{
+ const {panel,root,finish}=loadingWindow();
+ panel.place({x:.1,y:.2,w:.65,h:.4});
+ finish({subtitleSettings:{fontSize:24},captionStyleV34:true,rect:{x:0,y:.05,w:.72,h:.25}});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(root.style.width,'65%');
+ assert.equal(root.style.top,'20%');
+ assert.equal(root.style['--jtl-size'],'24px');
+});
+
 test('drag and edge resize stay within viewport and save proportional position',async()=>{
  const handlers={};let saved,storageChanged;const styles={};
  const node=()=>({classList:{add(){}},style:{setProperty(k,v){styles[k]=v;}},dataset:{},append(){},replaceChildren(){}});
@@ -71,4 +119,77 @@ test('hover hiding tracks the full caption rectangle and releases it on exit', a
  assert.equal(classes.has('jtl-pointer-hidden'),false);
  panel.dispose();
  assert.equal(listeners.size,0);
+});
+
+test('subtitle typography follows the audio languages on row reuse, without editing punctuation', async () => {
+ const node=()=>({
+  children:[],style:{setProperty(){}},dataset:{},classList:{add(){},toggle(){}},addEventListener(){},
+  append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];},
+  insertBefore(child){this.children.push(child);},removeAttribute(key){delete this[key];}
+ });
+ const window={},chrome={storage:{local:{get:async()=>({captionStyleV34:true})}}};
+ vm.runInNewContext(fs.readFileSync(new URL('../caption-window.js',import.meta.url),'utf8'),{window,chrome,document:{createElement:node}});
+ const panel=new window.JtlCaptionWindow(node(),'rect');
+ await Promise.resolve();
+ const words={original:'曇り、のち雨。',translated:'早上多雲，下午下雨。'};
+ const check=(sourceLanguage,targetLanguage,from,to)=>{
+  panel.render([{...words,sourceLanguage,targetLanguage}]);
+  const r=panel.rows[0];
+  assert.equal(r.original.lang,from);assert.equal(r.translated.lang,to);
+  assert.equal(r.original.children[0].textContent,words.original);
+  assert.equal(r.translated.children[0].textContent,words.translated);
+  assert.equal(panel.rows.length,1);
+ };
+ check('ja','zh','ja','zh-Hant-TW');
+ const pair=panel.rows[0].pair;
+ check('zh','ja','zh-Hant-TW','ja');
+ assert.equal(panel.rows[0].pair,pair);
+ check('ko','en','ko','en');
+ check('en','zh-CN','en','zh-CN');
+ check('ja ','bad tag',undefined,undefined);
+ panel.dispose();
+});
+
+test('live preset and local font changes keep the same rows, content and scroll position', async () => {
+ const node=()=>({
+  children:[],dataset:{},style:{setProperty(k,v){this[k]=v;},removeProperty(k){delete this[k];}},classList:{add(){},toggle(){}},addEventListener(){},
+  append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];},scrollHeight:300,clientHeight:50,scrollTop:0,
+  insertBefore(child){this.children.push(child);},removeAttribute(key){delete this[key];}
+ });
+ const window={},chrome={storage:{local:{get:async()=>({captionStyleV34:true})}}};
+ const faces=new Set();
+ class FontFace{constructor(name,source){this.name=name;this.source=source;}}
+ const context={window,chrome,FontFace,crypto:{getRandomValues:()=>[11,12,13]},document:{createElement:node,fonts:faces}};
+ for(const script of ['caption-fonts.js','caption-window.js']){
+  vm.runInNewContext(fs.readFileSync(new URL('../'+script,import.meta.url),'utf8'),context);
+ }
+ const panel=new window.JtlCaptionWindow(node(),'rect');
+ await Promise.resolve();
+ const rows=[{original:'ここで、止めて。',translated:'請在這裡，停下來。',sourceLanguage:'ja',targetLanguage:'zh'},
+             {original:'Hello',translated:'你好，朋友。',sourceLanguage:'en',targetLanguage:'zh'}];
+ panel.render(rows);
+ panel.lines.scrollTop=12;
+ const first=panel.rows[0],last=panel.rows[1],text=first.translated.children[0];
+ assert.match(first.translated.style['font-family'], /PingFang TC/);
+ panel.apply({sourceFont:'serif',translatedFont:'kai'});
+ assert.match(first.original.style['font-family'],/Mincho/);
+ assert.match(last.original.style['font-family'],/Georgia/);
+ assert.match(last.translated.style['font-family'],/Kaiti TC/);
+ assert.equal(panel.lines.scrollTop,12);
+ panel.apply({sourceFont:'mono',translatedFont:'local:Special Font'});
+ assert.equal(faces.size,1);
+ assert.match([...faces][0].source,/^local\("Special Font"\)/);
+ assert.doesNotMatch(first.translated.style['font-family'],/Special Font|url/);
+ assert.match(first.translated.style['font-family'],/VocaLume-11-12-13/);
+ panel.apply({sourceFont:'auto',translatedFont:'local:fake")url(x)'});
+ assert.equal(faces.size,0);
+ assert.equal(first.original.style['font-family'],undefined);
+ assert.match(first.translated.style['font-family'],/PingFang TC/);
+ panel.render(rows);
+ assert.equal(first,panel.rows[0]);
+ assert.equal(first.translated.children[0],text);
+ assert.equal(text.textContent,rows[0].translated);
+ panel.apply({translatedFont:'local:Some Font'});
+ panel.dispose();
+ assert.equal(faces.size,0);
 });

@@ -1,5 +1,6 @@
+import { canPrepareClause } from './CaptionBoundary'
 import { CaptionLoopError } from '../engines/translator/caption-loop'
-import {it, expect, vi} from 'vitest'
+import {describe, it, expect, vi} from 'vitest'
 import {EventEmitter} from 'events'
 import {StreamingProcessor, type StreamingDeps} from './StreamingProcessor'
 import {LocalAgreement} from './LocalAgreement'
@@ -10,7 +11,7 @@ import * as pressure from '../main/performance-state'
 const evidence={segment:'1:1',speechSeconds:1,speechEndSample:16000}
 const audio=new Float32Array(24000);audio.fill(.1,0,16000)
 const finalAudio=new Float32Array(32000);finalAudio.set(audio)
-function fixture(from: 'ja' | 'zh' = 'ja', serial = false, engine = 'hunyuan-mt-15') {
+function fixture(from: 'ja' | 'zh' = 'ja', serial = false, engine = 'hunyuan-mt-15', measured = false, timedMessage = false) {
  let source=from==='ja'?'今日は遊びません。':'今天不會玩遊戲。'
  let glossary: GlossaryEntry[]=[]
  let finish!: (text:string)=>void, signal: AbortSignal | undefined
@@ -21,15 +22,20 @@ function fixture(from: 'ja' | 'zh' = 'ja', serial = false, engine = 'hunyuan-mt-
   signal=ctx?.signal
   return new Promise<string>(resolve=>{finish=resolve})
  })
- const translator={id:engine,translate,...(serial && {translateSimulMt:translate})}
+ const translator={id:engine,translate,...(measured && {isOffline:true}),...(serial && {translateSimulMt:translate})}
  const translateFinal=vi.fn(async (): Promise<string> => from==='ja'?'今天不玩遊戲。':'今日はゲームをしません。')
  const contextBuffer=new ContextBuffer()
  const processor=new StreamingProcessor({
-  emitter,agreement:new LocalAgreement(),contextBuffer,getSTTEngine:()=>({processAudio:stt}),
+  emitter,agreement:new LocalAgreement(),contextBuffer,getSTTEngine:()=>({processAudio:stt,...(measured && {id:'haas-ja-fast',isOffline:true,recognizeWords:async()=>timedMessage ? [
+   {text:source,start:.08,end:1.96}
+  ] : [
+   {text:'今日は',start:.08,end:.45},{text:'ここで',start:.45,end:.97},
+   {text:'待って',start:.97,end:1.24},{text:'いるからね',start:1.24,end:1.98}
+  ]})}),
   getTranslator:()=>translator,getGlossary:()=>glossary,translateFinal,getSimulMtConfig:()=>({enabled:serial,waitK:3}),
   getSourceLanguage:()=>from,resolveTargetLanguage:()=>from==='ja'?'zh':'ja',incrementProcessing(){},decrementProcessing(){},getGeneration:()=>1
  } as unknown as StreamingDeps)
- return {processor,stt,translate,translateFinal,events,emitter,contextBuffer,finish:(s:string)=>finish(s),signal:()=>signal,
+ return {processor,stt,translate,translateFinal,events,emitter,contextBuffer,finish:(s:string)=>finish(s),currentFinish:()=>finish,signal:()=>signal,
   setSource:(s:string)=>{source=s},setGlossary:(g:GlossaryEntry[])=>{glossary=g}}
 }
 
@@ -265,4 +271,134 @@ for (const serial of [false, true]) it('isolates confirmed PLaMo speaker turns, 
   expect(await cue(1,'one',14)).toBe(1)
   expect(await cue(1,'two',0)).toBe(1)
  } finally {f.processor.reset()}
+})
+
+it('only prepares the local guided closing with capacity, and never publishes it early',async()=>{
+ for(const paused of [false,true]){
+  const f=fixture('ja',false,'plamo-3',true)
+  const state={...pressure.performanceState(),auxiliaryWorkPaused:paused,speculativeTranslationPaused:false}
+  const mock=vi.spyOn(pressure,'performanceState').mockReturnValue(state)
+  try{
+   const evidence={guided:true as const,segment:'room:1',speechSeconds:1.92,speechEndSample:32000,captureStartSample:0,captureEndSample:32000}
+   const mic=new Float32Array(32000).fill(.1)
+   const preview=await f.processor.processStreaming(mic,16000,evidence)
+   expect(preview?.guide?.closedTurn).toBe(true)
+   expect(f.translate).toHaveBeenCalledTimes(paused?0:1)
+   expect(f.events.every(r=>!r.translatedText)).toBe(true)
+   if(!paused){
+    f.finish('今天會在這裡等。')
+    const final=await f.processor.finalizeStreaming(mic,16000,evidence)
+    expect(final?.translatedText).toBe('今天會在這裡等。')
+    expect(f.translateFinal).not.toHaveBeenCalled()
+   }
+  }finally{mock.mockRestore();f.processor.reset()}
+ }
+})
+
+it('can prepare incoming reported speech locally but never publish a changed quote',async()=>{
+ for(const sample of ['今帰りましたってメール来た','それ持ってるって連絡来た','さっき終わったって通知来た','仕事が終わったって連絡']){
+  const f=fixture('ja',false,'plamo-3',true,true)
+  const mock=vi.spyOn(pressure,'performanceState').mockReturnValue({...pressure.performanceState(),auxiliaryWorkPaused:false,speculativeTranslationPaused:false})
+  try{
+   f.setSource(sample)
+   const evidence={guided:true as const,segment:'room:2',speechSeconds:1.94,speechEndSample:32000,captureStartSample:0,captureEndSample:32000}
+   const mic=new Float32Array(32000).fill(.1)
+   await f.processor.processStreaming(mic,16000,evidence)
+   const valid=sample.startsWith('今帰り')
+   expect(f.translate).toHaveBeenCalledTimes(valid?1:0)
+   if(valid){
+    f.finish('我到家了。')
+    f.setSource('遅くなりますってメール来た')
+    const final=await f.processor.finalizeStreaming(new Float32Array(35200).fill(.1),16000,{...evidence,speechEndSample:35200,captureEndSample:35200})
+    expect(final?.translatedText).not.toBe('我到家了。')
+    expect(f.translateFinal).toHaveBeenCalled()
+   }
+   expect(f.events.every(r=>r.translatedText!=='我到家了。')).toBe(true)
+  }finally{mock.mockRestore();f.processor.reset()}
+ }
+})
+
+describe('private guided clause preparation', () => {
+ const head = 'まだ予約を取り消していない'
+ const clause = head + 'ので'
+ const mic = (n: number) => new Float32Array(n).fill(.15)
+ const capture = (n: number) => ({guided:true as const,segment:'sound:2',speechSeconds:n/16000,
+  speechEndSample:n,captureStartSample:0,captureEndSample:n})
+ function fresh() {
+  const f=fixture('ja',false,'plamo-3',true,true)
+  f.contextBuffer.add('ここで待ってください。','請在這裡等。')
+  return f
+ }
+ async function read(f: ReturnType<typeof fresh>, word: string, n: number) {
+  f.setSource(word)
+  return await f.processor.processStreaming(mic(n),16000,capture(n))
+ }
+ it('requires a predicate and a corroborated stem, never a quotation, fragment or guess',()=>{
+  expect(canPrepareClause(clause,head)).toBe(true)
+  expect(canPrepareClause('今日は予定が変更になりましたが','今日は予定が変更になりました')).toBe(true)
+  for(const [s,t] of [['来週の集合場所は駅前から','来週の集合場所は駅前'],
+   ['「あとでやりますけど','「あとでやります'], ['その袋を持ってほしいので','その袋を'],
+   ['これは大変ですけど','これは大変です'],[clause,'まだ予約は取り消していない'],
+   ['電話が苦手ということですから','電話が苦手ということです'],[head+'と',head]]) expect(canPrepareClause(s,t)).toBe(false)
+ })
+ for(const variant of ['same','changed','reset','history','glossary','paused','first','personal','busy','live']){
+  it('keeps final checks for '+variant,async()=>{
+   const f=fresh()
+   const mock=vi.spyOn(pressure,'performanceState').mockReturnValue({...pressure.performanceState(),
+     auxiliaryWorkPaused:variant==='paused',speculativeTranslationPaused:variant==='busy'})
+   try{
+    if(variant==='first')f.contextBuffer.reset()
+    if(variant==='personal')f.setGlossary([{source:'予約',target:'預約'} as GlossaryEntry])
+    await read(f,head,32000)
+    expect(f.translate).not.toHaveBeenCalled()
+    if(variant==='live'){
+     f.setSource(clause)
+     await f.processor.processStreaming(mic(40000),16000,{...capture(40000),liveDialogue:true})
+    }else await read(f,clause,40000)
+    expect(f.events.every(r=>!r.translatedText)).toBe(true)
+    if(['paused','busy','first','personal','live'].includes(variant)){
+     expect(f.translate).not.toHaveBeenCalled()
+     return
+    }
+    expect(f.translate).toHaveBeenCalledTimes(1)
+    expect(f.translate.mock.calls[0][0]).toBe(clause)
+    expect(f.signal()?.aborted).toBe(false)
+    if(variant==='reset'){
+     f.processor.reset()
+     expect(f.signal()?.aborted).toBe(true)
+     f.finish('先不取消')
+     await Promise.resolve()
+     expect(f.events.every(r=>!r.translatedText)).toBe(true)
+     return
+    }
+    if(variant==='history')f.contextBuffer.add('変わりました','改了')
+    if(variant==='glossary')f.setGlossary([{source:'予約',target:'預約'} as GlossaryEntry])
+    if(variant==='changed'){
+     const pending = f.signal()
+     const late=f.currentFinish()
+     const updated=await read(f,clause+'心配です',48000)
+     expect(updated?.translatedText).toBe('')
+     expect(updated?.sourceText).toBe(clause+'心配です')
+     expect(pending?.aborted).toBe(true)
+     expect(f.events.every(r=>!r.translatedText)).toBe(true)
+     late('已被捨棄')
+     await Promise.resolve()
+     expect(f.events.every(r=>!r.translatedText)).toBe(true)
+     expect(f.signal()).not.toBe(pending)
+     expect(f.signal()?.aborted).toBe(false)
+     f.finish('新句的譯文')
+     return
+    }
+    f.finish('因為我還沒取消預約')
+    const end=await f.processor.finalizeStreaming(mic(41600),16000,capture(41600))
+    if(variant==='same'){
+     expect(end?.translatedText).toBe('因為我還沒取消預約')
+     expect(f.translateFinal).not.toHaveBeenCalled()
+    }else{
+     expect(end?.translatedText).not.toBe('因為我還沒取消預約')
+     expect(f.translateFinal).toHaveBeenCalledOnce()
+    }
+   }finally{mock.mockRestore();f.processor.reset()}
+  })
+ }
 })

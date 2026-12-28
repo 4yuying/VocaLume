@@ -11,7 +11,7 @@ import {RecordingQueue} from '../recording-queue.mjs';
 import {ResultGate} from '../stream-core.mjs';
 import {CueCursor} from '../cue-cursor.mjs';
 
-function setup(speechMode='desktop',waits={}) {
+function setup(speechMode='desktop',waits={},boot) {
  const saved={speechMode,subtitleSettings:{captionMode:'record'},cloudTranslation:cloudApi.apiSettingsUpdate({}, {provider:'openai',model:'configured-model',apiKey:'test-key'})};
  let listener;const calls=[],native=[],changes=[];const state={status:200};
  const chrome={permissions:{contains:async()=>true},storage:{onChanged:{addListener:f=>changes.push(f)},local:{get:async()=>saved,set:async()=>{}}},tabs:{sendMessage:async()=>{},onRemoved:{addListener(){}}},offscreen:{hasDocument:async()=>true},tabCapture:{getMediaStreamId:async()=> 'stream'},runtime:{getURL:p=>'chrome-extension://test/'+p,onMessage:{addListener:f=>listener=f},sendMessage:async()=>({ok:true})}};
@@ -32,12 +32,115 @@ function setup(speechMode='desktop',waits={}) {
   const content=state.outputs?.shift()??(options.body.includes('明天我')?'明日は配信を休みます。':'明天不會直播。');
   return {ok:status===200,status,json:async()=>({choices:[{finish_reason:'stop',message:{content}}]})};
  };
+ if(boot){
+  Object.assign(saved,boot.initial);
+  boot.offscreen=[];
+  chrome.runtime.sendMessage=async m=>{boot.offscreen.push(m.type);return {ok:true};};
+  chrome.tabCapture.getMediaStreamId=async()=>{boot.streams.push('request');await boot.streamWait;return 'synthetic';};
+  chrome.tabs.get=async()=>{await boot.tabWait;return {url:'https://www.youtube.com/watch?v=synthetic'};};
+  chrome.action={setBadgeText:({text})=>boot.badges.push(text)};
+  chrome.storage.local.get=async keys=>{
+   const snapshot={...saved};
+   if(keys==='extensionEnabled'||(Array.isArray(keys)&&keys.length===2&&keys.includes('extensionEnabled')&&keys.includes('translationEnabled'))){
+    await boot.wait;
+    if(boot.error)throw Error('storage unavailable');
+   }
+   return snapshot;
+  };
+  boot.change=patch=>{
+   Object.assign(saved,patch);
+   const diff=Object.fromEntries(Object.entries(patch).map(([key,newValue])=>[key,{newValue}]));
+   for(const notify of changes)notify(diff,'local');
+  };
+ }
  const source=Object.entries(waits).reduce((text,[name,ms])=>text.replace(new RegExp(`\\b${name}=\\d+`),`${name}=${ms}`),fs.readFileSync(new URL('../background.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,''));
  const internals=vm.runInNewContext(source+'\n({translateCaption,readerTranslation});',{...cloudApi,...youtubeGlossary,...taiwanChinese,...policy,NativeClient,RecordingQueue,ResultGate,CueCursor,NativeCueTimeline,chrome,URLSearchParams,AbortSignal,AbortController,Date,console,setTimeout,clearTimeout,fetch});
  const toggle=value=>{saved.translationEnabled=value;for(const notify of changes)notify({translationEnabled:{newValue:value}},'local');};
  return {toggle,saved,calls,native,state,...internals,call:(message,sender={})=>new Promise(resolve=>listener(message,sender,resolve))};
 }
 
+function coldStart(initial={},error=false){
+ const boot={initial,error,badges:[],streams:[]};
+ boot.hold=key=>new Promise(resolve=>{boot[key]=resolve;});
+ boot.wait=new Promise(resolve=>{boot.release=resolve;});
+ const t=setup('desktop',{},boot);
+ return {...t,...boot,boot,start:()=>t.call({type:'subtitle-control',action:'start',tabId:7}),
+  translate:()=>t.call({type:'translate',text:'明日は配信を休みます。',direction:'ja-zh'}),
+  prepare:()=>t.call({type:'prepare-text'},{url:'chrome-extension://test/popup.html'})};
+}
+const settled=()=>new Promise(resolve=>setImmediate(resolve));
+for(const key of ['translationEnabled','extensionEnabled']){
+ const other=key==='extensionEnabled'?'translationEnabled':'extensionEnabled';
+ test('worker startup keeps a disabled '+key+' when the other switch changes twice',async()=>{
+  const t=coldStart({[key]:false});
+  t.change({[other]:false});t.change({[other]:true});
+  const request=t.translate();
+  t.release();
+  assert.equal((await request).error,'TRANSLATION_DISABLED');
+  assert.equal(t.calls.length,0);assert.equal(t.native.length,0);
+  t.change({[key]:true});assert.equal((await t.translate()).ok,true);
+  assert.equal(t.calls.length,1);
+ });
+ test('worker startup honors newer enablement of '+key+' even before the first storage reply',async()=>{
+  const t=coldStart({[key]:false});
+  t.change({[key]:true});t.release();await settled();
+  assert.equal(t.badges.at(-1),'');
+  assert.equal((await t.translate()).ok,true);
+ });
+}
+test('a stale startup snapshot cannot clear OFF from the toolbar',async()=>{
+ const t=coldStart();
+ t.change({extensionEnabled:false});t.release();await settled();
+ assert.equal(t.badges.at(-1),'OFF');
+ assert.equal((await t.translate()).error,'TRANSLATION_DISABLED');
+});
+test('popup preparation waits for both switches and drops a cancelled startup',async()=>{
+ const t=coldStart();
+ await t.prepare();await settled();
+ const pending=t.native.length;
+ t.change({extensionEnabled:false});t.change({extensionEnabled:true});t.release();await settled();
+ assert.equal(pending,0);assert.equal(t.native.length,0);
+ await t.prepare();await settled();
+ assert.equal(t.native.filter(n=>n.op==='prepare-text').length,1);
+});
+test('failed power lookup never assumes the master is enabled',async()=>{
+ const t=coldStart({},true);
+ t.change({translationEnabled:true});t.release();await settled();
+ t.change({translationEnabled:false});t.change({translationEnabled:true});
+ assert.equal((await t.translate()).error,'TRANSLATION_DISABLED');
+ assert.equal(t.calls.length,0);
+ t.change({extensionEnabled:true});
+ assert.equal((await t.translate()).ok,true);
+});
+test('master disabled and re-enabled during startup cancels the old capture request',async()=>{
+ const t=coldStart();
+ const start=t.start();
+ t.change({extensionEnabled:false});t.change({extensionEnabled:true});t.release();
+ assert.equal((await start).ok,false);
+ assert.equal(t.native.some(x=>x.op==='init'),false);
+ assert.equal(t.streams.length,0);
+ assert.equal((await t.start()).ok,true);
+ await t.call({type:'subtitle-control',action:'stop'});
+});
+for(const phase of ['desktop','stream','youtube']){
+ test('disabling master in the '+phase+' handshake cannot start late audio or CC',async()=>{
+  const t=coldStart();t.release();await settled();
+  const wait=t.hold('resume');
+  if(phase==='desktop')t.state.nativeGate=wait;
+  if(phase==='stream')t.boot.streamWait=wait;
+  if(phase==='youtube'){t.saved.subtitleSettings.captionInput='youtube';t.boot.tabWait=wait;}
+  const start=t.start();await settled();
+  if(phase==='desktop')assert.ok(t.native.some(x=>x.op==='init'));
+  if(phase==='stream')assert.equal(t.streams.length,1);
+  t.change({extensionEnabled:false});t.change({extensionEnabled:true});t.boot.resume();
+  assert.equal((await start).ok,false);
+  assert.equal(t.offscreen.includes('offscreen-start'),false);
+  if(phase==='desktop')assert.equal(t.streams.length,0);
+  assert.equal((await t.call({type:'health'})).text.running,false);
+  assert.equal((await t.start()).ok,true);
+  await t.call({type:'subtitle-control',action:'stop'});
+ });
+}
 test('explicit provider handles reading and writing even with desktop speech selected; no native/cloud fallback',async()=>{
  const t=setup();
  for(const priority of [false,true]){

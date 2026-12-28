@@ -64,7 +64,7 @@ function decode(s,job){
  const queueMs=Date.now()-job.audioEndAt;s.metrics.add('queueMs',queueMs);
  if(job.final&&!s.desktop){s.metrics.add('finalQueueMs',queueMs);s.metrics.add('finalBoundaryMs',job.audioEndAt-job.speechEndAt);}
  s.timeout=setTimeout(()=>restartWorker(s,'辨識逾時'),s.desktop?60000:15000);
- const audio=job.audio.slice();s.worker.postMessage({type:'decode',id:job.id,audio,segment:s.epoch+':'+job.id,utterance:s.epoch+':'+job.utteranceId,final:job.final,speechSeconds:job.speechSeconds,speechEndSample:job.lastSpeechSample-job.startSample,captureStartSample:job.startSample,captureEndSample:job.endSample,continuationExpected:job.final&&!job.utteranceEnd,guided:true,speechAt:job.speechAt,audioEndAt:job.audioEndAt},[audio.buffer]);
+ const audio=job.audio.slice();s.worker.postMessage({type:'decode',id:job.id,audio,segment:s.epoch+':'+job.id,utterance:s.epoch+':'+job.utteranceId,final:job.final,speechSeconds:job.speechSeconds,...(job.fragmentedOnset&&{fragmentedOnset:true}),...(job.final===true&&job.faintTail===true&&{faintTail:true}),speechEndSample:job.lastSpeechSample-job.startSample,captureStartSample:job.startSample,captureEndSample:job.endSample,continuationExpected:job.final&&!job.utteranceEnd,guided:true,speechAt:job.speechAt,audioEndAt:job.audioEndAt},[audio.buffer]);
 }
 function drainVad(s){
  if(s.vadBusy||!s.vadReady)return;
@@ -75,7 +75,11 @@ function drainVad(s){
  // Gate before the VAD worker copies and transfers a rolling PCM window.
  // VAD still sees every frame and emits final windows independently.
  const allowPreview=batch.length===1&&!s.stopping&&s.ready&&!s.cpu&&!(s.recording&&!s.desktop)&&!s.busy&&!s.queue.jobs.length&&s.previewBudget.remainingMs(performance.now(),s.performance)===0;
- s.vad.postMessage({type:'audio',batch,epoch:s.epoch,interval:s.previewBudget.intervalMs(s.performance)/1000,allowPreview},batch.map(audio=>audio.buffer));
+ const state=s.performance;
+ const opening=allowPreview&&s.desktop&&s.sourceLanguage==='ja'&&s.previewBudget.completedAt===null&&
+  state?.thermalState==='nominal'&&state.speedLimit>=100&&state.lowPowerMode===false&&!state.coolingDown&&
+  !state.previewsPaused&&(state.memoryPressure==='nominal'||state.memoryPressure==='warning');
+ s.vad.postMessage({type:'audio',batch,epoch:s.epoch,interval:s.previewBudget.intervalMs(state)/1000,allowPreview,opening},batch.map(audio=>audio.buffer));
 }
 function sample(s,data){
  if(active!==s||s.inputFlushed)return;

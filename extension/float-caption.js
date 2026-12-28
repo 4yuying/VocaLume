@@ -5,25 +5,45 @@
  if(window.top!==window||window.__jtlSocial||document.querySelector('#jtl-subtitles'))return;
  const root=document.createElement('div');root.id='jtl-subtitles';
  const view=root.captionWindow=new window.JtlCaptionWindow(root,'floatingCaptionRect');
- let timer;
- const mount=()=>{const host=document.fullscreenElement||document.body;if(root.parentElement!==host)host.append(root);};
+ const lease=globalThis.VocaLumeDomChanges.captionLease();
+ let generation=0,closed=false;
+ const mount=()=>{const host=document.fullscreenElement||document.body;if(!closed&&host&&root.parentElement!==host)host.append(root);};
  function render(item){
-  clearTimeout(timer);
-  const expires=item?.expiresAt??(item?.updatedAt+3);
-  const rows=item&&!item.expired&&Date.now()/1000<expires?(item.recordingRows?.slice()??(item.original?[item]:[])):[];
-  // An X Space panel brings its own caption window.
-  if(document.querySelector('.jtl-x-live'))rows.length=0;
+  if(closed)return;
+  // X Spaces manages its own captions. Hiding a tab never stops capture.
+  const allowed=!document.hidden&&!document.querySelector('.jtl-x-live');
+  const {rows}=lease.read(allowed?item:null,()=>render(null));
   view.render(rows);root.classList.toggle('jtl-visible',rows.length>0);
-  if(rows.length)timer=setTimeout(()=>render(null),Math.max(0,expires*1000-Date.now()));
  }
- function close(){clearTimeout(timer);chrome.runtime.onMessage.removeListener(update);chrome.storage.onChanged.removeListener(restyle);document.removeEventListener('fullscreenchange',mount);view.dispose();root.remove();}
+ function close(){
+  if(closed)return;
+  closed=true;generation++;lease.cancel();
+  chrome.runtime.onMessage.removeListener(update);
+  chrome.storage.onChanged.removeListener(restyle);
+  document.removeEventListener('fullscreenchange',mount);
+  document.removeEventListener('visibilitychange',refresh);
+  view.dispose();root.remove();
+ }
  function update(m,sender){
-  if(sender.id!==chrome.runtime.id||sender.tab||m?.type!=='subtitle-update')return;
+  if(closed||!sender||sender.id!==chrome.runtime.id||sender.tab||m?.type!=='subtitle-update')return;
+  generation++;
   if(m.running===false)close();else render(m.item);
  }
- function restyle(changes,area){if(area==='local'&&changes.subtitleSettings)view.apply(changes.subtitleSettings.newValue||{});}
- chrome.runtime.onMessage.addListener(update);chrome.storage.onChanged.addListener(restyle);
+ function refresh(){
+  if(closed)return;
+  const requested=++generation;
+  render(null);
+  if(document.hidden)return;
+  chrome.runtime.sendMessage({type:'subtitles'}).then(reply=>{
+   if(closed||requested!==generation||!reply?.ok)return;
+   if(reply.text?.running)render(reply.text.items?.at(-1));else close();
+  },()=>{});
+ }
+ function restyle(changes,area){if(!closed&&area==='local'&&changes.subtitleSettings)view.apply(changes.subtitleSettings.newValue||{});}
+ chrome.runtime.onMessage.addListener(update);
+ chrome.storage.onChanged.addListener(restyle);
  document.addEventListener('fullscreenchange',mount);
+ document.addEventListener('visibilitychange',refresh);
+ refresh();
  mount();
- chrome.runtime.sendMessage({type:'subtitles'}).then(r=>{if(r?.ok&&r.text.running)render(r.text.items?.at(-1));else if(r?.ok)close();},()=>{});
 })();

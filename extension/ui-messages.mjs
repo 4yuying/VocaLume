@@ -1,5 +1,18 @@
 // Interface copy only. Product/model names and user-generated text stay unchanged.
 export const UI_ZH_TW = {
+  "Source font": "原文字體",
+  "Translation font": "譯文字體",
+  "Source font name": "原文字體名稱",
+  "Translation font name": "譯文字體名稱",
+  "Font name": "字體名稱",
+  "Auto by language": "依語言自動",
+  "Sans serif": "黑體",
+  "Serif": "明體／宋體",
+  "Rounded": "圓體",
+  "Kai": "楷體",
+  "Monospace": "等寬字體",
+  "Custom font": "指定字體",
+  "Enter an installed font name. If unavailable, a fallback font is used.": "輸入已安裝的字體名稱。找不到時會自動選字。",
   "Paused": "已暫停",
   "Extension": "擴充功能",
   "Mobile companion": "手機連線",

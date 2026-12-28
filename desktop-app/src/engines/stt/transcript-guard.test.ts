@@ -75,3 +75,25 @@ it('rejects further video sign-offs and subtitle credits, not everyday farewells
     expect(isOutroArtifact(text), text).toBe(false)
   }
 })
+
+it('requires a guided, verified capture window for the optional weak-onset flag', async () => {
+  const { speechEvidenceFor } = await import('./transcript-guard')
+  const w = { segment: 'x:2', speechEndSample: 24960, captureStartSample: 40000, captureEndSample: 80000,
+    guided: true, fragmentedOnset: true }
+  expect(speechEvidenceFor(.256, 2.5, w)?.fragmentedOnset).toBe(true)
+  for (const delta of [{ guided: false }, { fragmentedOnset: 'true' }, { captureEndSample: 75000 }]) {
+    expect(speechEvidenceFor(.256, 2.5, { ...w, ...delta })?.fragmentedOnset).toBeUndefined()
+  }
+  expect(speechEvidenceFor(.5, 2.5, w)?.fragmentedOnset).toBeUndefined()
+})
+
+it('validates capture length, speech time, quiet period and guided mode for a fading tail', async () => {
+  const { speechEvidenceFor } = await import('./transcript-guard')
+  const w = { segment: 't:2', speechEndSample: 20000, captureStartSample: 40000, captureEndSample: 80000,
+    guided: true, faintTail: true }
+  expect(speechEvidenceFor(.16, 2.5, w)?.faintTail).toBe(true)
+  for (const delta of [{ guided: false }, { faintTail: 'true' }, { captureEndSample: 75000 }, { speechEndSample: 29000 }]) {
+    expect(speechEvidenceFor(.16, 2.5, { ...w, ...delta })?.faintTail).toBeUndefined()
+  }
+  for (const value of [.032, .225, NaN]) expect(speechEvidenceFor(value, 2.5, w)?.faintTail).toBeUndefined()
+})

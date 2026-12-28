@@ -1,5 +1,18 @@
 // Browser extension interface strings.
 export const UI_KO = {
+  "Source font": "원문 글꼴",
+  "Translation font": "번역문 글꼴",
+  "Source font name": "원문 글꼴 이름",
+  "Translation font name": "번역문 글꼴 이름",
+  "Font name": "글꼴 이름",
+  "Auto by language": "언어별 자동",
+  "Sans serif": "고딕체",
+  "Serif": "명조체",
+  "Rounded": "둥근 글꼴",
+  "Kai": "궁서체",
+  "Monospace": "고정폭 글꼴",
+  "Custom font": "직접 지정",
+  "Enter an installed font name. If unavailable, a fallback font is used.": "설치된 글꼴 이름을 입력하세요. 없으면 자동으로 선택합니다.",
   "Paused": "일시 중지됨",
   "Extension": "확장 프로그램",
   "Tab volume": "탭 음량",
