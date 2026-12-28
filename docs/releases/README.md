@@ -1,13 +1,13 @@
 # Release and rollback guide
 
-The latest release is [4.8.0](https://github.com/4yuying/VocaLume/releases/tag/4.8.0). See the [4.8.0 release notes](4.8.0.md), [installation guide](../installation.md) and [changelog](../../CHANGELOG.md).
+The latest release is [4.9.0](https://github.com/4yuying/VocaLume/releases/tag/4.9.0). See the [4.9.0 release notes](4.9.0.md), [installation guide](../installation.md) and [changelog](../../CHANGELOG.md).
 
-For the unsigned 4.8.0 release, run the public build from main, then stage the successful run with the unsigned draft workflow. Verify the target commit, all twelve assets and the published checksums before marking it as latest. Use the numeric tag `4.8.0` for this flow. The signed workflow below uses a different tag format.
+For the unsigned 4.9.0 release, run the public build from main, then stage the successful run with the unsigned draft workflow. Verify the target commit, all twelve assets and the published checksums before marking it as latest. Use the numeric tag `4.9.0` for this flow. The signed workflow below uses a different tag format.
 
 VocaLume uses two release channels:
 
 - **Beta** tags use `beta-vX.Y.Z`. They are public previews and may be unsigned.
-- **Stable** tags use `vX.Y.Z`. Stable automation requires configured Apple and Windows signing credentials and stops before publishing when either is missing.
+- **Stable** releases use numeric tags for the unsigned workflow above. The separate signed workflow uses `vX.Y.Z` and requires Apple and Windows signing credentials.
 
 Every published release must pass extension and desktop tests before its files are attached. Each release includes:
 

@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/4yuying/VocaLume/releases/tag/4.8.0"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="最新リリース"></a>
+  <a href="https://github.com/4yuying/VocaLume/releases/tag/4.9.0"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="最新リリース"></a>
   <a href="https://github.com/clark970417-eng/VocaLume/actions/workflows/compatibility.yml"><img src="https://github.com/clark970417-eng/VocaLume/actions/workflows/compatibility.yml/badge.svg" alt="互換性・安定性チェック"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-informational" alt="対応プラットフォーム：Windows と macOS">
   <img src="https://img.shields.io/badge/status-public%20beta-orange" alt="ステータス：パブリックベータ">
@@ -34,18 +34,22 @@ VocaLume はデスクトップアプリとブラウザ拡張機能で構成さ�
 
 音声・閲覧・入力の翻訳言語はそれぞれ個別に選べます。
 
+**[4.9.0 の新機能](./releases/4.9.0.md)**
+
+ライブ字幕の区切り方を改善し、間を置いて繰り返した短い言葉を別々に表示しやすくしました。原文と訳文のフォントやチャットの訳文の色も選べます。ページ翻訳では、画面に表示中の段落と選択したテキストを優先します。アプリと拡張機能を両方更新してください。
+
 ## ダウンロード
 
-**最新版：[VocaLume 4.8.0](https://github.com/4yuying/VocaLume/releases/tag/4.8.0)**。お使いのパソコンに合うファイルを選んでください。*Source code* のアーカイブは不要です。
+**最新版：[VocaLume 4.9.0](https://github.com/4yuying/VocaLume/releases/tag/4.9.0)**。お使いのパソコンに合うファイルを選んでください。*Source code* のアーカイブは不要です。
 
 | お使いのパソコン | インストーラー |
 | --- | --- |
-| Windows x64 | [VocaLume.Setup.4.8.0.exe](https://github.com/4yuying/VocaLume/releases/download/4.8.0/VocaLume.Setup.4.8.0.exe) |
-| Mac · Apple シリコン（M1–M5） | [VocaLume-4.8.0-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/4.8.0/VocaLume-4.8.0-arm64.dmg) |
-| Mac · Intel | [VocaLume-4.8.0.dmg](https://github.com/4yuying/VocaLume/releases/download/4.8.0/VocaLume-4.8.0.dmg) |
-| ブラウザ拡張機能 · Windows（Chrome／Edge） | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.8.0/vocalume-extension-windows.zip) |
-| ブラウザ拡張機能 · 共通版（Chrome／Edge／Opera GX、Windows 接続ツール同梱） | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.8.0/vocalume-extension.zip) |
-| Linux x64 · 実験的 | [VocaLume-4.8.0.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.8.0/VocaLume-4.8.0.AppImage) |
+| Windows x64 | [VocaLume.Setup.4.9.0.exe](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume.Setup.4.9.0.exe) |
+| Mac · Apple シリコン（M1–M5） | [VocaLume-4.9.0-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0-arm64.dmg) |
+| Mac · Intel | [VocaLume-4.9.0.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0.dmg) |
+| ブラウザ拡張機能 · Windows（Chrome／Edge） | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension-windows.zip) |
+| ブラウザ拡張機能 · 共通版（Chrome／Edge／Opera GX、Windows 接続ツール同梱） | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension.zip) |
+| Linux x64 · 実験的 | [VocaLume-4.9.0.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0.AppImage) |
 
 どの Mac か分からない場合は、** → この Mac について** で「チップ」または「プロセッサ」を確認してください。インストーラーはまだコード署名されていないため、Windows や macOS でセキュリティ警告が出ることがあります。リリースページの `SHA256SUMS.txt` でダウンロードしたファイルを確認できます（[手順・英語](./installation.md#verify-downloads)）。
 

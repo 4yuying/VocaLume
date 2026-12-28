@@ -2,8 +2,11 @@
 
 This file records user-facing changes. Public previews use `beta-vX.Y.Z` tags. Stable releases use `X.Y.Z` or `vX.Y.Z` tags.
 
-## 4.9.0 - Unreleased
+## 4.9.0 - 2026-12-28
 
+- Keep short Japanese phrases on either side of a pause separate, including repeated words. Hide idle captions after the selected delay in both display modes.
+- Choose different fonts for original and translated captions. Set the translation color for YouTube and Twitch live chat.
+- Match translated text to the page font size as it changes. Keep translations with their original cards, links and paragraphs.
 - Prioritize visible paragraphs and selected text during page translation. Eligible adjacent short blocks can share a local request. Retry them separately if the result does not line up.
 - Keep bilingual labels compact, anchor the selection button to the selection and restore page content after translation stops.
 - Process eligible Japanese and English pages in parallel with local PLaMo 3 on supported Apple Silicon Macs. Other systems keep the existing translation path.

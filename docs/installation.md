@@ -4,7 +4,11 @@
 
 [Chinese installation video (~2 minutes)](https://github.com/4yuying/VocaLume/releases/download/beta-v4.6.2/VocaLume-Chrome-Setup-Guide-Final-ZH.mp4). The video uses the 4.6.0 interface. Follow the written steps below for the current App connection, model download and first capture.
 
-## Controls in 4.8.0
+## Controls in 4.9.0
+
+Update the app and extension together. Pick separate fonts for the original and translated captions. You can also enter an installed font name. In the extension, set the caption hold time to 1–6 seconds for single or four-group mode. Choose the color of translated YouTube and Twitch live chat under Text translation.
+
+Page translation prioritizes visible text and selections. To use local acceleration on supported Macs, choose PLaMo 3 in the app and desktop translation in the extension. Turn on translation in both. The first model load may take longer.
 
 **Desktop and extension controls.** Select speech and translation models in one place. Preview captions on the live screen and collapse the settings panel. Adjust playback volume or stop capture from the bottom of the extension panel.
 
@@ -18,7 +22,7 @@
 
 ## Desktop App
 
-The [4.8.0 release](https://github.com/4yuying/VocaLume/releases/tag/4.8.0) provides a DMG or ZIP for Apple Silicon (arm64) and Intel Macs, an EXE for Windows x64 and an AppImage for Linux x64. Verify the file against `SHA256SUMS.txt`. These packages have no publisher signature. Mac builds are ad hoc signed and not notarized. Quit other VocaLume versions before opening the app. A normal launch reuses local settings, models and browser companion registration.
+The [4.9.0 release](https://github.com/4yuying/VocaLume/releases/tag/4.9.0) provides a DMG or ZIP for Apple Silicon (arm64) and Intel Macs, an EXE for Windows x64 and an AppImage for Linux x64. Verify the file against `SHA256SUMS.txt`. These packages have no publisher signature. Mac builds are ad hoc signed and not notarized. Quit other VocaLume versions before opening the app. A normal launch reuses local settings, models and browser companion registration.
 
 Complete **Quick Start** and wait for the model download. Reserve several GB for models. Quality upgrades and cloud services are optional. In **Live translation**, choose the audio source and languages, then press **Start**. Stop capture before changing models. Allow microphone or system-audio permission only when using that source.
 

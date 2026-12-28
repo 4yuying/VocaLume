@@ -1,12 +1,18 @@
 # VocaLume 使用手冊
 
-[回首頁](README.zh-TW.md) · [Extension 詳細設定](extension-guide.md) · [回報問題](https://github.com/clark970417-eng/VocaLume/issues/new/choose)
+[回首頁](README.zh-TW.md) · [Extension 詳細設定](extension-guide.md) · [回報問題](https://github.com/4yuying/VocaLume/issues/new/choose)
 
 [▶ 觀看中文安裝影片（約 2 分鐘）](https://github.com/4yuying/VocaLume/releases/download/beta-v4.6.2/VocaLume-Chrome-Setup-Guide-Final-ZH.mp4)
 
 影片以 4.6.0 的介面示範下載、解壓與載入擴充功能。新版的 App 連接、模型下載與首次收音請依下方步驟操作。
 
-## 4.8.0 操作變更
+## 4.9.0 字幕與網頁翻譯
+
+請同時更新桌面版和擴充功能。在字幕設定中，可以為原文與譯文分別選擇字體。選「指定字體」時輸入已安裝的字體名稱。瀏覽器字幕的停留時間可設 1～6 秒，單組和四組模式都適用。翻譯 YouTube 或 Twitch 直播留言時，可以在「文字翻譯」調整譯文顏色。
+
+整頁翻譯會先處理畫面裡的段落。想先讀某一句可以直接選取。要在支援的 Mac 使用本機網頁加速，請在桌面版選擇 PLaMo 3，擴充功能選桌面端，兩側都開啟翻譯。初次載入模型需要一些時間。
+
+## 收音與翻譯控制
 
 **桌面與擴充介面：**桌面版把語音辨識和翻譯引擎集中到「模型」頁。直播頁可以預覽字幕，右側設定可以收合。擴充面板底部可以調整播放音量和停止收音。
 
@@ -20,22 +26,22 @@
 
 ## 安裝
 
-只從 [VocaLume 4.8.0](https://github.com/4yuying/VocaLume/releases/tag/4.8.0) 的 **Assets** 下載。`Source code` 是開發用原始碼，不是 App 安裝檔。第一次使用需要網路下載所選模型，請預留數 GB 空間。
+只從 [VocaLume 4.9.0](https://github.com/4yuying/VocaLume/releases/tag/4.9.0) 的 **Assets** 下載。`Source code` 是開發用原始碼，不是 App 安裝檔。第一次使用需要網路下載所選模型，請預留數 GB 空間。
 
 ### Mac
 
-1. 「關於這台 Mac」顯示 Apple M 系列，選 `VocaLume-4.8.0-arm64.dmg`；顯示 Intel，選 `VocaLume-4.8.0.dmg`。
+1. 「關於這台 Mac」顯示 Apple M 系列，選 `VocaLume-4.9.0-arm64.dmg`；顯示 Intel，選 `VocaLume-4.9.0.dmg`。
 2. 打開 DMG，將 **VocaLume** 拖進「應用程式」，再從那裡開啟。
 3. 目前尚未取得 Developer ID 簽章與公證。如果系統阻擋，先確認下載來源，再到「系統設定 → 隱私權與安全性」查看該 App 的開啟提示。不要關閉整台電腦的安全檢查。
 4. 依 Quick Start 完成模型下載。品質升級與雲端服務可以稍後設定。
 
 ### Windows
 
-執行 `VocaLume.Setup.4.8.0.exe`，完成安裝與 Quick Start。這是 x64 預覽版，尚未簽章；SmartScreen 可能顯示「無法辨識的應用程式」。僅在核對本 Repo 的下載與校驗值後決定是否繼續。此版本的 Windows 安裝與編譯有 CI 檢查，實體 Windows 電腦的長時間收音與品質仍待驗證。
+執行 `VocaLume.Setup.4.9.0.exe`，完成安裝與 Quick Start。這是 x64 預覽版，尚未簽章；SmartScreen 可能顯示「無法辨識的應用程式」。僅在核對本 Repo 的下載與校驗值後決定是否繼續。此版本的 Windows 安裝與編譯有 CI 檢查，實體 Windows 電腦的長時間收音與品質仍待驗證。
 
 ### Linux
 
-`VocaLume-4.8.0.AppImage` 為 x64 實驗性版本。賦予檔案執行權限後開啟；不同桌面環境的收音能力仍需個別確認。
+`VocaLume-4.9.0.AppImage` 為 x64 實驗性版本。賦予檔案執行權限後開啟；不同桌面環境的收音能力仍需個別確認。
 
 ### 瀏覽器 Extension
 
@@ -157,7 +163,7 @@ Gemini 使用官方 `generateContent` API；程式已包含請求與回應處理
 
 如果 OBS 33.0.3 的瀏覽器來源連其他網頁也顯示空白，可改用 OBS 的文字來源，勾選「從檔案讀取」，選擇 VocaLume 字幕設定中顯示的文字檔。macOS 可用支援粵語字形的字型，例如 Arial Unicode MS。
 
-仍有問題時，到 [Issues](https://github.com/clark970417-eng/VocaLume/issues/new/choose) 附上版本、電腦、瀏覽器、語言與重現步驟。App 的支援頁可匯出診斷。不要貼 API Key、私人聊天、完整個人聲音或帳號資訊。
+仍有問題時，到 [Issues](https://github.com/4yuying/VocaLume/issues/new/choose) 附上版本、電腦、瀏覽器、語言與重現步驟。App 的支援頁可匯出診斷。不要貼 API Key、私人聊天、完整個人聲音或帳號資訊。
 
 ## 核對下載
 

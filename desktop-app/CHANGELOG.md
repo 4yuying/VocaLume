@@ -5,9 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [4.9.0] - Unreleased
+## [4.9.0] - 2026-12-28
 
-- Use up to four independent Metal sequences for eligible local PLaMo 3 website requests. Preserve per-request cancellation, individual responses and a fallback for unsupported hardware.
+- Respect pauses in Japanese speech and retain repeated short phrases. Improve the handling of spoken requests.
+- Choose separate fonts for original and translated captions, including installed fonts.
+- Use multiple independent Metal sequences for eligible local PLaMo 3 website requests. Preserve per-request cancellation, individual responses and a fallback for unsupported hardware.
 
 ## [4.8.0] - 2026-12-24
 

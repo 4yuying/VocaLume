@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/4yuying/VocaLume/releases/tag/4.8.0"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="最新版本"></a>
+  <a href="https://github.com/4yuying/VocaLume/releases/tag/4.9.0"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="最新版本"></a>
   <a href="https://github.com/clark970417-eng/VocaLume/actions/workflows/compatibility.yml"><img src="https://github.com/clark970417-eng/VocaLume/actions/workflows/compatibility.yml/badge.svg" alt="兼容性与稳定性检查"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-informational" alt="平台：Windows 与 macOS">
   <img src="https://img.shields.io/badge/status-public%20beta-orange" alt="状态：公开测试版">
@@ -34,18 +34,22 @@ VocaLume 由桌面 App 与浏览器扩展组成。App 会听电脑播放的声�
 
 语音、阅读和打字可以分别选择翻译语言，不只限于日文。
 
+**[4.9.0 更新](./releases/4.9.0.md)**
+
+直播字幕改进了停顿前后的断句，连续重复的短句可以分开显示。原文和译文可以分别选择字体，聊天译文可自定义颜色。网页翻译优先处理当前可见的段落和选中的文字。请同时更新桌面端和浏览器扩展。
+
 ## 下载
 
-**最新版：[VocaLume 4.8.0](https://github.com/4yuying/VocaLume/releases/tag/4.8.0)**。直接点击适合你电脑的文件即可；**Source code 是源代码，不是安装程序。**
+**最新版：[VocaLume 4.9.0](https://github.com/4yuying/VocaLume/releases/tag/4.9.0)**。直接点击适合你电脑的文件即可；**Source code 是源代码，不是安装程序。**
 
 | 你的电脑 | 安装包 |
 | --- | --- |
-| Windows x64 | [VocaLume.Setup.4.8.0.exe](https://github.com/4yuying/VocaLume/releases/download/4.8.0/VocaLume.Setup.4.8.0.exe) |
-| Mac · Apple Silicon（M1–M5） | [VocaLume-4.8.0-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/4.8.0/VocaLume-4.8.0-arm64.dmg) |
-| Mac · Intel | [VocaLume-4.8.0.dmg](https://github.com/4yuying/VocaLume/releases/download/4.8.0/VocaLume-4.8.0.dmg) |
-| 浏览器扩展 · Windows（Chrome／Edge） | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.8.0/vocalume-extension-windows.zip) |
-| 浏览器扩展 · 通用版（Chrome／Edge／Opera GX，含 Windows 连接工具） | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.8.0/vocalume-extension.zip) |
-| Linux x64 · 实验性 | [VocaLume-4.8.0.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.8.0/VocaLume-4.8.0.AppImage) |
+| Windows x64 | [VocaLume.Setup.4.9.0.exe](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume.Setup.4.9.0.exe) |
+| Mac · Apple Silicon（M1–M5） | [VocaLume-4.9.0-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0-arm64.dmg) |
+| Mac · Intel | [VocaLume-4.9.0.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0.dmg) |
+| 浏览器扩展 · Windows（Chrome／Edge） | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension-windows.zip) |
+| 浏览器扩展 · 通用版（Chrome／Edge／Opera GX，含 Windows 连接工具） | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension.zip) |
+| Linux x64 · 实验性 | [VocaLume-4.9.0.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0.AppImage) |
 
 不知道 Mac 是哪一种？点 ** → 关于本机**，查看「芯片」或「处理器」。安装包尚未进行开发者签名，Windows 或 macOS 可能会弹出安全提示；可以用发布页上的 `SHA256SUMS.txt` 核对下载文件（[方法](./user-guide.md#核對下載)）。
 
