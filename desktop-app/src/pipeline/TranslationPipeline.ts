@@ -673,16 +673,20 @@ export class TranslationPipeline extends EventEmitter {
     // File jobs already own a dedicated signal cancelled by media-file-ipc on power-off.
     signal ??= this.translationTurn.signal
     signal.throwIfAborted()
+    const translator = this.engineManager.translator
+    const generation = this.generation
+    const revision = this.configurationRevision
+    const current = (): boolean => !signal?.aborted && this.running && generation === this.generation &&
+      revision === this.configurationRevision && translator === this.engineManager.translator && to === this.targetLanguage
     if (from === to) {
-      return from === 'zh' && this.rewritesCantonese()
-        ? this.engineManager.translator!.translate(text, from, to, {
-          cantoneseToWrittenChinese: true, previousSegments: [], glossary: this.glossary, signal
-        })
-        : text
+      if (from !== 'zh' || !translator || !this.rewritesCantonese()) return text
+      // Explicit Cantonese reported as zh still needs a real translation.
+      return recoverFinalTranslation(() => translator.translate(text, from, to, {
+        cantoneseToWrittenChinese: true, previousSegments: [], glossary: this.glossary, signal
+      }), current)
     }
     const contextual = contextualShortReply(text, from, to, sourceContext)
     if (contextual !== undefined && !this.glossary.some(entry => entry.source && text.includes(entry.source))) return contextual
-    const translator = this.engineManager.translator
     if (!translator) throw new Error('Translator engine not initialized')
     const context = { ...this.contextBuffer.forCaption(from, to, this.glossary.length ? this.glossary : undefined, sourceContext, translator.id),
       ...(this.sourceLanguage === 'yue' && (translator.id === 'hunyuan-mt-3' ||
@@ -697,10 +701,6 @@ export class TranslationPipeline extends EventEmitter {
       const cached = this.translationCache.get(text, from, to, cacheContext)
       if (cached !== undefined) return cached
     }
-    const generation = this.generation
-    const revision = this.configurationRevision
-    const current = (): boolean => !signal?.aborted && this.running && generation === this.generation &&
-      revision === this.configurationRevision && translator === this.engineManager.translator && to === this.targetLanguage
     const translated = await recoverFinalTranslation(async () => this.canRouteQuality
       ? (await this.adaptiveRouter.translate(text, from, to, context, recognitionConfidence)).translated
       : await translator.translate(text, from, to, context), current)

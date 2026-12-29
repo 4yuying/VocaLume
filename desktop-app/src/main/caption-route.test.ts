@@ -1,9 +1,27 @@
 import { describe, it, expect } from 'vitest'
-import { changedCaptionRoute, managedSpeech, missingCantoneseRewrite, writesSpeechSelections } from './caption-route'
+import { captionForDisplay, captionSessionLabel, changedCaptionRoute, managedSpeech, missingCantoneseRewrite, writesSpeechSelections } from './caption-route'
 import { profileFor, speechOptions, engineOf, whisperChoices } from '../model-catalog'
 import { resolveSpeechEngine } from '../engine-selection'
 
+it('labels the resolved caption engines, including Gemini Live and local recognition', () => {
+  expect(captionSessionLabel({ mode: 'e2e', e2eEngineId: 'gemini-live-e2e' })).toBe('Cloud Realtime (Gemini Live)')
+  const local = { mode: 'cascade', sttEngineId: 'sensevoice-sherpa', translatorEngineId: 'plamo-3' } as const
+  expect(captionSessionLabel(local)).toBe('Cascade (sensevoice-sherpa + plamo-3)')
+  expect(captionSessionLabel({ ...local, selectedSpeech: 'sense' })).toContain('SenseVoice Small')
+})
+
 describe('explicit Cantonese caption routing', () => {
+  it('preserves the spoken locale on output without relabelling automatic or Mandarin speech', () => {
+    const raw = { sourceLanguage: 'zh', targetLanguage: 'zh', sourceText: '聽日見。', translatedText: '明天見。', timestamp: 1 } as const
+    for (const selected of [undefined, 'sense', 'turbo'] as const) {
+      expect(captionForDisplay(raw, 'yue', selected)).toEqual({ ...raw, sourceLanguage: 'yue' })
+    }
+    expect(captionForDisplay(raw, 'auto')).toBe(raw)
+    expect(captionForDisplay(raw, 'zh')).toBe(raw)
+    expect(captionForDisplay(raw, 'yue', 'qasr')).toBe(raw)
+    expect(raw.sourceLanguage).toBe('zh')
+  })
+
   it('rejects copied Cantonese as written Chinese only on routes that normalize speech to zh', () => {
     const auto = { mode: 'cascade', translatorEngineId: 'rotation-controller' } as const
     for (const selectedSpeech of [undefined, 'sense', 'turbo'] as const) {

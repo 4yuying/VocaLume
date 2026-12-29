@@ -87,6 +87,13 @@ const vocabulary = {
     '여러 언어에서 로컬 모델을 공유할 수 있습니다. 다운로드해도 기존 선택은 유지됩니다. 자동 선택 시 새로 설치한 인식 모델이 사용될 수 있습니다.'
   ],
   unsupported:['Unsupported on this device','此裝置不支援','此设备不支持','この端末では非対応','이 기기에서 지원되지 않음'],
+  invalidChoice:[
+    'The saved model cannot recognize this language. Choose another model or use automatic selection.',
+    '已儲存的模型不支援這個語言。請改選其他模型或使用自動選擇。',
+    '已保存的模型不支持该语言。请改选其他模型或使用自动选择。',
+    '保存したモデルはこの言語に対応していません。別のモデルを選ぶか、自動選択に戻してください。',
+    '저장된 모델은 이 언어를 지원하지 않습니다. 다른 모델을 선택하거나 자동 선택을 사용하세요.'
+  ],
   notInstalled:['Selected · not downloaded','已選擇 · 尚未下載','已选择 · 尚未下载','選択済み・未ダウンロード','선택됨 · 다운로드 필요'],
   applySetup:[
     'Choose “Save and continue” to save the translator selection.',

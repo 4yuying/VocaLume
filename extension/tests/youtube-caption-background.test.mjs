@@ -11,7 +11,7 @@ const bindings = Object.fromEntries((await Promise.all(imports.map(async ([, nam
  return names.split(',').map(name => name.trim()).map(name => [name,module[name]]);
 }))).flat());
 
-function captureFixture({desktop = false, history, holdSeconds} = {}) {
+function captureFixture({desktop = false, history, holdSeconds, subtitleSettings = {captionMode:history?'record':'realtime'}} = {}) {
  let listener, now = Date.now();
  const requests = [], updates = [], nativeOps = [], changes = [];
  class Clock extends Date {
@@ -19,7 +19,7 @@ function captureFixture({desktop = false, history, holdSeconds} = {}) {
  }
  const chrome = {
   storage:{onChanged:{addListener:f=>changes.push(f)},local:{get:async()=>({
-   subtitleSettings:{holdSeconds,captionMode:history?'record':'realtime',captionInput:'youtube'},
+   subtitleSettings:{holdSeconds,...subtitleSettings,captionInput:'youtube'},
    speechMode:desktop?'desktop':'browser'
   }),set:async()=>{}}},
   tabs:{
@@ -61,6 +61,20 @@ function captureFixture({desktop = false, history, holdSeconds} = {}) {
  const power=enabled=>changes.forEach(f=>f({translationEnabled:{newValue:enabled}},'local'));
  return {call,native,nativeOps,requests,updates,settle,power,advance:ms=>{now+=ms;}};
 }
+
+test('an unset or unrecognized caption mode starts with the single pair shown in the popup',async()=>{
+ for(const subtitleSettings of [{},{fontSize:28},{captionMode:'unknown'}]){
+  const {call,native,power}=captureFixture({subtitleSettings});
+  assert.equal((await call({type:'subtitle-control',action:'start',tabId:7})).ok,true);
+  assert.equal((await call({type:'health'})).text.captionMode,'realtime');
+  power(false);
+  await native('前の動画です。');
+  const [item]=(await call({type:'subtitles'})).text.items;
+  assert.equal(item.original,'前の動画です。');
+  assert.equal(item.recordingRows,undefined);
+  await call({type:'subtitle-control',action:'stop'});
+ }
+});
 
 for(const record of [false,true])test('a CC heartbeat across translation switches is not a new cue: '+(record?'record':'realtime'),async()=>{
  const saved=new Map();

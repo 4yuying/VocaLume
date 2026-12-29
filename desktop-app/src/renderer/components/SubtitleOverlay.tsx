@@ -3,7 +3,7 @@ import { isSourcePreview } from '../source-preview'
 import { t, useUiLanguage } from '../ui-language'
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { absorbedAcknowledgement } from '../overlap-caption'
-import { captionFont, captionLanguage, captionBackground, captionOpacityFraction, captionOutlineStyle } from '../caption-style'
+import { captionFont, captionLanguage, captionReadingStyle, captionOpacityFraction, captionOutlineStyle } from '../caption-style'
 
 type ResizeSide = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
 const ALL_RESIZE_SIDES: readonly ResizeSide[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw']
@@ -112,14 +112,6 @@ const SPEAKER_COLORS = [
   '#a78bfa', // purple
   '#fb923c'  // orange
 ]
-
-/** Font stack with Noto Sans CJK for broader coverage */
-const BASE_FONT_FAMILY =
-  '"Noto Sans", "Noto Sans CJK JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
-
-/** Dyslexia-friendly font stack */
-const DYSLEXIA_FONT_FAMILY =
-  '"Atkinson Hyperlegible", "Noto Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
 
 /**
  * Map a confidence score (0–1) to an opacity value for text rendering.
@@ -300,6 +292,10 @@ function SubtitleOverlay(): React.JSX.Element {
   const latestCaption = useRef<number | undefined>(undefined)
   const supportsCaptionModes = windows || mac
   const recordMode = supportsCaptionModes && config.captionMode === 'record'
+  // A mode change must not tear down the result subscription and cancel
+  // the active caption's silence, overlap and previous-line deadlines.
+  const recordModeRef = useRef(recordMode)
+  useLayoutEffect(() => { recordModeRef.current = recordMode }, [recordMode])
   const [isEditing, setIsEditing] = useState(false)
   const [editValue, setEditValue] = useState('')
   const [editSaving, setEditSaving] = useState(false)
@@ -329,7 +325,7 @@ function SubtitleOverlay(): React.JSX.Element {
       // completed cue or a newer translated preview in realtime mode.
       if (isSourcePreview(result) &&
           result.timestamp > (latestCaption.current ?? 0) &&
-          (recordMode || performance.now() - lastArrival.current >= 900 || latestCaption.current === undefined)) {
+          (recordModeRef.current || performance.now() - lastArrival.current >= 900 || latestCaption.current === undefined)) {
         setProvisional(prior => prior?.translatedText && prior.timestamp >= result.timestamp ? prior : result)
         setVisible(true)
         resetSilenceTimer()
@@ -401,9 +397,11 @@ function SubtitleOverlay(): React.JSX.Element {
       setSpeakerIndex(result.speakerIndex ?? 0)
     }
 
+    // A correction keeps the original cue's silence deadline, even after it hid.
+    if (supportsCaptionModes && result.captionRevision) return
     setVisible(true)
     resetSilenceTimer()
-  }, [resetSilenceTimer, supportsCaptionModes, recordMode])
+  }, [resetSilenceTimer, supportsCaptionModes])
 
   const startDrag = (event: React.PointerEvent<HTMLDivElement>): void => {
     if (isEditMode || event.button !== 0 || !event.isPrimary || dragRef.current || resizeRef.current) return
@@ -696,8 +694,8 @@ function SubtitleOverlay(): React.JSX.Element {
   }, [handleEditSave, handleEditCancel])
 
   // Resolve display values based on accessibility settings
-  const effectiveFontSize = a11y.highContrast ? Math.max(config.fontSize + 4, 34) : config.fontSize
-  const translatedFontSize = Math.max(effectiveFontSize - 2, 16)
+  const { effectiveFontSize, translatedFontSize, effectiveSourceColor, effectiveTranslatedColor,
+    effectiveBackground, effectiveFontFamily, spacingStyle } = captionReadingStyle(config)
   const preview = !isEditing && !isEditMode && (!recordMode || provisional?.guide || isSourcePreview(provisional)) ? provisional : null
   const hasContent = preview || confirmedText || interimText
   const previous = !isEditing && !recordMode && !overlap && retained !== undefined
@@ -731,10 +729,6 @@ function SubtitleOverlay(): React.JSX.Element {
     }
   }, [captionVisible, config.position, config.hideOnHover, mac, pointerHoverActive, windows, recordMode])
 
-  const effectiveSourceColor = a11y.highContrast ? '#ffffff' : config.sourceTextColor
-  const effectiveTranslatedColor = a11y.highContrast ? '#ffff00' : config.translatedTextColor
-  const effectiveBgOpacity = a11y.highContrast ? 100 : config.backgroundOpacity
-  const effectiveBackground = captionBackground(a11y.highContrast ? '#000000' : config.backgroundColor, effectiveBgOpacity)
   const effectiveTextShadow = '0 2px 4px rgba(0,0,0,0.8)'
   const outlineStyle = captionOutlineStyle(config.showOutline, config.outlineColor, config.outlineWidth)
   const captionOpacity = captionOpacityFraction(config.captionOpacity)
@@ -742,7 +736,6 @@ function SubtitleOverlay(): React.JSX.Element {
   // Reposition mode offers all eight edges of the window itself.
   const boxResizeSides: readonly ResizeSide[] = config.position === 'top' ? ['e', 'w', 'n', 'ne', 'nw'] : ['e', 'w', 's', 'se', 'sw']
   const directPointer = windows || mac
-  const effectiveFontFamily = a11y.dyslexiaFont ? DYSLEXIA_FONT_FAMILY : BASE_FONT_FAMILY
 
   const sourceFace = (code?: string) => captionFont(code, a11y.dyslexiaFont, config.sourceFont)
   const translationFace = (code?: string) => captionFont(code, a11y.dyslexiaFont, config.translatedFont)
@@ -752,12 +745,6 @@ function SubtitleOverlay(): React.JSX.Element {
   const fadeOutTransition = staticAppearance ? 'none' : `opacity ${FADE_OUT_MS}ms ease-out`
   const fadeInTransition = staticAppearance ? 'none' : 'opacity 0.15s ease-out'
   const backdrop = captionVisible && !captionHoverHidden && !a11y.highContrast && !config.lowPowerRendering ? 'blur(8px)' : 'none'
-
-  // WCAG 1.4.12 spacing
-  const spacingStyle: React.CSSProperties = {
-    letterSpacing: a11y.letterSpacing ? `${a11y.letterSpacing}em` : undefined,
-    wordSpacing: a11y.wordSpacing ? `${a11y.wordSpacing}em` : undefined
-  }
 
   return (
     <div

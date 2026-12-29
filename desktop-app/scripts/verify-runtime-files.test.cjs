@@ -62,6 +62,23 @@ test('non-Mac packages reject leftover Apple helpers and GGUF in compiled output
   }
 })
 
+test('keep the renderer noise filter assets without duplicating the builder module or shipping Apple bridges elsewhere', t => {
+  const { root, entries } = fixture(t)
+  for (const platform of ['darwin', 'linux', 'win32']) {
+    verify(root, entries, platform, 'x64')
+    const withDuplicate = [...entries, '/node_modules/deepfilternet3-noise-filter/index.js']
+    assert.throws(() => verify(root, withDuplicate, platform, 'x64'), /DeepFilter module/)
+  }
+  for (const name of ['mlx-whisper-bridge.py', 'ane-translate-bridge.py']) {
+    const copy = fixture(t)
+    copy.write('bridge-scripts/' + name)
+    verify(copy.root, copy.entries, 'darwin', 'x64')
+    for (const platform of ['linux', 'win32']) {
+      assert.throws(() => verify(copy.root, copy.entries, platform, 'x64'), /Apple-only bridge/)
+    }
+  }
+})
+
 test('reject same-OS foreign llama binaries while retaining target backends and notices', t => {
   const { root, entries } = fixture(t)
   const pkg = '/node_modules/@node-llama-cpp/'

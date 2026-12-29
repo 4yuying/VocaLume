@@ -19,7 +19,7 @@ import { liveAudioNotice } from './settings/ConfigSummary'
 import { word } from './settings/model-words'
 import { persistSetup, readSetup, type SetupDraft } from './settings/setup-preferences'
 import { observeSetupBars } from './settings/setup-scroll'
-import { modelNames, profileFor } from '../../model-catalog'
+import { modelLanguage, modelNames, profileFor } from '../../model-catalog'
 import { InterfaceLanguage } from './InterfaceLanguage'
 import { sessionStatus, uiLocale, useUiLanguage } from '../ui-language'
 import { SpeechToneSettings } from './settings/SpeechToneSettings'
@@ -102,6 +102,8 @@ function SettingsPanel(): React.JSX.Element {
   const [draft, setDraft] = useState<SetupDraft>({})
   const library = useModelLibrary(showOnboarding || selectedTab === 'models')
   const profile = profileFor(library.status?.active, s.sourceLanguage)
+  const spoken = modelLanguage(s.sourceLanguage)
+  const invalidProfile = spoken && library.status?.invalidSelections?.includes(spoken)
   const transfer = (library.status && downloadLabel(library.status)) || (library.issue === 'error' && word('error'))
   const [onboardingChecked, setOnboardingChecked] = useState(false)
   const setupShell = useRef<HTMLDivElement>(null)
@@ -467,9 +469,9 @@ function SettingsPanel(): React.JSX.Element {
             <div className="workspace-canvas model-workspace">
             <h2>{t("Models & translation quality")}</h2>
       <ConfigSummary
-        speechChoice={library.status?.speechLocked ? word('managed') : profile ? modelNames[profile] + (!library.status?.supported.includes(profile)
+        speechChoice={library.status?.speechLocked ? word('managed') : invalidProfile ? word('invalidChoice') : profile ? modelNames[profile] + (!library.status?.supported.includes(profile)
           ? ' · ' + word('unsupported') : library.status?.installed.includes(profile) ? '' : ' · ' + word('missing')) : undefined}
-        sttEngine={resolveSettingsSpeechEngine(s.sourceLanguage, s.sttEngine, s.platform, s.macEngines)}
+        sttEngine={resolveSettingsSpeechEngine(s.sourceLanguage, s.sttEngine, s.platform, s.macEngines, library.status?.windowsJapanese)}
         whisperVariant={s.whisperVariant}
         engineMode={s.engineMode}
         sourceLanguage={s.sourceLanguage}
@@ -480,7 +482,8 @@ function SettingsPanel(): React.JSX.Element {
             {models}
           <details className="settings-disclosure"><summary>{t("Advanced settings")}</summary>
           <STTSettings
-            modelAssigned={Boolean(profile || library.status?.speechLocked)}
+            modelAssigned={Boolean(profile || invalidProfile || library.status?.speechLocked)}
+            windowsJapanese={library.status?.windowsJapanese}
             sttEngine={s.sttEngine}
             onSttEngineChange={s.setSttEngine}
             whisperVariant={s.whisperVariant}

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import type { useSettingsState } from '../hooks/useSettingsState'
 import { t } from '../ui-language'
-import { captionFont, captionLanguage, captionBackground, captionOpacityFraction, captionOutlineStyle } from '../caption-style'
+import { captionFont, captionLanguage, captionReadingStyle, captionOpacityFraction, captionOutlineStyle } from '../caption-style'
 
 type Settings = ReturnType<typeof useSettingsState>
 type Pair = { sourceText: string; translatedText: string; sourceLanguage?: string; targetLanguage?: string }
@@ -29,15 +29,20 @@ export function CaptionStage({ settings: s, monitor = false, transcriptionOnly =
   const row = active ? pair : undefined
   const source = row?.sourceLanguage ?? s.sourceLanguage
   const target = row?.targetLanguage ?? s.targetLanguage
+  const style = captionReadingStyle({
+    fontSize: s.subtitleFontSize, sourceTextColor: s.subtitleSourceColor, translatedTextColor: s.subtitleTranslatedColor,
+    backgroundColor: s.subtitleBgColor, backgroundOpacity: s.subtitleBgOpacity, accessibility: s.accessibility
+  })
   return <div className="caption-stage" role="group" aria-label={t('字幕外觀預覽')}>
     <div className="caption-sample" style={{
-      background: captionBackground(s.subtitleBgColor, s.subtitleBgOpacity),
+      background: style.effectiveBackground,
       opacity: captionOpacityFraction(s.captionOpacity),
-      fontSize: s.subtitleFontSize,
+      fontSize: style.effectiveFontSize,
+      fontFamily: style.effectiveFontFamily,
       ...captionOutlineStyle(s.showOutline, s.outlineColor, s.outlineWidth)
     }}>
-      <div lang={captionLanguage(source)} style={{ fontFamily: captionFont(source, s.accessibility.dyslexiaFont, s.sourceFont), color: s.subtitleSourceColor }}>{row?.sourceText ?? t('原文字幕')}</div>
-      {!transcriptionOnly && <div lang={captionLanguage(target)} style={{ fontFamily: captionFont(target, s.accessibility.dyslexiaFont, s.translatedFont), color: s.subtitleTranslatedColor, fontSize: Math.max(16, s.subtitleFontSize - 2) }}>
+      <div lang={captionLanguage(source)} style={{ fontFamily: captionFont(source, s.accessibility.dyslexiaFont, s.sourceFont), color: style.effectiveSourceColor, ...style.spacingStyle }}>{row?.sourceText ?? t('原文字幕')}</div>
+      {!transcriptionOnly && <div lang={captionLanguage(target)} style={{ fontFamily: captionFont(target, s.accessibility.dyslexiaFont, s.translatedFont), color: style.effectiveTranslatedColor, fontSize: style.translatedFontSize, ...style.spacingStyle }}>
         {row?.translatedText ?? t('翻譯字幕')}
       </div>}
     </div>

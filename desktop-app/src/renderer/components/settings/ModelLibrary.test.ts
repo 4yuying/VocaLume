@@ -254,12 +254,22 @@ it('retains the panel state for identical IPC polls only', () => {
   expect(mergeModelStatus(undefined, copy)).toBe(copy)
   expect(mergeModelStatus(ready, copy)).toBe(ready)
   for (const change of [
+    { invalidSelections: ['yue'] }, { windowsJapanese: 'sensevoice-sherpa' },
     { busy: 'haas5' }, { localImport: true }, { progress: 0 }, { failure: 'haas8' }, { active: { ...ready.active, ja: 'sense' } },
     { installed: ['haas8', ...ready.installed.slice(1)] }, { supported: ready.supported.slice(1) }
   ] satisfies Partial<ModelStatus>[]) {
     const next = { ...copy, ...change }
     expect(mergeModelStatus(ready, next)).toBe(next)
   }
+})
+
+it('offers Auto for an incompatible saved model without offering it for Cantonese', () => {
+  const state: ModelStatus = { ...ready, active: { zh: 'base' }, invalidSelections: ['yue'] }
+  const html = render('yue', 'zh', state)
+  expect(html).toContain('The saved model cannot recognize this language.')
+  expect(html).toContain('Use automatic selection')
+  expect(html).not.toContain(modelNames.base)
+  expect(render('yue', 'zh', { ...state, speechLocked: true })).not.toContain('Use automatic selection')
 })
 
 it('identifies a saved but unsupported recognizer and keeps automatic selection reachable', () => {

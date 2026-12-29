@@ -55,6 +55,8 @@ export interface ModelStatus {
   supported: SpeechModel[]
   installed: LocalModel[]
   active: SpeechSelections
+  invalidSelections?: ModelLanguage[]
+  windowsJapanese?: 'haas-ja-fast' | 'sensevoice-sherpa' | 'whisper-local'
   speechLocked?: boolean
   busy?: LocalModel
   progress?: number

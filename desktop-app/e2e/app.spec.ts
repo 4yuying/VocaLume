@@ -342,6 +342,8 @@ test.describe('Window management', () => {
     await expect.poll(overlayHeight).toBeLessThan(recordHeight)
     await expect(card.getByText(/^Translation [1-5]$/)).toHaveCount(1)
     await expect(card.getByText('Translation 5', { exact: true })).toBeAttached()
+    // No new speech arrives to restart the silence timer after switching modes.
+    await expect(card).toHaveCSS('opacity', '0', { timeout: 6500 })
 
     await app.evaluate(({ BrowserWindow }) => {
       const overlay = BrowserWindow.getAllWindows().find(window => window.webContents.getURL().endsWith('#/subtitle'))!

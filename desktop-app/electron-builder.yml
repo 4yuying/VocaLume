@@ -57,6 +57,8 @@ mac:
     - &excludeBenchOutput '!out/{benchmark-*,speech-benchmark-*}/**'
     - &excludeModelWeights '!out/**/*.[gG][gG][uU][fF]'
     - &excludeDevOutput '!out/**/*.{test.*,spec.*,tsbuildinfo,d.ts,d.ts.map}'
+    # Vite bundles the renderer import. Keep out/renderer/vad/deepfilter intact.
+    - &excludeDeepFilterModule '!**/node_modules/deepfilternet3-noise-filter{,/**/*}'
     # Jinja's declaration maps point TypeScript editors to source files.
     # Keep the runtime builds, JavaScript maps, package metadata and notices.
     - '!**/node_modules/@huggingface/jinja/dist/*.d.ts.map'
@@ -138,7 +140,7 @@ win:
     - '!**/node_modules/@huggingface/transformers/dist/{transformers,transformers.min,transformers.web,transformers.web.min}.js{,.map}'
     - '!**/node_modules/@huggingface/transformers/dist/ort-wasm-*.{mjs,wasm}'
     - '!**/node_modules/kokoro-js/dist/kokoro.web.js'
-    - '!**/node_modules/deepfilternet3-noise-filter{,/**/*}'
+    - *excludeDeepFilterModule
     # Windows routes the virtual microphone through the selected renderer output.
     - '!**/node_modules/{naudiodon,segfault-handler}{,/**/*}'
   asarUnpack:
@@ -153,13 +155,7 @@ linux:
       arch:
         - x64
   category: Utility
-  # Preserve the Python bridges without copying Mach-O helpers into AppImage.
-  extraResources:
-    - from: 'resources/'
-      to: 'bridge-scripts/'
-      filter:
-        - 'ane-translate-bridge.py'
-        - 'mlx-whisper-bridge.py'
+  # The shared extraResources already includes the cross-platform Python bridges.
   files:
     - *compiledApp
     - *appManifest
@@ -168,6 +164,7 @@ linux:
     - *excludeModelWeights
     - *excludeDevOutput
     - *excludeTransformersSources
+    - *excludeDeepFilterModule
     - '!**/node_modules/onnxruntime-node/bin/napi-v3/{darwin,win32}{,/**/*}'
     - '!**/node_modules/onnxruntime-node/bin/napi-v3/linux/!(${arch}){,/**/*}'
     - '!**/node_modules/@kutalia/whisper-node-addon/dist/{darwin-*,mac-*,win-*,win32-*}{,/**/*}'

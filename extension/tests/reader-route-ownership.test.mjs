@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import '../reader/text-tools.js';
 
 const source = readFileSync(new URL('../reader/content.js', import.meta.url),'utf8');
 function part(start, stop) {
@@ -25,10 +26,10 @@ function fixture(mode='bilingual',max=true) {
     CHATTER:'chat',followsParagraph:()=>false,
     lineRequest:()=>undefined,reorderPending(){},throttledPill(){},pumpReviews(){},queueGaps(){},resetGaps(){},
     schedule:(run,_priority,owner,_size,_wide,_pack,key,_selection,group)=>new Promise((resolve,reject)=>{
-      queue.push({owner,key,group,reject,dispatch:()=>run(false).then(resolve,reject)});
+      queue.push({owner,key,group,resolve,reject,dispatch:()=>run(false).then(resolve,reject)});
     }),
-    request:(text,_direction,_priority,_local,_terms,preview,_prose,run,_heading,_opening,retryAllowed)=>new Promise((resolve,reject)=>{
-      calls.push({text,preview,run,resolve,reject,retryAllowed});
+    request:(text,_direction,_priority,_local,terms,preview,_prose,run,heading,_opening,retryAllowed)=>new Promise((resolve,reject)=>{
+      calls.push({text,terms,preview,run,heading,resolve,reject,retryAllowed});
     }),
     renderBlock(el,value) {
       paints.push([el,value]);
@@ -55,6 +56,151 @@ function fixture(mode='bilingual',max=true) {
     start:api.translateBlock,detach:el=>api.detachBlock(el,page.blocks.get(el)),
     dispatch:()=>queue.shift().dispatch()};
 }
+
+function navigation(f) {
+  const events={}, listen=(name,callback)=>{events[name]=callback;};
+  Object.assign(f.env,{addEventListener:listen,window:{navigation:{addEventListener:listen}}});
+  vm.runInContext(part('let selectionGeneration =','function undoSwap('),f.env);
+  return (href,event='currententrychange')=>{f.env.location.href=href;events[event]();};
+}
+
+for (const mode of ['bilingual','replace']) test('SPA keeps the same sentence but changes its meaning — '+mode,async()=>{
+  const f=fixture(mode), go=navigation(f), el=f.add('Proceed to gate 19.');
+  const near={isConnected:true,source:'Check your boarding pass.',parentElement:{},
+    matches:selector=>selector==='p,h1,h2,h3,h4,blockquote'};
+  el.previousElementSibling=near;
+  el.parentElement=near.parentElement;
+  el.parts=[el.source];
+  f.env.T.readingTerms=globalThis.VocaLumeReaderText.readingTerms;
+  Object.assign(f.env,{SKIP_SELECTOR:'script',lineOwners:new WeakMap(),lastLineOwner:0});
+  const first=f.start(el), request=f.dispatch();
+  assert.equal(f.calls[0].terms[0].target,'登機門');
+  f.calls[0].resolve('前往十九號登機門。');
+  await Promise.all([first,request]);
+  go('first');
+  assert.equal(f.observed.length,0);
+  near.source='The park is open.';
+  go('second'); go('second','popstate');
+  assert.deepEqual(f.observed,[el]);
+  assert.equal(f.page.done,0);
+  if (mode==='replace') assert.deepEqual(f.restored,['前往十九號登機門。']);
+  else assert.deepEqual(f.paints.at(-1),[el,null]);
+  const second=f.start(el), next=f.dispatch();
+  assert.equal(f.calls[1].terms.length,0);
+  assert.equal(f.calls[1].run,2);
+  f.calls[1].resolve('前往十九號門。');
+  await Promise.all([second,next]);
+  assert.equal(mode==='replace'?f.writes.at(-1):f.paints.at(-1)[1],'前往十九號門。');
+  assert.deepEqual([f.page.pending,f.page.done,f.page.failed],[0,1,0]);
+});
+
+test('SPA mutation fallback preserves an edited output and never resends a newly private paragraph',async()=>{
+  const f=fixture(), el=f.add('They opened the doors to the public.');
+  el.matches=selector=>selector.startsWith(':is(main > article,');
+  f.env.T.articleHeading=()=> 'The gardeners arrived.';
+  const first=f.start(el), request=f.dispatch();
+  assert.equal(f.calls[0].heading,'The gardeners arrived.');
+  f.calls[0].resolve('他們對外開放。');
+  await Promise.all([first,request]);
+  f.page.blocks.get(el).output.textContent='Updated by the site';
+  el.denied=true;
+  f.env.location.href='second';
+  Object.assign(f.env,{splitMoves:null,setTimeout:()=>1});
+  const update=vm.runInContext(part('function updateBlocks(', 'function clearPage(')+'updateBlocks',f.env);
+  update([{type:'childList',target:{nodeType:1,closest:()=>null},addedNodes:[{nodeType:3}],removedNodes:[]}]);
+  assert.deepEqual(f.observed,[el]);
+  await f.start(el);
+  assert.equal(f.page.blocks.has(el),false);
+  assert.deepEqual(f.paints,[[el,'他們對外開放。']]);
+  assert.deepEqual([f.calls.length,f.queue.length,f.page.done],[1,0,0]);
+});
+
+for (const max of [false,true]) test('SPA round trip retires in-flight work but keeps independent output, parallel='+max,async()=>{
+  const f=fixture('bilingual',max), go=navigation(f), stable=f.add('Garden hours.'), el=f.add();
+  const first=f.start(stable), request=f.dispatch();
+  f.calls[0].resolve('開放時間');
+  await Promise.all([first,request]);
+  const old=f.start(el), pending=f.dispatch();
+  f.calls[1].preview('舊');
+  go('second'); go('first');
+  assert.deepEqual(f.observed,[el]);
+  assert.equal(f.calls[1].retryAllowed(),false);
+  const fresh=f.start(el), next=f.dispatch();
+  f.calls[1].preview('遲到');
+  f.calls[1].resolve('過期');
+  await Promise.all([old,pending]);
+  assert.deepEqual([f.page.pending,f.page.done],[1,1]);
+  f.calls[2].resolve('新');
+  await Promise.all([fresh,next]);
+  assert.deepEqual(f.paints,[[stable,'開放時間'],[el,'舊…'],[el,null],[el,'新']]);
+  assert.deepEqual([f.page.pending,f.page.done,f.page.failed],[0,2,0]);
+});
+
+async function pairedCards(reference='') {
+  const f=fixture('bilingual',false), go=navigation(f), a=f.add('Opening hours.'), b=f.add('Tickets.');
+  a.parentElement=b.parentElement={};
+  a.nextSibling=a.nextElementSibling=b;
+  const tasks=[f.start(a),f.start(b)], jobs=f.queue.splice(0);
+  for (const job of jobs) job.pack={text:job.owner.source,entry:f.page.blocks.get(job.owner),direction:'en-zh',run:1,generation:1};
+  f.env.T.acceptLines=globalThis.VocaLumeReaderText.acceptLines;
+  f.env.chrome={runtime:{sendMessage:async()=>({ok:true,text:'開放時間\n購票處'})}};
+  const send=vm.runInContext(part('function lineCurrent(', 'function paragraphStarted(')+
+    part('function adjacentLines(', '// ceil(')+part('async function sendLines(', '// Give an article')+'sendLines',f.env);
+  await send({jobs,text:a.source+'\n'+b.source,reference});
+  await Promise.all(tasks);
+  assert.equal(f.page.done,2);
+  return {...f,a,b,go};
+}
+
+test('SPA anchor jumps retain an intact pair until one card changes after navigation',async()=>{
+  const f=await pairedCards();
+  f.go('first#intro','hashchange'); f.go('first#end','hashchange');
+  assert.deepEqual([f.page.done,f.observed.length,f.queue.length],[2,0,0]);
+  f.b.source='A different card.';
+  Object.assign(f.b,{nodeType:1,closest:q=>q==='[data-vlr-block]'?f.b:null});
+  f.env.splitMoves=null;
+  const update=vm.runInContext(part('function updateBlocks(', 'function clearPage(')+'updateBlocks',f.env);
+  update([{type:'childList',target:f.b,addedNodes:[{nodeType:3}],removedNodes:[]}]);
+  assert.deepEqual(f.observed,[f.a,f.b]);
+  assert.deepEqual([f.page.done,f.page.pending,f.queue.length],[0,0,0]);
+});
+
+for (const action of ['reference','private','separated','restore']) test('SPA paired cards — '+action,async()=>{
+  const f=await pairedCards(action==='reference'?'The museum opened.':'');
+  if (action==='private') f.b.denied=true;
+  if (action==='separated') f.a.nextSibling={nodeType:3,nodeValue:'new content'};
+  if (action==='restore') {
+    f.page.active=false;
+    f.env.document={querySelectorAll:()=>[]};
+    vm.runInContext(part('function clearPage(', 'function stopPage(')+'clearPage()',f.env);
+  }
+  f.go('second');
+  assert.deepEqual(f.observed,action==='restore'?[]:[f.a,f.b]);
+  assert.equal(f.page.done,0);
+  if (action==='private') await f.start(f.b);
+  assert.deepEqual([f.queue.length,f.calls.length],[0,0]);
+  assert.deepEqual(f.paints.slice(-2),[[f.a,null],[f.b,null]]);
+});
+
+for (const max of [false,true]) test('SPA drops unsent work while an obsolete request times out, parallel='+max,async()=>{
+  const f=fixture('bilingual',max), go=navigation(f), a=f.add(), b=f.add('Waiting for a slot.');
+  const old=f.start(a), pending=f.dispatch();
+  for (const href of ['first#one','first#two','second']) {
+    const queued=f.start(b);
+    assert.equal(f.queue.length,1);
+    go(href);
+    assert.equal(f.queue.length,0);
+    await queued;
+    assert.deepEqual([f.page.pending,f.page.failed,f.calls.length],[0,0,1]);
+  }
+  const fresh=f.start(a), next=f.dispatch();
+  f.calls[0].reject(Error('translate timed out'));
+  await Promise.all([pending,old]);
+  assert.deepEqual([f.page.pending,f.page.failed],[1,0]);
+  f.calls[1].resolve('新譯文');
+  await Promise.all([fresh,next]);
+  assert.deepEqual(f.paints,[[a,'新譯文']]);
+});
 
 for (const outcome of ['result','error','advanced run']) {
   test('an SPA reusing a node and source cannot receive stale work — '+outcome, async ()=>{

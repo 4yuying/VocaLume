@@ -1,4 +1,6 @@
 import { mkdirSync } from 'node:fs'
+import { availableParallelism, totalmem } from 'node:os'
+import { resolveWindowsJapaneseFallback } from '../engine-selection'
 import { managedSpeech } from './caption-route'
 import { extname, join } from 'node:path'
 import { downloadGGUF, downloadModel, downloadModelAsset, installedGGUFPath, isGGUFDownloaded, getModelsDir,
@@ -10,7 +12,7 @@ import { haasFile, haasModels, haasBinaryAvailable } from '../engines/stt/haas-l
 import { isSenseVoiceModelInstalled, SenseVoiceSherpaEngine } from '../engines/stt/SenseVoiceSherpaEngine'
 import { ensureKoreanZipformerModel, isKoreanZipformerModelInstalled, verifyKoreanZipformerModel } from '../engines/stt/KoreanZipformerEngine'
 import { modelLanguage, modelLanguages, speechModels, speechOptions, whisperChoices, profileFor,
-  type LocalModel, type ModelStatus, type SpeechModel, type SpeechSelections } from '../model-catalog'
+  type LocalModel, type ModelLanguage, type ModelStatus, type SpeechModel, type SpeechSelections } from '../model-catalog'
 
 const text = { plamo: PLAMO_3_VARIANTS.Q4_K_M!, hymt: HY_MT3_VARIANTS.Q4_K_M! }
 function supported(candidates: readonly SpeechModel[] = speechModels):SpeechModel[] {
@@ -39,14 +41,22 @@ export function modelStatus(saved?:SpeechSelections):ModelStatus {
   const available=supported()
   const all:LocalModel[]=[...available,'plamo','hymt']
   const active:SpeechSelections={}
+  const invalidSelections: ModelLanguage[] = []
   for (const l of modelLanguages) {
     const p=profileFor(saved,l)
     // Keep the saved choice visible so the existing Auto action can clear it.
     if (p) active[l]=p
+    else if (saved?.[l] && String(saved[l]) !== 'auto') invalidSelections.push(l)
   }
   const present = all.filter(installed)
+  // The library can offer a download before the advanced selector can run Haas.
+  const windowsJapanese = process.platform !== 'win32' ? undefined : process.arch !== 'x64' ? 'whisper-local'
+    : present.includes('haas8') || present.includes('haas5') ? 'haas-ja-fast'
+    : resolveWindowsJapaneseFallback({
+      logicalCpus: availableParallelism(), totalMemoryBytes: totalmem(), senseVoiceInstalled: present.includes('sense')
+    })
   if (failed && present.includes(failed.id)) failed = undefined
-  return {supported:available,installed:present,active,busy:current?.id,progress:current?.percent,
+  return {supported:available,installed:present,active,invalidSelections,windowsJapanese,busy:current?.id,progress:current?.percent,
     failure:failed?.id,localImport:(current ?? failed)?.localImport}
 }
 export function validChoice(lang:unknown,id:unknown):boolean {

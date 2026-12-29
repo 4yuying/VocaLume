@@ -1,4 +1,5 @@
 (() => {
+  if (globalThis.VocaLumePageLanguage) return;
   const key = 'vocalume.uiLanguage';
   const regionKey = 'vocalume.uiRegionLocale';
   const locales = ['zh-TW', 'zh-CN', 'en', 'ja', 'ko'];

@@ -122,6 +122,18 @@ async function boot(pipeline: unknown = null) {
   }
 }
 
+it('lets Auto clear only the incompatible Cantonese preference after an upgrade', async () => {
+  fixture.saved = JSON.stringify({ zh: 'base', yue: 'base' })
+  const api = await boot()
+  const state = await api.status()
+  expect(state.invalidSelections).toEqual(['yue'])
+  expect(state.active).toEqual({ zh: 'base' })
+  expect(() => api.resolved('yue')).toThrow(/模型庫/)
+  expect((await api.select('yue', 'auto')).invalidSelections).toEqual([])
+  expect(JSON.parse(fixture.saved)).toEqual({ zh: 'base' })
+  expect(request).not.toHaveBeenCalled()
+})
+
 it('pauses after real bytes arrive, resumes after reload and shares one completed weight across five language choices', async () => {
   let api = await boot()
   request.mockImplementationOnce(async (_url, init) => new Response(new ReadableStream<Uint8Array>({
@@ -174,7 +186,9 @@ it('switches models independently in all five languages after a local import and
   fixture.sense = true // Already installed legacy runtime, no native engine runs.
   const saved = { ja: 'haas5', zh: 'sense', en: 'sense', ko: 'sense', yue: 'sense' } as const
   let api = await boot()
+  expect(['whisper-local', 'sensevoice-sherpa']).toContain((await api.status()).windowsJapanese)
   expect((await api.importLocal()).installed).toContain('haas5')
+  expect((await api.status()).windowsJapanese).toBe('haas-ja-fast')
   expect((await api.status()).active).toEqual({})
   const languages = ['ja', 'zh', 'en', 'ko', 'yue'] as const
   for (const lang of languages) await api.select(lang, saved[lang])

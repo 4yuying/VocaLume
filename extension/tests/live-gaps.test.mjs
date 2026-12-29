@@ -67,18 +67,35 @@ test('popup volume reaches the connected player with the same access checks',asy
  await call({type:'offscreen-stop'});assert.equal((await adjust('read')).ok,false);
 });
 async function capture(url,captionInput='auto',selected){
- let listener,updated;const injected=[];
+ let listener,updated,scripts;const injected=[];
  class NativeClient{async request(op,f){if(op==='browser-claim'&&selected)return {role:selected,subscription:f.subscription};return {role:'browser'};}close(){}}
  const chrome={storage:{local:{get:async()=>({subtitleSettings:{captionMode:'realtime',captionInput}}),set:async()=>{}}},
-  scripting:{insertCSS:async()=>{},executeScript:async o=>injected.push(o.target.tabId)},
+  scripting:{insertCSS:async()=>{},executeScript:async o=>{injected.push(o.target.tabId);scripts=o.files;}},
   tabs:{get:async()=>({url}),sendMessage:async()=>{},onRemoved:{addListener(){}},onUpdated:{addListener:f=>updated=f}},
   offscreen:{hasDocument:async()=>true},tabCapture:{getMediaStreamId:async()=>'s'},
   runtime:{getURL:p=>'x/'+p,onMessage:{addListener:f=>listener=f},sendMessage:async()=>({ok:true})}};
  vm.runInNewContext(source('background.js'),{...cloud,...policy,...taiwan,...youtubeGlossary,NativeClient,RecordingQueue,ResultGate,CueCursor,chrome,URLSearchParams,AbortSignal,AbortController,Date,console,setTimeout:()=>1,clearTimeout(){}});
  const control=action=>new Promise(r=>listener({type:'subtitle-control',action,tabId:7},{},r));
  const started=await control('start');assert.equal(started.ok,true,started.error);
- return {injected,control,update:async(id,status)=>{updated(id,{status});await flush();}};
+ return {injected,scripts,control,update:async(id,status)=>{updated(id,{status});await flush();}};
 }
+test('floating caption status follows the interface language without duplicate listeners on restart',async()=>{
+ const {scripts}=await capture('https://example.test/');
+ const listeners=[],line={setAttribute(){},textContent:''};
+ const ctx={document:{querySelector:()=>line,querySelectorAll:()=>[line]},navigator:{languages:['en']},addEventListener(){},
+  chrome:{storage:{local:{get:async()=>({'vocalume.uiLanguage':'ja'})},onChanged:{addListener:f=>listeners.push(f)}}}};
+ ctx.window=ctx;ctx.top=ctx;
+ const inject=()=>vm.runInNewContext(scripts.map(read).join('\n'),ctx);
+ inject();await flush();
+ ctx.VocaLumePageLanguage.bind(line,'翻譯未完成');
+ assert.equal(line.textContent,'翻訳未完了');
+ inject();await flush();
+ assert.equal(listeners.length,1);
+ for(const [locale,expected] of [['ko','번역 미완료'],['zh-CN','翻译未完成'],['en','Translation incomplete'],['zh-TW','翻譯未完成']]){
+  listeners[0]({'vocalume.uiLanguage':{newValue:locale}},'local');
+  assert.equal(line.textContent,expected);
+ }
+});
 test('reloading the captured tab injects the window again, and nothing else does',async()=>{
  const h=await capture('https://x.com/home');assert.equal(h.injected.length,1);
  await h.update(7,'loading');await h.update(8,'complete');assert.equal(h.injected.length,1);

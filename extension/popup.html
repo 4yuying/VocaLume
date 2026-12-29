@@ -136,8 +136,9 @@
         </div>
         <div class="field-row">
           <label for="captionInput" title="下次開始收音時套用">字幕來源<select id="captionInput"><option value="auto">Automatic</option><option value="audio">語音辨識</option><option value="player">僅影片聲音</option><option value="youtube">YouTube CC</option></select></label>
-          <label for="captionMode">字幕顯示<select id="captionMode"><option value="realtime" title="單組字幕 · 等待完整譯文">單組字幕</option><option value="record" title="四組字幕 · 保留完整記錄">四組字幕</option></select></label>
+          <label for="captionMode">字幕顯示<select id="captionMode" aria-describedby="captionModeHint"><option value="realtime" title="單組字幕 · 等待完整譯文">單組字幕</option><option value="record" title="四組字幕 · 保留完整記錄">四組字幕</option></select></label>
         </div>
+        <p id="captionModeHint" class="feedback" role="status" hidden></p>
         <div class="field-row">
           <label for="position">顯示位置<select id="position"><option value="6">靠近底部</option><option value="12">稍微提高</option><option value="20">畫面中下方</option></select></label>
           <label for="holdSeconds" class="range-field" title="最後一組字幕停留時間"><span class="range-head">停留時間 <output id="holdSecondsValue">3 秒</output></span><input id="holdSeconds" type="range" min="1" max="6" step="1" value="3"></label>

@@ -51,6 +51,21 @@ it('does not publish an optional engine that finishes loading after retirement',
   await manager.disposeEngines()
 })
 
+it('rejects a saved network quality engine before initialization for offline captions', async () => {
+  const manager = new EngineManager()
+  const local = { id: 'plamo-3', name: 'PLaMo', isOffline: true, initialize: async () => {},
+    translate: async () => '', dispose: async () => {} }
+  const cloud = { ...local, id: 'google-public-translate', isOffline: false, initialize: vi.fn(async () => {}) }
+  manager.translator = local
+  manager.registerTranslator(cloud.id, () => cloud)
+  try {
+    await expect(manager.initQualityTranslator(cloud.id, new EventEmitter())).rejects.toThrow(/offline quality/)
+    expect(cloud.initialize).not.toHaveBeenCalled()
+    expect(manager.qualityTranslator).toBeNull()
+    expect(manager.translator).toBe(local)
+  } finally { await manager.disposeEngines() }
+})
+
 it('hands a matching translator to its next owner without disposing it', async () => {
   const manager = new EngineManager()
   const dispose = vi.fn(async () => {})

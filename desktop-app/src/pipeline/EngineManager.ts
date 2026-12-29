@@ -272,6 +272,8 @@ export class EngineManager {
       if (engine === this.translator) throw new Error('The quality factory returned the primary translator')
       candidate = engine
       turn.throwIfAborted()
+      // A stale quality preference must not send longer captions off device.
+      if (this.translator?.isOffline && !engine.isOffline) throw new Error('Offline captions require an offline quality engine')
       timer = setTimeout(() => cancel.abort(new Error(
         `Quality translator initialization timed out after ${ENGINE_INIT_TIMEOUT_MS / 1000}s`
       )), ENGINE_INIT_TIMEOUT_MS)

@@ -1,5 +1,6 @@
 import { FittingSelect } from './FittingSelect'
 import { resolveMacSpeechEngine, resolveSpeechEngine, type MacEngineAvailability } from '../../../engine-selection'
+import type { ModelStatus } from '../../../model-catalog'
 import { t } from '../../ui-language'
 import React from 'react'
 import { Section } from './Section'
@@ -8,6 +9,7 @@ import type { SttEngineType, WhisperVariantType, SourceLanguage } from './shared
 
 interface STTSettingsProps {
   modelAssigned?: boolean
+  windowsJapanese?: ModelStatus['windowsJapanese']
   sttEngine: SttEngineType
   onSttEngineChange: (v: SttEngineType) => void
   whisperVariant: WhisperVariantType
@@ -21,14 +23,16 @@ interface STTSettingsProps {
 }
 
 export function resolveSettingsSpeechEngine(source: SourceLanguage, engine: SttEngineType, platform: string,
-  mac: MacEngineAvailability | null): SttEngineType {
+  mac: MacEngineAvailability | null, windowsJapanese?: ModelStatus['windowsJapanese']): SttEngineType {
+  if (platform === 'win32' && source === 'ja' && windowsJapanese === 'sensevoice-sherpa') return windowsJapanese
   return mac ? resolveMacSpeechEngine(source, engine, mac)
-    : resolveSpeechEngine(source, engine, platform === 'win32', 'whisper-local',
+    : resolveSpeechEngine(source, engine, platform === 'win32' && windowsJapanese === 'haas-ja-fast', 'whisper-local',
       platform === 'win32' || platform === 'linux' ? 'korean-zipformer' : 'sensevoice-sherpa')
 }
 
 export function STTSettings({
   modelAssigned,
+  windowsJapanese,
   sttEngine,
   onSttEngineChange,
   whisperVariant,
@@ -43,7 +47,7 @@ export function STTSettings({
   // Kotoba-Whisper outputs JA only — show when source is JA or auto, on Apple Silicon
   const showKotobaWhisper = macEngines?.appleSilicon && (sourceLanguage === 'ja' || sourceLanguage === 'auto')
 
-  const route = (engine: SttEngineType) => resolveSettingsSpeechEngine(sourceLanguage, engine, platform, macEngines)
+  const route = (engine: SttEngineType) => resolveSettingsSpeechEngine(sourceLanguage, engine, platform, macEngines, windowsJapanese)
   const effectiveEngine = route(sttEngine)
   const usesHaas = effectiveEngine.startsWith('haas-ja-')
   const hasLanguageDefault = /^(zh|yue|en|ko)(?:-|$)/i.test(sourceLanguage)
@@ -58,7 +62,7 @@ export function STTSettings({
         disabled={disabled || automaticEngine}
         aria-label={t("STT engine")}
       >
-        {(macEngines?.haasJa || platform === 'win32') && sourceLanguage === 'ja' && <>
+        {sourceLanguage === 'ja' && route('haas-ja-fast') === 'haas-ja-fast' && <>
           <option value="haas-ja-recommended">Haas-ja · {t("Recommended")}</option>
           <option value="haas-ja-fast">Haas-ja · {t("Fastest recognition")}</option>
         </>}

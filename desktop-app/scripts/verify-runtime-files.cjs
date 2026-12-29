@@ -54,6 +54,8 @@ module.exports = function verifyRuntimeFiles(resources, entries, platform, arch)
       'Foreign llama binary: ' + entry)
     assert(!/\/node_modules\/@huggingface\/transformers\/(?:src|types)(?:\/|$)/.test(entry),
       'Transformers development files in package: ' + entry)
+    assert(!/\/node_modules\/deepfilternet3-noise-filter(?:\/|$)/.test(entry),
+      'Renderer-only DeepFilter module in package: ' + entry)
     assert(!/^\/out\/.*\.gguf$/i.test(entry), 'Unexpected model weight in package: ' + entry)
   }
   for (const name of ['transformers.node.mjs', 'transformers.node.cjs']) {
@@ -73,6 +75,10 @@ module.exports = function verifyRuntimeFiles(resources, entries, platform, arch)
     if (arch === 'arm64') verifyHaas(resources)
   }
   if (platform !== 'darwin') {
+    for (const name of ['ane-translate-bridge.py', 'mlx-whisper-bridge.py']) {
+      assert(!fs.lstatSync(path.join(resources, 'bridge-scripts', name), { throwIfNoEntry: false }),
+        'Apple-only bridge outside macOS: ' + name)
+    }
     const bin = path.join(resources, 'bridge-scripts/bin')
     if (fs.lstatSync(bin, { throwIfNoEntry: false })) {
       assert(fs.lstatSync(bin).isDirectory() && fs.readdirSync(bin).length === 0, 'Unexpected native bridge outside macOS')

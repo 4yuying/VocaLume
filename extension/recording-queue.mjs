@@ -221,9 +221,10 @@ export class RecordingQueue {
     try{
      const translated=await Promise.race([this.translate(entry.original,entry),
       new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('翻譯逾時，可重試')),this.timeoutMs);})]);
-     if(generation!==this.generation)continue;
+     // A recovered desktop final can replace this manual retry in place.
+     if(generation!==this.generation||entry.state!=='working')continue;
      entry.translated=translated;delete entry.error;this.changeState(entry,'done');
-    }catch(error){if(generation!==this.generation)continue;entry.error=String(error.message||error);this.changeState(entry,'failed');}
+    }catch(error){if(generation!==this.generation||entry.state!=='working')continue;entry.error=String(error.message||error);this.changeState(entry,'failed');}
     finally{clearTimeout(timer);}
     try{await this.persist([entry]);this.compact(entry);}catch(error){this.onError(error);break;}
     this.onChange();

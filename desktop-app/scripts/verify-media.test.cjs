@@ -27,7 +27,9 @@ function header(target) {
 function directory(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'media fixture '))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
-  return root
+  // macOS temp paths can start in /var while Node resolves modules under /private/var.
+  // Use the same canonical checkout root as process.cwd() on the packaged build path.
+  return fs.realpathSync(root)
 }
 
 test('reject a foreign decoder without loading it on the host', t => {

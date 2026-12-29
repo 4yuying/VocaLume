@@ -336,16 +336,23 @@ function editStyle(operation) {
   styleQueue = result.catch(() => {});
   return result;
 }
+let savedStyle = defaults;
+function restoreControl(id) {
+  const value = savedStyle[id];
+  if (checkControls.has(id)) $('#' + id).checked = value === true;
+  else if (fontIds.includes(id)) selectFont(id, value);
+  else if (id === 'captionMode') $('#captionMode').value = value === 'record' ? 'record' : 'realtime';
+  else $('#' + id).value = value;
+}
 function renderSubtitles(raw, previous) {
-  const values = {...defaults, ...raw};
+  savedStyle = {...defaults, ...raw};
   for (const id of controls) {
     if (speechEdits.has(id) || pendingStyle.has(id) || (previous && previous[id] === raw?.[id])) continue;
-    if (checkControls.has(id)) $('#' + id).checked = values[id] === true;
-    else if (fontIds.includes(id)) selectFont(id, values[id]);
-    else $('#' + id).value = values[id];
+    restoreControl(id);
   }
   if (!['auto','audio','player','youtube'].includes($('#captionInput').value)) $('#captionInput').value = 'auto';
   paintLabels();
+  renderCaptionModeHint();
   if (initialized && (!previous || previous.captionInput !== raw?.captionInput)) renderEngine();
 }
 async function saveSettings(ids) {
@@ -353,13 +360,22 @@ async function saveSettings(ids) {
   const values = subtitleValues();
   const edit = Object.fromEntries(ids.map(id => [id, values[id]]));
   for (const id of ids) pendingStyle.set(id, edit);
+  if (edit.captionMode) renderSpeech();
   try {
     await editStyle(async () => {
       const {subtitleSettings} = await chrome.storage.local.get(['subtitleSettings']);
+      savedStyle = {...defaults, ...subtitleSettings};
       await savePreferences({subtitleSettings: {...subtitleSettings, ...edit}});
+      savedStyle = {...savedStyle, ...edit};
     });
+  } catch (error) {
+    // A rejected write must not leave the preview ahead of the playing tab.
+    for (const id of ids) if (pendingStyle.get(id) === edit) restoreControl(id);
+    paintLabels();
+    throw error;
   } finally {
     for (const id of ids) if (pendingStyle.get(id) === edit) pendingStyle.delete(id);
+    if (edit.captionMode) renderSpeech();
   }
 }
 for (const id of controls) listen('#' + id, 'input', () => id === 'captionInput' ? saveSpeech(id) : saveSettings([id]));
@@ -390,7 +406,7 @@ function speechRoute(source = $('#speechSource').value, target = $('#speechTarge
   return {source, target, desktop, input, yue, compatible, problem};
 }
 function speechBlocked() {
-  return !masterOn || Boolean(speechRoute().problem || speechWrites || speechEdits.size);
+  return !masterOn || Boolean(speechRoute().problem || speechWrites || speechEdits.size || pendingStyle.has('captionMode'));
 }
 function renderEngine() {
   const {desktop, input, yue, compatible, problem, source, target} = speechRoute();
@@ -513,7 +529,16 @@ function speechError(message) {
   return speechRoute().yue && message === '請更新桌面 App 或改用瀏覽器語音辨識。'
     ? '如要只轉錄廣東話字幕，請更新 VocaLume 桌面 App。' : message;
 }
+function renderCaptionModeHint() {
+  // The recording queue and offscreen worker keep their mode for the whole session.
+  const hint = $('#captionModeHint');
+  const hidden = !lastHealth.running || !lastHealth.captionMode || lastHealth.captionMode === $('#captionMode').value;
+  if (hint.hidden === hidden) return;
+  hint.hidden = hidden;
+  hint.textContent = hidden ? '' : '下次開始收音時套用';
+}
 function renderSpeech() {
+  renderCaptionModeHint();
   void playback('read');
   const d = lastHealth;
   const busy = Boolean(pendingAction || d.controlBusy || d.draining);
@@ -718,6 +743,7 @@ let translationOn = true, desktopPaused = false, savingPower = false;
 function translationPower(on) {
   translationOn = on;
   translationToggle.checked = on;
+  $('#previewZh').hidden = !on;
   translationToggle.disabled = Boolean(openingChanges) || savingPower || !$('#extensionEnabled').checked;
   $('#translationLabel').textContent = translateUiText('Translation', document.documentElement.lang);
   $('#translationState').textContent = tr(on ? '已開啟' : '已關閉');

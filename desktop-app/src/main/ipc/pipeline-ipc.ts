@@ -30,7 +30,7 @@ import type { EngineConfig } from '../../engines/types'
 import { sanitizeErrorMessage } from '../error-utils'
 import { createLogger } from '../logger'
 import { engineOf, profileFor } from '../../model-catalog'
-import { isPrivateSpeechId, missingCantoneseRewrite } from '../caption-route'
+import { captionSessionLabel, isPrivateSpeechId, missingCantoneseRewrite } from '../caption-route'
 import { qasrOptions } from '../../engines/stt/qwen-speech-library'
 import { requireSpeechChoice, verifySelection } from '../local-models'
 import { getMdmConfig } from '../mdm-config'
@@ -449,12 +449,7 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
       }
       // Start logger
       ctx.logger = new TranscriptLogger((msg) => ctx.mainWindow?.webContents.send('status-update', msg))
-      const sessionLabel = config.mode === 'e2e'
-        ? config.e2eEngineId === 'cloud-realtime-e2e'
-          ? 'Cloud Realtime (gpt-realtime-translate)'
-          : 'Offline (Whisper Translate)'
-        : `Cascade (${qasr ? 'Qwen3-ASR 0.6B Q8_0' : 'Whisper'} + ${config.translatorEngineId})`
-      ctx.logger.startSession(sessionLabel)
+      ctx.logger.startSession(captionSessionLabel(config))
 
       // #62: persist session BEFORE start to avoid crash window
       store.set('activeSession', config.mediaFileSession ? null : { config, startedAt: Date.now() })

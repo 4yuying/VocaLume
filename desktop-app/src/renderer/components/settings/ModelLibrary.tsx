@@ -14,12 +14,13 @@ type Issue = 'importError' | 'selectionError' | 'error' | 'linkError'
 export function mergeModelStatus(previous: ModelStatus | undefined, next: ModelStatus): ModelStatus {
   if (!previous || previous.busy !== next.busy || previous.failure !== next.failure ||
       previous.progress !== next.progress || previous.localImport !== next.localImport ||
-      previous.speechLocked !== next.speechLocked) return next
+      previous.speechLocked !== next.speechLocked || previous.windowsJapanese !== next.windowsJapanese) return next
   for (const key of ['supported', 'installed'] as const) {
     if (previous[key].length !== next[key].length ||
         next[key].some((id, index) => previous[key][index] !== id)) return next
   }
-  return modelLanguages.every(lang => previous.active[lang] === next.active[lang]) ? previous : next
+  return modelLanguages.every(lang => previous.active[lang] === next.active[lang] &&
+    previous.invalidSelections?.includes(lang) === next.invalidSelections?.includes(lang)) ? previous : next
 }
 
 // Keep polling and in-flight actions alive when first-run setup closes.
@@ -119,10 +120,11 @@ export function ModelLibrary({source,target,translation,useTranslator,onEditSour
     : Object.hasOwn(LANGUAGE_LABELS, source) ? t(LANGUAGE_LABELS[source as Language]) : source.toUpperCase()
   const locked = status?.speechLocked
   const picked = locked ? undefined : profileFor(status?.active, lang)
+  const invalid = !locked && status?.invalidSelections?.includes(lang)
   const sameLanguage = spoken === lang
   const browsing = sameLanguage ? word('language') : word('browseOnly')
     .replace('{language}', word(lang)).replace('{source}', sourceLabel)
-  const savedLanguages = locked ? [] : modelLanguages.filter(l => profileFor(status?.active, l))
+  const savedLanguages = locked ? [] : modelLanguages.filter(l => profileFor(status?.active, l) || status?.invalidSelections?.includes(l))
   const scope = sameLanguage ? '' : word(source === 'auto' ? 'autoSource' : 'otherSource')
     .replace('{language}', word(lang))
   const unsupported = picked && status && !status.supported.includes(picked)
@@ -139,7 +141,9 @@ export function ModelLibrary({source,target,translation,useTranslator,onEditSour
     (failed === 'plamo' || failed === 'hymt' ? !translators.includes(failed)
       : status.supported.includes(failed) && !recognizers.includes(failed)) ? failed : undefined
   let choiceHint: string
-  if (!picked) {
+  if (invalid) {
+    choiceHint = word('invalidChoice')
+  } else if (!picked) {
     choiceHint = word(recognizers.some(id => status?.installed.includes(id)) ? 'tip' : 'installFirst')
   } else if (unsupported) {
     choiceHint = modelNames[picked] + ' · ' + word('unsupported')
@@ -236,7 +240,7 @@ export function ModelLibrary({source,target,translation,useTranslator,onEditSour
       <progress aria-label={modelNames[downloading]} max={100} value={status?.progress}/>
     </div>}
     {status?<><div className="vl-head"><h4>{word('speech')} · {word(lang)}</h4>
-      {locked ? null : picked?<button type="button" className="vl-info-link" disabled={blocked} onClick={()=>void act(()=>window.api.librarySelect(lang,'auto'),'selectionError')}>{word('auto')}</button>:<small>{word('defaults')}</small>}</div>
+      {locked ? null : (picked || invalid)?<button type="button" className="vl-info-link" disabled={blocked} onClick={()=>void act(()=>window.api.librarySelect(lang,'auto'),'selectionError')}>{word('auto')}</button>:<small>{word('defaults')}</small>}</div>
       <div id="vl-recognition-hint" aria-live="polite" aria-atomic="true">
         {locked ? <p className="settings-notice">{word('managedSpeech')}</p> : <>
           {scope && <p className="settings-notice">{scope}</p>}

@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import { expect, it, vi } from 'vitest'
 import { secondLook, versions } from './second-look'
 

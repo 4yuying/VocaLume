@@ -73,7 +73,7 @@ function decode(s,job){
  if(job.epoch!==s.epoch||((s.recording||s.cpu)&&!s.desktop&&!job.final))return;
  // During a long first connection, expired live finals must not exhaust the recording guard.
  if(!s.ready&&job.final)expireStartupJobs(s);
- if(!s.ready){if(s.recording||s.desktop||((!s.everReady||s.switchingToCpu)&&job.final)){try{s.queue.push(job);}catch(error){send(s,'speech-error',{error:error.message});stop();}}return;}
+ if(!s.ready){if(s.recording||s.desktop||job.final){try{s.queue.push(job);}catch(error){send(s,'speech-error',{error:error.message});stop();}}return;}
  if(s.busy){try{s.queue.push(job);}catch(error){send(s,'speech-error',{error:error.message});stop();}return;}
  // The rolling VAD buffer keeps all speech. Skip only speculative revisions;
  // completed utterances bypass the cooldown and retain their queue order.
@@ -112,9 +112,8 @@ function drainVad(s){
 function sample(s,data){
  if(active!==s||s.inputFlushed)return;
  s.frames++;let energy=0;for(const v of data)energy+=v*v;s.level=Math.sqrt(energy/data.length);
- // Start VAD on both routes during initial model loading. Browser live
- // finals use the existing two-job, four-second queue. No cold previews.
- if(!s.desktop&&s.everReady&&!s.ready&&!s.recording&&!s.switchingToCpu)return;
+ // The detector and its sample clock outlive a decoder restart. Keep the
+ // onset during warmup. Browser live finals still use the two-job, four-second queue.
  if(!s.receiving){s.receiving=true;resetAudio(s,Date.now()-1000*data.length/s.context.sampleRate);}
  // Before init completes no frames have reached VAD. Slide the live window
  // one packet at a time and align the detector clock to its oldest sample.
@@ -139,11 +138,12 @@ function restartWorker(s,reason){
  if(s.restarts>=MAX_WORKER_RESTARTS){send(s,'speech-error',{error:reason+'；自動復原已達上限，請按停止後再開始'});stop();return;}
  const attempt=++s.restarts,delay=restartDelay(attempt);
  clearTimeout(s.timeout);
+ // Keep completed speech from the same capture, never a queued preview.
+ if(!s.recording&&!s.desktop)s.queue.jobs=s.queue.jobs.filter(job=>job.final);
  if(switchToCpu){
-  s.cpu=true;s.switchingToCpu=true;s.profile='default';s.profileFallback=false;
+  s.cpu=true;s.profile='default';s.profileFallback=false;
   // Recording uses the lossless retry queue below. In live mode retain
   // only fresh work in cue order, dropping revisions superseded by a final.
-  if(!s.recording)s.queue.jobs=s.queue.jobs.filter(job=>job.final);
   if(!s.recording&&s.busy?.epoch===s.epoch&&s.busy.final){
    const job=s.busy,later=s.queue.jobs;
    if(!later.some(x=>x.id===job.id)){
@@ -154,7 +154,6 @@ function restartWorker(s,reason){
  if(!s.ready&&s.profile==='small-fp16'){s.profile='default';s.profileFallback=true;}
  if(s.busy?.epoch===s.epoch&&(s.recording||s.desktop))s.queue.retry(s.busy);
  const failed=s.worker;s.worker=null;failed?.terminate();s.ready=false;s.busy=null;
- if(s.everReady&&!s.recording&&!s.desktop&&!switchToCpu){s.switchingToCpu=false;s.receiving=false;resetAudio(s);}
  send(s,'model-status',{text:switchToCpu?'WebGPU 無法使用，改用本機 CPU 辨識。首次載入 Whisper Base 需下載約 294 MB。':`${reason}，${delay} 毫秒後進行第 ${attempt}/${MAX_WORKER_RESTARTS} 次復原…`});
  s.restartTimer=setTimeout(()=>{s.restartTimer=null;replaceWorker(s);},delay);
 }
@@ -188,7 +187,7 @@ function initializeWorker(s){
   }
   if(data.type==='ready'){
    if(s.ready)return;
-   clearTimeout(s.timeout);s.ready=true;s.switchingToCpu=false;s.glances=s.desktop&&data.glances===true;s.model=data.model;s.dtype=data.dtype;
+   clearTimeout(s.timeout);s.ready=true;s.glances=s.desktop&&data.glances===true;s.model=data.model;s.dtype=data.dtype;
    const status=s.cpu?' (CPU)':s.profileFallback||data.fallback?'，已回到 FP32':'';
    send(s,'model-status',{text:data.model+(data.dtype?' '+data.dtype:'')+status+' 已就緒，等待人聲'});
    // A single live caption shows what is being said. A recording keeps everything.

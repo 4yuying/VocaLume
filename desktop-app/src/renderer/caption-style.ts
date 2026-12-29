@@ -30,6 +30,33 @@ export function captionBackground(color: unknown, opacity: unknown): string {
   return `rgba(${rgb.join(', ')}, ${clamp(opacity, 0, 100, 60) / 100})`
 }
 
+/** Resolve reading preferences for both the settings preview and the live overlay. */
+export function captionReadingStyle(config: {
+  fontSize: number
+  sourceTextColor: string
+  translatedTextColor: string
+  backgroundColor: string
+  backgroundOpacity: number
+  accessibility: { highContrast: boolean; dyslexiaFont: boolean; letterSpacing: number; wordSpacing: number }
+}) {
+  const a11y = config.accessibility
+  const effectiveFontSize = a11y.highContrast ? Math.max(config.fontSize + 4, 34) : config.fontSize
+  return {
+    effectiveFontSize,
+    translatedFontSize: Math.max(effectiveFontSize - 2, 16),
+    effectiveSourceColor: a11y.highContrast ? '#ffffff' : config.sourceTextColor,
+    effectiveTranslatedColor: a11y.highContrast ? '#ffff00' : config.translatedTextColor,
+    effectiveBackground: a11y.highContrast ? captionBackground('#000000', 100) : captionBackground(config.backgroundColor, config.backgroundOpacity),
+    effectiveFontFamily: a11y.dyslexiaFont
+      ? '"Atkinson Hyperlegible", "Noto Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+      : '"Noto Sans", "Noto Sans CJK JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    spacingStyle: {
+      letterSpacing: a11y.letterSpacing ? `${a11y.letterSpacing}em` : undefined,
+      wordSpacing: a11y.wordSpacing ? `${a11y.wordSpacing}em` : undefined
+    }
+  }
+}
+
 /** Text outline as the extension draws it: a thin stroke plus four offset shadows.
  * Like the extension, the outline is on unless it was turned off. */
 export function captionOutlineStyle(

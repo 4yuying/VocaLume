@@ -3,6 +3,7 @@ import { prepareStreamModel } from './prepare-text-model'
 import { HaasJaEngine } from '../engines/stt/HaasJaEngine'
 import { clearObsCaption, publishObsCaption, shutdownObsCaptions } from './obs-captions'
 import { LiveCaptionRevisions } from './live-caption-revisions'
+import { captionForDisplay } from './caption-route'
 import { publishMobileCaption, setMobileCaptioning, stopMobileCompanion } from './mobile-companion'
 import { updatePerformanceState } from './performance-state'
 import { startMacLowPowerMonitor } from './mac-low-power'
@@ -60,7 +61,7 @@ import {
   type MigratableKey
 } from './store-migrations'
 import { sanitizeErrorMessage, getErrorHint } from './error-utils'
-import { ensureDesktopWindows, registerDisplayHandlers } from './window-manager'
+import { ensureDesktopWindows, isRecordCaptionLayout, registerDisplayHandlers } from './window-manager'
 import { clearOverlayCaptions, discardPendingOverlay, sendOverlayCaption } from './subtitle-delivery'
 import { registerAudioHandlers } from './audio-handlers'
 import { registerIpcHandlers } from './ipc-handlers'
@@ -359,9 +360,12 @@ async function initPipeline(): Promise<void> {
   })
 
   // Forward results to subtitle window and logger
-  ctx.pipeline.on('result', (result: TranslationResult) => {
-    if ((!power.enabled || ctx.pipeline?.transcriptionOnly) && result.translatedText) return
-    liveRevisions.record(result)
+  const displayCaption = (raw: TranslationResult) =>
+    captionForDisplay(raw, ctx.pipeline?.captionPair.source, ctx.pipeline?.currentConfig?.selectedSpeech)
+  ctx.pipeline.on('result', (raw: TranslationResult) => {
+    if ((!power.enabled || ctx.pipeline?.transcriptionOnly) && raw.translatedText) return
+    liveRevisions.record(raw)
+    const result = displayCaption(raw)
     publishObsCaption(result)
     if (!result.isInterim && result.translatedText.trim()) {
       publishMobileCaption(result)
@@ -386,7 +390,7 @@ async function initPipeline(): Promise<void> {
   const sendOverlayPreview = (channel: 'interim-result' | 'draft-result', result: TranslationResult & { translationFailed?: boolean }): void => {
     if ((!power.enabled || ctx.pipeline?.transcriptionOnly) && result.translatedText) return
     const overlay = ctx.subtitleWindow
-    if (overlay?.isVisible() && !overlay.isMinimized()) sendOverlayCaption(ctx, channel, result)
+    if (overlay?.isVisible() && !overlay.isMinimized()) sendOverlayCaption(ctx, channel, displayCaption(result))
   }
   ctx.pipeline.on('interim-result', (result: TranslationResult) => {
     liveRevisions.provisional(result)
@@ -398,7 +402,7 @@ async function initPipeline(): Promise<void> {
   // source out of translated outputs, speech and the completed transcript.
   ctx.pipeline.on('translation-failed', (result: TranslationResult) => {
     liveRevisions.provisional(result)
-    if (ctx.pipelineInputOwner !== 'file') publishObsCaption({ ...result, translatedText: '' })
+    if (ctx.pipelineInputOwner !== 'file') publishObsCaption({ ...displayCaption(result), translatedText: '' })
     sendOverlayPreview('interim-result', { ...result, translationFailed: true })
   })
 
@@ -419,12 +423,15 @@ async function initPipeline(): Promise<void> {
     const accepted = liveRevisions.correct(revision)
     if (!accepted) return
     // Keep the version in history without counting or speaking it again.
-    ctx.logger?.log(accepted.result)
-    publishMobileCaption(accepted.result)
-    if (!accepted.visible) return
-    const result = accepted.result
+    const result = displayCaption(accepted.result)
+    ctx.logger?.log(result)
+    publishMobileCaption(result)
+    // OBS applies revisions by timestamp, without resetting the silence deadline.
+    // Only a four-cue overlay may still display an earlier line.
     publishObsCaption(result)
+    if (!accepted.visible && !isRecordCaptionLayout()) return
     sendOverlayCaption(ctx, 'translation-result', result)
+    if (!accepted.visible) return
     ctx.mainWindow?.webContents.send('translation-result', result)
     setLastSubtitleText([result.sourceText, result.translatedText].join('\n'))
   })

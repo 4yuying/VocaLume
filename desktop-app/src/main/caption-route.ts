@@ -1,6 +1,23 @@
 import { canRewriteCantonese } from '../engine-selection'
-import type { EngineConfig } from '../engines/types'
-import { profileFor, whisperChoices, type SpeechModel, type SpeechSelections } from '../model-catalog'
+import type { EngineConfig, SourceLanguage, TranslationResult } from '../engines/types'
+import { modelNames, profileFor, whisperChoices, type SpeechModel, type SpeechSelections } from '../model-catalog'
+
+export function captionSessionLabel(config: EngineConfig): string {
+  if (config.mode === 'e2e') {
+    if (config.e2eEngineId === 'cloud-realtime-e2e') return 'Cloud Realtime (gpt-realtime-translate)'
+    if (config.e2eEngineId === 'gemini-live-e2e') return 'Cloud Realtime (Gemini Live)'
+    return `E2E (${config.e2eEngineId})`
+  }
+  const speech = config.selectedSpeech ? modelNames[config.selectedSpeech] : config.sttEngineId
+  return `Cascade (${speech} + ${config.translatorEngineId})`
+}
+
+// Keep the recognizer tag for alignment and revisions, but label explicit
+// Cantonese in the transcript and overlay just as in shared browser captions.
+export function captionForDisplay(result: TranslationResult, source?: SourceLanguage, selected?: SpeechModel): TranslationResult {
+  return source === 'yue' && result.sourceLanguage === 'zh' && selected !== 'qasr'
+    ? { ...result, sourceLanguage: 'yue' } : result
+}
 
 // SenseVoice and Whisper report Cantonese as zh. A zh-to-zh cue would
 // otherwise be copied as a completed translation without calling the translator.

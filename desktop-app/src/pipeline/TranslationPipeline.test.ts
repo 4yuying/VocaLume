@@ -269,6 +269,28 @@ it('keeps already-Chinese recognition in the selected Chinese target for whole a
   } finally {await p.dispose()}
 })
 
+it.each(['process', 'finalizeStreaming'] as const)('retries an empty Cantonese rewrite once in %s', async method => {
+  const p = new TranslationPipeline()
+  const text = '我哋聽日見。'
+  const stt = new MockSTT('sensevoice-sherpa', { text, language: 'zh', timestamp: 1, isFinal: true })
+  const recognize = vi.spyOn(stt, 'processAudio')
+  const translator: TranslatorEngine = new MockTranslator('hunyuan-mt-3')
+  const translate = vi.spyOn(translator, 'translate').mockResolvedValueOnce(' ').mockResolvedValue('我們明天見。')
+  p.registerSTT(stt.id, () => stt)
+  p.registerTranslator(translator.id, () => translator)
+  try {
+    p.setLanguageConfig('yue', 'zh')
+    await p.switchEngine({ mode: 'cascade', selectedSpeech: 'sense', sttEngineId: stt.id, translatorEngineId: translator.id })
+    p.start()
+    expect(await p[method](new Float32Array(16000).fill(.1), 16000)).toMatchObject({
+      sourceText: text, translatedText: '我們明天見。', targetLanguage: 'zh'
+    })
+    expect(recognize).toHaveBeenCalledOnce()
+    expect(translate).toHaveBeenCalledTimes(2)
+    expect(translate).toHaveBeenLastCalledWith(text, 'zh', 'zh', expect.objectContaining({ cantoneseToWrittenChinese: true }))
+  } finally { await p.dispose() }
+})
+
 it('recovers a failed spoken translation without repeating recognition or losing the source sentence', async () => {
   for (const [from,to,text,translated] of [
     ['ja','zh','明日は配信を休みます。','明天沒有直播。'],

@@ -36,7 +36,7 @@ it.each(['win32', 'linux'])('only offers compatible recognition routes on %s', p
   const auto = renderSettings({ platform, sourceLanguage: 'auto' })
   expect(auto).not.toContain('value="korean-zipformer"')
   expect(auto).toContain('value="whisper-local"')
-  const ja = renderSettings({ platform, sourceLanguage: 'ja' })
+  const ja = renderSettings({ platform, sourceLanguage: 'ja', windowsJapanese: platform === 'win32' ? 'haas-ja-fast' : undefined })
   expect(ja).not.toContain('value="korean-zipformer"')
   expect(ja.includes('value="whisper-local"')).toBe(platform === 'linux')
   expect(ja).toContain('value="sensevoice-sherpa"')
@@ -57,10 +57,17 @@ it('retains macOS speech settings and the Windows Japanese recognition options',
   const mac = renderSettings({ platform: 'darwin', sttEngine: 'apple-speech-transcriber', macEngines: availableMacEngines })
   expect(mac).toContain('Apple Speech (Zero Setup, macOS 26+)')
   expect(mac).toContain('Apple SpeechTranscriber: zero model management')
-  const windows = renderSettings({ platform: 'win32', sourceLanguage: 'ja' })
+  const windows = renderSettings({ platform: 'win32', sourceLanguage: 'ja', windowsJapanese: 'haas-ja-fast' })
   expect(windows).toContain('Haas-ja · Recommended')
   expect(windows).toContain('Haas-ja · Fastest recognition')
   expect(windows).toContain('SenseVoice Small (Offline)')
+})
+
+it.each(['whisper-local', 'sensevoice-sherpa'] as const)('shows the Windows Japanese fallback %s without unusable Haas options', windowsJapanese => {
+  const html = renderSettings({ platform: 'win32', sourceLanguage: 'ja', sttEngine: 'haas-ja-recommended', windowsJapanese })
+  expect(html).not.toContain('Haas-ja')
+  expect(html).not.toContain('Use limited phrase hints')
+  expect(html).toContain(`value="${windowsJapanese}" selected=""`)
 })
 
 it('shows the automatic Korean engine for the current platform', () => {

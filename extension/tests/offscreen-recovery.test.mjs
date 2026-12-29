@@ -369,6 +369,32 @@ test('#75 ordinary errors keep their existing backend and a stopped capture cann
  assert.equal(speech().length,1);
 });
 
+test('a browser decoder restart keeps the first packet and fresh finals on the same VAD clock',async()=>{
+ const {h,vad,current,ready,job,message,fail}=await browserSession();
+ const packet=value=>{
+  h.capture.port.onmessage({data:new Float32Array(1024).fill(value)});
+  vad.onmessage({data:{type:'processed',probability:.9,vadMs:1}});
+ };
+ await ready();packet(.25);
+ const old=current();
+ job(1,false,0,1);
+ await fail('辨識逾時');
+ packet(.5);
+ job(2,true,5000,1);
+ h.fire(250);
+ packet(.75);
+ job(3,true,0,1);
+ await message({type:'result',id:1,text:'前の文'},old);
+ await ready();
+ const packets=vad.posts.filter(m=>m.type==='audio');
+ assert.deepEqual(packets.map(m=>[m.epoch,m.batch[0][0]]),[[1,.25],[1,.5],[1,.75]]);
+ assert.ok(packets.slice(1).every(m=>!m.allowPreview));
+ assert.deepEqual(current().posts.filter(m=>m.type==='decode').map(m=>m.segment),['1:3']);
+ await message({type:'result',id:3,text:'今の文です。'});
+ assert.deepEqual(h.messages.filter(m=>m.type==='speech-result').map(m=>m.text),['今の文です。']);
+ await h.call({type:'offscreen-stop'});
+});
+
 test('#75 a late progress event cannot cancel a decode timeout or show a download after readiness',async()=>{
  const {h,ready,job,message}=await browserSession();
  await ready();job(1);await message({type:'progress',progress:98});

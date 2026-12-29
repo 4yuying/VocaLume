@@ -11,10 +11,17 @@ export function observeSetupBars(shell: HTMLElement): () => void {
     shell.style.setProperty('--setup-footer', bottom + 'px')
     shell.toggleAttribute('data-pin-footer', pin)
   }
+  // Text zoom or a narrower pane can reflow the footer in the same task
+  // as focus moves, before ResizeObserver delivers the new measurements.
+  const checkPinnedFooter = (): void => {
+    if (shell.hasAttribute('data-pin-footer')) sync()
+  }
   const observer = new ResizeObserver(sync)
   for (const node of [shell, header, footer]) observer.observe(node, { box: 'border-box' })
+  shell.addEventListener('focusin', checkPinnedFooter)
   sync()
   return () => {
+    shell.removeEventListener('focusin', checkPinnedFooter)
     observer.disconnect()
     shell.style.removeProperty('--setup-header')
     shell.style.removeProperty('--setup-footer')

@@ -20,3 +20,26 @@ test('a failed caption stops counting as pending, exposes retry status, and clea
  assert.equal(q.rows('s')[0].translated,'辛苦了');assert.equal(q.rows('s')[0].failed,0);
  assert.equal(q.rows('s')[0].error,'');assert.equal(q.pending,0);
 });
+
+for(const fails of [false,true])test('a recovered final wins over a late retry '+(fails?'failure':'translation'),async()=>{
+ let finish;
+ const saved=[];
+ const q=new RecordingQueue({
+  save:async rows=>saved.push(rows),
+  translate:()=>new Promise((resolve,reject)=>{finish=()=>fails?reject(Error('timeout')):resolve('已經到了');})
+ });
+ const cue={key:'one',session:'s',group:'one',createdAt:1000};
+ await q.updateExternal({...cue,original:'もう着いた',translated:'',state:'failed',error:'offline'});
+ await q.retry();
+ assert.equal(q.entries[0].state,'working');
+ const corrected={...cue,original:'まだ着いていない',translated:'還沒到',state:'done',error:''};
+ await q.updateExternal(corrected);
+ const writes=saved.length;
+ finish();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(q.pending,0);
+ assert.equal(q.failed,0);
+ assert.equal(q.rows('s')[0].translated,corrected.translated);
+ assert.deepEqual(await q.export(),[corrected]);
+ assert.equal(saved.length,writes);
+ assert.deepEqual(saved.at(-1),[corrected]);
+});

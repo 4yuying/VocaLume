@@ -439,6 +439,48 @@ test('zero outline and the outline switch leave caption background unchanged', a
   assert.equal(h.state.saved.subtitleSettings.backgroundColor, '#cc3344');
 });
 
+test('failed appearance writes restore the saved controls and preview', async () => {
+  const h = await harness({saved: {subtitleSettings: {fontSize: 19, chineseColor: '#fedcba', backgroundOpacity: 0}}});
+  await h.change('sourceFont', 'serif', 'input');
+  h.state.writeError = new Error('quota');
+  await h.click('#reset');
+  assert.equal(h.get('#captionPreview').style.fontSize, '19px');
+  assert.equal(h.get('#previewZh').style.color, '#fedcba');
+  assert.equal(Number(h.get('#backgroundOpacity').value), 0);
+  assert.equal(h.get('#sourceFont').value, 'serif');
+  assert.match(h.get('#previewJa').style.fontFamily, /Mincho/);
+  assert.equal(h.get('footer').dataset.state, 'error');
+});
+
+test('caption mode waits for a saved selection and explains a running session mismatch', async () => {
+  let release;
+  const locks = {request: (_, edit) => new Promise(resolve => { release = () => resolve(edit()); })};
+  const h = await harness({locks, saved: {subtitleSettings: {captionMode: 'unknown'}}});
+  assert.equal(h.get('#captionMode').value, 'realtime');
+  await h.change('captionMode', 'record', 'input');
+  assert.equal(h.get('#start').disabled, true);
+  h.get('#start').dispatch('click');
+  await settle();
+  assert.ok(!h.requests.some(m => m.type === 'subtitle-control'));
+  release();
+  await settle();
+  assert.equal(h.get('#start').disabled, false);
+  const next = await harness({saved: h.state.saved, health: {running: true, captionMode: 'realtime'}});
+  assert.equal(next.get('#captionMode').value, 'record');
+  assert.equal(next.get('#captionMode').attrs['aria-describedby'], 'captionModeHint');
+  assert.equal(next.get('#captionModeHint').hidden, false);
+  const hint = next.get('#captionModeHint').textContent;
+  assert.equal(new Set(['zh-TW','zh-CN','en','ja','ko'].map(locale => translateUiText(hint, locale))).size, 5);
+  next.state.health.captionMode = 'record';
+  await next.poll();
+  assert.equal(next.get('#captionModeHint').hidden, true);
+  assert.equal(next.get('#captionModeHint').textContent, '');
+  next.state.writeError = new Error('quota');
+  await next.change('captionMode', 'realtime', 'input');
+  assert.equal(next.get('#captionMode').value, 'record');
+  assert.equal(next.get('#captionModeHint').hidden, true);
+});
+
 test('caption hold is available in both modes and appearance reset preserves timing and tone', async () => {
   const h = await harness({saved: {speechMode: 'desktop', subtitleSettings: {holdSeconds: 5, captionMode: 'record', speechToneMode: 'ww', fontSize: 36}}});
   assert.equal(h.get('#holdSeconds').disabled, false);
@@ -598,6 +640,7 @@ test('translation switch persists independently, reflects desktop pause and reco
  h.state.writeError=new Error('quota');
  await h.change('translationEnabled',false);
  assert.equal(h.get('#translationEnabled').checked,true);
+ assert.equal(h.get('#previewZh').hidden,false);
  assert.equal(h.get('#translationEnabled').disabled,false);
  h.state.writeError=null;
  await h.change('translationEnabled',false);
@@ -606,9 +649,12 @@ test('translation switch persists independently, reflects desktop pause and reco
  assert.equal(h.state.saved.readerAutoSites.example,true);
  const fresh=await harness({saved:h.state.saved});
  assert.equal(fresh.get('#translationEnabled').checked,false);
+ assert.equal(fresh.get('#previewZh').hidden,true);
+ assert.equal(fresh.get('#previewJa').hidden,false);
  assert.equal(fresh.get('#extensionEnabled').checked,true);
  assert.ok(!fresh.requests.some(r=>r.type==='prepare-text'));
  await fresh.change('translationEnabled',true);
+ assert.equal(fresh.get('#previewZh').hidden,false);
  fresh.state.health.desktopPaused=true;
  await fresh.poll();assert.equal(fresh.get('#translationNote').hidden,false);
  fresh.state.health.desktopPaused=false;

@@ -1,7 +1,27 @@
 import { describe, expect, it } from 'vitest'
-import { captionFont, captionLanguage, captionBackground, captionOpacityFraction, captionOutlineStyle } from './caption-style'
+import { captionFont, captionLanguage, captionBackground, captionReadingStyle, captionOpacityFraction, captionOutlineStyle } from './caption-style'
 
 describe('caption style', () => {
+  it('applies reading overrides without replacing the saved colors, background or size', () => {
+    const config = {
+      fontSize: 22, sourceTextColor: '#ff9900', translatedTextColor: '#abcdef',
+      backgroundColor: '#112233', backgroundOpacity: 0,
+      accessibility: { highContrast: true, dyslexiaFont: true, letterSpacing: 0.12, wordSpacing: 0.16 }
+    }
+    expect(captionReadingStyle(config)).toMatchObject({
+      effectiveFontSize: 34, translatedFontSize: 32,
+      effectiveSourceColor: '#ffffff', effectiveTranslatedColor: '#ffff00',
+      effectiveBackground: 'rgba(0, 0, 0, 1)', effectiveFontFamily: expect.stringContaining('Atkinson Hyperlegible'),
+      spacingStyle: { letterSpacing: '0.12em', wordSpacing: '0.16em' }
+    })
+    config.accessibility.highContrast = false
+    expect(captionReadingStyle(config)).toMatchObject({
+      effectiveFontSize: 22, translatedFontSize: 20,
+      effectiveSourceColor: '#ff9900', effectiveTranslatedColor: '#abcdef',
+      effectiveBackground: 'rgba(17, 34, 51, 0)'
+    })
+  })
+
   it('draws the extension outline unless it is turned off', () => {
     expect(captionOutlineStyle(undefined, '#112233', 2)).toEqual({
       paintOrder: 'stroke fill',

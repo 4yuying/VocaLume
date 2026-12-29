@@ -253,12 +253,20 @@
     } catch (error) {
       if (/context invalidated/iu.test(error?.message || '')) contextLost = true;
     }
+    // Without an extra reference, the ordered rows are the whole model input.
+    // Keep only their identities for navigation, including any discarded row.
+    const parent = jobs[0].owner.parentElement;
+    const group = results && !reference && parent && {direction, parent: new WeakRef(parent),
+      rows: jobs.map(job => new WeakRef(job.owner))};
     const retry = [];
     for (let i = 0; i < jobs.length; i++) {
       const job = jobs[i];
       if (!lineCurrent(job)) job.reject(new Error('cancelled'));
-      else if (results) job.resolve(results[i]);
-      else {
+      else if (results) {
+        job.pack.entry.contextual = !group;
+        if (group) job.pack.entry.lineGroup = group;
+        job.resolve(results[i]);
+      } else {
         // No matched-prefix reuse, no new parallel work outside pump().
         job.pack = undefined;
         retry.push(job);
@@ -516,7 +524,11 @@
     // A second reading can use the normal display rules, but it must
     // never create work, change the source key or replace the first answer.
     if (reviewed && (reviewed.key !== key || !reviewed.task || memo.get(key) !== reviewed.task)) return Promise.resolve('');
-    if (block && !reviewed) block.key = key;
+    if (block && !reviewed) {
+      block.key = key;
+      // A replacement can contain several groups. Any one may use its neighbour.
+      if (hinted || heading) block.contextual = true;
+    }
     if (!memo.has(key)) {
       let lostHint = false;
       const article = owner && !priority && !local && !glossary.length && !settings.glossary.length &&
@@ -667,6 +679,7 @@
       if (settings.glossary.length || owner.firstChild?.nodeType !== 3 || owner.firstChild.nodeValue.trim() !== source ||
           [...owner.childNodes].slice(1).some(n => n.nodeType !== 1 || !n.matches('span.vlr-tr[data-vlr]'))) return value;
       const report = direction === 'ja-zh' && value.includes('我') && T.reportedAction(owner, page.blocks, run);
+      if (report && block) block.contextual = true;
       return T.fluentProse(value, source, direction, report);
     });
   }
@@ -1248,8 +1261,10 @@
     void translateBlock(element, true);
   }
   async function translateBlock(element, recovering = false) {
+    if (!page.active) return;
+    if (page.route !== location.href) advancePageRoute();
     const entry = page.blocks.get(element);
-    if (!entry || !page.active || entry.state === 'busy' || entry.state === 'failed') return;
+    if (!entry || entry.state === 'busy' || entry.state === 'failed') return;
     if (entry.swaps?.length && entry.swaps.every(swapAlive)) return;
     if (entry.fill && entry.state === 'waiting' && (!canFill() || !gapAllowed(element))) {
       entry.fill = false;
@@ -1261,20 +1276,6 @@
       detachBlock(element, entry);
       return;
     }
-    // A same-document navigation can reuse sender.documentId. Keep the
-    // address private to this page. Only its numeric generation is sent.
-    if (page.route !== location.href) {
-      page.manual = false;
-      resetGaps();
-      page.route = location.href;
-      page.earlyLabels = 0; page.entryY = scrollY;
-      page.run = (page.run || 0) + 1;
-      page.lead = false;
-      page.coldLead = null; page.opening = null;
-      memo.clear(); looks.clear(); unread.clear();
-    }
-    // Stamp the first block on a new route after advancing the run. A site
-    // can reuse the same DOM node and source while changing the article.
     const run = page.run;
     let promote = false;
     const moved = () => page.run !== run || location.href !== page.route;
@@ -1391,6 +1392,48 @@
       }
       pumpReviews();
     }
+  }
+
+  // A same-document navigation can reuse both a node and its words while
+  // changing their meaning. Only the numeric generation leaves this page.
+  function advancePageRoute() {
+    page.manual = false;
+    resetGaps();
+    page.route = location.href;
+    page.earlyLabels = 0; page.entryY = scrollY;
+    page.run = (page.run || 0) + 1;
+    page.lead = false;
+    page.coldLead = null; page.opening = null;
+    memo.clear(); looks.clear(); unread.clear();
+    // Busy decoder lanes can take a full timeout to drain. Never accumulate
+    // unsent jobs for previous routes behind them. Urgent work has its own queue.
+    for (const job of queue.splice(0)) job.reject(new Error('cancelled'));
+    // Check each group once, before any undo can invalidate layout.
+    const intact = new Map(), retire = [];
+    for (const [el, entry] of page.blocks) {
+      const group = entry.lineGroup;
+      if (group && !intact.has(group)) intact.set(group, currentLineGroup(group));
+      if (entry.state === 'busy' || (entry.state === 'done' && entry.contextual) ||
+          (group && !intact.get(group))) retire.push([el, entry]);
+    }
+    for (const [el, entry] of retire) detachBlock(el, entry, true);
+    throttledPill();
+  }
+
+  // Keep a finished group across an anchor jump only while its entire input
+  // still belongs together. The group holds neither text nor strong DOM references.
+  function currentLineGroup(group) {
+    let previous;
+    const parent = group.parent.deref();
+    return parent && group.rows.every(row => {
+      const el = row.deref(), entry = page.blocks.get(el);
+      if (!el || el.parentElement !== parent || entry?.lineGroup !== group || entry.state !== 'done' ||
+          entry.contextual || (previous && !adjacentLines(previous, el)) ||
+          !automaticPageAllowed(el, entry.source) || blockSource(el) !== entry.source ||
+          T.directionFor(entry.source, settings.target, el.closest('[lang]')?.lang || pageLang()) !== group.direction) return false;
+      previous = el;
+      return true;
+    });
   }
   // ---------- a second look at finished paragraphs ----------
   // What is on the page is already complete. Once no text is waiting, the App reads the paragraphs in
@@ -1786,17 +1829,24 @@
       }
     });
   }
-  function detachBlock(element, entry) {
+  function detachBlock(element, entry, reobserve = false) {
     unread.delete(element);
     if (entry.gap) entry.gap.element = null;
     if (entry.skipped) page.skipped--;
     if (page.coldLead?.entry === entry) page.coldLead = null;
     page.observer?.unobserve(element);
-    page.blocks.delete(element);
     if (entry.state === 'busy') page.pending--;
     if (entry.state === 'done') page.done--;
     if (entry.state === 'failed') page.failed--;
-    element.removeAttribute('data-vlr-block');
+    if (reobserve && element.isConnected) {
+      // A new registration rejects late writes and goes through the usual
+      // visibility, source and privacy checks without a full page scan.
+      page.blocks.set(element, {state: 'waiting', source: ''});
+      page.observer.observe(element);
+    } else {
+      page.blocks.delete(element);
+      element.removeAttribute('data-vlr-block');
+    }
     element.removeAttribute('data-vlr-expand');
     element.removeAttribute('data-vlr-wrap');
     entry.swaps?.splice(0).forEach(restoreSwap);
@@ -1836,14 +1886,27 @@
       // Still retire any registered descendants removed from a form.
       else if (!scan && !parent.closest('form,input,textarea,select')) scan = true;
       for (const node of record.removedNodes) {
-        if (node.nodeType !== 1 || node.isConnected) continue;
+        if (node.nodeType !== 1) continue;
+        if (node.isConnected) {
+          if (page.blocks.get(node)?.lineGroup) dirty.add(node);
+          continue;
+        }
         if (page.blocks.has(node)) dirty.add(node);
         for (const el of node.querySelectorAll('[data-vlr-block]')) dirty.add(el);
       }
     }
     if (!scan && !dirty.size) return;
+    if (page.route !== location.href) advancePageRoute();
     for (const el of dirty) {
       const entry = page.blocks.get(el);
+      // A router can change history before replacing the neighbouring card.
+      if (entry?.lineGroup && entry.run !== page.run && !currentLineGroup(entry.lineGroup)) {
+        for (const row of entry.lineGroup.rows) {
+          const member = row.deref(), block = page.blocks.get(member);
+          if (block?.lineGroup === entry.lineGroup) detachBlock(member, block, true);
+        }
+        continue;
+      }
       if (!entry || entry.state === 'waiting') {
         if (entry?.gap) entry.gap.element = null;
         if (entry && !el.isConnected) detachBlock(el,entry);
@@ -2035,12 +2098,13 @@
     return null;
   }
   let selectionGeneration = 0, selectionRoute;
-  function expireSelection() {
+  function routeChanged() {
     if (selectionRoute !== undefined && selectionRoute !== location.href) restoreSelections();
+    if (page.active && page.route !== location.href) advancePageRoute();
   }
-  addEventListener('popstate', expireSelection);
-  addEventListener('hashchange', expireSelection);
-  window.navigation?.addEventListener('currententrychange', expireSelection);
+  addEventListener('popstate', routeChanged);
+  addEventListener('hashchange', routeChanged);
+  window.navigation?.addEventListener('currententrychange', routeChanged);
   function undoSwap(swap) { if (swaps.delete(swap)) restoreSwap(swap); }
   function restoreSelections() {
     selectionGeneration++; selectionRoute = undefined;

@@ -80,7 +80,7 @@ const publicTranslations=new Map();
 const PUBLIC_TRANSLATION_CACHE_SIZE=200;
 const PUBLIC_TRANSLATION_CACHE_MS=5*60_000;
 const OPENROUTER="https://openrouter.ai/api/v1",NVIDIA="https://integrate.api.nvidia.com/v1";
-let captionMode='record',captionHold=3,speechFrom='ja',speechTo='zh';
+let captionMode='realtime',captionHold=3,speechFrom='ja',speechTo='zh';
 const setHold=value=>{captionHold=Math.max(1,Math.min(6,Number(value)||3));};
 chrome.storage.onChanged?.addListener((changes,area)=>{if(area==='local'&&changes.subtitleSettings)setHold(changes.subtitleSettings.newValue?.holdSeconds);});
 const fresh=item=>item&&!item.expired&&Date.now()/1000<(item.expiresAt??item.updatedAt+3);
@@ -875,11 +875,12 @@ function pushSubtitle(item){if(captureTabId)chrome.tabs.sendMessage(captureTabId
 // A translated pair waiting behind another caption can still appear once.
 // An already displayed CC must not reopen after its own deadline.
 const hiddenNativeCue=item=>item.source==='native'&&items[0]===item&&!fresh(item);
+const expiredTranslation=item=>item.expired||(item.source!=='native'&&!item.final&&!fresh(item));
 function failCaptionTranslation(job,error){
  const {item,session}=job;
  if(gate.session!==session)return;
  settleBrowserFinal(item,'failed');
- if(gate.latest!==item||item.expired)return;
+ if(gate.latest!==item||expiredTranslation(item))return;
  lastError='翻譯失敗：'+error.message;
  if(!item.pending||hiddenNativeCue(item))return;
  item.pending=false;item.error=lastError;item.expiresAt=Date.now()/1000+captionHold;
@@ -889,7 +890,7 @@ async function translateItem(job){
  if(!canTranslate()){job.item.pending=false;job.item.translated='';pushSubtitle(job.item);return;}
  // Finish useful work; keep only the newest waiting revision. Repeatedly
  // aborting the oldest request starves subtitles on slower connections.
- if(job.item.expired)return;
+ if(expiredTranslation(job.item))return;
  if(Date.now()-job.started>=MAX_CAPTION_TRANSLATION_MS){failCaptionTranslation(job,new Error('翻譯等待逾時'));return;}
  if(job.item.final){
   for(const [active,controller] of captionRequests){
@@ -911,7 +912,7 @@ async function translateItem(job){
   const configured=await settings();
   const glossary=job.item.source==='native' ? await youtubeGlossaryFor(job.item.youtubeChannelId) : [];
   const terms=matchingYoutubeGlossary(job.item.original,glossary);
-  if(controller.signal.aborted)return;
+  if(controller.signal.aborted||expiredTranslation(job.item))return;
   const key=apiCacheScope(configured)+`:${engineMode}:${configured.speechMode}:${speechFrom}-${speechTo}:`+JSON.stringify([terms,job.item.original,job.reference]);
   const show=job.item.source==='native'&&captionMode!=='record'?value=>{
    if(controller.signal.aborted||job.item.expired||hiddenNativeCue(job.item)||gate.session!==job.session||gate.latest!==job.item||job.item.id<=publishedId)return;
@@ -929,7 +930,7 @@ async function translateItem(job){
    if(controller.signal.aborted)return;
   }
   if(Date.now()-job.started>=MAX_CAPTION_TRANSLATION_MS){failCaptionTranslation(job,new Error('翻譯等待逾時'));return;}
-  if(gate.session===job.session&&job.item.id>publishedId&&!job.item.expired&&
+  if(gate.session===job.session&&job.item.id>publishedId&&!expiredTranslation(job.item)&&
      (job.item.source!=='native'||(gate.latest===job.item&&!hiddenNativeCue(job.item)))){
    publishedId=job.item.id;job.item.translated=result;job.item.pending=false;job.item.error='';job.item.expiresAt=Date.now()/1000+captionHold;items.length=0;items.push(job.item);
    if(job.item.source!=='native')cueCursor.markDelivered(job.item.speechId,job.fullSpeechText,job.item.original);
@@ -965,6 +966,14 @@ function addTranscript(m){
  }
  if(m.source!=='native'){
   lastSpeechId=m.id;
+  // Only a full ASR pass can contradict a pending preview. A token
+  // fragment may have displayed the new wording already.
+  if(!m.partial){
+   const revised=job=>!job.item.final&&job.item.source!=='native'&&job.item.speechId===m.id&&
+    job.item.original!==m.text&&!fullSpeechText.startsWith(job.fullSpeechText);
+   if(translationPending&&revised(translationPending))translationPending=null;
+   for(const [job,controller] of captionRequests)if(revised(job))controller.abort();
+  }
  }
  // Show raw token revisions as source text and leave the network free for
  // finals and rolling hypotheses confirmed by two recognition passes.
@@ -984,11 +993,11 @@ function addTranscript(m){
   if(m.source!=='native'&&m.final&&!item.final){
    item.final=true;
    markBrowserFinal(item,m);
-   if(item.translated){
-    item.expiresAt=Date.now()/1000+captionHold;
-    settleBrowserFinal(item,'translated');
-   }else {item.pending=true;item.error='';item.expiresAt=Date.now()/1000+captionHold;}
-   if(items[0]===item)pushSubtitle(item);
+   // Confirming a pair already shown is not new speech. Only its first
+   // translation or a different cue should bring it back after silence.
+   if(item.translated)settleBrowserFinal(item,'translated');
+   else {item.pending=true;item.error='';}
+   if(items[0]===item&&fresh(item))pushSubtitle(item);
   }
   schedule(item);
   return;
@@ -1182,7 +1191,7 @@ async function showFloatingCaptions(tabId){
   const tab=await chrome.tabs.get(tabId);
   if(/^https:\/\/www\.youtube\.com\//.test(tab.url||''))return;
   await chrome.scripting.insertCSS({target:{tabId},files:['content.css','caption-window.css']});
-  await chrome.scripting.executeScript({target:{tabId},files:['dom-changes.js','caption-fonts.js','caption-window.js','float-caption.js']});
+  await chrome.scripting.executeScript({target:{tabId},files:['dom-changes.js','page-language.js','caption-fonts.js','caption-window.js','float-caption.js']});
  }catch{} // Browser pages refuse injection. Captions stay in the popup and the App.
 }
 // Turning off the master switch invalidates pending starts. Translation alone
@@ -1211,7 +1220,11 @@ async function startCapture(tabId){
  const cantonese=speechFrom==='yue'||speechTo==='yue';
  if(cantonese&&(engineMode!=='desktop'||prefs?.captionInput==='youtube'))throw new Error('廣東話字幕請選本機 App 與音訊收音。');
  parseDirection(pair(speechFrom,speechTo),engineMode==='desktop');
- captionInput=['audio','youtube','player'].includes(prefs?.captionInput)?prefs.captionInput:'auto';if(cantonese&&captionInput==='auto')captionInput='audio';setHold(prefs?.holdSeconds);captionMode=prefs?.captionMode==='realtime'?'realtime':'record';if(captionMode==='record'){await initRecording();recording.beginSession(gate.session);}captureTabId=tabId;diagnostics={};deliverySamples={};desktopPerformance=undefined;lastError='';
+ captionInput=['audio','youtube','player'].includes(prefs?.captionInput)?prefs.captionInput:'auto';if(cantonese&&captionInput==='auto')captionInput='audio';setHold(prefs?.holdSeconds);
+ // Fresh installs and older appearance-only settings show a single pair in the popup.
+ captionMode=prefs?.captionMode==='record'?'record':'realtime';
+ if(captionMode==='record'){await initRecording();recording.beginSession(gate.session);}
+ captureTabId=tabId;diagnostics={};deliverySamples={};desktopPerformance=undefined;lastError='';
  nativeRevision++;
  checkStart();
  if(captionInput==='youtube'){
