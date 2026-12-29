@@ -73,6 +73,11 @@ export class TranslationRequestCache {
     return result
   }
 
+  /** A better text for a finished request. Work in progress and forgotten entries stay as they are. */
+  replace(key: string, text: string): void {
+    if (this.completed.has(key) && text.length <= 8_192) this.completed.set(key, { text, expires: Date.now() + this.ttlMs })
+  }
+
   /** An observer failure must not abort inference for the other caller. */
   private deliverPartial(consumer: Consumer, text: string): void {
     try { consumer.partial?.(text) } catch { /* Display callbacks do not own generation. */ }

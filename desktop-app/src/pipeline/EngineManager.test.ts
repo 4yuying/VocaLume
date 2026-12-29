@@ -96,3 +96,117 @@ it.each(['live', 'cancel', 'retire', 'transcription-only', 'ordinary', 'unsuppor
     await manager.disposeEngines()
   }
 )
+
+it.each(['live', 'cancel', 'retire'])('tells the captions that their translator could not load (%s)', async mode => {
+  const manager = new EngineManager()
+  const emitter = new EventEmitter()
+  const failed = vi.fn()
+  const turn = new AbortController()
+  emitter.on('error', () => {})
+  emitter.on('translator-failed', failed)
+  const start = vi.fn((_failed: (err: unknown) => void) => true)
+  const recognizer = vi.fn(async () => {})
+  manager.registerSTT('haas-ja-fast', () => ({
+    id: 'haas-ja-fast', name: 'Fast', isOffline: true, processAudio: async () => null, initialize: recognizer, dispose: async () => {}
+  }))
+  manager.registerTranslator('plamo-3', () => ({
+    id: 'plamo-3', name: 'Local', isOffline: true, translate: async () => '', startDuringCapture: start,
+    initialize: async () => {}, dispose: async () => {}
+  }))
+  await manager.initializeEngines({
+    mode: 'cascade', sttEngineId: 'haas-ja-fast', overlapLocalStream: true, translatorEngineId: 'plamo-3'
+  }, emitter, 'ja', turn.signal)
+  // The recognizer alone is waited for.
+  expect(recognizer).toHaveBeenCalledTimes(1)
+  expect(start).toHaveBeenCalledTimes(1)
+  if (mode === 'cancel') turn.abort()
+  if (mode === 'retire') await manager.disposeEngines()
+  const reason = new Error('load failed')
+  start.mock.calls[0][0](reason)
+  expect(failed.mock.calls).toEqual(mode === 'live' ? [[reason]] : [])
+  expect(manager.captureTranslatorFailed).toBe(mode !== 'retire')
+  expect(manager.detachTranslator('plamo-3')).toBeNull()
+  await manager.disposeEngines()
+  expect(manager.captureTranslatorFailed).toBe(false)
+})
+
+it('preserves the regular tab model and rejects old recognizer failures once retired', async () => {
+  const manager = new EngineManager()
+  const emitter = new EventEmitter()
+  const turn = new AbortController()
+  const warn = vi.fn()
+  const fail = vi.fn()
+  const start = vi.fn((_handler: (error: unknown) => void, _preserve?: boolean) => true)
+  emitter.on('error', warn)
+  emitter.on('recognizer-failed', fail)
+  manager.registerSTT('haas-ja-fast', () => ({
+    id:'haas-ja-fast', name:'tab', isOffline:true, initialize:async()=>{}, dispose:async()=>{},
+    startDuringCapture:start, processAudio:async()=>null
+  }))
+  manager.registerTranslator('plamo-3', () => ({
+    id:'plamo-3', name:'local', isOffline:true, initialize:async()=>{}, dispose:async()=>{}, translate:async()=>''
+  }))
+  await manager.initializeEngines({
+    mode:'cascade', sttEngineId:'haas-ja-fast', translatorEngineId:'plamo-3',
+    browserHaasStartup:true, overlapLocalStream:true
+  },emitter,'ja',turn.signal)
+  expect(start).toHaveBeenCalledWith(expect.any(Function),true)
+  const failed = start.mock.calls[0]![0]
+  turn.abort()
+  failed(new Error('disconnected while transcribing'))
+  expect(fail).toHaveBeenCalledOnce()
+  expect(warn).not.toHaveBeenCalled()
+  await manager.disposeEngines()
+  failed(new Error('retired'))
+  expect(fail).toHaveBeenCalledOnce()
+})
+
+it('keeps the runtime failure handler through translation suspension on serial speech', async () => {
+  const manager = new EngineManager(), emitter = new EventEmitter(), turn = new AbortController()
+  const watch = vi.fn((_handler: (error: unknown) => void) => {})
+  const failed = vi.fn(), warning = vi.fn()
+  emitter.on('recognizer-failed', failed)
+  emitter.on('error', warning)
+  manager.registerSTT('haas-ja-fast', () => ({
+    id:'haas-ja-fast', name:'tab', isOffline:true, initialize:async()=>{}, dispose:async()=>{},
+    processAudio:async()=>null, watchRuntimeFailure:watch
+  }))
+  await manager.initializeEngines({
+    mode:'cascade', sttEngineId:'haas-ja-fast', translatorEngineId:'transcription-only'
+  }, emitter, 'ja', turn.signal)
+  expect(watch).toHaveBeenCalledOnce()
+  turn.abort()
+  const report = watch.mock.calls[0]![0]
+  report(new Error('speech exited'))
+  expect(failed).toHaveBeenCalledOnce()
+  expect(warning).not.toHaveBeenCalled()
+  await manager.disposeEngines()
+  report(new Error('old speech exited'))
+  expect(failed).toHaveBeenCalledOnce()
+})
+
+it('cancels the selected Qwen worker during blocking startup without waiting for the timeout', async () => {
+  const manager = new EngineManager()
+  const turn = new AbortController()
+  const entered = Promise.withResolvers<AbortSignal | undefined>()
+  const dispose = vi.fn(async () => {})
+  manager.registerSTT('speech-qwen3', () => ({
+    id: 'speech-qwen3', name: 'Qwen', isOffline: true, processAudio: async () => null, dispose,
+    initialize(signal) {
+      entered.resolve(signal)
+      return new Promise<void>((_resolve, reject) => {
+        if (!signal) reject(new Error('missing signal'))
+        else signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+      })
+    }
+  }))
+  const pending = manager.initializeEngines({
+    mode: 'cascade', selectedSpeech: 'qasr', sttEngineId: 'speech-qwen3', translatorEngineId: 'transcription-only'
+  }, new EventEmitter(), 'ko', turn.signal)
+  const signal = await entered.promise
+  turn.abort()
+  await expect(pending).rejects.toBe(turn.signal.reason)
+  expect(signal).toBe(turn.signal)
+  expect(dispose).toHaveBeenCalledOnce()
+  expect(manager.sttEngine).toBeNull()
+})

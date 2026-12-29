@@ -144,6 +144,8 @@ test('subtitle typography follows the audio languages on row reuse, without edit
  const pair=panel.rows[0].pair;
  check('zh','ja','zh-Hant-TW','ja');
  assert.equal(panel.rows[0].pair,pair);
+ check('yue','zh','yue','zh-Hant-TW');
+ check('ja','yue','ja','yue');
  check('ko','en','ko','en');
  check('en','zh-CN','en','zh-CN');
  check('ja ','bad tag',undefined,undefined);
@@ -154,7 +156,20 @@ test('live preset and local font changes keep the same rows, content and scroll 
  const node=()=>({
   children:[],dataset:{},style:{setProperty(k,v){this[k]=v;},removeProperty(k){delete this[k];}},classList:{add(){},toggle(){}},addEventListener(){},
   append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];},scrollHeight:300,clientHeight:50,scrollTop:0,
-  insertBefore(child){this.children.push(child);},removeAttribute(key){delete this[key];}
+  insertBefore(child,reference){
+   if(child===reference)return;
+   const old=this.children.indexOf(child);
+   if(old!==-1)this.children.splice(old,1);
+   const at=reference==null?this.children.length:this.children.indexOf(reference);
+   assert.notEqual(at,-1);
+   this.children.splice(at,0,child);
+  },
+  removeChild(child){
+   const i=this.children.indexOf(child);
+   assert.notEqual(i,-1);
+   this.children.splice(i,1);
+  },
+  removeAttribute(key){delete this[key];}
  });
  const window={},chrome={storage:{local:{get:async()=>({captionStyleV34:true})}}};
  const faces=new Set();
@@ -189,6 +204,16 @@ test('live preset and local font changes keep the same rows, content and scroll 
  assert.equal(first,panel.rows[0]);
  assert.equal(first.translated.children[0],text);
  assert.equal(text.textContent,rows[0].translated);
+ panel.apply({sourceFont:'serif',translatedFont:'kai'});
+ panel.render([{...rows[0],sourceLanguage:'yue',targetLanguage:'ja'}]);
+ assert.equal(panel.lines.children.length,1);
+ assert.equal(panel.lines.children[0],first.pair);
+ assert.equal(panel.rows[0].original.lang,'yue');
+ assert.match(panel.rows[0].original.style['font-family'],/Songti TC/);
+ panel.render([{...rows[0],sourceLanguage:'ko',targetLanguage:'yue'}]);
+ assert.match(panel.rows[0].original.style['font-family'],/Batang/);
+ assert.equal(panel.rows[0].translated.lang,'yue');
+ assert.match(panel.rows[0].translated.style['font-family'],/Kaiti TC/);
  panel.apply({translatedFont:'local:Some Font'});
  panel.dispose();
  assert.equal(faces.size,0);

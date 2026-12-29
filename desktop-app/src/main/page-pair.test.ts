@@ -76,7 +76,6 @@ it('keeps partials, late chunks, cancellation, full results and next request iso
   const first = new AbortController(), progress = vi.fn()
   const a = decoder.exchange(['A'], 64, first.signal, progress)
   const b = decoder.exchange(['B'], 64)
-  await expect(decoder.exchange(['C'], 64)).rejects.toThrow('unavailable')
   emit(2, '乙')
   emit(1, '甲')
   first.abort()
@@ -130,7 +129,7 @@ function burstQueue() {
       }
       if (joined) return translate(signal)
       await Promise.resolve() // lease acquired after a burst of native messages
-      return page.own(key, signal, translate, 2, () => queue.takePage(key))
+      return page.own(key, signal, translate, 2, full => queue.takePage(key, full))
     }
     const result = queue.run(false, run, promote, false, turn, key)
     page.pull(key)
@@ -197,6 +196,37 @@ it('honors a cancelled waiter, a failed sibling, and a waiting interactive reque
   a.release()
   await Promise.all([first, urgent, later])
   expect(starts).toEqual(['lead', 'failure', 'selection', 'tail'])
+})
+
+it('starts a selection ahead of waiting page text, even while every lane is taken', async () => {
+  const queue = new CompanionScheduler(), page = new PagePair()
+  const starts: string[] = []
+  const gates = new Map<string, ReturnType<typeof gate>>()
+  const submit = (id: string, interactive = false): Promise<string> => {
+    gates.set(id, gate())
+    const result = queue.run(false, async (signal, joined = false) => {
+      const work = async (): Promise<string> => { starts.push(id); await gates.get(id)!.work; return id }
+      return joined ? work() : page.own('lanes', signal, work, 2, full => queue.takePage('lanes', full))
+    }, undefined, interactive, undefined, 'lanes')
+    page.pull('lanes')
+    return result
+  }
+  const texts = ['a', 'b', 'c', 'd'].map(id => submit(id))
+  await cycle()
+  expect(starts).toEqual(['a', 'b'])
+  const selection = submit('selection', true)
+  await cycle()
+  expect(starts).toEqual(['a', 'b', 'selection'])
+  gates.get('a')!.release()
+  await cycle()
+  // Three were running for two lanes. One finishing leaves no vacancy yet.
+  expect(starts).toEqual(['a', 'b', 'selection'])
+  gates.get('selection')!.release()
+  await expect(selection).resolves.toBe('selection')
+  await cycle()
+  expect(starts).toEqual(['a', 'b', 'selection', 'c'])
+  for (const id of ['b', 'c', 'd']) gates.get(id)!.release()
+  expect(await Promise.all(texts)).toEqual(['a', 'b', 'c', 'd'])
 })
 
 it('stops borrowing on live preemption and resumes with a new signal', async () => {

@@ -69,6 +69,36 @@ test('live desktop pressure updates suppress only rolling decodes and survive an
  await call({type:'offscreen-stop'});
 });
 
+for(const recording of [true,false])test(`what is said while the App loads its models is ${recording?'kept in order':'kept while it is fresh'}`,async()=>{
+ let listener,capture;const workers=[],sent=[];
+ class Worker{constructor(url){this.url=url;this.posts=[];workers.push(this);}postMessage(m){this.posts.push(m);}terminate(){}}
+ class AudioContext{constructor(){this.sampleRate=48000;this.audioWorklet={addModule:async()=>{}};}resume(){}createMediaStreamSource(){return {connect(){},disconnect(){}};}close(){return Promise.resolve();}}
+ class AudioWorkletNode{constructor(){this.port={};capture=this;}connect(){}disconnect(){}}
+ const track={stop(){}};
+ const chrome={runtime:{id:'test',sendMessage:async m=>{sent.push(m);return {ok:true};},onMessage:{addListener:f=>listener=f}}};
+ const src=fs.readFileSync(new URL('../offscreen.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
+ vm.runInNewContext(src,{chrome,Worker,DesktopWorker:class extends Worker{constructor(){super('speech-desktop');}},AudioContext,AudioWorkletNode,navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[track],getAudioTracks:()=>[track]})}},SpeechResultFilter,cleanText,Agreement,DecodeQueue,Measurements,PreviewBudget,Date,performance,setTimeout:()=>1,clearTimeout(){},setInterval:()=>1,clearInterval(){}});
+ const call=m=>new Promise(r=>listener(m,{},r));
+ await call({type:'offscreen-start',session:'one',streamId:'test',mode:'desktop',recording});
+ const [vad,asr]=workers,packet=()=>capture.port.onmessage({data:new Float32Array(2048)});
+ packet();assert.equal(vad.posts.some(m=>m.type==='audio'),false,'the detector is not ready yet');
+ vad.onmessage({data:{type:'ready'}});
+ packet();
+ assert.equal(vad.posts.at(-1).type,'audio','listening starts before the recognizer is ready');
+ assert.equal(vad.posts.at(-1).allowPreview,false);
+ assert.notEqual(sent.findLast(m=>m.type==='model-status').text,'人聲偵測已就緒');
+ vad.onmessage({data:{type:'processed',epoch:1,probability:.9,vadMs:1}});
+ const say=(id,ago)=>vad.onmessage({data:{type:'segment',job:{id,utteranceId:id,final:true,epoch:1,audio:new Float32Array(16000),audioEndAt:Date.now()-ago,speechAt:Date.now()-ago-1000,voicedSeconds:1,sampleCount:16000}}});
+ say(1,9000);say(2,6000);say(3,1000);
+ const decoded=()=>asr.posts.filter(m=>m.type==='decode').map(m=>m.id);
+ assert.deepEqual(decoded(),[]);
+ await asr.onmessage({data:{type:'ready',model:'test'}});
+ for(const id of recording?[1,2,3]:[3]){
+  assert.equal(decoded().at(-1),id);
+  await asr.onmessage({data:{type:'result',id,text:'原文'}});
+ }
+ assert.deepEqual(decoded(),recording?[1,2,3]:[3]);
+});
 for(const mode of ['browser','desktop']) test(`recording retries retained audio across decoder recovery (${mode})`,async()=>{
  let listener,capture;const workers=[],messages=[],timers=[];
  class Worker{constructor(url){this.url=url;workers.push(this);}postMessage(m){this.sent=m;}terminate(){}}

@@ -1,5 +1,5 @@
 import { FittingSelect } from './FittingSelect'
-import { t } from '../../ui-language'
+import { t, uiLocale } from '../../ui-language'
 import React, { useEffect, useRef, useSyncExternalStore } from 'react'
 import { LiveStreamSource } from './LiveStreamSource'
 import { Section } from './Section'
@@ -74,6 +74,8 @@ function InputLevelMeter({ level }: { level: InputLevel }): React.JSX.Element {
 
 export function AudioSettings({ audio, showLevel, disabled, noiseSuppressionEnabled, onNoiseSuppressionChange, platform, streamingIntervalMs, onStreamingIntervalChange }: AudioSettingsProps): React.JSX.Element {
   const showMicSelector = audio.audioSource === 'microphone' || audio.audioSource === 'both'
+  const missingMic = showMicSelector && !!audio.selectedDevice &&
+    !audio.devices.some(device => device.deviceId === audio.selectedDevice)
   const usesSystemAudio = audio.audioSource === 'system' || audio.audioSource === 'both'
   const showWindowsLoopback = platform === 'win32' && usesSystemAudio
   const loopbackInputs = audio.systemLoopbackInputs.filter(input => audio.audioSource !== 'both' || input.deviceId !== audio.selectedDevice)
@@ -126,17 +128,29 @@ export function AudioSettings({ audio, showLevel, disabled, noiseSuppressionEnab
           style={selectStyle}
           disabled={disabled}
           aria-label={t("Microphone device")}
+          aria-describedby={missingMic ? 'missing-microphone' : undefined}
         >
-          {audio.devices.length === 0 ? (
-            <option value="" disabled>{t("No audio devices found")} </option>
-          ) : (
-            audio.devices.map((d) => (
-              <option key={d.deviceId} value={d.deviceId}>
-                {d.label || `${t('Microphone')} ${d.deviceId.slice(0, 6)}`.trim()}
-              </option>
-            ))
+          {audio.devices.length === 0 && (
+            <option value={audio.selectedDevice} disabled>{t("No audio devices found")}</option>
           )}
+          {missingMic && audio.devices.length > 0 && (
+            <option value={audio.selectedDevice} disabled>{t('Previously selected audio input')}</option>
+          )}
+          {audio.devices.map((d) => (
+            <option key={d.deviceId} value={d.deviceId}>
+              {d.label || `${t('Microphone')} ${d.deviceId.slice(0, 6)}`.trim()}
+            </option>
+          ))}
         </FittingSelect>
+      )}
+      {missingMic && (
+        <p id="missing-microphone" role="status" className="settings-notice">{({
+          en: 'The selected microphone is not listed. Check the connection and microphone permission, or choose another input.',
+          'zh-TW': '清單中找不到已選的麥克風。請檢查連線與麥克風權限，或改選其他輸入。',
+          'zh-CN': '列表中找不到已选的麦克风。请检查连接和麦克风权限，或改选其他输入。',
+          ja: '選択したマイクが一覧にありません。接続とマイクの権限を確認するか、別の入力を選んでください。',
+          ko: '선택한 마이크가 목록에 없습니다. 연결과 마이크 권한을 확인하거나 다른 입력을 선택하세요.'
+        })[uiLocale()]}</p>
       )}
       {showLevel && <InputLevelMeter level={audio.inputLevel} />}
       <details className="settings-disclosure"><summary>{t("Audio options")}</summary>

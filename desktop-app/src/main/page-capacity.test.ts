@@ -1,8 +1,8 @@
 import { expect, it, vi } from 'vitest'
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
-import { PageMetal, pageCacheFormat } from './page-metal'
-import { PagePair } from './page-pair'
+import { PageMetal, pageCacheFormat, requestedPageLanes } from './page-metal'
+import { MAX_PAGE_LANES, PAGE_GUESTS, PagePair } from './page-pair'
 
 function pipe() {
   const child = Object.assign(new EventEmitter(), {
@@ -13,16 +13,19 @@ function pipe() {
   return { child, decoder, emit }
 }
 
-for (const banner of ['ready', 'ready ready 0 0 1', 'ready ready 0 0 64', 'ready ready 0 0 3', 'ready ready 0 0 4', 'ready ready 0 0 5', 'ready ready 0 0 6']) {
+for (const banner of ['ready', 'ready ready 0 0 1', 'ready ready 0 0 64', 'ready ready 0 0 3', 'ready ready 0 0 5', 'ready ready 0 0 8', 'ready ready 0 0 9']) {
   it('admits exactly the negotiated number of jobs for ' + banner, async () => {
     const { child, decoder, emit } = pipe()
     const ack = decoder.exchange(null)
     child.stdout.write(banner + '\n')
     await ack
-    const width = banner.endsWith(' 3') ? 3 : banner.endsWith(' 4') ? 4 : banner.endsWith(' 5') ? 5 : 2
-    expect(decoder.capacity).toBe(width)
+    const reported = Number(banner.split(' ').at(-1))
+    const lanes = reported >= 3 && reported <= MAX_PAGE_LANES ? reported : 2
+    expect(decoder.lanes).toBe(lanes)
     child.stdout.write('ready ready 0 0 4\n')
-    expect(decoder.capacity).toBe(width)
+    expect(decoder.lanes).toBe(lanes)
+    // A few more may wait inside the helper for the next vacant lane.
+    const width = lanes + PAGE_GUESTS
     const stop = new AbortController()
     const jobs = Array.from({ length: width }, (_, i) =>
       decoder.exchange([String(i)], 64, i === 1 ? stop.signal : undefined))
@@ -65,4 +68,19 @@ it('closes a full English window across pages and restores the default on the ne
 it('uses the larger cache only for four-lane hardware', () => {
   expect(pageCacheFormat(12 * 1024 ** 3)).toBe('q8')
   expect(pageCacheFormat(16 * 1024 ** 3)).toBe('f16')
+  expect(requestedPageLanes(12 * 1024 ** 3)).toBe(2)
+  expect(requestedPageLanes(16 * 1024 ** 3)).toBe(MAX_PAGE_LANES)
+})
+
+it('sends a start rank only for text someone is waiting for', async () => {
+  const { child, decoder, emit } = pipe()
+  const sent: string[] = []
+  child.stdin.on('data', chunk => sent.push(...String(chunk).trim().split('\n')))
+  const page = decoder.exchange(['page'], 64)
+  const selection = decoder.exchange(['selection'], 64, undefined, undefined, 1)
+  await new Promise(resolve => setImmediate(resolve))
+  expect(sent.map(line => JSON.parse(line).rank)).toEqual([undefined, 1])
+  emit(1, '頁'); emit(2, '選'); child.stdout.write('1 done\n2 done\n')
+  await expect(Promise.all([page, selection])).resolves.toEqual(['頁', '選'])
+  child.emit('close')
 })

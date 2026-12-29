@@ -20,19 +20,20 @@ it('uses a compatible recognizer for a Windows profile previously using Mac Qwen
   expect(migrateUnsupportedStt(store, 'win32', 'x64')).toBe(false)
 })
 
-it('preserves offline translation when a Windows profile has the Apple translator', () => {
+it.each(['win32', 'linux'])('keeps Apple translator profiles offline on %s', (platform) => {
   const fixture = mockStore('offline-apple')
   expect(migrateUnsupportedTranslator(fixture.store, 'darwin')).toBe(false)
-  expect(migrateUnsupportedTranslator(fixture.store, 'win32')).toBe(true)
-  expect(fixture.getCurrent()).toBe('offline-hymt15')
-  expect(migrateUnsupportedTranslator(fixture.store, 'win32')).toBe(false)
+  expect(migrateUnsupportedTranslator(fixture.store, platform)).toBe(true)
+  expect(fixture.getCurrent()).toBe('offline-plamo3')
+  expect(migrateUnsupportedTranslator(fixture.store, platform)).toBe(false)
+  expect(fixture.setCalls).toBe(1)
   const keys = { apiKey: 'configured', deeplApiKey: '', geminiApiKey: '', microsoftApiKey: '', microsoftRegion: '' }
-  const selected = resolveEngineMode('offline-apple', keys, null, 'win32')
+  const selected = resolveEngineMode('offline-apple', keys, null, platform)
   expect(buildEngineConfig(selected, 'whisper-local', keys)).toEqual({
     mode: 'cascade', sttEngineId: 'whisper-local', translatorEngineId: 'plamo-3'
   })
   expect(resolveEngineMode('offline-apple', keys, null, 'darwin')).toBe('offline-apple')
-  expect(resolveEngineMode('auto', keys, null, 'win32')).toBe('rotation')
+  expect(resolveEngineMode('auto', keys, null, platform)).toBe('rotation')
 })
 
 /** Build an in-memory mock store seeded with a translationEngine value */
@@ -54,7 +55,7 @@ function mockStore(initial: unknown): { store: MigratableStore; getCurrent: () =
 
 describe('migrateLegacyTranslationEngine (#702)', () => {
   it.each(LEGACY_TRANSLATION_ENGINES)(
-    'rewrites legacy ID "%s" to "auto" and logs the migration',
+    'rewrites legacy ID "%s" to "offline-plamo3" only once and logs the migration',
     (legacy) => {
       const fixture = mockStore(legacy)
       const logger = { info: vi.fn() }
@@ -62,20 +63,40 @@ describe('migrateLegacyTranslationEngine (#702)', () => {
       const migrated = migrateLegacyTranslationEngine(fixture.store, logger)
 
       expect(migrated).toBe(true)
-      expect(fixture.getCurrent()).toBe('auto')
+      expect(fixture.getCurrent()).toBe('offline-plamo3')
+      expect(migrateLegacyTranslationEngine(fixture.store, logger)).toBe(false)
+      expect(fixture.setCalls).toBe(1)
       expect(logger.info).toHaveBeenCalledOnce()
       expect(logger.info).toHaveBeenCalledWith(
-        expect.stringContaining(`from "${legacy}" to "auto"`)
+        expect.stringContaining(`from "${legacy}" to "offline-plamo3"`)
       )
     }
   )
 
+  it.each(['darwin', 'win32', 'linux'])('keeps offline choices local with a configured provider on %s', platform => {
+    const keys = { apiKey: 'configured', deeplApiKey: '', geminiApiKey: '', microsoftApiKey: '', microsoftRegion: '' }
+    const route = (initial: string) => {
+      const fixture = mockStore(initial)
+      migrateLegacyTranslationEngine(fixture.store)
+      const current = fixture.getCurrent()
+      if (current !== 'offline-plamo3' && current !== 'auto') throw new Error(`Unexpected mode after migrating ${initial}`)
+      const selected = resolveEngineMode(current, keys, null, platform)
+      return buildEngineConfig(selected, 'whisper-local', keys)
+    }
+    for (const legacy of ['offline-lfm2', 'offline-plamo', 'offline-hybrid', 'offline-opus']) {
+      expect(route(legacy)).toEqual({ mode: 'cascade', sttEngineId: 'whisper-local', translatorEngineId: 'plamo-3' })
+    }
+    expect(route('auto')).toMatchObject({ translatorEngineId: 'rotation-controller' })
+  })
+
   it('leaves supported engine IDs untouched', () => {
-    for (const supported of ['auto', 'offline-hymt15', 'offline-hunyuan-mt', 'offline-apple', 'rotation', 'online']) {
+    for (const supported of ['auto', 'offline-plamo3', 'offline-hymt3', 'offline-hymt2',
+      'offline-hymt15', 'offline-hunyuan-mt', 'offline-apple', 'rotation', 'online']) {
       const fixture = mockStore(supported)
       const migrated = migrateLegacyTranslationEngine(fixture.store)
       expect(migrated).toBe(false)
       expect(fixture.getCurrent()).toBe(supported)
+      expect(fixture.setCalls).toBe(0)
     }
   })
 
@@ -97,7 +118,7 @@ describe('migrateLegacyTranslationEngine (#702)', () => {
   it('works without a logger', () => {
     const fixture = mockStore('offline-opus')
     expect(() => migrateLegacyTranslationEngine(fixture.store)).not.toThrow()
-    expect(fixture.getCurrent()).toBe('auto')
+    expect(fixture.getCurrent()).toBe('offline-plamo3')
   })
 })
 

@@ -9,7 +9,9 @@ import { companionEndpoint, startExtensionCompanion } from './extension-companio
 import { updateUiLanguageChoice } from './interface-language'
 import type { AppContext } from './app-context'
 
-vi.mock('./store', () => ({ store: { get: vi.fn() } }))
+vi.mock('./mdm-config', () => ({ getMdmConfig: () => ({ lockedSttEngine: null }) }))
+vi.mock('./store', () => ({ store: { get: vi.fn((key: string) =>
+  key === 'sourceLanguage' ? 'ja' : key === 'targetLanguage' ? 'zh' : undefined) } }))
 vi.mock('./interface-language', () => {
   let choice = { preference: 'auto', changedAt: 0 }
   const listeners = new Set<(next: typeof choice) => void>()
@@ -62,7 +64,7 @@ function companion() {
   const directory = mkdtempSync(join(tmpdir(), 'jtl-reconnect-'))
   let releaseSlowDecode: (() => void) | null = null
   const pipeline = Object.assign(new EventEmitter(), {
-    active: false, running: true,
+    active: false, running: true, setTranslationSuspended: vi.fn(),
     stop: vi.fn(async () => { pipeline.active = false }),
     canOverlapFinalTranslation: false, prepareFinalStreaming: vi.fn(),
     slow: false,
@@ -124,6 +126,7 @@ it('syncs interface language across connected browsers without taking or stoppin
     const decode = inference.request({ op: 'decode', audio, segment: 'still-capturing', final: false })
     await vi.waitFor(() => expect(inference.messages.some(m => m.id === decode && m.ok)).toBe(true))
     expect(c.pipeline.stop).not.toHaveBeenCalled()
+    expect(c.pipeline.setTranslationSuspended).not.toHaveBeenCalledWith(true)
     inference.socket.destroy()
     await new Promise<void>(r => server.close(() => r()))
     await vi.waitFor(() => expect(second.closed).toBe(true))
@@ -151,7 +154,7 @@ it('still refuses a second client while the first is connected', async () => {
 
 it('accepts a reconnecting client while the previous connection is still draining', async () => {
   const c = companion()
-  const server = await startExtensionCompanion({ pipeline: c.pipeline } as unknown as AppContext, c.directory)
+  const server = await startExtensionCompanion({ pipeline: c.pipeline, pipelineInputOwner: 'extension' } as unknown as AppContext, c.directory)
   try {
     const before = await client(c.directory)
     const init = before.request({ op: 'init' })
@@ -160,6 +163,8 @@ it('accepts a reconnecting client while the previous connection is still drainin
     before.request({ op: 'decode', audio, segment: 's:1', final: false })
     await vi.waitFor(() => expect(c.pipeline.processStreaming).toHaveBeenCalled())
     before.socket.destroy() // the browser side dies with recognition in flight
+    await vi.waitFor(() => expect(c.pipeline.setTranslationSuspended).toHaveBeenLastCalledWith(true))
+    expect(c.pipeline.stop).not.toHaveBeenCalled()
 
     const after = await client(c.directory)
     await new Promise(resolve => setTimeout(resolve, 50))

@@ -161,3 +161,11 @@ describe('validateManifest', () => {
     )
   })
 })
+
+it.each(['whisper-local', 'sensevoice-sherpa', 'korean-zipformer', 'haas-ja-fast', 'haas-ja-recommended', 'speech-qwen3'])(
+  'protects the selected speech factory %s without blocking other registries', engineId => {
+    expect(validateManifest(validManifest({ engineId }))).toContain('reserved')
+    expect(validateManifest(validManifest({ engineId, engineType: 'translator' }))).toBeNull()
+    expect(validateManifest(validManifest({ engineId: engineId + '-custom' }))).toBeNull()
+  }
+)

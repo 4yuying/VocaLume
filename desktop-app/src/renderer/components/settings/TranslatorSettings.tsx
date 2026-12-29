@@ -1,11 +1,15 @@
 import { FittingSelect } from './FittingSelect'
 import { t } from '../../ui-language'
+import { word } from './model-words'
 import React from 'react'
 import { Section } from './Section'
 import { LLM_ENGINE_MODES, disclosureArrowStyle, disclosureToggleStyle, getEngineDisplayName, inputStyle, radioLabelStyle, selectStyle } from './shared'
 import type { EngineMode } from './shared'
 
 interface TranslatorSettingsProps {
+  routingPaused?: boolean
+  installedModels?: readonly string[]
+  showSharedModels?: boolean
   engineMode: EngineMode
   onEngineModeChange: (v: EngineMode) => void
   appleTranslateAvailable: boolean
@@ -57,6 +61,9 @@ interface TranslatorSettingsProps {
 }
 
 export function TranslatorSettings({
+  routingPaused,
+  installedModels,
+  showSharedModels,
   engineMode,
   onEngineModeChange,
   appleTranslateAvailable,
@@ -99,6 +106,8 @@ export function TranslatorSettings({
   showApiOptions,
   onShowApiOptionsChange
 }: TranslatorSettingsProps): React.JSX.Element {
+  const sameTranslator = (engineMode === 'offline-hunyuan-mt' && adaptiveRoutingQualityEngine === 'hunyuan-mt') ||
+    (engineMode === 'offline-hymt3' && adaptiveRoutingQualityEngine === 'hunyuan-mt-3')
   const showLlmOptions = LLM_ENGINE_MODES.includes(engineMode)
 
   // 'rotation' (API auto) requires at least one API key — disabled when none configured
@@ -140,15 +149,15 @@ export function TranslatorSettings({
             <div style={{ fontWeight: 500 }}>{t("Auto (Recommended)")}</div>
           </div>
         </label>
-        <label style={radioLabelStyle}>
+        {(showSharedModels || !installedModels?.includes('hymt') || engineMode === 'offline-hymt3') && <label style={radioLabelStyle}>
           <input type="radio" name="engine" checked={engineMode === 'offline-hymt3'}
             onChange={() => onEngineModeChange('offline-hymt3')} disabled={disabled} />
           <div>
             <div style={{ fontWeight: 500 }}>{t(getEngineDisplayName('offline-hymt3'))}</div>
-            <div>{t("Downloads on first use (~1.35 GB)")}</div>
+            {installedModels && !installedModels.includes('hymt') && <div>{t("Downloads on first use (~1.35 GB)")}</div>}
             {engineMode === 'offline-hymt3' && <div>{t("Save settings to use Hy-MT3 for text translation.")}</div>}
           </div>
-        </label>
+        </label>}
         <label style={radioLabelStyle}>
           <input type="radio" name="engine" checked={engineMode === 'offline-hymt2'}
             onChange={() => onEngineModeChange('offline-hymt2')} disabled={disabled} />
@@ -156,14 +165,14 @@ export function TranslatorSettings({
             <div style={{ fontWeight: 500 }}>{t("Hy-MT2 7B (Offline)")}</div>
           </div>
         </label>
-        <label style={radioLabelStyle}>
+        {(showSharedModels || !installedModels?.includes('plamo') || engineMode === 'offline-plamo3') && <label style={radioLabelStyle}>
           <input type="radio" name="engine" checked={engineMode === 'offline-plamo3'}
             onChange={() => onEngineModeChange('offline-plamo3')} disabled={disabled} />
           <div>
             <div style={{ fontWeight: 500 }}>{t(getEngineDisplayName('offline-plamo3'))}</div>
-            <div>{t("Downloads on first use (~573 MB)")}</div>
+            {installedModels && !installedModels.includes('plamo') && <div>{t("Downloads on first use (~573 MB)")}</div>}
           </div>
-        </label>
+        </label>}
         <label style={radioLabelStyle}>
           <input
             type="radio"
@@ -267,8 +276,8 @@ export function TranslatorSettings({
           </>
         )}
 
-        {/* Adaptive Quality Routing (#547) — only for offline LLM engines */}
-        {showLlmOptions && (
+        {/* Routing is independent of the primary model's tuning options. */}
+        {(showLlmOptions || engineMode === 'auto' || adaptiveRoutingEnabled) && (
           <div style={{ marginTop: '8px', paddingLeft: '24px' }}>
             <label style={radioLabelStyle}>
               <input
@@ -282,16 +291,23 @@ export function TranslatorSettings({
                 <div style={{ fontSize: '0.75rem', color: 'var(--label)' }}>{t("Auto-route: short sentences use fast engine, complex ones use quality engine")} </div>
               </div>
             </label>
+            {(routingPaused || sameTranslator) && <p className="settings-notice">{word('routingPaused')}</p>}
             {adaptiveRoutingEnabled && (
               <div style={{ marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 <div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--label)', marginBottom: '2px' }}>{t("Quality engine")} </div>
                   <FittingSelect
+                    aria-label={t("Quality engine")}
                     value={adaptiveRoutingQualityEngine}
                     onChange={(e) => onAdaptiveRoutingQualityEngineChange(e.target.value)}
                     disabled={disabled}
                     style={{ ...selectStyle, fontSize: '0.75rem', padding: '6px 8px' }}
                   >
+                    {(installedModels?.includes('hymt') || adaptiveRoutingQualityEngine === 'hunyuan-mt-3') && (
+                      <option value="hunyuan-mt-3" disabled={!installedModels?.includes('hymt') || engineMode === 'offline-hymt3'}>
+                        Hy-MT3 · 1.8B{installedModels && !installedModels.includes('hymt') ? ' · ' + word('missing') : ''}
+                      </option>
+                    )}
                     <option value="hunyuan-mt">{t("Hunyuan-MT 7B (Quality, ~4GB)")}</option>
                   </FittingSelect>
                 </div>
@@ -322,7 +338,7 @@ export function TranslatorSettings({
                   />
                 </div>
                 {adaptiveRoutingShortThreshold >= adaptiveRoutingLongThreshold && (
-                  <div style={{ fontSize: '0.75rem', color: 'var(--warning)', marginTop: '4px' }}>{t("Warning: thresholds overlap — all text will use the fast engine only")} </div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--warning)', marginTop: '4px' }}>{word('thresholdOverlap')} </div>
                 )}
               </div>
             )}

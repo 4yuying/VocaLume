@@ -11,19 +11,19 @@ const FINISHED = words(['今日は', 0.2, 0.7], ['買い物に', 0.7, 1.3], ['�
 const CONTINUED = [...FINISHED, ...words(['それから', 2.3, 2.8], ['映画も', 2.8, 3.3], ['見ました', 3.3, 3.9])]
 
 /** A PLaMo pipeline on a capture that ends its captions where results say. */
-function fixture() {
+function fixture(serial = false) {
   const spoken = { words: FINISHED }
-  const recognizeWords = vi.fn(async () => spoken.words)
+  const recognizeWords = vi.fn(async (_audio: Float32Array, _rate: number, _signal?: AbortSignal) => spoken.words)
   const translate = vi.fn(async (_text: string) => '今天去買東西了')
   const translateFinal = vi.fn(async (_text: string) => '重新翻譯')
-  const translator = { id: 'plamo-3', translate }
+  const translator = { id: 'plamo-3', translate, ...(serial && { translateSimulMt: translate }) }
   const emitter = new EventEmitter()
   const shown = vi.fn()
   emitter.on('interim-result', shown)
   const processor = new StreamingProcessor({
     emitter, agreement: new LocalAgreement(), contextBuffer: new ContextBuffer(),
     getSTTEngine: () => ({ processAudio: vi.fn(), recognizeWords }), getTranslator: () => translator,
-    getGlossary: () => [], translateFinal, getSimulMtConfig: () => ({ enabled: false, waitK: 3 }),
+    getGlossary: () => [], translateFinal, getSimulMtConfig: () => ({ enabled: serial, waitK: 3 }),
     getSourceLanguage: () => 'ja', resolveTargetLanguage: () => 'zh', incrementProcessing() {}, decrementProcessing() {}, getGeneration: () => 1
   } as unknown as StreamingDeps)
   const evidence = (id: number, end: number, speechEnd: number) => ({
@@ -71,4 +71,24 @@ it('reads a pause again, since it may end the caption', async () => {
   expect(f.recognizeWords).toHaveBeenCalledTimes(2)
   expect(before!.guide!.endSample).toBeUndefined()
   expect(after!.guide!.endSample).toBeGreaterThan(2 * RATE)
+})
+
+it.each([false, true])('cancels a guided final on a source reset before short-speech retries (serial %s)', async serial => {
+  const run = fixture(serial)
+  let finish!: (value: TimedWord[]) => void
+  run.recognizeWords.mockReturnValueOnce(new Promise<TimedWord[]>(resolve => { finish = resolve }))
+  const pending = run.final(RATE)
+  expect(run.recognizeWords).toHaveBeenCalledOnce()
+  const signal = run.recognizeWords.mock.calls[0][2]
+  run.processor.resetSourceContext()
+  finish(words(['はい', .1, .4]))
+  expect(await pending).toBeNull()
+  expect(signal?.aborted).toBe(true)
+  expect(run.recognizeWords).toHaveBeenCalledOnce()
+  expect(run.translateFinal).not.toHaveBeenCalled()
+  expect(run.translate).not.toHaveBeenCalled()
+  await run.preview(2)
+  expect(run.recognizeWords).toHaveBeenCalledTimes(2)
+  expect(run.recognizeWords.mock.calls[1][2]?.aborted).toBe(false)
+  run.processor.reset()
 })

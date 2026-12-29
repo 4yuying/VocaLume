@@ -1,6 +1,9 @@
 # VocaLume browser extension for Windows
 
-1. Download [the Windows x64 App](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume.Setup.4.9.0.exe) and [the Windows extension](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension-windows.zip) from the [4.9.0 release](https://github.com/4yuying/VocaLume/releases/tag/4.9.0). Run the App installer and complete **Quick Start** to download the models.
+1. Choose the Windows x64 installer and `vocalume-extension-windows.zip` from the same [release](https://github.com/4yuying/VocaLume/releases). Match the version in `manifest.json`. Verify the installer against `SHA256SUMS.txt`, install it and open the App first.
+
+   During setup or in **Models**, set the spoken language. Click **Download** for a recognizer, wait for **Downloaded**, then click **Use** if available. For Japanese, try Kotoba Whisper v2 or SenseVoice. The installer does not include the Haas-ja engine. For local translation, also download and select a translator such as PLaMo 3. Choose **Save and continue** during setup. Only allow audio access for the source you use.
+
 2. Extract `vocalume-extension-windows.zip` to a permanent folder. Open `chrome://extensions` in Chrome, `edge://extensions` in Edge or `opera://extensions` in Opera GX. Enable **Developer mode**, select **Load unpacked**, and choose the folder containing `manifest.json`.
 3. Copy the 32-character extension ID shown by your browser. Open PowerShell in the extracted extension folder and replace `YOUR_EXTENSION_ID` with the copied ID.
 
@@ -18,6 +21,6 @@
 
 The installer uses the App’s bundled runtime. You can also use the browser engine with a compatible WebGPU adapter and network text translation.
 
-To update, keep the extracted folder and extension ID. Stop capture, remove the previous extension files, then extract the new ZIP to that same folder. Reload the extension and refresh any open video tabs. Run the connection command again when upgrading from an older companion or if the extension ID changes.
+For an in-place update, stop capture and keep your settings, models, extension folder and ID. Update the App and extension together. Reload the extension and refresh open video tabs. Run the connection command again when upgrading from an older companion or if the App path or extension ID changes.
 
 [繁體中文使用手冊](https://github.com/4yuying/VocaLume/blob/main/docs/user-guide.md) · [Windows 設定與疑難排解](https://github.com/4yuying/VocaLume/blob/main/docs/windows-repair.md)

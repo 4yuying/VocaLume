@@ -1,0 +1,158 @@
+// A second look at a finished translation, with the model that wrote it.
+//
+// Greedy decoding keeps the likeliest token at every step, so one early choice can leave the source
+// behind ("let out the sleeves" became "take off"). Where the decoder hesitated between two tokens, the
+// helper follows the other one for a few words. The same model then reads the versions back into the
+// source language: a faithful sentence makes its source likely. Nothing here knows any word or phrase,
+// and only a clearly better version replaces the text the reader already has.
+import type { PlamoPart } from './plamo-3-prompt'
+import { PFML3 } from './page-pfml3'
+
+/** Another wording for bytes `from` to `to` of the written text. `gain` is its change in log probability. */
+export interface Alternative { from: number; to: number; gain: number; ratio: number; bytes: Buffer }
+export interface ReadBack { sum: number; tokens: number }
+type Score = (parts: PlamoPart[], scored: number) => Promise<ReadBack>
+export type LookSource = 'en' | 'ja'
+
+/** How close the runner-up has to be before its wording is followed. */
+export const CLOSE_RATIO = 0.35
+/** Tuned on 360 paragraphs (51 changed, about 32 better and 5 worse), then frozen and read blind on 286 others:
+ * 24 changed, 9 better, 11 as good, 4 slightly worse. */
+const READ_BACK_WEIGHT = 0.15
+const CLEAR_GAIN = 1
+/** Being likelier is not a reason on its own. The source has to read back better as well. */
+const LIKELIER_AT_MOST = 0.8
+/** Per source token. A sentence that reads back better than this rarely improves. */
+const SOUND = -2
+const LONGEST_WHOLE = 400
+
+/** Longer texts hesitate more often. The helper follows at most six. */
+export const alternativesFor = (text: string, from: LookSource): number => text.length > (from === 'en' ? 200 : 90) ? 6 : 4
+
+// The point of 5.30 or p.m. does not end a sentence.
+const EN_SENTENCES = /(?:[^.!?]|[.!?](?!["'”’)]*(?:\s|$)))*(?:[.!?]["'”’)]*(?=\s|$)|$)/gu
+const CJK_SENTENCES = /[^。！？!?]*(?:[。！？!?]+[」』”’）)]*|$)/gu
+export const sentences = (text: string, language: LookSource | 'zh'): string[] =>
+  (text.match(language === 'en' ? EN_SENTENCES : CJK_SENTENCES) ?? []).map(part => part.trim()).filter(Boolean)
+
+const count = (values: Iterable<string>): Map<string, number> => {
+  const seen = new Map<string, number>()
+  for (const value of values) seen.set(value, (seen.get(value) ?? 0) + 1)
+  return seen
+}
+/** Reading back rewards words copied from the source. A version may not add any. */
+// Compare width variants alike. Shared punctuation (e.g. a middle dot) is not kana.
+const copies = (text: string): Map<string, number> =>
+  count(text.normalize('NFKC').match(/[\p{Script=Latin}\p{Script=Hiragana}\p{Script=Katakana}]/gu) ?? [])
+const addsCopies = (before: string, after: string): boolean => {
+  const had = copies(before)
+  return [...copies(after)].some(([letter, times]) => times > (had.get(letter) ?? 0))
+}
+// A count alone cannot detect a swapped amount or the loss of a repeated name.
+// Preserve the order already chosen by the translation, even if it differs from the source.
+const latinWords = (text: string): string[] =>
+  text.normalize('NFKC').match(/\p{Script=Latin}[\p{Script=Latin}\p{M}0-9]*(?:['’_-][\p{Script=Latin}0-9]+)*/gu) ?? []
+const amounts = (text: string): string[] => text.normalize('NFKC').replace(/−/gu, '-')
+  .replace(/([±+-])\s+(?=\d)/gu, '$1').replace(/(\d)\s+(?=[%‰])/gu, '$1')
+  .match(/[±+-]?\d+(?:[.,:/]\d+)*[%‰]?/gu) ?? []
+
+// A lone amount may recover a missing sign or percent symbol directly from the source.
+// Never infer a correction from reordered rows, multiple values or a different magnitude.
+const preservesAnchors = (source: string, written: string): ((text: string) => boolean) => {
+  const names = new Set(latinWords(source))
+  const shared = (text: string): string => JSON.stringify(latinWords(text).filter(word => names.has(word)))
+  const initial = shared(written), before = amounts(written), original = amounts(source)
+  const restore = original.length === 1 && before.length === 1 &&
+    original[0].replace(/^[±+-]|[%‰]$/gu, '') === before[0] &&
+    !/\p{Script=Latin}[±+−_-]?\d/u.test(source.normalize('NFKC'))
+  return text => {
+    const after = amounts(text)
+    return after.length === before.length &&
+      after.every((value, i) => value === before[i] || (restore && value === original[i])) &&
+      shared(text) === initial
+  }
+}
+
+// Reject a pure deletion of whole sentences, including repeated sound effects.
+// Joining clauses with a comma still goes through whole-paragraph scoring.
+const dropsSentence = (before: string[], after: string[]): boolean => {
+  if (after.length >= before.length) return false
+  let next = 0
+  for (const sentence of before) if (sentence === after[next]) next++
+  return next === after.length
+}
+
+interface Version { at: Alternative; sentence: number; text: string }
+
+const apply = (written: Buffer, changes: Alternative[]): string => {
+  const parts: Buffer[] = []
+  let at = 0
+  for (const change of [...changes].sort((a, b) => a.from - b.from)) {
+    if (change.from < at) return ''
+    parts.push(written.subarray(at, change.from), change.bytes)
+    at = change.to
+  }
+  return Buffer.concat([...parts, written.subarray(at)]).toString('utf8')
+}
+
+/** Alternatives that may be read back, each with the one sentence it changes (-1: the whole text). */
+export function versions(source: string, from: LookSource, written: string, alternatives: Alternative[]): Version[] {
+  const bytes = Buffer.from(written), asked = sentences(source, from), said = sentences(written, 'zh'), found: Version[] = []
+  const preserves = preservesAnchors(source, written)
+  const seen = new Set([JSON.stringify(said)])
+  for (const at of alternatives) {
+    const text = apply(bytes, [at])
+    if (!text.trim() || text.includes('\uFFFD')) continue
+    const now = sentences(text, 'zh'), key = JSON.stringify(now)
+    if (seen.has(key) || dropsSentence(said, now) || addsCopies(written, text) || !preserves(text)) continue
+    seen.add(key)
+    const changed = now.length === said.length && asked.length === said.length && asked.length > 1
+      ? now.flatMap((sentence, index) => sentence === said[index] ? [] : [index]) : []
+    // A fluent positive can score well even when it drops an explicit negative.
+    // Check aligned sentences separately so another negative cannot mask that loss.
+    const negative = /[不勿無毋禁未沒]/u
+    if (changed.some(i => negative.test(said[i]) && !negative.test(now[i])) ||
+        (!changed.length && negative.test(written) && !negative.test(text))) continue
+    found.push({ at, sentence: changed.length === 1 ? changed[0] : -1, text })
+  }
+  return found
+}
+
+/** The prompt that reads a Chinese version back. Its last part, the source, is what gets scored. */
+export function readBackParts(version: string, source: string, from: LookSource): PlamoPart[] {
+  const { tag, msg, key, val } = PFML3
+  return [{ special: `${tag}dataset${msg}translation` }, { special: `${tag}input${key}lang${val}zh-hant${msg}` }, version,
+    { special: `${tag}output${key}lang${val}` }, from, { special: msg }, source]
+}
+
+/** The better text, or undefined when what was written should stay. */
+export async function secondLook(source: string, from: LookSource, written: string, alternatives: Alternative[], score: Score): Promise<string | undefined> {
+  if (written.includes('\uFFFD')) return undefined
+  const asked = sentences(source, from), said = sentences(written, 'zh'), groups = new Map<number, Version[]>()
+  for (const version of versions(source, from, written, alternatives)) {
+    if (version.sentence < 0 && source.length > LONGEST_WHOLE) continue
+    groups.set(version.sentence, [...groups.get(version.sentence) ?? [], version])
+  }
+  const chosen = await Promise.all([...groups].map(async ([index, list]) => {
+    const origin = index < 0 ? source : asked[index]
+    const before = await score(readBackParts(index < 0 ? written : said[index], origin, from), 1)
+    if (before.sum / Math.max(1, before.tokens) > SOUND) return undefined
+    let best = CLEAR_GAIN, pick: Alternative | undefined
+    const after = await Promise.all(list.map(version => score(readBackParts(index < 0 ? version.text : sentences(version.text, 'zh')[index], origin, from), 1)))
+    list.forEach((version, i) => {
+      const closer = after[i].sum - before.sum
+      const gain = Math.min(version.at.gain, LIKELIER_AT_MOST) + READ_BACK_WEIGHT * closer
+      if (closer > 0 && gain > best) { best = gain; pick = version.at }
+    })
+    return pick && { index, best, pick }
+  }))
+  const picks = chosen.filter(choice => choice !== undefined)
+  if (!picks.length) return undefined
+  // A whole-text version and one of a single sentence may overlap. The clearer one wins.
+  const whole = picks.find(choice => choice.index < 0), parts = picks.filter(choice => choice.index >= 0)
+  const use = !whole ? parts : !parts.length || whole.best > parts.reduce((sum, choice) => sum + choice.best, 0) ? [whole] : parts
+  const text = apply(Buffer.from(written), use.map(choice => choice.pick))
+  // Independent byte edits can interact at a token boundary.
+  if (use.length > 1 && !preservesAnchors(source, written)(text)) return undefined
+  return text && !text.includes('\uFFFD') && text.trim() !== written.trim() ? text : undefined
+}

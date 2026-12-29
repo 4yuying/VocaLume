@@ -79,6 +79,10 @@ describe('AdaptiveRouter', () => {
       const tokens = ['こ', 'ん', 'に', 'ち', 'は']
       expect(AdaptiveRouter.calculateRarityScore(tokens)).toBe(0)
     })
+
+    it('keeps CJK and numbers in the denominator but skips punctuation', () => {
+      expect(AdaptiveRouter.calculateRarityScore(['星', 'the', 'quasar', '42', '!', ''])).toBe(1 / 4)
+    })
   })
 
   // --- Glossary matching ---
@@ -97,6 +101,16 @@ describe('AdaptiveRouter', () => {
     it('returns false when no glossary terms match', () => {
       router.setGlossary([{ source: 'API', target: 'API' }])
       expect(router.hasGlossaryMatch('Hello world')).toBe(false)
+    })
+
+    it('replaces the glossary snapshot when terms change', () => {
+      const terms = [{ source: 'API', target: 'API' }]
+      router.setGlossary(terms)
+      terms[0].source = 'HTTP'
+      expect(router.hasGlossaryMatch('api')).toBe(true)
+      router.setGlossary(terms)
+      expect(router.hasGlossaryMatch('api')).toBe(false)
+      expect(router.hasGlossaryMatch('http')).toBe(true)
     })
   })
 
@@ -249,6 +263,35 @@ describe('AdaptiveRouter', () => {
   // --- Telemetry ---
 
   describe('telemetry', () => {
+    it('ignores cancelled requests even when the engine ignores abort', async () => {
+      const pending = Promise.withResolvers<string>()
+      const translate = vi.fn(() => pending.promise)
+      router.setFastEngine({ ...createMockEngine('fast'), translate })
+      const turn = new AbortController()
+      const context = { previousSegments: [], signal: turn.signal }
+      const request = router.translate('Hi', 'en', 'ja', context)
+      turn.abort()
+      pending.resolve('late')
+      await expect(request).rejects.toBe(turn.signal.reason)
+      await expect(router.translate('Hi', 'en', 'ja', context)).rejects.toBe(turn.signal.reason)
+      expect(translate).toHaveBeenCalledOnce()
+      expect(router.getTelemetry()).toHaveLength(0)
+    })
+
+    it('keeps a retired route out of the next session even when its engine is reused', async () => {
+      const pending = Promise.withResolvers<string>()
+      const fast = { ...createMockEngine('fast'), translate: vi.fn(async () => 'new').mockReturnValueOnce(pending.promise) }
+      router.setFastEngine(fast)
+      const old = router.translate('old', 'en', 'ja')
+      await router.dispose()
+      router.setFastEngine(fast)
+      await router.translate('new', 'en', 'ja')
+      pending.resolve('late')
+      await old
+      expect(router.getTelemetry().map(entry => entry.sourceText)).toEqual(['new'])
+      expect(fast.dispose).not.toHaveBeenCalled()
+    })
+
     it('records routing decisions', async () => {
       const fast = createMockEngine('fast-engine', 1)
       router.setFastEngine(fast)

@@ -5,6 +5,9 @@ import type { SpeechToneMode } from '../pipeline/SpeechTone'
 import type { UiLanguageChoice } from './interface-language'
 import type { ObsCaptionMode } from '../preload/obs-captions'
 
+// Only seed missing preferences. A background launch cannot complete Quick Start.
+const companionLaunch = process.argv.includes('--jtl-companion')
+
 export interface QuotaRecord {
   monthKey: string
   charCount: number
@@ -97,6 +100,7 @@ export interface AppSettings {
   geminiLiveEnabled: boolean
   selectedMicrophone: string
   sttEngine: string
+  speechSelections: import('../model-catalog').SpeechSelections
   selectedDisplay: number
   subtitlePositions: Record<string, { x: number; y: number; width?: number; height?: number; recordHeight?: number }>
   quotaTracking: Record<string, QuotaRecord>
@@ -203,7 +207,7 @@ export const store = new Store<AppSettings>({
     obsCaptionSource: '',
     speechToneMode: 'off',
     hasCompletedSetup: false,
-    translationEngine: 'auto',
+    translationEngine: companionLaunch ? 'offline-plamo3' : 'auto',
     googleApiKey: '',
     microsoftApiKey: '',
     microsoftRegion: '',
@@ -213,6 +217,7 @@ export const store = new Store<AppSettings>({
     geminiLiveApiKey: '',
     cloudRealtimeEnabled: false,
     geminiLiveEnabled: false,
+    speechSelections: {},
     sttEngine: process.platform === 'darwin' && process.arch === 'arm64' ? 'mlx-whisper' : 'whisper-local',
     selectedMicrophone: '',
     selectedDisplay: 0,
@@ -256,8 +261,8 @@ export const store = new Store<AppSettings>({
     whisperVariant: 'kotoba-v2.0',
     moonshineVariant: 'base',
     sherpaOnnxModel: 'whisper-base',
-    sourceLanguage: 'auto',
-    targetLanguage: 'en',
+    sourceLanguage: companionLaunch ? 'ja' : 'auto',
+    targetLanguage: companionLaunch ? 'zh' : 'en',
     wsAudioPort: DEFAULT_WS_PORT,
     noiseSuppressionEnabled: false,
     streamingIntervalMs: 800,

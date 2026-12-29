@@ -65,6 +65,12 @@ const EN_GAME_MODS = /\b(?:game\s+mods?|mods?\s+for\s+(?:the|this|my|our)\s+game
 const EN_STREAM_HABITAT = /(?<!\blive[ -])\bstream\b(?=\s+(?:is\s+(?:full of|home to)|contains|has)\s+(?:(?:a lot of|many|wild)\s+)*(?:trout|salmon)\b)/iu
 const latin = (pattern: string) => new RegExp(`(?<![A-Za-z])(?:${pattern})(?![A-Za-z])`, 'iu')
 
+// A hint affects the whole line. Withhold it if any occurrence means listening.
+// PLaMo receives zh for both languages, including short replies such as 聽日見.
+const listeningPhrase = /[聽听]日(?:文(?!化)|[語语本劇剧]|常(?:會話|会话|對話|对话))/u
+const tomorrowJa = { source: '聽日', target: '明日', unless: listeningPhrase }
+const tomorrowEn = { source: '聽日', target: 'tomorrow', unless: listeningPhrase }
+
 /** Measured on PLaMo 3 0.8B: each entry corrects a word the model got wrong
  * without it (합방 as 合併, 방종 as 放鬆 or "go to bed", メン限 as "men",
  * 超級留言 as 素敵なコメント, 我推 as "my push"). Words it already translated
@@ -72,6 +78,8 @@ const latin = (pattern: string) => new RegExp(`(?<![A-Za-z])(?:${pattern})(?![A-
  * unneeded entry only adds a chance of a worse sentence. See
  * docs/retests/2026-12-06-multilingual-live-terms.md. */
 const LIVE_TERMS: Record<string, LiveTerm[]> = {
+  'yue-ja': [tomorrowJa],
+  'yue-en': [tomorrowEn],
   'ko-zh': [
     { source: '치지직', target: 'CHZZK' },
     { source: '숲', target: 'SOOP', when: KO_SOOP },
@@ -176,7 +184,7 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
     { source: '唔該晒', target: 'ありがとうございます' },
     { source: '開live', target: '配信' },
     { source: '打機', target: 'ゲーム' },
-    { source: '聽日', target: '明日' },
+    tomorrowJa,
     { source: '超級留言', target: 'スパチャ' }
   ],
   'zh-en': [
@@ -184,7 +192,7 @@ const LIVE_TERMS: Record<string, LiveTerm[]> = {
     // A first visit came out as a title, My First Visit.
     { source: '我第一次來', target: "I'm here for the first time", match: /^我第一次[來来]/u },
     { source: '開台', target: 'go live', match: /開[台臺]/u, unless: /電視|電臺|電台|燈/u },
-    { source: '聽日', target: 'tomorrow' },
+    tomorrowEn,
     { source: '超級留言', target: 'Super Chat' },
     { source: '直播存檔', target: 'VOD' },
     { source: '聯動', target: 'collab', when: ZH_COLLAB },
@@ -368,8 +376,12 @@ const YUE_ZH_WRITTEN_FORMS: Readonly<Record<string, string>> = {
 
 export function normalizeWrittenCantonese(text: string, fallback = text): string {
   const readableText = text.includes('\uFFFD') ? fallback.replace(/\uFFFD/gu, '') : text
-  return readableText.replace(/我哋|你哋|佢哋|今日|尋日|琴日|[聽听][日晚]|而家|打[機机]/gu,
-    word => YUE_ZH_WRITTEN_FORMS[word] ?? word)
+  // In written output only the ambiguous occurrence needs protection.
+  return readableText.replace(/我哋|你哋|佢哋|今日|尋日|琴日|[聽听]日|[聽听]晚(?![間间])|而家|打[機机]/gu,
+    (word, index: number) => {
+      if ((word === '聽日' || word === '听日') && listeningPhrase.exec(readableText.slice(index, index + 5))?.index === 0) return word
+      return YUE_ZH_WRITTEN_FORMS[word] ?? word
+    })
 }
 
 // Avoid constructing and resolving a new module-import promise per cue.

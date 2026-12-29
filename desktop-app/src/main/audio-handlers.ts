@@ -158,9 +158,10 @@ export function registerAudioHandlers(ctx: AppContext): void {
     processingAudio = true
     const t0 = performance.now()
     try {
-      const epoch = pipeline.sessionStartTime
+      const epoch = pipeline.sessionStartTime, generation = pipeline.audioSessionGeneration
       const result = await work.run('final', async () =>
-        ctx.pipeline === pipeline && pipeline.running && pipeline.sessionStartTime === epoch && !ctx.extensionConnected && !work.mediaSession
+        desktopAudioPipeline() === pipeline && pipeline.running && pipeline.sessionStartTime === epoch &&
+        pipeline.audioSessionGeneration === generation
           ? pipeline.process(chunk, SAMPLE_RATE) : null)
       const elapsed = (performance.now() - t0).toFixed(0)
       if (result) logTiming(`process-audio: ${elapsed}ms, ${(chunk.length / SAMPLE_RATE).toFixed(1)}s audio`)
@@ -196,8 +197,8 @@ export function registerAudioHandlers(ctx: AppContext): void {
       // A rejected short turn will not be sent again in a rolling preview.
       // Admit it behind finals without holding the foreground preview lock.
       await work.run('preview', async () => {
-        if (ctx.pipeline === pipeline && pipeline.running && pipeline.sessionStartTime === epoch &&
-            !ctx.extensionConnected && !work.mediaSession) await pipeline.processStreaming(chunk, SAMPLE_RATE, evidence)
+        if (desktopAudioPipeline() === pipeline && pipeline.running && pipeline.sessionStartTime === epoch &&
+            pipeline.audioSessionGeneration === finals.generation) await pipeline.processStreaming(chunk, SAMPLE_RATE, evidence)
       })
       return null
     }
@@ -207,8 +208,8 @@ export function registerAudioHandlers(ctx: AppContext): void {
       const epoch = pipeline.sessionStartTime
       const cue = finalizedCue
       const result = await work.run('preview', async () =>
-        cue === finalizedCue && ctx.pipeline === pipeline && pipeline.running &&
-        pipeline.sessionStartTime === epoch && !ctx.extensionConnected && !work.mediaSession
+        cue === finalizedCue && desktopAudioPipeline() === pipeline && pipeline.running &&
+        pipeline.sessionStartTime === epoch && pipeline.audioSessionGeneration === finals.generation
           ? pipeline.processStreaming(chunk, SAMPLE_RATE, evidence) : null)
       const elapsed = (performance.now() - t0).toFixed(0)
       if (result) logTiming(`streaming: ${elapsed}ms, ${(chunk.length / SAMPLE_RATE).toFixed(1)}s audio`)

@@ -1,6 +1,6 @@
 import { independentMessage, spokenModelInput, spokenSpacing, spokenSubject } from './spoken-japanese'
 import { CaptionLoopError, unpromptedCaptionLoop } from './caption-loop'
-import { isLocalCaptionTranslator } from '../../engine-selection'
+import { canRewriteCantonese, isLocalCaptionTranslator } from '../../engine-selection'
 import { matchingYoutubeGlossary } from '../../../../extension/youtube-glossary.mjs'
 import { gameCaptionTerms, gameModelInput, localizeSquad, recoverScoreTerm } from '../japanese-game-context'
 import { jaZhCaptionExamples, plamoHistory, plamoTraditionalCaptionTerms } from '../../main/plamo-3-prompt'
@@ -9,6 +9,7 @@ import { TranslationRequestCache } from './translation-request-cache'
 import { translationContextForModel } from '../../main/translation-session'
 import type { TranslatorEngine, Language, TranslateContext } from '../types'
 import { getGGUFDir, downloadGGUF } from '../model-downloader'
+import { waitForTransfer } from '../model-transfer'
 import type { WorkerInitOptions } from '../../main/worker-pool'
 import { workerPool, WorkerTerminatedError, type WorkerPool } from '../../main/worker-pool'
 import { createLogger } from '../../main/logger'
@@ -20,6 +21,7 @@ import { protectNames, alreadyTargetLanguage, isNonLinguisticText } from '../../
 import { englishShortChatTranslation, validateTranslation } from '../../../../extension/translation-policy.mjs'
 
 export interface GGUFVariantConfig {
+  bytes?: number
   filename: string
   url: string
   sha256?: string
@@ -38,7 +40,11 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
   abstract readonly name: string
   readonly isOffline = true
 
-  private readonly translationRequests = new TranslationRequestCache()
+  // Text only and in memory. A long page and the one read before it both fit.
+  private readonly translationRequests = new TranslationRequestCache(512, 1_800_000)
+  private textRevision = 0
+  /** Page texts this engine finished, each with a way to look at it once more. */
+  private readonly finished = new Map<string, (signal: AbortSignal, group?: string) => Promise<string>>()
   protected initialized = false
   private initPromise: Promise<void> | null = null
   protected captureLoad?: Promise<void>
@@ -58,7 +64,10 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
 
   constructor(options?: { onProgress?: (message: string) => void; variant?: string; kvCacheQuant?: boolean; pool?: WorkerPool }) {
     this.pool = options?.pool ?? workerPool
-    this.onProgress = options?.onProgress
+    const report = options?.onProgress
+    this.onProgress = report && (message => {
+      try { report(message) } catch { /* A closed progress view must not interrupt model ownership. */ }
+    })
     this.variant = options?.variant ?? 'Q4_K_M'
     this.kvCacheQuant = options?.kvCacheQuant ?? true
   }
@@ -96,6 +105,10 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
 
   // ── Lifecycle ──────────────────────────────────────────────────────
 
+  cancelPendingLoad(): void {
+    if (!this.initialized) this.interruption.abort()
+  }
+
   async initialize(): Promise<void> {
     if (this.initPromise) return this.initPromise
     this.initPromise = this.doInitialize().catch(error => { this.initPromise = null; throw error })
@@ -106,15 +119,17 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
   async downloadModel(): Promise<string> {
     const variants = this.getVariants()
     const variantConfig = variants[this.variant] ?? variants['Q4_K_M']!
-    const modelPath = join(getGGUFDir(), variantConfig.filename)
-    await downloadGGUF(variantConfig.filename, variantConfig.url, this.onProgress, variantConfig.sha256)
-    return modelPath
+    const { filename, url, sha256, bytes } = variantConfig
+    if (bytes !== undefined) return downloadGGUF(filename, url, this.onProgress, sha256, { bytes })
+    await downloadGGUF(filename, url, this.onProgress, sha256)
+    return join(getGGUFDir(), filename)
   }
 
   private async doInitialize(): Promise<void> {
     if (this.initialized) return
 
     this.modelPath = await this.downloadModel()
+    this.interruption.signal.throwIfAborted()
     await this.afterDownload()
     this.interruption.signal.throwIfAborted()
 
@@ -127,16 +142,21 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
       ...this.getExtraInitOptions()
     }, this.onProgress, this.interruption.signal)
 
+    // The worker may finish acquiring just as a primary load is retired.
+    if (this.interruption.signal.aborted) {
+      await this.pool.release()
+      this.interruption.signal.throwIfAborted()
+    }
+    this.initialized = true
     const suffix = this.getLoadedSuffix()
     this.onProgress?.(`${label} model loaded${suffix}`)
-    this.initialized = true
   }
 
   private serialContext(text: string, from: Language, to: Language, context?: TranslateContext): Omit<TranslateContext, 'signal' | 'onPartial'> | undefined {
     const terms = selectGameTerminology(text, from, to, context?.glossary)
     if (!context && !terms.length) return undefined
     // A page group selects a PLaMo transport, never model context or a Hy-MT3 cache key.
-    const {signal: _signal, onPartial: _onPartial, spokenCaption: _spokenCaption, webGroup: _webGroup, pageHeading: _pageHeading, pageNames: _pageNames, pagePrompt: _pagePrompt, ...value} = context || {previousSegments: []}
+    const {signal: _signal, onPartial: _onPartial, spokenCaption: _spokenCaption, captionSource: _captionSource, webGroup: _webGroup, pageHeading: _pageHeading, pageNames: _pageNames, pagePrompt: _pagePrompt, rank: _rank, ...value} = context || {previousSegments: []}
     return { ...value, previousSegments: value.previousSegments || [], ...(terms.length && {glossary:[...(context?.glossary || []), ...terms]}) }
   }
 
@@ -146,8 +166,18 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
 
   async translate(text: string, from: Language, to: Language, context?: TranslateContext): Promise<string> {
     if (!text.trim()) return ''
-    const rewriteCantonese = isLocalCaptionTranslator(this.id) && from === 'zh' && to === 'zh' && context?.cantoneseToWrittenChinese
+    const asked = text
+    // Qwen names Cantonese directly. Other recognizers use zh with a rewrite flag.
+    const rewriteCantonese = canRewriteCantonese(this.id) && to === 'zh' &&
+      (from === 'yue' || (from === 'zh' && context?.cantoneseToWrittenChinese))
     if (from === to && !rewriteCantonese) return text
+    // Some recognizers report zh for both Mandarin and Cantonese. Only an explicit
+    // speech selection changes the general Hy-MT3 prompt, never the STT result.
+    const cantoneseSpeech = this.id === 'hunyuan-mt-3' && from === 'zh' &&
+      context?.captionSource === 'yue' && to !== 'zh' && to !== 'yue'
+    // PLaMo uses yue only as an internal rewrite marker, never as a language tag.
+    const plamoSource = this.id === 'plamo-3' && from === 'yue' && to !== 'zh' ? 'zh' : from
+    const workerFrom = rewriteCantonese || cantoneseSpeech ? 'yue' : plamoSource
     context?.signal?.throwIfAborted()
     this.interruption.signal.throwIfAborted()
     if (this.id === 'hunyuan-mt-3' && context?.glossary?.length) {
@@ -199,8 +229,11 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
       if (short !== undefined) return short
       text = expandJapaneseContractions(normalizeGreetingSource(text))
     }
+    const revision = this.textRevision
     if (!this.initialized && this.captureLoad) {
-      await this.captureLoad
+      // Release an obsolete cue immediately. The next cue still owns the shared startup.
+      await waitForTransfer(this.captureLoad, this.requestSignal(context?.signal))
+      if (revision !== this.textRevision) throw new Error('Translation cache disposed')
       context?.signal?.throwIfAborted()
       this.interruption.signal.throwIfAborted()
     }
@@ -260,7 +293,15 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     const webGroup = this.id === 'plamo-3' ? context?.webGroup : undefined
     const pagePrompt = this.id === 'plamo-3' && context?.pagePrompt === true
     const pageHeading = webGroup ? context?.pageHeading : undefined
-    const key = JSON.stringify([this.workerOptions, text, from, to, serialContext, webGroup, pageHeading, japanesePage, pagePrompt, spoken, modelInput])
+    // The page run only chooses a transport, so a reloaded page finds its paragraphs here.
+    const key = JSON.stringify([this.workerOptions, text, from, workerFrom, to, serialContext, !!webGroup, pageHeading, japanesePage, pagePrompt, spoken, modelInput])
+    const accept = (output: string): string => {
+      const restored = captionSpacing(protectedText.restore(output))
+      const localized = this.id === 'plamo-3' && from === 'ja' && to === 'zh'
+        ? localizeSquad(text, restored, serialContext?.previousSegments ?? [], personalGlossary)
+        : restored
+      return validateTranslation(localized, `${from}-${to}`, text, serialContext?.glossary, false, japanesePage)
+    }
     // Validate inside the cache task: rejecting only at the browser leaves the
     // bad native result cached, so retrying the same caption can never recover.
     const result = await this.translationRequests.run(key, async (signal, onPartial) => {
@@ -268,17 +309,11 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
       const checkLoop = this.id === 'plamo-3' && from === 'ja' && to === 'zh' && !!history?.length
       const looping = (value: string): boolean => checkLoop && unpromptedCaptionLoop(text, value)
       const request = (requestContext: typeof serialContext, requestSignal = signal): Promise<string> => this.pool.sendRequest(
-        { type: 'translate', text: protectedText.text, from: rewriteCantonese ? 'yue' : from, to, context: requestContext, ...(pagePrompt && { pagePrompt }), ...(webGroup && { webGroup, pageHeading }) },
+        { type: 'translate', text: protectedText.text, from: workerFrom, to, context: requestContext, ...(pagePrompt && { pagePrompt }), ...(webGroup && { webGroup, pageHeading }),
+          ...(this.id === 'plamo-3' && context?.rank !== undefined && { rank: context.rank }) },
         'translate', this.workerOptions, requestSignal,
         context?.onPartial ? value => { if (!requestSignal.aborted && !looping(value)) onPartial(value) } : undefined
       )
-      const accept = (output: string): string => {
-        const restored = captionSpacing(protectedText.restore(output))
-        const localized = this.id === 'plamo-3' && from === 'ja' && to === 'zh'
-          ? localizeSquad(text, restored, serialContext?.previousSegments ?? [], personalGlossary)
-          : restored
-        return validateTranslation(localized, `${from}-${to}`, text, serialContext?.glossary, false, japanesePage)
-      }
       const output = await request(serialContext)
       let validated: string
       try {
@@ -369,7 +404,32 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     } : undefined)
     const ms = performance.now() - t0
     this.log.debug(`translate ${from}→${to} inputLen=${text.length} outputLen=${result.length} time=${ms.toFixed(0)}ms`)
+    // Even a cache hit yields before installing the review. A handoff or
+    // cancelled caller must not restore the old document's review rights.
+    if (revision === this.textRevision && !context?.signal?.aborted && pagePrompt && to === 'zh' && !protectedText.entries.length && !serialContext?.glossary?.length && !serialContext?.previousSegments?.length) {
+      const name = JSON.stringify([asked, from, to, pageHeading ?? ''])
+      this.finished.delete(name)
+      const look = async (signal: AbortSignal, group?: string): Promise<string> => {
+        // Native clients provide the same document group as the original request.
+        if (group !== undefined && group !== (webGroup ?? '')) return ''
+        const output = await this.pool.review({ text: protectedText.text, from, to, ...(pageHeading && { pageHeading }) }, this.workerOptions, signal)
+        // Cancellation, a new draft or disposal can win after worker delivery.
+        if (signal.aborted || this.finished.get(name) !== look || !output.trim()) return ''
+        let better: string
+        try { better = accept(output) } catch { return '' }
+        this.translationRequests.replace(key, better)
+        return better
+      }
+      this.finished.set(name, look)
+      if (this.finished.size > 400) this.finished.delete(this.finished.keys().next().value!)
+    }
     return result
+  }
+
+  /** Look at a finished page text once more, with the model that wrote it. '' keeps what the reader has. */
+  async review(text: string, from: Language, to: Language, context: { signal: AbortSignal; pageHeading?: string; webGroup?: string }): Promise<string> {
+    const look = this.initialized ? this.finished.get(JSON.stringify([text, from, to, context.pageHeading ?? ''])) : undefined
+    return look ? look(this.requestSignal(context.signal), context.webGroup) : ''
   }
 
   async translateIncremental(
@@ -502,10 +562,18 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     return signal ? AbortSignal.any([signal, this.interruption.signal]) : this.interruption.signal
   }
 
-  async dispose(): Promise<void> {
+  /** Retain model weights across a handoff, without the previous client's text. */
+  clearTextHistory(): void {
+    this.textRevision++
     this.translationRequests.clear()
+    this.finished.clear()
+  }
+
+  async dispose(): Promise<void> {
+    this.clearTextHistory()
     const pending = this.captureLoad
     this.captureLoad = undefined
+    if (!pending && this.initPromise && !this.initialized) this.cancelPendingLoad()
     if (pending && !this.initialized) {
       // Cancel a queued acquire without killing a worker owned by another client.
       this.interruption.abort()

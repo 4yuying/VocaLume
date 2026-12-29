@@ -1,0 +1,408 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import {installReaderTools} from '../reader-background.mjs';
+
+const code = readFileSync(new URL('../reader/content.js', import.meta.url), 'utf8');
+function section(from, to) {
+  const start = code.indexOf(from), end = code.indexOf(to, start + 1);
+  assert.ok(start >= 0 && end > start);
+  return code.slice(start, end);
+}
+
+function fixture() {
+  const calls = [], timers = [];
+  const page = {active:true, manual:true, pending:0, entryY:500, generation:2, route:'article',
+    blocks:new Map(), observer:{observe() {}}};
+  const env = vm.createContext({page, top:true, extensionOn:true, contextLost:false, lanes:2,
+    settings:{desktop:true, autoSites:{}}, host:'site', location:{href:'article'}, epoch:2,
+    document:{visibilityState:'visible'}, innerWidth:800, innerHeight:600, scrollY:500,
+    urgent:[], selectionBusy:()=>false, clearTimeout() {}, setTimeout(fn) { timers.push(fn); return 1; },
+    blockSource:el=>el.text, throttledPill() {}, getComputedStyle:()=>({visibility:'visible',opacity:'1'}),
+    translateBlock(el) { assert.equal(page.blocks.get(el).fill,true); calls.push(el.y); page.blocks.get(el).state='busy'; }
+  });
+  const api = vm.runInContext(section('const restrictedBlock =', 'function collectBlocks(') +
+    section('function registerBlocks(', 'function scanPage(') +
+    section('let gapTimer =', 'let pageIntent =') + 'resetGaps(); ({registerBlocks,queueGaps,gapAllowed})', env);
+  function add(y) {
+    const el = {y, text:'A paragraph about the garden.', isConnected:true, matches:()=>true,
+      closest(q) { return q.startsWith('main,article') || (this.chat && q.includes('chat')) ? {} : null; },
+      querySelector() { return this.liveChild ? {} : null; }, querySelectorAll:()=>[],
+      checkVisibility() { return !this.hidden; }, setAttribute() {},
+      getBoundingClientRect() {
+        const bottom = this.y - env.scrollY;
+        return {top:bottom-20,bottom,left:10,right:300,width:290,height:20};
+      }};
+    api.registerBlocks([el]);
+    return el;
+  }
+  return {env,page,api,add,calls,timers,step() { api.queueGaps(); timers.shift()?.(); }};
+}
+
+test('three jumps without observer notifications recover the crossed middle once, in visual order', () => {
+  const f = fixture();
+  f.add(400);
+  for (const y of [1800,1200,1500,1900,2200,2600,2700,3500]) f.add(y);
+  f.page.scanned = true;
+  f.add(1300);
+  for (const y of [1600,2100,3100]) { f.env.scrollY = y; f.api.queueGaps(); }
+  f.step();
+  assert.deepEqual(f.calls,[1200,1500,1800,1900]);
+  f.step(); f.step();
+  assert.deepEqual(f.calls,[1200,1500,1800,1900,2200,2600,2700]);
+});
+
+test('layout displacement defers a paragraph without blocking later crossed content', () => {
+  const f = fixture();
+  f.add(1300).y = 2500;
+  f.add(1400);
+  f.env.scrollY = 2000;
+  f.step();
+  assert.deepEqual(f.calls,[1400]);
+  f.env.scrollY = 2600;
+  f.step();
+  assert.deepEqual(f.calls,[1400,2500]);
+});
+
+test('live safety checks exclude hidden, edited, detached, chat and nested live content', () => {
+  const f = fixture();
+  f.add(1300).hidden = true;
+  f.add(1400).text = 'Verification code: １２３４５６';
+  f.add(1500).isConnected = false;
+  f.add(1600).chat = true;
+  f.add(1700).liveChild = true;
+  const safe = f.add(1800);
+  f.env.scrollY = 2000;
+  f.step();
+  assert.deepEqual(f.calls,[1800]);
+  safe.chat = true;
+  assert.equal(f.api.gapAllowed(safe),false);
+});
+
+for (const [name,change] of Object.entries({
+  automatic:e=>e.page.manual=false, site:e=>e.settings.autoSites.site=true, hidden:e=>e.document.visibilityState='hidden',
+  frame:e=>e.top=false, cloud:e=>e.settings.desktop=false, disconnected:e=>e.lanes=0,
+  navigation:e=>e.location.href='next', restore:e=>e.page.active=false, stale:e=>e.epoch++,
+  busy:e=>e.page.pending=4, selection:e=>e.selectionBusy=()=>true, returned:e=>e.scrollY=500
+})) test('queued gap respects '+name, () => {
+  const f = fixture();
+  f.add(1300);
+  f.env.scrollY = 2000;
+  f.api.queueGaps();
+  assert.equal(f.timers.length,1);
+  change(f.env);
+  f.step();
+  assert.deepEqual(f.calls,[]);
+});
+
+test('restore during lane discovery cancels the pending start', async () => {
+  let resume;
+  const env = {ready:Promise.resolve(), epoch:1, location:{href:'article'}, extensionOn:true,
+    page:{active:false}, restoreSelections() {}, askLanes:()=>new Promise(ok=>{resume=ok;})};
+  const api = vm.runInNewContext(section('let pageIntent =','function readingRank(') +
+    section('function stopPage(', '// ---------- selection') + '({startPage,stopPage})',env);
+  const starting = api.startPage('bilingual',true);
+  await new Promise(resolve=>setImmediate(resolve));
+  api.stopPage(true);
+  resume();
+  await starting;
+  assert.equal(env.page.active,false);
+});
+
+test('card follows a live range above the lower edge and closes when displaced offscreen', () => {
+  const card = {style:{},isConnected:true,getBoundingClientRect:()=>({width:200,height:80})};
+  const rect = {top:220,bottom:240,left:280,right:305};
+  const anchor = {commonAncestorContainer:{isConnected:true},getBoundingClientRect:()=>rect};
+  let closed = false;
+  const place = vm.runInNewContext(section('function positionCard(', 'function selectionRect(') + 'positionCard',
+    {bubble:card,innerWidth:320,innerHeight:260,closeBubble:()=>{closed=true;}});
+  place(card,anchor);
+  assert.equal(card.style.left,'108px');
+  assert.equal(card.style.top,'132px');
+  rect.top = 270; rect.bottom = 290;
+  place(card,anchor);
+  assert.equal(closed,true);
+});
+
+test('worker restricts fills to active top documents and forwards no heading or preview', async () => {
+  let receive;
+  const calls = [], privateRuns = [], noop = {addListener() {}};
+  const chrome = {contextMenus:{onClicked:noop},storage:{onChanged:noop},
+    runtime:{id:'self', onMessage:{addListener(fn) { receive=fn; }}}};
+  installReaderTools({chrome,translate:()=>assert.fail('normal cache'),privateReader:(id,doc)=>({
+    translate:async (...args)=>{
+      privateRuns.push([id,doc,args[6]]);
+      calls.push(args); return '譯文';
+    }
+  })});
+  const send = (extra={},sender={})=>new Promise(resolve=>{
+    const keep = receive({type:'reader-local-fill',pageRun:3,text:'The garden.',direction:'en-zh',...extra},
+      {id:'self',tab:{id:2,active:true,incognito:true},documentId:'doc',frameId:0,...sender},resolve);
+    if (!keep) resolve(undefined);
+  });
+  for (const fields of [{pageRun:0},{direction:'zh-ja'},{direction:'en-en'},{text:' '},
+    {pageHeading:'Other paragraph'},{priority:true},{previewId:2}]) assert.equal((await send(fields)).ok,false);
+  for (const sender of [{frameId:1},{documentId:''},{tab:{id:2,active:false}}])
+    assert.equal((await send({},sender)).ok,false);
+  assert.deepEqual(await send(),{ok:true,text:'譯文'});
+  assert.deepEqual(privateRuns,[[2,'doc','doc:3']]);
+  assert.deepEqual(calls,[['The garden.','en-zh',[],false,'local-fill',undefined,'doc:3']]);
+});
+
+for (const outcome of ['success','private','new route','restore','worker unavailable']) {
+  test('dispatch uses only the local fill channel — '+outcome, async () => {
+    const {env,page,add} = fixture();
+    const owner = add(1350), entry = page.blocks.get(owner), sent = [];
+    Object.assign(page,{run:5,mode:'bilingual',lead:true});
+    Object.assign(entry,{source:owner.text,run:5,fill:true,state:'busy'});
+    Object.assign(env.settings,{target:'zh',glossary:[]});
+    env.scrollY = 2000;
+    owner.matches = selector=>selector.startsWith('p,li,td');
+    let dispatch;
+    Object.assign(env,{
+      memo:new Map(), parallel:()=>true,
+      T:{directionFor:()=>'en-zh', isTranslatable:()=>true, matchingTerms:()=>[], readingTerms:()=>[],
+        articlePieces:text=>[text], readerParts:text=>[text]},
+      schedule:(run,priority,node,size,wide,pack)=>new Promise((resolve,reject)=>{
+        assert.equal(pack,undefined);
+        dispatch=()=>run().then(resolve,reject);
+      }),
+      chrome:{runtime:{sendMessage:async message=>{
+        sent.push(message);
+        if (outcome==='worker unavailable') throw new Error('offline');
+        return {ok:true,text:'花園'};
+      }}},
+      request:()=>assert.fail('generic fallback'),
+      lineRequest:()=>assert.fail('packed lines'),
+      rememberLook:()=>assert.fail('review')
+    });
+    const translate = vm.runInContext(section('function translate(text, {','let ui;')+'translate',env);
+    const task = translate(owner.text,{owner,lang:'en'});
+    if (outcome==='private') owner.chat=true;
+    if (outcome==='new route') env.location.href='other';
+    if (outcome==='restore') page.blocks.clear();
+    dispatch();
+    if (outcome==='success') assert.equal(await task,'花園');
+    else await assert.rejects(task,outcome==='worker unavailable' ? /offline/ : /cancelled/);
+    assert.deepEqual(sent.map(m=>m.type),['success','worker unavailable'].includes(outcome) ? ['reader-local-fill'] : []);
+    for (const message of sent) {
+      assert.equal(message.text,owner.text);
+      assert.equal(message.pageHeading,undefined);
+      assert.equal(message.pageRun,5);
+    }
+  });
+}
+
+for (const scenario of ['resume','edited','private','visible won','cloud','route']) {
+  test('crossed local gap interrupted while hidden: ' + scenario, async () => {
+    const f = fixture(), el = f.add(1300);
+    f.add(6500);
+    const {env,page} = f;
+    page.run = 1;
+    page.mode = 'bilingual';
+    page.observer.unobserve = () => {};
+    env.scrollY = 5000;
+    const replies = [];
+    Object.assign(env, {
+      pageLang: ()=>'en', pumpReviews() {},
+      translate: () => new Promise(resolve => replies.push(resolve))
+    });
+    vm.runInContext(section('async function translateBlock(', '// ---------- a second look'), env);
+    const interrupt = async () => {
+      f.step();
+      assert.equal(page.pending,1);
+      assert.equal(replies.length,1);
+      env.document.visibilityState = 'hidden';
+      replies.shift()('花園');
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(page.pending,0);
+      assert.equal(page.blocks.get(el).state,'waiting');
+      assert.equal(f.timers.length,0);
+    };
+    await interrupt();
+    assert.deepEqual(Array.from(page.gaps,g=>g.y),[6500,1300]);
+    env.document.visibilityState = 'visible';
+    if (scenario === 'resume') {
+      page.pending = 4;
+      f.step();
+      assert.equal(replies.length,0);
+      page.pending = 0;
+      await interrupt();
+      assert.deepEqual(Array.from(page.gaps,g=>g.y),[6500]);
+      env.document.visibilityState = 'visible';
+    } else if (scenario === 'edited') el.text = 'A different garden.';
+    else if (scenario === 'private') el.chat = true;
+    else if (scenario === 'visible won') page.blocks.get(el).state = 'done';
+    else if (scenario === 'cloud') env.settings.desktop = false;
+    else env.location.href = 'another';
+    f.step();
+    assert.equal(replies.length,0);
+  });
+}
+
+test('a collapsed banner leaves stale coordinates beyond the last possible scroll', () => {
+  const f = fixture();
+  const a = f.add(7000), b = f.add(7200), c = f.add(7400), d = f.add(7600);
+  f.env.scrollY = 5000;
+  f.step(); // sort while the banner still exists
+  a.y = 2600; b.y = 2800; c.y = 3000; d.y = 3200;
+  b.hidden = true;
+  c.chat = true;
+  f.step();
+  assert.deepEqual(f.calls,[]);
+  f.page.atEnd = true;
+  f.step();
+  assert.deepEqual(f.calls,[2600,3200]);
+  assert.equal(f.timers.length,0);
+});
+
+test('end checks yield at 80, preserve visible tickets and do not poll after completion', () => {
+  const f = fixture();
+  const visible = f.add(5100);
+  for (let i=0; i<79; i++) f.add(5200+i);
+  f.add(8500).y = 3000;
+  f.env.scrollY = 5000;
+  f.page.atEnd = true;
+  f.step();
+  assert.deepEqual(f.calls,[]);
+  assert.equal(f.timers.length,1);
+  f.step();
+  assert.deepEqual(f.calls,[3000]);
+  f.api.queueGaps();
+  assert.equal(f.timers.length,0);
+  f.page.atEnd = false;
+  f.env.scrollY = 5150;
+  f.step();
+  assert.deepEqual(f.calls,[3000,visible.y]);
+});
+
+test('a hidden interruption can resume after consuming the final stale end ticket',async()=>{
+  const f=fixture(), el=f.add(8200);
+  const {env,page}=f;
+  Object.assign(page,{run:1,mode:'bilingual',atEnd:true});
+  page.observer.unobserve=()=>{};
+  env.scrollY=5000;
+  el.y=2600;
+  const replies=[];
+  Object.assign(env,{pageLang:()=> 'en',pumpReviews(){},
+    translate:()=>new Promise(resolve=>replies.push(resolve))});
+  vm.runInContext(section('async function translateBlock(', '// ---------- a second look'),env);
+  f.step();
+  assert.equal(page.endCursor,0);
+  assert.equal(replies.length,1);
+  env.document.visibilityState='hidden';
+  replies.shift()('花園');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(page.pending,0);
+  env.document.visibilityState='visible';
+  f.step();
+  assert.equal(replies.length,1);
+  assert.equal(page.gaps.length,0);
+  page.blocks.clear();
+  replies.shift()('花園');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(f.timers.length,0);
+});
+
+test('a failed local fill keeps its retry control while unavailable',()=>{
+  const f=fixture(), el=f.add(1200), entry=f.page.blocks.get(el);
+  Object.assign(f.page,{failed:1,error:'offline'});
+  Object.assign(entry,{fill:true,state:'failed'});
+  const retry=vm.runInContext(section('function retryFailed(', 'function setPageMode(')+'retryFailed', f.env);
+  f.env.lanes=0;
+  retry();
+  assert.equal(entry.state,'failed');
+  assert.equal(f.page.failed,1);
+  assert.equal(f.page.error,'offline');
+  assert.deepEqual(f.calls,[]);
+  f.env.lanes=2;
+  retry();
+  assert.deepEqual(f.calls,[1200]);
+  assert.equal(f.page.failed,0);
+  assert.equal(f.page.error,'');
+});
+
+test('a closed page port cannot replay an invalidated block through the legacy path',async()=>{
+  const env=vm.createContext({extensionOn:true,contextLost:false,epoch:1,previews:new Map(),noteLanes(){}});
+  vm.runInContext(readFileSync(new URL('../reader/text-tools.js',import.meta.url),'utf8'),env);
+  const send=vm.runInContext('const T=VocaLumeReaderText;'+section('async function request(', 'function translate(text, {')+'request',env);
+  for (const live of [false,true]) {
+    const sent=[];
+    env.chrome={runtime:{sendMessage:async message=>{
+      sent.push(message.type);
+      if (sent.length===1) throw Error('port closed before a response');
+      return {ok:true,text:'花園'};
+    }}};
+    const task=send('Garden','en-zh',false,false,[],undefined,false,2,'',false,()=>live);
+    if(live) assert.equal(await task,'花園');
+    else await assert.rejects(task,/cancelled/);
+    assert.deepEqual(sent,live ? ['reader-translate','translate'] : ['reader-translate']);
+  }
+});
+
+for (const via of ['button','observer','hidden','restricted','changed']) {
+  test('a crossed local request declined by the worker stays recoverable — '+via, async()=>{
+    const f=fixture(), el=f.add(1300), {env,page}=f, entry=page.blocks.get(el);
+    Object.assign(page,{mode:'bilingual',run:1,lead:true,done:0,failed:0,skipped:0,error:''});
+    Object.assign(env.settings,{target:'zh',glossary:[]});
+    env.scrollY=5000;
+    page.observer.unobserve=()=>{};
+    el.matches=q=>q.startsWith('p,li,td');
+    const sends=[], paints=[];
+    let decline;
+    Object.assign(env,{
+      pageLang:()=> 'en',t:key=>key,pumpReviews(){},discardOutput(){},
+      renderBlock:(el,text)=>paints.push(text),memo:new Map(),looks:new Map(),
+      parallel:()=>true,CHATTER:'chat',lineRequest:()=>undefined,
+      T:{directionFor:()=>'en-zh',isTranslatable:()=>true,matchingTerms:()=>[],readingTerms:()=>[],
+        articlePieces:text=>[text],readerParts:text=>[text]},
+      schedule:run=>run(),request:async()=>{ sends.push('ordinary'); return '花園'; },
+      chrome:{runtime:{sendMessage(message){
+        sends.push(message.type);
+        return sends.length===1 ? new Promise(resolve=>{decline=resolve;}) : Promise.resolve({ok:true,text:'花園'});
+      }}}
+    });
+    const {retryFailed,enterReadingRange}=vm.runInContext(
+      section('function translate(text, {','let ui;')+
+      section('async function translateBlock(', '// ---------- a second look')+
+      section('function retryFailed(', 'function setPageMode(')+
+      section('function enterReadingRange(', 'async function startPage(')+
+      '({retryFailed,enterReadingRange})',env);
+    f.step();
+    assert.deepEqual(sends,['reader-local-fill']);
+    if (via==='hidden') env.document.visibilityState='hidden';
+    if (via==='restricted') el.chat=true;
+    if (via==='changed') el.text='Different text.';
+    decline({ok:false,error:'cancelled'});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(page.pending,0);
+    assert.equal(f.timers.length,0);
+    assert.deepEqual(sends,['reader-local-fill']);
+    if (['hidden','restricted','changed'].includes(via)) {
+      assert.equal(entry.state,'waiting');
+      assert.equal(page.failed,0);
+      assert.equal(page.gaps.length,via==='hidden'?1:0);
+      return;
+    }
+    assert.equal(entry.state,'failed');
+    assert.equal(page.failed,1);
+    assert.equal(page.gaps.length,0);
+    if (via==='button') {
+      const original=el.text;
+      el.text='Different text.';
+      retryFailed();
+      assert.equal(page.failed,1);
+      assert.equal(sends.length,1);
+      el.text=original;
+      retryFailed();
+    }
+    else { env.scrollY=1000; enterReadingRange(el); }
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(sends,['reader-local-fill',via==='button'?'reader-local-fill':'ordinary']);
+    assert.deepEqual(paints,['花園']);
+    assert.deepEqual([page.pending,page.done,page.failed,page.error],[0,1,0,'']);
+    enterReadingRange(el);
+    assert.equal(sends.length,2);
+  });
+}

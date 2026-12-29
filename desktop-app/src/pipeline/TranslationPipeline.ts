@@ -21,11 +21,12 @@ import { TranslationCache } from './TranslationCache'
 import { recoverFinalTranslation } from './FinalTranslationRecovery'
 import { EngineManager } from './EngineManager'
 import { StreamingProcessor } from './StreamingProcessor'
+import { RecognitionCheckpoint } from './RecognitionCheckpoint'
 import { isSpeechToneMode, type SpeechToneMode } from './SpeechTone'
 import { GERProcessor } from './GERProcessor'
 import { MemoryMonitor } from './MemoryMonitor'
 import { AdaptiveRouter } from './AdaptiveRouter'
-import { isLocalCaptionTranslator } from '../engine-selection'
+import { canRewriteCantonese, isLocalCaptionTranslator } from '../engine-selection'
 import { plamoHistory } from '../main/plamo-3-prompt'
 import type { AdaptiveRoutingConfig } from './AdaptiveRouter'
 import { createLogger } from '../main/logger'
@@ -45,6 +46,9 @@ export interface PipelineEvents {
   /** GER-corrected result — async post-correction of STT errors (#409) */
   'ger-corrected': (result: TranslationResult) => void
   'translation-failed': (result: TranslationResult) => void
+  /** The translator could not load although captions already run */
+  'translator-failed': (error: unknown) => void
+  'recognizer-failed': (error: unknown) => void
   error: (error: Error) => void
   'engine-loading': (message: string) => void
   'engine-ready': () => void
@@ -103,6 +107,7 @@ export class TranslationPipeline extends EventEmitter {
   // Language configuration
   private suspended = false
   private translationTurn = new AbortController()
+  private transcriptPreview?: { checkpoint: RecognitionCheckpoint; owner?: AbortSignal }
 
   get transcriptionOnly(): boolean {
     return this.suspended || this.engineManager.config?.translatorEngineId === 'transcription-only'
@@ -113,8 +118,10 @@ export class TranslationPipeline extends EventEmitter {
     if (this.suspended === suspended) return
     this.suspended = suspended
     this.generation++
+    this.transcriptPreview = undefined
     this.translationTurn.abort()
     this.translationTurn = new AbortController()
+    if (suspended) this.engineManager.qualityTranslator?.releaseOptionalModel?.('suspended')
     this.streaming.reset()
     this.ger.reset()
     this.agreement.reset()
@@ -122,14 +129,31 @@ export class TranslationPipeline extends EventEmitter {
     this.translationCache.clear()
   }
 
-  async transcribe(audio: Float32Array, rate: number, interim = false): Promise<TranslationResult | null> {
+  async transcribe(audio: Float32Array, rate: number, interim = false, evidence?: SpeechEvidence, signal?: AbortSignal): Promise<TranslationResult | null> {
     const generation = this.generation
     const recognizer = this.engineManager.sttEngine
-    if (!this.running || !recognizer) return null
-    const heard = await recognizer.processAudio(audio, rate)
-    if (!this.running || generation !== this.generation || !heard?.text.trim()) return null
+    if (!this.running || !recognizer || signal?.aborted) return null
+    if (evidence?.glance || evidence?.recoveryOnly || evidence?.preparationOnly) return null
+    signal ??= this.translationTurn.signal
+    const revision = this.configurationRevision
+    // Only reuse a complete, local reading of this exact window. A changing
+    // voice guard or even one extra frame must go through the decoder again.
+    const key = evidence?.segment && recognizer.isOffline && !recognizer.warming
+      ? JSON.stringify([recognizer.id, audio.length, evidence]) : undefined
+    const preview = this.transcriptPreview
+    const cached = key && preview && !preview.owner?.aborted
+      ? preview.checkpoint.reuse(audio, rate, evidence, key, interim ? undefined : recognizer) : null
+    if (!cached || !interim) this.transcriptPreview = undefined
+    const heard = cached ?? await recognizer.processAudio(audio, rate, evidence?.checkpointOnly ? undefined : evidence, signal)
+    if (!this.running || generation !== this.generation || revision !== this.configurationRevision ||
+        signal?.aborted || !heard?.text.trim()) return null
+    if (!cached && interim && key && heard.isFinal) {
+      const checkpoint = new RecognitionCheckpoint()
+      checkpoint.remember(audio, rate, evidence, heard, key, recognizer)
+      this.transcriptPreview = { checkpoint, owner: signal }
+    }
     const result = { sourceText: heard.text, translatedText: '', transcriptionOnly: true, sourceLanguage: heard.language,
-      targetLanguage: this.targetLanguage, timestamp: Date.now(), isInterim: interim }
+      targetLanguage: this.targetLanguage, timestamp: interim ? Date.now() : this.streaming.nextFinalTimestamp(), isInterim: interim }
     this.emit(interim ? 'interim-result' : 'result', result)
     return result
   }
@@ -162,6 +186,7 @@ export class TranslationPipeline extends EventEmitter {
   // Session generation counter (#719). Bumped on every engine switch / stop so
   // async results scheduled under a previous engine are dropped instead of emitted.
   private generation = 0
+  private stopRevision = 0
   private configurationRevision = 0
 
   // E2E streaming session state (#719)
@@ -194,10 +219,10 @@ export class TranslationPipeline extends EventEmitter {
       getGlossary: () => this.glossary,
       getCachedTranslation: (text, from, to) => {
         // These local models intentionally ignore previous utterance context.
-        if (!['hunyuan-mt-15', 'hunyuan-mt-2', 'hunyuan-mt-3'].includes(this.engineManager.translator?.id ?? '') || this.adaptiveRouter.getConfig().enabled) return undefined
+        if (!['hunyuan-mt-15', 'hunyuan-mt-2', 'hunyuan-mt-3'].includes(this.engineManager.translator?.id ?? '') || this.canRouteQuality) return undefined
         return this.translationCache.get(text, from, to)
       },
-      canReuseInterimTranslation: () => !this.adaptiveRouter.getConfig().enabled,
+      canReuseInterimTranslation: () => !this.canRouteQuality,
       // An optional preview can stay visible longer on a constrained Windows
       // machine. The first preview and all acoustic finals bypass this floor.
       previewMinIntervalMs: process.platform === 'win32' && availableParallelism() <= 8 && totalmem() <= 9 * 1024 ** 3
@@ -206,7 +231,8 @@ export class TranslationPipeline extends EventEmitter {
       rewritesCantonese: () => this.rewritesCantonese(),
       getSimulMtConfig: () => ({ enabled: this.simulMtEnabled, waitK: this.simulMtWaitK }),
       getSpeechToneMode: () => this.speechToneMode,
-      getSourceLanguage: () => this.sourceLanguage === 'yue' ? 'zh' : this.sourceLanguage,
+      getSourceLanguage: () => this.sourceLanguage === 'yue' && this.engineManager.config?.selectedSpeech !== 'qasr'
+        ? 'zh' : this.sourceLanguage,
       resolveTargetLanguage: (lang) => this.resolveTargetLanguage(lang),
       incrementProcessing: () => { this.processingCount++ },
       decrementProcessing: () => {
@@ -217,7 +243,11 @@ export class TranslationPipeline extends EventEmitter {
         }
       },
       getGER: () => this.ger,
-      getDraftSTTEngine: () => this.draftSttEnabled ? this.engineManager.getDraftStt(this.draftSttEngineId) : null,
+      getDraftSTTEngine: () => {
+        if (!this.draftSttEnabled) return null
+        if (this.draftSttEngineId === 'moonshine-tiny-ja' && this.sourceLanguage !== 'ja' && this.sourceLanguage !== 'auto') return null
+        return this.engineManager.getDraftStt(this.draftSttEngineId)
+      },
       useOverlap: () => this.diarizationEnabled && !!this.engineManager.config?.separateLiveVoices,
       getDiarizer: () => this.diarizationEnabled
         ? process.platform === 'win32' ? this.engineManager.getDiarizer('sherpa-speaker')
@@ -261,6 +291,14 @@ export class TranslationPipeline extends EventEmitter {
     return this.engineManager.config
   }
 
+  get captureTranslatorFailed(): boolean {
+    return this.engineManager.captureTranslatorFailed
+  }
+
+  get captionPair(): { source: SourceLanguage; target: Language } {
+    return { source: this.sourceLanguage, target: this.targetLanguage }
+  }
+
   getTranslator(): TranslatorEngine | null {
     return this.engineManager.translator
   }
@@ -268,7 +306,7 @@ export class TranslationPipeline extends EventEmitter {
   getTranslatorForBackgroundText(): TranslatorEngine | null {
     const translator = this.getTranslator()
     const completeSentencePair = ['ja', 'zh'].includes(this.sourceLanguage) && ['ja', 'zh'].includes(this.targetLanguage)
-    return this.running && translator && isLocalCaptionTranslator(translator.id) && (!this.simulMtEnabled || completeSentencePair) ? translator : null
+    return this.running && !this.captureTranslatorFailed && translator && isLocalCaptionTranslator(translator.id) && (!this.simulMtEnabled || completeSentencePair) ? translator : null
   }
 
   get sessionStartTime(): number | null {
@@ -296,12 +334,22 @@ export class TranslationPipeline extends EventEmitter {
     }
   }
 
-  /** Set glossary terms for context-aware translation */
-  setGlossary(glossary: GlossaryEntry[]): void {
+  private resetCaptionContext(): void {
     this.configurationRevision++
+    this.transcriptPreview = undefined
+    this.translationTurn.abort()
+    this.translationTurn = new AbortController()
     this.translationCache.clear()
     this.streaming.resetSourceContext()
+    this.agreement.reset()
+    this.ger.reset()
     this.contextBuffer.reset()
+    if (this.simulMtEnabled) this.engineManager.translator?.resetSimulMtSession?.()
+  }
+
+  /** Set glossary terms for context-aware translation */
+  setGlossary(glossary: GlossaryEntry[]): void {
+    this.resetCaptionContext()
     this.glossary = glossary.map(entry => ({ ...entry }))
     this.engineManager.sttEngine?.setVocabularyHints?.(this.glossary.map(entry => entry.source))
     this.engineManager.sttEngine?.setGlossary?.(this.glossary)
@@ -311,14 +359,14 @@ export class TranslationPipeline extends EventEmitter {
   /** Configure source and target languages */
   setLanguageConfig(source: SourceLanguage, target: Language): void {
     const changed = this.sourceLanguage !== source || this.targetLanguage !== target
+    // A recognizer bound to a library selection can reject a new source.
+    this.engineManager.sttEngine?.setLanguage?.(source)
     this.sourceLanguage = source
     this.targetLanguage = target
-    this.engineManager.sttEngine?.setLanguage?.(source)
     if (changed) {
-      this.configurationRevision++
-      this.translationCache.clear()
-      this.streaming.resetSourceContext()
-      this.contextBuffer.reset()
+      // Retire audio still waiting for desktop admission, before it reaches STT.
+      if (this.engineManager.config?.mode === 'cascade') this.generation++
+      this.resetCaptionContext()
     }
   }
 
@@ -359,6 +407,12 @@ export class TranslationPipeline extends EventEmitter {
     }
   }
 
+  // An enabled checkbox alone does not mean a second engine was installed,
+  // started or distinct from the requested primary engine.
+  private get canRouteQuality(): boolean {
+    return this.adaptiveRouter.isReady && this.adaptiveRouter.enabled
+  }
+
   /** Get adaptive routing telemetry summary (#547) */
   getRoutingTelemetry() {
     return this.adaptiveRouter.getTelemetrySummary()
@@ -366,7 +420,7 @@ export class TranslationPipeline extends EventEmitter {
 
   // --- Engine registration (delegated to EngineManager) ---
 
-  registerSTT(id: string, factory: () => STTEngine): void {
+  registerSTT(id: string, factory: (selected?: EngineConfig['selectedSpeech']) => STTEngine): void {
     this.engineManager.registerSTT(id, factory)
   }
 
@@ -375,8 +429,8 @@ export class TranslationPipeline extends EventEmitter {
     return this.engineManager.createSTT(id)
   }
 
-  registerTranslator(id: string, factory: () => TranslatorEngine): void {
-    this.engineManager.registerTranslator(id, factory)
+  registerTranslator(id: string, factory: () => TranslatorEngine, forQuality?: () => TranslatorEngine): void {
+    this.engineManager.registerTranslator(id, factory, forQuality)
   }
 
   registerE2E(id: string, factory: () => E2ETranslationEngine): void {
@@ -405,57 +459,71 @@ export class TranslationPipeline extends EventEmitter {
       throw new Error(`Cannot switch engine in state: ${this._state}`)
     }
 
+    const owner = this.stopRevision
+    const requireOwner = (): void => {
+      if (owner !== this.stopRevision) throw new Error('Engine startup stopped')
+    }
     const prevState = this._state
     this.setState(PipelineState.INITIALIZING)
 
     try {
+      // A live recognizer or translator may itself be waiting for cancellation.
+      // Keep the engines and the recognition lock until their callers unwind.
+      if (prevState === PipelineState.RUNNING && this.engineManager.config?.mode === 'cascade') {
+        requireOwner()
+        this.resetCaptionContext()
+      }
       await this.waitForProcessing()
+      requireOwner()
       // stop()-equivalent reset (#719): bump the generation and clear all streaming
       // state so results scheduled under the previous engine are never emitted after
       // the switch (stale LocalAgreement / ContextBuffer / SimulMT / GER / e2e output).
       this.generation++
+      this.transcriptPreview = undefined
       await this.teardownStreamingSession(false)
+      requireOwner()
       this.agreement.reset()
       this.contextBuffer.reset()
       this.streaming.reset()
       this.ger.reset()
       this.translationCache.clear()
+      // A replacement may fail before either new route is installed.
+      this.adaptiveRouter.detachEngines()
       await this.engineManager.disposeEngines()
+      requireOwner()
       signal?.throwIfAborted()
       // Start the opt-in helper concurrently. It never owns the caption startup barrier.
       const pressure = performanceState()
-      if (this.diarizationEnabled && config.mode === 'cascade' && process.platform === 'darwin' &&
-          process.arch === 'arm64' && dialogueBudget(pressure, !!config.separateLiveVoices) !== 'off') this.engineManager.getDiarizer('fluid-audio')
+      if (this.diarizationEnabled && config.mode === 'cascade' && config.translatorEngineId !== 'transcription-only' &&
+          process.platform === 'darwin' && process.arch === 'arm64' && dialogueBudget(pressure, !!config.separateLiveVoices) !== 'off') this.engineManager.getDiarizer('fluid-audio')
       await this.engineManager.initializeEngines(config, this, this.sourceLanguage, signal)
+      requireOwner()
       signal?.throwIfAborted()
       this.engineManager.sttEngine?.setLanguage?.(this.sourceLanguage)
       this.engineManager.sttEngine?.setVocabularyHints?.(this.glossary.map(entry => entry.source))
       this.engineManager.sttEngine?.setGlossary?.(this.glossary)
 
       // Initialize adaptive routing quality engine if enabled (#547)
-      if (!this.transcriptionOnly && this.adaptiveRouter.getConfig().enabled && config.mode === 'cascade') {
+      if (!this.transcriptionOnly && this.adaptiveRouter.enabled && config.mode === 'cascade') {
         try {
           const qualityEngineId = this.adaptiveRoutingQualityEngineId
           // Only init quality engine if it's different from the primary translator
           if (qualityEngineId && qualityEngineId !== config.translatorEngineId) {
-            await this.engineManager.initQualityTranslator(qualityEngineId, this)
+            await this.engineManager.initQualityTranslator(qualityEngineId, this, signal)
+            requireOwner()
+            signal?.throwIfAborted()
             this.adaptiveRouter.setFastEngine(this.engineManager.translator)
             this.adaptiveRouter.setQualityEngine(this.engineManager.qualityTranslator)
             log.info(`Adaptive routing: fast=${config.translatorEngineId}, quality=${qualityEngineId}`)
           } else {
             log.info('Adaptive routing: quality engine same as primary — routing disabled')
-            this.adaptiveRouter.setFastEngine(null)
-            this.adaptiveRouter.setQualityEngine(null)
           }
         } catch (err) {
+          if (owner !== this.stopRevision || signal?.aborted) throw err
           log.warn('Quality translator initialization failed (non-fatal):', err)
           this.emit('engine-loading', 'Quality engine not available — using single engine mode')
-          this.adaptiveRouter.setFastEngine(null)
-          this.adaptiveRouter.setQualityEngine(null)
+          this.adaptiveRouter.detachEngines()
         }
-      } else {
-        this.adaptiveRouter.setFastEngine(null)
-        this.adaptiveRouter.setQualityEngine(null)
       }
 
       signal?.throwIfAborted()
@@ -469,8 +537,14 @@ export class TranslationPipeline extends EventEmitter {
       }
       this.emit('engine-ready')
     } catch (err) {
+      // A stopped load no longer owns this manager or the next session.
+      if (owner !== this.stopRevision) throw err
       this.engineManager.clearConfig()
+      this.adaptiveRouter.detachEngines()
       await this.engineManager.disposeEngines()
+      if (owner !== this.stopRevision) throw err
+      // A failed restart is terminal. Observers release capture only when the clock is clear.
+      this.endMonitoring()
       this.setState(PipelineState.IDLE)
       if (!signal?.aborted) this.emit('error', err instanceof Error ? err : new Error(String(err)))
       throw err
@@ -486,7 +560,13 @@ export class TranslationPipeline extends EventEmitter {
     this.consecutiveErrors = 0
     this.memoryMonitor.start()
     // Pressure may have changed during speech engine startup, before subscription.
+    let underPressure = false
     const applyBudget = (state: ReturnType<typeof performanceState>) => {
+      const constrained = state.memoryPressure === 'warning' || state.memoryPressure === 'critical'
+      // Once per pressure transition. Repeated notifications must not turn
+      // every translated sentence into a fresh model load.
+      if (constrained && !underPressure) this.engineManager.qualityTranslator?.releaseOptionalModel?.('memory')
+      underPressure = constrained
       if (state.auxiliaryWorkPaused) this.streaming.pauseAuxiliaryWork()
       const mode = dialogueBudget(state, this.liveDialogueActive)
       if (mode === 'off') this.streaming.stopOverlap()
@@ -498,16 +578,26 @@ export class TranslationPipeline extends EventEmitter {
     this.unsubscribePerformance ??= subscribePerformanceState(applyBudget)
   }
 
-  /** Stop the session. With `retainTranslator`, a loaded translator of that id is
-   * returned to the caller undisposed, so text translation can keep using it. */
-  async stop(options: { retainTranslator?: string } = {}): Promise<TranslatorEngine | null> {
+  private endMonitoring(): void {
     this.unsubscribePerformance?.()
     this.unsubscribePerformance = undefined
     this.memoryMonitor.stop()
+  }
+
+  /** Stop the session. With `retainTranslator`, a loaded translator of that id is
+   * returned to the caller undisposed, so text translation can keep using it. */
+  async stop(options: { retainTranslator?: string } = {}): Promise<TranslatorEngine | null> {
+    this.stopRevision++
+    this.translationTurn.abort()
+    this.translationTurn = new AbortController()
+    this.consecutiveErrors = 0
+    this.adaptiveRouter.detachEngines()
+    this.endMonitoring()
     this.setState(PipelineState.IDLE)
     // Bump generation and tear down the e2e session so no stale async result is
     // emitted after stop (#719).
     this.generation++
+    this.transcriptPreview = undefined
     await this.teardownStreamingSession(false)
     this.streaming.reset()
     this.ger.reset()
@@ -572,7 +662,7 @@ export class TranslationPipeline extends EventEmitter {
   }
 
   private rewritesCantonese(): boolean {
-    return this.sourceLanguage === 'yue' && isLocalCaptionTranslator(this.engineManager.translator?.id)
+    return this.sourceLanguage === 'yue' && canRewriteCantonese(this.engineManager.translator?.id)
   }
 
   private async translateFinal(
@@ -595,12 +685,14 @@ export class TranslationPipeline extends EventEmitter {
     const translator = this.engineManager.translator
     if (!translator) throw new Error('Translator engine not initialized')
     const context = { ...this.contextBuffer.forCaption(from, to, this.glossary.length ? this.glossary : undefined, sourceContext, translator.id),
+      ...(this.sourceLanguage === 'yue' && (translator.id === 'hunyuan-mt-3' ||
+        (isLocalCaptionTranslator(translator.id) && this.canRouteQuality && this.engineManager.qualityTranslator?.id === 'hunyuan-mt-3')) && { captionSource: 'yue' as const }),
       ...(signal && { signal }), ...(onPartial && { onPartial }) }
     // For other directions some engines still consume generated history. Avoid
     // carrying an answer from a different previous segment over to this cue.
-    const allowCache = !this.adaptiveRouter.getConfig().enabled && ((from === 'ja' && to === 'zh') ||
+    const allowCache = !this.canRouteQuality && ((from === 'ja' && to === 'zh') ||
       !['gemini-translate', 'deepl-translate', 'rotation-controller'].includes(translator.id))
-    const cacheContext = translationCacheContext(translator.id, context.previousSegments, sourceContext)
+    const cacheContext = allowCache ? translationCacheContext(translator.id, context.previousSegments, sourceContext) : undefined
     if (allowCache) {
       const cached = this.translationCache.get(text, from, to, cacheContext)
       if (cached !== undefined) return cached
@@ -609,7 +701,7 @@ export class TranslationPipeline extends EventEmitter {
     const revision = this.configurationRevision
     const current = (): boolean => !signal?.aborted && this.running && generation === this.generation &&
       revision === this.configurationRevision && translator === this.engineManager.translator && to === this.targetLanguage
-    const translated = await recoverFinalTranslation(async () => this.adaptiveRouter.getConfig().enabled && this.adaptiveRouter.isReady
+    const translated = await recoverFinalTranslation(async () => this.canRouteQuality
       ? (await this.adaptiveRouter.translate(text, from, to, context, recognitionConfidence)).translated
       : await translator.translate(text, from, to, context), current)
     if (current() && allowCache) this.translationCache.set(text, from, to, translated, cacheContext)
@@ -636,7 +728,8 @@ export class TranslationPipeline extends EventEmitter {
     file?.signal.addEventListener('abort', stopFileRecognition, { once: true })
     let sttResult: STTResult | null
     try {
-      sttResult = await recognizer.processAudio(audioChunk, sampleRate)
+      sttResult = file ? await recognizer.processAudio(audioChunk, sampleRate)
+        : await recognizer.processAudio(audioChunk, sampleRate, undefined, this.translationTurn.signal)
     } finally {
       file?.signal.removeEventListener('abort', stopFileRecognition)
     }
@@ -646,7 +739,7 @@ export class TranslationPipeline extends EventEmitter {
       log.info(`STT: ${sttMs}ms → (no result)`)
       return null
     }
-    log.info(`STT: ${sttMs}ms → "${sttResult.text}" [${sttResult.language}]`)
+    log.info(`STT: ${sttMs}ms → length=${sttResult.text.length} [${sttResult.language}]`)
 
     const sourceText = file ? file.prepareSource(sttResult) : sttResult.text
     if (!sourceText?.trim()) return null
@@ -660,16 +753,17 @@ export class TranslationPipeline extends EventEmitter {
       const translated = await this.translateFinal(sourceText, sttResult.language, targetLang, undefined, undefined, file?.signal)
 
       if (!current()) return null
-      log.info(`Translate: ${(performance.now() - t1).toFixed(0)}ms → "${translated}"`)
+      log.info(`Translate: ${(performance.now() - t1).toFixed(0)}ms → length=${translated.length}`)
       if (publish) this.contextBuffer.add(sourceText, translated)
 
       // Fire-and-forget GER correction (async, non-blocking)
+      const timestamp = file ? Date.now() : this.streaming.nextFinalTimestamp()
       if (!file) this.ger.maybeCorrect(
         sourceText,
         sttResult.confidence,
         sttResult.language,
         targetLang,
-        Date.now(),
+        timestamp,
         translated || undefined
       )
 
@@ -678,7 +772,7 @@ export class TranslationPipeline extends EventEmitter {
         translatedText: translated,
         sourceLanguage: sttResult.language,
         targetLanguage: targetLang,
-        timestamp: Date.now(),
+        timestamp,
         confidence: sttResult.confidence
       }
     } catch (translatorErr) {
@@ -706,6 +800,8 @@ export class TranslationPipeline extends EventEmitter {
 
   private async attemptRecovery(): Promise<void> {
     if (!this.canTransitionTo(PipelineState.RECOVERING) || !this.engineManager.config) return
+    const owner = this.stopRevision
+    const config = this.engineManager.config
     this.setState(PipelineState.RECOVERING)
 
     log.info('Attempting auto-recovery after consecutive errors...')
@@ -713,6 +809,9 @@ export class TranslationPipeline extends EventEmitter {
 
     try {
       await new Promise((resolve) => setTimeout(resolve, RECOVERY_DELAY_MS))
+      // stop() may have retired this session or a new caption pair may own it.
+      if (owner !== this.stopRevision || this._state !== PipelineState.RECOVERING ||
+          this.engineManager.config !== config) return
 
       // Reset streaming state before re-initializing engines
       this.agreement.reset()
@@ -722,7 +821,9 @@ export class TranslationPipeline extends EventEmitter {
 
       // Temporarily go to IDLE so switchEngine can transition to INITIALIZING
       this.setState(PipelineState.IDLE)
-      await this.switchEngine(this.engineManager.config)
+      if (owner !== this.stopRevision) return
+      await this.switchEngine(config)
+      if (owner !== this.stopRevision) return
       this.consecutiveErrors = 0
 
       // switchEngine leaves us in IDLE, so start again
@@ -730,6 +831,7 @@ export class TranslationPipeline extends EventEmitter {
       this.memoryMonitor.start()
       log.info('Auto-recovery successful')
     } catch (err) {
+      if (owner !== this.stopRevision) return
       log.error('Auto-recovery failed:', err)
       this.consecutiveErrors = 0 // reset to prevent re-triggering
       this.setState(PipelineState.IDLE)
@@ -746,7 +848,7 @@ export class TranslationPipeline extends EventEmitter {
   async processStreaming(audioBuffer: Float32Array, sampleRate: number, evidence?: SpeechEvidence): Promise<TranslationResult | null> {
     if (this._state !== PipelineState.RUNNING || !this.engineManager.config) return null
     if (this.engineManager.config.mode !== 'cascade') return null
-    if (this.transcriptionOnly) return this.transcribe(audioBuffer, sampleRate, true)
+    if (this.transcriptionOnly) return evidence?.glance ? null : this.transcribe(audioBuffer, sampleRate, true, evidence)
     return this.streaming.processStreaming(audioBuffer, sampleRate, evidence)
   }
 
@@ -783,7 +885,7 @@ export class TranslationPipeline extends EventEmitter {
   async finalizeStreaming(audioChunk: Float32Array, sampleRate: number, evidence?: SpeechEvidence): Promise<TranslationResult | null> {
     if (!this.running || !this.engineManager.config) return null
     if (this.engineManager.config.mode !== 'cascade') return null
-    if (this.transcriptionOnly) return this.transcribe(audioChunk, sampleRate)
+    if (this.transcriptionOnly) return this.transcribe(audioChunk, sampleRate, false, evidence)
     return this.streaming.finalizeStreaming(audioChunk, sampleRate, evidence)
   }
 

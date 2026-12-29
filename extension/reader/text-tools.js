@@ -5,7 +5,8 @@
 
   const SUPPORTED = new Set(['ja', 'en', 'zh', 'ko', 'es', 'fr', 'de', 'pt', 'it', 'ru', 'th', 'vi', 'id', 'ar']);
   const LATIN_PAGE_LANGUAGES = new Set(['en', 'es', 'fr', 'de', 'pt', 'it', 'vi', 'id']);
-  const KANA = /[぀-ゟ゠-ヿㇰ-ㇿｦ-ﾟ]/gu;
+  // Shared punctuation such as ・ in a Chinese name is not evidence of Japanese.
+  const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/gu;
   const HAN = /[㐀-䶿一-鿿豈-﫿]/gu;
   const HANGUL = /[ᄀ-ᇿ㄰-㆏가-힯]/gu;
   const THAI = /[฀-๿]/gu;
@@ -63,11 +64,13 @@
 
   /** Visible text of an element, reading ruby base text only (furigana in <rt> is dropped). */
   function elementText(element, preserveLines = false) {
+    const denied = '[translate="no" i],.notranslate,[hidden],[inert],[aria-hidden="true" i],[contenteditable]:not([contenteditable="false" i]),form,dialog,[role="textbox" i],[role="dialog" i],input,textarea,select,[autocomplete],[data-private],[data-personal],[data-sensitive],[data-secret],[data-nosnippet],[data-no-translate]';
+    if (element?.ownerDocument?.designMode === 'on' || element?.isContentEditable || element?.closest?.(denied)) return '';
     let out = '';
     const walk = node => {
       if (node.nodeType === 3) { out += preserveLines ? node.nodeValue : node.nodeValue.replace(/[\r\n\t]+/gu, ' '); return; }
       if (node.nodeType !== 1) return;
-      if (SKIP_TAGS.has(node.tagName)) return;
+      if (SKIP_TAGS.has(node.tagName) || node.isContentEditable || node.matches?.(denied)) return;
       if (node.hasAttribute?.('data-vlr') || node.hasAttribute?.('hidden') ||
         node.matches?.('[translate="no"],.notranslate,[aria-hidden="true"],[contenteditable]:not([contenteditable="false"]),.jtl-social-translation,.jtl-social-controls')) return;
       if (node.tagName === 'BR') { out += '\n'; return; }

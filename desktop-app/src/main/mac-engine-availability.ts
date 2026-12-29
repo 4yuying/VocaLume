@@ -2,7 +2,7 @@ import { accessSync, constants } from 'node:fs'
 import type { MacEngineAvailability } from '../engine-selection'
 import { findFluidAudioBinary } from '../engines/diarization/FluidAudioDiarizer'
 import { findAppleSttBinary } from '../engines/stt/AppleSpeechTranscriberEngine'
-import { haasPaths, isHaasAvailable } from '../engines/stt/HaasJaEngine'
+import { isHaasAvailable } from '../engines/stt/HaasJaEngine'
 import { findSpeechSwiftBinary } from '../engines/stt/Qwen3ASREngine'
 import { findAppleTranslateBinary } from '../engines/translator/AppleTranslator'
 
@@ -28,12 +28,13 @@ export function isMacSpeakerIdentificationAvailable(): boolean {
   return process.platform === 'darwin' && process.arch === 'arm64' && isExecutable(findFluidAudioBinary())
 }
 
-export async function getMacEngineAvailability(): Promise<MacEngineAvailability | null> {
+export async function getMacEngineAvailability(skipHaas = false): Promise<MacEngineAvailability | null> {
   if (process.platform !== 'darwin') return null
   const appleSilicon = process.arch === 'arm64'
   return {
     appleSilicon,
-    haasJa: appleSilicon && isExecutable(haasPaths().binary) && await isHaasAvailable(),
+    // isHaasAvailable already requires haasPaths().ready, including X_OK on macOS.
+    haasJa: !skipHaas && appleSilicon && await isHaasAvailable(),
     qwenAsr: appleSilicon && isExecutable(findSpeechSwiftBinary()),
     appleSpeech: isMacAppleSpeechAvailable(),
     appleTranslate: supportsMac26Helpers() && isExecutable(findAppleTranslateBinary()),

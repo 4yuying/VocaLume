@@ -219,6 +219,8 @@
 }
 .caption-sample { border-radius: 5px; font-weight: 600; line-height: 1.4; padding: .5em .65em; overflow-wrap: anywhere; white-space: pre-wrap; }
 .text-translation { display: grid; gap: .875rem; grid-template-columns: minmax(0, 1fr); }
+.text-translation-auto { display: flex; align-items: center; gap: .5rem; min-height: 2rem; font-size: .875rem; cursor: pointer; }
+.text-translation-auto input { flex: none; width: 1rem; height: 1rem; margin: 0; accent-color: var(--link); }
 .text-translation-languages { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: .625rem; }
 .text-translation-languages button { display: grid; place-items: center; width: 2rem; min-height: 2.25rem; padding: 0; border: none; background: transparent; color: var(--link); }
 .text-translation-message { display: flex; gap: .375rem; align-items: center; flex-wrap: wrap; justify-content: space-between; }
@@ -459,3 +461,57 @@ video.file-media-element { max-height: min(180px, 30dvh); background: #0b111b; }
 @media (forced-colors: active) {
   .model-options > label:has(> input[type=radio]:checked) { border-color: Highlight; }
 }
+
+/* Model files are shared. Each recognition choice belongs to a single language. */
+.model-workspace .vl-library { margin-block: 1.25rem 1.75rem; }
+.vl-library h3, .vl-library h4 { color: var(--text); margin: 0; font-weight: 620; }
+.vl-library h3 { font-size: 1.0625rem; }
+.vl-library h4 { font-size: .9375rem; }
+.vl-library p, .vl-library small { font-size: .8125rem; color: var(--label); margin: .2rem 0 .5rem; }
+.vl-library p[role=alert] { color: var(--error); }
+.vl-library .vl-head { margin-block-start: 1.15rem; display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: .15rem .75rem; }
+.vl-library .vl-languages { display: flex; flex-wrap: wrap; gap: .375rem; margin: .8rem 0; }
+.vl-library .vl-languages button { flex: 1 1 auto; font-size: .875rem; min-height: 2.25rem; }
+.vl-library .vl-languages button[aria-pressed=true] { background: var(--primary); color: white; border-color: var(--primary); }
+.vl-library .vl-languages[data-browse-only=true] button[aria-pressed=true] { background: var(--inset); color: var(--text); font-weight: 620; }
+.vl-library .vl-model { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: .35rem .8rem; border-block-end: 1px solid var(--active); padding: .7rem 0; overflow-wrap:anywhere; }
+.vl-library .vl-model strong { font-weight: 580; }
+.vl-library .vl-model-info { display:flex; align-items: baseline; gap: .15rem .65rem; flex-wrap:wrap; font-variant-numeric: tabular-nums; }
+.vl-library .vl-model-info, .vl-library .vl-head .vl-info-link { font-size:.8125rem; color:var(--label); }
+.vl-library .vl-installed { color:var(--ok); }
+.vl-library .vl-installed[data-unassigned=true] { color:var(--label); }
+.vl-library button.vl-info-link { padding:0; margin:0; min-height:1.6rem; color:var(--link); background:none; border:0; text-align:start; text-decoration:underline; text-underline-offset:.15rem; }
+.vl-library button.vl-install { font-size:.8125rem; min-width: 6rem; min-height:2.25rem; }
+.vl-library .vl-model[data-active=true] button.vl-install:disabled { opacity:1; color:var(--ok); background:transparent; border-color:transparent; }
+.vl-library progress { width:100%; height:.35rem; }
+.vl-result:empty { display:none; }
+@container pane (max-width: 26rem) {
+  .vl-library .vl-model { grid-template-columns: 1fr; }
+  .vl-library .vl-model button.vl-install { width:100%; }
+}
+.vl-setup-actions { display:flex; justify-content:flex-end; gap:.6rem; margin-block:1rem; flex-wrap:wrap; }
+.setup-shell .vl-setup-actions .vl-continue { color:white; background:var(--primary); border-color:var(--primary); padding:.5rem 1rem; }
+.setup-shell .model-workspace { max-width: 52rem; margin-inline: auto; }
+.vl-setup-footer { background: var(--canvas); border-top: 1px solid var(--line); padding-top: .75rem; }
+.vl-setup-footer small { color: var(--label); font-size: .8125rem; }
+.vl-setup-footer [role=alert] { color: var(--error); }
+.vl-transfer { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .75rem; justify-content: space-between; }
+.vl-library .vl-transfer { padding: .75rem; background: var(--inset); border-radius: .5rem; }
+.vl-transfer span { overflow-wrap: anywhere; }
+.setup-shell { scroll-padding-block: calc(var(--setup-header, 0px) + 4px) 4px; }
+@media (min-height: 34rem) {
+  /* Keep the last action margin inside the measured box in either position. */
+  .setup-shell .vl-setup-footer { padding-bottom: 1px; }
+  .setup-shell[data-pin-footer] .vl-setup-footer { position: sticky; bottom: 0; }
+  .setup-shell[data-pin-footer] { scroll-padding-bottom: calc(var(--setup-footer) + 4px); }
+}
+@media (forced-colors: active) {
+  .vl-library .vl-languages button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -4px; }
+}
+.vl-library .vl-model-actions { display: flex; align-items: center; gap: .625rem; }
+.vl-library button.vl-import { min-height: 2.25rem; padding-inline: .25rem; white-space: nowrap; }
+@container pane (max-width: 26rem) {
+  .vl-library .vl-model-actions { flex-wrap: wrap; }
+  .vl-library .vl-model-actions button.vl-install { flex: 1 1 6rem; width: auto; }
+}
+.vl-library button.vl-import[aria-disabled=true] { opacity: .65; cursor: not-allowed; }

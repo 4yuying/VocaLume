@@ -86,12 +86,13 @@ export function createVoiceReply(deps: VoiceReplyDeps) {
       for (const sample of audio) {
         if (!Number.isFinite(sample)) throw new Error('Invalid recording')
       }
+      signal?.throwIfAborted()
       const stt = await recognizer(from)
       signal?.throwIfAborted()
-      const heard = await stt.processAudio(audio, VOICE_REPLY_SAMPLE_RATE)
+      const heard = await stt.processAudio(audio, VOICE_REPLY_SAMPLE_RATE, undefined, signal)
+      signal?.throwIfAborted()
       const original = heard?.text.trim()
       if (!original) throw new Error('No speech was heard.')
-      signal?.throwIfAborted()
       const translation = (await (signal ? deps.translate(original, from, to, signal) : deps.translate(original, from, to))).trim()
       signal?.throwIfAborted()
       if (!translation) throw new Error('Could not translate. Please try again.')

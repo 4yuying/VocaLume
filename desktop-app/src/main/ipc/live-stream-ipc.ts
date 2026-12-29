@@ -1,4 +1,5 @@
 import { prepareRecognizer } from '../stream-recognizer'
+import { power } from '../translation-power'
 import type { AppContext } from '../app-context'
 import { prepareStreamModel } from '../prepare-text-model'
 import { app, ipcMain } from 'electron'
@@ -35,12 +36,17 @@ export function registerLiveStreamIpc(ctx: AppContext): void {
   async function resolve(input: unknown, signal?: AbortSignal): Promise<{ page: string; stream: LiveStream; at: number }> {
     const page = normalizeStreamUrl(input)
     if (!page) throw new LiveStreamError('Paste a livestream link first.')
+    const controls = !signal && power.enabled ? ctx.mainWindow : null
+    const turn = power.signal
     const tool = await installedStreamTool(toolRoot)
     if (!tool) throw new LiveStreamError('Download yt-dlp under Sound source first.')
     // Overlap local startup with link resolution. Reconnects never prewarm.
-    if (!signal) {
-      prepareRecognizer(ctx, () => true)
-      prepareStreamModel(ctx, () => true)
+    if (controls) {
+      const visible = () => !turn.aborted && controls === ctx.mainWindow && !controls.isDestroyed() && controls.isVisible()
+      if (visible()) {
+        prepareRecognizer(ctx, visible)
+        prepareStreamModel(ctx, visible)
+      }
     }
     return { page, stream: await resolveLiveStream(tool.path, page, signal), at: Date.now() }
   }

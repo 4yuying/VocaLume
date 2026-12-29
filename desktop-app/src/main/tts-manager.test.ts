@@ -5,7 +5,7 @@ import { TTSManager } from './tts-manager'
 import { updatePerformanceState } from './performance-state'
 import type { Language, TranslationResult, TTSResult } from '../engines/types'
 
-vi.mock('./store', () => ({ store: { get: () => '' } }))
+vi.mock('./store', () => ({ store: { get: (key: string) => key === 'ttsOutputDevice' ? 'meeting-sink' : '' } }))
 vi.mock('./logger', () => ({ createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }) }))
 
 function setup() {
@@ -41,7 +41,10 @@ it('skips initialization without a playback listener and releases the ONNX engin
     expect(makeEngine).not.toHaveBeenCalled()
     await manager.handleTranslationResult(caption('正式'), window)
     expect(engine.initialize).toHaveBeenCalledOnce()
-    expect(target.send).toHaveBeenCalledWith('tts-audio', expect.objectContaining({ audio: new Float32Array([.25]) }))
+    // The renderer still receives the explicit Web Audio route without a native bridge.
+    expect(target.send).toHaveBeenCalledWith('tts-audio', expect.objectContaining({
+      audio: new Float32Array([.25]), outputDevice: 'meeting-sink'
+    }))
     await vi.advanceTimersByTimeAsync(999)
     expect(engine.dispose).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1)

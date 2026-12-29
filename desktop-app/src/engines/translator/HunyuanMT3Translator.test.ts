@@ -7,7 +7,8 @@ import type { WorkerPool } from '../../main/worker-pool'
 vi.mock('electron', () => ({ utilityProcess: { fork: vi.fn() } }))
 vi.mock('../model-downloader', async importOriginal => ({
   ...await importOriginal<typeof import('../model-downloader')>(),
-  getGGUFDir: () => '/models', isGGUFDownloaded: vi.fn(() => false), downloadGGUF: vi.fn()
+  getGGUFDir: () => '/models', isGGUFDownloaded: vi.fn(() => false),
+  downloadGGUF: vi.fn(async (name: string) => '/models/.recovered/' + name)
 }))
 
 it('shares one pinned, checksum-verified model with Cantonese while keeping distinct route IDs', async () => {
@@ -26,9 +27,11 @@ it('shares one pinned, checksum-verified model with Cantonese while keeping dist
   const file = 'Hy-MT3-1.8B-Q4_K_M.gguf'
   expect(HY_MT3_VARIANTS.Q4_K_M.url).toContain('02969629feae5b30a9c084179517a5de188f8862/' + file)
   for (const args of vi.mocked(downloadGGUF).mock.calls) {
-    expect(args).toEqual([file, HY_MT3_VARIANTS.Q4_K_M.url, undefined, 'bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942'])
+    expect(args).toEqual([file, HY_MT3_VARIANTS.Q4_K_M.url, undefined, 'bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942', { bytes: 1348432160 }])
   }
-  expect(pool.acquire.mock.calls[0][0]).toMatchObject({modelType: 'hunyuan-mt-3'})
+  expect(pool.acquire.mock.calls[0][0]).toMatchObject({
+    modelType: 'hunyuan-mt-3', modelPath: '/models/.recovered/' + file
+  })
   expect(pool.acquire.mock.calls[0][0]).toEqual(pool.acquire.mock.calls[1][0])
   expect(pool.release).toHaveBeenCalledTimes(2)
 })

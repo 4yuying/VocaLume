@@ -587,6 +587,31 @@ it.each(['local', 'network'])('recognizes subsequent speech and publishes %s fin
   } finally { release?.('cleanup'); processor.reset() }
 })
 
+it.each([true, false])('only snapshots the glossary for standalone finals (delegated=%s)', async delegated => {
+  const terms = [{ source: '星', target: '星星' }]
+  const getGlossary = vi.fn(() => terms)
+  const translate = vi.fn(async () => '星星')
+  const processor = new StreamingProcessor({
+    emitter: new EventEmitter(), agreement: new LocalAgreement(), contextBuffer: new ContextBuffer(),
+    getSTTEngine: () => ({ processAudio: async () => ({ text: '星です。', language: 'ja' }) }),
+    getTranslator: () => ({ translate, isOffline: true }), getGlossary,
+    translateFinal: delegated ? async () => '星星' : undefined,
+    getSimulMtConfig: () => ({ enabled: false, waitK: 3 }), resolveTargetLanguage: () => 'zh',
+    incrementProcessing() {}, decrementProcessing() {}, getGeneration: () => 1
+  } as unknown as StreamingDeps)
+  try {
+    const final = await processor.prepareFinalStreaming(new Float32Array(16000), 16000)
+    expect((await final?.completion)?.translatedText).toBe('星星')
+    expect(getGlossary).toHaveBeenCalledTimes(delegated ? 0 : 1)
+    if (delegated) expect(translate).not.toHaveBeenCalled()
+    else {
+      terms[0].target = 'changed'
+      expect(translate).toHaveBeenCalledWith('星です。', 'ja', 'zh',
+        expect.objectContaining({ glossary: [{ source: '星', target: '星星' }] }))
+    }
+  } finally { processor.reset() }
+})
+
 it('cancels accepted finals on reset without cancelling them on the next utterance', async () => {
   const emitter = new EventEmitter()
   const published = vi.fn()

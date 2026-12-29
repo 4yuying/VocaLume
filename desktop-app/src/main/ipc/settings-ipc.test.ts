@@ -24,3 +24,21 @@ it('returns the saved system audio preference to the renderer after restart', as
   // A new renderer reloads preferences through get-settings, not through the store.
   expect((await state.handlers.get('get-settings')!({})).audioSource).toBe('system')
 })
+
+it('keeps the private recognizer out of settings and cannot relabel a running session', () => {
+  state.values.clear()
+  state.values.set('speechSelections', { ja: 'qasr', ko: 'qasr' })
+  state.values.set('sourceLanguage', 'ja')
+  const ctx = { pipeline: { active: true, captionPair: { source: 'ja' }, currentConfig: { selectedSpeech: 'qasr' } } }
+  registerSettingsIpc(ctx as unknown as AppContext)
+  const save = state.handlers.get('save-settings')!
+  for (const sttEngine of ['qasr', 'speech-qwen3']) expect(() => save({}, { sttEngine })).toThrow('model library')
+  expect(() => save({}, { 'speechSelections.en': 'qasr' })).toThrow('model library')
+  expect(() => save({}, { sourceLanguage: 'ko' })).toThrow('Qwen')
+  expect(state.values.get('sourceLanguage')).toBe('ja')
+  ctx.pipeline.active = false
+  save({}, { sourceLanguage: 'ko' })
+  expect(state.values.get('sourceLanguage')).toBe('ko')
+  expect(state.values.get('speechSelections')).toEqual({ ja: 'qasr', ko: 'qasr' })
+  state.values.clear()
+})

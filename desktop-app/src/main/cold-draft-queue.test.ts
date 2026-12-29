@@ -58,10 +58,13 @@ vi.mock('../engines/model-downloader', () => ({
   isGGUFDownloaded: () => false,
   downloadGGUF: async () => '',
   getLFM2Variants: () => ({ Q4_K_M: { filename: 'lfm2.gguf', url: '' } }),
+  HY_MT3_VARIANTS: { Q4_K_M: { filename: 'hymt3.gguf', url: '' } },
   PLAMO_3_VARIANTS: { Q4_K_M: { filename: 'plamo.gguf', url: '' } }
 }))
 
+vi.mock('./mdm-config', () => ({ getMdmConfig: () => ({ lockedSttEngine: null }) }))
 vi.mock('./store', () => ({ store: { get: vi.fn((key: string) =>
+  key === 'sourceLanguage' ? 'ja' : key === 'targetLanguage' ? 'zh' :
   key === 'draftTranslationEngine' ? 'offline-hymt2' : key === 'translationEngine' ? 'offline-hymt15' : undefined) } }))
 
 vi.mock('./ipc/pipeline-ipc', () => ({ startPipeline: vi.fn(async () => {

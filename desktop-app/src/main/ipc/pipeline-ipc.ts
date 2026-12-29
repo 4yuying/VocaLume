@@ -1,3 +1,8 @@
+import { canOverlapTabStartup } from '../tab-start'
+import { cancelStandby } from '../stream-recognizer'
+import { performanceState } from '../performance-state'
+import { haasPaths } from '../../engines/stt/haas-library'
+import { isGGUFDownloaded, PLAMO_3_VARIANTS } from '../../engines/model-downloader'
 import { liveDialoguePage } from '../../engines/live-dialogue'
 import { channelTerms } from '../../engines/japanese-game-context'
 import { isTwitchChannel } from '../../live-channel'
@@ -24,6 +29,10 @@ import { claimLiveCapture } from '../live-capture-claim'
 import type { EngineConfig } from '../../engines/types'
 import { sanitizeErrorMessage } from '../error-utils'
 import { createLogger } from '../logger'
+import { engineOf, profileFor } from '../../model-catalog'
+import { isPrivateSpeechId, missingCantoneseRewrite } from '../caption-route'
+import { qasrOptions } from '../../engines/stt/qwen-speech-library'
+import { requireSpeechChoice, verifySelection } from '../local-models'
 import { getMdmConfig } from '../mdm-config'
 import { liveWork } from '../live-work'
 import { resetRealtimeAudioDispatcher } from '../realtime-audio'
@@ -86,6 +95,7 @@ export async function startPipeline(ctx: AppContext, config: PipelineStartConfig
   if (ctx.pipelineStarting) return { error: 'A caption session is already starting.' }
   ctx.pipelineStarting = true
   try {
+    const inputSource = owner === 'app' ? store.get('audioSource') : undefined
     if (owner !== 'file' && ctx.liveCaptureClaimPath && !captureClaims.has(ctx)) {
       const release = await claimLiveCapture(ctx.liveCaptureClaimPath)
       if (!release) return { error: 'Chrome already owns live audio. Stop its browser capture before starting desktop capture.' }
@@ -97,6 +107,7 @@ export async function startPipeline(ctx: AppContext, config: PipelineStartConfig
         // Recovery briefly enters idle while retaining the current session.
         if (state === 'idle' && !ctx.pipelineStarting && pipeline.sessionStartTime === null) {
           ctx.pipelineInputOwner = undefined
+          ctx.pipelineInputSource = undefined
           releaseCaptureClaim(ctx)
         }
       })
@@ -109,6 +120,7 @@ export async function startPipeline(ctx: AppContext, config: PipelineStartConfig
     }
     if (result.success) {
       ctx.pipelineInputOwner = owner
+      ctx.pipelineInputSource = inputSource
       if (owner === 'file') releaseCaptureClaim(ctx)
     }
     return result
@@ -118,6 +130,7 @@ export async function startPipeline(ctx: AppContext, config: PipelineStartConfig
     ctx.pipelineStarting = false
     if (!pipeline.active) {
       ctx.pipelineInputOwner = undefined
+      ctx.pipelineInputSource = undefined
       releaseCaptureClaim(ctx)
     }
   }
@@ -126,6 +139,7 @@ export async function startPipeline(ctx: AppContext, config: PipelineStartConfig
 async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, owner: NonNullable<AppContext['pipelineInputOwner']>, turn: AbortSignal) {
     const only = config.translatorEngineId === 'transcription-only'
     if (!ctx.pipeline) return { error: 'Pipeline not initialized' }
+    const startingPipeline = ctx.pipeline
     if (ctx.pipeline.active) {
       await ctx.pipeline.stop() // Auto-stop before restart
     }
@@ -135,8 +149,15 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
     try {
       // #519: Apply MDM admin locks — override user-selected engine if locked
       const mdm = getMdmConfig()
-      const macEngines = await getMacEngineAvailability()
-      const cantoneseTarget = store.get('targetLanguage') === 'yue'
+      const source = store.get('sourceLanguage')
+      const target = store.get('targetLanguage')
+      const qasr = !mdm.lockedSttEngine && profileFor(store.get('speechSelections'), source) === 'qasr'
+      if ((!qasr && isPrivateSpeechId(config.sttEngineId)) ||
+          isPrivateSpeechId(mdm.lockedSttEngine) || isPrivateSpeechId(store.get('sttEngine'))) {
+        return { error: '請從模型庫按語言選擇 Qwen 語音模型。' }
+      }
+      const macEngines = await getMacEngineAvailability(qasr)
+      const cantoneseTarget = target === 'yue'
       if (only) {
         config = { mode: 'cascade', sttEngineId: config.sttEngineId ?? store.get('sttEngine'), translatorEngineId: 'transcription-only' }
       } else if (cantoneseTarget) {
@@ -156,7 +177,28 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
       } else if (macEngines && !macEngines.appleTranslate && config.translatorEngineId === 'apple-translate') {
         config.translatorEngineId = 'plamo-3'
       }
-      if (config.sttEngineId && !mdm.lockedSttEngine) {
+      // Never trust a selection supplied by the renderer.
+      config.selectedSpeech = config.mode === 'cascade'
+        ? requireSpeechChoice(store.get('speechSelections'), source, mdm.lockedSttEngine, store.get('whisperVariant'))
+        : undefined
+      if (qasr !== (config.selectedSpeech === 'qasr')) {
+        return { error: '所選語音模型或字幕模式已變更。使用 Qwen 語音時，請選擇純轉錄或關閉端對端翻譯後重試。' }
+      }
+      if (missingCantoneseRewrite(source, target, config)) {
+        return { error: mdm.lockedEngine ? '管理設定指定的翻譯器無法將廣東話改寫為書面中文，請聯絡管理員。'
+          : '請選擇支援廣東話轉書面中文的本機翻譯器，或關閉翻譯以保留原文。' }
+      }
+      if (config.selectedSpeech) {
+        await verifySelection(config.selectedSpeech, turn)
+        turn.throwIfAborted()
+        if (requireSpeechChoice(store.get('speechSelections'), source, getMdmConfig().lockedSttEngine, store.get('whisperVariant')) !== config.selectedSpeech) {
+          return { error: '語音模型選擇已變更，請重新開始。' }
+        }
+        config.sttEngineId = engineOf(config.selectedSpeech, String(store.get('sttEngine')))
+        if (config.selectedSpeech.startsWith('haas') && !(await isHaasAvailable())) {
+          return { error: '所選 Haas-ja 無法讀取。請在 App 模型庫重新安裝或重選語音模型。' }
+        }
+      } else if (config.sttEngineId && !mdm.lockedSttEngine) {
         const appleSilicon = process.platform === 'darwin' && process.arch === 'arm64'
         const supportsHaas = appleSilicon || (process.platform === 'win32' && process.arch === 'x64')
         config.sttEngineId = macEngines ? resolveMacSpeechEngine(store.get('sourceLanguage'), config.sttEngineId as SttEngineType, macEngines) : resolveSpeechEngine(
@@ -324,10 +366,14 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
           !store.get('adaptiveRoutingEnabled')) {
         glossary.push(...channelTerms(store.get('liveStreamUrl') || '', glossary))
       }
+      if (qasr && ctx.pipeline !== startingPipeline) return { error: '字幕工作階段已變更，請重新開始。' }
       ctx.pipeline!.setGlossary(glossary)
 
       // Configure language settings (#263)
-      ctx.pipeline!.setLanguageConfig(store.get('sourceLanguage'), store.get('targetLanguage'))
+      if (store.get('sourceLanguage') !== source || store.get('targetLanguage') !== target) {
+        return { error: '啟動期間語言已變更，請重新開始。' }
+      }
+      ctx.pipeline!.setLanguageConfig(source, target)
       ctx.pipeline!.setSpeechToneMode(store.get('speechToneMode'))
 
       ctx.pipeline!.setGEREnabled(!only && !cantoneseTarget && !!store.get('gerEnabled'))
@@ -355,12 +401,25 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
       try {
         turn.throwIfAborted()
         ctx.pipeline.setTranslationSuspended?.(only)
-        const overlapLocalStream = !only && !config.mediaFileSession && store.get('audioSource') === 'stream' &&
+        // A saved stream URL belongs to the desktop player, never the tab being captured.
+        const tab = owner === 'extension'
+        const stream = !tab && store.get('audioSource') === 'stream'
+        if (tab) cancelStandby()
+        // A browser capture shows what it hears while the translator loads, like a live stream.
+        const overlapLocalStream = !only && !config.mediaFileSession && (stream || owner === 'extension') &&
           isLocalCaptionTranslator(config.translatorEngineId) && !cantoneseTarget && !store.get('adaptiveRoutingEnabled')
-        const separateLiveVoices = overlapLocalStream && liveDialoguePage(store.get('liveStreamUrl') || '')
-        const parallelHaasStartup = process.platform === 'darwin' && overlapLocalStream &&
+        const separateLiveVoices = stream && overlapLocalStream && liveDialoguePage(store.get('liveStreamUrl') || '')
+        const parallelHaasStartup = process.platform === 'darwin' && stream && overlapLocalStream &&
           config.translatorEngineId === 'plamo-3' && isTwitchChannel(store.get('liveStreamUrl'))
-        await ctx.pipeline.switchEngine({ ...config, overlapLocalStream, separateLiveVoices, parallelHaasStartup }, turn)
+        const browserHaasStartup = tab && overlapLocalStream && config.sttEngineId === 'haas-ja-fast' &&
+          canOverlapTabStartup({
+            platform: process.platform, arch: process.arch, owner, config, overlap: overlapLocalStream,
+            source: store.get('sourceLanguage'),
+            restricted: performanceState().auxiliaryWorkPaused,
+            speechReady: haasPaths().ready,
+            textReady: isGGUFDownloaded(PLAMO_3_VARIANTS.Q4_K_M.filename)
+          })
+        await ctx.pipeline.switchEngine({ ...config, overlapLocalStream, separateLiveVoices, parallelHaasStartup, browserHaasStartup }, turn)
       } catch (err) {
         // Dispose leaked rotation provider instances on switchEngine failure
         if (rotationProviders) {
@@ -369,35 +428,32 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
           }
         }
 
-        // #575: Auto-fallback to cloud engine if local engine fails on fresh install
-        const isLocalEngine = config.translatorEngineId && !['google-translate', 'google-public-translate', 'deepl-translate', 'gemini-translate', 'microsoft-translate', 'rotation-controller'].includes(config.translatorEngineId)
-        if (!turn.aborted && !only && !cantoneseTarget && isLocalEngine && config.apiKey && !isLocalCaptionTranslator(config.translatorEngineId)) {
-          log.warn(`Local engine ${config.translatorEngineId} failed, falling back to Google Translate`)
-          ctx.mainWindow?.webContents.send('status-update', `Local engine failed — falling back to cloud translation`)
-
-          // Re-register and switch to Google Translate as fallback
-          ctx.pipeline.registerTranslator('google-translate', () => new GoogleTranslator(config.apiKey!))
-          const fallbackConfig = { ...config, translatorEngineId: 'google-translate' }
-          try {
-            await ctx.pipeline.switchEngine(fallbackConfig, turn)
-            config = fallbackConfig
-          } catch (fallbackErr) {
-            log.error('Fallback to cloud also failed:', fallbackErr)
-            throw err // Throw original error
-          }
-        } else {
-          throw err
-        }
+        // Cloud and rotation routes are selected before startup. A managed
+        // key alone cannot authorize switching a failed local route to Google.
+        throw err
       }
 
       turn.throwIfAborted()
+      if (qasr) {
+        try {
+          if (ctx.pipeline !== startingPipeline || store.get('sourceLanguage') !== source || store.get('targetLanguage') !== target ||
+              startingPipeline.captionPair.target !== target || startingPipeline.currentConfig?.selectedSpeech !== 'qasr') {
+            throw new Error('Caption route changed')
+          }
+          qasrOptions(config.selectedSpeech, source, startingPipeline.captionPair.source,
+            store.get('speechSelections'), getMdmConfig().lockedSttEngine)
+        } catch {
+          await startingPipeline.stop()
+          return { error: '啟動期間語音模型或語言已變更，請重新開始。' }
+        }
+      }
       // Start logger
       ctx.logger = new TranscriptLogger((msg) => ctx.mainWindow?.webContents.send('status-update', msg))
       const sessionLabel = config.mode === 'e2e'
         ? config.e2eEngineId === 'cloud-realtime-e2e'
           ? 'Cloud Realtime (gpt-realtime-translate)'
           : 'Offline (Whisper Translate)'
-        : `Cascade (Whisper + ${config.translatorEngineId})`
+        : `Cascade (${qasr ? 'Qwen3-ASR 0.6B Q8_0' : 'Whisper'} + ${config.translatorEngineId})`
       ctx.logger.startSession(sessionLabel)
 
       // #62: persist session BEFORE start to avoid crash window

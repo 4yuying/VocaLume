@@ -1,0 +1,117 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const os = require('node:os')
+const verify = require('./verify-runtime-files.cjs')
+
+function fixture(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vl-resources-'))
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+  const write = (file, value = Buffer.alloc(2048)) => {
+    const target = path.join(root, file)
+    fs.mkdirSync(path.dirname(target), { recursive: true })
+    fs.writeFileSync(target, value, { mode: 0o755 })
+  }
+  for (const [source, target] of [
+    ['../src/renderer/fonts/OFL.txt', 'ATKINSON-HYPERLEGIBLE-OFL.txt'],
+    ['../../LICENSE', 'VOCALUME-LICENSE.txt'], ['../LICENSE', 'UPSTREAM-MIT-LICENSE.txt'],
+    ['../../docs/legal/third-party-notices.md', 'THIRD_PARTY_NOTICES.md'],
+    ['../../extension/vendor/silero/LICENSE', 'SILERO-VAD-ISC-MIT.txt'],
+    ['../../extension/reader/vendor/ort/LICENSE.txt', 'ONNXRUNTIME-MIT.txt']
+  ]) write('legal/' + target, fs.readFileSync(path.resolve(__dirname, source)))
+  const entries = new Set(['mjs', 'cjs'].map(ext => '/node_modules/@huggingface/transformers/dist/transformers.node.' + ext))
+  const worklet = '/out/renderer/vad/vad.worklet.bundle.min.js'
+  for (const file of [worklet, '/node_modules/ffmpeg-static/ffmpeg.exe', '/node_modules/ffmpeg-static/ffmpeg',
+    ...['silero_vad_legacy.onnx', 'silero_vad_v5.onnx', 'ort-wasm-simd-threaded.wasm', 'ort-wasm-simd-threaded.mjs',
+      'deepfilter/v2/pkg/df_bg.wasm', 'deepfilter/v2/models/DeepFilterNet3_onnx.tar.gz'].map(f => '/out/renderer/vad/' + f)]) {
+    entries.add(file)
+    write('app.asar.unpacked' + file)
+  }
+  return { root, write, worklet, entries }
+}
+
+test('require both the ASAR entry and physical worklet on every desktop target', t => {
+  const { root, entries, worklet, write } = fixture(t)
+  for (const platform of ['linux', 'win32', 'darwin']) {
+    verify(root, entries, platform, 'x64')
+    entries.delete(worklet)
+    assert.throws(() => verify(root, entries, platform, 'x64'), /Missing ASAR entry/)
+    entries.add(worklet)
+  }
+  write('app.asar.unpacked' + worklet, 'short')
+  for (const platform of ['linux', 'win32', 'darwin']) {
+    assert.throws(() => verify(root, entries, platform, 'x64'), /Truncated runtime file/)
+  }
+})
+
+test('reject a stale or truncated Atkinson notice on all desktop builds', t => {
+  const { root, entries, write } = fixture(t)
+  write('legal/ATKINSON-HYPERLEGIBLE-OFL.txt', 'incomplete notice')
+  for (const platform of ['darwin', 'win32', 'linux']) {
+    assert.throws(() => verify(root, entries, platform, 'x64'), /mismatched notice: ATKINSON-HYPERLEGIBLE-OFL/)
+  }
+})
+
+test('non-Mac packages reject leftover Apple helpers and GGUF in compiled output', t => {
+  const { root, entries, write } = fixture(t)
+  write('bridge-scripts/bin/apple-stt')
+  for (const platform of ['linux', 'win32']) {
+    assert.throws(() => verify(root, entries, platform, 'x64'), /Unexpected native bridge/)
+    assert.throws(() => verify(root, [...entries, '/out/other.GGUF'], platform, 'x64'), /model weight/)
+  }
+})
+
+test('reject same-OS foreign llama binaries while retaining target backends and notices', t => {
+  const { root, entries } = fixture(t)
+  const pkg = '/node_modules/@node-llama-cpp/'
+  for (const [platform, os] of [['darwin', 'mac'], ['linux', 'linux'], ['win32', 'win']]) {
+    const own = pkg + os + '-x64'
+    const other = pkg + os + '-arm64'
+    verify(root, [...entries, own + '/bins/llama-addon.node', other + '/LICENSE',
+      own + '-cuda-ext/bins/' + os + '-x64-cuda/fallback/ggml-cuda.dll'], platform, 'x64')
+    for (const file of ['addon.node', 'libllama.dylib', 'libggml.so.1', 'ggml.dll']) {
+      assert.throws(() => verify(root, [...entries, other + '-metal/bins/native/' + file], platform, 'x64'),
+        /Foreign llama binary/)
+    }
+  }
+})
+
+test('require the paired Haas runtime only on Apple Silicon and reject renamed weights', t => {
+  const { root, entries, write } = fixture(t)
+  for (const name of ['speech', 'libspeech.4.dylib', 'Haas-ja-LICENSE.txt']) write('haas-ja/' + name)
+  verify(root, entries, 'darwin', 'x64')
+  assert.throws(() => verify(root, entries, 'darwin', 'arm64'), /speech.cpp-LICENSE/)
+  write('haas-ja/speech.cpp-LICENSE.txt')
+  verify(root, entries, 'darwin', 'arm64')
+  write('haas-ja/old.GGUF')
+  assert.throws(() => verify(root, entries, 'darwin', 'arm64'), /Haas weight/)
+})
+
+test('reject a link before following it to a notice or executable', t => {
+  const { root, entries } = fixture(t)
+  const lstat = fs.lstatSync
+  t.mock.method(fs, 'lstatSync', (file, ...args) =>
+    file === path.join(root, 'legal') ? { isSymbolicLink: () => true } : lstat(file, ...args))
+  assert.throws(() => verify(root, entries, 'linux', 'x64'), /Linked runtime path/)
+})
+
+test('Mac postinstall passes the checkout name literally and adds only a relative rpath', () => {
+  const { runInNewContext } = require('node:vm')
+  const directory = path.resolve('App $ (試) "quoted"', 'scripts')
+  const dist = path.join(directory, '../node_modules/@kutalia/whisper-node-addon/dist')
+  const binding = path.join(dist, 'mac-arm64/whisper.node')
+  const calls = []
+  const modules = {
+    path, fs: { existsSync: file => file === dist || file === binding },
+    child_process: { execFileSync(cmd, args) { calls.push([cmd, ...args]); return '' } },
+    './fix-universal-plist.cjs': {}
+  }
+  runInNewContext(fs.readFileSync(path.join(__dirname, 'fix-whisper-addon.js'), 'utf8'), {
+    require: name => modules[name], __dirname: directory, process: { platform: 'darwin', arch: 'arm64' }
+  })
+  assert.deepEqual(calls, [
+    ['/usr/bin/otool', '-l', binding],
+    ['/usr/bin/install_name_tool', '-add_rpath', '@loader_path', binding]
+  ])
+})

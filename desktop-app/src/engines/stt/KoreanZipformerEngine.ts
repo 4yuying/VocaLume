@@ -1,10 +1,8 @@
 import { app } from 'electron'
-import { createHash } from 'node:crypto'
-import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdir, rename, rm, stat } from 'node:fs/promises'
+import { occupied, usable, verified, verifySpeechFile } from '../speech-files'
+import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { Readable, Transform } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
+import { downloadModelAsset, waitForTransfer } from '../model-transfer'
 import type { SourceLanguage, SpeechEvidence, STTEngine, STTResult } from '../types'
 import { createLogger } from '../../main/logger'
 import { SenseVoiceSherpaEngine } from './SenseVoiceSherpaEngine'
@@ -23,71 +21,83 @@ export type { KoreanZipformerRequest } from './korean-zipformer-model'
 const log = createLogger('korean-zipformer')
 type ZipformerWorker = WhisperWorkerClient<KoreanZipformerRequest, STTResult | null>
 type WorkerLike = Pick<ZipformerWorker, 'initialize' | 'transcribe' | 'dispose'>
-let sharedModelPreparation: Promise<string> | undefined
-
-async function sha256(path: string): Promise<string> {
-  const hash = createHash('sha256')
-  await pipeline(createReadStream(path), new Transform({
-    transform(chunk: Buffer, _encoding, callback) { hash.update(chunk); callback() }
-  }))
-  return hash.digest('hex')
-}
-
-async function validFile(path: string, expected: string): Promise<boolean> {
-  try { return (await stat(path)).size > 0 && await sha256(path) === expected } catch { return false }
-}
+const pendingModels = new Map<string, Promise<string>>()
 
 export function koreanZipformerUrl(fileName: string): string {
   return `https://huggingface.co/${KOREAN_ZIPFORMER_REPOSITORY}/resolve/${KOREAN_ZIPFORMER_REVISION}/${fileName}`
 }
 
-async function downloadFile(directory: string, file: { name: string; sha256: string }, onProgress?: (message: string) => void): Promise<void> {
-  const destination = join(directory, file.name)
-  if (await validFile(destination, file.sha256)) return
-  const temporary = `${destination}.${process.pid}.${Date.now()}.part`
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 10 * 60_000)
-  try {
-    const response = await fetch(koreanZipformerUrl(file.name), { redirect: 'follow', signal: controller.signal })
-    if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`)
-    const total = Number(response.headers.get('content-length')) || 0
-    let received = 0, previousPercent = -1
-    const progress = new Transform({
-      transform(chunk: Buffer, _encoding, callback) {
-        received += chunk.length
-        const percent = total ? Math.floor(received / total * 100) : 0
-        if (percent !== previousPercent && (percent === 100 || percent % 5 === 0)) {
-          previousPercent = percent
-          onProgress?.(`Downloading Korean speech model: ${percent}%`)
-        }
-        callback(null, chunk)
-      }
-    })
-    await pipeline(Readable.from(response.body as unknown as AsyncIterable<Uint8Array>), progress, createWriteStream(temporary, { flags: 'wx' }))
-    if (!await validFile(temporary, file.sha256)) throw new Error(`SHA-256 mismatch for ${file.name}`)
-    await rm(destination, { force: true })
-    await rename(temporary, destination)
-  } catch (error) {
-    throw new Error(`Korean Zipformer download failed for ${file.name}: ${error instanceof Error ? error.message : error}`)
-  } finally {
-    clearTimeout(timeout)
-    await rm(temporary, { force: true }).catch(() => {})
-  }
+function speechDirectory(root: string): string {
+  const original = join(root, KOREAN_ZIPFORMER_DIR)
+  const alternate = original + '.recovered'
+  const files = Object.values(KOREAN_ZIPFORMER_FILES)
+  const ready = (dir: string) => files.every(f => usable(join(dir,f.name), f.bytes, f.sha256))
+  if (ready(alternate)) return alternate
+  if (ready(original)) return original
+  // Do not mix checkpoints from different directories or overwrite a bad final file.
+  if (files.some(f => occupied(join(original,f.name)) && !usable(join(original,f.name), f.bytes, f.sha256))) return alternate
+  return occupied(alternate) && !occupied(original) ? alternate : original
 }
 
-export async function ensureKoreanZipformerModel(modelsRoot = join(app.getPath('userData'), 'models', 'sherpa-onnx'), onProgress?: (message: string) => void): Promise<string> {
-  if (sharedModelPreparation) return sharedModelPreparation
+/** Polling reads metadata only. */
+export function isKoreanZipformerModelInstalled(
+  modelsRoot = join(app.getPath('userData'), 'models', 'sherpa-onnx')
+): boolean {
+  try {
+    const dir = speechDirectory(modelsRoot)
+    return Object.values(KOREAN_ZIPFORMER_FILES).every(f => usable(join(dir,f.name), f.bytes, f.sha256))
+  } catch { return false }
+}
+
+/** Selection and worker startup must refer to the same complete, verified set. */
+export async function verifyKoreanZipformerModel(
+  root = join(app.getPath('userData'), 'models', 'sherpa-onnx'), signal?: AbortSignal
+): Promise<string> {
+  signal?.throwIfAborted()
+  const dir = speechDirectory(root)
+  const files = Object.values(KOREAN_ZIPFORMER_FILES)
+  if (!files.every(f => usable(join(dir, f.name), f.bytes, f.sha256))) throw new Error('Incomplete Korean Zipformer model')
+  for (const file of files) await verifySpeechFile(join(dir, file.name), file.bytes, file.sha256, signal)
+  signal?.throwIfAborted()
+  if (dir !== speechDirectory(root) || !files.every(f => verified(join(dir, f.name), f.bytes, f.sha256))) {
+    throw new Error('Korean Zipformer model changed during verification')
+  }
+  return dir
+}
+
+export async function ensureKoreanZipformerModel(
+  modelsRoot = join(app.getPath('userData'), 'models', 'sherpa-onnx'),
+  onProgress?: (message: string) => void,
+  signal?: AbortSignal,
+  repair = false
+): Promise<string> {
+  signal?.throwIfAborted()
+  const directory = speechDirectory(modelsRoot)
+  if (!repair && directory !== join(modelsRoot, KOREAN_ZIPFORMER_DIR) && !isKoreanZipformerModelInstalled(modelsRoot)) {
+    throw new Error('請在模型庫確認重新安裝 Zipformer。')
+  }
+  const pending = pendingModels.get(directory)
+  if (pending) return waitForTransfer(pending, signal)
   const preparation = (async () => {
-    const directory = join(modelsRoot, KOREAN_ZIPFORMER_DIR)
     await mkdir(directory, { recursive: true })
-    for (const file of Object.values(KOREAN_ZIPFORMER_FILES)) await downloadFile(directory, file, onProgress)
+    for (const file of Object.values(KOREAN_ZIPFORMER_FILES)) {
+      const path = join(directory, file.name)
+      if (occupied(path)) {
+        // Record failures even on automatic startup or an incomplete four-file set.
+        await verifySpeechFile(path, file.bytes, file.sha256, signal)
+      } else {
+        const original = join(modelsRoot, KOREAN_ZIPFORMER_DIR, file.name)
+        const repairFrom = repair && path !== original ? original : undefined
+        await downloadModelAsset(path, koreanZipformerUrl(file.name), file.name, onProgress, file.sha256, {
+          signal, bytes: file.bytes, verifyExisting: true, repairFrom,
+          reuseOriginal: !!repairFrom && usable(original, file.bytes, file.sha256)
+        })
+      }
+    }
     return directory
   })()
-  sharedModelPreparation = preparation
-  try { return await preparation } catch (error) {
-    if (sharedModelPreparation === preparation) sharedModelPreparation = undefined
-    throw error
-  }
+  pendingModels.set(directory, preparation)
+  try { return await preparation } finally { pendingModels.delete(directory) }
 }
 
 /** Korean streaming Zipformer, isolated from Electron's main loop. */
@@ -104,6 +114,7 @@ export class KoreanZipformerEngine implements STTEngine {
 
   constructor(private readonly options: {
     onProgress?: (message: string) => void
+    installedOnly?: boolean
     fallback?: STTEngine
     prepareModel?: () => Promise<string>
     workerFactory?: (modelDir: string) => WorkerLike
@@ -125,7 +136,8 @@ export class KoreanZipformerEngine implements STTEngine {
 
   private async initializePrimary(generation: number): Promise<void> {
     this.options.onProgress?.('Preparing Korean Zipformer speech model (~160MB)...')
-    const modelDir = await (this.options.prepareModel?.() ?? ensureKoreanZipformerModel(undefined, this.options.onProgress))
+    const modelDir = await (this.options.prepareModel?.() ?? (this.options.installedOnly
+      ? verifyKoreanZipformerModel() : ensureKoreanZipformerModel(undefined, this.options.onProgress)))
     if (generation !== this.generation) throw new Error('Korean Zipformer initialization cancelled')
     if (this.options.workerFactory) this.worker = this.options.workerFactory(modelDir)
     else {
@@ -143,33 +155,54 @@ export class KoreanZipformerEngine implements STTEngine {
 
   private async activateFallback(error: unknown, generation: number): Promise<void> {
     if (generation !== this.generation) throw new Error('Korean Zipformer initialization cancelled')
+    if (this.options.installedOnly) {
+      log.error('Selected Korean Zipformer failed:', error)
+      throw new Error('所選 Zipformer 無法載入或辨識，請在 App 模型庫確認安裝或重選。')
+    }
     if (this.fallbackPromise) return this.fallbackPromise
     log.warn('Using SenseVoice fallback:', error)
     this.options.onProgress?.('Korean Zipformer unavailable. Using SenseVoice.')
     this.worker?.dispose(); this.worker = null; this.fallbackActive = true
     this.fallback.setLanguage?.('ko')
-    this.fallbackPromise = this.fallback.initialize()
-    return this.fallbackPromise
+    const fallback = this.fallback.initialize()
+    this.fallbackPromise = fallback
+    try {
+      await fallback
+    } catch (failure) {
+      // A rejected standby must not mask a new primary on the next initialize().
+      if (this.fallbackPromise === fallback) {
+        this.initPromise = undefined
+        this.fallbackPromise = undefined
+        this.fallbackActive = false
+      }
+      throw failure
+    }
   }
 
   async processAudio(audioChunk: Float32Array, sampleRate: number, evidence?: SpeechEvidence): Promise<STTResult | null> {
     const generation = this.generation
     try {
-      if (this.fallbackActive) {
+      if (!this.fallbackActive) {
+        if (!this.worker) return null
+        try {
+          const result = await this.worker.transcribe({ samples: audioChunk, sampleRate, evidence })
+          return generation === this.generation ? result : null
+        } catch (error) {
+          if (generation !== this.generation) return null
+          if (this.options.installedOnly) throw error
+          await this.activateFallback(error, generation)
+        }
+      } else {
         await this.fallbackPromise
-        return generation === this.generation ? await this.fallback.processAudio(audioChunk, sampleRate, evidence) : null
       }
-      if (!this.worker) return null
-      const result = await this.worker.transcribe({ samples: audioChunk, sampleRate, evidence })
+      if (generation !== this.generation) return null
+      const result = await this.fallback.processAudio(audioChunk, sampleRate, evidence)
       return generation === this.generation ? result : null
     } catch (error) {
-      try {
-        await this.activateFallback(error, generation)
-        return generation === this.generation ? await this.fallback.processAudio(audioChunk, sampleRate, evidence) : null
-      } catch (fallbackError) {
-        log.error('Korean speech fallback failed:', fallbackError)
-        return null
-      }
+      if (generation !== this.generation) return null
+      if (this.options.installedOnly) throw error
+      log.error('Korean speech fallback failed:', error)
+      return null
     }
   }
 

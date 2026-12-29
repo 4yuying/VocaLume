@@ -220,6 +220,47 @@ test('manifest, package list and popup wire up every reading tool file', () => {
   assert.equal(dictionary.replace(/\n$/, '').split('\n').length, 18708);
 });
 
+test('the area translation notice and assigned shortcuts follow popup language changes', async () => {
+  const reader = load('reader/messages.js').VocaLumeReaderI18n;
+  const fields = new Map(), events = {};
+  const field = id => {
+    if (!fields.has(id)) fields.set(id, {
+      dataset: {}, querySelector: () => ({}),
+      addEventListener(type, fn) { this[type] = fn; }
+    });
+    return fields.get(id);
+  };
+  const document = {
+    documentElement: {lang: 'en'}, getElementById: field,
+    addEventListener(type, fn) { events[type] = fn; },
+    querySelectorAll: selector => selector.includes('data-vlr-key')
+      ? [...fields.values()].filter(el => el.dataset.vlrKey) : []
+  };
+  const chrome = {
+    commands: { getAll: async () => [
+      {name: 'reader-manga', shortcut: 'Alt+A'}, {name: 'reader-page', shortcut: 'Ctrl+Shift+Y'},
+      {name: 'reader-selection', shortcut: ''}
+    ] },
+    storage: {onChanged: {addListener() {}}, local: {get: async () => ({})}},
+    runtime: {sendMessage: async () => ({ok: false})},
+    tabs: {query: async () => [{id: 1, url: 'https://example.invalid/'}], sendMessage: async () => ({})}
+  };
+  vm.runInNewContext(readFileSync(new URL('reader/popup.mjs', root), 'utf8'), {
+    document, chrome, URL, VocaLumeReaderI18n: reader, VocaLumeReaderText: {formatGlossary: () => ''}
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  await field('readerRegion').click();
+  for (const lang of ['en', 'ko', 'ja', 'zh-CN', 'zh-TW']) {
+    document.documentElement.lang = lang;
+    events['vocalume-popup-language']();
+    const hint = field('readerShortcuts').textContent;
+    assert.ok(hint.includes('Ctrl+Shift+Y') && hint.includes('Alt+A'));
+    assert.ok(hint.includes(reader.forLocale(lang, '未指派')));
+    assert.doesNotMatch(hint, /Alt\+[SM]|\{\w+\}/);
+    assert.equal(field('readerStatus').textContent, reader.forLocale(lang, '請開啟翻譯，使用桌面模式及本機翻譯引擎。'));
+  }
+});
+
 test('every reader message key has all four other languages', () => {
   const {messages, t} = load('reader/messages.js').VocaLumeReaderI18n;
   for (const [key, row] of Object.entries(messages)) {
@@ -818,7 +859,7 @@ for (const mode of ['valid','edited','edit while queued','private','new run','mo
   const entry={source:T.elementText(near),run:7},calls=[],work=[];
   const page={run:7,route:'local',mode:'bilingual',lead:false,blocks:new Map([[near,entry]])};
   const settings={target:'zh',desktop:false,glossary:mode==='personal'?[{source:'返却期限',target:'歸還日'}]:[]};
-  const env={T,page,settings,memo:new Map(),queue:[],lineOwners:new WeakMap(),lastLineOwner:0,lineRequest:()=>undefined,
+  const env={T,page,settings,memo:new Map(),queue:[],lineOwners:new WeakMap(),lastLineOwner:0,lineRequest:()=>undefined,parallel:()=>false,
    location:{href:'local'},epoch:1,extensionOn:true,innerHeight:480,SKIP_SELECTOR:'button',blockSource:T.elementText,
    automaticPageAllowed:n=>!n.private,swapAlive:s=>s.live,schedule:fn=>new Promise((ok,fail)=>work.push(()=>fn(false).then(ok,fail))),
    request:async(text,dir,priority,local,terms,preview,prose,run,ref)=>{calls.push({text,terms,ref});return 'ok';}};

@@ -56,3 +56,13 @@ it('retains changed negation, tense, short overlaps and deliberate whole repetit
  expect(restoreRecognizedOverlap('ありがとう','ありがとう。')).toBe('ありがとう。')
  expect(restoreRecognizedOverlap('三回だけ','二回だけです。')).toBe('二回だけです。')
 })
+
+it('keeps a forced tail in its original stream even at identical sample positions',()=>{
+ const boundary=new RecognitionBoundary(),fragment=audio.slice(0,16000)
+ boundary.remember(audio,16000,{...prior,segment:'tab:t2:0:1'},'魚が逃げて','ja')
+ expect(boundary.needsOverlap(fragment,16000,{...next,segment:'tab:t2:0:2'},'ja')).toBe(true)
+ for(const segment of ['tab:t2:1:2','tab:t3:0:2','other:t2:0:2']){
+  expect(boundary.needsOverlap(fragment,16000,{...next,segment},'ja')).toBe(false)
+  expect(boundary.prepare(fragment,16000,{...next,segment},'ja')).toBeNull()
+ }
+})

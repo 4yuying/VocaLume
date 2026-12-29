@@ -4,13 +4,13 @@ import type { SourceLanguage, SpeechEvidence } from '../engines/types'
 let engine:SenseVoiceSherpaEngine | undefined
 let queue:Promise<void> = Promise.resolve()
 lowerInferencePriority()
-process.parentPort!.on('message',(event:{data:{type:string;id:number;modelsRoot?:string;sourceLanguage?:SourceLanguage;options?:{samples:Float32Array;sampleRate:number;evidence?:SpeechEvidence}}})=>{
+process.parentPort!.on('message',(event:{data:{type:string;id:number;installedOnly?:boolean;modelsRoot?:string;sourceLanguage?:SourceLanguage;options?:{samples:Float32Array;sampleRate:number;evidence?:SpeechEvidence}}})=>{
  const message=event.data
  queue=queue.then(async()=>{
   try {
    if(message.type==='init') {
     if(!message.modelsRoot)throw new Error('Missing SenseVoice model directory')
-    engine=new SenseVoiceSherpaEngine({inWorker:true,modelsRoot:message.modelsRoot,sourceLanguage:message.sourceLanguage,onProgress:message=>process.parentPort!.postMessage({type:'progress',message})})
+    engine=new SenseVoiceSherpaEngine({inWorker:true,installedOnly:message.installedOnly,modelsRoot:message.modelsRoot,sourceLanguage:message.sourceLanguage,onProgress:message=>process.parentPort!.postMessage({type:'progress',message})})
     await engine.initialize();process.parentPort!.postMessage({type:'ready'})
    } else if(message.type==='transcribe'&&message.options) {
     if(!engine)throw new Error('SenseVoice is not initialized')

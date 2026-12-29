@@ -27,6 +27,8 @@ import { SenseVoiceSherpaEngine } from '../engines/stt/SenseVoiceSherpaEngine'
 import { KoreanZipformerEngine } from '../engines/stt/KoreanZipformerEngine'
 import { SpeechSwiftEngine } from '../engines/stt/SpeechSwiftEngine'
 import { AppleSpeechTranscriberEngine } from '../engines/stt/AppleSpeechTranscriberEngine'
+import { QwenSpeechEngine } from '../engines/stt/QwenSpeechEngine'
+import { bindQasr, qasrOptions } from '../engines/stt/qwen-speech-library'
 import { Qwen3ASREngine } from '../engines/stt/Qwen3ASREngine'
 import { MoonshineTinyJaEngine } from '../engines/stt/MoonshineTinyJaEngine'
 import { QwenAsrNativeEngine } from '../engines/stt/QwenAsrNativeEngine'
@@ -36,6 +38,7 @@ import { GooglePublicTranslator } from '../engines/translator/GooglePublicTransl
 import { SLMTranslator } from '../engines/translator/SLMTranslator'
 import { HunyuanMTTranslator } from '../engines/translator/HunyuanMTTranslator'
 import { CantoneseCaptionTranslator } from '../engines/translator/CantoneseCaptionTranslator'
+import { localHyQuality } from '../engines/translator/local-hy-quality'
 import { HunyuanMT3Translator } from '../engines/translator/HunyuanMT3Translator'
 import { HunyuanMT2Translator } from '../engines/translator/HunyuanMT2Translator'
 import { LFM2Translator } from '../engines/translator/LFM2Translator'
@@ -69,11 +72,15 @@ import { registerGlobalShortcuts, setLastSubtitleText } from './shortcut-manager
 import { TTSManager } from './tts-manager'
 import { SherpaDiarizer } from '../engines/diarization/windows-audio-analysis'
 import { VirtualMicManager } from './virtual-mic-manager'
-import { loadMdmConfig } from './mdm-config'
+import { getMdmConfig, loadMdmConfig } from './mdm-config'
 import { trackTranslatedCharacters } from './ipc/pipeline-ipc'
-import { startOnboardingDownload, isTier1Ready, isTier2Ready } from './onboarding-downloader'
 import type { STTEngine, TranslatorEngine, E2ETranslationEngine, TranslationResult } from '../engines/types'
-import type { WhisperVariant } from '../engines/model-downloader'
+import { getModelsDir, type WhisperVariant } from '../engines/model-downloader'
+import { join as modelJoin } from 'node:path'
+import Store from 'electron-store'
+import { configureSpeechReceipts } from '../engines/speech-files'
+import { configureHaas } from '../engines/stt/haas-library'
+import { profileFor, whisperChoices } from '../model-catalog'
 
 // Caption placement needs global coordinates, available through XWayland.
 if (process.platform === 'linux' && process.env.WAYLAND_DISPLAY && process.env.DISPLAY &&
@@ -113,9 +120,15 @@ async function initPipeline(): Promise<void> {
   releaseMemoryPressure = bindMemoryPressure(ctx.pipeline, memoryPressure => updatePerformanceState({ memoryPressure }))
 
   // Register STT engines
-  ctx.pipeline.registerSTT('whisper-local', () => new WhisperLocalEngine({
+  ctx.pipeline.registerSTT('whisper-local', (selected) => new WhisperLocalEngine({
     onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg),
-    modelVariant: (store.get('whisperVariant') as WhisperVariant) || undefined
+    installedOnly: !!selected,
+    modelVariant: (() => {
+      const id = selected ?? (getMdmConfig().lockedSttEngine ? undefined
+        : profileFor(store.get('speechSelections'),store.get('sourceLanguage')))
+      return id && Object.hasOwn(whisperChoices,id) ? whisperChoices[id as keyof typeof whisperChoices]
+        : (store.get('whisperVariant') as WhisperVariant) || undefined
+    })()
   }))
   if ((process.platform === 'darwin' && process.arch === 'arm64') ||
       (process.platform === 'win32' && process.arch === 'x64')) {
@@ -124,6 +137,14 @@ async function initPipeline(): Promise<void> {
   }
   // mlx-whisper is Apple Silicon only — skip registration on other platforms
   if (process.platform === 'darwin' && process.arch === 'arm64') {
+    const owner = ctx.pipeline
+    owner.registerSTT('speech-qwen3', selected => new QwenSpeechEngine(bindQasr(() => {
+      if (ctx.pipeline !== owner || owner.currentConfig?.selectedSpeech !== selected) {
+        throw new Error('Speech session changed')
+      }
+      return qasrOptions(selected, store.get('sourceLanguage'), owner.captionPair.source,
+        store.get('speechSelections'), getMdmConfig().lockedSttEngine)
+    })))
     ctx.pipeline.registerSTT('mlx-whisper', () => new MlxWhisperEngine({
       language: store.get('sourceLanguage') === 'auto' ? undefined : store.get('sourceLanguage') as Language,
       onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg)
@@ -144,11 +165,13 @@ async function initPipeline(): Promise<void> {
   }))
   // SenseVoice Small via sherpa-onnx — ultra-fast CJK STT, no Python (#554, #692)
   // Primary candidate: ~70ms for 10s audio, 229MB int8 model, pending benchmark validation
-  ctx.pipeline.registerSTT('sensevoice-sherpa', () => new SenseVoiceSherpaEngine({
+  ctx.pipeline.registerSTT('sensevoice-sherpa', (selected) => new SenseVoiceSherpaEngine({
+    installedOnly: !!selected,
     onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg)
   }))
   if (process.platform === 'win32' || process.platform === 'linux') {
-    ctx.pipeline.registerSTT('korean-zipformer', () => new KoreanZipformerEngine({
+    ctx.pipeline.registerSTT('korean-zipformer', (selected) => new KoreanZipformerEngine({
+      installedOnly: !!selected,
       onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg),
       fallback: new SenseVoiceSherpaEngine({
         sourceLanguage: 'ko',
@@ -229,7 +252,7 @@ async function initPipeline(): Promise<void> {
   ctx.pipeline.registerTranslator('hunyuan-mt-3', () => new HunyuanMT3Translator({
     onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg),
     kvCacheQuant: store.get('slmKvCacheQuant')
-  }))
+  }), () => localHyQuality(store.get('slmKvCacheQuant'), msg => ctx.mainWindow?.webContents.send('status-update', msg)))
   ctx.pipeline.registerTranslator('hunyuan-mt-3-cantonese', () => new CantoneseCaptionTranslator({
     onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg)
   }))
@@ -444,17 +467,15 @@ initAudioLoopback(process.platform === 'win32' ? {
 
 if (!app.requestSingleInstanceLock()) app.quit()
 app.whenReady().then(async () => {
+  try {
+    const cache = new Store<Record<string, { stamp: string; valid: boolean }>>({ name: 'speech-file-checks' })
+    configureSpeechReceipts({ read: key => cache.get(key), write: (key, value) => cache.set(key, value) })
+  } catch { /* An unavailable cache must not prevent startup. */ }
+  configureHaas(modelJoin(getModelsDir(),'haas-ja'),()=>profileFor(store.get('speechSelections'),'ja'))
   if (process.platform === 'darwin') updatePerformanceState({ thermalState: powerMonitor.getCurrentThermalState() })
   app.once('will-quit', startMacLowPowerMonitor())
   powerMonitor.on('thermal-state-change', details => updatePerformanceState({ thermalState: details.state }))
   powerMonitor.on('speed-limit-change', (details: { limit: number }) => updatePerformanceState({ speedLimit: details.limit }))
-  if (process.argv.includes('--jtl-companion') && !store.get('hasCompletedSetup')) {
-    store.set('isFirstRun', false)
-    store.set('sourceLanguage', 'ja')
-    store.set('targetLanguage', 'zh')
-    store.set('translationEngine', 'offline-plamo3')
-    store.set('hasCompletedSetup', true)
-  }
   // Serve VAD assets (ONNX, WASM, worklet) from filesystem.
   // In packaged app, these are in app.asar.unpacked; dynamic import() can't read from asar.
   protocol.handle('vad-asset', async (request) => {
@@ -519,6 +540,12 @@ app.whenReady().then(async () => {
   }
 
   await initPipeline()
+  // A settings request may arrive as soon as the companion socket starts listening.
+  ctx.openSettings = () => {
+    if (backgroundCompanion && process.platform === 'darwin') app.setActivationPolicy('regular')
+    backgroundCompanion = false
+    return ensureDesktopWindows(ctx)
+  }
   if (!isUiTest) {
     // A busy pipe must not prevent the standalone desktop UI from opening.
     try { await startExtensionCompanion(ctx) }
@@ -540,23 +567,18 @@ app.whenReady().then(async () => {
 
   // Initialize virtual mic manager (#515)
   ctx.virtualMicManager = new VirtualMicManager()
-  await ctx.virtualMicManager.initialize()
+  await ctx.virtualMicManager.initialize(app.isPackaged && process.platform === 'darwin' ? app.getAppPath() : undefined)
   // Connect TTS → virtual mic routing
   ctx.ttsManager.setVirtualMicManager(ctx.virtualMicManager)
   // Restore virtual mic state from persisted settings
   const vmEnabled = store.get('virtualMicEnabled')
   const vmDeviceId = store.get('virtualMicDeviceId')
   if (vmEnabled && vmDeviceId >= 0 && ctx.virtualMicManager.isAvailable()) {
-    ctx.virtualMicManager.enable(vmDeviceId).catch((err) => {
+    ctx.virtualMicManager.enable(vmDeviceId, { restore: true }).catch((err) => {
       log.error('Virtual mic auto-restore failed:', err)
     })
   }
 
-  ctx.openSettings = () => {
-    if (backgroundCompanion && process.platform === 'darwin') app.setActivationPolicy('regular')
-    backgroundCompanion = false
-    return ensureDesktopWindows(ctx)
-  }
   const companion = process.argv.includes('--jtl-companion')
   // TTS playback needs a renderer; browser-only text/audio translation does not.
   if (!companion || ttsEnabled || vmEnabled) ensureDesktopWindows(ctx, !companion)
@@ -576,31 +598,8 @@ app.whenReady().then(async () => {
     prepareStreamModel(ctx, visible)
   })
 
-  // #694: Start progressive model download for instant offline start
-  // Tier 1 (fast-start ~371MB) downloads first, Tier 2 (full-quality) follows
-  if (!power.enabled) return
-  const firstRun = power.signal
-  if (store.get('isFirstRun') && !isTier1Ready()) {
-    // Delay to avoid competing with app startup I/O
-    setTimeout(() => {
-      if (firstRun.aborted) return
-      startOnboardingDownload(ctx.mainWindow).then((engineMode) => {
-        if (engineMode) {
-          log.info(`Tier 1 models ready: ${engineMode} — basic offline translation available`)
-        }
-      }).catch((err) => {
-        log.error('Progressive model download failed:', err)
-      })
-    }, 5000)
-  } else if (store.get('isFirstRun') && isTier1Ready() && !isTier2Ready()) {
-    // Tier 1 is ready but Tier 2 still needs downloading — resume in background
-    setTimeout(() => {
-      if (firstRun.aborted) return
-      startOnboardingDownload(ctx.mainWindow).catch((err) => {
-        log.error('Tier 2 background download failed:', err)
-      })
-    }, 10000)
-  }
+  // Installing the shell does not imply permission to fetch any language pack.
+  // Model downloads are initiated by an explicit install or engine use.
 })
 
 let cleanupDisplayHandlers: (() => void) | null = null

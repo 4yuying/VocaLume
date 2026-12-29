@@ -61,3 +61,25 @@ it('extends an edge-clipped 896 ms region only inside its own cue',()=>{
   expect(voiceRegion(frames,0,14000)).toEqual([0,14000])
   expect(voiceRegion(frames.map(f=>({...f,end:f.end+6736})),0,18000)).toEqual([3600,18000])
 })
+
+it('keeps each dispatched block private while input frames are reused', async () => {
+  const blocks: Float32Array[] = []
+  const model = {
+    process: async (audio: Float32Array) => {
+      blocks.push(audio)
+      return { isSpeech: .8, notSpeech: .2 }
+    },
+    release: async () => {}, reset_state: vi.fn()
+  }
+  const vad = new TwitchVoices(model)
+  const frame = new Float32Array(512)
+  for (let i = 1; i <= 6; i++) vad.score(frame.fill(i), .9)
+  expect(blocks).toHaveLength(1)
+  await new Promise(resolve => setImmediate(resolve))
+  for (let i = 7; i <= 9; i++) vad.score(frame.fill(i), .9)
+  frame.fill(-1)
+  expect(blocks).toHaveLength(2)
+  expect(blocks[0].every((v, i) => v === 1 + Math.floor(i / 512))).toBe(true)
+  expect(blocks[1].every((v, i) => v === 7 + Math.floor(i / 512))).toBe(true)
+  vad.stop()
+})

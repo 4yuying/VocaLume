@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const slots = vi.hoisted(() => ({ calls: [] as Array<{ initial: unknown; set: ReturnType<typeof vi.fn> }>, effects: [] as Array<() => void> }))
+const slots = vi.hoisted(() => ({ calls: [] as Array<{ initial: unknown; set: ReturnType<typeof vi.fn> }>, effects: [] as Array<() => void | (() => void)> }))
 vi.mock('react', async (importOriginal) => ({
   ...await importOriginal<typeof import('react')>(),
   useState: (initial: unknown) => {
@@ -8,11 +8,37 @@ vi.mock('react', async (importOriginal) => ({
     slots.calls.push(slot)
     return [initial, slot.set]
   },
-  useEffect: (effect: () => void) => { slots.effects.push(effect) }
+  useEffect: (effect: () => void | (() => void)) => { slots.effects.push(effect) }
 }))
 import { useSubtitleSettings } from './useSubtitleSettings'
 
 afterEach(() => { slots.calls.length = 0; slots.effects.length = 0; vi.unstubAllGlobals() })
+
+it('keeps shortcut sizes through a late snapshot without echoing the change to the host', async () => {
+  let notify!: (value: unknown) => void
+  const unsubscribe = vi.fn()
+  const saveSubtitleSettings = vi.fn()
+  vi.stubGlobal('navigator', { userAgent: 'Macintosh' })
+  vi.stubGlobal('window', { api: {
+    getSettings: async () => ({ subtitleSettings: { fontSize: 30, sourceFont: 'serif' } }),
+    onSubtitleSettingsChanged: (listener: typeof notify) => { notify = listener; return unsubscribe },
+    saveSubtitleSettings
+  } })
+  const state = useSubtitleSettings()
+  const dispose = slots.effects[0]!()
+  notify({ fontSize: 32 })
+  await Promise.resolve()
+  expect(state.setSourceFont).toHaveBeenCalledWith('serif')
+  expect(state.setSubtitleFontSize).toHaveBeenCalledExactlyOnceWith(32)
+  notify({ fontSize: 34 })
+  notify({ fontSize: NaN })
+  expect(state.setSubtitleFontSize).toHaveBeenLastCalledWith(34)
+  expect(saveSubtitleSettings).not.toHaveBeenCalled()
+  if (dispose) dispose()
+  expect(unsubscribe).toHaveBeenCalledTimes(1)
+  notify({ fontSize: 36 })
+  expect(state.setSubtitleFontSize).toHaveBeenCalledTimes(2)
+})
 
 describe('subtitle settings saved before the extension-style options', () => {
   it('keep the outline on and send every appearance field', async () => {

@@ -11,12 +11,14 @@ export class PcmRing {
   else{this.data.set(values.subarray(0,first),this.end);this.data.set(values.subarray(first),0);}
   this.end=(this.end+values.length)%this.capacity;this.length=Math.min(this.capacity,this.length+values.length);
  }
- snapshot(count=this.length){
+ // Copy the prefix of the latest count samples. A wider output pads on the left.
+ snapshot(count=this.length,size=Math.min(count,this.length)){
   count=Math.min(count,this.length);
-  const start=(this.end-count+this.capacity)%this.capacity,first=Math.min(count,this.capacity-start);
-  const out=new Float32Array(count);
-  out.set(this.data.subarray(start,start+first));
-  if(first<count)out.set(this.data.subarray(0,count-first),first);
+  const start=(this.end-count+this.capacity)%this.capacity;
+  const take=Math.min(size,count),offset=size-take,first=Math.min(take,this.capacity-start);
+  const out=new Float32Array(size);
+  out.set(this.data.subarray(start,start+first),offset);
+  if(first<take)out.set(this.data.subarray(0,take-first),offset+first);
   return out;
  }
 }
@@ -53,6 +55,12 @@ export class SpeechGain {
 // A recognizer with word times tells where the open caption ends. Without its
 // replies for two seconds, the capture ends captions by its own rules again.
 const GUIDE_LIFETIME=32000,GUIDED_CEILING=192000,LONGEST_PAUSE=22400,SHORTEST_PAUSE=4800,PAUSE_TO_HEAR=3072;
+// Speech needed for the first look at a caption, and before another one.
+const FIRST_LOOK=5600,LOOK_AGAIN=1536;
+// Quiet after which only the reading that ends a caption may start.
+const LOOK_QUIET=1024;
+// Wait before asking a busy recognizer again, doubled up to half a second.
+const RETRY=1600;
 export class SpeechWindows {
  constructor({shortCues=false}={}){
   this.shortCues=shortCues;this.sentenceMode=shortCues;this.maxSamples=shortCues?128000:80000;this.overlapFrames=shortCues?0:32;
@@ -60,7 +68,9 @@ export class SpeechWindows {
   this.frameLengths=new Uint32Array(32);
   this.reset();
  }
- reset(){this.quietUntil=0;this.earlySample=0;this.clearAudio();this.clock=0;this.onset=0;this.silent=0;this.voiced=0;this.confident=0;this.active=false;this.id=0;this.lastEmission=0;this.lastPreviewVoiced=undefined;this.overlap=false;this.utterance=0;this.sentenceComplete=false;this.sentenceUnfinished=false;this.lastSpeechSample=0;this.hintSample=0;this.guidedPause=0;this.guideClock=0;this.closeThrough=0;this.captionEnd=0;this.captionSpeechEnd=0;this.continued=false;}
+ reset(){this.quietUntil=0;this.earlySample=0;this.clearAudio();this.clock=0;this.onset=0;this.silent=0;this.voiced=0;this.confident=0;this.active=false;this.id=0;this.lastEmission=0;this.unheard();this.overlap=false;this.utterance=0;this.sentenceComplete=false;this.sentenceUnfinished=false;this.lastSpeechSample=0;this.hintSample=0;this.guidedPause=0;this.guideClock=0;this.closeThrough=0;this.captionEnd=0;this.captionSpeechEnd=0;this.continued=false;}
+ /** Nothing of the caption that starts here was heard yet. */
+ unheard(){this.lastPreviewVoiced=this.heardVoiced=undefined;this.lookedAt=this.lookedVoiced=this.retryAt=this.refusals=0;}
  clearAudio(){this.pcm.clear();this.frameIndex=0;this.frameCount=0;this.samples=0;this.frames=[];}
  recentSamples(count){
   let samples=0;
@@ -79,6 +89,11 @@ export class SpeechWindows {
   this.frameIndex=(this.frameIndex+1)%this.frameLengths.length;
   this.frameCount=Math.min(this.frameCount+1,this.frameLengths.length);
  }
+ /** The recognizer was busy with a finished caption and heard nothing of this one. */
+ refused(utteranceId,id){
+  if(!this.active||utteranceId!==this.utterance||id!==this.id)return;
+  this.lastPreviewVoiced=this.heardVoiced;this.retryAt=this.clock+Math.min(8000,RETRY*2**this.refusals++);
+ }
  /** Returns the finished caption when the guide ends it. */
  hint(text,utteranceId,id=this.id,sampleCount=this.clock,guide){
   if(!this.active||utteranceId!==this.utterance||id!==this.id)return;
@@ -86,7 +101,7 @@ export class SpeechWindows {
   // and Chinese continuation words need the longer pause even with punctuation.
   const value=String(text||'').trim();
   if(!Number.isFinite(sampleCount)||sampleCount<this.start||sampleCount>this.clock||sampleCount<this.hintSample)return;
-  this.hintSample=sampleCount;this.quietUntil=0;
+  this.hintSample=sampleCount;this.quietUntil=0;this.refusals=0;
   // No usable words on that read: retain the first regular opportunity.
   // It still needs three newly voiced frames, a free worker and budget.
   if(this.earlySample===sampleCount){
@@ -186,11 +201,12 @@ export class SpeechWindows {
  /** End the caption at an earlier sample. Sound after it opens the next one. */
  endAt(end){
   const spoken=this.speechBetween(this.start,end),rest=this.speechBetween(end,this.clock);
-  const job={id:this.id,utteranceId:this.utterance,utteranceEnd:!rest.voiced,audio:this.pcm.snapshot(this.samples).slice(0,end-this.start),final:true,overlap:this.overlap,voicedSeconds:spoken.voiced/16000,speechSeconds:spoken.confident/16000,sampleCount:end,startSample:this.start,endSample:end,speechStartSample:spoken.first||this.start,lastSpeechSample:spoken.last||end};
+  const job={id:this.id,utteranceId:this.utterance,utteranceEnd:!rest.voiced,audio:this.pcm.snapshot(this.samples,end-this.start),final:true,overlap:this.overlap,voicedSeconds:spoken.voiced/16000,speechSeconds:spoken.confident/16000,sampleCount:end,startSample:this.start,endSample:end,speechStartSample:spoken.first||this.start,lastSpeechSample:spoken.last||end};
   // The last word can precede the cut. Count real quiet retained at the
   // end of this caption exactly once when checking the next reply.
   this.captionSpeechEnd=spoken.last||end;
-  this.quietUntil=0;this.start=this.captionEnd=end;this.hintSample=0;this.lastPreviewVoiced=undefined;this.overlap=false;this.sentenceComplete=false;this.sentenceUnfinished=false;
+  this.unheard();
+  this.quietUntil=0;this.start=this.captionEnd=end;this.hintSample=0;this.overlap=false;this.sentenceComplete=false;this.sentenceUnfinished=false;
   this.frames=this.frames.filter(frame=>frame.end>end);
   this.continued=this.active=rest.voiced>0;
   if(!this.active){this.samples=0;this.onset=0;return job;}
@@ -250,7 +266,8 @@ export class SpeechWindows {
   const audio=this.pcm.snapshot(this.samples);
   return {id:this.id,utteranceId:this.utterance,utteranceEnd,audio,final,...(this.fragmentedOnset()&&{fragmentedOnset:true}),...(final&&this.faintTail(audio)&&{faintTail:true}),overlap:this.overlap,voicedSeconds:this.voiced/16000,speechSeconds:this.confident/16000,sampleCount:this.clock,startSample:this.start,endSample:this.clock,speechStartSample:this.speechStart,lastSpeechSample:this.lastSpeechSample};
  }
- push(frame,probability,interval=.65,previewAllowed=true,opening=false){
+ /** `glance` is the time in seconds from one reading to an extra look before the next regular preview, or 0. */
+ push(frame,probability,interval=.65,previewAllowed=true,opening=false,glance=0){
   const n=frame.length;this.clock+=n;
   this.appendFrame(frame);
   const speech=probability>=(this.active?.15:.30);
@@ -264,11 +281,12 @@ export class SpeechWindows {
    // Never cross a caption boundary or change the voiced-sample count.
    const leadFrames=this.shortCues&&this.id>1?32:16;
    this.frameCount=Math.min(this.frameCount,leadFrames);this.samples=Math.min(this.recentSamples(leadFrames),this.clock-this.captionEnd);
+   this.unheard();
    this.start=this.clock-this.samples;this.speechStart=this.clock-this.onset;this.voiced=this.onset;this.confident=this.onset;this.silent=0;
    // The first cadence starts at acoustic onset, not after VAD activation.
    // Otherwise the two-frame onset confirmation is added to the configured
    // preview delay and a nominal 500 ms preview arrives closer to 600 ms.
-   this.lastEmission=this.speechStart;this.lastPreviewVoiced=undefined;this.overlap=false;this.sentenceComplete=false;this.sentenceUnfinished=false;this.lastSpeechSample=this.clock;this.hintSample=0;
+   this.lastEmission=this.speechStart;this.overlap=false;this.sentenceComplete=false;this.sentenceUnfinished=false;this.lastSpeechSample=this.clock;this.hintSample=0;
    return null;
   }
   this.samples+=n;
@@ -320,19 +338,20 @@ export class SpeechWindows {
   // counted toward the memory-only floor. All intervals between reads
   // still go through the unmodified admission and duty-cycle limits.
   const rested=clear&&interval===1.5&&this.clock>=24000&&this.confident>=8192;
-  const normal=previewReady&&this.clock-this.lastEmission>=interval*16000&&
+  const again=this.retryAt>0&&this.clock>=this.retryAt;
+  const normal=previewReady&&(again||this.clock-this.lastEmission>=interval*16000)&&
    !(first&&interval===.5&&this.confident<6656&&this.voiced<8192&&speechSamples<22400);
   let job=null;
   const newSpeech=this.lastPreviewVoiced===undefined||this.voiced-this.lastPreviewVoiced>=1536;
   // A guided caption ends soon after its last words, so hear them during the pause.
-  const unheard=guided&&this.silent>=PAUSE_TO_HEAR&&this.voiced>(this.lastPreviewVoiced??0);
+  const closing=guided&&this.silent>=PAUSE_TO_HEAR&&this.voiced>(this.lastPreviewVoiced??0);
   // A six-frame reply (192 ms) used to disappear behind the 200 ms
   // gate when a complete turn had just closed. Admit it only in that
   // conversation, after a real pause and with six confident frames.
   // It still needs the normal short-word confirmation at recognition.
   const reply=this.shortCues&&this.captionEnd>0&&this.speechStart>=this.captionEnd&&
    this.speechStart-this.captionEnd<=32000&&this.confident>=3072&&this.silent>=3072;
-  if((this.voiced>=3200||this.continued||reply) && ((ended||cut) || (previewAllowed&&(unheard||newSpeech&&(normal||fast||rested))))){
+  if((this.voiced>=3200||this.continued||reply) && ((ended||cut) || (previewAllowed&&(closing||newSpeech&&(normal||fast||rested))))){
    // A quick guided stop can include the soft beginning of the next word.
    // Leave unvoiced tail samples in the ring for that next onset instead of
    // discarding them. Never move the boundary into confirmed speech.
@@ -340,17 +359,28 @@ export class SpeechWindows {
     return this.endAt(this.lastSpeechSample+2048);
    }
    job=this.job(ended||cut,ended);
+   if(!job.final){this.lookedAt=this.clock;this.lookedVoiced=this.voiced;}
    // Keep the following read aligned to the regular cadence. The faster
    // first preview is a replacement for that read, not an extra request.
    this.earlySample=fast&&!job.final?this.clock:0;
    this.lastEmission=fast&&!job.final?this.speechStart+8000:this.clock;
-   if(!job.final)this.lastPreviewVoiced=this.voiced;
+   this.retryAt=0;
+   if(!job.final){this.heardVoiced=this.lastPreviewVoiced;this.lastPreviewVoiced=this.voiced;}
+  }
+  // An extra look between two regular previews, which keep their own times. It must
+  // not occupy the recognizer when the reading that ends this caption is due.
+  else if(glance&&previewAllowed&&!ended&&!cut&&this.voiced>=3200&&speechSamples>=FIRST_LOOK&&
+   !(guided&&this.silent>=LOOK_QUIET&&this.voiced>(this.lastPreviewVoiced??0))&&
+   this.clock-Math.max(this.lookedAt,this.speechStart)>=glance*16000&&this.voiced-this.lookedVoiced>=LOOK_AGAIN){
+   job=this.job(false,false);job.glance=true;
+   this.lookedAt=this.clock;this.lookedVoiced=this.voiced;
   }
   if(ended){this.active=false;this.clearAudio();this.onset=0;}
   else if(cut){
    const keep=this.overlapFrames??32;this.frameCount=Math.min(this.frameCount,keep);this.samples=this.recentSamples(keep);
+   this.unheard();
    this.start=this.clock-this.samples;this.id++;this.overlap=keep>0;this.voiced=0;this.confident=0;this.speechStart=this.clock;
-   this.lastPreviewVoiced=undefined;this.continued=false;this.frames=[];
+   this.continued=false;this.frames=[];
    this.sentenceComplete=false;this.sentenceUnfinished=false;
   }
   return job;

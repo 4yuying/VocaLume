@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { release } from 'os'
+import { existsSync } from 'node:fs'
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>()
+  return { ...fs, existsSync: vi.fn(fs.existsSync) }
+})
 vi.mock('os', () => ({ release: vi.fn(() => '24.0.0') }))
 
 // Mock naudiodon before importing VirtualMicManager
@@ -50,6 +55,24 @@ describe('VirtualMicManager', () => {
     expect(devices[0]!.name).toBe('BlackHole 2ch')
     expect(devices[1]!.name).toBe('Soundflower (2ch)')
   })
+
+  it('does not fall back to a host module when the Mac package omitted naudiodon', async () => {
+    vi.mocked(existsSync).mockReturnValueOnce(false)
+    const packaged = new VirtualMicManager()
+    await packaged.initialize('fixture.app/Contents/Resources/app.asar')
+    expect(packaged.isAvailable()).toBe(false)
+    expect(packaged.getStatus()).toMatchObject({ enabled: false, availableDevices: [] })
+    await expect(packaged.enable(2)).rejects.toThrow('unavailable')
+    expect(mockOutput.start).not.toHaveBeenCalled()
+  })
+
+  it('keeps the native bridge when bundled on a supported system', async () => {
+    vi.mocked(existsSync).mockReturnValueOnce(true)
+    const packaged = new VirtualMicManager()
+    await packaged.initialize('fixture.app/Contents/Resources/app.asar')
+    expect(packaged.isAvailable()).toBe(true)
+  })
+
   it('disables incompatible PortAudio on macOS 26', async () => {
     const platform = process.platform
     Object.defineProperty(process, 'platform', { value: 'darwin' })
@@ -86,6 +109,21 @@ describe('VirtualMicManager', () => {
     expect(status.enabled).toBe(true)
     expect(status.activeDeviceId).toBe(2)
     expect(status.activeDeviceName).toBe('BlackHole 2ch')
+  })
+
+  it('rejects a restored ID now assigned to speakers before closing the existing stream', async () => {
+    await manager.enable(2, { restore: true })
+    await expect(manager.enable(4, { restore: true })).rejects.toThrow(/virtual output/)
+    expect(manager.getStatus()).toMatchObject({ enabled: true, activeDeviceId: 2 })
+    expect(mockOutput.start).toHaveBeenCalledTimes(1)
+    expect(mockOutput.quit).not.toHaveBeenCalled()
+  })
+
+  it('closes the first stream when two device switches are requested in one turn', async () => {
+    await Promise.all([manager.enable(2), manager.enable(3)])
+    expect(mockOutput.start).toHaveBeenCalledTimes(2)
+    expect(mockOutput.quit).toHaveBeenCalledTimes(1)
+    expect(manager.getStatus()).toMatchObject({ enabled: true, activeDeviceId: 3 })
   })
 
   it('should disable output', async () => {

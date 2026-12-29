@@ -31,7 +31,7 @@ test('failed local inference retries; direction, tone and selected model never s
 });
 
 test('a model switch isolates the new text and caption caches from late desktop replies',async()=>{
- const reset=src.slice(src.indexOf('function resetDesktopTranslations()'),src.indexOf('function desktopDisconnected()'));
+ const reset=src.slice(src.indexOf('function resetDesktopTranslations('),src.indexOf('function desktopDisconnected()'));
  const state=vm.runInNewContext('let textMemo=new TranslationMemo(),localTranslationMemo=new TranslationMemo(),translationCache=new Map();'+reset+
    ';({change:()=>desktopEvent({event:"translator-changed"}),current:()=>({textMemo,localTranslationMemo,translationCache})})',{TranslationMemo});
  const old=state.current();

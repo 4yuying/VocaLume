@@ -1,5 +1,7 @@
 export type EngineMode = 'auto' | 'rotation' | 'online' | 'online-public' | 'online-deepl' | 'online-gemini' | 'online-microsoft' | 'offline-hymt15' | 'offline-hymt2' | 'offline-hymt3' | 'offline-hunyuan-mt' | 'offline-apple' | 'offline-plamo3'
 export type SttEngineType = 'haas-ja-recommended' | 'haas-ja-fast' | 'whisper-local' | 'mlx-whisper' | 'kotoba-whisper' | 'qwen3-asr' | 'sensevoice-sherpa' | 'korean-zipformer' | 'apple-speech-transcriber'
+// The library-only route cannot be persisted as a legacy STT setting.
+export type SelectedSttEngine = SttEngineType | 'speech-qwen3'
 
 export interface MacEngineAvailability {
   appleSilicon: boolean
@@ -71,7 +73,7 @@ export function resolveEngineMode(
   gpuInfo: { hasGpu: boolean } | null,
   platform?: string
 ): EngineMode {
-  if (mode === 'offline-apple' && platform === 'win32') return 'offline-plamo3'
+  if (mode === 'offline-apple' && (platform === 'win32' || platform === 'linux')) return 'offline-plamo3'
   if (mode !== 'auto') return mode
   const hasKeys = !!(apiKeys.apiKey || apiKeys.deeplApiKey || apiKeys.geminiApiKey || (apiKeys.microsoftApiKey && apiKeys.microsoftRegion))
   if (hasKeys) return 'rotation'
@@ -177,6 +179,12 @@ export function isNetworkCascadeTranslator(id: unknown): boolean {
 /** Local caption engines that can share their worker with cancellable text requests. */
 export function isLocalCaptionTranslator(id: unknown): id is 'plamo-3' | 'hunyuan-mt-3' {
   return id === 'plamo-3' || id === 'hunyuan-mt-3'
+}
+
+// An explicit Cantonese input can be reported as zh by the recognizer.
+// This capability is independent of sharing the compact background text worker.
+export function canRewriteCantonese(id: unknown): boolean {
+  return isLocalCaptionTranslator(id) || id === 'hunyuan-mt-2' || id === 'hunyuan-mt'
 }
 
 export function isLocalCaptionMode(mode: unknown): mode is 'offline-plamo3' | 'offline-hymt3' {

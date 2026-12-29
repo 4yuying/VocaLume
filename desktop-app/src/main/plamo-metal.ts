@@ -47,8 +47,10 @@ export class PlamoMetal {
   exchange(parts: PlamoPart[] | null, limit = 0, signal?: AbortSignal, onChunk?: (text: string) => void): Promise<string> {
     if (signal?.aborted) return Promise.reject(new TranslationCancelledError())
     if (this.closed || this.pending) return Promise.reject(new Error('Metal decoder unavailable'))
-    const data = parts && JSON.stringify({ parts: parts.map(p => typeof p === 'string' ? [p, false] : [p.special, true]), limit })
-    if (data && data.length > 65536) return Promise.reject(new StandardContextRequired())
+    const data = parts && JSON.stringify({
+      parts: parts.map(p => typeof p === 'string' ? [p, false] : [p.special, true]), limit, ...(signal && { ack: true })
+    })
+    if (data && Buffer.byteLength(data) > 65536) return Promise.reject(new StandardContextRequired())
     return new Promise((resolve, reject) => {
       const utf8 = new StringDecoder('utf8')
       let response = ''
@@ -68,11 +70,17 @@ export class PlamoMetal {
       this.pending = {
         fail: finish,
         receive: line => {
-          if (line.startsWith('t') && parts) {
+          if (line === 'started' && parts && signal) {
+            // Older helpers only see the original SIGUSR1. New helpers confirm
+            // that their per-job flag has been reset, so replay an early abort.
+            if (signal.aborted) cancel()
+          } else if (line.startsWith('t') && parts) {
+            if (signal?.aborted) return
             const text = utf8.write(Buffer.from(line.slice(1), 'base64'))
             response += text
-            if (text && !signal?.aborted) onChunk?.(text)
+            if (text) onChunk?.(text)
           } else if (line === (parts ? 'done' : 'ready')) finish()
+          else if (line === 'cancelled') finish(new TranslationCancelledError())
           else if (line === 'standard') finish(new StandardContextRequired())
           else if (line === 'limit') finish(new GenerationLimitReached('Translation exceeded its output limit'))
           else finish(new Error('Metal decoder did not finish'))

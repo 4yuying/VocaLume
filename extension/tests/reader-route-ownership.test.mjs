@@ -1,0 +1,364 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+
+const source = readFileSync(new URL('../reader/content.js', import.meta.url),'utf8');
+function part(start, stop) {
+  const i=source.indexOf(start), j=source.indexOf(stop,i);
+  assert.ok(i>=0 && j>i, start);
+  return source.slice(i,j);
+}
+const settle = () => new Promise(resolve=>setImmediate(resolve));
+
+// Use the real memo, queue admission checks, preview assembly, group cancellation
+// and block accounting. Only the scheduler, transport and DOM writes are scripted.
+function fixture(mode='bilingual',max=true) {
+  const queue=[], calls=[], paints=[], observed=[], writes=[], restored=[];
+  const page={active:true, mode, route:'first', run:1, lead:true, blocks:new Map(),
+    pending:0,done:0,failed:0,skipped:0, observer:{unobserve(){},observe:el=>observed.push(el)}};
+  const env=vm.createContext({
+    page,queue,memo:new Map(),looks:new Map(),unread:new Set(),location:{href:'first'},scrollY:0,
+    extensionOn:true,contextLost:false,epoch:1,settings:{desktop:true,target:'zh',glossary:[]},
+    T:{directionFor:()=> 'en-zh', isTranslatable:()=>true, matchingTerms:()=>[],readingTerms:()=>[],readerParts:t=>[t],articlePieces:t=>[t]},
+    pageLang:()=> 'en',parallel:()=>max,automaticPageAllowed:el=>el.isConnected && !el.denied,blockSource:el=>el.source,
+    CHATTER:'chat',followsParagraph:()=>false,
+    lineRequest:()=>undefined,reorderPending(){},throttledPill(){},pumpReviews(){},queueGaps(){},resetGaps(){},
+    schedule:(run,_priority,owner,_size,_wide,_pack,key,_selection,group)=>new Promise((resolve,reject)=>{
+      queue.push({owner,key,group,reject,dispatch:()=>run(false).then(resolve,reject)});
+    }),
+    request:(text,_direction,_priority,_local,_terms,preview,_prose,run,_heading,_opening,retryAllowed)=>new Promise((resolve,reject)=>{
+      calls.push({text,preview,run,resolve,reject,retryAllowed});
+    }),
+    renderBlock(el,value) {
+      paints.push([el,value]);
+      const entry=page.blocks.get(el);
+      entry.outputText=value;
+      entry.output={parentNode:el,hasAttribute:key=>key==='data-vlr',textContent:value,remove(){paints.push([el,null]);}};
+    },
+    textGroups:el=>el.parts.map(text=>({text,el})),
+    layoutGroup:slots=>({base:slots.el,source:slots.text,plain:slots.text,tags:[]}),
+    applySwap(_layout,result){writes.push(result);return {result};},
+    restoreSwap:swap=>restored.push(swap.result)
+  });
+  const api=vm.runInContext(part('function translate(text, {','let ui;')+
+    part('async function swapGroup(', '// ---------- whole page')+
+    part('async function translateBlock(', '// ---------- a second look')+
+    part('function detachBlock(', 'function updateBlocks(')+'({translateBlock,detachBlock})',env);
+  const add=(source='A sentence in the garden.')=>{
+    const el={source,isConnected:true,closest:()=>null,matches:()=>false,querySelector:()=>null,
+      removeAttribute(){},getBoundingClientRect:()=>null};
+    page.blocks.set(el,{state:'waiting'});
+    return el;
+  };
+  return {page,env,calls,paints,observed,writes,restored,queue,add,
+    start:api.translateBlock,detach:el=>api.detachBlock(el,page.blocks.get(el)),
+    dispatch:()=>queue.shift().dispatch()};
+}
+
+for (const outcome of ['result','error','advanced run']) {
+  test('an SPA reusing a node and source cannot receive stale work — '+outcome, async ()=>{
+    const f=fixture(), el=f.add(), old=f.start(el);
+    const pending=f.dispatch();
+    f.calls[0].preview('初稿');
+    f.env.location.href='next';
+    if (outcome==='advanced run') { f.page.route='next'; f.page.run++; }
+    f.calls[0].preview('過期');
+    if (outcome==='error') f.calls[0].reject(Error('obsolete'));
+    else f.calls[0].resolve('上一頁');
+    await Promise.all([pending,old]);
+    assert.deepEqual(f.paints,[[el,'初稿…'],[el,null]]);
+    assert.deepEqual(f.observed,[el]);
+    assert.equal(f.page.blocks.get(el).state,'waiting');
+    assert.deepEqual([f.page.pending,f.page.done,f.page.failed],[0,0,0]);
+    if (outcome==='advanced run') return;
+    const fresh=f.start(el);
+    assert.equal(f.page.run,2);
+    assert.equal(f.page.blocks.get(el).run,2);
+    const next=f.dispatch();
+    assert.deepEqual(f.calls.map(call=>call.run),[1,2]);
+    f.calls[1].resolve('新頁');
+    await Promise.all([next,fresh]);
+    assert.deepEqual(f.paints.at(-1),[el,'新頁']);
+    assert.deepEqual([f.page.pending,f.page.done,f.page.failed],[0,1,0]);
+  });
+}
+
+test('replacement restores a written BR group and refuses the next write after navigation',async()=>{
+  const f=fixture('replace'), el=f.add();
+  el.parts=['The first line.','The second line.'];
+  const task=f.start(el), a=f.dispatch(), b=f.dispatch();
+  f.calls[0].resolve('第一行');
+  await a; await settle();
+  assert.deepEqual(f.writes,['第一行']);
+  f.env.location.href='next';
+  f.calls[1].resolve('第二行');
+  await Promise.all([b,task]);
+  assert.deepEqual(f.writes,['第一行']);
+  assert.deepEqual(f.restored,['第一行']);
+  assert.deepEqual(f.observed,[el]);
+  assert.deepEqual([f.page.pending,f.page.done,f.page.failed],[0,0,0]);
+});
+
+for (const max of [false,true]) test('two live duplicates recover one unsent request, parallel='+max,async()=>{
+  const f=fixture('bilingual',max), a=f.add(), b=f.add(), c=f.add();
+  const first=[f.start(a),f.start(b),f.start(c)];
+  assert.equal(f.queue.length,1);
+  f.detach(a);
+  await f.dispatch(); await Promise.all(first);
+  assert.equal(f.calls.length,0);
+  assert.equal(f.queue.length,1);
+  assert.equal(f.queue[0].owner,b);
+  const pending=f.dispatch();
+  f.calls[0].resolve('花園裡的一句話。');
+  await pending; await settle();
+  assert.equal(f.calls.length,1);
+  assert.deepEqual(f.paints,[[b,'花園裡的一句話。'],[c,'花園裡的一句話。']]);
+  assert.deepEqual([f.page.pending,f.page.done,f.page.failed],[0,2,0]);
+});
+
+test('a shared provider failure never promotes a duplicate or repeats inference', async()=>{
+  const f=fixture(), a=f.add(), b=f.add();
+  const first=[f.start(a),f.start(b)], pending=f.dispatch();
+  f.calls[0].reject(Error('cancelled'));
+  await Promise.all([...first,pending]);
+  assert.deepEqual([f.calls.length,f.queue.length,f.page.pending,f.page.failed],[1,0,0,2]);
+});
+
+test('a new privacy restriction prevents follower promotion before any dispatch',async()=>{
+  const f=fixture(), a=f.add(), b=f.add();
+  const first=[f.start(a),f.start(b)];
+  f.detach(a);
+  b.denied=true;
+  await f.dispatch(); await Promise.all(first);
+  assert.deepEqual([f.calls.length,f.queue.length,f.page.pending],[0,0,0]);
+  assert.deepEqual(f.paints,[]);
+});
+
+for (const action of ['move','edit','reclaim','untouched']) {
+  test('detaching a bilingual block preserves site changes to its former output — '+action,async()=>{
+    const f=fixture(), el=f.add(), job=f.start(el);
+    const request=f.dispatch();
+    f.calls[0].resolve('譯文');
+    await Promise.all([job,request]);
+    const line=f.page.blocks.get(el).output;
+    if(action==='move') line.parentNode={};
+    if(action==='edit') line.textContent='Updated by the site';
+    if(action==='reclaim') line.hasAttribute=()=>false;
+    f.detach(el);
+    assert.equal(f.paints.length,action==='untouched'?2:1);
+    assert.equal(f.page.blocks.size,0);
+    assert.equal(f.page.done,0);
+  });
+}
+
+for (const max of [false,true]) test('a failed multi-piece attempt cannot send, replay or paint over a retry, parallel='+max,async()=>{
+  const f=fixture('bilingual',max), el=f.add('First. Second. Third.');
+  f.env.T.articlePieces=f.env.T.readerParts=()=>['First.','Second.','Third.'];
+  const retry=vm.runInContext(part('function retryFailed(', 'function setPageMode(')+'retryFailed',f.env);
+  const first=f.start(el), old=f.dispatch(), second=f.dispatch();
+  f.calls[0].preview('先前');
+  f.calls[1].reject(Error('offline'));
+  await Promise.all([first,second]);
+  assert.deepEqual([f.page.pending,f.page.done,f.page.failed],[0,0,1]);
+  f.calls[0].preview('失敗後');
+  assert.deepEqual(f.paints,[[el,'先前…'],[el,null]]);
+  retry();
+  assert.equal(f.calls[0].retryAllowed(),false);
+  const obsolete=f.dispatch();
+  assert.equal(f.calls.length,2);
+  await obsolete;
+  const fresh=[f.dispatch(),f.dispatch(),f.dispatch()];
+  assert.deepEqual(f.calls.map(c=>c.text),['First.','Second.','First.','Second.','Third.']);
+  assert.equal(f.calls[2].retryAllowed(),true);
+  f.calls[2].preview('新');
+  assert.deepEqual(f.paints.at(-1),[el,'新…']);
+  for(const [i,value] of ['甲','乙','丙'].entries()) f.calls[i+2].resolve(value);
+  await Promise.all(fresh); await settle();
+  assert.deepEqual([f.page.pending,f.page.done,f.page.failed],[0,1,0]);
+  assert.deepEqual(f.paints.at(-1),[el,'甲乙丙']);
+  const count=f.paints.length;
+  f.calls[0].preview('遲到');
+  f.calls[0].resolve('舊');
+  await old; await settle();
+  assert.equal(f.paints.length,count);
+  assert.equal(f.page.blocks.get(el).outputText,'甲乙丙');
+  assert.equal(f.queue.length,0);
+});
+
+for (const max of [false,true]) test('a recycled card can recover the same unsent text once, parallel='+max,async()=>{
+  const f=fixture('bilingual',max), el=f.add(), old=f.start(el);
+  f.detach(el);
+  f.page.blocks.set(el,{state:'waiting'});
+  const current=f.start(el), copy=f.add(), sibling=f.start(copy);
+  assert.equal(f.queue.length,1);
+  await f.dispatch(); await Promise.all([old,current,sibling]);
+  assert.deepEqual([f.calls.length,f.queue.length,f.page.pending,f.page.failed],[0,1,2,0]);
+  const pending=f.dispatch();
+  f.calls[0].resolve('新卡片');
+  await pending; await settle();
+  assert.deepEqual(f.paints,[[el,'新卡片'],[copy,'新卡片']]);
+  assert.deepEqual([f.calls.length,f.page.pending,f.page.done,f.page.failed],[1,0,2,0]);
+});
+
+for (const outcome of ['restricted','provider failure']) test('no unsafe promotion after recycling — '+outcome,async()=>{
+  const f=fixture(), el=f.add(), old=f.start(el);
+  const dispatched=outcome==='provider failure' && f.dispatch();
+  f.detach(el);
+  f.page.blocks.set(el,{state:'waiting'});
+  const fresh=f.start(el);
+  if (dispatched) f.calls[0].reject(Error('offline'));
+  else el.denied=true;
+  await (dispatched || f.dispatch());
+  await Promise.all([old,fresh]); await settle();
+  assert.equal(f.calls.length,dispatched?1:0);
+  assert.deepEqual([f.queue.length,f.page.failed,f.page.pending],[0,1,0]);
+  assert.deepEqual(f.paints,[]);
+});
+
+test('an urgent subtitle cannot join the queued page prompt for identical text',async()=>{
+  const f=fixture(), el=f.add();
+  f.env.T.splitLongText=text=>[text];
+  const pageJob=f.start(el);
+  const cue=vm.runInContext('translate',f.env)(el.source,{priority:true,lang:'en'});
+  assert.equal(f.queue.length,2);
+  const urgent=f.queue.pop().dispatch();
+  assert.equal(f.calls[0].run,undefined);
+  f.calls[0].resolve('字幕');
+  await urgent;
+  assert.equal(await cue,'字幕');
+  assert.deepEqual(f.paints,[]);
+  const pending=f.dispatch();
+  assert.equal(f.calls[1].run,1);
+  f.calls[1].resolve('段落');
+  await Promise.all([pending,pageJob]);
+  assert.deepEqual(f.paints,[[el,'段落']]);
+});
+
+for (const moved of [true,false]) test('a stopped reader restarts with the right SPA memo, moved='+moved,async()=>{
+  const f=fixture(), el=f.add(), old=f.start(el), first=f.dispatch();
+  f.calls[0].resolve('初次');
+  await Promise.all([old,first]);
+  f.detach(el);
+  f.page.active=false;
+  if (moved) f.env.location.href='another';
+  Object.assign(f.env,{
+    ready:Promise.resolve(),askLanes(){},restoreSelections(){},host:'fixture',burst:0,jumped:false,lastScrollTop:0,
+    clearTimeout(){},setTimeout(){return 1;},setPageMode(){},startVisible(){},scanPage(){},addEventListener(){},
+    IntersectionObserver:class {},MutationObserver:class {observe(){}},updateBlocks(){},onPageScroll(){},
+    document:{visibilityState:'visible',documentElement:{classList:{add(){}}},addEventListener(){}}
+  });
+  f.env.settings.autoSites={};
+  const start=vm.runInContext(part('let pageIntent =','function readingRank(')+'startPage',f.env);
+  await start('bilingual',true);
+  f.page.lead=true;
+  f.page.blocks.set(el,{state:'waiting'});
+  const next=f.start(el);
+  assert.equal(f.queue.length,moved?1:0);
+  if (moved) {
+    const pending=f.dispatch();
+    assert.equal(f.calls[1].run,2);
+    f.calls[1].resolve('另一頁');
+    await pending;
+  }
+  await next;
+  assert.deepEqual(f.paints.at(-1),[el,moved?'另一頁':'初次']);
+});
+
+function batch(f) {
+  const visits = new Map();
+  Object.assign(f.env,{scrollY:0,innerHeight:600,lastScrollTop:0,jumped:false,single:0,
+    document:{documentElement:{scrollHeight:9000}},readingRank:el=>{
+      visits.set(el,(visits.get(el)||0)+1); return el.rank;
+    }});
+  f.page.entryY=0;
+  const code=part('function queueReadingRange(', '// IntersectionObserver can')+
+    part('function enterReadingRange(', 'async function startPage(')+
+    part('function reorderPending()', 'let scrollFrame');
+  return {visits,...vm.runInContext(code+'({queueReadingRange,reorderPending})',f.env)};
+}
+
+for (const max of [true,false]) test('one rank per live card across a batch and all pieces, parallel='+max,async()=>{
+  const f=fixture('bilingual',max), b=batch(f);
+  const copies=Array.from({length:32},()=>f.add('Card. Detail.'));
+  for (const el of copies) el.rank=13;
+  copies.at(-1).rank=0;
+  f.env.T.articlePieces=f.env.T.readerParts=t=>t==='Card. Detail.'?['Card.','Detail.']:[t];
+  const other=f.add('Other.'); other.rank=1;
+  b.queueReadingRange([other,...copies],true);
+  assert.equal(f.page.copies,null);
+  assert.equal(f.queue.length,3);
+  assert.deepEqual(f.queue.map(j=>j.owner),[copies[0],copies[0],other]);
+  assert.equal(b.visits.size,copies.length+1);
+  for (const count of b.visits.values()) assert.equal(count,1);
+  f.detach(copies.at(-1));
+  f.page.blocks.set(copies.at(-1),{state:'waiting'});
+  b.visits.clear(); b.reorderPending();
+  assert.equal(b.visits.has(copies.at(-1)),false);
+  assert.equal(f.queue[0].owner,other);
+  assert.ok(!f.queue[1].shared.has(copies.at(-1)));
+  const requests=[f.dispatch(),f.dispatch(),f.dispatch()];
+  for (const call of f.calls) call.resolve('譯');
+  await Promise.all(requests); await settle();
+  assert.equal(f.calls.length,3);
+  assert.deepEqual([f.page.pending,f.page.failed,f.page.done],[0,0,32]);
+  assert.equal(f.paints.filter(([el])=>el===copies.at(-1)).length,0);
+});
+
+test('a batch with only finished hits neither walks the queue per copy nor starts work',async()=>{
+  const f=fixture(), seed=f.add(), first=f.start(seed), request=f.dispatch();
+  f.calls[0].resolve('花園');
+  await Promise.all([first,request]);
+  const b=batch(f), other=f.add('Unrelated text.');
+  const pending=f.start(other);
+  const copies=Array.from({length:16},()=>f.add());
+  b.queueReadingRange(copies,false);
+  await settle();
+  assert.equal(b.visits.size,0);
+  assert.equal(f.queue.length,1);
+  assert.equal(f.page.done,17);
+  assert.equal(f.calls.length,1);
+  const next=f.dispatch();
+  f.calls[1].resolve('其他');
+  await Promise.all([next,pending]);
+  assert.equal(f.page.done,18);
+});
+
+test('switching mode cannot attach a new card to the cancelled queue before microtasks drain',async()=>{
+  const f=fixture('replace'), el=f.add();
+  el.parts=[el.source];
+  Object.assign(f.env,{splitMoves:null,document:{body:{},visibilityState:'visible',querySelectorAll:()=>[]},
+    clearTimeout(){},updatePagePill(){},chrome:{storage:{local:{set:async()=>{}}}},
+    scanPage:()=>f.page.blocks.set(el,{state:'waiting'}),startVisible:()=>{f.page.lead=true;void f.start(el);}});
+  const setMode=vm.runInContext(part('function clearPage(', 'function stopPage(')+
+    part('function setPageMode(', 'async function saveAutoSite(')+'setPageMode',f.env);
+  const old=f.start(el);
+  const previous=f.queue[0].group.task;
+  assert.equal(f.env.memo.get(f.queue[0].key),previous);
+  setMode('bilingual');
+  assert.equal(f.queue.length,1);
+  const next=f.queue[0];
+  assert.notEqual(next.group.task,previous);
+  await old; await settle();
+  assert.equal(f.env.memo.get(next.key),next.group.task);
+  const work=f.dispatch();
+  f.calls[0].resolve('新模式');
+  await work; await settle();
+  assert.deepEqual(f.writes,[]);
+  assert.deepEqual(f.paints,[[el,'新模式']]);
+  assert.deepEqual([f.page.pending,f.page.done,f.page.failed],[0,1,0]);
+});
+
+test('cancelling an obsolete piece preserves the newer memo for the same key',async()=>{
+  const f=fixture(), el=f.add();
+  f.env.document={querySelectorAll:()=>[]};
+  const clear=vm.runInContext(part('function clearPage(', 'function stopPage(')+'clearPage',f.env);
+  const old=f.start(el), key=f.queue[0].key;
+  const fresh=Promise.resolve('已重試');
+  f.env.memo.set(key,fresh);
+  clear();
+  assert.equal(f.env.memo.get(key),fresh);
+  await old;
+  assert.equal(f.env.memo.get(key),fresh);
+  assert.equal(f.calls.length,0);
+});

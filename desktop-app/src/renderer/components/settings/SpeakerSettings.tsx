@@ -38,7 +38,7 @@ export function SpeakerSettings({
           checked={speakerDiarizationEnabled}
           onChange={(e) => onSpeakerDiarizationEnabledChange(e.target.checked)}
           disabled={disabled}
-          style={{ width: '16px', height: '16px' }}
+          style={{ width: '16px', height: '16px', flexShrink: 0 }}
         />{t("Enable speaker identification")} </label>
       <div style={{ marginTop: '4px', fontSize: '0.75rem', color: 'var(--label)' }}>{platform === 'win32'
         ? t('Identifies speakers locally. Color-coded labels appear on completed subtitles. Downloads about 28 MB on first use.')

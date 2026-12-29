@@ -184,6 +184,11 @@ it('cuts a corrected text where the words before the caption end', () => {
 
 it('keeps a reply repeated after a real silence', () => {
   expect(firstNewWord([said('別の声', 0, .8), said('了解', 1.23, 1.55)], 1, '了解')).toBe(1)
+  const lead = [said('別の声', 0, .8), said('。', .99, 1.03)]
+  expect(firstNewWord([...lead, said('了解', 1.23, 1.55)], 1, '了解')).toBe(2)
+  expect(firstNewWord([...lead, said('」', 1.04, 1.05), said('了解', 1.23, 1.55)], 1, '了解')).toBe(3)
+  // A re-timed overlap without the pause must still be trimmed.
+  expect(firstNewWord([...lead, said('了解', 1.04, 1.29)], 1, '了解')).toBe(3)
 })
 
 it('does not prepend the last speaker after a complete sentence and a long pause', async () => {
@@ -1055,4 +1060,32 @@ describe('independent checks for an isolated weak tail before a long pause', () 
       if (['live', 'name', 'speaker', 'continuing', 'long', 'interjection', 'other'].includes(mode)) expect(tries).toBe(0)
     })
   }
+})
+
+it('does not recall pending words from a different timeline at a matching cut', async () => {
+  const flow = new ContinuousRecognition()
+  const { engine, recognizeWords } = listener(conversation)
+  const open = caption(1, 0, 3.9)
+  const preview = await flow.preview(engine, open.audio, RATE, open.evidence)
+  const end = preview!.guide!.endSample! / RATE
+  const closed = caption(1, 0, end)
+  await flow.final(engine, closed.audio, RATE, closed.evidence)
+  const next = caption(2, end, 4)
+  expect(flow.recall(RATE, { ...next.evidence, segment: 'seek:2' })).toBe('')
+  expect(flow.recall(8000, next.evidence)).toBe('')
+  expect(flow.recall(RATE, next.evidence)).toContain('それから')
+  expect(recognizeWords).toHaveBeenCalledOnce()
+})
+
+it('skips verification only for sounds that would be discarded even after confirmation', async () => {
+  const row = caption(1, 0, 2, 1.25)
+  const evidence = { ...row.evidence, speakerRegion: null, speechSeconds: .24 }
+  for (const fragmentedOnset of [undefined, true] as const) {
+    const { engine, recognizeWords } = listener([said('ぐっ！', .1, .3)])
+    expect(await new ContinuousRecognition().final(engine, row.audio, RATE, { ...evidence, fragmentedOnset })).toBeNull()
+    expect(recognizeWords).toHaveBeenCalledOnce()
+  }
+  const { engine, recognizeWords } = listener([said('はい', .1, .3)])
+  expect(await new ContinuousRecognition().final(engine, row.audio, RATE, evidence)).toMatchObject({ text: 'はい' })
+  expect(recognizeWords).toHaveBeenCalledTimes(2)
 })

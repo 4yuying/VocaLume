@@ -116,22 +116,27 @@ const hasJapanese = text => /[\u3040-\u30ff]/.test(text);
 const hasChinese = text => /[\u3400-\u9fff]/.test(text) && !hasJapanese(text);
 
 function smallestJapaneseLeaves(nodes) {
-  return nodes.filter(element => {
+  return domChanges.messageRoots(nodes, `[role="log"] :is(${semanticLeafSelector})`).filter(element => {
     const excluded = element.closest?.('#author-name,[id*="author" i],[class*="author" i],a');
-    const text = (element.textContent || '').trim();
+    const text = excluded ? '' : domChanges.sourceText(element);
     const used = !excluded && text && matchesReadLanguage(text) &&
-      ![...(element.children || [])].some(child => matchesReadLanguage(child.textContent || ''));
+      !domChanges.hasMessageChild(element, child => matchesReadLanguage(domChanges.sourceText(child)));
     if (!used && lineOwners.get(anchorLines.get(element))?.liveChat) forgetLine(element);
     return used;
   });
 }
 
-function requestTranslation(text, direction, priority = false, queueOrder, isValid, livestreamChat = false) {
+function readingScope() {
   // A YouTube tab survives navigation. Include its current video so a
   // translation from one channel cannot answer a repeat on the next one.
   let scope = window.location?.href || '';
   try { scope = window.top?.location?.href || scope; }
   catch { /* An embedded player may have a cross-origin top document. */ }
+  return scope;
+}
+
+function requestTranslation(text, direction, priority = false, queueOrder, isValid, livestreamChat = false) {
+  const scope = readingScope();
   const key = JSON.stringify([scope, livestreamChat, direction, text]);
   if (cache.has(key)) {
     const result = cache.get(key);
@@ -152,15 +157,19 @@ function requestTranslation(text, direction, priority = false, queueOrder, isVal
 }
 
 async function translateElement(element, className, priority = false, queueOrder, liveChat = false) {
-  if (!websiteTextOptInEnabled || !element) return false;
+  if (!websiteTextOptInEnabled || !element?.isConnected) return false;
   const epoch=textEpoch;
-  const text = element.textContent.trim();
   const anchor = className === "jtl-title" ? (element.closest("h1") || element) : element;
+  const text = domChanges.sourceText(element, liveChat || className === "jtl-title");
+  if (!text) { forgetLine(anchor); return false; }
+  const route = readingScope();
+  const current = () => epoch === textEpoch && element.isConnected && readingScope() === route &&
+    domChanges.sourceText(element, false) === text;
   const auto = streamerChatMode && liveChat;
   const readDirection = auto
     ? await globalThis.VocaLumeTranslationGuards.streamerChatDirection(text, languageSettings.readTarget, value => chrome.i18n.detectLanguage(value))
     : matchesReadLanguage(text) ? direction('read') : null;
-  if (epoch !== textEpoch || !element.isConnected || element.textContent.trim() !== text) return false;
+  if (auto && !current()) return false;
   // Several live messages can be siblings. Never borrow another message's
   // translation (or a similarly named site element) from the shared parent.
   let line = anchorLines.get(anchor);
@@ -176,14 +185,16 @@ async function translateElement(element, className, priority = false, queueOrder
     return false;
   }
   if (line && anchor.nextElementSibling !== line) anchor.insertAdjacentElement("afterend", line);
-  if (line && translated.get(element) === text && lineOwners.get(line)?.source === element) return true;
+  if (line && translated.get(element) === text && lineOwners.get(line)?.source === element &&
+      lineOwners.get(line).route === route) return true;
   translated.set(element, text);
   if (!line) {
     line = document.createElement("div");
     line.className = className;
+    line.setAttribute('data-vlr', '');
     anchor.insertAdjacentElement("afterend", line);
   }
-  const owner = {anchor, source: element, liveChat};
+  const owner = {anchor, source: element, liveChat, route};
   anchorLines.set(anchor,line);
   if (liveChat) chatColors.attach(line);
   lineOwners.set(line, owner);
@@ -198,7 +209,7 @@ async function translateElement(element, className, priority = false, queueOrder
   };
   line.textContent = '';
   setUi(line, () => `${langLabel(languageSettings.readTarget)}：${uiText('翻譯中…')}`);
-  const valid=()=>ownsLine()&&websiteTextOptInEnabled&&epoch===textEpoch&&element.isConnected&&element.textContent.trim()===text;
+  const valid=()=>ownsLine()&&websiteTextOptInEnabled&&current();
   try {
     const result = await requestTranslation(text, readDirection, priority, queueOrder, valid, auto);
     if (!valid() || !result) {discard();return false;}
@@ -247,7 +258,7 @@ function scan(scope) {
       ? domChanges.select(scope, selector)
       : [document.querySelector(selector)].filter(Boolean));
     if (!scope || titleCandidates.length || (currentTitle && !currentTitle.isConnected)) {
-      const title = titleCandidates.find(element => matchesReadLanguage(element.textContent || ""));
+      const title = titleCandidates.find(element => matchesReadLanguage(domChanges.sourceText(element)));
       const titleLines = [...document.querySelectorAll(".jtl-title")].filter(line=>lineOwners.has(line));
       titleLines.forEach((line, index) => { if (!title || index > 0 || !line.textContent.trim()) line.remove(); });
       currentTitle = title;
@@ -270,7 +281,7 @@ function scan(scope) {
 
 function installCommentButtons(elements) {
   elements.forEach(element => {
-    const text = element.textContent.trim();
+    const text = domChanges.sourceText(element, false);
     const previous = commentButtons.get(element);
     if (previous?.action.isConnected && previous.text === text &&
         (!previous.action.disabled || anchorLines.get(element)?.isConnected)) return;
@@ -282,11 +293,12 @@ function installCommentButtons(elements) {
     if (!text || !matchesReadLanguage(text)) return;
     const action = document.createElement("button");
     const current = () => websiteTextOptInEnabled && element.isConnected && action.isConnected &&
-      commentButtons.get(element)?.action === action && element.textContent.trim() === text;
+      commentButtons.get(element)?.action === action && domChanges.sourceText(element, false) === text;
     commentButtons.set(element,{text,action});
     siteControls.add(action);
     action.type = "button";
     action.className = "jtl-comment-action";
+    action.setAttribute('data-vlr', '');
     setUi(action, () => `${langLabel(languageSettings.readSource)}/${langLabel(languageSettings.readTarget)}`);
     setUi(action, '翻譯留言', 'aria-label');
     let failed = false;
@@ -321,20 +333,33 @@ function runtimeMessage(message) {
   }));
 }
 
+let subtitleOverlay;
+function discardSubtitleOverlay(){
+  subtitleOverlay?.captionWindow?.dispose?.();subtitleOverlay?.remove();subtitleOverlay=undefined;
+}
 function installSubtitleOverlay() {
   const player = document.fullscreenElement || document.body;
   if(!player)return;
-  const existing=document.querySelector('#jtl-subtitles');
-  if(existing){if(existing.parentElement!==player)player.append(existing);return;}
+  // A replaced player or fullscreen container can detach our entire window.
+  const existing=document.querySelector('#jtl-subtitles')||subtitleOverlay;
+  if(existing){
+    if(subtitleOverlay&&subtitleOverlay!==existing){discardSubtitleOverlay();lastSubtitleKey='';}
+    subtitleOverlay=existing;
+    if(existing.parentElement!==player)player.append(existing);
+    return existing;
+  }
   const overlay = document.createElement("div");
   overlay.id = "jtl-subtitles";
+  overlay.setAttribute('data-vlr', '');
   overlay.captionWindow=new window.JtlCaptionWindow(overlay,'youtubeCaptionRect');
   lastSubtitleKey='';
   player.appendChild(overlay);
+  subtitleOverlay=overlay;
+  return overlay;
 }
 
 function applySubtitleSettings(settings) {
-  document.querySelector('#jtl-subtitles')?.captionWindow?.apply(settings || {});
+  (subtitleOverlay||document.querySelector('#jtl-subtitles'))?.captionWindow?.apply(settings || {});
 }
 const initialAccess = domChanges.initialSettings(['websiteTextOptInEnabled','languageSettings','streamerChatMode','chatTranslationColor','captionsHidden','extensionEnabled','translationEnabled']);
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -365,12 +390,20 @@ chrome.storage.onChanged.addListener((changes, area) => {
 let lastSubtitleKey = "";
 const subtitleLease=domChanges.captionLease();
 let pollEpoch=0;
-let polling=false,pollTimer,nativeTimer;
+let pollTimer,nativeTimer;
 let lastNativeCaption = "", nativeNotifiedAt=0, captionRunning=false;
 let activeCaptionInput='auto', nativeCaptionsAllowed=true;
 let nativeRevision=0, nativeResetPending=false, nativeNavigating=false;
 let nativePlayerVideo=null, nativeVideoKey='', blockedNativeCaption='', nativeChannelAttempted=false;
 let subtitleVisible=false;
+function captionContextValid(){
+ if(contextInvalid)return false;
+ if(chrome.runtime?.id)return true;
+ contextInvalid=true;pollEpoch++;
+ pageWork?.disconnect();subtitleLease.cancel();discardSubtitleOverlay();setCaptionRunning(false);
+ subtitleVisible=false;lastSubtitleKey='';
+ return false;
+}
 function updateNativeVisibility() {
  const language=languageSettings.speechSource||'ja';
  const hide=nativeCaptionsAllowed&&subtitleVisible&&Boolean(lastNativeCaption)&&!['audio','player'].includes(activeCaptionInput)&&
@@ -424,7 +457,7 @@ function resetCaptionTimeline(){
  });
 }
 function readNativeCaption(){
- if(!captionRunning||!nativeCaptionsAllowed||nativeResetPending||nativeNavigating)return;
+ if(!captionRunning||!captionContextValid()||!nativeCaptionsAllowed||nativeResetPending||nativeNavigating)return;
  const video=document.querySelector('#movie_player video');
  const videoKey=currentNativeVideoKey();
  if((video&&nativePlayerVideo&&nativePlayerVideo!==video)||(nativeVideoKey&&nativeVideoKey!==videoKey)){
@@ -455,7 +488,7 @@ function readNativeCaption(){
   }
   runtimeMessage({type:'native-caption',text,rolling:true,nativeRevision,youtubeChannelId}).catch(()=>{});
  }
- updateNativeVisibility();
+ if(!document.hidden)updateNativeVisibility();
 }
 function setCaptionRunning(running,readImmediately=true){
  if(captionRunning===running){
@@ -466,11 +499,13 @@ function setCaptionRunning(running,readImmediately=true){
  if(running){
   // Load saved colors, fonts and placement during capture setup. The empty
   // window stays hidden until the first actual caption, even during silence.
-  if(window.JtlCaptionWindow&&!document.querySelector('#jtl-subtitles'))installSubtitleOverlay();
+  if(window.JtlCaptionWindow)installSubtitleOverlay();
   pollTimer=setInterval(pollSubtitles,700);
   syncNativeCaptionPolling(readImmediately);
  }else{
   clearInterval(pollTimer);clearInterval(nativeTimer);nativeTimer=undefined;detachNativeObserver();
+  if(subtitleOverlay?.isConnected===false)discardSubtitleOverlay();
+  else subtitleOverlay=undefined;
   lastNativeCaption='';nativeNotifiedAt=0;nativePlayerVideo=null;nativeVideoKey='';blockedNativeCaption='';nativeResetPending=false;nativeChannelAttempted=false;
   document.querySelector('#movie_player')?.classList.remove('jtl-native-active');
  }
@@ -478,7 +513,7 @@ function setCaptionRunning(running,readImmediately=true){
 function syncNativeCaptionPolling(readImmediately){
  if(!nativeCaptionsAllowed||['audio','player'].includes(activeCaptionInput)){
   clearInterval(nativeTimer);nativeTimer=undefined;detachNativeObserver();
-  updateNativeVisibility();
+  if(!document.hidden)updateNativeVisibility();
   return;
  }
  if(nativeTimer!==undefined)return;
@@ -486,11 +521,13 @@ function syncNativeCaptionPolling(readImmediately){
  nativeTimer=setInterval(readNativeCaption,350);
 }
 function renderSubtitle(item) {
-  if (document.hidden) item = null;
+  if (document.hidden) {
+    if (!subtitleVisible) return;
+    item = null;
+  }
   const {rows,group,expiresAt}=subtitleLease.read(item,()=>renderSubtitle(null));
   if (!rows.length) {
-    document.querySelector('#movie_player')?.classList.remove('jtl-native-active');
-    const overlay=document.querySelector('#jtl-subtitles');
+    const overlay=subtitleOverlay||document.querySelector('#jtl-subtitles');
     if(overlay){
       overlay.classList.remove("jtl-visible");
       overlay.captionWindow?.render([]);
@@ -503,12 +540,11 @@ function renderSubtitle(item) {
     updateNativeVisibility();
     return;
   }
-  installSubtitleOverlay();
-  const overlay = document.querySelector("#jtl-subtitles");
+  const overlay = installSubtitleOverlay();
   if (!overlay) return;
   subtitleVisible=true;
   updateNativeVisibility();
-  overlay.dataset.expiresAt=expiresAt;
+  if(overlay.dataset.expiresAt!==String(expiresAt))overlay.dataset.expiresAt=expiresAt;
   if(group){
     if(lastSubtitleKey)setUi(overlay,'','title');
     lastSubtitleKey='';
@@ -526,11 +562,15 @@ function renderSubtitle(item) {
   overlay.classList.toggle("jtl-visible", subtitleVisible);
 }
 async function pollSubtitles() {
-  if (window.top !== window || document.hidden || contextInvalid) return;
+  if (window.top !== window || !captionContextValid()) return;
+  if (document.hidden) {
+    if(subtitleOverlay?.isConnected===false)discardSubtitleOverlay();
+    return;
+  }
   const epoch=++pollEpoch;
   try {
     const data = await runtimeMessage({type: "subtitles"});
-    if (epoch !== pollEpoch || !acceptSubtitleRevision(data,true)) return;
+    if (!captionContextValid() || epoch !== pollEpoch || !acceptSubtitleRevision(data,true)) return;
     activeCaptionInput=data.captionInput||'auto';
     nativeCaptionsAllowed=data.nativeCaptions!==false;
     // A reloaded page can attach to capture still running in the same tab.
@@ -542,7 +582,7 @@ async function pollSubtitles() {
     }
     setCaptionRunning(Boolean(data.running));
     renderSubtitle(data.running ? data.items?.at(-1) : null);
-  } catch (error) {if(!chrome.runtime?.id){contextInvalid=true;pageWork?.disconnect();setCaptionRunning(false);document.querySelector('#jtl-subtitles')?.remove();}}
+  } catch {captionContextValid();}
 }
 function acceptSubtitleRevision(message,fromPoll=false){
  if(nativeResetPending||nativeNavigating)return false;
@@ -554,7 +594,7 @@ function acceptSubtitleRevision(message,fromPoll=false){
  return nativeRevision===message.nativeRevision;
 }
 chrome.runtime.onMessage.addListener(message => {
-  if (message.type === "subtitle-update" && window.top === window && acceptSubtitleRevision(message)) {
+  if (message.type === "subtitle-update" && window.top === window && captionContextValid() && acceptSubtitleRevision(message)) {
     pollEpoch++;
     activeCaptionInput=message.captionInput||'auto';
     nativeCaptionsAllowed=message.nativeCaptions!==false;
@@ -567,12 +607,12 @@ function editableText(box) {
   return (box.innerText ?? box.textContent ?? "").trim();
 }
 
-async function replaceEditable(box, text, source) {
+async function replaceEditable(box, text, source, valid) {
   const doc = box.ownerDocument || document;
   const view = doc.defaultView || window;
   box.focus();
   const selection = view.getSelection();
-  if (doc.activeElement !== box || !selection || editableText(box) !== source || composingComposers.has(box)) return false;
+  if (!valid() || doc.activeElement !== box || !selection || editableText(box) !== source || composingComposers.has(box)) return false;
   const range = doc.createRange();
   range.selectNodeContents(box);
   selection.removeAllRanges();
@@ -593,6 +633,7 @@ async function replaceEditable(box, text, source) {
 
 const composerControls = new WeakMap();
 const composingComposers = new WeakSet();
+const composerRevisions = new WeakMap();
 function installComposerButton(boxes) {
   // Comment editors are created lazily for watch pages, Shorts and replies.
   for (const box of boxes) {
@@ -600,6 +641,7 @@ function installComposerButton(boxes) {
     if (previous?.isConnected) continue;
     const controls = document.createElement("div");
     controls.className = "jtl-composer-controls";
+    controls.setAttribute('data-vlr', '');
     siteControls.add(controls);
     const button = document.createElement("button");
     button.className = "jtl-compose";
@@ -616,38 +658,46 @@ function installComposerButton(boxes) {
     setUi(preview, '翻譯草稿', 'aria-label');
     if (previous) box.removeEventListener("keydown", previous.translateKey, true);
     else {
-      box.addEventListener("compositionstart",()=>composingComposers.add(box));
-      box.addEventListener("compositionend",()=>composingComposers.delete(box));
+      const edited = () => composerRevisions.set(box, (composerRevisions.get(box) || 0) + 1);
+      box.addEventListener("input",edited,true);
+      box.addEventListener("compositionstart",()=>{composingComposers.add(box);edited();},true);
+      box.addEventListener("compositionend",()=>{composingComposers.delete(box);edited();},true);
     }
     let appliedDraft;
     button.addEventListener("click", async () => {
       if (button.disabled || !websiteTextOptInEnabled || !box.isConnected || !controls.isConnected ||
           composerControls.get(box) !== controls) return;
       if (composingComposers.has(box)) {setUi(status, '請先完成輸入法選字。');return;}
-      const text = editableText(box), epoch = textEpoch;
+      const text = editableText(box), epoch = textEpoch, revision = composerRevisions.get(box);
+      const current = () => websiteTextOptInEnabled && epoch===textEpoch && box.isConnected &&
+        controls.isConnected && composerControls.get(box)===controls;
+      const unchanged = () => revision===composerRevisions.get(box) && editableText(box)===text;
       if (!text) { setUi(status, '請先輸入留言。'); return; }
       if (text === appliedDraft) return;
       button.disabled = true;
+      const focused = document.activeElement;
       preview.hidden = true;
       setUi(status, '翻譯中…');
       try {
         const result = await runtimeMessage({type:'make-draft',text,direction:direction('type')});
-        if (!websiteTextOptInEnabled || epoch !== textEpoch || !box.isConnected || !controls.isConnected) return;
-        if(editableText(box)!==text){setUi(status, '原文已修改，請重新翻譯');return;}
+        if (!current()) return;
+        if(!unchanged()){setUi(status, '原文已修改，請重新翻譯');return;}
         if(composingComposers.has(box)){setUi(status, '請先完成輸入法選字。');return;}
         if (!result?.draft?.trim()) throw new Error("沒有收到譯文");
         preview.value = result.draft;
-        const inserted = await replaceEditable(box, result.draft, text);
-        if (!websiteTextOptInEnabled || epoch !== textEpoch || !box.isConnected || !controls.isConnected) return;
+        const inserted = (document.activeElement===focused || document.activeElement===box) &&
+          await replaceEditable(box, result.draft, text, () => current() && unchanged());
+        if (!current()) return;
         if (inserted) appliedDraft = editableText(box);
         preview.hidden = inserted;
         setUi(status, inserted ? '已放入譯文，確認後自行送出' : '留言框未接受譯文；請複製下方草稿後貼入。');
       } catch (error) {
-        setUi(status, error?.message === 'TRANSLATION_DISABLED' ? '請在 VocaLume 桌面 App 開啟翻譯。' : '翻譯失敗，請再試一次。');
+        if (!current()) return;
+        setUi(status, !unchanged() ? '原文已修改，請重新翻譯' : error?.message === 'TRANSLATION_DISABLED' ? '請在 VocaLume 桌面 App 開啟翻譯。' : '翻譯失敗，請再試一次。');
       } finally { button.disabled = false; }
     });
     controls.translateKey = event=>{
-      if(!websiteTextOptInEnabled||!controls.isConnected||button.disabled||event.key!=="Tab"||event.shiftKey||event.ctrlKey||event.altKey||event.metaKey||event.isComposing||composingComposers.has(box))return;
+      if(!websiteTextOptInEnabled||!controls.isConnected||button.disabled||event.key!=="Tab"||event.shiftKey||event.ctrlKey||event.altKey||event.metaKey||event.isComposing||event.keyCode===229||composingComposers.has(box))return;
       const text = editableText(box);
       const lang = languageSettings.typeSource;
       if (!text || text === appliedDraft || (!matchesLanguage(text, lang) && !(lang === 'ja' && hasChinese(text)))) return;
@@ -687,6 +737,8 @@ initialAccess.load((s,resuming)=>{
  if(extensionOn&&window.top===window && s.captionsHidden===false)void pollSubtitles();
 });
 pageWork=domChanges.observe(scan, {
+ extraUi: domChanges.readerUi,
+ attributeFilter: domChanges.sourceAttributes,
  active: () => websiteTextOptInEnabled && !contextInvalid && !document.hidden,
  onSourceRemoved(element) {
    // A virtual list can remove just the source span and leave its siblings.
@@ -725,12 +777,16 @@ if (window.top === window) {
  });
  document.addEventListener('seeking',event=>{if(event.target===document.querySelector('#movie_player video'))resetCaptionTimeline();},true);
  document.addEventListener('seeked',event=>{if(event.target===document.querySelector('#movie_player video'))readNativeCaption();},true);
- document.addEventListener('fullscreenchange',()=>{if(document.querySelector('#jtl-subtitles'))installSubtitleOverlay();});
+ document.addEventListener('fullscreenchange',()=>{if(captionContextValid()&&subtitleOverlay)installSubtitleOverlay();});
  document.addEventListener('visibilitychange',()=>{
   pollEpoch++;
   if(document.hidden){renderSubtitle(null);return;}
   void pollSubtitles();scan();
  });
+} else {
+ // The live chat can run in its own frame. Its observer disconnects while
+ // hidden, so the top document's scan cannot recover those missed rows.
+ document.addEventListener('visibilitychange',()=>{ if(!document.hidden)scan(); });
 }
 
 })();

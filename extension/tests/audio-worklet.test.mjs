@@ -50,3 +50,31 @@ test('manual speech boundary retains the spoken tail without waiting for silence
  const quiet=new SpeechWindows();for(let i=0;i<20;i++)quiet.push(new Float32Array(512),0);
  assert.equal(quiet.finish(),null);
 });
+
+test('channel gaps preserve partial speech, block boundaries and the flushed zero tail',()=>{
+ let Processor;
+ const out=[];
+ vm.runInNewContext(fs.readFileSync(new URL('../audio-worklet.js',import.meta.url),'utf8'),{
+  AudioWorkletProcessor:class{constructor(){this.port={postMessage:(data,transfer=[])=>out.push(structuredClone(data,{transfer}))};}},
+  Float32Array,registerProcessor:(_,implementation)=>Processor=implementation
+ });
+ const capture=new Processor();
+ const stereo=[[Float32Array.of(.5,-.5,1),Float32Array.of(0,.25,-.5)]];
+ capture.process(stereo);
+ capture.process([[]],[[new Float32Array(2044)]]);
+ assert.equal(out.length,0);
+ capture.process([],[[new Float32Array(4099)]]);
+ assert.deepEqual(out.map(block=>block.length),[2048,2048,2048]);
+ capture.process(stereo);
+ capture.process([]); // default 128 frames
+ capture.port.onmessage({data:{type:'flush'}});
+ assert.equal(out[3].length,2+3+128);
+ assert.equal(out[4].type,'flushed');
+ assert.equal(out.length,5);
+ const expected=new Float32Array(3+2044+4099+3+128);
+ expected.set([.25,-.125,.25]);
+ expected.set([.25,-.125,.25],3+2044+4099);
+ const actual=new Float32Array(expected.length);
+ out.slice(0,4).forEach((block,i)=>actual.set(block,i*2048));
+ assert.deepEqual(actual,expected);
+});

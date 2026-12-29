@@ -7,7 +7,7 @@
   .replace(/([\p{L}]{2,16}?)(?:[、,，\s]*\1){2,}[、,，]*/gu,'$1…');
  // ‘zh’ is the Traditional Chinese choice in the speech language menu.
  // Set each line separately, including when a reused row changes language.
- const captionLang=code=>code==='zh'?'zh-Hant-TW':
+ const captionLang=code=>code==='zh'?'zh-Hant-TW':code==='yue'?'yue':
   typeof code==='string'&&/^[a-z]{2}(?:-[A-Za-z]{2,4}){0,2}$/.test(code)?code:'';
  const fonts=globalThis.VocaLumeCaptionFonts;
  // A page can declare remote @font-face rules using arbitrary names. Bind

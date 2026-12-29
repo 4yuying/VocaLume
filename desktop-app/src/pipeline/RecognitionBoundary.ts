@@ -1,5 +1,10 @@
 import type {SpeechEvidence, SourceLanguage} from '../engines/types'
 
+/** The last component identifies one cue. Unqualified IDs share a legacy stream. */
+export function captionStream(segment: string): string {
+  return segment.slice(0, segment.lastIndexOf(':') + 1)
+}
+
 /** Up to two seconds of captured sound protect a sub-second final fragment
  * after a forced cut. No new audio is awaited or extra recognition scheduled.
  * Normal pauses, seeks, rate/language changes and missing metadata never reuse it.
@@ -26,15 +31,27 @@ export class RecognitionBoundary {
     this.previous={tail,tailSpeechSeconds,rate,end:evidence.captureEndSample!,segment:evidence.segment,text,language}
   }
 
-  prepare(audio: Float32Array, rate: number, evidence: SpeechEvidence | undefined, language: SourceLanguage) {
+  private matchingPrevious(audio: Float32Array, rate: number, evidence: SpeechEvidence | undefined, language: SourceLanguage) {
     const previous=this.previous
     if (!previous || !evidence?.segment || previous.segment===evidence.segment || previous.rate!==rate || previous.language!==language ||
+        captionStream(previous.segment)!==captionStream(evidence.segment) ||
         evidence.captureStartSample!==previous.end || evidence.captureEndSample!==previous.end+audio.length ||
         !Number.isSafeInteger(evidence.speechEndSample) || evidence.speechEndSample!<=0 ||
         evidence.speechEndSample!>Math.min(rate,audio.length) || audio.length>rate*2.5) return null
     // The voiced continuation must be short, but the renderer may retain
     // up to 1.4 seconds of quiet while waiting for the VAD to end the turn.
     if (audio.length > rate && audio.subarray(rate).some(sample => !Number.isFinite(sample) || Math.abs(sample) > .01)) return null
+    return previous
+  }
+
+  needsOverlap(audio: Float32Array, rate: number, evidence: SpeechEvidence | undefined, language: SourceLanguage): boolean {
+    return !!this.matchingPrevious(audio, rate, evidence, language)
+  }
+
+  prepare(audio: Float32Array, rate: number, evidence: SpeechEvidence | undefined, language: SourceLanguage) {
+    if (!evidence) return null
+    const previous=this.matchingPrevious(audio, rate, evidence, language)
+    if (!previous) return null
     const samples=new Float32Array(previous.tail.length+audio.length)
     samples.set(previous.tail);samples.set(audio,previous.tail.length)
     return {audio:samples,evidence:{...evidence,

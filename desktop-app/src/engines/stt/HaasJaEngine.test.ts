@@ -1,19 +1,25 @@
 import {EventEmitter} from 'node:events'
 import {beforeEach,afterEach,it,expect,vi} from 'vitest'
-const mocks=vi.hoisted(()=>({spawn:vi.fn(),access:vi.fn()}))
+const mocks=vi.hoisted(()=>({spawn:vi.fn(),access:vi.fn(),paths:vi.fn(),pressure:vi.fn(),info:vi.fn()}))
+vi.mock('../../main/logger',()=>({createLogger:()=>({info:mocks.info,warn:vi.fn()})}))
+vi.mock('./haas-library',()=>({haasPaths:mocks.paths}))
+vi.mock('../../main/performance-state',()=>({performanceState:mocks.pressure}))
 vi.mock('node:child_process',()=>({spawn:mocks.spawn}))
 vi.mock('node:fs/promises',()=>({access:mocks.access}))
 vi.mock('../inference-resources',()=>({windowsInferenceThreads:()=>({whisper:4}),macInferenceThreads:()=>({speech:2}),lowerInferencePriority:vi.fn()}))
 import {HaasJaEngine,isHaasAvailable} from './HaasJaEngine'
 let child:any,engine:HaasJaEngine
-const platform=process.platform
+const platform=process.platform, originalArch=process.arch
+const installed = (compact=false) => ({ binary:'mock-haas', model:compact?'haas-q5.gguf':'haas-q8.gguf', ready:true })
 beforeEach(()=>{
  Object.defineProperty(process,'platform',{value:'win32'})
+ mocks.paths.mockReset().mockImplementation(installed)
+ mocks.pressure.mockReset().mockReturnValue({thermalState:'nominal',memoryPressure:'normal'})
  mocks.access.mockReset().mockResolvedValue(undefined);mocks.spawn.mockReset()
  child=Object.assign(new EventEmitter(),{stdout:new EventEmitter(),stderr:new EventEmitter(),kill:vi.fn()})
  mocks.spawn.mockReturnValue(child);engine=new HaasJaEngine(false)
 })
-afterEach(async()=>{await engine.dispose();vi.unstubAllGlobals();Object.defineProperty(process,'platform',{value:platform})})
+afterEach(async()=>{await engine.dispose();vi.useRealTimers();vi.unstubAllGlobals();Object.defineProperty(process,'arch',{value:originalArch});Object.defineProperty(process,'platform',{value:platform})})
 async function ready(){const count=mocks.spawn.mock.calls.length;const job=engine.initialize();await vi.waitFor(()=>expect(mocks.spawn).toHaveBeenCalledTimes(count+1));child.stdout.emit('data',Buffer.from('Ready at http://127.0.0.1:34567/\n'));await job}
 it('shares initialization and limits the Windows runtime while permitting CPU fallback',async()=>{
  const a=engine.initialize(),b=engine.initialize()
@@ -116,7 +122,7 @@ it('leaves word times off where the longer audio has not been measured', () => {
 })
 it('reports missing assets without spawning and recovers after installation',async()=>{
  mocks.access.mockRejectedValue(new Error('missing'))
- expect(await isHaasAvailable()).toBe(false);await expect(engine.initialize()).rejects.toThrow('requires')
+ expect(await isHaasAvailable()).toBe(false);await expect(engine.initialize()).rejects.toThrow('needs the speech runtime')
  expect(mocks.spawn).not.toHaveBeenCalled();mocks.access.mockResolvedValue(undefined)
  expect(await isHaasAvailable()).toBe(true);await ready()
 })
@@ -132,8 +138,8 @@ it('holds the first capture until the Mac recognizer is ready and skips cancelle
   await vi.waitFor(() => expect(mocks.spawn).toHaveBeenCalledOnce())
   expect(request).not.toHaveBeenCalled()
   stopped.abort()
-  child.stdout.emit('data', Buffer.from('Ready at http://127.0.0.1:34567/\n'))
   await expect(cancelled).resolves.toBeNull()
+  child.stdout.emit('data', Buffer.from('Ready at http://127.0.0.1:34567/\n'))
   await expect(first).resolves.toMatchObject({ text: 'これはテストです' })
   expect(request).toHaveBeenCalledOnce()
   expect(failed).not.toHaveBeenCalled()
@@ -164,4 +170,178 @@ it('hands the first request to local CPU only when Metal is late and retires CPU
     expect(request).toHaveBeenLastCalledWith('http://127.0.0.1:35001/v1/audio/transcriptions', expect.anything())
     expect(failed).not.toHaveBeenCalled()
   } finally { Object.defineProperty(process, 'arch', { value: arch }) }
+})
+
+function macCapture() {
+  Object.defineProperty(process, 'platform', { value: 'darwin' })
+  Object.defineProperty(process, 'arch', { value: 'arm64' })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+  const request = vi.fn(async () => ({ ok: true, json: async () => ({ text: '今日は良い天気ですね。' }) }))
+  vi.stubGlobal('fetch', request)
+  return request
+}
+
+it('reports missing assets once and retries with the normal weights', async () => {
+  macCapture()
+  const failed = vi.fn()
+  mocks.paths.mockReturnValue({ ...installed(), ready: false })
+  expect(await isHaasAvailable()).toBe(false)
+  engine.startDuringCapture(failed, true)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(failed).toHaveBeenCalledOnce()
+  expect(mocks.spawn).not.toHaveBeenCalled()
+  mocks.paths.mockImplementation(installed)
+  engine.startDuringCapture(failed, true)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(mocks.spawn.mock.calls[0][1][1]).toBe('haas-q8.gguf')
+  child.stdout.emit('data', Buffer.from('Ready at http://127.0.0.1:34567/'))
+  await engine.initialize()
+  expect(failed).toHaveBeenCalledOnce()
+})
+
+it.each(['startup','ready','error','timeout'])('reports a failed capture once and allows retry (%s)', async phase => {
+  macCapture()
+  const failed = vi.fn()
+  engine.startDuringCapture(failed)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(mocks.spawn.mock.calls[0][1][1]).toBe('haas-q5.gguf')
+  if (phase === 'ready') {
+    child.stdout.emit('data', Buffer.from('Ready at http://127.0.0.1:34567/'))
+    await engine.initialize()
+  }
+  if (phase === 'error') {
+    child.emit('error', new Error('spawn failed'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(failed).toHaveBeenCalledWith(expect.objectContaining({ message:'spawn failed' }))
+  }
+  if (phase === 'timeout') await vi.advanceTimersByTimeAsync(60000)
+  child.emit('exit', 1)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(failed).toHaveBeenCalledOnce()
+  expect(engine.warming).toBe(false)
+  const next = Object.assign(new EventEmitter(), { stdout:new EventEmitter(), stderr:new EventEmitter(), kill:vi.fn() })
+  mocks.spawn.mockReturnValue(next)
+  engine.startDuringCapture(failed)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(mocks.spawn).toHaveBeenCalledTimes(2)
+  next.stdout.emit('data', Buffer.from('Ready at http://127.0.0.1:34568/'))
+  await engine.initialize()
+  await engine.dispose()
+  next.emit('exit', 0)
+  expect(failed).toHaveBeenCalledOnce()
+})
+
+it('ignores a disposed startup and late exit across sessions', async () => {
+  macCapture()
+  const failed = vi.fn()
+  engine.startDuringCapture(failed)
+  await vi.advanceTimersByTimeAsync(0)
+  await engine.dispose()
+  const next = Object.assign(new EventEmitter(), { stdout:new EventEmitter(), stderr:new EventEmitter(), kill:vi.fn() })
+  mocks.spawn.mockReturnValue(next)
+  engine.startDuringCapture(failed, true)
+  await vi.advanceTimersByTimeAsync(0)
+  child.emit('exit', 1)
+  next.stdout.emit('data', Buffer.from('Ready at http://127.0.0.1:34568/'))
+  await engine.initialize()
+  expect(failed).not.toHaveBeenCalled()
+})
+
+it.each([false,true])('cancels a Metal wait without launching CPU (low power: %s)', async lowPowerMode => {
+  const request = macCapture()
+  mocks.pressure.mockReturnValue({ lowPowerMode })
+  engine.startDuringCapture(vi.fn(), true)
+  const stop = new AbortController()
+  const pending = engine.processAudio(new Float32Array(16000), 16000, undefined, stop.signal)
+  await vi.advanceTimersByTimeAsync(lowPowerMode ? 1000 : 100)
+  stop.abort()
+  await expect(pending).resolves.toBeNull()
+  await vi.advanceTimersByTimeAsync(1500)
+  expect(mocks.spawn).toHaveBeenCalledOnce()
+  expect(request).not.toHaveBeenCalled()
+})
+
+it('cancels only one CPU waiter and preserves normal weights for both backends', async () => {
+  const request = macCapture()
+  const cpu = Object.assign(new EventEmitter(), { stdout:new EventEmitter(), stderr:new EventEmitter(), kill:vi.fn() })
+  mocks.spawn.mockReturnValueOnce(child).mockReturnValueOnce(cpu)
+  engine.startDuringCapture(vi.fn(), true)
+  const stop = new AbortController(), audio = new Float32Array(16000)
+  const pending = engine.processAudio(audio, 16000, undefined, stop.signal)
+  const other = engine.processAudio(audio, 16000)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(mocks.spawn.mock.calls.map(call => call[1][1])).toEqual(['haas-q8.gguf','haas-q8.gguf'])
+  stop.abort()
+  await expect(pending).resolves.toBeNull()
+  expect(request).not.toHaveBeenCalled()
+  cpu.stdout.emit('data', Buffer.from('Ready at http://127.0.0.1:34568/'))
+  await expect(other).resolves.toMatchObject({ language:'ja' })
+  expect(request).toHaveBeenCalledOnce()
+})
+
+it.each([true,false])('reports a post-ready exit only while the serial recognizer is owned (%s)',async live=>{
+ const fail=vi.fn()
+ await ready()
+ engine.watchRuntimeFailure(fail)
+ if (!live) await engine.dispose()
+ child.emit('exit', 1)
+ expect(fail).toHaveBeenCalledTimes(live ? 1 : 0)
+ expect(()=>engine.watchRuntimeFailure(fail)).toThrow(/stopped/)
+})
+
+it.each([
+  ['haas-q5.gguf', 'Q5_K'], ['haas-q5.recovered.gguf', 'Q5_K'],
+  ['haas-q8.gguf', 'Q8_0'], ['haas-q8.recovered.gguf', 'Q8_0']
+])('reports the precision of the actual runtime argument %s', async (model, precision) => {
+  mocks.paths.mockReturnValue({ ...installed(), model })
+  mocks.info.mockClear()
+  vi.stubEnv('VOCALUME_CAPTION_TIMING', '1')
+  try {
+    await ready()
+    expect(mocks.spawn.mock.calls[0][1][1]).toBe(model)
+    expect(mocks.info).toHaveBeenCalledWith('Live startup: speech weights', precision)
+  } finally { vi.unstubAllEnvs() }
+})
+
+it.each(['cancel', 'warning', 'shared'])('rechecks demand and pressure before the CPU spawn (%s)', async mode => {
+  const request = macCapture()
+  const failed = vi.fn(), stop = new AbortController()
+  const cpu = Object.assign(new EventEmitter(), { stdout:new EventEmitter(), stderr:new EventEmitter(), kill:vi.fn() })
+  mocks.spawn.mockReturnValueOnce(child).mockReturnValueOnce(cpu)
+  engine.startDuringCapture(failed, true)
+  await vi.advanceTimersByTimeAsync(0)
+  const access = Promise.withResolvers<void>()
+  mocks.access.mockReturnValueOnce(access.promise)
+  const audio = new Float32Array(16000)
+  const first = engine.processAudio(audio, 16000, undefined, stop.signal)
+  const other = mode === 'shared' ? engine.processAudio(audio, 16000) : undefined
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(mocks.access).toHaveBeenCalledTimes(4)
+  expect(mocks.spawn).toHaveBeenCalledOnce()
+  if (mode === 'warning') mocks.pressure.mockReturnValue({ memoryPressure:'warning' })
+  else {
+    stop.abort()
+    await expect(first).resolves.toBeNull()
+  }
+  access.resolve()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(mocks.spawn).toHaveBeenCalledTimes(mode === 'shared' ? 2 : 1)
+  if (mode === 'cancel') {
+    // A cancelled preflight is not a failed CPU launch. A new utterance can still use it.
+    const next = engine.processAudio(audio, 16000)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(mocks.spawn).toHaveBeenCalledTimes(2)
+    cpu.stdout.emit('data', Buffer.from('Ready at http://127.0.0.1:35000/'))
+    await expect(next).resolves.toMatchObject({ language:'ja' })
+  } else if (mode === 'shared') {
+    cpu.stdout.emit('data', Buffer.from('Ready at http://127.0.0.1:35000/'))
+    await expect(other).resolves.toMatchObject({ language:'ja' })
+  }
+  child.stdout.emit('data', Buffer.from('Ready at http://127.0.0.1:35001/'))
+  await engine.initialize()
+  if (mode === 'warning') await expect(first).resolves.toMatchObject({ language:'ja' })
+  const port = mode === 'warning' ? '35001' : '35000'
+  expect(request).toHaveBeenCalledOnce()
+  expect(request).toHaveBeenCalledWith('http://127.0.0.1:' + port + '/v1/audio/transcriptions', expect.anything())
+  expect(failed).not.toHaveBeenCalled()
 })

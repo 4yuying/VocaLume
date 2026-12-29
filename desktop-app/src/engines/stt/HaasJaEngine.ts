@@ -1,9 +1,9 @@
 import { performanceState } from '../../main/performance-state'
 import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { haasPaths } from './haas-library'
+export { haasPaths } from './haas-library'
 import { access } from 'node:fs/promises'
-import { endianness, homedir } from 'node:os'
-import { join } from 'node:path'
+import { endianness } from 'node:os'
 import type { GlossaryEntry, SpeechEvidence, STTEngine, STTResult, TimedWord } from '../types'
 import { haasKeywords } from './haas-keywords'
 import { isImplausibleTranscript, isUnspokenOutro } from './transcript-guard'
@@ -12,21 +12,9 @@ import { createLogger } from '../../main/logger'
 const log = createLogger('haas-ja')
 const LITTLE_ENDIAN = endianness() === 'LE'
 
-export function haasPaths(compact = false) {
-  if (process.platform === 'darwin' && process.arch === 'arm64' && process.resourcesPath) {
-    const directory = join(process.resourcesPath, 'haas-ja')
-    const binary = join(directory, 'speech')
-    const small = join(directory, 'haas-q5.gguf')
-    const model = compact && existsSync(small) ? small : join(directory, 'haas-q8.gguf')
-    if (existsSync(binary) && existsSync(model)) return { directory, binary, model }
-  }
-  const windows=process.platform==='win32'
-  const root=windows ? process.env.LOCALAPPDATA || join(homedir(),'AppData','Local') : join(homedir(),'Library','Application Support')
-  const directory=join(root,'VocaLume','haas-ja')
-  return {directory,binary:join(directory,windows?'speech.exe':'speech'),model:join(directory,'haas-q8.gguf')}
-}
 export async function isHaasAvailable(): Promise<boolean> {
   const paths=haasPaths()
+  if (!paths.ready) return false
   try {await Promise.all([access(paths.binary),access(paths.model)]);return true}catch{return false}
 }
 
@@ -60,18 +48,39 @@ function wav(samples: Float32Array, sampleRate: number): Uint8Array<ArrayBuffer>
   return bytes
 }
 
+// Stop waiting for this request only. Shared startup continues for other audio.
+async function waitForStartup(ready: Promise<void>, signal?: AbortSignal): Promise<void> {
+  if (!signal) return ready
+  if (signal.aborted) return
+  let cancel!: () => void
+  const cancelled = new Promise<void>(resolve => { cancel = resolve })
+  signal.addEventListener('abort', cancel, { once: true })
+  try { await Promise.race([ready, cancelled]) }
+  finally { signal.removeEventListener('abort', cancel) }
+}
+
+class TemporaryStartupSkipped extends Error {}
+
+function canStartTemporary(): boolean {
+  const state = performanceState()
+  return !(state.lowPowerMode || state.thermalState === 'critical' || state.thermalState === 'serious' ||
+    state.memoryPressure === 'critical' || state.memoryPressure === 'warning' || state.coolingDown || state.previewsPaused)
+}
+
 export class HaasJaEngine implements STTEngine {
   readonly isOffline = true
-  readonly name = 'Haas-ja Q8_0'
+  readonly name = 'Haas-ja'
   readonly id: string
   private process?: ChildProcess
   private endpoint?: string
   private initPromise?: Promise<void>
   private cancelStartup?: () => void
   private generation = 0
+  private captureFailure?: (error: unknown) => void
   private captureStart?: number
   private temporary?: HaasJaEngine
   private temporaryUsers = 0
+  private startupWaiters?: Set<{ signal?: AbortSignal }>
   private triedCpu = false
 
   get warming(): boolean { return !this.endpoint && !!this.initPromise }
@@ -88,20 +97,33 @@ export class HaasJaEngine implements STTEngine {
 
   private compact = false
 
-  /** Use the bundled lower-footprint recognizer only for live dialogue.
+  /** Use the installed lower-footprint recognizer only for live dialogue.
    * Installed Q8-only packages and regular recognition are still supported. */
   prepareLive(): Promise<void> {
     if (!this.usePhrases && !this.initPromise) this.compact = true
     return this.initialize()
   }
 
-  startDuringCapture(failed: (error: unknown) => void): boolean {
+  startDuringCapture(failed: (error: unknown) => void, preserveWeights = false): boolean {
     if (process.platform !== 'darwin' || this.usePhrases) return false
     const started = this.captureStart = performance.now()
-    void this.prepareLive().then(() => {
+    const report = (error: unknown): void => {
+      if (this.captureFailure !== report) return
+      this.captureFailure = undefined
+      failed(error)
+    }
+    this.captureFailure = report
+    const loading = preserveWeights ? this.initialize() : this.prepareLive()
+    void loading.then(() => {
+      if (this.captureFailure !== report) return
       if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Live startup: Haas ready ms', Math.round(performance.now() - started))
-    }, failed)
+    }, report)
     return true
+  }
+
+  watchRuntimeFailure(failed: (error: unknown) => void): void {
+    if (!this.endpoint) throw new Error('Haas-ja stopped during startup.')
+    this.captureFailure = failed
   }
 
   async initialize(): Promise<void> {
@@ -118,11 +140,16 @@ export class HaasJaEngine implements STTEngine {
 
   private async start(): Promise<void> {
     const generation=this.generation
-    const {directory,binary,model}=haasPaths(this.compact)
+    const {binary,model,ready}=haasPaths(this.compact)
+    if(!ready)throw new Error('Haas-ja is unavailable. Open Models to select a Japanese recognizer.')
     await Promise.all([access(binary),access(model)]).catch(()=>{
-      throw new Error(`Haas-ja requires the speech.cpp runtime and haas-q8.gguf in ${directory}.`)
+      throw new Error(`Haas-ja needs the speech runtime and Japanese weights. Open Models and download Q8 or Q5.`)
     })
     if(generation!==this.generation)throw new Error('Haas-ja initialization cancelled')
+    // Access on a slow volume can outlive every caller or a memory warning.
+    // Only the optional CPU helper has waiters. Never interrupt the main load.
+    if (this.startupWaiters && (!canStartTemporary() ||
+        ![...this.startupWaiters].some(waiter => !waiter.signal?.aborted))) throw new TemporaryStartupSkipped()
     const windows=process.platform==='win32'
     const args=['serve',model,'--host','127.0.0.1','--port','0','--device',this.device || (windows?'auto':'gpu')]
     if(windows)args.push('--threads',String(windowsInferenceThreads().whisper))
@@ -130,7 +157,7 @@ export class HaasJaEngine implements STTEngine {
     if (process.platform === 'darwin' && this.device === 'cpu' && !this.usePhrases) args.push('--no-warmup')
     const child=spawn(binary,args,{windowsHide:true})
     this.process=child
-    if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Live startup: speech weights', model.endsWith('haas-q5.gguf') ? 'Q5_K' : 'Q8_0')
+    if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Live startup: speech weights', /haas-q5(?:\.recovered)?\.gguf$/.test(model) ? 'Q5_K' : 'Q8_0')
     child.once('spawn',()=>{if(windows&&child.pid)lowerInferencePriority(child.pid)})
     try {
       const endpoint=await new Promise<string>((resolve,reject)=>{
@@ -146,15 +173,21 @@ export class HaasJaEngine implements STTEngine {
         child.once('error',error=>{clearTimeout(timer);reject(error)})
         child.once('exit',code=>{
           clearTimeout(timer)
-          if(this.process===child){this.endpoint=undefined;this.initPromise=undefined}
-          reject(new Error(`Haas-ja exited (${code}).`))
+          const error = new Error(`Haas-ja exited (${code}).`)
+          reject(error)
+          if (this.process === child && generation === this.generation) {
+            // Ready may already have resolved the startup promise.
+            this.process = undefined
+            this.clearRuntime()
+            this.captureFailure?.(error)
+          }
         })
       })
       if(this.process!==child||generation!==this.generation)throw new Error('Haas-ja initialization cancelled')
       this.endpoint=endpoint
       this.releaseTemporary()
     } catch(error) {
-      if(this.process===child)await this.dispose()
+      if(this.process===child)this.clearRuntime()
       throw error
     } finally {if(this.process===child)this.cancelStartup=undefined}
   }
@@ -169,10 +202,11 @@ export class HaasJaEngine implements STTEngine {
     return this.decode(samples, sampleRate, this.keywords, evidence, signal)
   }
 
-  async recognizeWithHints(samples: Float32Array, sampleRate: number, hints: readonly GlossaryEntry[]): Promise<STTResult | null> {
+  async recognizeWithHints(samples: Float32Array, sampleRate: number, hints: readonly GlossaryEntry[], signal?: AbortSignal): Promise<STTResult | null> {
     const keywords = haasKeywords(hints)
     if (this.correctsNames || !keywords.length) return null
-    return this.decode(samples, sampleRate, keywords, undefined, AbortSignal.timeout(600))
+    const deadline = AbortSignal.timeout(600)
+    return this.decode(samples, sampleRate, keywords, undefined, signal ? AbortSignal.any([deadline, signal]) : deadline)
   }
 
   private async decode(samples: Float32Array, sampleRate: number, keywords: string[], evidence?: SpeechEvidence, signal?: AbortSignal): Promise<STTResult | null> {
@@ -213,24 +247,29 @@ export class HaasJaEngine implements STTEngine {
     if (wait) {
       let timer: ReturnType<typeof setTimeout> | undefined
       try {
-        await Promise.race([ready, new Promise<void>(resolve => { timer = setTimeout(resolve, wait) })])
+        await waitForStartup(Promise.race([ready, new Promise<void>(resolve => { timer = setTimeout(resolve, wait) })]), signal)
       } finally { clearTimeout(timer) }
     }
     if (this.initPromise !== pending || this.endpoint || signal?.aborted) return this
-    const state = performanceState()
-    if (state.lowPowerMode || state.thermalState === 'critical' || state.thermalState === 'serious' ||
-        state.memoryPressure === 'critical' || state.memoryPressure === 'warning' || state.coolingDown || state.previewsPaused) return this
+    if (!canStartTemporary()) return this
     if (!this.triedCpu) {
       this.triedCpu = true
       this.temporary = new HaasJaEngine(false, 'cpu')
       this.temporary.compact = this.compact
+      this.temporary.startupWaiters = new Set()
       if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Live startup: waiting for Metal, local CPU requested')
     }
     const cpu = this.temporary
-    if (!cpu) return this
-    await Promise.race([ready, cpu.initialize().catch(() => {
-      if (this.temporary === cpu) this.temporary = undefined
-    })])
+    if (!cpu?.startupWaiters) return this
+    const waiter = { signal }
+    cpu.startupWaiters.add(waiter)
+    try {
+      await waitForStartup(Promise.race([ready, cpu.initialize().catch(error => {
+        if (this.temporary !== cpu) return
+        this.temporary = undefined
+        if (error instanceof TemporaryStartupSkipped) this.triedCpu = false
+      })]), signal)
+    } finally { cpu.startupWaiters.delete(waiter) }
     return !this.endpoint && this.temporary === cpu && cpu.endpoint ? cpu : this
   }
 
@@ -249,11 +288,13 @@ export class HaasJaEngine implements STTEngine {
           if (session !== this.generation || signal?.aborted) return null
           if (result) return result
         } finally {
-          this.temporaryUsers--
-          this.releaseTemporary()
+          if (session === this.generation) {
+            this.temporaryUsers--
+            this.releaseTemporary()
+          }
         }
       }
-      await this.initPromise?.catch(() => undefined)
+      if (this.initPromise) await waitForStartup(this.initPromise.catch(() => undefined), signal)
     }
     if (session !== this.generation || !this.endpoint || signal?.aborted) return null
     const generation=this.generation,controller=new AbortController()
@@ -273,9 +314,15 @@ export class HaasJaEngine implements STTEngine {
   }
 
   async dispose(): Promise<void> {
+    this.captureFailure = undefined
+    this.clearRuntime()
+  }
+
+  private clearRuntime(): void {
     this.generation++
     this.captureStart = undefined
     this.triedCpu = false
+    this.temporaryUsers = 0
     void this.temporary?.dispose()
     this.temporary = undefined
     this.cancelStartup?.();this.cancelStartup=undefined

@@ -21,6 +21,8 @@ export interface AppContext {
   liveCaptureClaimPath?: string
   pipelineStarting?: boolean
   pipelineInputOwner?: 'app' | 'extension' | 'file'
+  /** Audio source at the start of the App session, independent of later settings edits. */
+  pipelineInputSource?: string
   mainWindow: BrowserWindow | null
   subtitleWindow: BrowserWindow | null
   pipeline: TranslationPipeline | null

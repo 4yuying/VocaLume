@@ -1,8 +1,10 @@
+import { modelPages } from '../../model-pages'
 import { configureObsCaptions, configureObsCaptionTransport, obsCaptionStatus, setObsCaptionRecordMode, setObsCaptionTimeout } from '../obs-captions'
 import { app, ipcMain, dialog, shell } from 'electron'
 import { arch, platform, release, totalmem } from 'os'
 import { readdir, readFile, writeFile } from 'fs/promises'
 import { join } from 'path'
+import { isPrivateSpeechId, requiresQasrRestart, writesSpeechSelections } from '../caption-route'
 import { store } from '../store'
 import type { SubtitleSettings, CorrectionEntry } from '../store'
 import { validateSubtitleSettings } from '../ipc-validators'
@@ -75,6 +77,7 @@ export function registerSettingsIpc(ctx: AppContext): void {
     return obsCaptionStatus()
   })
   const supportUrls = new Set([
+    ...Object.values(modelPages),
     'https://github.com/4yuying/VocaLume/issues/new?template=bug-report.yml',
     'https://github.com/4yuying/VocaLume/issues/new?template=translation-quality.yml',
     'https://github.com/4yuying/VocaLume/blob/main/docs/legal/privacy.md',
@@ -202,6 +205,14 @@ export function registerSettingsIpc(ctx: AppContext): void {
   })
 
   ipcMain.handle('save-settings', (_event, settings: Record<string, unknown>) => {
+    if (writesSpeechSelections(settings)) throw new Error('Use the model library to choose speech models')
+    if (isPrivateSpeechId(settings.sttEngine)) throw new Error('Use the model library')
+    if ('sourceLanguage' in settings && (ctx.pipelineStarting || ctx.pipeline?.active ||
+        ctx.pipeline?.state === 'initializing' || ctx.pipeline?.sessionStartTime != null) &&
+        requiresQasrRestart(store.get('speechSelections'), ctx.pipeline?.active ? ctx.pipeline.captionPair.source : store.get('sourceLanguage'),
+          typeof settings.sourceLanguage === 'string' ? settings.sourceLanguage : '', ctx.pipeline?.currentConfig?.selectedSpeech)) {
+      throw new Error('請先停止字幕，再切換 Qwen 語音語言。')
+    }
     if ('translationEnabled' in settings) throw new Error('Use the translation switch')
     if ('speechToneMode' in settings && !isSpeechToneMode(settings.speechToneMode)) throw new Error('Invalid speech tone setting')
     if ('systemLoopbackDeviceId' in settings &&

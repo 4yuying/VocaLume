@@ -90,3 +90,21 @@ test('video navigation detaches the old draft button without editing the current
  t.scan();assert.equal(t.controls.length,2);
  assert.equal(t.controls[1].isConnected,true);
 });
+
+for(const edit of ['composition','retype','focus'])test('YouTube ignores a late draft after '+edit,async()=>{
+ const t=setup();await Promise.resolve();
+ const box=t.makeBox();t.scan();
+ t.document.activeElement=box;
+ const original=box.textContent;
+ box.emit('keydown',{key:'Tab',keyCode:229,preventDefault(){assert.fail('IME owns Tab');}});
+ assert.equal(t.replies.length,0);
+ const pending=t.controls[0].children[0].click();
+ if(edit==='composition'){box.emit('compositionstart');box.emit('compositionend');}
+ if(edit==='retype'){box.textContent='';box.emit('input',{});box.textContent=original;box.emit('input',{});}
+ if(edit==='focus')t.document.activeElement=t.makeBox();
+ const focused=t.document.activeElement;
+ t.replies.at(-1).reply({ok:true,text:{draft:'もう少し待ちます。'}});
+ await pending;
+ assert.equal(box.textContent,original);
+ assert.equal(t.document.activeElement,focused);
+});

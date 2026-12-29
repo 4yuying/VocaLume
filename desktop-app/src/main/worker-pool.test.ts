@@ -1,5 +1,5 @@
 import { EventEmitter } from 'events'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ fork: vi.fn() }))
 vi.mock('electron', () => ({ utilityProcess: { fork: mocks.fork } }))
@@ -11,12 +11,13 @@ class FakeWorker extends EventEmitter {
   hold = false
   failInit = false
   paired = false
+  capacity?: number
   postMessage(message: Record<string, unknown>) {
     this.messages.push(message)
     queueMicrotask(() => {
       if (message.type === 'init') {
         this.model = String(message.modelPath)
-        this.emit('message', this.failInit ? { type: 'error', message: 'load failed' } : { type: 'ready', paired: this.paired })
+        this.emit('message', this.failInit ? { type: 'error', message: 'load failed' } : { type: 'ready', paired: this.paired, capacity: this.capacity })
       } else if (message.type === 'dispose') this.emit('message', { type: 'disposed' })
       else if (!this.hold) this.emit('message', { type: 'result', id: message.id, text: this.model })
     })
@@ -78,21 +79,213 @@ it('keeps the paired model until both page requests finish, then swaps to unpair
   await pool.release()
 })
 
-it('does not submit more paired work after the helper requests a single retry', async () => {
-  const pool = new WorkerPool()
+describe('parallel decoder', () => {
   const plamo = { modelPath: 'p', modelType: 'plamo-3' }
-  const message = { type: 'translate', webGroup: 'page' }
-  worker.paired = true
-  await pool.acquire(plamo)
-  worker.hold = true
-  const failed = expect(pool.sendRequest(message, 'translate', plamo)).rejects.toThrow('PAGE_RETRY_SINGLE')
-  await vi.waitFor(() => expect(worker.messages.at(-1)?.webGroup).toBe('page'))
-  worker.hold = false
-  worker.emit('message', { type: 'error', id: worker.messages.at(-1)?.id, message: 'PAGE_RETRY_SINGLE' })
-  await failed
-  expect(await pool.sendRequest(message, 'translate', plamo)).toBe('p')
-  expect(worker.messages.at(-1)).not.toHaveProperty('webGroup')
-  await pool.release()
+  const text = (name: string, rank = 0): Record<string, unknown> => ({ type: 'translate', text: name, rank })
+  const sent = (): any[] => worker.messages.filter(m => m.type === 'translate')
+  const answer = (name: string, value = name + '!'): void => {
+    worker.emit('message', { type: 'result', id: sent().findLast(m => m.text === name).id, text: value })
+  }
+  const settle = (): Promise<void> => new Promise(resolve => setImmediate(resolve))
+  const ready = async (capacity = 4): Promise<WorkerPool> => {
+    const pool = new WorkerPool()
+    worker.paired = true; worker.capacity = capacity
+    await pool.acquire(plamo)
+    worker.hold = true
+    return pool
+  }
+
+  it('starts a burst together and refills each lane as it empties', async () => {
+    const pool = await ready()
+    const all = ['a', 'b', 'c', 'd', 'e', 'f'].map(name => pool.sendRequest(text(name), 'translate', plamo))
+    await settle()
+    expect(sent().map(m => m.text)).toEqual(['a', 'b', 'c', 'd'])
+    expect(sent().every(m => m.lane === true)).toBe(true)
+    answer('c')
+    expect(await all[2]).toBe('c!')
+    await settle()
+    expect(sent().map(m => m.text)).toEqual(['a', 'b', 'c', 'd', 'e'])
+    for (const name of ['a', 'b', 'd', 'e']) answer(name)
+    await settle()
+    answer('f')
+    expect(await Promise.all(all)).toEqual(['a!', 'b!', 'c!', 'd!', 'e!', 'f!'])
+    expect(pool.hasPendingRequests).toBe(false)
+    await pool.release()
+  })
+
+  it('keeps every lane after one text fails, and after the first caller leaves', async () => {
+    const pool = await ready()
+    const leaving = new AbortController()
+    const first = pool.sendRequest(text('first'), 'translate', plamo, leaving.signal).catch(error => error.message)
+    const bad = pool.sendRequest(text('bad'), 'translate', plamo).catch(error => error.message)
+    const good = pool.sendRequest(text('good'), 'translate', plamo)
+    await settle()
+    worker.emit('message', { type: 'error', id: sent()[1].id, message: '翻譯服務回傳格式不正確' })
+    expect(await bad).toBe('翻譯服務回傳格式不正確')
+    leaving.abort()
+    worker.emit('message', { type: 'error', id: sent()[0].id, message: 'Translation cancelled' })
+    expect(await first).toBe('Translation cancelled')
+    const next = ['x', 'y', 'z'].map(name => pool.sendRequest(text(name), 'translate', plamo))
+    await settle()
+    expect(sent().slice(3).map(m => [m.text, m.lane])).toEqual([['x', true], ['y', true], ['z', true]])
+    for (const name of ['good', 'x', 'y', 'z']) answer(name)
+    expect(await Promise.all([good, ...next])).toEqual(['good!', 'x!', 'y!', 'z!'])
+    await pool.release()
+  })
+
+  it('finishes texts alone while the decoder is gone, then uses the new one', async () => {
+    const pool = await ready()
+    const a = pool.sendRequest(text('a'), 'translate', plamo)
+    await settle()
+    worker.emit('message', { type: 'lanes', paired: false, capacity: 2 })
+    worker.emit('message', { type: 'error', id: sent()[0].id, message: 'PAGE_RETRY_SINGLE' })
+    await settle()
+    expect(sent()).toHaveLength(2)
+    expect(sent()[1]).toMatchObject({ text: 'a' })
+    expect(sent()[1]).not.toHaveProperty('lane')
+    expect(sent()[1]).not.toHaveProperty('rank')
+    worker.emit('message', { type: 'lanes', paired: true, capacity: 8 })
+    answer('a')
+    expect(await a).toBe('a!')
+    expect(pool.room).toBe(8)
+    const next = ['b', 'c'].map(name => pool.sendRequest(text(name), 'translate', plamo))
+    await settle()
+    expect(sent().slice(2).map(m => m.lane)).toEqual([true, true])
+    answer('b'); answer('c')
+    expect(await Promise.all(next)).toEqual(['b!', 'c!'])
+    await pool.release()
+  })
+
+  it('looks at a finished text without taking a lane, a lease or a place in the queue', async () => {
+    const pool = await ready()
+    const reviews = (): any[] => worker.messages.filter(m => m.type === 'review')
+    const all = ['a', 'b', 'c', 'd', 'e'].map(name => pool.sendRequest(text(name), 'translate', plamo))
+    await settle()
+    const live = new AbortController().signal, leaving = new AbortController()
+    const looks = Array.from({ length: 6 }, (_, i) => pool.review({ text: `t${i}` }, plamo, i === 5 ? leaving.signal : live))
+    expect(reviews().map(m => m.text)).toEqual(['t0', 't1', 't2', 't3', 't4', 't5'])
+    // A review never holds a text back: the four lanes are full of page texts, and the fifth takes the next.
+    expect(sent()).toHaveLength(4)
+    answer('a')
+    await settle()
+    expect(sent()).toHaveLength(5)
+    leaving.abort()
+    expect(await looks[5]).toBe('')
+    expect(worker.messages.at(-1)).toMatchObject({ type: 'cancel', id: reviews()[5].id })
+    worker.emit('message', { type: 'result', id: reviews()[0].id, text: '更好' })
+    worker.emit('message', { type: 'error', id: reviews()[1].id, message: 'no' })
+    expect(await Promise.all(looks.slice(0, 2))).toEqual(['更好', ''])
+    for (const name of ['b', 'c', 'd', 'e']) answer(name)
+    await Promise.all(all)
+    // Reviews are still open, but nobody who waits for the engine can tell.
+    expect(pool.hasPendingRequests).toBe(false)
+    await pool.release()
+    expect(await Promise.all(looks.slice(2, 5))).toEqual(['', '', ''])
+  })
+
+  it('answers a review with nothing when the parallel decoder or its model is not there', async () => {
+    const live = new AbortController().signal
+    const pool = new WorkerPool()
+    expect(await pool.review({ text: 'a' }, plamo, live)).toBe('')
+    expect(mocks.fork).not.toHaveBeenCalled()
+    worker.paired = true; worker.capacity = 2
+    await pool.acquire(plamo)
+    expect(await pool.review({ text: 'a' }, plamo, live)).toBe('')
+    worker.emit('message', { type: 'lanes', paired: true, capacity: 8 })
+    expect(await pool.review({ text: 'a' }, { modelPath: 'other' }, live)).toBe('')
+    expect(worker.messages.some(m => m.type === 'review')).toBe(false)
+    vi.useFakeTimers()
+    try {
+      worker.hold = true
+      const slow = pool.review({ text: 'a' }, plamo, live)
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(await slow).toBe('')
+      // A review that takes too long is forgotten. The process that translates is never stopped for it.
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(worker.messages.at(-1)).toMatchObject({ type: 'cancel' })
+      expect(pool.isAlive).toBe(true)
+    } finally { vi.useRealTimers() }
+    await pool.release()
+  })
+
+  it('gives the worker to a request that needs it alone before refilling', async () => {
+    const pool = await ready(3)
+    const page = ['a', 'b', 'c', 'd'].map(name => pool.sendRequest(text(name), 'translate', plamo))
+    await settle()
+    const caption = pool.sendRequest({ type: 'translate', text: 'caption' }, 'translate', plamo)
+    answer('a')
+    await settle()
+    expect(sent().map(m => m.text)).toEqual(['a', 'b', 'c'])
+    answer('b'); answer('c')
+    await settle()
+    expect(sent().map(m => m.text)).toEqual(['a', 'b', 'c', 'caption'])
+    answer('caption')
+    expect(await caption).toBe('caption!')
+    await settle()
+    expect(sent().at(-1)).toMatchObject({ text: 'd', lane: true })
+    answer('d')
+    expect(await Promise.all(page)).toEqual(['a!', 'b!', 'c!', 'd!'])
+    await pool.release()
+  })
+
+  it('admits what someone is waiting for into a full group, ahead of the page', async () => {
+    const pool = await ready(3)
+    const page = ['a', 'b', 'c', 'd'].map(name => pool.sendRequest(text(name), 'translate', plamo))
+    await settle()
+    const selection = pool.sendRequest(text('selection', 1), 'translate', plamo)
+    await settle()
+    expect(sent().map(m => m.text)).toEqual(['a', 'b', 'c', 'selection'])
+    answer('selection')
+    expect(await selection).toBe('selection!')
+    for (const name of ['a', 'b', 'c']) answer(name)
+    await settle()
+    answer('d')
+    expect(await Promise.all(page)).toEqual(['a!', 'b!', 'c!', 'd!'])
+    await pool.release()
+  })
+
+  it('immediately recovers sibling lanes when a cancelled lane forces retirement', async () => {
+    vi.useFakeTimers()
+    try {
+      const pool = await ready()
+      const old = worker, kill = vi.spyOn(old, 'kill')
+      const leaving = new AbortController()
+      const first = pool.sendRequest(text('cancelled'), 'translate', plamo, leaving.signal)
+      const rejected = expect(first).rejects.toThrow('cancelled')
+      const sibling = pool.sendRequest(text('kept'), 'translate', plamo)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(sent()).toHaveLength(2)
+      const review = pool.review({ text: 'earlier' }, plamo, new AbortController().signal)
+      worker = new FakeWorker()
+      mocks.fork.mockReturnValue(worker)
+      leaving.abort()
+      await vi.advanceTimersByTimeAsync(999)
+      expect(kill).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      await rejected
+      expect(kill).toHaveBeenCalledOnce()
+      expect(sent().map(m => m.text)).toEqual(['kept'])
+      expect(await sibling).toBe('p')
+      expect(await review).toBe('')
+      expect(pool.hasPendingRequests).toBe(false)
+      expect(pool.references).toBe(1)
+      await pool.release()
+    } finally { vi.useRealTimers() }
+  })
+
+  it('reloads the model and finishes each text once when the worker process is lost', async () => {
+    const pool = await ready()
+    const texts = ['a', 'b'].map(name => pool.sendRequest(text(name), 'translate', plamo))
+    const waiting = ['c', 'd', 'e'].map(name => pool.sendRequest(text(name), 'translate', plamo))
+    await settle()
+    const lost = worker
+    worker = new FakeWorker(); worker.paired = true; worker.capacity = 4
+    mocks.fork.mockReturnValue(worker)
+    lost.emit('exit', 9)
+    expect(await Promise.all([...texts, ...waiting])).toEqual(['p', 'p', 'p', 'p', 'p'])
+    expect(sent().map(m => m.text).sort()).toEqual(['a', 'b', 'c', 'd', 'e'])
+    await pool.release()
+  })
 })
 
 it('does not leak references after failed initialization and allows retry', async () => {

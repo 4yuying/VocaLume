@@ -188,7 +188,7 @@ label, summary, .switch strong, button { text-wrap: pretty; }
 details { margin-top: 12px; padding-top: 4px; }
 .section-divider { margin: 14px 0 12px; }
 .text-controls { margin-bottom: 12px; }
-.reader-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0 10px; }
+.reader-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 8px 0 10px; }
 .reader-actions button { min-height: 34px; padding: 5px 4px; font-size: 12px; line-height: 1.25; text-wrap: balance; background: var(--surface); border-color: var(--line); }
 #readerTools > .switch, #panel-text > .switch { padding: 7px 0; margin: 0; }
 #readerTools > .switch + .switch { border-top: 1px solid #50505099; }

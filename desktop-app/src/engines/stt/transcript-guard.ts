@@ -75,7 +75,7 @@ export function isUnspokenOutro(text: string, evidence?: SpeechEvidence): boolea
 
 /** Evidence from an untrusted message, or undefined when it cannot describe
  * this audio: not a number, negative, or longer than the audio itself. */
-export function speechEvidenceFor(value: unknown, audioSeconds: number, window?: { segment?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; fragmentedOnset?: unknown; faintTail?: unknown }): SpeechEvidence | undefined {
+export function speechEvidenceFor(value: unknown, audioSeconds: number, window?: { segment?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; fragmentedOnset?: unknown; faintTail?: unknown; glance?: unknown; final?: unknown }): SpeechEvidence | undefined {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return undefined
   // The browser counts frames of this audio, so a larger value is not about it.
   if (!Number.isFinite(audioSeconds) || value > audioSeconds + 1e-6) return undefined
@@ -93,6 +93,7 @@ export function speechEvidenceFor(value: unknown, audioSeconds: number, window?:
       if (typeof window.continuationExpected === 'boolean') evidence.continuationExpected = window.continuationExpected
       if (window.guided === true) {
         evidence.guided = true
+        if (window.glance === true && window.final !== true) evidence.glance = true
         if (window.fragmentedOnset === true && value <= .32) evidence.fragmentedOnset = true
         if (window.faintTail === true && value >= .064 && value <= .224 &&
             end - start - window.speechEndSample >= 15360) evidence.faintTail = true

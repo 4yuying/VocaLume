@@ -8,10 +8,16 @@ import { companionEndpoint, startExtensionCompanion } from './extension-companio
 import type { AppContext } from './app-context'
 import { store } from './store'
 import { startPipeline } from './ipc/pipeline-ipc'
+import * as models from '../engines/model-downloader'
+import * as haas from '../engines/stt/haas-library'
 
-vi.mock('./store', () => ({ store: { get: vi.fn() } }))
+const policy = vi.hoisted(() => ({ lockedSttEngine: null, lockedEngine: null as string | null }))
+vi.mock('./mdm-config', () => ({ getMdmConfig: () => policy }))
+vi.mock('./store', () => ({ store: { get: vi.fn((key: string) =>
+  key === 'sourceLanguage' ? 'ja' : key === 'targetLanguage' ? 'zh' : undefined), set: vi.fn() } }))
 vi.mock('./ipc/pipeline-ipc', () => ({ startPipeline: vi.fn(async () => ({ success: true })) }))
 const textInference = vi.hoisted(() => vi.fn(async () => 'こんにちは'))
+const clearTextHistory = vi.hoisted(() => vi.fn((_model: object) => {}))
 const disposeTextModel = vi.hoisted(() => vi.fn(async (_model?: object) => {}))
 const loadTextModel = vi.hoisted(() => vi.fn((_model?: object) => {}))
 
@@ -25,6 +31,7 @@ it('uses a Windows named pipe instead of an unsupported Unix socket path', () =>
 
 vi.mock('../engines/translator/PLaMo3Translator', () => ({ PLaMo3Translator: class {
   constructor() { loadTextModel(this) }
+  clearTextHistory() { clearTextHistory(this) }
   async initialize() {}
   async dispose() { await disposeTextModel(this) }
   async translate(...args: unknown[]) { return textInference(...(args as [])) }
@@ -151,6 +158,7 @@ it('hands a loaded PLaMo 3 to the next browser connection and unloads it only af
     expect(first).toMatchObject({ ok: true })
     expect(second).toMatchObject({ ok: true })
     expect(models()).toHaveLength(1)
+    expect(clearTextHistory).toHaveBeenCalledWith(models()[0])
     expect(unloaded()).toHaveLength(0)
     await vi.waitFor(() => expect(unloaded()).toHaveLength(1), { timeout: 2000 })
     expect(pipeline.stop).not.toHaveBeenCalled()
@@ -231,7 +239,10 @@ vi.mock('../engines/translator/HunyuanMT2Translator', () => ({ HunyuanMT2Transla
 it('reports background window state without opening settings, and opens them only on request', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'jtl-status-'))
   const pipeline = Object.assign(new EventEmitter(), { active: false })
-  const openSettings = vi.fn()
+  const page = Object.assign(new EventEmitter(), {
+    isDestroyed: () => false, isLoadingMainFrame: vi.fn(() => true), send: vi.fn()
+  })
+  const openSettings = vi.fn(() => ({ isDestroyed: () => false, webContents: page }))
   const ctx = { pipeline, mainWindow: null, subtitleWindow: null, openSettings } as unknown as AppContext
   const server = await startExtensionCompanion(ctx, directory)
   const socket = connect(companionEndpoint(directory))
@@ -252,6 +263,20 @@ it('reports background window state without opening settings, and opens them onl
     await vi.waitFor(() => expect(messages).toHaveLength(2))
     expect(messages[1]).toMatchObject({ ok: true, result: { opened: true } })
     expect(openSettings).toHaveBeenCalledTimes(1)
+    expect(page.send).not.toHaveBeenCalled()
+    page.emit('did-finish-load')
+    expect(page.send).toHaveBeenCalledWith('shortcut-action', 'show-models')
+    page.isLoadingMainFrame.mockReturnValue(false)
+    socket.write(JSON.stringify({ id: 3, op: 'settings' }) + '\n')
+    await vi.waitFor(() => expect(messages).toHaveLength(3))
+    expect(page.send).toHaveBeenCalledTimes(2)
+    expect(page.send).toHaveBeenLastCalledWith('shortcut-action', 'show-models')
+
+    ctx.openSettings = () => null
+    socket.write(JSON.stringify({ id: 4, op: 'settings' }) + '\n')
+    await vi.waitFor(() => expect(messages).toHaveLength(4))
+    expect(messages[3]).toMatchObject({ id: 4, ok: false, error: 'Desktop settings unavailable' })
+    expect(page.send).toHaveBeenCalledTimes(2)
   } finally {
     socket.destroy()
     await new Promise<void>(resolve => server.close(() => resolve()))
@@ -262,8 +287,8 @@ it('reports background window state without opening settings, and opens them onl
 it('shares App system captions with matching languages and leaves App ownership on detach', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'jtl-mirror-'))
   const pipeline = Object.assign(new EventEmitter(), { active: true, running: true,
-    sessionStartTime: 100, stop: vi.fn(async () => {}), process: vi.fn() })
-  const ctx = { pipeline, pipelineInputOwner: 'app', pipelineStarting: true } as unknown as AppContext
+    sessionStartTime: 100 as number | null, stop: vi.fn(async () => {}), process: vi.fn() })
+  const ctx = { pipeline, pipelineInputOwner: 'app', pipelineInputSource: 'microphone', pipelineStarting: true } as unknown as AppContext
   const server = await startExtensionCompanion(ctx, directory)
   const socket = connect(companionEndpoint(directory))
   let buffer = ''
@@ -281,11 +306,13 @@ it('shares App system captions with matching languages and leaves App ownership 
     request({ id: 1, ...selection })
     await vi.waitFor(() => expect(messages[0]).toMatchObject({ id: 1, result: { role: 'starting' } }))
     ctx.pipelineStarting = false
-    const preferences: Record<string, string> = { audioSource: 'microphone', sourceLanguage: 'ja', targetLanguage: 'zh' }
+    const preferences: Record<string, string> = { audioSource: 'system', sourceLanguage: 'ja', targetLanguage: 'zh' }
     vi.mocked(store.get).mockImplementation(key => preferences[String(key)] as never)
     request({ id: 2, ...selection })
     await vi.waitFor(() => expect(messages[1]).toMatchObject({ id: 2, result: { role: 'incompatible', reason: 'audio-source' } }))
-    preferences.audioSource = 'system'
+    // A preferences edit cannot make a microphone shared, nor alter the active system source.
+    ctx.pipelineInputSource = 'system'
+    preferences.audioSource = 'microphone'
     request({ id: 3, ...selection, targetLanguage: 'en' })
     await vi.waitFor(() => expect(messages[2]).toMatchObject({ id: 3, result: { role: 'incompatible', reason: 'language' } }))
     request({ id: 4, ...selection })
@@ -300,6 +327,62 @@ it('shares App system captions with matching languages and leaves App ownership 
     pipeline.emit('result', { ...result, timestamp: 1001 })
     request({ id: 6, op: 'status' })
     await vi.waitFor(() => expect(messages[7]).toMatchObject({ id: 6, result: { captureActive: true } }))
+    request({ id: 7, ...selection })
+    await vi.waitFor(() => expect(messages[8]).toMatchObject({ id: 7, result: { role: 'shared' } }))
+    ctx.pipelineStarting = true
+    pipeline.emit('state-change', 'idle') // temporary recovery retains the session clock
+    pipeline.sessionStartTime = null
+    pipeline.emit('state-change', 'idle') // the App stopped during a restart
+    pipeline.sessionStartTime = 200
+    ctx.pipelineStarting = false
+    pipeline.emit('result', { ...result, timestamp: 1002 })
+    pipeline.emit('ger-corrected', { ...result, timestamp: 1002 })
+    request({ id: 8, op: 'status' })
+    await vi.waitFor(() => expect(messages[10]).toMatchObject({ id: 8 }))
+    expect(messages[9]).toMatchObject({ event: 'shared-ended', subscription: 'current-tab' })
+
+    const captionPair = { source: 'yue', target: 'zh' }
+    const currentConfig = { selectedSpeech: 'sense' }
+    Object.assign(pipeline, { captionPair, currentConfig })
+    request({ id: 9, ...selection, sourceLanguage: 'yue' })
+    await vi.waitFor(() => expect(messages[11]).toMatchObject({ id: 9, result: { role: 'shared' } }))
+    const spoken = { ...result, sourceText: '我哋聽日見。', translatedText: '我們明天見。', sourceLanguage: 'zh' }
+    pipeline.emit('result', spoken)
+    pipeline.emit('ger-corrected', { ...spoken, captionRevision: 1 })
+    expect(spoken.sourceLanguage).toBe('zh')
+    await vi.waitFor(() => expect(messages).toHaveLength(14))
+    for (const message of messages.slice(12)) {
+      expect(message).toMatchObject({ event: 'shared-caption', result: { sourceLanguage: 'yue', targetLanguage: 'zh' } })
+    }
+    captionPair.source = 'en'
+    pipeline.emit('result', { ...result, sourceLanguage: 'en', sourceText: 'unsubscribed source' })
+    pipeline.emit('ger-corrected', spoken)
+    request({ id: 10, op: 'status' })
+    await vi.waitFor(() => expect(messages[15]).toMatchObject({ id: 10 }))
+    expect(messages[14]).toEqual({ event: 'shared-ended', subscription: 'current-tab', reason: 'language' })
+    expect(JSON.stringify(messages)).not.toContain('unsubscribed source')
+    captionPair.source = 'ja'
+    request({ id: 11, ...selection })
+    await vi.waitFor(() => expect(messages[16]).toMatchObject({ id: 11, result: { role: 'shared' } }))
+    request({ id: 12, op: 'cancel-translation' })
+    request({ id: 13, op: 'resume-shared', subscription: 'other-tab', translationEnabled: true })
+    await vi.waitFor(() => expect(messages[18]).toMatchObject({ id: 13, result: { resumed: false } }))
+    pipeline.emit('result', { ...result, timestamp: 1100 })
+    await vi.waitFor(() => expect(messages[19]).toMatchObject({ event: 'shared-caption', result: { translated: '', timestamp: 1100 } }))
+    request({ id: 14, op: 'resume-shared', subscription: 'current-tab', translationEnabled: true })
+    await vi.waitFor(() => expect(messages[20]).toMatchObject({ id: 14, result: { resumed: true } }))
+    Object.assign(pipeline, { transcriptionOnly: true })
+    pipeline.emit('result', { ...result, translatedText: '', transcriptionOnly: true, timestamp: 1150 })
+    await vi.waitFor(() => expect(messages[21]).toMatchObject({ event: 'shared-caption',
+      result: { text: 'こんにちは', translated: '', transcriptionOnly: true, timestamp: 1150 } }))
+    Object.assign(pipeline, { transcriptionOnly: false })
+    pipeline.emit('result', { ...result, timestamp: 1200 })
+    request({ id: 15, op: 'release-capture', subscription: 'current-tab' })
+    await vi.waitFor(() => expect(messages[23]).toMatchObject({ id: 15, ok: true }))
+    expect(messages[22]).toMatchObject({ event: 'shared-caption', result: { translated: '您好。', timestamp: 1200 } })
+    request({ id: 16, op: 'resume-shared', subscription: 'current-tab', translationEnabled: true })
+    await vi.waitFor(() => expect(messages[24]).toMatchObject({ id: 16, result: { resumed: false } }))
+    expect(messages.slice(17).filter(m => m.event === 'shared-caption')).toHaveLength(3)
     expect(pipeline.stop).not.toHaveBeenCalled()
     expect(pipeline.process).not.toHaveBeenCalled()
   } finally {
@@ -327,6 +410,13 @@ it('emits Japanese before translation, rejects invalid audio, and continues afte
   socket.setEncoding('utf8')
   socket.on('data', data => { buffer += data; let i: number; while ((i = buffer.indexOf('\n')) >= 0) { messages.push(JSON.parse(buffer.slice(0, i))); buffer = buffer.slice(i + 1) } })
   try {
+    for (const pair of [{ sourceLanguage: 'ja' }, { sourceLanguage: 'ja', targetLanguage: 'ja' },
+      { sourceLanguage: 42, targetLanguage: 'zh' }, { sourceLanguage: 'ja', targetLanguage: 'invalid' }]) {
+      socket.write(JSON.stringify({ id: -2, op: 'init', ...pair, speechToneMode: 'off' }) + '\n')
+      await vi.waitFor(() => expect(messages).toHaveLength(1))
+      expect(messages[0]).toMatchObject({ ok: false, error: expect.stringMatching(/^Invalid (source language|language pair)$/) })
+      messages.length = 0
+    }
     vi.mocked(startPipeline).mockResolvedValueOnce({ error: 'Model unavailable' })
     socket.write(JSON.stringify({id:-1,op:'init'})+'\n')
     await vi.waitFor(()=>expect(messages).toHaveLength(1))
@@ -368,6 +458,14 @@ it('emits Japanese before translation, rejects invalid audio, and continues afte
     await vi.waitFor(()=>expect(messages).toHaveLength(10))
     expect(messages[9]).toMatchObject({id:6,ok:true,result:{text:'新しいモデル'}})
     vi.mocked(store.get).mockReset()
+
+    socket.write(JSON.stringify({id:7,op:'decode',segment:'second',final:false,audio})+'\n')
+    await vi.waitFor(()=>expect(messages.find(m=>m.id===7)).toMatchObject({ok:true}))
+    pipeline.finalizeStreaming.mockRejectedValueOnce(new Error('Failed to finalize'))
+    socket.write(JSON.stringify({id:8,op:'stop'})+'\n')
+    await vi.waitFor(()=>expect(messages.find(m=>m.id===8)).toMatchObject({ok:false}))
+    expect(pipeline.stop).toHaveBeenCalledOnce()
+    expect(ctx.extensionConnected).toBe(false)
   } finally {
     socket.destroy()
     await new Promise<void>(resolve => server.close(() => resolve()))
@@ -675,18 +773,258 @@ it('uses the saved Hy-MT3 engine for browser reads and borrows active Hy-MT3 for
   }
 })
 
+it('asks for extra looks only where captions follow the words, and tells a busy recognizer from a silent one', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'vl-looks-'))
+  const pipeline = Object.assign(new EventEmitter(), {
+    running: true, active: false, stop: vi.fn(async () => {}), setTranslationSuspended: vi.fn(), guidesCaptions: true, canOverlapFinalTranslation: false,
+    currentConfig: { sttEngineId: 'haas-ja-fast', translatorEngineId: 'plamo-3' }, transcribe: vi.fn(async () => ({ sourceText: '原文' })),
+    processStreaming: vi.fn(async (): Promise<object | null> => null)
+  })
+  vi.mocked(store.get).mockImplementation(key => ({ sourceLanguage: 'ja', targetLanguage: 'zh', sttEngine: 'haas-ja-fast', translationEngine: 'offline-plamo3' } as Record<string, unknown>)[key] as never)
+  const server = await startExtensionCompanion({ pipeline } as unknown as AppContext, directory)
+  const socket = connect(companionEndpoint(directory))
+  socket.setEncoding('utf8')
+  const messages = new Map<number, { ok: boolean; result: Record<string, unknown> }>()
+  let buffer = '', id = 0
+  socket.on('data', chunk => {
+    buffer += chunk
+    let end: number
+    while ((end = buffer.indexOf('\n')) >= 0) {
+      const reply = JSON.parse(buffer.slice(0, end))
+      if (reply.id !== undefined) messages.set(reply.id, reply)
+      buffer = buffer.slice(end + 1)
+    }
+  })
+  const request = async (op: string, fields = {}) => {
+    const n = ++id
+    socket.write(JSON.stringify({ id: n, op, ...fields }) + '\n')
+    await vi.waitFor(() => expect(messages.has(n)).toBe(true), { interval: 5 })
+    return messages.get(n)!
+  }
+  const heard = { audio: Buffer.alloc(64000).toString('base64'), segment: 's:1', final: false, guided: true, speechSeconds: .5,
+    speechEndSample: 9000, captureStartSample: 0, captureEndSample: 16000 }
+  try {
+    expect((await request('init')).result.glances).toBe(true)
+    expect((await request('init', { translationEnabled: false })).result).not.toHaveProperty('glances')
+    pipeline.guidesCaptions = false
+    expect((await request('init')).result).not.toHaveProperty('glances')
+
+    expect((await request('decode', { ...heard, glance: true })).result).toMatchObject({ text: '', translated: '' })
+    expect(pipeline.processStreaming.mock.lastCall).toMatchObject([expect.any(Float32Array), 16000, { guided: true, glance: true }])
+    expect((await request('decode', heard)).result).not.toHaveProperty('busy')
+    pipeline.processStreaming.mockResolvedValueOnce({ sourceText: '', translatedText: '', targetLanguage: 'zh', isInterim: true, busy: true })
+    expect((await request('decode', heard)).result).toMatchObject({ text: '', busy: true })
+
+    // Translation was switched off after the capture began: a look must not cost a recognition.
+    expect((await request('decode', { ...heard, glance: true, translationEnabled: false })).result).toMatchObject({ text: '', transcriptionOnly: true })
+    expect(pipeline.transcribe).not.toHaveBeenCalled()
+    expect((await request('decode', { ...heard, translationEnabled: false })).result).toMatchObject({ text: '原文' })
+    expect(pipeline.transcribe).toHaveBeenCalledWith(expect.any(Float32Array), 16000, true,
+      expect.objectContaining({ segment: 's:1', speechSeconds: .5, speechEndSample: 9000 }), expect.any(AbortSignal))
+  } finally {
+    socket.destroy()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+it('lets the browser open its capture while installed models load, and never while one must be downloaded', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'vl-early-'))
+  const pipeline = Object.assign(new EventEmitter(), {
+    running: false, active: false, stop: vi.fn(async () => {}), setTranslationSuspended: vi.fn(), setSpeechToneMode: vi.fn(), guidesCaptions: true,
+    process: vi.fn(async () => ({ sourceText: '原文', translatedText: '譯文' })), finalizeStreaming: vi.fn(async () => null),
+    processStreaming: vi.fn(async () => ({ sourceText: '暫定', translatedText: '' })),
+    currentConfig: { sttEngineId: 'haas-ja-fast', translatorEngineId: 'plamo-3' }
+  })
+  const settings: Record<string, unknown> = { sourceLanguage: 'ja', targetLanguage: 'zh', sttEngine: 'haas-ja-fast', translationEngine: 'offline-plamo3' }
+  const weights = vi.spyOn(haas, 'haasPaths').mockReturnValue({ ready: true, binary: 'speech', model: 'q8', directory })
+  vi.mocked(store.get).mockImplementation(key => settings[key] as never)
+  Object.defineProperty(store, 'store', { value: settings, configurable: true })
+  vi.mocked(store.set).mockImplementation(((key: string, value: unknown) => { settings[key] = value }) as typeof store.set)
+  const loads: Array<(result: { success: true } | { error: string }) => void> = []
+  vi.mocked(startPipeline).mockImplementation((() => new Promise(resolve => loads.push(value => {
+    pipeline.active = pipeline.running = 'success' in value
+    resolve(value)
+  }))) as unknown as typeof startPipeline)
+  const installed = vi.spyOn(models, 'isGGUFDownloaded').mockReturnValue(true)
+  const server = await startExtensionCompanion({ pipeline } as unknown as AppContext, directory)
+  const socket = connect(companionEndpoint(directory))
+  socket.setEncoding('utf8')
+  const replies: Array<{ id: number; ok: boolean; error?: string; result: Record<string, unknown> }> = []
+  let buffer = ''
+  socket.on('data', chunk => {
+    buffer += chunk
+    let end: number
+    while ((end = buffer.indexOf('\n')) >= 0) {
+      const reply = JSON.parse(buffer.slice(0, end))
+      if (reply.id !== undefined) replies.push(reply)
+      buffer = buffer.slice(end + 1)
+    }
+  })
+  const send = (id: number, op: string, fields = {}) => socket.write(JSON.stringify({ id, op, ...fields }) + '\n')
+  const of = (id: number) => replies.filter(reply => reply.id === id)
+  const until = (check: () => void) => vi.waitFor(check, { interval: 5 })
+  const quiet = () => new Promise(resolve => setTimeout(resolve, 40))
+  try {
+    // A rejected browser startup must not replace the desktop language pair.
+    // The second attempt races a newer desktop edit while models are loading.
+    const initial = { ...settings }
+    for (const id of [210, 211]) {
+      Object.assign(settings, initial, { sttEngine: 'mlx-whisper', speechToneMode: 'natural' })
+      send(id, 'init', { sourceLanguage: 'en', targetLanguage: 'yue', speechToneMode: 'off' })
+      await until(() => expect(loads).toHaveLength(1))
+      expect(settings).toMatchObject({ sourceLanguage: 'en', targetLanguage: 'yue', speechToneMode: 'off' })
+      if (id === 211) Object.assign(settings, { targetLanguage: 'ko', speechToneMode: 'ww' })
+      loads[0]({ error: 'Model unavailable' })
+      await until(() => expect(of(id)[0]).toMatchObject({ ok: false, error: 'Model unavailable' }))
+      expect(settings).toMatchObject({ sourceLanguage: 'ja', targetLanguage: id === 211 ? 'ko' : 'zh',
+        sttEngine: 'mlx-whisper', speechToneMode: id === 211 ? 'ww' : 'natural' })
+      loads.length = 0
+    }
+    Object.assign(settings, initial)
+
+    // A background failure can precede the successful startPipeline reply.
+    // Releasing the browser owner alone leaves an active but unusable pipeline.
+    pipeline.stop.mockImplementation(async () => { pipeline.active = pipeline.running = false })
+    for (const early of [false, true]) {
+      const id = early ? 204 : 200
+      const stops = pipeline.stop.mock.calls.length
+      send(id, 'init', { early, subscription: 'tab_a', sourceLanguage: 'ja', targetLanguage: 'en' })
+      await until(() => expect(loads).toHaveLength(1))
+      if (early) await until(() => expect(of(id)[0]).toMatchObject({ ok:true, result:{ loading:true } }))
+      pipeline.emit('recognizer-failed', new Error('private host path'))
+      loads[0]({ success:true })
+      await until(() => expect(pipeline.stop).toHaveBeenCalledTimes(stops + 1))
+      expect(pipeline.active).toBe(false)
+      await until(() => expect(settings.targetLanguage).toBe('zh'))
+      if (!early) await until(() => expect(of(id)[0]).toMatchObject({
+        ok:false, error:expect.stringContaining('recognizer stopped')
+      }))
+      send(id + 1, 'init', { subscription:'tab_a', translationEnabled:false })
+      await until(() => expect(loads).toHaveLength(2))
+      loads[1]({ success:true })
+      await until(() => expect(of(id + 1)[0]).toMatchObject({
+        ok:true, result:{ role:'desktop', translationEnabled:false }
+      }))
+      expect(of(id)).toHaveLength(1)
+      send(id + 2, 'stop')
+      await until(() => expect(of(id + 2)[0]).toMatchObject({ ok:true }))
+      loads.length = 0
+    }
+
+    // The capture opens at once. Its recognizer start waits for the models.
+    send(1, 'init', { early: true })
+    send(2, 'init')
+    await until(() => expect(of(1)).toHaveLength(1))
+    expect(of(1)[0]).toMatchObject({ ok: true, result: { role: 'desktop', loading: true, translationEnabled: true } })
+    await until(() => expect(loads).toHaveLength(1))
+    await quiet()
+    expect(of(2)).toHaveLength(0)
+    loads[0]({ success: true })
+    await until(() => expect(of(2)[0]).toMatchObject({ ok: true, result: { role: 'desktop', glances: true } }))
+    expect(of(2)[0].result).not.toHaveProperty('loading')
+    expect(of(1)).toHaveLength(1)
+    expect(loads).toHaveLength(1)
+
+    // A load that fails after the first answer is reported by the second one.
+    send(3, 'stop')
+    await until(() => expect(of(3)[0]).toMatchObject({ ok: true }))
+    pipeline.active = pipeline.running = false
+    send(4, 'init', { early: true })
+    send(5, 'init')
+    await until(() => expect(loads).toHaveLength(2))
+    loads[1]({ error: 'Recognizer missing' })
+    await until(() => expect(loads).toHaveLength(3))
+    loads[2]({ error: 'Recognizer missing' })
+    await until(() => expect(of(5)[0]).toMatchObject({ ok: false, error: 'Recognizer missing' }))
+    expect(of(4)).toHaveLength(1)
+
+    // A translator that could not load while captions ran ends them with its reason.
+    // Starting again loads it again.
+    send(11, 'init')
+    await until(() => expect(loads).toHaveLength(4))
+    loads[3]({ success: true })
+    await until(() => expect(of(11)[0]).toMatchObject({ ok: true }))
+    const audio = Buffer.from(new Float32Array(1600).buffer).toString('base64')
+    pipeline.emit('translator-failed', new Error('Model file is damaged'))
+    send(12, 'decode', { audio })
+    await until(() => expect(of(12)[0]).toMatchObject({ ok: false, error: expect.stringContaining('Model file is damaged') }))
+    send(13, 'init')
+    await until(() => expect(loads).toHaveLength(5))
+    loads[4]({ success: true })
+    await until(() => expect(of(13)[0]).toMatchObject({ ok: true }))
+    send(14, 'decode', { audio })
+    await until(() => expect(of(14)[0]).toMatchObject({ ok: true, result: { text: '原文' } }))
+    send(140, 'decode', { audio, segment:'before:1', final:false })
+    await until(() => expect(of(140)[0]).toMatchObject({ ok:true, result:{ text:'暫定' } }))
+    // A failed background recognizer is not silence. A fresh init must rebuild it exactly once.
+    pipeline.emit('recognizer-failed', new Error('private host path'))
+    send(141, 'decode', { audio })
+    await until(() => expect(of(141)[0]).toMatchObject({ ok:false, error:expect.stringContaining('recognizer stopped') }))
+    expect(of(141)[0]?.error).not.toContain('private host path')
+    send(142, 'init')
+    await until(() => expect(loads).toHaveLength(6))
+    loads[5]({ success:true })
+    await until(() => expect(of(142)[0]).toMatchObject({ ok:true }))
+    send(144, 'decode', { audio, segment:'after:1', final:false })
+    await until(() => expect(of(144)[0]).toMatchObject({ ok:true, result:{ text:'暫定' } }))
+    expect(pipeline.finalizeStreaming).not.toHaveBeenCalled()
+    send(145, 'decode', { audio, segment:'after:2', final:false })
+    await until(() => expect(of(145)[0]).toMatchObject({ ok:true }))
+    expect(pipeline.finalizeStreaming).toHaveBeenCalledOnce()
+    send(143, 'decode', { audio })
+    await until(() => expect(of(143)[0]).toMatchObject({ ok:true, result:{ text:'原文' } }))
+    send(146, 'decode', { audio, segment:'after:3', final:false })
+    await until(() => expect(of(146)[0]).toMatchObject({ ok:true }))
+    const calls = pipeline.finalizeStreaming.mock.calls.length
+    pipeline.emit('recognizer-failed', new Error('recognizer stopped'))
+    send(15, 'stop')
+    await until(() => expect(of(15)[0]).toMatchObject({ ok: true }))
+    expect(pipeline.finalizeStreaming).toHaveBeenCalledTimes(calls)
+    pipeline.active = pipeline.running = false
+    loads.splice(3)
+
+    // A first download, another recognizer or an older browser: answer when ready, as before.
+    installed.mockReturnValue(false)
+    send(6, 'init', { early: true })
+    await until(() => expect(loads).toHaveLength(4))
+    await quiet()
+    expect(of(6)).toHaveLength(0)
+    loads[3]({ error: 'Download failed' })
+    await until(() => expect(of(6)[0]).toMatchObject({ ok: false, error: 'Download failed' }))
+    installed.mockReturnValue(true)
+    settings.sttEngine = 'whisper-local'
+    send(7, 'init', { early: true })
+    await until(() => expect(loads).toHaveLength(5))
+    await quiet()
+    expect(of(7)).toHaveLength(0)
+    loads[4]({ success: true })
+    await until(() => expect(of(7)[0]).toMatchObject({ ok: true, result: { role: 'desktop' } }))
+  } finally {
+    installed.mockRestore()
+    weights.mockRestore()
+    vi.mocked(store.set).mockReset()
+    Reflect.deleteProperty(store, 'store')
+    vi.mocked(startPipeline).mockReset().mockImplementation(async () => ({ success: true }) as never)
+    socket.destroy()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
 it('honours either translation switch, reports capability and resumes legacy decodes on fresh audio', async () => {
   const { power } = await import('./translation-power')
   const directory = mkdtempSync(join(tmpdir(), 'vl-power-'))
   const pipeline = Object.assign(new EventEmitter(), {
     running: true, active: false, stop: vi.fn(), setTranslationSuspended: vi.fn(),
-    currentConfig: { translatorEngineId: 'transcription-only' },
+    captureTranslatorFailed: false, currentConfig: { translatorEngineId: 'transcription-only' },
     transcribe: vi.fn(async () => ({ sourceText: '原文' })),
     process: vi.fn(async () => ({ sourceText: '新規', translatedText: '新譯文' }))
   })
-  vi.mocked(store.get).mockImplementation(key => ({
-    sttEngine: 'whisper-local', translationEngine: 'offline-plamo3'
-  } as Record<string, unknown>)[key] as never)
+  const settings: Record<string, unknown> = {
+    sourceLanguage: 'ja', targetLanguage: 'zh', sttEngine: 'whisper-local', translationEngine: 'offline-plamo3'
+  }
+  vi.mocked(store.get).mockImplementation(key => settings[key] as never)
   const server = await startExtensionCompanion({ pipeline } as unknown as AppContext, directory, 80)
   const socket = connect(companionEndpoint(directory))
   socket.setEncoding('utf8')
@@ -740,6 +1078,55 @@ it('honours either translation switch, reports capability and resumes legacy dec
     expect(await request('init', { translationEnabled: true })).toMatchObject({ result: { translationEnabled: true } })
     expect(suspended).toBe(false)
     expect(pipeline.process).toHaveBeenCalledOnce()
+
+    // Neither re-init nor a legacy audio-only resume may send the next cue to
+    // an old provider after a local selection, even after an unsuccessful init.
+    const restart = { ok: false, error: expect.stringContaining('restart browser captions') }
+    pipeline.currentConfig = { translatorEngineId: 'google-translate' }
+    await request('cancel-translation')
+    settings.translationEngine = 'offline-hymt3'
+    expect(await request('decode', { audio, translationEnabled: false })).toMatchObject(source)
+    expect(await request('decode', { audio })).toMatchObject(restart)
+    expect(await request('init', { translationEnabled: true })).toMatchObject(restart)
+    expect(await request('decode', { audio })).toMatchObject(restart)
+    expect(suspended).toBe(true)
+    expect(pipeline.process).toHaveBeenCalledOnce()
+    expect(settings.translationEngine).toBe('offline-hymt3')
+
+    // A matching policy or dedicated Cantonese route may resume unchanged.
+    const beforeResume = vi.mocked(startPipeline).mock.calls.length
+    policy.lockedEngine = 'plamo-3'
+    pipeline.currentConfig = { translatorEngineId: 'plamo-3' }
+    expect(await request('init')).toMatchObject({ ok: true })
+    policy.lockedEngine = null
+    await request('cancel-translation')
+    expect(await request('init')).toMatchObject(restart)
+    settings.targetLanguage = 'yue'
+    pipeline.currentConfig = { translatorEngineId: 'hunyuan-mt-3-cantonese' }
+    expect(await request('init')).toMatchObject({ ok: true })
+    expect(startPipeline).toHaveBeenCalledTimes(beforeResume)
+    settings.targetLanguage = 'zh'
+    settings.translationEngine = 'offline-plamo3'
+    pipeline.currentConfig = { translatorEngineId: 'plamo-3' }
+
+    // A cancelled startup may still own a failed model. Keep transcription
+    // available and rebuild once when translation is actually requested.
+    for (const resume of ['init', 'decode']) {
+      const starts = vi.mocked(startPipeline).mock.calls.length
+      expect(await request('cancel-translation')).toMatchObject({ ok: true })
+      pipeline.captureTranslatorFailed = true
+      expect(await request('decode', { audio, translationEnabled:false })).toMatchObject(source)
+      expect(startPipeline).toHaveBeenCalledTimes(starts)
+      vi.mocked(startPipeline).mockImplementationOnce(async () => {
+        pipeline.captureTranslatorFailed = false
+        pipeline.setTranslationSuspended(false)
+        return { success: true, guidedCaptions: false, prepareTranslation: true }
+      })
+      expect(await request(resume, resume === 'decode' ? { audio } : {})).toMatchObject({ ok: true })
+      expect(startPipeline).toHaveBeenCalledTimes(starts + 1)
+      expect(await request('decode', { audio })).toMatchObject({ result: { translated: '新譯文' } })
+      expect(startPipeline).toHaveBeenCalledTimes(starts + 1)
+    }
     pipeline.active = false
 
     // A non-cooperative provider can complete after cancellation. Neither a
@@ -772,6 +1159,7 @@ it('honours either translation switch, reports capability and resumes legacy dec
       expect(textInference.mock.calls).toHaveLength(before + 2)
     }
   } finally {
+    policy.lockedEngine = null
     power.set(true)
     socket.destroy()
     await new Promise<void>(resolve => server.close(() => resolve()))
@@ -843,6 +1231,59 @@ it('returns read-only status without using a model slot, even at capacity or dur
     power.set(true)
     socket.destroy()
     await new Promise<void>(resolve => server.close(() => resolve()))
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+it('tells one App, model and set of terms from another without naming them, and says when they change', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'jtl-companion-'))
+  const settings: Record<string, unknown> = { translationEngine: 'offline-plamo3', glossaryTerms: [] }
+  const listeners = new Map<string, () => void>()
+  vi.mocked(store.get).mockImplementation(key => settings[key] as never)
+  Object.assign(store, { onDidChange: (key: string, changed: () => void) => { listeners.set(key, changed); return () => listeners.delete(key) } })
+  const pipeline = Object.assign(new EventEmitter(), { active: false, running: true, stop: vi.fn(async () => {}) })
+  const server = await startExtensionCompanion({ pipeline } as unknown as AppContext, directory)
+  const messages: Array<{ id?: number; event?: string; result?: { texts?: string } }> = []
+  const open = () => {
+    const socket = connect(companionEndpoint(directory))
+    let buffer = ''
+    socket.setEncoding('utf8')
+    socket.on('data', data => {
+      buffer += data
+      let newline: number
+      while ((newline = buffer.indexOf('\n')) >= 0) { messages.push(JSON.parse(buffer.slice(0, newline))); buffer = buffer.slice(newline + 1) }
+    })
+    return socket
+  }
+  let id = 0
+  const texts = async (socket: ReturnType<typeof open>): Promise<string | undefined> => {
+    const mine = ++id
+    socket.write(JSON.stringify({ id: mine, op: 'prepare-text', launch: false }) + '\n')
+    await vi.waitFor(() => expect(messages.some(m => m.id === mine)).toBe(true))
+    return messages.find(m => m.id === mine)?.result?.texts
+  }
+  let socket = open()
+  try {
+    const first = await texts(socket)
+    expect(first).toMatch(/^[0-9a-f]{16}$/)
+    settings.glossaryTerms = [{ source: 'Lumen', target: '流明' }]
+    listeners.get('glossaryTerms')?.()
+    await vi.waitFor(() => expect(messages.some(m => m.event === 'translator-changed')).toBe(true))
+    const second = await texts(socket)
+    expect(second).toMatch(/^[0-9a-f]{16}$/)
+    expect(second).not.toBe(first)
+    socket.destroy()
+    await vi.waitFor(() => expect(listeners.size).toBe(0))
+    // The next connection recognizes the same settings again.
+    socket = open()
+    expect(await texts(socket)).toBe(second)
+    settings.glossaryTerms = []
+    expect(await texts(socket)).toBe(first)
+  } finally {
+    socket.destroy()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    vi.mocked(store.get).mockReset()
+    delete (store as { onDidChange?: unknown }).onDidChange
     rmSync(directory, { recursive: true, force: true })
   }
 })

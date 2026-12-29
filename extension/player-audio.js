@@ -26,7 +26,7 @@
   return btoa(String.fromCharCode(...bytes));
  }
  const findVideo=()=>document.querySelector('#movie_player video.html5-main-video')||document.querySelector('#movie_player video');
- let run=0,port=null,reader=null,level=100,held=null,timer;
+ let run=0,port=null,reader=null,level=100,held=null,timer,cancelRetry;
  // captureStream() copies sound before the element's volume is applied, but
  // Chromium stops feeding the copy at volume 0. "Mute" is therefore -80 dB.
  const QUIET=.0001;
@@ -48,7 +48,7 @@
   if(video.volume!==next)video.volume=next;
   held.wrote=video.volume;
  }
- function stop(){run++;level=100;release();reader?.cancel().catch(()=>{});reader=null;const p=port;port=null;try{p?.disconnect();}catch{}}
+ function stop(){run++;cancelRetry?.();level=100;release();reader?.cancel().catch(()=>{});reader=null;const p=port;port=null;try{p?.disconnect();}catch{}}
  function start(session){
   stop();
   const token=run,own=port=chrome.runtime.connect({name:'player-audio:'+session});
@@ -58,20 +58,37 @@
    level=m.level;adjust();
   });
   const alive=()=>token===run&&port===own;
-  const pause=()=>new Promise(resolve=>setTimeout(resolve,RETRY_MS));
-  const fail=reason=>{if(alive()){own.postMessage({error:reason});stop();}};
+  // A content script may outlive the extension context without a disconnect event.
+  const connected=()=>{
+   if(!alive())return false;
+   if(chrome.runtime?.id)return true;
+   stop();return false;
+  };
+  const pause=()=>new Promise(resolve=>{
+   const id=setTimeout(()=>{cancelRetry=null;resolve();},RETRY_MS);
+   cancelRetry=()=>{clearTimeout(id);cancelRetry=null;resolve();};
+  });
+  const post=message=>{try{own.postMessage(message);}catch{stop();}};
+  const fail=reason=>{if(alive()){post({error:reason});if(alive())stop();}};
   void (async()=>{
    if(typeof MediaStreamTrackProcessor!=='function'){fail('unsupported');return;}
-   while(alive()){
+   while(connected()){
     const video=findVideo();let track;adjust();
     // A finished video hands out a track that stays silent after a replay.
-    try{track=video?.ended?undefined:video?.captureStream().getAudioTracks()[0];}
+    try{
+     const stream=video?.ended?undefined:video?.captureStream();
+     track=stream?.getAudioTracks()[0];
+     // Only the first audio copy is consumed, including when retrying a video-only stream.
+     if(stream)for(const copy of stream.getTracks())if(copy!==track)copy.stop();
+    }
     catch(error){fail(error?.name==='NotSupportedError'?'protected':'unsupported');return;}
     if(!track){await pause();continue;}
-    const current=reader=new MediaStreamTrackProcessor({track}).readable.getReader();
-    const feed=mixer(samples=>{if(alive())own.postMessage({pcm:encode(samples)});});
+    let current;
+    try{current=reader=new MediaStreamTrackProcessor({track}).readable.getReader();}
+    catch{track.stop();fail("unsupported");return;}
+    const feed=mixer(samples=>{if(alive())post({pcm:encode(samples)});});
     // YouTube can swap the element, the source or the track without a reload.
-    const watch=setInterval(()=>{if(!alive()||findVideo()!==video||track.readyState==='ended')current.cancel().catch(()=>{});},RETRY_MS);
+    const watch=setInterval(()=>{if(connected()&&(findVideo()!==video||track.readyState==='ended'))current.cancel().catch(()=>{});},RETRY_MS);
     try{
      for(;;){
       const {value,done}=await current.read();
@@ -86,7 +103,7 @@
       }finally{value.close();}
      }
     }catch{}
-    finally{clearInterval(watch);track.stop();}
+    finally{clearInterval(watch);if(reader===current)reader=null;track.stop();}
     if(alive())await pause();
    }
   })();

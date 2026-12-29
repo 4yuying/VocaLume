@@ -6,20 +6,20 @@ import {SpeechResultFilter,cleanText} from '../stream-core.mjs';
 import {Agreement,DecodeQueue,Measurements} from '../streaming.mjs';
 import {PreviewBudget} from '../preview-budget.mjs';
 
-function harness(){
- let listener,capture,now=0;const speech=[],workers=[],messages=[],timers=[];
- class Worker{constructor(url){this.url=url;this.posts=[];workers.push(this);}postMessage(m){this.posts.push(m);}terminate(){this.terminated=true;}}
+function harness(getUserMedia,resume,deliver,creatingWorker){
+ let listener,capture,now=0;const speech=[],workers=[],messages=[],timers=[],contexts=[];
+ class Worker{constructor(url){creatingWorker?.();this.url=url;this.posts=[];workers.push(this);}postMessage(m){this.posts.push(m);}terminate(){this.terminated=true;}}
  class DesktopWorker extends Worker{constructor(){super('speech-desktop');speech.push(this);}}
- class AudioContext{constructor(){this.sampleRate=48000;this.audioWorklet={addModule:async()=>{}};}resume(){}createMediaStreamSource(){return {connect(){},disconnect(){}};}close(){return Promise.resolve();}}
- class AudioWorkletNode{constructor(){this.port={};capture=this;}connect(){}disconnect(){}}
+ class AudioContext{constructor(){contexts.push(this);this.sampleRate=48000;this.audioWorklet={addModule:async()=>{}};}resume(){return resume?.();}createMediaStreamSource(){return {connect(){},disconnect(){}};}close(){this.closed=true;return Promise.resolve();}}
+ class AudioWorkletNode{constructor(){this.port={postMessage:m=>this.command=m};capture=this;}connect(){}disconnect(){}}
  const track={stop(){}};
- const chrome={runtime:{sendMessage:async m=>{messages.push(m);return {ok:true};},onMessage:{addListener:f=>listener=f}}};
+ const chrome={runtime:{sendMessage:async m=>{messages.push(m);return deliver?.(m)??{ok:true};},onMessage:{addListener:f=>listener=f}}};
  const timeout=(fn,ms)=>{const timer={fn,ms,cleared:false};timers.push(timer);return timer;};
  const src=fs.readFileSync(new URL('../offscreen.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
- vm.runInNewContext(src,{chrome,Worker,DesktopWorker,AudioContext,AudioWorkletNode,navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[track],getAudioTracks:()=>[track]})}},SpeechResultFilter,cleanText,Agreement,DecodeQueue,Measurements,PreviewBudget,Date,performance:{now:()=>now},setTimeout:timeout,clearTimeout:t=>{if(t)t.cleared=true;},setInterval:()=>1,clearInterval(){}});
- const call=m=>new Promise(r=>listener(m,{},r));
+ vm.runInNewContext(src,{chrome,Worker,DesktopWorker,AudioContext,AudioWorkletNode,navigator:{mediaDevices:{getUserMedia:getUserMedia??(async()=>({getTracks:()=>[track],getAudioTracks:()=>[track]}))}},SpeechResultFilter,cleanText,Agreement,DecodeQueue,Measurements,PreviewBudget,Date,performance:{now:()=>now},setTimeout:timeout,clearTimeout:t=>{if(t)t.cleared=true;},setInterval:()=>1,clearInterval(){}});
+ const call=(m,sender={})=>new Promise(r=>listener(m,sender,r));
  const fire=ms=>{const t=timers.find(x=>x.ms===ms&&!x.cleared&&!x.fired);assert.ok(t,`missing ${ms} ms timer`);t.fired=true;t.fn();};
- return {call,fire,speech,workers,messages,advance:ms=>{now+=ms;},get capture(){return capture;}};
+ return {call,fire,speech,workers,messages,contexts,advance:ms=>{now+=ms;},get capture(){return capture;}};
 }
 
 test('stale controls cannot stop a replacement capture, even after a seek',async()=>{
@@ -28,6 +28,10 @@ test('stale controls cannot stop a replacement capture, even after a seek',async
  await open('a');await open('b');
  const current=h.speech.at(-1);
  assert.equal(h.speech[0].terminated,true);
+ for(const type of ['offscreen-stop','offscreen-start','offscreen-reset']){
+  assert.equal((await h.call({type,session:'bad'},{tab:{id:7}})).ok,false);
+ }
+ assert.ok(!current.terminated);
  const reset=await h.call({type:'offscreen-reset',owner:'a',session:'late'});
  assert.equal(reset.stale,true);
  assert.equal(reset.ok,false);
@@ -151,6 +155,9 @@ test('a late preview cannot cut new speech after a seek and the next final still
  await worker.onmessage({data:{type:'result',id:1,text:'前の文',guide:{pauseSamples:4800,endSample:6144}}});
  assert.equal(vad.posts.some(m=>m.type==='transcript'),false);
  assert.equal(worker.posts.at(-1).segment,'1:1');
+ assert.equal(worker.posts[0].owner,'before');
+ assert.equal(worker.posts.at(-1).owner,'before');
+ assert.equal(worker.posts.at(-1).session,'after');
  await worker.onmessage({data:{type:'result',id:1,text:'次の文'}});
  const hints=vad.posts.filter(m=>m.type==='transcript');
  assert.deepEqual(hints.map(m=>[m.epoch,m.text]),[[1,'次の文']]);
@@ -200,6 +207,43 @@ test('desktop recovery retries an interrupted preview when no newer work exists'
  h.fire(250);h.speech[1].onmessage({data:{type:'ready',model:'local',dtype:'q4'}});
  assert.equal(h.speech[1].posts.at(-1).id,1,'the still-useful preview is retried');
  await h.call({type:'offscreen-stop'});
+});
+
+test('constructor failures after a crash use the remaining retry and release the graph',async()=>{
+ let fail=false,stops=0;
+ const track={stop(){stops++;}};
+ const h=harness(async()=>({getTracks:()=>[track],getAudioTracks:()=>[track]}),undefined,undefined,
+  ()=>{if(fail)throw Error('worker unavailable');});
+ assert.equal((await h.call({type:'offscreen-start',session:'crash',streamId:'test',mode:'browser'})).ok,true);
+ const [vad,worker]=h.workers;
+ fail=true;worker.onerror();h.fire(250);
+ assert.equal(stops,0);
+ assert.equal(worker.terminated,true);
+ assert.equal(h.messages.some(m=>m.type==='speech-error'),false);
+ h.fire(500);
+ assert.equal(h.messages.filter(m=>m.type==='speech-error').length,1);
+ assert.equal(stops,1);assert.equal(vad.terminated,true);assert.equal(h.contexts[0].closed,true);
+ assert.throws(()=>h.fire(30000),/missing/);
+ assert.throws(()=>h.fire(120000),/missing/);
+ worker.onerror();
+ assert.equal(stops,1);
+ assert.throws(()=>h.fire(250),/missing/);
+});
+
+test('a failed FP32 constructor after profile fallback can still recover',async()=>{
+ let fail=false;
+ const h=harness(undefined,undefined,undefined,()=>{if(fail)throw Error('worker unavailable');});
+ await h.call({type:'offscreen-start',session:'profile',streamId:'test',mode:'browser',speechProfile:'small-fp16'});
+ const [vad,first]=h.workers;
+ fail=true;await first.onmessage({data:{type:'profile-fallback'}});
+ assert.ok(first.terminated);assert.ok(!vad.terminated);
+ fail=false;h.fire(250);
+ const next=h.workers.at(-1);
+ assert.notEqual(next,first);assert.equal(next.posts[0].profile,'default');
+ await next.onmessage({data:{type:'ready'}});
+ assert.equal(h.messages.some(m=>m.type==='speech-error'),false);
+ await h.call({type:'offscreen-stop',owner:'profile'});
+ assert.ok(next.terminated&&vad.terminated);
 });
 
 test('optional FP16 failure terminates its worker before loading FP32',async()=>{
@@ -340,4 +384,293 @@ test('#75 an error from Desktop or Korean Zipformer cannot select the Whisper CP
  const {h,current}=await browserSession({sourceLanguage:'ko'});
  h.workers.find(w=>w.url.includes('zipformer')).onmessage({data:{type:'error',error:invalidGpu}});
  h.fire(250);assert.equal(current().posts[0].device,undefined);
+});
+
+for(const recording of [false,true])test(`desktop VAD warmup preserves ordered packets within the capture budget (recording=${recording})`,async()=>{
+ const h=harness();
+ await h.call({type:'offscreen-start',session:'warm',mode:'desktop',recording});
+ const vad=h.workers[0];
+ for(let i=1;i<=27;i++)h.capture.port.onmessage({data:Float32Array.of(i)});
+ assert.equal(vad.posts.length,1);
+ vad.onmessage({data:{type:'ready'}});
+ assert.equal(vad.posts[1].type,'reset');
+ for(let i=0;i<7;i++)vad.onmessage({data:{type:'processed'}});
+ const audio=vad.posts.filter(m=>m.type==='audio');
+ assert.ok(audio.every(m=>!m.allowPreview&&m.epoch===1&&m.batch.length<=4));
+ assert.deepEqual(audio.flatMap(m=>Array.from(m.batch,x=>x[0])),Array.from({length:recording?27:24},(_,i)=>i+(recording?1:4)));
+ await h.call({type:'offscreen-stop'});
+});
+
+test('a seek discards buffered startup audio and a stop prevents late VAD replay',async()=>{
+ const h=harness();
+ await h.call({type:'offscreen-start',session:'warm',mode:'desktop'});
+ const vad=h.workers[0];
+ h.capture.port.onmessage({data:Float32Array.of(1)});
+ await h.call({type:'offscreen-reset',session:'seek'});
+ h.capture.port.onmessage({data:Float32Array.of(2)});
+ vad.onmessage({data:{type:'ready'}});
+ assert.deepEqual(Array.from(vad.posts.at(-1).batch,x=>x[0]),[2]);
+ await h.call({type:'offscreen-stop'});
+ const count=vad.posts.length;
+ vad.onmessage({data:{type:'ready'}});
+ assert.equal(vad.posts.length,count);
+});
+
+test('first desktop readiness after retry expires old live work only, stale previews cannot delay finals',async()=>{
+ const h=harness();
+ await h.call({type:'offscreen-start',session:'retry',mode:'desktop'});
+ const vad=h.workers[0];
+ vad.onmessage({data:{type:'ready'}});
+ const emit=(id,ago,final=true)=>vad.onmessage({data:{type:'segment',job:{id,epoch:0,final,audio:Float32Array.of(1),audioEndAt:Date.now()-ago,speechEndAt:123}}});
+ emit(1,9000);emit(2,500);
+ h.speech[0].onmessage({data:{type:'error',error:'offline'}});
+ h.fire(250);
+ const worker=h.speech[1];
+ await worker.onmessage({data:{type:'ready'}});
+ assert.equal(worker.posts.at(-1).id,2);
+ assert.equal(worker.posts.at(-1).speechEndAt,123);
+ await worker.onmessage({data:{type:'result',id:2,text:''}});
+ emit(3,9000,false);emit(4,9000);
+ assert.deepEqual(worker.posts.filter(m=>m.type==='decode').map(m=>m.id),[2,4]);
+ await h.call({type:'offscreen-stop'});
+});
+
+test('a superseded stream failure cannot terminate the current tab',async()=>{
+ let rejectOld,first=true;
+ const track={stop(){}};
+ const h=harness(()=>{if(first){first=false;return new Promise((_,reject)=>{rejectOld=reject;});}
+  return Promise.resolve({getTracks:()=>[track],getAudioTracks:()=>[track]});});
+ const old=h.call({type:'offscreen-start',session:'old',mode:'desktop'});
+ await h.call({type:'offscreen-start',session:'new',mode:'desktop'});
+ rejectOld(new Error('cancelled'));
+ assert.equal((await old).ok,false);
+ assert.ok(!h.speech[0].terminated);
+ await h.call({type:'offscreen-stop'});
+});
+
+for(const mode of ['desktop','browser'])test(mode+' recording drains a first partial packet even before VAD is ready',async()=>{
+ const h=harness();
+ await h.call({type:'offscreen-start',session:'tail',mode,recording:true});
+ const vad=h.workers[0],stopping=h.call({type:'offscreen-stop',drain:true});
+ assert.equal(h.capture.command.type,'flush');
+ h.capture.port.onmessage({data:Float32Array.of(.5)});
+ h.capture.port.onmessage({data:{type:'flushed'}});
+ assert.equal((await h.call({type:'offscreen-reset',session:'late'})).ok,false);
+ vad.onmessage({data:{type:'ready'}});
+ assert.equal(vad.posts.at(-1).batch[0][0],.5);
+ vad.onmessage({data:{type:'processed'}});
+ assert.equal(vad.posts.at(-1).type,'flush');
+ vad.onmessage({data:{type:'flushed',epoch:1}});
+ assert.equal((await stopping).ok,true);
+});
+
+for(const recording of [false,true])test('browser cold PCM and distinct finals survive first load, recording='+recording,async()=>{
+ const h=harness();
+ await h.call({type:'offscreen-start',session:'cold',mode:'browser',recording});
+ const [vad,gpu]=h.workers;
+ for(const value of [.25,.5])h.capture.port.onmessage({data:new Float32Array(2048).fill(value)});
+ vad.onmessage({data:{type:'ready'}});
+ const first=vad.posts.at(-1);
+ assert.deepEqual(Array.from(first.batch,x=>x[0]),[.25,.5]);
+ assert.equal(first.allowPreview,false);
+ vad.onmessage({data:{type:'processed',epoch:1}});
+ h.capture.port.onmessage({data:new Float32Array(2048).fill(.75)});
+ assert.equal(vad.posts.at(-1).batch[0][0],.75);
+ assert.equal(vad.posts.at(-1).allowPreview,false);
+ vad.onmessage({data:{type:'processed',epoch:1}});
+ const submit=(id,age)=>vad.onmessage({data:{type:'segment',job:{epoch:1,id,utteranceId:id,final:true,
+  audio:new Float32Array(16000).fill(.25),audioEndAt:Date.now()-age,voicedSeconds:1,sampleCount:id*16000}}});
+ submit(1,9000);submit(2,100);
+ assert.equal(gpu.posts.length,1);
+ await gpu.onmessage({data:{type:'error',error:invalidGpu}});
+ h.fire(250);
+ const cpu=h.workers.at(-1);
+ assert.equal(cpu.posts[0].device,'wasm');
+ await cpu.onmessage({data:{type:'ready'}});
+ const expected=recording?[1,2]:[2];
+ assert.equal(cpu.posts.at(-1).id,expected[0]);
+ await cpu.onmessage({data:{type:'ready'}});
+ await cpu.onmessage({data:{type:'result',id:99,text:'前の文'}});
+ assert.equal(cpu.posts.length,2);
+ for(const id of expected){
+  assert.equal(cpu.posts.at(-1).id,id);
+  await cpu.onmessage({data:{type:'result',id,text:''}});
+ }
+ assert.deepEqual(cpu.posts.slice(1).map(m=>m.id),expected);
+ await h.call({type:'offscreen-stop'});
+});
+
+test('tab startup timeout settles the request and releases a late stream without starting workers',async()=>{
+ let grant,released,stopped=0;
+ const closed=new Promise(resolve=>{released=resolve;});
+ const h=harness(()=>new Promise(resolve=>{grant=resolve;}));
+ const start=h.call({type:'offscreen-start',session:'slow',mode:'desktop'});
+ h.fire(10000);
+ const response=await start;
+ assert.equal(response.ok,false);
+ assert.match(response.error,/逾時/);
+ grant({getTracks:()=>[{stop(){stopped++;released();}}]});
+ await closed;
+ assert.equal(stopped,1);
+ assert.equal(h.workers.length,0);
+});
+
+for(const action of ['stop','ended','timeout'])test(`suspended tab audio releases startup on ${action}`,async()=>{
+ let resume,entered,stopped=0;
+ const waiting=new Promise(resolve=>{entered=resolve;});
+ const track={stop(){stopped++;}};
+ const h=harness(async()=>({getTracks:()=>[track],getAudioTracks:()=>[track]}),()=>new Promise(resolve=>{resume=resolve;entered();}));
+ const start=h.call({type:'offscreen-start',session:'pending',mode:'desktop'});
+ await waiting;
+ if(action==='stop')await h.call({type:'offscreen-stop',owner:'pending'});
+ else if(action==='ended')track.onended();
+ else h.fire(10000);
+ assert.equal((await start).ok,false);
+ assert.equal(stopped,1);
+ assert.equal(track.onended,null);
+ resume();
+ await Promise.resolve();
+ assert.equal(h.workers.length,0);
+ assert.equal(h.capture,undefined);
+});
+
+for(const mode of ['desktop','browser'])test(mode+' preserves retry PCM and distinct repeated finals across transfer',async()=>{
+ const h=harness();
+ await h.call({type:'offscreen-start',session:'pcm',streamId:'test',recording:true,mode});
+ const vad=h.workers[0];
+ vad.onmessage({data:{type:'ready'}});
+ const sent=[];
+ const attach=()=>{
+  const worker=h.workers.at(-1);
+  worker.postMessage=(message,transfer)=>{
+   assert.equal(message.type,'decode');
+   if(mode==='desktop')assert.equal(transfer,undefined);
+   else assert.equal(transfer[0],message.audio.buffer);
+   const delivered=mode==='desktop'?message:structuredClone(message,{transfer});
+   sent.push(delivered);
+   if(mode==='browser')assert.equal(message.audio.byteLength,0);
+  };
+  worker.onmessage({data:{type:'ready',model:'test'}});
+  return worker;
+ };
+ const first=attach();
+ const make=()=>Float32Array.of(9,-.25,0,.125,8).subarray(1,4);
+ const one=make(),two=make();
+ const submit=(id,audio)=>vad.onmessage({data:{type:'segment',job:{epoch:0,id,utteranceId:id,utteranceEnd:true,
+  final:true,audio,audioEndAt:Date.now(),speechAt:Date.now()-1,sampleCount:audio.length}}});
+ submit(1,one);submit(2,two);
+ assert.equal(sent.length,1);
+ if(mode==='desktop')assert.equal(sent[0].audio,one);
+ await first.onmessage({data:{type:'error',error:'interrupted'}});
+ h.fire(250);
+ const retry=attach();
+ assert.deepEqual(sent.map(m=>m.id),[1,1]);
+ await retry.onmessage({data:{type:'result',id:1,text:''}});
+ assert.deepEqual(sent.map(m=>m.id),[1,1,2]);
+ for(const audio of [one,two,...sent.map(m=>m.audio)])assert.deepEqual(Array.from(audio),[-.25,0,.125]);
+ if(mode==='desktop'){assert.equal(sent[1].audio,one);assert.equal(sent[2].audio,two);}
+ await h.call({type:'offscreen-stop'});
+});
+
+test('desktop adapter encodes exactly the borrowed PCM view without changing its backing bytes',async()=>{
+ const sent=[];
+ const chrome={runtime:{onMessage:{addListener(){},removeListener(){}},
+  sendMessage:async m=>{sent.push(m);return {ok:true,text:{text:''}};}}};
+ const source=fs.readFileSync(new URL('../desktop-worker.js',import.meta.url),'utf8').replace('export class DesktopWorker','class DesktopWorker');
+ const Adapter=vm.runInNewContext(source+'\nDesktopWorker',{chrome,crypto:{randomUUID:()=> 'test'},btoa});
+ const adapter=new Adapter();
+ const pcm=Float32Array.of(99,.125,-0,-.75,88),view=pcm.subarray(1,4);
+ const before=Buffer.from(new Uint8Array(pcm.buffer));
+ const expected=before.subarray(view.byteOffset,view.byteOffset+view.byteLength).toString('base64');
+ adapter.postMessage({type:'decode',id:1,audio:view,final:false});
+ adapter.postMessage({type:'decode',id:1,audio:view,final:true,owner:'before',session:'after'});
+ assert.equal(sent[1].owner,'before');
+ assert.equal(sent[1].session,'after');
+ assert.deepEqual(sent.map(m=>m.audio),[expected,expected]);
+ await Promise.resolve();
+ assert.deepEqual(Buffer.from(pcm.buffer),before);
+ adapter.terminate();
+});
+
+test('a rejected browser final from before a seek cannot stop the new timeline',async()=>{
+ let reject;
+ const h=harness(undefined,undefined,m=>m.type==='speech-result'?new Promise((_,fail)=>{reject=fail;}):undefined);
+ await h.call({type:'offscreen-start',mode:'browser',session:'one',recording:true});
+ const [vad,worker]=h.workers;
+ vad.onmessage({data:{type:'ready'}});
+ await worker.onmessage({data:{type:'ready'}});
+ const submit=epoch=>vad.onmessage({data:{type:'segment',job:{epoch,id:1,utteranceId:1,
+  final:true,audio:new Float32Array(16000),audioEndAt:Date.now(),voicedSeconds:1,sampleCount:16000}}});
+ submit(0);
+ const first=worker.onmessage({data:{type:'result',id:1,text:'今日は晴れです。'}});
+ await h.call({type:'offscreen-reset',owner:'one',session:'two'});
+ submit(1);
+ reject(Error('old channel closed'));
+ await first;
+ assert.equal(h.messages.some(m=>m.type==='speech-error'),false);
+ assert.equal(worker.posts.at(-1).segment,'1:1');
+ assert.ok(!worker.terminated);
+ await h.call({type:'offscreen-stop'});
+});
+
+for(const recording of [false,true])test('long first desktop wait preserves queue policy, recording='+recording,async()=>{
+ const h=harness();
+ await h.call({type:'offscreen-start',session:'busy',mode:'desktop',recording});
+ const vad=h.workers[0],worker=h.speech[0];
+ vad.onmessage({data:{type:'ready'}});
+ const now=Date.now();
+ for(let id=1;id<=61;id++){
+  vad.onmessage({data:{type:'segment',job:{id,epoch:0,final:true,audio:Float32Array.of(1),
+   audioEndAt:id<60?now-(60-id)*5000:now}}});
+ }
+ const errors=h.messages.filter(m=>m.type==='speech-error');
+ if(recording){
+  assert.equal(errors.length,1);
+  assert.match(errors[0].error,/積壓/);
+ }else{
+  assert.equal(errors.length,0);
+  await worker.onmessage({data:{type:'ready'}});
+  assert.equal(worker.posts.at(-1).id,60);
+  await worker.onmessage({data:{type:'result',id:60,text:''}});
+  assert.deepEqual(worker.posts.filter(m=>m.type==='decode').map(m=>m.id),[60,61]);
+ }
+ await h.call({type:'offscreen-stop'});
+});
+
+for(const phase of ['worker','resume'])test('a synchronous '+phase+' failure releases the partial warmup graph before a cold start',async()=>{
+ let first=true;
+ const failOnce=at=>{if(first&&phase===at){first=false;throw Error('warmup failed');}};
+ const h=harness(undefined,()=>{failOnce('resume');return Promise.resolve();},undefined,()=>failOnce('worker'));
+ assert.equal((await h.call({type:'offscreen-prepare'})).ok,false);
+ assert.equal(h.contexts[0].closed,true);
+ if(phase==='worker')assert.equal(h.workers.length,0);
+ else assert.equal(h.workers[0].terminated,true);
+ assert.equal((await h.call({type:'offscreen-start',session:'cold',mode:'desktop',streamId:'test'})).ok,true);
+ assert.equal(h.contexts.length,2);
+ assert.equal(h.workers.filter(w=>w.url.startsWith('vad')&&!w.terminated).length,1);
+ await h.call({type:'offscreen-stop',owner:'cold'});
+ assert.equal(h.contexts[1].closed,true);
+});
+
+for(const failure of ['none','before','opening'])test('prepared VAD worker error: '+failure,async()=>{
+ const h=harness(undefined,async()=>{});
+ await h.call({type:'offscreen-prepare'});
+ const first=h.workers[0];
+ assert.equal(first.posts[0].type,'load');
+ if(failure==='before')first.onerror({});
+ const opening=h.call({type:'offscreen-start',session:'prepared',mode:'desktop',streamId:'test'});
+ if(failure==='opening')first.onerror({});
+ assert.equal((await opening).ok,true);
+ const detectors=h.workers.filter(w=>w.url.startsWith('vad'));
+ assert.equal(detectors.length,failure==='none'?1:2);
+ assert.equal(Boolean(first.terminated),failure!=='none');
+ assert.equal(detectors.flatMap(w=>w.posts).filter(m=>m.type==='init').length,1);
+ assert.equal(h.speech.length,1);
+ const detector=detectors.at(-1);
+ h.capture.port.onmessage({data:new Float32Array(2048)});
+ detector.onmessage({data:{type:'ready'}});
+ assert.equal(detector.posts.at(-1).type,'audio');
+ detector.onerror({});
+ assert.equal(h.messages.filter(m=>m.type==='speech-error').length,1);
+ assert.equal(detector.terminated,true);
 });

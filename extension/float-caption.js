@@ -7,9 +7,14 @@
  const view=root.captionWindow=new window.JtlCaptionWindow(root,'floatingCaptionRect');
  const lease=globalThis.VocaLumeDomChanges.captionLease();
  let generation=0,closed=false;
- const mount=()=>{const host=document.fullscreenElement||document.body;if(!closed&&host&&root.parentElement!==host)host.append(root);};
+ const mount=()=>{if(!valid())return;const host=document.fullscreenElement||document.body;if(host&&root.parentElement!==host)host.append(root);};
+ function valid(){
+  if(closed)return false;
+  if(chrome.runtime?.id)return true;
+  close();return false;
+ }
  function render(item){
-  if(closed)return;
+  if(!valid()||(document.hidden&&view.visible===false))return;
   // X Spaces manages its own captions. Hiding a tab never stops capture.
   const allowed=!document.hidden&&!document.querySelector('.jtl-x-live');
   const {rows}=lease.read(allowed?item:null,()=>render(null));
@@ -18,8 +23,9 @@
  function close(){
   if(closed)return;
   closed=true;generation++;lease.cancel();
-  chrome.runtime.onMessage.removeListener(update);
-  chrome.storage.onChanged.removeListener(restyle);
+  // On extension reload the event objects may already have been invalidated.
+  try{chrome.runtime.onMessage.removeListener(update);}catch{}
+  try{chrome.storage.onChanged.removeListener(restyle);}catch{}
   document.removeEventListener('fullscreenchange',mount);
   document.removeEventListener('visibilitychange',refresh);
   view.dispose();root.remove();
@@ -30,14 +36,14 @@
   if(m.running===false)close();else render(m.item);
  }
  function refresh(){
-  if(closed)return;
+  if(!valid())return;
   const requested=++generation;
   render(null);
   if(document.hidden)return;
   chrome.runtime.sendMessage({type:'subtitles'}).then(reply=>{
    if(closed||requested!==generation||!reply?.ok)return;
    if(reply.text?.running)render(reply.text.items?.at(-1));else close();
-  },()=>{});
+  },()=>{valid();});
  }
  function restyle(changes,area){if(!closed&&area==='local'&&changes.subtitleSettings)view.apply(changes.subtitleSettings.newValue||{});}
  chrome.runtime.onMessage.addListener(update);

@@ -12,7 +12,7 @@
     ? value.slice(6) : undefined;
   const valid = value => ids.has(value) || localName(value) !== undefined;
   const normalize = value => valid(value) ? value : 'auto';
-  const language = code => code === 'zh' ? 'zh-Hant-TW' :
+  const language = code => code === 'zh' ? 'zh-Hant-TW' : code === 'yue' ? 'yue' :
     typeof code === 'string' && /^[a-z]{2}(?:-[A-Za-z]{2,4}){0,2}$/.test(code) ? code : '';
   const tc = '"PingFang TC", "Microsoft JhengHei UI", "Microsoft JhengHei", "Noto Sans TC", "Noto Sans CJK TC", sans-serif';
   const jp = '"Hiragino Sans", "Yu Gothic UI", "Yu Gothic", "Meiryo", "Noto Sans JP", "Noto Sans CJK JP", sans-serif';
@@ -35,7 +35,7 @@
   };
   function family(choice, code, dyslexia = false) {
     const tag = language(code);
-    const index = /^zh-(?:Hant(?:-TW)?|TW)$/i.test(tag) ? 1 : /^ja\b/.test(tag) ? 2 : /^ko\b/.test(tag) ? 3 : 0;
+    const index = tag === 'yue' || /^zh-(?:Hant(?:-TW)?|TW)$/i.test(tag) ? 1 : /^ja\b/.test(tag) ? 2 : /^ko\b/.test(tag) ? 3 : 0;
     const value = normalize(choice);
     const name = localName(value)?.trim();
     const fallback = stacks.sans[index];

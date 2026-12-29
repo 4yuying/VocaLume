@@ -103,6 +103,43 @@ test('single-pair mode waits for Chinese even when the next sentence has already
  await call({type:'subtitle-control',action:'stop'});assert.equal(timers.size,0);
 });
 
+test('a refused preview with no source cannot block the next live final',async()=>{
+ let listener,client,rejected;
+ class NativeClient{
+  constructor(){client=this;}
+  async request(op,fields){
+   if(op!=='decode')return {};
+   if(fields.segment.endsWith(':1:2')){
+    rejected=fields.segment;
+    if(!fields.final)this.onEvent({event:'caption',segment:rejected,result:{text:'が',interim:true}});
+    return {text:'',translated:''};
+   }
+   return fields.final?{text:'今日は晴れです。',translated:'今天是晴天。'}:{text:'',busy:true};
+  }
+ }
+ const chrome={storage:{local:{get:async()=>({speechMode:'desktop',subtitleSettings:{captionMode:'realtime'}}),set:async()=>{}}},
+  tabs:{sendMessage:async()=>{},onRemoved:{addListener(){}}},offscreen:{hasDocument:async()=>true},
+  tabCapture:{getMediaStreamId:async()=>'stream'},runtime:{getURL:p=>'chrome-extension://test/'+p,
+   onMessage:{addListener:f=>listener=f},sendMessage:async()=>({ok:true})}};
+ const source=fs.readFileSync(new URL('../background.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
+ vm.runInNewContext(source,{...cloudApi,...taiwanChinese,...youtubeGlossary,chrome,NativeClient,RecordingQueue,ResultGate,CueCursor,...policy,URLSearchParams,AbortSignal,AbortController,Date});
+ const call=(m,s={})=>new Promise(resolve=>listener(m,s,resolve));
+ await call({type:'subtitle-control',action:'start',tabId:7});
+ const submit=(segment,final)=>call({type:'desktop-request',op:'decode',segment,final,audio:'test',
+  speechAt:Date.now()-1000,audioEndAt:Date.now()},{url:'chrome-extension://test/offscreen.html'});
+ assert.equal((await submit('1:1',false)).text.busy,true);
+ const visible=async()=>(await call({type:'subtitles'},{tab:{id:7}})).text.items;
+ await submit('1:2',false);
+ assert.equal((await visible())[0].original,'が');
+ await submit('1:2',true);
+ assert.equal((await visible()).length,0);
+ client.onEvent({event:'caption',segment:rejected,result:{text:'が',interim:true}});
+ assert.equal((await visible()).length,0);
+ await submit('2:1',true);
+ assert.equal((await call({type:'subtitles'},{tab:{id:7}})).text.items[0].translated,'今天是晴天。');
+ await call({type:'subtitle-control',action:'stop'});
+});
+
 test('desktop diagnostics measure final-source and final-translation delivery once per cue',async()=>{
  let listener,client,clock=2000,segment;
  class Clock extends Date {static now(){return clock;}}
@@ -166,6 +203,9 @@ test('an expired audio preview may deliver the current final once, without reope
  assert.equal((await rows()).length,0);
  deliver('1');
  assert.equal((await rows()).length,0);
+ deliver('1',{text:'今日は晴れです！',correction:true,revision:1});
+ assert.equal((await rows()).length,0,'a source correction cannot reopen a hidden row');
+ assert.equal((await call({type:'recording-export'})).text[0].original,'今日は晴れです！');
  await submit('2');clock+=3100;
  await submit('2',true,5100);
  deliver('2');
@@ -179,8 +219,42 @@ test('an expired audio preview may deliver the current final once, without reope
  assert.equal((await rows())[0].translated,'','a newer row wins');
  clock+=3120;await submit('5',true,2900);
  await call({type:'subtitle-control',action:'stop'});
+ const stopped=(await call({type:'health'})).text;
+ const count=stopped.diagnostics.deliveryMetrics.endToTranslationMs.count;
  deliver('5');
+ const late=(await call({type:'health'})).text;
+ assert.equal(late.modelStatus,'已停止');
+ assert.equal(late.diagnostics.deliveryMetrics.endToTranslationMs.count,count);
  assert.equal((await rows()).length,0);
  const values=(await call({type:'recording-export'})).text;
+ assert.ok(values.every(row=>row.direction==='ja-zh'));
  assert.equal(values.filter(x=>x.translated==='今天是晴天。').length,5);
+});
+
+test('a corrected source with the same translation keeps both paused records complete',async()=>{
+ let listener,client;const segments=[];
+ class NativeClient {
+  constructor(){client=this;}
+  async request(op,fields){
+   if(op!=='decode')return {};
+   segments.push(fields.segment);
+   return {text:'もう着いたよ',translated:'我已經到了。'};
+  }
+ }
+ const chrome={storage:{local:{get:async()=>({speechMode:'desktop',subtitleSettings:{captionMode:'record'},languageSettings:{speechTarget:'zh'},recordedCaptions:[]}),set:async()=>{}}},tabs:{sendMessage:async()=>{},onRemoved:{addListener(){}}},offscreen:{hasDocument:async()=>true},tabCapture:{getMediaStreamId:async()=> 'stream'},runtime:{getURL:p=>'chrome-extension://test/'+p,onMessage:{addListener:f=>listener=f},sendMessage:async()=>({ok:true})}};
+ const source=fs.readFileSync(new URL('../background.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
+ vm.runInNewContext(source,{...cloudApi,...taiwanChinese,...youtubeGlossary,chrome,NativeClient,RecordingQueue,ResultGate,CueCursor,...policy,URLSearchParams,AbortSignal,AbortController,Date});
+ const call=(m,s={})=>new Promise(resolve=>listener(m,s,resolve));
+ await call({type:'subtitle-control',action:'start',tabId:7});
+ const at=Date.now()-3000;
+ for(let i=0;i<2;i++)await call({type:'desktop-request',op:'decode',segment:String(i),utterance:String(i),final:true,audio:'test',speechAt:at+i*1600,audioEndAt:at+i*1600+800},{url:'chrome-extension://test/offscreen.html'});
+ const send=result=>client.onEvent({event:'caption',segment:segments[0],result});
+ send({text:'もう着いたよ。',translated:'我已經到了。',correction:true,revision:1});
+ send({text:'途中',translated:'仍在路上',interim:true,finalPreview:true,targetLanguage:'zh'});
+ send({text:'もう着いたよ',translated:'我已經到了。',final:true});
+ const rows=(await call({type:'recording-export'})).text;
+ assert.deepEqual(Array.from(rows,r=>[r.original,r.translated,r.state]),[
+  ['もう着いたよ。','我已經到了。','done'],['もう着いたよ','我已經到了。','done']
+ ]);
+ await call({type:'subtitle-control',action:'stop'});
 });

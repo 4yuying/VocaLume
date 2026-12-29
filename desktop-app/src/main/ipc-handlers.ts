@@ -4,6 +4,7 @@ import { registerSettingsIpc } from './ipc/settings-ipc'
 import { registerSessionIpc } from './ipc/session-ipc'
 import { registerDisplayIpc } from './ipc/display-ipc'
 import { registerAudioIpc } from './ipc/audio-ipc'
+import { registerLibraryIpc } from './ipc/library-ipc'
 import { registerModelIpc } from './ipc/model-ipc'
 import { registerTtsIpc } from './ipc/tts-ipc'
 import { registerVirtualMicIpc } from './ipc/virtual-mic-ipc'
@@ -24,6 +25,7 @@ export function registerIpcHandlers(ctx: AppContext): void {
   registerSessionIpc(ctx)
   registerDisplayIpc(ctx)
   registerModelIpc()
+  registerLibraryIpc(ctx)
   registerAudioIpc(ctx)
   registerTtsIpc(ctx)
   registerVirtualMicIpc(ctx)

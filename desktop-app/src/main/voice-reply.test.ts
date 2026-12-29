@@ -93,3 +93,20 @@ describe('voice reply', () => {
     await reply.dispose()
   })
 })
+
+it('does not load a cancelled reply and distinguishes aborted speech from silence', async () => {
+  const { reply, stt, createSTT, translate, voice } = setup(null)
+  const turn = new AbortController()
+  try {
+    await expect(reply.reply(speech, 'zh', 'ja', AbortSignal.abort(new Error('cancelled')))).rejects.toThrow('cancelled')
+    expect(createSTT).not.toHaveBeenCalled()
+    stt.processAudio.mockImplementationOnce(async () => {
+      turn.abort(new Error('cancelled'))
+      return null
+    })
+    await expect(reply.reply(speech, 'zh', 'ja', turn.signal)).rejects.toThrow('cancelled')
+    expect(stt.processAudio).toHaveBeenCalledWith(speech, VOICE_REPLY_SAMPLE_RATE, undefined, turn.signal)
+    expect(translate).not.toHaveBeenCalled()
+    expect(voice).not.toHaveBeenCalled()
+  } finally { await reply.dispose() }
+})

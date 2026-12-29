@@ -35,6 +35,7 @@ function sourceFiles(root) {
     }
   }
   for (const name of ['package.json', 'package-lock.json', 'electron.vite.config.ts', 'electron-builder.yml', 'tsconfig.json', 'tsconfig.node.json', 'tsconfig.web.json',
+    'scripts/fix-whisper-addon.js', 'scripts/windows-whisper.cjs', 'scripts/verify-runtime-files.cjs', 'scripts/mac-portaudio.cjs', 'scripts/verify-media.cjs',
     'scripts/after-pack.js', 'scripts/before-pack.cjs', 'scripts/build-app.cjs', 'scripts/build-provenance.cjs', 'scripts/build-plamo-metal.cjs', 'scripts/plamo-metal.mm', 'scripts/plamo-page.mm', 'scripts/live-speaker.swift', 'scripts/voice-tone.swift', 'scripts/capture-claim.swift', 'scripts/apple-stt/Sources/main.swift']) {
     const file = path.join(root, name)
     if (fs.existsSync(file)) files.push({ path: name, sha256: digest(fs.readFileSync(file)) })
@@ -50,6 +51,7 @@ function outputFiles(root) {
   for (const required of ['out/main/index.js', 'out/main/slm-worker.js', 'out/preload/index.js', 'out/renderer/index.html']) {
     if (!outputs.some(file => file.path === required)) throw Error('Missing production build: ' + required)
   }
+  if (outputs.some(file => /\.gguf$/i.test(file.path))) throw Error('Unexpected model weight in production output')
   if (outputs.some(file => /\.(?:test|spec)\.|\.tsbuildinfo$|\.d\.ts(?:\.map)?$/.test(file.path))) {
     throw Error('Typecheck or test artifacts are present in production output; run npm run build again')
   }

@@ -5,19 +5,19 @@ import fs from 'node:fs';
 
 /** Live chat and comment translation with a recyclable node, as a virtualized
  * list gives us: the same element object is reused for a different message. */
-function setup(semanticOnly=false,titleConfig=null){
+function setup(semanticOnly=false,titleConfig=null,subframe=false){
  const chat=[], comments=[], labels=[], requests=[], statusRequests=[], rendered=[], intervals=new Map(), selectors=[], events={}, listeners=[]; let change, navigate;
  let now=Date.now(), nativeText='', nativeContainer, fastRead, nativeMutation;
  const leases=new Map();
  const video={tagName:'VIDEO',paused:false,seeking:false};
  const makeLine=()=>({className:'',textContent:'',dataset:{},children:[],isConnected:false,
   classList:{add(){},remove(){},toggle(){}},style:{setProperty(){}},
-  setAttribute(){},append(...kids){this.children.push(...kids);},replaceChildren(...kids){this.children=kids;},
+  attrs:new Map(),setAttribute(name,value){this.attrs.set(name,value);},append(...kids){this.children.push(...kids);},replaceChildren(...kids){this.children=kids;},
   addEventListener(name,fn){this['on'+name]=fn;},insertAdjacentElement(){},remove(){this.removed=true;this.isConnected=false;}});
  const makeNode=text=>{
   const lines=[];
   const node={textContent:text,isConnected:true,lines,
-   closest(){return node;},
+   closest(selector){return selector==='h1'?node:null;},
    parentElement:{querySelector:selector=>selector.includes('jtl-')?lines.find(l=>!l.removed):null},
    get nextElementSibling(){return lines.find(line=>!line.removed)||null;},
    insertAdjacentElement(_,line){
@@ -27,10 +27,12 @@ function setup(semanticOnly=false,titleConfig=null){
   return node;
  };
  const title=titleConfig?makeNode(titleConfig.text):null;
- const overlay={...makeLine(),captionWindow:{render:rows=>rendered.push(rows)}};
- const player={classList:{toggle(){},remove(){}}};
- const document={documentElement:{},
-  querySelector:selector=>selector==='#movie_player .ytp-caption-window-container'?nativeContainer:selector==='#jtl-subtitles'?overlay:selector==='#movie_player'?player:selector==='#movie_player video'?video:selector===titleConfig?.selector?title:null,
+ const body={append(node){node.parentElement=this;node.isConnected=true;}};
+ const overlay={...makeLine(),captionWindow:{render:rows=>rendered.push(rows),dispose(){this.disposed=true;}}};
+ body.append(overlay);
+ const player={toggles:0,classList:{toggle(){player.toggles++;},remove(){}}};
+ const document={documentElement:{},body,
+  querySelector:selector=>selector==='#movie_player .ytp-caption-window-container'?nativeContainer:selector==='#jtl-subtitles'?(overlay.isConnected?overlay:null):selector==='#movie_player'?player:selector==='#movie_player video'?video:selector===titleConfig?.selector?title:null,
   // Match the live-chat message selector only; the composer selector also
   // mentions yt-live-chat and must not receive these nodes.
   querySelectorAll:selector=>{
@@ -46,12 +48,16 @@ function setup(semanticOnly=false,titleConfig=null){
    return [];
   },
   createElement:()=>makeLine(),
-  addEventListener:(name,fn)=>{events[name]=fn;if(name==='yt-navigate-start')navigate=fn;}};
+  addEventListener:(name,fn)=>{
+   const prior=events[name];
+   events[name]=name==='visibilitychange'&&prior?()=>{prior();fn();}:fn;
+   if(name==='yt-navigate-start')navigate=fn;
+  }};
  const location=new URL('https://www.youtube.com/watch?v=fixture');
- const window={location};window.top=window;
+ const window={location};window.top=subframe?{location}:window;
  const chrome={storage:{local:{get:()=>Promise.resolve({websiteTextOptInEnabled:true})},
    onChanged:{addListener:f=>change=f}},
-  runtime:{onMessage:{addListener:f=>listeners.push(f)},sendMessage:(message,reply)=>(message.type==='subtitles'?statusRequests:requests).push({message,reply})}};
+  runtime:{id:'vl',onMessage:{addListener:f=>listeners.push(f)},sendMessage:(message,reply)=>(message.type==='subtitles'?statusRequests:requests).push({message,reply})}};
  let scan;
  const root={nodeType:1,isConnected:true,closest:()=>null,matches:()=>false,querySelectorAll:document.querySelectorAll};
  vm.runInNewContext(['translation-guards.js','dom-changes.js','content.js'].map(file=>fs.readFileSync(new URL(`../${file}`,import.meta.url),'utf8')).join('\n'),
@@ -67,7 +73,7 @@ function setup(semanticOnly=false,titleConfig=null){
   hasPageObserver:()=>typeof scan==='function',
   change:values=>change(Object.fromEntries(Object.entries(values).map(([key,newValue])=>[key,{newValue}])),'local'),
   scan:()=>scan([{type:'childList',target:root,addedNodes:[root],removedNodes:[]}]),navigate:href=>{if(href)window.location.href=href;navigate?.();},runtime:chrome.runtime,
-  rendered,overlay,leases,get now(){return now/1000;},
+  rendered,overlay,leases,player,get now(){return now/1000;},
   elapse(ms){
    now+=ms;
    for(const [fn,at] of [...leases])if(at<=now&&leases.delete(fn))fn();
@@ -428,6 +434,49 @@ test('a queued duplicate remains valid after its first consumer leaves the scree
  assert.equal(second.lines[0].textContent,'中：這是同一則留言');
 });
 
+for(const hidden of [false,true])test('extension invalidation retires YouTube timers and the CC observer, hidden='+hidden,async()=>{
+ const t=setup();await settle();
+ t.mountCC();
+ const line={id:'a',original:'最初の字幕',expiresAt:t.now+5};
+ t.push(line,true,0);t.poll();
+ const pending=t.statusRequests.at(-1);
+ assert.ok(t.observing());assert.ok(t.leases.size>0);
+ if(hidden)t.visible(false);
+ t.redraw('次の字幕');
+ t.runtime.id=undefined;
+ await t.intervals.get(700)();
+ assert.equal(t.intervals.size,0);assert.equal(t.leases.size,0);assert.equal(t.observing(),false);
+ assert.equal(t.overlay.captionWindow.disposed,true);assert.equal(t.overlay.isConnected,false);
+ const count=t.rendered.length;
+ t.frame();t.elapse(6000);pending.reply({ok:true,text:{running:true,items:[line]}});
+ await settle();
+ assert.equal(t.rendered.length,count);assert.equal(t.requests.length,0);
+ assert.equal(t.intervals.size,0);
+});
+
+test('a background tab drops a detached player subtree without stopping its capture',async()=>{
+ const t=setup();await settle();
+ t.push({id:1,original:'元の動画',expiresAt:t.now+5},true,false);
+ t.visible(false);t.overlay.isConnected=false;
+ await t.intervals.get(700)();
+ assert.equal(t.overlay.captionWindow.disposed,true);
+ assert.equal(t.statusRequests.length,0);
+ assert.ok(t.intervals.has(700));
+ t.push(null,false);assert.equal(t.intervals.size,0);
+});
+
+test('a detached YouTube window is reused after a player container replacement',async()=>{
+ const t=setup();await settle();
+ const first={id:1,original:'最初',expiresAt:t.now+5};
+ t.push(first,true,false);
+ t.overlay.isConnected=false;t.overlay.parentElement=null;
+ t.push({...first,id:2,original:'次の字幕'},true,false);
+ assert.equal(t.overlay.isConnected,true);
+ assert.equal(t.rendered.at(-1)[0].id,2);
+ assert.ok(!t.overlay.captionWindow.disposed);
+ t.push(null,false);assert.equal(t.leases.size,0);
+});
+
 test('returning to YouTube never paints a hidden tab caption while waiting for fresh status',async()=>{
  const t=setup();await settle();
  const first={id:'a',original:'しばらく待って',expiresAt:t.now+5};
@@ -435,7 +484,12 @@ test('returning to YouTube never paints a hidden tab caption while waiting for f
  assert.equal(t.rendered.at(-1)[0].id,'a');
  t.visible(false);
  assert.equal(t.rendered.at(-1).length,0);
+ const cleared=t.rendered.length,toggles=t.player.toggles;
  t.push({...first,id:'b'},true,false);
+ t.push({recordingRows:[first,first,first,first],expiresAt:first.expiresAt},true,false);
+ assert.equal(t.rendered.length,cleared);
+ assert.equal(t.leases.size,0);
+ assert.equal(t.player.toggles,toggles);
  assert.equal(t.rendered.at(-1).length,0);
  assert.ok(t.intervals.has(700),'hiding a tab does not stop capture');
  t.visible(true);
@@ -443,6 +497,21 @@ test('returning to YouTube never paints a hidden tab caption while waiting for f
  t.statusRequests.at(-1).reply({ok:true,text:{running:true,nativeCaptions:false,items:[{...first,id:'c'}]}});
  await settle();
  assert.equal(t.rendered.at(-1)[0].id,'c');
+});
+
+test('hidden YouTube still forwards cue changes, renewals and stop without repainting',async()=>{
+ const t=setup();await settle();
+ t.push({original:'最初',expiresAt:t.now+5},true);
+ t.visible(false);
+ const cleared=t.rendered.length,toggles=t.player.toggles;
+ t.native('配信ありがとう',0);
+ t.native('配信ありがとう',700);
+ t.native('またね',350);
+ t.push(null,false);
+ assert.deepEqual(t.requests.map(x=>x.message.text),['配信ありがとう','配信ありがとう','またね']);
+ assert.equal(t.rendered.length,cleared);
+ assert.equal(t.player.toggles,toggles);
+ assert.equal(t.intervals.size,0);
 });
 
 test('an older subtitle poll cannot clear a newly pushed caption',async()=>{
@@ -681,4 +750,83 @@ test('native CC redraws share one quick read, detach on stop and never leak acro
  t.redraw('停止後は送らない');t.push(null,false,1);t.frame();
  assert.equal(t.observing(),false);
  assert.equal(t.requests.at(-1).message.text,'新しい動画です。');
+});
+
+test('YouTube live chat never sends a hidden fallback, editor descendant or sensitive label',async()=>{
+ const t=setup();await settle();
+ const node=t.makeNode('この文字は非表示です。');
+ node.innerText='';
+ t.chat.push(node);t.scan();await settle();
+ assert.equal(t.requests.length,0);
+ node.innerText='認\u200b証コードです。';
+ t.scan();await settle();
+ assert.equal(t.requests.length,0);
+ node.innerText='もうすぐ始まります。';
+ node.firstElementChild={};
+ node.querySelector=s=>s.includes('[contenteditable]')?node.firstElementChild:null;
+ t.scan();await settle();
+ assert.equal(t.requests.length,0);
+ node.firstElementChild=null;
+ t.scan();await settle();
+ assert.equal(t.requests.length,1);
+ assert.equal(t.requests[0].message.text,node.innerText);
+ assert.equal(node.lines[0].attrs.get('data-vlr'),'');
+ node.inert=true;
+ t.requests[0].reply({ok:true,text:'即將開始。'});await settle();
+ assert.equal(node.lines.filter(line=>line.isConnected).length,0);
+ node.inert=false;
+ t.scan();await settle();
+ assert.equal(node.lines.find(line=>line.isConnected).textContent,'中：即將開始。');
+});
+
+test('queued YouTube messages are rechecked before sending and old replies cannot repaint a recycled editor',async()=>{
+ const t=setup();await settle();
+ for(let i=0;i<5;i++)t.chat.push(t.makeNode('本日の配信を楽しみにしています。'+i));
+ t.scan();await settle();
+ assert.equal(t.requests.length,3);
+ for(const node of t.chat)node.isContentEditable=true;
+ for(const r of t.requests.slice())r.reply({ok:true,text:'期待今天的直播。'});
+ await settle();await settle();
+ assert.equal(t.requests.length,3);
+ assert.ok(t.chat.every(node=>node.lines.every(line=>!line.isConnected)));
+});
+
+test('a new video without navigation events cannot reuse a pending live message owner',async()=>{
+ const t=setup();await settle();
+ const node=t.makeNode('今日も配信ありがとう。');
+ t.chat.push(node);t.scan();await settle();
+ assert.equal(t.requests.length,1);
+ t.changeVideo('next');t.scan();await settle();
+ assert.equal(t.requests.length,2);
+ t.requests[0].reply({ok:true,text:'上個影片'});await settle();
+ assert.equal(node.lines.filter(l=>l.isConnected).length,1);
+ assert.doesNotMatch(node.lines.find(l=>l.isConnected).textContent,/上個影片/u);
+ t.requests[1].reply({ok:true,text:'這個影片'});await settle();
+ assert.equal(node.lines.find(l=>l.isConnected).textContent,'中：這個影片');
+ t.scan();await settle();
+ assert.equal(t.requests.length,2);
+});
+
+test('a returning live chat frame recovers missed rows once without top-frame polling',async()=>{
+ const t=setup(false,null,true);await settle();
+ const queries=()=>t.selectors.filter(s=>s.includes('yt-live-chat-text-message-renderer')).length;
+ const before=queries();
+ t.visible(false);
+ const row=t.makeNode('新しい配信を楽しみにしています。');t.chat.push(row);
+ await settle();
+ assert.equal(queries(),before);
+ assert.equal(t.requests.length,0);
+ t.visible(true);await settle();
+ assert.equal(queries(),before+1);
+ assert.deepEqual(t.requests.map(r=>r.message.text),[row.textContent]);
+ t.requests[0].reply({ok:true,text:'期待新直播。'});await settle();
+ t.visible(false);t.visible(true);await settle();
+ assert.equal(t.requests.length,1);
+ assert.equal(row.lines.filter(l=>l.isConnected).length,1);
+ t.toggle(false);t.visible(false);
+ t.chat.push(t.makeNode('停止中のコメントです。'));
+ t.visible(true);await settle();
+ assert.equal(t.requests.length,1);
+ assert.equal(t.statusRequests.length,0);
+ assert.equal(t.intervals.size,0);
 });

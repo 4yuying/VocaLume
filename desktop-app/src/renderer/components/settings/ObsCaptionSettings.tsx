@@ -1,11 +1,13 @@
 import { FittingSelect } from './FittingSelect'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { retainObsStatus, watchObsStatus } from './obs-status-watch'
 import { obsCaptionTimeouts } from '../../../obs-caption-timeout'
 import { t } from '../../ui-language'
 
 type Status = Awaited<ReturnType<Window['api']['obsCaptionStatus']>>
 
-export function ObsCaptionSettings() {
+export function ObsCaptionSettings({ active = true }: { active?: boolean }) {
+  const disclosure = useRef<HTMLDetailsElement>(null)
   const [status, setStatus] = useState<Status>()
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState('')
@@ -20,13 +22,15 @@ export function ObsCaptionSettings() {
     }).catch(() => setActionError('Could not configure OBS caption output.'))
   }, [])
 
-  useEffect(() => {
-    if (status?.transport !== 'push' || status.mode === 'off') return
-    const refresh = setInterval(() => {
-      void window.api.obsCaptionStatus().then(setStatus).catch(() => {})
-    }, 1500)
-    return () => clearInterval(refresh)
-  }, [status?.transport, status?.mode])
+  // The initial snapshot above owns the editable draft. Refresh only the
+  // displayed status, and invalidate pre-save reads before committing a change.
+  useLayoutEffect(() => {
+    const panel = disclosure.current
+    if (!panel || !active || busy || status?.transport !== 'push' || status.mode === 'off') return
+    return watchObsStatus(panel, () => window.api.obsCaptionStatus(), next => {
+      setStatus(previous => retainObsStatus(previous, next))
+    })
+  }, [active, busy, status?.transport, status?.mode])
 
   async function update(request: () => Promise<Status>) {
     setBusy(true)
@@ -56,7 +60,7 @@ export function ObsCaptionSettings() {
 
   const error = actionError || status?.error
   return (
-    <details className="settings-disclosure">
+    <details ref={disclosure} className="settings-disclosure">
       <summary>{t('OBS live captions')}</summary>
       <label className="settings-field">
         {t('OBS caption output')}

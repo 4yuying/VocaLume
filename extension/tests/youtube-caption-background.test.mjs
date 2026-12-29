@@ -13,12 +13,12 @@ const bindings = Object.fromEntries((await Promise.all(imports.map(async ([, nam
 
 function captureFixture({desktop = false, history, holdSeconds} = {}) {
  let listener, now = Date.now();
- const requests = [], updates = [], nativeOps = [];
+ const requests = [], updates = [], nativeOps = [], changes = [];
  class Clock extends Date {
   static now() { return now; }
  }
  const chrome = {
-  storage:{local:{get:async()=>({
+  storage:{onChanged:{addListener:f=>changes.push(f)},local:{get:async()=>({
    subtitleSettings:{holdSeconds,captionMode:history?'record':'realtime',captionInput:'youtube'},
    speechMode:desktop?'desktop':'browser'
   }),set:async()=>{}}},
@@ -58,8 +58,45 @@ function captureFixture({desktop = false, history, holdSeconds} = {}) {
   await settle();
   return result;
  };
- return {call,native,nativeOps,requests,updates,settle,advance:ms=>{now+=ms;}};
+ const power=enabled=>changes.forEach(f=>f({translationEnabled:{newValue:enabled}},'local'));
+ return {call,native,nativeOps,requests,updates,settle,power,advance:ms=>{now+=ms;}};
 }
+
+for(const record of [false,true])test('a CC heartbeat across translation switches is not a new cue: '+(record?'record':'realtime'),async()=>{
+ const saved=new Map();
+ const history=record?{
+  restore:async()=>({entries:[],failed:0}),
+  write:async rows=>{for(const row of rows)saved.set(row.key,{...row});return rows.length;},
+  export:async()=>[...saved.values()]
+ }:undefined;
+ const {call,native,power,requests,settle}=captureFixture({history,holdSeconds:1});
+ const rows=async()=>{
+  const items=(await call({type:'subtitles'})).text.items;
+  return Array.from(record?items[0].recordingRows:items,row=>row.original);
+ };
+ const text='前の動画です。';
+ assert.equal((await call({type:'subtitle-control',action:'start',tabId:7})).ok,true);
+ await native(text);
+ assert.deepEqual(await rows(),[text]);
+ assert.equal(requests.length,1);
+ for(const enabled of [false,true]){
+  power(enabled);
+  await native(text,undefined,700);
+  assert.deepEqual(await rows(),[]);
+ }
+ requests[0].respond('舊字幕。');
+ await settle();
+ assert.equal(requests.length,1);
+ assert.deepEqual(await rows(),[]);
+ if(record)assert.equal((await call({type:'recording-export'})).text.length,1);
+ await native('');
+ await native(text,undefined,700);
+ assert.deepEqual(await rows(),[text]);
+ if(record)assert.equal((await call({type:'recording-export'})).text.length,2);
+ requests[1]?.respond('重新說的同一句。');
+ await settle();
+ await call({type:'subtitle-control',action:'stop'});
+});
 
 test('rolling capture sends one translation for a growing cue and discards old work after a timeline reset',async()=>{
  const fixture=captureFixture();
@@ -155,6 +192,32 @@ test('record overlay expires independently of history, polling and late translat
  assert.equal((await call({type:'recording-export'})).text.length,2);
  await call({type:'subtitle-control',action:'stop'});
  assert.equal(await view(),undefined);
+});
+
+for(const delay of [700,1001,20001])test('translation after a CC gap respects its display deadline while still running: '+delay,async()=>{
+ const {call,native,requests,settle,updates,advance}=captureFixture({holdSeconds:1});
+ await call({type:'subtitle-control',action:'start',tabId:7});
+ await native('前の動画です。');
+ await native('');
+ const view=async()=> (await call({type:'subtitles'})).text.items[0];
+ const shown=await view();
+ assert.equal(shown.original,'前の動画です。');
+ assert.equal(requests.length,1);
+ advance(delay);
+ const before=updates.length;
+ if(delay>=1000)assert.equal(await view(),undefined);
+ requests[0].respond('上一部影片。');
+ await settle();
+ if(delay<1000){
+  assert.equal((await view()).translated,'上一部影片。');
+ }else{
+  assert.equal(await view(),undefined);
+  assert.equal(updates.length,before);
+ }
+ const health=(await call({type:'health'})).text;
+ assert.equal(health.running,true);
+ if(delay>=20000)assert.match(health.lastError,/逾時/u);
+ await call({type:'subtitle-control',action:'stop'});
 });
 
 test('single caption expires while pending even with repeated CC, and stop rejects late delivery',async()=>{

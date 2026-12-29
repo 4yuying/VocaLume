@@ -15,13 +15,29 @@ function harness(){
 }
 const flush=()=>new Promise(r=>setImmediate(r));
 const ask=(h,id)=>h.localTranslation('A question for the travel agent.','en-zh',60000,[],false,false,undefined,id);
-test('page generation, untagged and other document do not share pending or complete results',async()=>{
+test('the same page text is read once for every run and document, apart from text outside a page',async()=>{
  const h=harness(), requests=['doc:1','doc:1','doc:2',undefined,'new:1'].map(id=>ask(h,id));
  await flush();
- assert.equal(h.calls.length,4);
- for(const i of [3,1,2,0])h.calls[i].resolve({text:String(i)});
- assert.deepEqual(await Promise.all(requests),['0','0','1','2','3']);
- assert.equal(await ask(h,'doc:2'),'1');
+ assert.equal(h.calls.length,2);
+ assert.equal(h.calls[0].m.pageRun,'doc:1');
+ assert.equal(h.calls[1].m.pageRun,undefined);
+ h.calls[1].resolve({text:'單句'});h.calls[0].resolve({text:'整頁'});
+ assert.deepEqual(await Promise.all(requests),['整頁','整頁','整頁','單句','整頁']);
+ assert.equal(await ask(h,'doc:3'),'整頁');
+ assert.equal(h.calls.length,2);
+});
+test('a different reference is a different reading, and a failed one is asked again',async()=>{
+ const h=harness(),read=(id,heading)=>h.localTranslation('A question for the travel agent.','en-zh',60000,[],false,false,undefined,id,heading);
+ const requests=[read('doc:1','We booked the tour.'),read('doc:2','We booked the tour.'),read('doc:1','The train was late.')];
+ await flush();
+ assert.deepEqual(h.calls.map(call=>call.m.pageHeading),['We booked the tour.','The train was late.']);
+ h.calls[0].reject(new Error('LOCAL_BUSY'));h.calls[1].resolve({text:'甲'});
+ assert.deepEqual((await Promise.allSettled(requests)).map(r=>r.status),['rejected','rejected','fulfilled']);
+ const again=read('doc:2','We booked the tour.');
+ await flush();
+ assert.equal(h.calls.length,3);
+ h.calls[2].resolve({text:'乙'});
+ assert.equal(await again,'乙');
 });
 test('an unavailable pair retries only once as a single operation on the same local connection',async()=>{
  const h=harness(),result=ask(h,'doc:1');

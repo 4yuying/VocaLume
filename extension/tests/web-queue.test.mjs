@@ -124,7 +124,7 @@ if (balanced) {
     const unseen={matches:()=>true,closest:()=>null,pos:Infinity};
     const sidebar={matches:()=>true,closest:()=>({}),pos:13};
     const queue=[moved,second,third,unseen,sidebar].map((owner,i)=>({owner,initial:i!==2}));
-    const box=vm.createContext({queue,readingRank:e=>e.pos,scrollY:0,innerHeight:600,
+    const box=vm.createContext({queue,readingRank:e=>e.pos,scrollY:0,innerHeight:600,parallel:()=>false,
       document:{documentElement:{scrollHeight:9000}},page:{entryY:0},lastScrollTop:0,jumped:false});
     const fn=vm.runInContext(script.slice(script.indexOf('function reorderPending()'),script.indexOf('let scrollFrame ='))+';reorderPending',box);
     return {fn,queue,moved,second,third,unseen,sidebar,box};

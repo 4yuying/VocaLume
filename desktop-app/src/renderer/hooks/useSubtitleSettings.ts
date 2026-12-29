@@ -80,12 +80,23 @@ export function useSubtitleSettings(): SubtitleSettingsState {
 
   // Load subtitle settings on mount
   useEffect(() => {
+    // A global shortcut already saved the new size. Keep later style edits
+    // from writing back a stale size, even if the initial read is pending.
+    let active = true
+    let shortcutSize = false
+    const unsubscribe = window.api.onSubtitleSettingsChanged?.(settings => {
+      const size = rec(settings)?.fontSize
+      if (!active || typeof size !== 'number' || !Number.isFinite(size) || size <= 0) return
+      shortcutSize = true
+      setSubtitleFontSize(size)
+    })
     window.api.getSettings().then((s) => {
+      if (!active) return
       const sub = rec(s.subtitleSettings)
       if (sub) {
         setSourceFont(captionFonts.normalize(sub.sourceFont))
         setTranslatedFont(captionFonts.normalize(sub.translatedFont))
-        if (sub.fontSize) setSubtitleFontSize(num(sub.fontSize, 30))
+        if (!shortcutSize && sub.fontSize) setSubtitleFontSize(num(sub.fontSize, 30))
         if (sub.sourceTextColor) setSubtitleSourceColor(str(sub.sourceTextColor, '#ffffff'))
         if (sub.translatedTextColor) setSubtitleTranslatedColor(str(sub.translatedTextColor, '#7dd3fc'))
         if (sub.backgroundOpacity !== undefined) setSubtitleBgOpacity(num(sub.backgroundOpacity, 78))
@@ -113,6 +124,7 @@ export function useSubtitleSettings(): SubtitleSettingsState {
         setShowConfidenceIndicator(bool(s.showConfidenceIndicator, true))
       }
     })
+    return () => { active = false; unsubscribe?.() }
   }, [])
 
   const pushSubtitleSettings = (overrides: Record<string, unknown> = {}): void => {

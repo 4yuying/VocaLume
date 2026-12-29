@@ -82,9 +82,43 @@ function validExcerpt(value, from) {
   return from === 'en' && /^[A-Z][a-zA-Z ',!?().&’–—-]{5,110}[.!?]$/u.test(value)
 }
 
-export function installReaderTools({translate, chrome: api = globalThis.chrome}) {
+// Capture APIs return a whole viewport. Only a cropped PNG may cross the
+// region boundary. Reject stale dimensions rather than guessing a crop.
+export function regionPixels(area, width, height) {
+  const {x, y, w, h, vw, vh} = area || {};
+  if (![x, y, w, h, vw, vh, width, height].every(Number.isSafeInteger) ||
+      x < 0 || y < 0 || w < 8 || h < 8 || vw > 32768 || vh > 32768 ||
+      x + w > vw || y + h > vh || width <= 0 || height <= 0 ||
+      Math.abs(width * vh - height * vw) > Math.max(width, height, vw, vh) * 2) return null;
+  const left = Math.ceil(x * width / vw), right = Math.floor((x + w) * width / vw);
+  const top = Math.ceil(y * height / vh), bottom = Math.floor((y + h) * height / vh);
+  if (right <= left || bottom <= top || (right - left) * (bottom - top) > 16777216) return null;
+  return {left, top, width: right - left, height: bottom - top};
+}
+
+async function cropCapture(url, area) {
+  if (!url?.startsWith('data:image/png;base64,')) throw new Error('capture unavailable');
+  const image = await createImageBitmap(await (await fetch(url)).blob());
+  try {
+    const rect = regionPixels(area, image.width, image.height);
+    if (!rect) throw new Error('viewport changed');
+    const {left, top, width, height} = rect;
+    const canvas = new OffscreenCanvas(width, height);
+    canvas.getContext('2d').drawImage(image, left, top, width, height, 0, 0, width, height);
+    const bytes = new Uint8Array(await (await canvas.convertToBlob({type:'image/png'})).arrayBuffer());
+    let binary = '';
+    for (let offset = 0; offset < bytes.length; offset += 16384)
+      binary += String.fromCharCode(...bytes.subarray(offset, offset + 16384));
+    return 'data:image/png;base64,' + btoa(binary);
+  } finally { image.close(); }
+}
+
+export function installReaderTools({translate: normalTranslate, review: normalReview, lanes, privateReader, regionReady, chrome: api = globalThis.chrome}) {
   // Test harnesses that load background.js without these APIs get nothing registered.
   if (!api?.contextMenus || !api.runtime?.onMessage) return null;
+  const normal = {translate: normalTranslate, review: normalReview};
+  const forSender = sender => sender.tab?.incognito === true || api.extension?.inIncognitoContext === true
+    ? privateReader(sender.tab?.id, sender.documentId, sender.frameId) : normal;
   const localeIndex = async () => {
     const saved = await api.storage.local.get('vocalume.uiLanguage').catch(() => ({}));
     return LOCALES.indexOf(readerLocale(saved?.['vocalume.uiLanguage'], api.i18n?.getUILanguage?.() || ''));
@@ -158,12 +192,26 @@ export function installReaderTools({translate, chrome: api = globalThis.chrome})
     if (command === 'reader-manga') send(tab.id, {type: 'reader-manga'}, 0);
   });
 
+  // A site that is always translated needs its model as soon as the page is there. Wake a
+  // running App while the page still loads. No text is sent here.
+  if (lanes) api.tabs?.onUpdated?.addListener((_id, change, tab) => {
+    if (change.status !== 'loading') return;
+    let host;
+    try { host = new URL(change.url || tab?.url).hostname; } catch { return; }
+    if (host) Promise.resolve(api.storage.local.get('readerAutoSites'))
+      .then(saved => saved?.readerAutoSites?.[host] === true && lanes.ask()).catch(() => {});
+  });
+
   api.runtime.onMessage.addListener((message, sender, reply) => {
     if (sender.id !== api.runtime.id) return;
     if (message?.type === 'reader-recovery-active') {
       reply({ok: !!sender.documentId && sender.frameId === 0 && sender.tab?.active === true &&
         Number.isInteger(sender.tab.id)});
       return;
+    }
+    if (message?.type === 'reader-lanes') {
+      Promise.resolve().then(() => lanes?.ask()).then(value => reply({lanes: value || 0}), () => reply({lanes: 0}));
+      return true;
     }
     if (message?.type === 'reader-local-lines') {
       const {direction, pageRun, text} = message;
@@ -176,6 +224,7 @@ export function installReaderTools({translate, chrome: api = globalThis.chrome})
         return;
       }
       const run = sender.documentId + ':' + pageRun;
+      const {translate} = forSender(sender);
       const heading = direction === 'en-zh' && validExcerpt(message.pageHeading, 'en') ? message.pageHeading : undefined;
       Promise.resolve().then(() => translate(text, direction, [], false, 'local-lines', undefined, run, heading))
         .then(value => reply({ok: true, text: value}), error => reply({ok: false, error: error?.message || 'failed'}));
@@ -190,8 +239,29 @@ export function installReaderTools({translate, chrome: api = globalThis.chrome})
         return;
       }
       const run = sender.documentId + ':' + message.pageRun;
+      const {translate} = forSender(sender);
       Promise.resolve().then(() => translate(message.text, message.direction, [], false, 'recover-lead', undefined, run))
         .then(text => reply({ok: true, text}), error => reply({ok: false, error: error?.message || 'failed'}));
+      return true;
+    }
+    if (message?.type === 'reader-local-fill') {
+      const {pageRun, text, direction} = message;
+      if (!sender.documentId || sender.frameId !== 0 || sender.tab?.active !== true ||
+          !Number.isInteger(sender.tab.id) || !Number.isSafeInteger(pageRun) || pageRun < 1 ||
+          typeof text !== 'string' || !text.trim() || text.length > 1500 ||
+          typeof direction !== 'string' || !/^[a-z]{2}-[a-z]{2}$/u.test(direction) ||
+          direction.slice(0, 2) === direction.slice(3) || direction === 'zh-ja' ||
+          message.pageHeading !== undefined || message.priority || message.previewId !== undefined) {
+        reply({ok:false,error:'cancelled'});
+        return;
+      }
+      const run = sender.documentId + ':' + pageRun;
+      const {translate} = forSender(sender);
+      const terms = cleanReaderGlossary(message.glossary);
+      const present = editorialName(text, direction, message.prose === true, terms);
+      // Gap recovery never needs a second block as a reference.
+      Promise.resolve().then(() => translate(text, direction, terms, false, 'local-fill', undefined, run))
+        .then(result => reply({ok:true,text:present(result)}), error => reply({ok:false,error:error?.message || 'failed'}));
       return true;
     }
     if (message?.type === 'reader-translate') {
@@ -203,24 +273,90 @@ export function installReaderTools({translate, chrome: api = globalThis.chrome})
       // the tab id and the frame id before an older inference finishes.
       const run = sender.documentId && Number.isSafeInteger(message.pageRun) && !message.priority
         ? sender.documentId + ':' + message.pageRun : undefined;
+      if ((sender.tab?.incognito === true || api.extension?.inIncognitoContext === true) && (!text.trim() || text.length > 3000 || !/^[a-z]{2}-[a-z]{2}$/u.test(direction) || direction.slice(0, 2) === direction.slice(3))) {
+        reply({ok:false, error:'cancelled'}); return;
+      }
+      const {translate} = forSender(sender);
       const heading = run && (direction === 'en-zh' || direction === 'ja-zh') && !glossary.length &&
         validExcerpt(message.pageHeading, direction.slice(0, 2)) ? message.pageHeading : undefined;
       const progress = Number.isSafeInteger(message.previewId) && sender.documentId && Number.isInteger(sender.tab?.id)
         ? [value => api.tabs.sendMessage(sender.tab.id, {type: 'reader-preview', id: message.previewId, value: present(value)},
           {documentId: sender.documentId}).catch(() => {})] : [];
       Promise.resolve()
-        .then(() => translate(text, direction, glossary, message.priority === true, message.local === true, ...(run ? [progress[0], run, ...(heading ? [heading] : [])] : progress)))
-        .then(result => reply({ok: true, text: present(result)}), error => reply({ok: false, error: error?.message || String(error)}));
+        .then(() => translate(text, direction, glossary, message.priority === true, message.local === true, ...(message.opening === true && !message.priority ? [progress[0], run, heading, true]
+          : run ? [progress[0], run, ...(heading ? [heading] : [])] : progress)))
+        .then(result => reply({ok: true, text: present(result), ...(lanes && {lanes: lanes.known()})}), error => reply({ok: false, error: error?.message || String(error)}));
+      return true;
+    }
+    if (message?.type === 'reader-review') {
+      // A finished paragraph, read once more while the engine has nothing else to do. '' keeps it.
+      const direction = String(message.direction || ''), text = typeof message.text === 'string' ? message.text : '';
+      if (!sender.documentId || sender.tab?.active !== true || !Number.isInteger(sender.tab.id) ||
+          !Number.isSafeInteger(message.pageRun) || message.pageRun < 1 ||
+          !['en-zh','ja-zh'].includes(direction) || !text.trim() || text.length > 1500) {
+        reply({ok: true, text: ''});
+        return;
+      }
+      const run = sender.documentId + ':' + message.pageRun;
+      const {review} = forSender(sender);
+      const heading = (direction === 'en-zh' || direction === 'ja-zh') && validExcerpt(message.pageHeading, direction.slice(0, 2)) ? message.pageHeading : undefined;
+      Promise.resolve().then(() => review && run && text ? review(text, direction, run, heading) : '')
+        .then(value => reply({ok: true, text: value}), () => reply({ok: true, text: ''}));
+      return true;
+    }
+    if (message?.type === 'reader-region-ready') {
+      Promise.resolve().then(async () => !await isOff() && !!await regionReady?.())
+        .then(ok => reply({ok}), () => reply({ok:false}));
+      return true;
+    }
+    if (message?.type === 'reader-region-translate') {
+      const {direction, text} = message;
+      if (sender.url !== api.runtime.getURL('reader/ocr.html') || sender.tab?.active !== true ||
+          !Number.isInteger(sender.tab.id) || typeof text !== 'string' || !text.trim() ||
+          text.length > 3000 || typeof direction !== 'string' || !/^[a-z]{2}-[a-z]{2}$/u.test(direction)) {
+        reply({ok:false});
+        return;
+      }
+      const {translate} = forSender(sender);
+      Promise.resolve().then(async () => {
+        if (await isOff() || !await regionReady?.()) throw new Error('disabled');
+        return translate(text, direction, cleanReaderGlossary(message.glossary), true, 'local-region');
+      }).then(text => reply({ok:true,text}), () => reply({ok:false}));
       return true;
     }
     if (message?.type === 'reader-capture') {
-      // Only a tab's own content script may ask, and only for that tab's visible area.
-      if (!Number.isInteger(sender.tab?.windowId) || sender.tab.active !== true) { reply({ok: false, error: 'no active tab'}); return; }
-      isOff().then(off => {
-        if (off) throw new Error('TRANSLATION_DISABLED');
-        return api.tabs.captureVisibleTab(sender.tab.windowId, {format: 'png'});
-      })
-        .then(text => reply({ok: true, text}), error => reply({ok: false, error: error?.message || String(error)}));
+      const tab = sender.tab, area = message.area, region = area !== undefined;
+      if (!Number.isInteger(tab?.windowId) || !Number.isInteger(tab.id) || tab.active !== true ||
+          (region && (sender.frameId !== 0 || !regionPixels(area, area?.vw, area?.vh)))) {
+        reply({ok:false, error:'no active tab'});
+        return;
+      }
+      // A tab switch during capture must discard the image, even if the
+      // original tab was active when the content script asked.
+      let changed = false;
+      const activated = info => { if (info.windowId === tab.windowId && info.tabId !== tab.id) changed = true; };
+      const updated = (id, change) => { if (id === tab.id && (change.url || change.status === 'loading')) changed = true; };
+      api.tabs.onActivated?.addListener(activated);
+      api.tabs.onUpdated?.addListener(updated);
+      const check = async () => {
+        if (await isOff() || (region && !await regionReady?.())) throw new Error('TRANSLATION_DISABLED');
+        const now = api.tabs.get ? await api.tabs.get(tab.id) : region ? null : tab;
+        if (changed || !now?.active || now.windowId !== tab.windowId || now.id !== tab.id ||
+            (tab.url && tab.url !== now.url)) throw new Error('tab changed');
+      };
+      Promise.resolve().then(async () => {
+        await check();
+        const image = await api.tabs.captureVisibleTab(tab.windowId, {format:'png'});
+        await check();
+        if (!region) return image;
+        const output = await cropCapture(image, area);
+        await check();
+        return output;
+      }).then(text => reply({ok:true,text}), () => reply({ok:false, error:'capture unavailable'}))
+        .finally(() => {
+          api.tabs.onActivated?.removeListener?.(activated);
+          api.tabs.onUpdated?.removeListener?.(updated);
+        });
       return true;
     }
     if (message?.type === 'reader-open-pdf') {
@@ -233,4 +369,14 @@ export function installReaderTools({translate, chrome: api = globalThis.chrome})
     }
   });
   return {createMenus, togglePage};
+}
+
+// Called by the worker after it detaches the old desktop translator's caches.
+// Send only an invalidation signal, including to inactive tabs and subframes.
+// Pages without a reader must stay untouched (no injection or navigation).
+export async function notifyReaderTranslatorChanged(api = globalThis.chrome) {
+  if (!api?.tabs?.query || !api.tabs.sendMessage) return;
+  const tabs = await api.tabs.query({}).catch(() => []);
+  await Promise.allSettled(tabs.filter(tab => Number.isInteger(tab.id) && tab.id >= 0)
+    .map(async tab => api.tabs.sendMessage(tab.id, {type:'reader-translator-changed'})));
 }

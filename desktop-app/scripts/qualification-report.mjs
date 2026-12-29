@@ -12,8 +12,14 @@ const probe = ffmpeg ? spawnSync(ffmpeg, ['-hide_banner', '-formats'], { encodin
 const formatsText = `${probe?.stdout || ''}\n${probe?.stderr || ''}`
 const requiredFormats = ['mp3', 'wav', 'flac', 'ogg', 'matroska', 'mov,mp4,m4a', 'mpegts', 'avi', 'webm']
 const formats = Object.fromEntries(requiredFormats.map(format => [format, formatsText.toLowerCase().includes(format)]))
-let virtualMicNative = false
-try { require.resolve('naudiodon'); virtualMicNative = true } catch {}
+let virtualMicModuleResolved = false
+try { require.resolve('naudiodon'); virtualMicModuleResolved = true } catch {}
+// A checkout can resolve naudiodon even when the Mac package must omit it.
+// Do not load the addon or enumerate audio devices during diagnostics.
+let virtualMicNative = virtualMicModuleResolved
+if (process.platform === 'darwin' && virtualMicModuleResolved) {
+  virtualMicNative = Number(os.release().split('.')[0]) >= 25 ? false : null
+}
 const report = {
   generatedAt: new Date().toISOString(),
   system: {
@@ -29,6 +35,7 @@ const report = {
     bundledFfmpeg: Boolean(ffmpeg && fs.existsSync(ffmpeg) && probe?.status === 0),
     formats,
     nativeVirtualMicBackend: virtualMicNative,
+    virtualMicModuleResolved,
     browserAudioRouting: true,
     translationEngines: ['automatic fallback', 'HY-MT 1.5', 'HY-MT 2', 'HY-MT', 'Apple Translation', 'OPUS-MT', 'Google', 'DeepL', 'Gemini', 'Microsoft', 'OpenAI Realtime'],
     ttsLanguages: ['English', 'Japanese', 'Chinese', 'French', 'Spanish', 'Italian', 'Portuguese']

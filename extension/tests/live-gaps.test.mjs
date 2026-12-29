@@ -17,7 +17,7 @@ const flush=()=>new Promise(r=>setImmediate(r));
 
 function player(){
  const element=(volume=1)=>({writes:0,v:volume,listeners:new Set(),get volume(){return this.v;},set volume(x){this.writes++;this.v=x;},
-  addEventListener(_n,f){this.listeners.add(f);},removeEventListener(_n,f){this.listeners.delete(f);},captureStream:()=>({getAudioTracks:()=>[]})});
+  addEventListener(_n,f){this.listeners.add(f);},removeEventListener(_n,f){this.listeners.delete(f);},captureStream:()=>({getAudioTracks:()=>[],getTracks:()=>[]})});
  const h={video:element(),element};let timers=[];
  const port={onDisconnect:{addListener:f=>h.gone=f},onMessage:{addListener:f=>h.level=level=>f({level})},postMessage(){},disconnect(){}};
  const ctx={document:{querySelector:()=>h.video},addEventListener:(n,f)=>{if(n==='pagehide')h.hide=f;},MediaStreamTrackProcessor:class{},
@@ -43,7 +43,7 @@ test('video-only volume scales the player, never writes zero and restores it',as
 });
 test('a finished video is attached only once it plays again',async()=>{
  let taken=0;const h=player();h.api.stop();
- h.video={...h.element(1),ended:true,captureStream:()=>{taken++;return {getAudioTracks:()=>[]};}};
+ h.video={...h.element(1),ended:true,captureStream:()=>{taken++;return {getAudioTracks:()=>[],getTracks:()=>[]};}};
  h.api.start('B');await flush();await h.run(700);assert.equal(taken,0);
  h.video.ended=false;await h.run(700);assert.equal(taken,1);
 });
@@ -93,7 +93,7 @@ test('no second window where the site script already owns one',()=>{
  const run=social=>{
   const root={classList:{toggle(){}},remove(){}},event={addListener(){},removeListener(){}};
   const ctx={__jtlSocial:social,document:{querySelector:()=>null,createElement:()=>{made++;return root;},body:{append(){}},addEventListener(){}},
-   JtlCaptionWindow:class{render(){}},clearTimeout(){},chrome:{runtime:{onMessage:event,sendMessage:async()=>({ok:false})},storage:{onChanged:event}}};
+   JtlCaptionWindow:class{render(){}},clearTimeout(){},chrome:{runtime:{id:'own',onMessage:event,sendMessage:async()=>({ok:false})},storage:{onChanged:event}}};
   ctx.window=ctx;ctx.top=ctx;vm.runInNewContext(read('dom-changes.js')+'\n'+read('float-caption.js'),ctx);
  };
  run(true);assert.equal(made,0);run(undefined);assert.equal(made,1);
@@ -107,14 +107,27 @@ function floating() {
  const document={hidden:false,createElement:()=>root,querySelector:()=>null,body:{append(el){el.connected=true;el.parentElement=this;}},
   addEventListener:(name,f)=>{events[name]=f;},removeEventListener:(name,f)=>{if(events[name]===f)delete events[name];}};
  const ctx={Date:{now:()=>10000},document,
-  JtlCaptionWindow:class{render(items){rows.push(items);}apply(){}dispose(){root.disposed=true;}},
+  JtlCaptionWindow:class{render(items){this.visible=items.length>0;rows.push(items);}apply(){}dispose(){root.disposed=true;}},
   setTimeout(fn){timers.push(fn);return timers.length;},clearTimeout(){},
   chrome:{runtime:{id:'own',onMessage,sendMessage:()=>new Promise(resolve=>reads.push(resolve))},storage:{onChanged}}};
  ctx.window=ctx;ctx.top=ctx;
  vm.runInNewContext(read('dom-changes.js')+'\n'+read('float-caption.js'),ctx);
  return {root,rows,timers,reads,events,push:(item,running=true,sender={id:'own'})=>onMessage.fn?.({type:'subtitle-update',item,running},sender),
+  invalidate(){ctx.chrome.runtime=undefined;ctx.chrome.storage=undefined;},
   visibility:hidden=>{document.hidden=hidden;events.visibilitychange?.();}};
 }
+test('a floating window survives invalid extension APIs only long enough to dispose itself',async()=>{
+ const t=floating();
+ t.push({original:'最初の字幕',expiresAt:15});
+ const count=t.rows.length;
+ t.invalidate();t.visibility(true);
+ assert.equal(t.root.disposed,true);assert.equal(t.root.connected,false);
+ assert.equal(Object.keys(t.events).length,0);
+ t.timers.at(-1)();
+ t.reads[0]({ok:true,text:{running:true,items:[{original:'遅い字幕',expiresAt:18}]}});
+ await flush();
+ assert.equal(t.rows.length,count);
+});
 test('the floating window starts empty and ignores a late stopped snapshot after newer speech',async()=>{
  const t=floating();
  assert.equal(t.root.visible,false);
@@ -160,7 +173,10 @@ test('returning to a floating tab needs fresh status; closing it also retires vi
  t.push({original:'前の行',expiresAt:14});
  t.visibility(true);
  assert.equal(t.root.visible,false);
+ const cleared=t.rows.length;
  t.push({original:'裏の行',expiresAt:14});
+ t.push({recordingRows:[{original:'裏の行'}],expiresAt:14});
+ assert.equal(t.rows.length,cleared);
  assert.equal(t.root.visible,false);
  t.visibility(false);
  assert.equal(t.reads.length,2);

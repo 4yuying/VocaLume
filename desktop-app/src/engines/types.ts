@@ -42,6 +42,8 @@ export interface STTResult {
   confidence?: number
   /** Where the capture should end this caption, from the word times. */
   guide?: CaptionGuide
+  /** Words to put on screen instead of `text`. For the eye only: nothing may prepare, compare or translate them. */
+  shown?: string
   /** A character voice was removed from this live turn. Never learn its speaker. */
   mixedAnnouncement?: boolean
 }
@@ -86,6 +88,8 @@ export interface TranslationResult {
   /** Provisional translation of a finalized source. Display only. */
   finalPreview?: boolean
   openingPreview?: boolean
+  /** Vetted prefix for display only. Never feed it back to the capture. */
+  displayOnlySource?: true
   /** A correction keeps the final cue timestamp and increments its revision. */
   captionRevision?: number
   /** Stable confirmed portion of source text (for stable subtitle display) */
@@ -108,6 +112,8 @@ export interface TranslationResult {
   tokenConfidences?: number[]
   /** Where the capture should end the open caption. Only on interim results. */
   guide?: CaptionGuide
+  /** The recognizer was finishing the caption before and did not hear this audio. Only on interim results. */
+  busy?: true
   /** A character voice was removed from this live turn. Never learn its speaker. */
   mixedAnnouncement?: boolean
 }
@@ -143,6 +149,8 @@ export interface SpeechEvidence {
   /** Opt-in live gaming dialogue only. */
   liveDialogue?: true
   opening?: true
+  /** An extra look between two regular previews: words appear sooner and a clear end is noticed sooner. */
+  glance?: true
 }
 
 /**
@@ -152,7 +160,9 @@ export interface SpeechEvidence {
 export interface STTEngine {
   readonly warming?: boolean
   /** Start loading while capturing. The engine must hold early audio until ready. */
-  startDuringCapture?(failed: (error: unknown) => void): boolean
+  startDuringCapture?(failed: (error: unknown) => void, preserveWeights?: boolean): boolean
+  /** Observe loss of a ready process after ordinary blocking initialization. */
+  watchRuntimeFailure?(failed: (error: unknown) => void): void
   /** Apply a known source language, or restore automatic detection. */
   setLanguage?(language: SourceLanguage): void
   /** Short source-language terms, not generated translations or instructions. */
@@ -163,8 +173,8 @@ export interface STTEngine {
   readonly name: string
   readonly isOffline: boolean
 
-  /** Load model and prepare for inference */
-  initialize(): Promise<void>
+  /** Load model and prepare for inference. The signal owns startup only. */
+  initialize(signal?: AbortSignal): Promise<void>
 
   /**
    * Process an audio chunk and return recognized text.
@@ -181,7 +191,7 @@ export interface STTEngine {
   /** True when `processAudio` corrects names that `recognizeWords` leaves as heard. */
   readonly correctsNames?: boolean
   /** Optional single-cue keyword pass. Never modifies the saved glossary. */
-  recognizeWithHints?(audio: Float32Array, sampleRate: number, hints: readonly GlossaryEntry[]): Promise<STTResult | null>
+  recognizeWithHints?(audio: Float32Array, sampleRate: number, hints: readonly GlossaryEntry[], signal?: AbortSignal): Promise<STTResult | null>
 
   /** Release resources */
   dispose(): Promise<void>
@@ -200,6 +210,10 @@ export interface TranslatorEngine {
 
   /** Initialize (e.g. validate API key) */
   initialize(): Promise<void>
+  /** Retire only this candidate’s queued load, never a shared worker. */
+  cancelPendingLoad?(): void
+  /** Drop only an optional model lease. New cues still take the configured route. */
+  releaseOptionalModel?(reason: 'suspended' | 'memory'): void
 
   /** An installed local engine may load while the stream starts. */
   startDuringCapture?(failed: (error: unknown) => void): boolean
@@ -365,6 +379,8 @@ export interface GlossaryEntry {
 
 /** Context passed to translators that support context-aware translation */
 export interface TranslateContext {
+  /** Explicit caption input before STT normalization. Never sent as model context. */
+  captionSource?: SourceLanguage
   /** Local speech translation only. Not serialized to any model or provider. */
   spokenCaption?: true
   /** Japanese page name boundaries also apply to a single local request. */
@@ -372,6 +388,8 @@ export interface TranslateContext {
   pagePrompt?: boolean
   webGroup?: string
   pageHeading?: string
+  /** This text may share the parallel decoder. Above zero it starts before texts waiting for a lane. */
+  rank?: number
   /** Rewrite spoken Cantonese into standard written Traditional Chinese. */
   cantoneseToWrittenChinese?: boolean
   /** One validated, adjacent source utterance for a spoken reply or explicit reference. */
@@ -470,10 +488,13 @@ export type PipelineMode = 'cascade' | 'e2e'
 
 /** Engine configuration for the pipeline */
 export interface EngineConfig {
+  selectedSpeech?: import('../model-catalog').SpeechModel
   overlapLocalStream?: boolean
   separateLiveVoices?: boolean
   /** Start the local recognizer while opening a Twitch channel. No secondary recognition. */
   parallelHaasStartup?: boolean
+  /** Browser-owned session. Keep the same weights on CPU and Metal, including while loading. */
+  browserHaasStartup?: boolean
   /** cascade: STT + Translator separately. e2e: single engine does both */
   mode: PipelineMode
   /** STT engine ID (cascade mode only) */

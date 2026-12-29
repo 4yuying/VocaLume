@@ -1,20 +1,21 @@
 import { app } from 'electron'
 import { join } from 'path'
-import { existsSync, mkdirSync, unlinkSync, statSync, createWriteStream } from 'fs'
-import { createHash } from 'crypto'
-import { createLogger } from '../main/logger'
-
-const log = createLogger('model-downloader')
+import { existsSync, lstatSync, mkdirSync, statSync } from 'node:fs'
+import { downloadModelAsset, type TransferOptions } from './model-transfer'
+import { knownDamaged, speechPath, usable } from './speech-files'
+export { downloadModelAsset } from './model-transfer'
 
 export const MODEL_FILENAME = 'ggml-kotoba-whisper-v2.0-q5_0.bin'
 export const MODEL_URL =
-  'https://huggingface.co/kotoba-tech/kotoba-whisper-v2.0-ggml/resolve/main/ggml-kotoba-whisper-v2.0-q5_0.bin'
+  'https://huggingface.co/kotoba-tech/kotoba-whisper-v2.0-ggml/resolve/e3a0cf6a62b95911703cfb97d819292e058f12c3/ggml-kotoba-whisper-v2.0-q5_0.bin'
 
 /** Whisper model variant identifier */
 export type WhisperVariant = 'kotoba-v2.0' | 'large-v3-turbo' | 'distil-large-v3' | 'base' | 'small'
 
 /** Whisper model variant configuration */
 export interface WhisperVariantConfig {
+  sha256: string
+  bytes: number
   filename: string
   url: string
   sizeMB: number
@@ -26,35 +27,45 @@ export interface WhisperVariantConfig {
 export const WHISPER_VARIANTS: Record<WhisperVariant, WhisperVariantConfig> = {
   'kotoba-v2.0': {
     filename: 'ggml-kotoba-whisper-v2.0-q5_0.bin',
-    url: 'https://huggingface.co/kotoba-tech/kotoba-whisper-v2.0-ggml/resolve/main/ggml-kotoba-whisper-v2.0-q5_0.bin',
+    sha256: '4a3b92192b5d3578ff854a5876213e2e27af0c2d357492c2d14271e82c303658',
+    bytes: 537819875,
+    url: 'https://huggingface.co/kotoba-tech/kotoba-whisper-v2.0-ggml/resolve/e3a0cf6a62b95911703cfb97d819292e058f12c3/ggml-kotoba-whisper-v2.0-q5_0.bin',
     sizeMB: 540,
     label: 'Kotoba Whisper v2.0 (Default)',
     description: 'Optimized for Japanese, ~540MB'
   },
   'large-v3-turbo': {
     filename: 'ggml-large-v3-turbo-q5_0.bin',
-    url: 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin',
+    sha256: '394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2',
+    bytes: 574041195,
+    url: 'https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin',
     sizeMB: 600,
     label: 'Large v3 Turbo (OpenAI)',
     description: 'Multilingual, 6x faster than large-v3, ~600MB'
   },
   'distil-large-v3': {
     filename: 'ggml-distil-large-v3.bin',
-    url: 'https://huggingface.co/distil-whisper/distil-large-v3-ggml/resolve/main/ggml-distil-large-v3.bin',
+    sha256: '2883a11b90fb10ed592d826edeaee7d2929bf1ab985109fe9e1e7b4d2b69a298',
+    bytes: 1519521155,
+    url: 'https://huggingface.co/distil-whisper/distil-large-v3-ggml/resolve/0d78dd96ed9fc152325f63b53788fec3b43de031/ggml-distil-large-v3.bin',
     sizeMB: 1500,
     label: 'Distil Large v3 (HuggingFace)',
     description: 'Distilled large-v3, 5x faster, within 1% WER, ~1.5GB'
   },
   'small': {
     filename: 'ggml-small.bin',
-    url: 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin',
+    sha256: '1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b',
+    bytes: 487601967,
+    url: 'https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.bin',
     sizeMB: 466,
     label: 'Small (Fast)',
     description: 'Fast multilingual, lower accuracy, ~466MB'
   },
   'base': {
     filename: 'ggml-base.bin',
-    url: 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin',
+    sha256: '60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe',
+    bytes: 147951465,
+    url: 'https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.bin',
     sizeMB: 142,
     label: 'Base (Fastest)',
     description: 'Fastest, lowest accuracy, ~142MB'
@@ -66,13 +77,11 @@ export function getWhisperVariants(): Record<WhisperVariant, WhisperVariantConfi
   return WHISPER_VARIANTS
 }
 
-// Global download lock — serializes all model downloads to prevent disk corruption (#208)
-const activeDownloads = new Map<string, Promise<string>>()
-
 export function getModelPath(variant?: WhisperVariant): string {
   const config = variant ? WHISPER_VARIANTS[variant] : null
   const filename = config ? config.filename : MODEL_FILENAME
-  return join(getModelsDir(), filename)
+  const spec = config ?? WHISPER_VARIANTS['kotoba-v2.0']
+  return speechPath(join(getModelsDir(), filename), spec.bytes, spec.sha256)
 }
 
 export function getModelsDir(): string {
@@ -84,11 +93,13 @@ export function getModelsDir(): string {
 }
 
 export function isModelDownloaded(variant?: WhisperVariant): boolean {
-  return existsSync(getModelPath(variant))
+  const spec = WHISPER_VARIANTS[variant ?? 'kotoba-v2.0']
+  try { return usable(getModelPath(variant), spec.bytes, spec.sha256) } catch { return false }
 }
 
 /** GGUF model variant configuration */
 export interface GGUFVariant {
+  bytes?: number
   filename: string
   url: string
   sha256?: string
@@ -190,6 +201,7 @@ export function getPLaMoVariants(): Record<string, GGUFVariant> {
 export const HY_MT3_VARIANTS: Record<string, GGUFVariant> = {
   Q4_K_M: {
     filename: 'Hy-MT3-1.8B-Q4_K_M.gguf',
+    bytes: 1348432160,
     url: 'https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/02969629feae5b30a9c084179517a5de188f8862/Hy-MT3-1.8B-Q4_K_M.gguf',
     sha256: 'bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942',
     sizeMB: 1348,
@@ -201,6 +213,7 @@ export const HY_MT3_VARIANTS: Record<string, GGUFVariant> = {
 export const PLAMO_3_VARIANTS: Record<string, GGUFVariant> = {
   Q4_K_M: {
     filename: 'plamo-3-translate-0.8b-Q4_K_M.gguf',
+    bytes: 573126848,
     url: 'https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/7de4409f84a9d70e3a5e87b81e84883d49f77b58/plamo-3-translate-0.8b-Q4_K_M.gguf',
     sha256: '70891ec70dc7ab4205745a38307867c2881b99239f20327927633abfe4bc9ec6',
     sizeMB: 573,
@@ -266,9 +279,66 @@ export function getGGUFDir(): string {
   return dir
 }
 
-/** Check if a GGUF model is downloaded */
+/** Exact lengths only for pinned releases. Never derive bytes from the rounded display size. */
+function pinnedGGUF(filename: string): GGUFVariant | undefined {
+  return [PLAMO_3_VARIANTS.Q4_K_M, HY_MT3_VARIANTS.Q4_K_M].find(spec => spec.filename === filename)
+}
+
+export function expectedGGUFBytes(filename: string): number | undefined {
+  return pinnedGGUF(filename)?.bytes
+}
+
+/** Keep existing external model libraries readable. Never publish over a dangling or invalid link. */
+function pinnedFile(path: string, bytes: number, sha?: string): 'missing' | 'ready' | 'invalid' | 'mismatch' {
+  const file = lstatSync(path, { throwIfNoEntry: false })
+  if (!file) return 'missing'
+  const target = file.isSymbolicLink?.() ? statSync(path, { throwIfNoEntry: false }) : file
+  if (target?.isFile() && target.size === bytes && (!sha || !knownDamaged(path, bytes, sha))) return 'ready'
+  return !file.isSymbolicLink?.() && file.isFile() ? 'mismatch' : 'invalid'
+}
+
+// Preserve an older or truncated file. Keep the exact basename for the Metal loaders.
+// Only an explicit library install can create a second copy or resume its checkpoint.
+function pinnedLocation(root: string, filename: string, bytes: number, repair = false) {
+  const path = join(root, filename)
+  const sha = pinnedGGUF(filename)?.sha256
+  const state = pinnedFile(path, bytes, sha)
+  if (state === 'ready' || state === 'invalid') return { path, state }
+
+  const folder = join(root, '.recovered')
+  const dir = lstatSync(folder, { throwIfNoEntry: false })
+  if (!dir && repair && state === 'mismatch') mkdirSync(folder, { mode: 0o700 })
+  else if (!dir?.isDirectory()) return { path, state }
+
+  const other = join(folder, filename)
+  const candidate = lstatSync(other, { throwIfNoEntry: false })
+  if (candidate?.isFile() && candidate.size === bytes && (!sha || !knownDamaged(other, bytes, sha))) {
+    return { path: other, state: 'ready' as const }
+  }
+  if (candidate && state === 'missing' && !repair) return { path, state: 'pending' as const }
+  if (!candidate && (state === 'mismatch' || lstatSync(other + '.partial', { throwIfNoEntry: false }))) {
+    if (repair) return { path: other, state: 'missing' as const }
+    // Moving the damaged original must not restart a paused repair at byte zero.
+    if (state === 'missing') return { path: other, state: 'pending' as const }
+  }
+  return { path, state }
+}
+
+export function installedGGUFPath(filename: string): string | undefined {
+  try {
+    const root = getGGUFDir()
+    const bytes = expectedGGUFBytes(filename)
+    if (bytes === undefined) {
+      const path = join(root, filename)
+      return existsSync(path) ? path : undefined
+    }
+    const file = pinnedLocation(root, filename, bytes)
+    return file.state === 'ready' ? file.path : undefined
+  } catch { return }
+}
+
 export function isGGUFDownloaded(filename: string): boolean {
-  return existsSync(join(getGGUFDir(), filename))
+  return installedGGUFPath(filename) !== undefined
 }
 
 /**
@@ -278,169 +348,37 @@ export async function downloadGGUF(
   filename: string,
   url: string,
   onProgress?: (message: string) => void,
-  sha256?: string
+  sha256?: string,
+  options?: TransferOptions,
+  repair = false
 ): Promise<string> {
-  return downloadModelAsset(join(getGGUFDir(), filename), url, filename, onProgress, sha256)
-}
-
-/** Share the resumable downloader and checksum checks with optional audio models. */
-export async function downloadModelAsset(
-  modelPath: string,
-  url: string,
-  filename: string,
-  onProgress?: (message: string) => void,
-  sha256?: string
-): Promise<string> {
-
-  if (existsSync(modelPath)) {
-    return modelPath
-  }
-
-  // Serialize downloads via shared lock (#208)
-  if (activeDownloads.has(modelPath)) {
-    onProgress?.('Waiting for model download in progress...')
-    return activeDownloads.get(modelPath)!
-  }
-
-  const downloadPromise = doDownloadWithResume(modelPath, url, filename, onProgress, sha256)
-  activeDownloads.set(modelPath, downloadPromise)
-  try {
-    return await downloadPromise
-  } finally {
-    activeDownloads.delete(modelPath)
-  }
-}
-
-/** Download with HTTP Range resume support */
-async function doDownloadWithResume(
-  modelPath: string,
-  url: string,
-  label: string,
-  onProgress?: (message: string) => void,
-  expectedSha256?: string
-): Promise<string> {
-  const partialPath = modelPath + '.partial'
-
-  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-    try {
-      // Check for partial download to resume
-      let existingSize = 0
-      if (existsSync(partialPath)) {
-        existingSize = statSync(partialPath).size
-        onProgress?.(`Resuming download from ${(existingSize / 1024 / 1024).toFixed(0)}MB...`)
-      }
-
-      const headers: Record<string, string> = {}
-      if (existingSize > 0) {
-        headers['Range'] = `bytes=${existingSize}-`
-      }
-
-      // 10-minute timeout for large model downloads
-      const controller = new AbortController()
-      const fetchTimeout = setTimeout(() => controller.abort(), 10 * 60_000)
-
-      let response: Response
-      try {
-        response = await fetch(url, { redirect: 'follow', headers, signal: controller.signal })
-      } finally {
-        clearTimeout(fetchTimeout)
-      }
-
-      // If server doesn't support Range, start over
-      if (response.status === 200 && existingSize > 0) {
-        existingSize = 0
-        try { unlinkSync(partialPath) } catch (e) { log.warn('Failed to remove partial file for restart:', e) }
-      }
-
-      if (!response.ok && response.status !== 206) {
-        throw new Error(`Download failed: ${response.status} ${response.statusText}`)
-      }
-
-      const contentLength = Number(response.headers.get('content-length')) || 0
-      const total = existingSize + contentLength
-      const reader = response.body?.getReader()
-      if (!reader) throw new Error('No response body')
-
-      const ws = createWriteStream(partialPath, { flags: existingSize > 0 ? 'a' : 'w' })
-      let downloaded = existingSize
-      let lastProgressAt = 0
-      let lastProgressPercent = -1
-
-      try {
-        while (true) {
-          const { done, value } = await reader.read()
-          if (done) break
-          ws.write(value)
-          downloaded += value.length
-          if (total > 0) {
-            const pct = Math.round((downloaded / total) * 100)
-            // Progress handlers persist encrypted settings synchronously. Do
-            // not turn every network packet into disk I/O and renderer work.
-            const now = Date.now()
-            if (pct === lastProgressPercent || (pct < 100 && now - lastProgressAt < 250)) continue
-            lastProgressAt = now
-            lastProgressPercent = pct
-            const mb = (downloaded / 1024 / 1024).toFixed(1)
-            const totalMb = (total / 1024 / 1024).toFixed(0)
-            onProgress?.(`Downloading ${label}... ${pct}% (${mb}/${totalMb} MB)`)
-          }
-        }
-        ws.end()
-        await new Promise<void>((resolve, reject) => {
-          ws.on('finish', resolve)
-          ws.on('error', reject)
-        })
-      } catch (err) {
-        ws.end()
-        throw err
-      }
-
-      // SHA256 verification (streaming to avoid loading multi-GB files into memory)
-      if (!expectedSha256) {
-        log.warn(`No SHA256 hash provided for ${label} — skipping integrity verification`)
-      }
-      if (expectedSha256) {
-        onProgress?.('Verifying file integrity...')
-        const { createReadStream } = await import('fs')
-        const hash = await new Promise<string>((resolve, reject) => {
-          const hasher = createHash('sha256')
-          const stream = createReadStream(partialPath)
-          stream.on('data', (chunk: string | Buffer) => hasher.update(chunk))
-          stream.on('end', () => resolve(hasher.digest('hex')))
-          stream.on('error', reject)
-        })
-        if (hash !== expectedSha256) {
-          unlinkSync(partialPath)
-          throw new Error(`SHA256 mismatch: expected ${expectedSha256}, got ${hash}`)
-        }
-      }
-
-      // Rename partial to final
-      const { rename } = await import('fs/promises')
-      await rename(partialPath, modelPath)
-      onProgress?.(`${label} download complete`)
-      return modelPath
-
-    } catch (err) {
-      if (attempt >= MAX_RETRIES) {
-        try { if (existsSync(partialPath)) unlinkSync(partialPath) } catch (e) { log.warn('Failed to clean up partial file after max retries:', e) }
-        throw err
-      }
-      const delay = RETRY_DELAYS[attempt]
-      const msg = err instanceof Error ? err.message : String(err)
-      onProgress?.(`Download failed (${msg}), retrying in ${delay / 1000}s... (${attempt + 1}/${MAX_RETRIES})`)
-      await new Promise((resolve) => setTimeout(resolve, delay))
+  const root = getGGUFDir()
+  let path = join(root, filename)
+  const spec = pinnedGGUF(filename)
+  const bytes = spec?.bytes
+  if (spec && bytes !== undefined) {
+    // Some legacy callers pass only a name and URL. Always verify a new pinned weight.
+    if (url !== spec.url || (sha256 !== undefined && sha256 !== spec.sha256)) throw new Error('Conflicting GGUF source')
+    sha256 = spec.sha256
+    if (options?.bytes !== undefined && options.bytes !== bytes) throw new Error('Conflicting GGUF size')
+    options?.signal?.throwIfAborted()
+    const file = pinnedLocation(root, filename, bytes, repair)
+    if (file.state === 'pending') throw new Error('翻譯模型修復尚未完成，請在 App 模型庫繼續安裝。')
+    if (file.state === 'invalid' || file.state === 'mismatch') {
+      throw new Error('Existing GGUF is not a regular file of the expected size. The original was left unchanged.')
     }
+    options = { ...options, bytes }
+    if (repair && file.path !== path) options.repairFrom = path
+    path = file.path
   }
-  throw new Error('Unreachable')
+  return downloadModelAsset(path, url, filename, onProgress, sha256, options)
 }
-
-const MAX_RETRIES = 3
-const RETRY_DELAYS = [3_000, 10_000, 30_000]
 
 export async function downloadModel(
   onProgress?: (message: string) => void,
-  variant?: WhisperVariant
+  variant?: WhisperVariant,
+  signal?: AbortSignal,
+  repair = false
 ): Promise<string> {
   const variantConfig = variant ? WHISPER_VARIANTS[variant] : null
   const modelPath = getModelPath(variant)
@@ -450,21 +388,12 @@ export async function downloadModel(
     ? `Whisper ${variantConfig.label} (~${variantConfig.sizeMB}MB)`
     : 'Whisper model (~540MB)'
 
-  if (existsSync(modelPath)) {
-    return modelPath
+  const spec = variantConfig ?? WHISPER_VARIANTS['kotoba-v2.0']
+  const original = join(getModelsDir(), filename)
+  if (!repair && modelPath !== original && !usable(modelPath, spec.bytes, spec.sha256)) {
+    throw new Error('請在模型庫確認重新安裝 Whisper。')
   }
-
-  // Serialize downloads via shared lock (#208)
-  if (activeDownloads.has(filename)) {
-    onProgress?.('Waiting for model download in progress...')
-    return activeDownloads.get(filename)!
-  }
-
-  const downloadPromise = doDownloadWithResume(modelPath, url, label, onProgress)
-  activeDownloads.set(filename, downloadPromise)
-  try {
-    return await downloadPromise
-  } finally {
-    activeDownloads.delete(filename)
-  }
+  const options: TransferOptions = { bytes: spec.bytes, signal, verifyExisting: true }
+  if (repair && modelPath !== original) options.repairFrom = original
+  return downloadModelAsset(modelPath, url, label, onProgress, spec.sha256, options)
 }

@@ -1,3 +1,4 @@
+import { PcmRing } from '../../../extension/streaming.mjs'
 import { cutSpeech, isolatedTurn, type SeparatedAudio } from './DialogueAudio'
 import { corroboratedTurn, possibleTurn, replyKey, repeatsPublished, supportedMixture, supportedCut } from './DialogueReply'
 import { gameCaptionTerms, gameAnnouncement, radioAnnouncement } from '../engines/japanese-game-context'
@@ -310,7 +311,8 @@ export function additionalSpeech(a: string, b: string, main: string, previous: s
 export class OverlapWindows {
   lastWindowEnd = 0
   private end = 0
-  private carry = new Float32Array(0)
+  private pcm?: PcmRing
+  private retained = 0
   push(audio: Float32Array, end: number, close = false): Float32Array | undefined {
     const start = end - audio.length
     // A preview can already cover the final sample but still be too
@@ -323,33 +325,27 @@ export class OverlapWindows {
       this.lastWindowEnd = end
       return padded
     }
-    // Bound silence padding. A long silence begins a fresh analysis window.
-    if (start - this.end > 16000) { this.carry = new Float32Array(0); this.end = start }
+    // The newest full window can end just under one stride behind capture.
+    const pcm = this.pcm ??= new PcmRing(windowSize + stride)
+    if (start - this.end > 16000) { pcm.clear(); this.retained = 0; this.end = start }
     const offset = Math.max(0, this.end - start)
     const pad = Math.max(0, start - this.end)
-    const joined = new Float32Array(this.carry.length + pad + audio.length - offset)
-    joined.set(this.carry)
-    joined.set(audio.subarray(offset), this.carry.length + pad)
+    if (pad) pcm.push(new Float32Array(pad))
+    pcm.push(offset ? audio.subarray(offset) : audio)
+    // Count even discarded samples so a burst larger than the ring keeps its phase.
+    this.retained += pad + audio.length - offset
     this.end = end
-    if (joined.length < windowSize) {
-      this.carry = joined
-      // A self-contained reply can end before a full analysis window.
-      // Add leading silence only. Keep real samples for the regular stride.
-      if (!close || joined.length < 24576 || end - this.lastWindowEnd < 24000) return
-      const padded = new Float32Array(windowSize)
-      padded.set(joined, windowSize - joined.length)
+    if (this.retained < windowSize) {
+      if (!close || this.retained < 24576 || end - this.lastWindowEnd < 24000) return
       this.lastWindowEnd = end
-      return padded
+      return pcm.snapshot(this.retained, windowSize)
     }
-    // If capture fell behind, keep the most recent full window, never a backlog.
-    // A final may contain up to two seconds past the latest stride.
-    // Include that tail while both speakers are still in the window.
-    const at = close ? joined.length - windowSize : Math.floor((joined.length - windowSize) / stride) * stride
-    const boundary = end - joined.length + at + windowSize
-    this.carry = joined.slice(at + stride)
+    const tail = close ? 0 : (this.retained - windowSize) % stride
+    const boundary = end - tail
+    this.retained = windowSize - stride + tail
     if (boundary - this.lastWindowEnd < 8000) return
     this.lastWindowEnd = boundary
-    return joined.slice(at, at + windowSize)
+    return pcm.snapshot(windowSize + tail, windowSize)
   }
 }
 

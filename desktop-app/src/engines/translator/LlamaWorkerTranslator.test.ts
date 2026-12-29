@@ -4,9 +4,12 @@ import { expect, it, vi } from 'vitest'
 vi.mock('electron', () => ({ utilityProcess: { fork: vi.fn() } }))
 vi.mock('../model-downloader', () => ({
   getGGUFDir: () => '/models', isGGUFDownloaded: () => true, downloadGGUF: vi.fn(async () => ''),
+  HY_MT3_VARIANTS: { Q4_K_M: { filename: 'hy-mt3.gguf', url: 'https://example.invalid/hy-mt3.gguf' } },
   PLAMO_3_VARIANTS: { Q4_K_M: { filename: 'plamo-3.gguf', url: 'https://example.invalid/plamo-3.gguf' } }
 }))
 
+import { HunyuanMT3Translator } from './HunyuanMT3Translator'
+import { buildHyMt3Prompt } from '../../main/hy-mt3-prompt'
 import { HunyuanMT2Translator } from './HunyuanMT2Translator'
 import { CaptionLoopError } from './caption-loop'
 import { PLaMo3Translator } from './PLaMo3Translator'
@@ -88,6 +91,7 @@ function fakePool() {
     acquire: vi.fn(async () => {}),
     release: vi.fn(async () => {}),
     terminate: vi.fn(() => { order.push('terminate') }),
+    review: vi.fn(async (_message: unknown, _options: unknown, _signal: AbortSignal) => ''),
     sendRequest: vi.fn((_message: unknown, _type: string, _options: unknown, signal?: AbortSignal, _onPartial?: (value:string)=>void) =>
       new Promise<string>((resolve, reject) => {
         signal?.addEventListener('abort', () => { order.push('abort'); reject(signal.reason) }, { once: true })
@@ -96,6 +100,21 @@ function fakePool() {
   }
   return { pool, order }
 }
+
+it('retires a secondary load before acquisition without killing a shared primary', async () => {
+  const { pool } = fakePool()
+  const engine = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
+  const file = Promise.withResolvers<string>()
+  vi.spyOn(engine, 'downloadModel').mockReturnValueOnce(file.promise)
+  const pending = engine.initialize()
+  engine.cancelPendingLoad()
+  file.resolve('/models/plamo-3.gguf')
+  await expect(pending).rejects.toThrow(/abort/i)
+  await engine.dispose()
+  expect(pool.acquire).not.toHaveBeenCalled()
+  expect(pool.release).not.toHaveBeenCalled()
+  expect(pool.terminate).not.toHaveBeenCalled()
+})
 
 it('does not acquire the worker after an interrupt that arrived before the load began', async () => {
   const { pool } = fakePool()
@@ -591,8 +610,9 @@ it('retries a PLaMo caption loop once without history', async () => {
   await engine.dispose()
 })
 
-it('overlaps local capture, shares the load and respects a cancelled first cue', async () => {
-  const {pool}=fakePool(), engine=new PLaMo3Translator({pool:pool as unknown as WorkerPool})
+it.each(['plamo-3', 'hunyuan-mt-3'])('releases a cancelled cue before the shared load finishes (%s)', async id => {
+  const Engine = id === 'plamo-3' ? PLaMo3Translator : HunyuanMT3Translator
+  const {pool}=fakePool(), engine=new Engine({pool:pool as unknown as WorkerPool})
   let loaded!: () => void
   pool.acquire.mockImplementationOnce(() => new Promise<void>(resolve => { loaded = resolve }))
   pool.sendRequest.mockResolvedValue('明天不會下雨。')
@@ -603,10 +623,14 @@ it('overlaps local capture, shares the load and respects a cancelled first cue',
   const next = engine.translate('明日は雨が降りません。','ja','zh')
   await vi.waitFor(() => expect(pool.acquire).toHaveBeenCalledOnce())
   expect(pool.sendRequest).not.toHaveBeenCalled()
-  abort.abort()
+  abort.abort(new Error('cue replaced'))
+  await expect(stale).rejects.toThrow('cue replaced')
+  expect(pool.terminate).not.toHaveBeenCalled()
+  expect(pool.release).not.toHaveBeenCalled()
+  expect(pool.sendRequest).not.toHaveBeenCalled()
   loaded()
-  await expect(stale).rejects.toThrow()
   await expect(next).resolves.toBe('明天不會下雨。')
+  expect(pool.acquire).toHaveBeenCalledOnce()
   expect(pool.sendRequest).toHaveBeenCalledOnce()
   expect(failed).not.toHaveBeenCalled()
   await engine.dispose()
@@ -767,4 +791,286 @@ it('sends one complete preparatory request to local speech only and preserves th
   expect(pool.sendRequest.mock.calls[1][0]).toMatchObject({text:source})
   expect((pool.sendRequest.mock.calls[2][0] as {text:string}).text).not.toContain('当面は')
   await engine.dispose()
+})
+
+it('looks at a finished page text again under the same rules, and remembers the better one', async () => {
+  const {pool} = fakePool(), engine = new PLaMo3Translator({pool:pool as unknown as WorkerPool})
+  await engine.initialize()
+  const page = { previousSegments: [], pagePrompt: true, webGroup: 'run' }, signal = new AbortController().signal
+  const text = 'No stalls were damaged, but we closed an hour early.'
+  // Nothing to look at before the text was translated.
+  expect(await engine.review(text, 'en', 'zh', { signal })).toBe('')
+  pool.sendRequest.mockResolvedValueOnce('沒有任何車輛受損，但我們提前一小時收工。')
+  expect(await engine.translate(text, 'en', 'zh', page)).toBe('沒有任何車輛受損，但我們提前一小時收工。')
+  expect(await engine.review(text, 'en', 'zh', { signal })).toBe('')
+  // A review passes the same checks as a translation: an answer without Chinese changes nothing.
+  pool.review.mockResolvedValueOnce('No stalls were damaged.')
+  expect(await engine.review(text, 'en', 'zh', { signal })).toBe('')
+  expect(await engine.translate(text, 'en', 'zh', page)).toBe('沒有任何車輛受損，但我們提前一小時收工。')
+  const before = pool.review.mock.calls.length
+  expect(await engine.review(text, 'en', 'zh', { signal, webGroup: 'other' })).toBe('')
+  expect(pool.review).toHaveBeenCalledTimes(before)
+  // A late, valid answer after cancellation cannot overwrite the cached translation.
+  const turn = new AbortController(), late = Promise.withResolvers<string>()
+  pool.review.mockReturnValueOnce(late.promise)
+  const review = engine.review(text, 'en', 'zh', { signal: turn.signal })
+  turn.abort()
+  late.resolve('沒有任何攤位受損，但我們提前一小時收工。')
+  expect(await review).toBe('')
+  expect(await engine.translate(text, 'en', 'zh', page)).toBe('沒有任何車輛受損，但我們提前一小時收工。')
+  pool.review.mockResolvedValueOnce('沒有任何攤位受損，但我們提前一小時收工。')
+  expect(await engine.review(text, 'en', 'zh', { signal, webGroup: 'run' })).toBe('沒有任何攤位受損，但我們提前一小時收工。')
+  expect(pool.review.mock.calls.at(-1)![0]).toEqual({ text, from: 'en', to: 'zh' })
+  expect(await engine.translate(text, 'en', 'zh', page)).toBe('沒有任何攤位受損，但我們提前一小時收工。')
+  expect(pool.sendRequest).toHaveBeenCalledTimes(1)
+  // Another reference is another text. Captions and texts with the reader's own terms are not looked at.
+  expect(await engine.review(text, 'en', 'zh', { signal, pageHeading: 'Other.' })).toBe('')
+  pool.sendRequest.mockResolvedValue('明天在碼頭見。')
+  await engine.translate('See you at the pier tomorrow.', 'en', 'zh', { previousSegments: [] })
+  await engine.translate('Meet at the pier.', 'en', 'zh', { ...page, glossary: [{ source: 'pier', target: '碼頭' }] })
+  const asked = pool.review.mock.calls.length
+  expect(await engine.review('See you at the pier tomorrow.', 'en', 'zh', { signal })).toBe('')
+  expect(await engine.review('Meet at the pier.', 'en', 'zh', { signal })).toBe('')
+  expect(pool.review).toHaveBeenCalledTimes(asked)
+  engine.clearTextHistory()
+  expect(await engine.review(text, 'en', 'zh', { signal, webGroup: 'run' })).toBe('')
+  expect(pool.review).toHaveBeenCalledTimes(asked)
+  expect(pool.release).not.toHaveBeenCalled()
+  await engine.dispose()
+  expect(await engine.review(text, 'en', 'zh', { signal })).toBe('')
+})
+
+it('shares an exact translation across groups but only the current group can revise it', async () => {
+  const { pool } = fakePool()
+  const engine = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  const page = { previousSegments: [], pagePrompt: true, webGroup: 'A' }
+  const signal = new AbortController().signal
+  const source = 'No stalls were damaged, but we closed an hour early.'
+  const initial = '沒有任何車輛受損，但我們提前一小時收工。'
+  const better = '沒有任何攤位受損，但我們提前一小時收工。'
+  pool.sendRequest.mockResolvedValue(initial)
+  expect(await engine.translate(source, 'en', 'zh', page)).toBe(initial)
+  const late = Promise.withResolvers<string>()
+  pool.review.mockReturnValueOnce(late.promise)
+  const old = engine.review(source, 'en', 'zh', { signal, webGroup: 'A' })
+  const current = { ...page, webGroup: 'B' }
+  expect(await engine.translate(source, 'en', 'zh', current)).toBe(initial)
+  late.resolve(better)
+  expect(await old).toBe('')
+  for (const webGroup of ['A', '']) {
+    expect(await engine.review(source, 'en', 'zh', { signal, webGroup })).toBe('')
+  }
+  expect(pool.review).toHaveBeenCalledOnce()
+  expect(await engine.translate(source, 'en', 'zh', current)).toBe(initial)
+  pool.review.mockResolvedValueOnce(better)
+  expect(await engine.review(source, 'en', 'zh', { signal, webGroup: 'B' })).toBe(better)
+  expect(await engine.translate(source, 'en', 'zh', current)).toBe(better)
+  expect(pool.sendRequest).toHaveBeenCalledOnce()
+  expect(pool.review).toHaveBeenCalledTimes(2)
+  await engine.dispose()
+})
+
+it.each(['abort', 'supersede', 'dispose'])('a delayed review loses ownership after %s', async action => {
+  const { pool } = fakePool()
+  const engine = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  const page = { previousSegments: [], pagePrompt: true, webGroup: 'run' }
+  const text = 'No stalls were damaged, but we closed an hour early.'
+  const first = '沒有任何攤位受損，但我們提前一小時收工。'
+  pool.sendRequest.mockResolvedValue(first)
+  expect(await engine.translate(text, 'en', 'zh', page)).toBe(first)
+  const late = Promise.withResolvers<string>(), controller = new AbortController()
+  pool.review.mockReturnValueOnce(late.promise)
+  const pending = engine.review(text, 'en', 'zh', { signal: controller.signal })
+  expect(pool.review).toHaveBeenCalledOnce()
+  if (action === 'abort') controller.abort()
+  if (action === 'supersede') await engine.translate(text, 'en', 'zh', { previousSegments: [], pagePrompt: true })
+  if (action === 'dispose') await engine.dispose()
+  late.resolve('較早的複核回覆。')
+  expect(await pending).toBe('')
+  if (action !== 'dispose') {
+    expect(await engine.translate(text, 'en', 'zh', page)).toBe(first)
+    expect(pool.sendRequest).toHaveBeenCalledTimes(action === 'abort' ? 1 : 2)
+    await engine.dispose()
+  }
+})
+
+it('separates explicit Cantonese from Mandarin and automatic zh captions in the Hy-MT3 cache', async () => {
+  const { pool } = fakePool()
+  const engine = new HunyuanMT3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  const text = '聽日我會去圖書館。'
+  pool.sendRequest.mockResolvedValueOnce('I will go to the library tomorrow.')
+    .mockResolvedValue('Tomorrow I will visit the library.')
+  for (const captionSource of ['zh', 'yue', 'auto', 'yue'] as const) {
+    const output = await engine.translate(text, 'zh', 'en', { previousSegments: [], captionSource })
+    expect(output).toBe(captionSource === 'yue'
+      ? 'Tomorrow I will visit the library.' : 'I will go to the library tomorrow.')
+  }
+  expect(pool.sendRequest).toHaveBeenCalledTimes(2)
+  expect(pool.sendRequest.mock.calls[0][0]).toMatchObject({ from: 'zh', to: 'en' })
+  expect(pool.sendRequest.mock.calls[1][0]).toMatchObject({ from: 'yue', to: 'en' })
+  for (const [request] of pool.sendRequest.mock.calls) {
+    expect((request as { context: TranslateContext }).context).not.toHaveProperty('captionSource')
+  }
+  await engine.dispose()
+})
+
+it('keeps the selected target and matched glossary in Cantonese Hy-MT3 prompts', async () => {
+  const { pool } = fakePool()
+  const engine = new HunyuanMT3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  const text = '聽朝我哋喺碼頭等你。'
+  for (const [to, language, term, output] of [
+    ['en', 'English', 'pier', 'We will wait for you at the pier tomorrow morning.'],
+    ['ja', 'Japanese', '桟橋', '明日の朝、桟橋で待っています。'],
+    ['ko', 'Korean', '부두', '내일 아침 부두에서 기다릴게요.']
+  ] as const) {
+    const glossary = [{ source: '碼頭', target: term }]
+    pool.sendRequest.mockResolvedValue(output)
+    await engine.translate(text, 'zh', to, { previousSegments: [], captionSource: 'yue',
+      glossary: [...glossary, { source: '雪山', target: 'unused' }] })
+    const sent = pool.sendRequest.mock.calls.at(-1)![0] as {
+      text: string; from: string; to: string; context: TranslateContext
+    }
+    expect(sent).toMatchObject({ from: 'yue', to, context: { glossary } })
+    const prompt = buildHyMt3Prompt(sent.text, sent.from, sent.to, sent.context)
+    expect(prompt).toContain('from Cantonese into ' + language)
+    expect(prompt).toContain('碼頭 translates to ' + term)
+    expect(prompt).not.toContain('unused')
+  }
+  await engine.dispose()
+})
+
+it('preserves the separate written-Chinese rewrite and ordinary same-language passthrough', async () => {
+  for (const Engine of [HunyuanMT3Translator, PLaMo3Translator]) {
+    const { pool } = fakePool()
+    const engine = new Engine({ pool: pool as unknown as WorkerPool })
+    await engine.initialize()
+    const text = '我哋聽日先出發。'
+    const context: TranslateContext = { previousSegments: [], captionSource: 'yue' }
+    expect(await engine.translate(text, 'zh', 'zh', context)).toBe(text)
+    expect(pool.sendRequest).not.toHaveBeenCalled()
+    pool.sendRequest.mockResolvedValue('我們明天才出發。')
+    await engine.translate(text, 'zh', 'zh', { ...context, cantoneseToWrittenChinese: true })
+    expect(pool.sendRequest.mock.calls[0][0]).toMatchObject({ from: 'yue', to: 'zh' })
+    await engine.dispose()
+  }
+})
+
+it('does not retag other models, non-Chinese recognition or a Cantonese target', async () => {
+  for (const Engine of [PLaMo3Translator, HunyuanMT2Translator, HunyuanMT3Translator]) {
+    const { pool } = fakePool()
+    const engine = new Engine({ pool: pool as unknown as WorkerPool })
+    await engine.initialize()
+    const context: TranslateContext = { previousSegments: [], captionSource: 'yue' }
+    if (engine.id !== 'hunyuan-mt-3') {
+      pool.sendRequest.mockResolvedValue('We will meet at the station tomorrow.')
+      await engine.translate('聽日我哋喺車站見。', 'zh', 'en', context)
+      expect(pool.sendRequest.mock.calls[0][0]).toMatchObject({ from: 'zh', to: 'en' })
+    } else {
+      pool.sendRequest.mockResolvedValueOnce('We will meet at the station tomorrow.')
+      await engine.translate('明日駅で会いましょう。', 'ja', 'en', context)
+      expect(pool.sendRequest.mock.calls[0][0]).toMatchObject({ from: 'ja', to: 'en' })
+      pool.sendRequest.mockResolvedValue('聽日我哋喺車站見。')
+      await engine.translate('明天我們在車站見。', 'zh', 'yue', context)
+      expect(pool.sendRequest.mock.calls[1][0]).toMatchObject({ from: 'zh', to: 'yue' })
+    }
+    await engine.dispose()
+  }
+})
+
+it('keeps a direct Cantonese input out of the PLaMo source tag for other targets', async () => {
+  const { pool } = fakePool()
+  const engine = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  pool.sendRequest.mockResolvedValue('I will call you tomorrow morning.')
+  await engine.translate('聽朝我會打電話畀你。', 'yue', 'en')
+  expect(pool.sendRequest.mock.calls[0][0]).toMatchObject({ from: 'zh', to: 'en' })
+  await engine.dispose()
+})
+
+it('keeps the Cantonese source for local incremental, SSBD and simultaneous captions', async () => {
+  const { pool } = fakePool()
+  const engine = new HunyuanMT3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  const context: TranslateContext = { previousSegments: [], captionSource: 'yue' }
+  pool.sendRequest.mockResolvedValue('We will meet at the station.')
+  await engine.translateIncremental('我哋喺車站見。', '', 'zh', 'en', context)
+  await engine.translateSSBD('喺車站見啦。', '', 'zh', 'en', context)
+  await engine.translateSimulMt('大家喺車站見。', '', 'zh', 'en', true, context)
+  expect(pool.sendRequest).toHaveBeenCalledTimes(3)
+  for (const [request] of pool.sendRequest.mock.calls) {
+    expect(request).toMatchObject({ type: 'translate', from: 'yue', to: 'en' })
+  }
+  await engine.dispose()
+})
+
+it('keeps the acquired reference balanced when a display disappears during startup', async () => {
+  const {pool} = fakePool()
+  const engine = new PLaMo3Translator({pool: pool as unknown as WorkerPool,
+    onProgress: () => { throw Error('closed status view') }})
+  vi.spyOn(engine, 'downloadModel').mockResolvedValue('/models/plamo-3.gguf')
+  await engine.initialize()
+  await engine.dispose()
+  expect(pool.acquire).toHaveBeenCalledOnce()
+  expect(pool.release).toHaveBeenCalledOnce()
+})
+
+it('balances an ordinary startup acquired after disposal without killing other clients', async () => {
+  const { pool } = fakePool()
+  const engine = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
+  const gate = Promise.withResolvers<void>()
+  pool.acquire.mockReturnValueOnce(gate.promise)
+  const startup = expect(engine.initialize()).rejects.toThrow(/abort/i)
+  await vi.waitFor(() => expect(pool.acquire).toHaveBeenCalledOnce())
+  await engine.dispose()
+  expect(pool.release).not.toHaveBeenCalled()
+  gate.resolve()
+  await startup
+  await engine.dispose()
+  expect(pool.release).toHaveBeenCalledOnce()
+  expect(pool.terminate).not.toHaveBeenCalled()
+})
+
+it.each(['handoff', 'cancel'])('a cache hit cannot install a page review after %s', async action => {
+  const { pool } = fakePool()
+  const engine = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  const text = 'No stalls were damaged, but we closed an hour early.'
+  const page = { previousSegments: [], pagePrompt: true, webGroup: 'first' }
+  const first = '沒有任何攤位受損，但我們提前一小時收工。'
+  pool.sendRequest.mockResolvedValue(first)
+  await engine.translate(text, 'en', 'zh', page)
+  const turn = new AbortController()
+  const hit = engine.translate(text, 'en', 'zh', { ...page, webGroup: 'second', signal: turn.signal })
+  if (action === 'handoff') engine.clearTextHistory()
+  else turn.abort()
+  await hit
+  expect(pool.sendRequest).toHaveBeenCalledOnce()
+  const signal = new AbortController().signal
+  expect(await engine.review(text, 'en', 'zh', { signal, webGroup:'second' })).toBe('')
+  expect(pool.review).not.toHaveBeenCalled()
+  pool.review.mockResolvedValue(first)
+  const kept = await engine.review(text, 'en', 'zh', { signal, webGroup:'first' })
+  expect(kept).toBe(action === 'handoff' ? '' : first)
+  await engine.dispose()
+})
+
+it('rewrites direct Cantonese even when shared characters look like written Chinese', async () => {
+  for (const Engine of [HunyuanMT3Translator, PLaMo3Translator]) {
+    const { pool } = fakePool()
+    const engine = new Engine({ pool: pool as unknown as WorkerPool })
+    await engine.initialize()
+    try {
+      const source = '我已經食咗飯喇。'
+      pool.sendRequest.mockResolvedValue('我已經吃過飯了。')
+      expect(await engine.translate(source, 'zh', 'zh')).toBe(source)
+      expect(pool.sendRequest).not.toHaveBeenCalled()
+      expect(await engine.translate(source, 'yue', 'zh')).toBe('我已經吃過飯了。')
+      expect(pool.sendRequest).toHaveBeenCalledOnce()
+      expect(pool.sendRequest.mock.calls[0][0]).toMatchObject({ from: 'yue', to: 'zh' })
+    } finally { await engine.dispose() }
+  }
 })

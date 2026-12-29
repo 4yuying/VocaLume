@@ -4,7 +4,8 @@ import { independentMessage } from '../engines/translator/spoken-japanese'
 import type { CaptionGuide, Language, SpeechEvidence, STTEngine, STTResult, TimedWord } from '../engines/types'
 import { gameAnnouncement, gameRecognitionHints, openingPhrase, playerDialogue } from '../engines/japanese-game-context'
 import { isUnspokenOutro } from '../engines/stt/transcript-guard'
-import { findCaptionEnd, letters, pauseAfter, wordsText } from './CaptionBoundary'
+import { captionStream } from './RecognitionBoundary'
+import { captionEnding, findCaptionEnd, letters, pauseAfter, wordsText, type Agreement, type CaptionEnd } from './CaptionBoundary'
 
 // Non-lexical exertion in a game mix can be consistently transcribed
 // as a word even in two decodes of the very same grunt. Keep short
@@ -20,12 +21,28 @@ export function isolatedExertion(text: string, evidence: SpeechEvidence): boolea
 
 /** Earlier sound the recognizer hears again, so a caption need not start cold. */
 const LEAD_SECONDS = 4
+const MAX_EXTRA_LEAD_SECONDS = .32
 /** Shortest piece of sound a capture sends as a caption. */
 const MIN_CAPTION_SECONDS = 0.25
 /** Quiet that ends a caption in which nothing was recognized yet. */
 const UNHEARD_PAUSE_SECONDS = 1.4
 /** Music and game sounds become a few words that change with every reading. */
 const CONFIRM_LETTERS = 9
+/** Fewest letters worth showing before a caption is sure to be speech. */
+const GLANCE_LETTERS = 2
+/** Words this far from the edge of the sound rarely change as more of it arrives. */
+const SETTLED_SECONDS = 0.32
+/** Without a voice for this long, the newest word is complete. */
+const WORD_DONE_SECONDS = 0.16
+/** The end of a shown text is still being heard and may change at any time. */
+const NEWEST_LETTERS = 4
+/** Quiet that is more than a stop between two syllables, and a voice that is more than a click. */
+const REST_SECONDS = 0.16
+/** Readings in a row, and the sound they cover, before unchanged words count as agreed. */
+const HOLD_READINGS = 3
+const HOLD_SECONDS = 0.45
+/** Whether something happened or not must never wait for a second reading. */
+const NEGATION = /な[いかく]|ませ|ず/u
 /** Word times move this much between two readings of the same sound. */
 const DRIFT_SECONDS = 0.7
 const DRIFT_WORDS = 6
@@ -37,6 +54,39 @@ interface Heard { words: TimedWord[]; before: string }
 
 /** What the recognizer heard in an open caption, with sample positions of the capture. */
 interface Reading extends Heard { segment: string; speechEnd: number; end: number; periodAtStart?: number }
+
+/** The newest words heard in the open caption, whether or not they were shown. */
+interface Look { segment: string; end: number; words: TimedWord[] }
+
+/** The words that are no longer at the edge of the sound. */
+function settledWords(words: TimedWord[], end: number): TimedWord[] {
+  return words.slice(0, words.findLastIndex(word => word.end <= end - SETTLED_SECONDS) + 1)
+}
+
+/** How many letters two texts share from their start. */
+function alike(a: string, b: string): number {
+  let same = 0
+  while (same < a.length && same < b.length && a[same] === b[same]) same++
+  return same
+}
+
+/** What `text` says after the words another reading wrote as `before`. */
+function following(text: string, before: string): string {
+  const row = distances([...letters(text)], [...before])
+  let count = 0
+  row.forEach((value, i) => { if (value <= row[count]) count = i })
+  return text.slice(beginning(text, count).length)
+}
+
+/** The beginning of `now` whose first `count` letters are kept, with the punctuation inside it. */
+function beginning(now: string, count: number): string {
+  let at = 0
+  for (const character of now) {
+    if (letters(character) && count-- <= 0) break
+    at += character.length
+  }
+  return now.slice(0, at).replace(/[\p{P}\s]+$/u, '')
+}
 
 // One VAD block is 32 ms. A guided cut keeps four silent blocks.
 // Otherwise the worker may close after 650 ms, rounded up to a block.
@@ -210,7 +260,7 @@ function agreedRequest(words: TimedWord[], segment: string, readings: Reading[],
 // a keyword list. Both must give exactly the same complete request.
 // Never replace the clause that follows the gap.
 async function hearRequestAgain(engine: STTEngine, words: TimedWord[], audio: Float32Array,
-    rate: number, evidence: CaptureWindow, readings: Reading[]): Promise<string | undefined> {
+    rate: number, evidence: CaptureWindow, readings: Reading[], signal?: AbortSignal): Promise<string | undefined> {
   const match = /^((?:これ|それ|あれ|ここ|そこ|あそこ)[をはにも]?)といて([、,])([ぁ-んァ-ヶ一-龯々ー]{4,25}[。！!]?)$/u.exec(wordsText(words).trim())
   if (!match || !engine.recognizeWords || !engine.recognizeWithHints || engine.warming ||
       engine.correctsNames || evidence.liveDialogue || evidence.speakerRegion != null ||
@@ -241,7 +291,8 @@ async function hearRequestAgain(engine: STTEngine, words: TimedWord[], audio: Fl
   })) return
   const cut = Math.round(after * rate) - start
   if (cut < .65 * rate || cut + .16 * rate >= early[0].end - start || cut > rate * 2.8) return
-  const timeout = AbortSignal.timeout(240)
+  const deadline = AbortSignal.timeout(240)
+  const timeout = signal ? AbortSignal.any([deadline, signal]) : deadline
   let heard: string | undefined
   for (const extra of [0, .16]) {
     if (timeout.aborted || performanceState().auxiliaryWorkPaused) return
@@ -310,8 +361,11 @@ function commonLetters(a: string, b: string): number {
   return previous[b.length]
 }
 
+/** The letters of a text in one kana script. A second reading often writes the same sound in the other one. */
+const sounds = (text: string): string => letters(text).normalize('NFKC').replace(/[ァ-ヶ]/gu, k => String.fromCharCode(k.charCodeAt(0) - 0x60))
+
 function soundsLike(a: string, b: string): boolean {
-  const [x, y] = [a, b].map(text => letters(text).replace(/ー/gu, ''))
+  const [x, y] = [a, b].map(text => sounds(text).replace(/ー/gu, ''))
   return !!x && 4 * commonLetters(x, y) >= x.length + y.length
 }
 
@@ -343,13 +397,17 @@ export function matchingEnd(full: string, before: string, after: string): string
 export function firstNewWord(words: readonly TimedWord[], cut: number, shown: string): number {
   const byTime = words.findIndex(word => (word.start + word.end) / 2 >= cut)
   const at = byTime < 0 ? words.length : byTime
+  // A separate punctuation timestamp can straddle the cut. Only a
+  // spoken token tells us whether the reply started after a pause.
+  let firstSpoken = at
+  while (firstSpoken < words.length && !letters(words[firstSpoken].text)) firstSpoken++
   const tail = letters(shown).slice(-8)
   let best = at
   let bestScore = -1
   for (let i = Math.max(0, at - DRIFT_WORDS); i <= Math.min(words.length, at + DRIFT_WORDS); i++) {
     // A second person can repeat a word after a pause. It belongs to
     // the new cue even if the text also matches the preceding speaker.
-    if (i > at && words[at].start >= cut + 0.16) break
+    if (i > at && firstSpoken < words.length && words[firstSpoken].start >= cut + 0.16) break
     const before = i ? words[i - 1].end : cut
     const after = i < words.length ? words[i].start : cut
     if (after < cut - DRIFT_SECONDS || before > cut + DRIFT_SECONDS) continue
@@ -375,6 +433,12 @@ export class ContinuousRecognition {
   // The first partial stem only participates in the next display check
   // inside the same segment. It never votes on a final transcript.
   private tentative?: { segment: string; start: number; end: number; stem: string }
+  /** Only decides which words are steady enough to show. Never a vote on a final. */
+  private look?: Look
+  /** The words of the open caption for as long as readings in a row hear the same, and when a reading heard a sentence end. */
+  private held?: { segment: string; heard: string; from: number; to: number; readings: number; stops: Array<{ heard: string; at: number }>; rest?: number }
+  /** The open caption as it is on screen, and the letters last heard for it. */
+  private shown?: { segment: string; text: string; heard: string }
   /** The end last reported for the open caption, and the words before it. */
   private settled?: { end: number; words: TimedWord[]; source: Reading; report?: string }
 
@@ -382,6 +446,9 @@ export class ContinuousRecognition {
     this.previous = undefined
     this.readings = []
     this.tentative = undefined
+    this.look = undefined
+    this.held = undefined
+    this.shown = undefined
     this.settled = undefined
   }
 
@@ -390,15 +457,99 @@ export class ContinuousRecognition {
       evidence.speechEndSample !== undefined && evidence.captureStartSample !== undefined && evidence.captureEndSample !== undefined
   }
 
+  /**
+   * Hear the open caption between two regular readings, to show its words
+   * sooner and to notice a clear end sooner. Regular readings and the final
+   * text learn nothing from it unless the caption ends here.
+   */
+  async glance(engine: STTEngine, audio: Float32Array, rate: number, evidence: CaptureWindow, signal?: AbortSignal): Promise<STTResult | null> {
+    this.follow(rate, evidence)
+    const heard = await this.read(engine, audio, rate, evidence, signal)
+    if (signal?.aborted || !heard) return null
+    const clearEnd = findCaptionEnd(heard.words, evidence.captureEndSample / rate, (evidence.captureStartSample + evidence.speechEndSample) / rate, evidence.liveDialogue, true, this.agreement(heard.words, rate, evidence))
+    if (clearEnd) {
+      // Only the explicit glance path uses the same clear-only rule in consider.
+      return this.consider(engine, heard, rate, evidence, evidence.glance ? clearEnd : undefined)
+    }
+    return { text: '', shown: this.show(this.steady(heard.words, evidence, rate), evidence), language: 'ja', isFinal: false, timestamp: Date.now() }
+  }
+
+  /** The first words of a new caption, when the reading that ended the last one already heard them. */
+  recall(rate: number, evidence: CaptureWindow): string {
+    if (this.stream !== `${rate}:${captionStream(evidence.segment)}`) return ''
+    const { segment, captureStartSample: start } = evidence
+    if (!this.look || this.look.segment === segment || this.shown?.segment === segment || this.previous?.end !== start) return ''
+    const text = wordsText(settledWords(this.heardFrom(start, rate)!, this.look.end / rate)).trim()
+    return letters(text).length < GLANCE_LETTERS ? '' : this.show(text, evidence)
+  }
+
+  /** What this reading and the ones just before it have in common. */
+  private agreement(words: TimedWord[], rate: number, { segment, captureStartSample: start, speechEndSample, captureEndSample: end }: CaptureWindow): Agreement {
+    const text = wordsText(words).trim(), heard = letters(text)
+    if (this.held?.segment !== segment) this.held = { segment, heard, from: end, to: 0, readings: 0, stops: [] }
+    const held = this.held
+    if (held.heard !== heard) { held.heard = heard; held.from = end; held.readings = 0; held.rest = undefined }
+    const voice = start + speechEndSample, resumed = held.rest !== undefined && voice - held.rest >= REST_SECONDS * rate
+    if (!resumed && heard && end - voice >= REST_SECONDS * rate) held.rest = voice
+    if (end > held.to) {
+      held.to = end
+      held.readings++
+      const last = words.findLast(word => letters(word.text))
+      if (last && /[。！？!?]$/u.test(text)) held.stops.push({ heard, at: last.end })
+    }
+    return { unchanged: held.readings >= HOLD_READINGS && end - held.from >= HOLD_SECONDS * rate, stops: held.stops, rest: resumed ? held.rest! / rate + 0.1 : undefined }
+  }
+
+  /** The words at the start of the open caption that will most likely stay as they are. */
+  private steady(words: TimedWord[], { segment, captureStartSample: start, captureEndSample: end }: CaptureWindow, rate: number): string {
+    const before = this.heardFrom(start, rate)
+    this.look = { segment, end, words }
+    const text = wordsText(words).trim()
+    const now = letters(text)
+    const same = before ? alike(now, letters(wordsText(before))) : 0
+    const count = Math.max(same, same && letters(wordsText(settledWords(words, end / rate))).length)
+    return count < GLANCE_LETTERS ? '' : count >= now.length ? text : beginning(text, count)
+  }
+
+  /** What the newest reading, perhaps of the caption before, heard of the one that starts here. */
+  private heardFrom(start: number, rate: number): TimedWord[] | undefined {
+    return this.look?.words.filter(word => (word.start + word.end) / 2 >= start / rate)
+  }
+
+  /**
+   * The words to put on screen for `text`. Words already there change only when
+   * two readings in a row agree on the change, so a number or a spelling that
+   * flips with every reading stays still while the sentence goes on.
+   */
+  private show(text: string, evidence: CaptureWindow): string {
+    if (evidence.liveDialogue) text = playerDialogue(text)
+    const heard = letters(text)
+    if (!heard || isUnspokenOutro(text, evidence)) return ''
+    const before = this.shown?.segment === evidence.segment ? this.shown : undefined
+    if (before && NEGATION.test(heard) === NEGATION.test(before.text)) {
+      const old = letters(before.text), same = alike(heard, old)
+      if (old.length - same > NEWEST_LETTERS && alike(heard, before.heard) < Math.min(heard.length, same + 2)) {
+        // The new reading decides about the punctuation between the two.
+        text = before.text.replace(/[\p{P}\s]+$/u, '') + following(text, old)
+      }
+    }
+    this.shown = { segment: evidence.segment, text, heard }
+    return text
+  }
+
   /** Recognize the open caption. The text is empty until it is sure to be speech. */
   async preview(engine: STTEngine, audio: Float32Array, rate: number, evidence: CaptureWindow, signal?: AbortSignal): Promise<STTResult | null> {
     this.follow(rate, evidence)
     const heard = await this.read(engine, audio, rate, evidence, signal)
-    if (!heard) return null
+    return signal?.aborted ? null : heard && this.consider(engine, heard, rate, evidence)
+  }
+
+  /** What a reading of the open caption means: its text so far, and where it ends. */
+  private consider(engine: STTEngine, heard: Heard, rate: number, evidence: CaptureWindow, clearEnd?: CaptionEnd): STTResult {
     const { words } = heard
     const { segment, captureStartSample: start, captureEndSample: end } = evidence
     const source: Reading = { ...heard, segment, speechEnd: start + evidence.speechEndSample, end }
-    let found = findCaptionEnd(words, end / rate, source.speechEnd / rate, evidence.liveDialogue)
+    let found = clearEnd ?? findCaptionEnd(words, end / rate, source.speechEnd / rate, evidence.liveDialogue, evidence.glance, this.agreement(words, rate, evidence))
     // A spoken explanation can end on a negative predicate plus から / ので.
     // Keep ordinary hanging clauses open. Only use an earlier endpoint when
     // two readings agree on both the complete negative and its position,
@@ -526,8 +677,7 @@ export class ContinuousRecognition {
       end - source.speechEnd < .08 * rate && end - start < 2 * rate
     const tentative = this.tentative
     this.tentative = undefined
-    const stem = letters(text).normalize('NFKC').replace(/[ァ-ヶ]/gu, k =>
-      String.fromCharCode(k.charCodeAt(0) - 0x60)).replace(/ー/gu, '').slice(0, 12)
+    const stem = sounds(text).replace(/ー/gu, '').slice(0, 12)
     const closeRead = !this.previous && !evidence.liveDialogue && !found && !engine.correctsNames &&
       tentative && tentative.segment === segment && tentative.start === start &&
       end > tentative.end && end - tentative.end < rate * .36
@@ -557,7 +707,7 @@ export class ContinuousRecognition {
     if (!spoken && !found && !this.previous && !this.readings.length && !evidence.liveDialogue &&
         evidence.speechSeconds >= .416 && evidence.speechSeconds < .48) {
       this.tentative = { segment, start, end, stem }
-      return { text: '', language: 'ja', isFinal: false, timestamp: Date.now(), guide }
+      return { text: '', shown: uncertain ? '' : this.show(this.steady(words, evidence, rate), evidence), language: 'ja', isFinal: false, timestamp: Date.now(), guide }
     }
     this.readings.push(source)
     let preview = evidence.liveDialogue ? playerDialogue(text)
@@ -578,7 +728,16 @@ export class ContinuousRecognition {
     }
     if (heardPrefix && (!spoken || (opening && /[はがを]$/u.test(heardPrefix) &&
         letters(preview).startsWith(heardPrefix)))) preview = heardPrefix
-    return { text: !uncertain && (spoken || heardPrefix) ? preview : '', language: 'ja', isFinal: false, timestamp: Date.now(), guide }
+    const result: STTResult = { text: !uncertain && (spoken || heardPrefix) ? preview : '', language: 'ja', isFinal: false, timestamp: Date.now(), guide }
+    // Until the caption is sure to be speech, show only what two readings agree on.
+    // While the speaker goes on, leave out the newest words, which still change,
+    // except when they complete a statement.
+    const steady = this.steady(words, evidence, rate)
+    const ending = captionEnding(result.text)
+    const open = end - source.speechEnd < WORD_DONE_SECONDS * rate && ending !== 'sentence' && ending !== 'statement'
+    const early = !result.text || (open && steady && letters(result.text).startsWith(letters(steady)))
+    if (!found && !uncertain) result.shown = this.show(early ? steady : result.text, evidence)
+    return result
   }
 
   /** Recognize a finished caption. Returns null when nobody spoke in it. */
@@ -591,7 +750,8 @@ export class ContinuousRecognition {
     const settled = this.settled?.end === end && this.settled.source.segment === segment ? this.settled : undefined
     const complete = latest?.segment === segment && latest.speechEnd === start + evidence.speechEndSample ? latest : undefined
     const source = settled?.source ?? complete
-    let heard = source ?? await this.read(engine, audio, rate, evidence)
+    let heard = source ?? await this.read(engine, audio, rate, evidence, signal)
+    if (signal?.aborted) return null
     let text = wordsText(settled?.words ?? heard?.words ?? []).trim()
     // A short reply can disappear behind a much longer preceding caption.
     // Retry only its own samples after a real pause, without the previous lead.
@@ -600,7 +760,8 @@ export class ContinuousRecognition {
         audio.length - evidence.speechEndSample >= rate * .65 && !evidence.liveDialogue
     if (detached) {
       this.previous = undefined
-      heard = await this.read(engine, audio, rate, evidence)
+      heard = await this.read(engine, audio, rate, evidence, signal)
+      if (signal?.aborted) return null
       text = wordsText(heard?.words ?? []).trim()
     }
     if (heard && !engine.correctsNames && !evidence.liveDialogue) {
@@ -613,8 +774,8 @@ export class ContinuousRecognition {
         const request = agreedRequest(words, segment, same, rate, end)
         if (request) text = request
         else if (!heard.before && (!this.previous || start - this.previous.end >= .45 * rate)) {
-          const checked = await hearRequestAgain(engine,words,audio,rate,evidence,same)
-          if (same !== this.readings) return null
+          const checked = await hearRequestAgain(engine,words,audio,rate,evidence,same,signal)
+          if (signal?.aborted || same !== this.readings) return null
           text = checked ?? text
         }
       }
@@ -630,7 +791,8 @@ export class ContinuousRecognition {
         const boundary = Math.round(check.anchor * rate)
         if (this.readings.every(r => Math.abs(r.end - boundary) > .12 * rate)) {
           const short = await this.read(engine, audio.subarray(0, boundary - start), rate,
-            { ...evidence, captureEndSample: boundary }).catch(() => null)
+            { ...evidence, captureEndSample: boundary }, signal).catch(() => null)
+          if (signal?.aborted) return null
           const clause = short?.words
           if (clause?.length && wordsText(clause).trim() === check.phrase &&
               Math.abs(clause[0].start - words[0].start) <= .24 &&
@@ -659,9 +821,11 @@ export class ContinuousRecognition {
       audio.length <= rate * 4 && text === wordsText(settled?.words ?? heard.words).trim() &&
       !performanceState().auxiliaryWorkPaused
       ? topicDisagreement(settled?.words ?? heard.words, this.readings, heard, segment, start, end, rate) : undefined
-    let unsupported = false
+    // Neither a shifted read nor short-reply confirmation can rescue
+    // these already rejected sounds. Run the usual history cleanup below.
+    let unsupported = isolatedExertion(text, evidence) || (!!evidence.liveDialogue && gameAnnouncement(text))
     const timedEnd = heard?.words.findLast(word => letters(word.text))?.end
-    if (evidence.fragmentedOnset && evidence.guided && !engine.correctsNames && !engine.warming &&
+    if (!unsupported && evidence.fragmentedOnset && evidence.guided && !engine.correctsNames && !engine.warming &&
         !evidence.liveDialogue && evidence.speakerRegion == null && !settled &&
         evidence.speechSeconds <= .32 && audio.length <= 3 * rate &&
         // A size-limited window may keep its continuation marker after
@@ -692,24 +856,33 @@ export class ContinuousRecognition {
       if (signal?.aborted || this.readings !== same) return null
     }
     const spoken = !unsupported && (this.heardBefore(text, start / rate, end / rate, source) ||
-      (!!letters(text) && await this.heardAlone(engine, text, audio, rate)))
+      (!!letters(text) && await this.heardAlone(engine, text, audio, rate, signal)))
+    if (signal?.aborted) return null
     this.settled = undefined
     // These readings also heard the beginning of the next caption.
     this.readings = this.readings.filter(reading => reading.end > end)
-    if (!heard || !spoken || isolatedExertion(text, evidence) || (evidence.liveDialogue && gameAnnouncement(text))) {
+    if (!heard || !spoken) {
       this.previous = undefined
       return null
     }
-    const joined = this.withLead(audio, evidence)
-    const corrected = engine.correctsNames ? await engine.processAudio(joined, rate) : null
+    // A history-only join needs at most the retained tail. Snapshot it
+    // before asynchronous hint checks, without sharing the caller's PCM.
+    const trailingQuiet = end - start - evidence.speechEndSample
+    const shortTail = trailingQuiet === Math.round(.128 * rate)
+    const historyOnly = !engine.correctsNames
+    const maxLead = LEAD_SECONDS * rate + (shortTail ? MAX_EXTRA_LEAD_SECONDS * rate : 0)
+    const joined = this.withLead(audio, evidence, historyOnly ? Math.ceil(maxLead) : Infinity)
+    const corrected = historyOnly ? null : await engine.processAudio(joined, rate, undefined, signal)
+    if (signal?.aborted) return null
     let result = corrected ? matchingEnd(corrected.text, heard.before, text) || text : text
     if (!engine.correctsNames && engine.recognizeWithHints) {
       const hints = gameRecognitionHints(text, heard.before)
       if (named && !hints.length && engine.recognizeWords && named.to <= audio.length) {
         const same = this.readings
-        const timeout = AbortSignal.timeout(240)
+        const deadline = AbortSignal.timeout(240)
+        const timeout = signal ? AbortSignal.any([deadline, signal]) : deadline
         const heardAgain = await engine.recognizeWords(audio.subarray(named.from,named.to), rate,timeout).catch(() => null)
-        if (same !== this.readings) return null
+        if (signal?.aborted || same !== this.readings) return null
         if (!timeout.aborted && heardAgain && wordsText(heardAgain).trim().replace(/[、,]$/u,'') === named.name + 'は') {
           const at = heardAgain.find(w => w.text.trim() === 'は')
           if (at && Math.abs(at.start * rate + named.from - named.at) <= .2 * rate &&
@@ -719,7 +892,8 @@ export class ContinuousRecognition {
         }
       }
       if (hints.length) {
-        const second = await engine.recognizeWithHints(audio, rate, hints).catch(() => null)
+        const second = await engine.recognizeWithHints(audio, rate, hints, signal).catch(() => null)
+        if (signal?.aborted) return null
         // Reject changes outside the proposed spelling, including omitted
         // numbers, negatives and an adjacent speaker's reply.
         const alias = hints[0].misheard?.[0]
@@ -734,7 +908,8 @@ export class ContinuousRecognition {
             const piece = audio.subarray(Math.max(0,Math.floor(begin - rate * .2)), Math.ceil(finish + rate * .18))
             const shifted = new Float32Array(piece.length + 4800)
             shifted.set(piece,1600)
-            const attempt = await engine.recognizeWithHints(shifted, rate, hints).catch(() => null)
+            const attempt = await engine.recognizeWithHints(shifted, rate, hints, signal).catch(() => null)
+            if (signal?.aborted) return null
             if (attempt && comparable(attempt.text) === comparable(text.replace(alias,hints[0].source))) result = attempt.text
           }
         }
@@ -746,7 +921,6 @@ export class ContinuousRecognition {
       if (!dialogue || gameAnnouncement(dialogue) || isUnspokenOutro(dialogue, evidence)) return null
       return { text: dialogue, language: 'ja', isFinal: true, timestamp: Date.now(), mixedAnnouncement: true }
     }
-    const trailingQuiet = end - start - evidence.speechEndSample
     // A quick close can keep more trailing silence than a boundary
     // indicated by the first word of the following sentence. Keep the
     // same span of spoken history, instead of losing that much context.
@@ -756,21 +930,22 @@ export class ContinuousRecognition {
         result === text && latest?.periodAtStart === start && latest.segment === segment &&
         end - latest.end >= 0 && end - latest.end <= .08 * rate &&
         latest.speechEnd === start + evidence.speechEndSample &&
-        wordsText(latest.words).trim() === text && trailingQuiet === Math.round(.128 * rate)) {
+        wordsText(latest.words).trim() === text && shortTail) {
       const voice = latest.words.findLast(w => letters(w.text))
       // The midpoint after one short syllable can land before the VAD tail.
       const wordBoundary = voice ? Math.round((voice.end + .12) * rate) : end
       const extra = end - wordBoundary
-      if (extra > 0 && extra <= .32 * rate && wordBoundary > start) retained += extra
+      if (extra > 0 && extra <= MAX_EXTRA_LEAD_SECONDS * rate && wordBoundary > start) retained += extra
     }
     this.previous = detached || (trailingQuiet >= rate * 0.45 && pauseAfter(text) <= 0.65)
-      ? undefined : { end, text, audio: joined.slice(-retained) }
+      ? undefined : { end, text, audio: historyOnly && joined !== audio
+          ? joined.subarray(-retained) : joined.slice(-retained) }
     return isUnspokenOutro(result, evidence) || (evidence.liveDialogue && gameAnnouncement(result)) ? null : { text: result, language: 'ja', isFinal: true, timestamp: Date.now() }
   }
 
   /** Positions compare only within one stream, which captures name before the caption number. */
   private follow(rate: number, { segment }: CaptureWindow): void {
-    const stream = `${rate}:${segment.slice(0, segment.lastIndexOf(':') + 1)}`
+    const stream = `${rate}:${captionStream(segment)}`
     if (stream !== this.stream) this.clear()
     this.stream = stream
   }
@@ -888,7 +1063,7 @@ export class ContinuousRecognition {
     const previous = this.previous
     const cut = async (boundary: number): Promise<string | undefined> => {
       const partial = await this.read(engine, audio.subarray(0, boundary - start), rate,
-        { ...evidence, captureEndSample: boundary }).catch(() => null)
+        { ...evidence, captureEndSample: boundary }, signal).catch(() => null)
       if (this.previous !== previous || !partial?.words.length || Math.abs(partial.words[0].start - words[0].start) > .24) return
       const phrase = wordsText(partial.words).trim()
       const expected = phrase.endsWith('って') ? mark.end : mark.start
@@ -905,19 +1080,22 @@ export class ContinuousRecognition {
   }
 
   /** The caption's sound after the end of the previous caption, when it follows without a gap. */
-  private withLead(audio: Float32Array, evidence: CaptureWindow): Float32Array {
+  private withLead(audio: Float32Array, evidence: CaptureWindow, limit = Infinity): Float32Array {
     if (this.previous?.end !== evidence.captureStartSample) return audio
     const lead = this.previous.audio
-    const joined = new Float32Array(lead.length + audio.length)
-    joined.set(lead)
-    joined.set(audio, lead.length)
+    if (audio.length >= limit) return audio.slice(-limit)
+    const prefix = lead.length + audio.length > limit ? lead.subarray(audio.length - limit) : lead
+    const joined = new Float32Array(prefix.length + audio.length)
+    joined.set(prefix)
+    joined.set(audio, prefix.length)
     return joined
   }
 
   private async read(engine: STTEngine, audio: Float32Array, rate: number, evidence: CaptureWindow, signal?: AbortSignal): Promise<Heard | null> {
+    if (signal?.aborted) return null
     const joined = this.withLead(audio, evidence)
     const words = await engine.recognizeWords!(joined, rate, signal)
-    if (!words) return null
+    if (signal?.aborted || !words) return null
     const origin = (evidence.captureEndSample - joined.length) / rate
     const timed = words.filter(word => word.text.trim())
       .map(({ text, start, end }) => ({ text, start: start + origin, end: end + origin }))
@@ -936,9 +1114,7 @@ export class ContinuousRecognition {
     const deadline = AbortSignal.timeout(220)
     const stop = signal ? AbortSignal.any([deadline, signal]) : deadline
     const clip = audio.subarray(0, voiceEnd + Math.round(.32 * rate))
-    const normalize = (s: string) => letters(s).normalize('NFKC').replace(/[ァ-ヶ]/gu, k =>
-      String.fromCharCode(k.charCodeAt(0) - 0x60))
-    const original = normalize(text)
+    const original = sounds(text)
     let alternative = ''
     let empty = false
     for (const seconds of [.12, .24]) {
@@ -948,7 +1124,7 @@ export class ContinuousRecognition {
       shifted.set(clip, pad)
       const words = await engine.recognizeWords!(shifted, rate, stop).catch(() => null)
       if (!words || stop.aborted) return false
-      const other = normalize(wordsText(words))
+      const other = sounds(wordsText(words))
       if (fading) {
         if (!other) empty = true
         else if (other.length > 2 || original.includes(other) || soundsLike(original, other)) return false
@@ -962,8 +1138,8 @@ export class ContinuousRecognition {
   }
 
   /** A failed recognition never discards speech. */
-  private async heardAlone(engine: STTEngine, text: string, audio: Float32Array, rate: number): Promise<boolean> {
-    const words = await engine.recognizeWords!(audio, rate)
+  private async heardAlone(engine: STTEngine, text: string, audio: Float32Array, rate: number, signal?: AbortSignal): Promise<boolean> {
+    const words = await engine.recognizeWords!(audio, rate, signal)
     return !words || soundsLike(text, wordsText(words))
   }
 }

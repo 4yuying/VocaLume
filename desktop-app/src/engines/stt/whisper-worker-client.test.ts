@@ -78,3 +78,27 @@ it('kills timed-out decoding and rejects in-flight work when disposed',async()=>
   await Promise.resolve();client.dispose();await disposed
   expect(vi.getTimerCount()).toBe(0)
 })
+
+it('does not fork again for audio queued on a retired client', async () => {
+  const ready = client.initialize()
+  child.emit('message', {type:'ready'})
+  await ready
+  client.dispose()
+  await expect(client.transcribe({model:'base.bin', pcmf32:new Float32Array(1)})).rejects.toThrow('disposed')
+  expect(state.fork).toHaveBeenCalledOnce()
+  expect(child.kill).toHaveBeenCalledOnce()
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+it('never posts an older request to a replacement child after ready', async () => {
+  const first = client.transcribe({model:'base.bin', pcmf32:new Float32Array(1)})
+  const rejected = expect(first).rejects.toThrow('stopped')
+  child.emit('message', {type:'ready'})
+  child.emit('exit', 1)
+  const next = client.initialize()
+  child.emit('message', {type:'ready'})
+  await Promise.all([rejected, next])
+  expect(state.fork).toHaveBeenCalledTimes(2)
+  expect(child.postMessage).not.toHaveBeenCalled()
+  expect(vi.getTimerCount()).toBe(0)
+})

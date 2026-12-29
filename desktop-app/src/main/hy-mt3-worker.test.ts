@@ -59,6 +59,33 @@ const cue = {
   streamOutput: true, previousOutput: '過期的暫譯', context: { previousSegments: [{ source: '古い発言', translated: '先前發言' }] }
 }
 
+it('releases sibling PLaMo scores when one review candidate loses its seat', async () => {
+  const { PageMetal } = await import('./page-metal')
+  const remaining = Promise.withResolvers<{ sum: number; tokens: number }>()
+  const score = vi.fn<typeof PageMetal.prototype.score>()
+    .mockResolvedValueOnce({ sum: -40, tokens: 10 })
+    .mockRejectedValueOnce(new Error('review cancelled'))
+    .mockReturnValueOnce(remaining.promise)
+  const engine = Object.assign(Object.create(PageMetal.prototype), {
+    lanes: 4, close: async () => {}, exchange: async () => '商店提早打烊。', score,
+    trace: async () => ['店家', '商鋪'].map(word => ({
+      from: 0, to: Buffer.byteLength('商店'), gain: 0, ratio: 0.6, bytes: Buffer.from(word)
+    }))
+  })
+  const open = vi.spyOn(PageMetal, 'open').mockResolvedValue(engine)
+  try {
+    await start('plamo-3')
+    const page = { text: 'The shop closed early.', from: 'en', to: 'zh' }
+    expect(await send({ ...page, type: 'translate', id: 'p', lane: true, pagePrompt: true })).toMatchObject({ type: 'result' })
+    expect(await send({ ...page, type: 'review', id: 'r' })).toMatchObject({ type: 'result', id: 'r', text: '' })
+    expect(score).toHaveBeenCalledTimes(3)
+    expect(score.mock.calls[2]![2].aborted).toBe(true)
+  } finally {
+    remaining.resolve({ sum: -30, tokens: 10 })
+    open.mockRestore()
+  }
+})
+
 describe('Hy-MT3 worker protocol', () => {
   it('decodes each changed hypothesis as a fresh user turn and streams Taiwanese text', async () => {
     await start()

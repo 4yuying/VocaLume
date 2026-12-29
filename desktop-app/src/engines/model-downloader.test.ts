@@ -14,8 +14,9 @@ it('downloads all chunks without flooding progress callbacks for each packet', a
       ? { done: false, value: new Uint8Array([1]) } : { done: true } }) }
   })))
   try {
-    const { downloadModel } = await import('./model-downloader')
-    const path = await downloadModel(progress, 'base')
+    const { downloadModelAsset } = await import('./model-downloader')
+    const path = await downloadModelAsset(join(folder.path, 'fixture'), 'https://example.invalid/fixture', 'fixture', progress,
+      (await import('node:crypto')).createHash('sha256').update(new Uint8Array(10000).fill(1)).digest('hex'))
     expect(readFileSync(path).length).toBe(10000)
     expect(progress.mock.calls.length).toBeLessThan(105)
   } finally {

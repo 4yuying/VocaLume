@@ -143,3 +143,16 @@ describe('Japanese caption continuation', () => {
     expect(joinJapaneseCaption('「もう来ない」', 'って言ってました。', true)).toBe('って言ってました。')
   })
 })
+
+it('does not lend unfinished grammar or a prompt reference across streams with adjacent clocks', () => {
+  const context = new JapaneseCaptionContext()
+  const first = { speechSeconds: 1, segment: 'a:0:1', captureStartSample: 0, captureEndSample: 16000 }
+  const next = { speechSeconds: 1, segment: 'a:0:2', captureStartSample: 16000, captureEndSample: 32000 }
+  const seek = { ...next, segment: 'a:1:2' }
+  context.remember('魚が逃げて。', 'ja', 'zh', first)
+  expect(context.resolve('しまいました。', 'ja', 'zh', next)).toBe('魚が逃げてしまいました。')
+  expect(context.resolve('しまいました。', 'ja', 'zh', seek)).toBe('しまいました。')
+  context.remember('明日はお休みです。', 'ja', 'zh', first)
+  expect(context.referenceFor('その理由を教えて。', 'ja', 'zh', next, undefined, true)).toBe('明日はお休みです。')
+  expect(context.referenceFor('その理由を教えて。', 'ja', 'zh', seek, undefined, true)).toBeUndefined()
+})

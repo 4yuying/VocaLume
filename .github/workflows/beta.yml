@@ -1,37 +1,29 @@
-name: Build public beta
+name: Validate 5.0.0 on standard runners
 
 on:
   workflow_dispatch:
-    inputs:
-      check_hy_mt3:
-        description: Check Hy-MT3 and PLaMo 3 on the same Japanese samples on Apple Silicon
-        type: boolean
-        default: false
-  push:
-    tags: ["beta-v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: beta-${{ github.ref }}
+  group: verify-500
   cancel-in-progress: false
 
 jobs:
   extension:
+    if: github.ref == 'refs/heads/ci/5.0.0-check-1229'
+    timeout-minutes: 18
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Verify release versions
-        run: |
-          if test "${GITHUB_REF_TYPE}" = tag; then
-            node scripts/check-release-version.mjs "${GITHUB_REF_NAME}"
-          else
-            node scripts/check-release-version.mjs
-          fi
+      - name: Check package versions
+        run: node scripts/check-release-version.mjs
       - run: node --test extension/tests/*.test.mjs
       - name: Package Chromium extension
         run: |
@@ -43,7 +35,7 @@ jobs:
             cloud-api.mjs capture-status.mjs ui-language.mjs ui-messages.mjs ui-messages-zh-cn.mjs ui-messages-ja.mjs ui-messages-ko.mjs ui-messages-desktop-ja.mjs ui-messages-desktop-ko.mjs website-language.mjs website-language-content.js page-language.js popup-locale.mjs cue-cursor.mjs recording-queue.mjs streaming.mjs sentence-boundary.mjs stream-core.mjs token-stream.mjs preview-budget.mjs \
             translation-policy.mjs semantic-validation.mjs taiwan-chinese.mjs public-google.mjs translation-guards.js translation-guards.mjs game-vocabulary.mjs streamer-vocabulary.js streamer-vocabulary.mjs dom-changes.js popup.html popup.js popup.css content.js content.css \
             x-content.js x-content.css social-content.js social-content.css \
-            caption-fonts.js caption-window.js caption-window.css player-audio.js float-caption.js icons vendor/silero ort reader reader-background.mjs \
+            caption-fonts.js caption-window.js caption-window.css player-audio.js float-caption.js icons vendor/silero ort reader reader-background.mjs page-memory.mjs \
             vendor/opencc/cn2t.mjs vendor/opencc/LICENSE vendor/opencc/THIRD_PARTY_LICENSES.md \
             desktop/install.py desktop/relay.py desktop/host.py desktop/translation_support.py \
             desktop/install-windows.ps1 desktop/windows-host.cjs desktop/install-mac.cjs desktop/capture-lease.mjs \
@@ -53,28 +45,16 @@ jobs:
           cd beta
           zip vocalume-extension.zip INSTALL.md PRIVACY.md THIRD_PARTY_NOTICES.md LICENSE
           rm INSTALL.md PRIVACY.md THIRD_PARTY_NOTICES.md LICENSE
-      - uses: actions/upload-artifact@v4
-        with:
-          name: browser-extension
-          path: beta/vocalume-extension.zip
       - name: Package Windows Chromium extension
         run: python3 scripts/package-windows-extension.py beta/vocalume-extension.zip beta/vocalume-extension-windows.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: browser-extension-Windows
-          path: beta/vocalume-extension-windows.zip
-          if-no-files-found: error
       - name: Package Firefox extension
         run: python3 scripts/package-firefox-extension.py beta/vocalume-extension.zip beta/vocalume-extension-firefox.zip
       - name: Check browser archives and packaged caption scripts
         run: python3 scripts/check-candidate.py extension beta
-      - uses: actions/upload-artifact@v4
-        with:
-          name: browser-extension-Firefox
-          path: beta/vocalume-extension-firefox.zip
-          if-no-files-found: error
 
   desktop:
+    if: github.ref == 'refs/heads/ci/5.0.0-check-1229'
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -107,11 +87,11 @@ jobs:
         working-directory: desktop-app
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: desktop-app/package-lock.json
       - run: npm ci
         if: runner.os != 'Windows'
         env:
@@ -138,7 +118,9 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
         if: runner.os == 'Linux'
-      - run: npm test -- --run
+      - name: Check packager regressions
+        run: node --test scripts/mac-portaudio.test.cjs scripts/windows-whisper.test.cjs scripts/verify-runtime-files.test.cjs scripts/verify-media.test.cjs
+      - run: npm test -- --run --maxWorkers=2
       - name: Verify exclusive browser capture on Windows
         if: runner.os == 'Windows'
         run: node --test ../extension/tests/windows-capture-claim.test.mjs
@@ -167,28 +149,12 @@ jobs:
       - name: Install Linux packaging tools
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y patchelf
-      - name: Build unsigned beta package
+      - name: Build unsigned verification package
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
           VOCALUME_REQUIRE_APPLE_STT: ${{ matrix.artifact == 'macOS-Apple-Silicon' && '1' || '0' }}
           CXXFLAGS: ${{ runner.os == 'Linux' && '-include string' || '' }}
         run: ${{ matrix.command }}
-      - name: Check Hy-MT3 translations in the packaged Apple Silicon app
-        if: matrix.artifact == 'macOS-Apple-Silicon' && inputs.check_hy_mt3
-        timeout-minutes: 15
-        run: |
-          set -euo pipefail
-          export VL_GGUF_DIR="$RUNNER_TEMP/hy-mt3"
-          mkdir -p "$VL_GGUF_DIR"
-          file=Hy-MT3-1.8B-Q4_K_M.gguf
-          curl --proto '=https' --retry 3 -fsSL "https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/02969629feae5b30a9c084179517a5de188f8862/$file" -o "$VL_GGUF_DIR/$file"
-          echo "bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942  $VL_GGUF_DIR/$file" | shasum -a 256 -c -
-          export VL_APP_BIN="$PWD/dist/mac-arm64/VocaLume.app/Contents/MacOS/VocaLume"
-          VL_TRANSLATOR=offline-hymt3 SAMPLES=14 node scripts/benchmark-text-ui.mjs "$RUNNER_TEMP/hy-mt3.json"
-          file=plamo-3-translate-0.8b-Q4_K_M.gguf
-          curl --proto '=https' --retry 3 -fsSL "https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/7de4409f84a9d70e3a5e87b81e84883d49f77b58/$file" -o "$VL_GGUF_DIR/$file"
-          echo "70891ec70dc7ab4205745a38307867c2881b99239f20327927633abfe4bc9ec6  $VL_GGUF_DIR/$file" | shasum -a 256 -c -
-          VL_TRANSLATOR=offline-plamo3 SAMPLES=14 node scripts/benchmark-text-ui.mjs "$RUNNER_TEMP/plamo-3.json"
       - name: Verify packaged Windows runtime
         if: runner.os == 'Windows'
         run: node scripts/verify-windows-package.cjs dist/win-unpacked
@@ -213,56 +179,4 @@ jobs:
             python ../scripts/check-candidate.py Windows dist
           else
             python3 ../scripts/check-candidate.py "${{ matrix.artifact }}" dist
-          fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: desktop-${{ matrix.artifact }}
-          path: ${{ matrix.files }}
-          if-no-files-found: error
-
-  publish:
-    if: startsWith(github.ref, 'refs/tags/beta-v')
-    needs: [extension, desktop]
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - uses: actions/download-artifact@v4
-        with:
-          path: beta
-          merge-multiple: true
-      - name: Prepare prerelease draft
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cd beta
-          find . -maxdepth 1 -type f -name '* *' -print0 | while IFS= read -r -d '' file; do
-            mv "$file" "${file// /.}"
-          done
-          cd ..
-          node scripts/verify-release-assets.mjs beta "${GITHUB_REF_NAME}" "$(git rev-parse HEAD)" \
-            "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          VERSION="${GITHUB_REF_NAME#beta-v}"
-          if test -f "docs/releases/${VERSION}.md"; then
-            cp "docs/releases/${VERSION}.md" beta-notes.md
-          else
-            cat > beta-notes.md <<EOF
-          Public preview build. Read the [installation and testing guide](https://github.com/${GITHUB_REPOSITORY}/blob/main/docs/beta-testing.md) before installation.
-
-          Verify downloads with \`SHA256SUMS.txt\`. These packages are not code-signed, so the operating system will show a security warning. Report results through the repository issue forms.
-          EOF
-          fi
-          if DRAFT=$(gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --json isDraft --jq .isDraft); then
-            test "$DRAFT" = true || { echo 'The prerelease has already been published.' >&2; exit 1; }
-            gh release upload "${GITHUB_REF_NAME}" beta/* --repo "${GITHUB_REPOSITORY}" --clobber
-            gh release edit "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" \
-              --prerelease --notes-file beta-notes.md
-          else
-            gh release create "${GITHUB_REF_NAME}" beta/* \
-              --repo "${GITHUB_REPOSITORY}" \
-              --verify-tag --draft --prerelease \
-              --title "VocaLume ${VERSION} — Public Beta" \
-              --notes-file beta-notes.md
           fi

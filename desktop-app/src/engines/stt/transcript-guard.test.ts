@@ -67,6 +67,15 @@ it('accepts a guided capture only with valid positions', async () => {
   expect(speechEvidenceFor(1, 2, { ...window, captureEndSample: 1, guided: true })).not.toHaveProperty('guided')
 })
 
+it('accepts an extra look only in an open, guided caption', async () => {
+  const { speechEvidenceFor } = await import('./transcript-guard')
+  const window = { segment: 'session:1', speechEndSample: 12000, captureStartSample: 128000, captureEndSample: 160000 }
+  expect(speechEvidenceFor(1, 2, { ...window, guided: true, glance: true })?.glance).toBe(true)
+  for (const wrong of [{ guided: true, glance: true, final: true }, { guided: true, glance: 'true' }, { glance: true }]) {
+    expect(speechEvidenceFor(1, 2, { ...window, ...wrong })).not.toHaveProperty('glance')
+  }
+})
+
 it('rejects further video sign-offs and subtitle credits, not everyday farewells', () => {
   for (const text of ['また次回の動画でお会いしましょう。', 'ご視聴いただきありがとうございます', '字幕作成者 山田', '字幕 by someone', '作詞・作曲・編曲 初音ミク']) {
     expect(isOutroArtifact(text), text).toBe(true)

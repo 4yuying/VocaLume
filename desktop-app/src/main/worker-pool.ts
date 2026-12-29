@@ -19,14 +19,17 @@ import {
   WORKER_SUMMARIZE_TIMEOUT_MS
 } from '../engines/constants'
 import { createLogger } from './logger'
-import { PagePair, type PageCapacity } from './page-pair'
+import { PagePair, pageLanes } from './page-pair'
+import { requestedPageLanes } from './page-metal'
 import { SerialTaskQueue } from './serial-task-queue'
 
 const log = createLogger('worker-pool')
 
 /** Messages received from the slm-worker UtilityProcess */
 export type WorkerMessage =
-  | { type: 'ready'; paired?: boolean; capacity?: PageCapacity }
+  | { type: 'ready'; paired?: boolean; capacity?: number }
+  /** The parallel decoder stopped, or came back after a restart. */
+  | { type: 'lanes'; paired: boolean; capacity?: number }
   | { type: 'partial'; id: string; text: string }
   | { type: 'result'; id: string; text: string }
   | { type: 'error'; id?: string; message: string }
@@ -68,6 +71,15 @@ const TIMEOUT_BY_TYPE: Record<RequestType, number> = {
   'ger-correct': WORKER_TRANSLATE_TIMEOUT_MS
 }
 
+type LaneTask = { group: string; options: WorkerInitOptions; guest: boolean; start: () => Promise<void>; fail: (error: unknown) => void }
+const LOST_DECODER = new Set(['PAGE_RETRY_SINGLE', 'Worker process exited'])
+/** Longer than the worker's own limit. A page that keeps the decoder busy only means there is no answer. */
+const REVIEW_TIMEOUT_MS = 10_000
+const optionsKey = (options: WorkerInitOptions): string =>
+  JSON.stringify([options.modelPath, options.modelType ?? '', options.kvCacheQuant ?? false, options.draftModelPath ?? ''])
+/** A group outlives the request that opened it, so no single caller may close it by leaving. */
+const OPEN = new AbortController().signal
+
 /**
  * Singleton pool managing a single slm-worker UtilityProcess.
  * Reference-counted: the process stays alive while any engine holds a reference.
@@ -86,7 +98,12 @@ export class WorkerPool {
   private queuedRequests = 0
   private pages = new PagePair()
   private pairReady = false
-  private pageCapacity: PageCapacity = 2
+  private lanes = 2
+  /** Texts for the parallel decoder that no open group has admitted yet. */
+  private laneTasks: LaneTask[] = []
+  private laneLease = false
+  /** Requests that need the worker to themselves. A group stops refilling for them. */
+  private serialRequests = 0
   private currentOptionsKey: string | null = null
   /** Rejects the model load in progress, if any. A load waits for a `ready`
    * message, so without this a worker that dies mid-load would hold the request
@@ -101,7 +118,7 @@ export class WorkerPool {
   }
 
   private async ensureModel(options: WorkerInitOptions): Promise<void> {
-    const key = JSON.stringify([options.modelPath, options.modelType ?? '', options.kvCacheQuant ?? false, options.draftModelPath ?? ''])
+    const key = optionsKey(options)
     if (this.worker && this.currentOptionsKey === key) return
     this.currentOptionsKey = null
     if (this.worker) await this.hotSwapModel(options)
@@ -164,38 +181,111 @@ export class WorkerPool {
       return Promise.reject(new Error('Translation queue is full; please retry'))
     }
     this.queuedRequests++
-    const { webGroup, pageHeading: _pageHeading, ...single } = message
-    const group = this.pairReady && options?.modelType === 'plamo-3' && message.type === 'translate' &&
-      typeof webGroup === 'string' ? JSON.stringify([webGroup, message.from, message.to, options]) : undefined
-    if (group && options) {
-      const send = async (): Promise<string> => {
+    const { webGroup, pageHeading: _pageHeading, rank, ...single } = message
+    const alone = (): Promise<string> => {
+      this.serialRequests++
+      this.pages.stop()
+      return this.requestQueue.run(async () => {
+        if (signal?.aborted) throw new Error('Translation cancelled')
+        if (this.refCount === 0) throw new Error('Translation engine was released')
+        if (options) await this.ensureModel(options)
+        if (signal?.aborted) throw new Error('Translation cancelled')
+        // A failed helper or a different model must use the ordinary serial path,
+        // even if this page was submitted before the engine changed.
+        return this.dispatchRequest(single, type, signal, onPartial)
+      }, signal).finally(() => { this.serialRequests--; this.leaseLanes() })
+    }
+    // Sequences are independent: texts from different pages, a selection and a chat line may share
+    // the decoder. Only the loaded model and its options have to match.
+    const lane = this.pairReady && options?.modelType === 'plamo-3' && message.type === 'translate' &&
+      (typeof webGroup === 'string' || typeof rank === 'number')
+    const result = lane
+      ? this.sendLane(options, typeof rank === 'number' && rank > 0, async () => {
         signal?.throwIfAborted()
         if (!this.refCount) throw new Error('Translation engine was released')
-        return this.dispatchRequest(this.pairReady ? message : single, type, signal, onPartial)
+        return this.dispatchRequest(this.pairReady ? { ...message, lane: true } : single, type, signal, onPartial)
+      }, signal).catch(error => {
+        // The parallel decoder or its process is gone, not the text. Finish it once on the ordinary path.
+        if (signal?.aborted || !(error instanceof Error) || !LOST_DECODER.has(error.message)) throw error
+        return alone()
+      })
+      : alone()
+    return result.finally(() => { this.queuedRequests-- })
+  }
+
+  private sendLane(options: WorkerInitOptions, guest: boolean, send: () => Promise<string>, signal?: AbortSignal): Promise<string> {
+    const group = JSON.stringify(options)
+    const joined = this.serialRequests || !this.worker ? undefined : this.pages.join(group, send, guest)
+    if (joined) return joined
+    return new Promise<string>((resolve, reject) => {
+      const cancel = (): void => {
+        const index = this.laneTasks.indexOf(task)
+        if (index < 0) return // Already admitted: the running request owns its cancellation.
+        this.laneTasks.splice(index, 1)
+        reject(new Error('Translation cancelled'))
       }
-      const joined = this.pages.join(group, send)
-      if (joined) return joined.finally(() => { this.queuedRequests-- })
-      // Resolve the first caller as soon as its own work completes. Hold
-      // the model lease until the final job in this window has finished.
-      return new Promise<string>((resolve, reject) => {
-        void this.requestQueue.run(async () => {
-          signal?.throwIfAborted()
-          if (!this.refCount) throw new Error('Translation engine was released')
-          await this.ensureModel(options)
-          await this.pages.own(group, signal ?? new AbortController().signal, () => send().then(resolve, reject), message.from === 'en' || message.from === 'ja' ? this.pageCapacity : 2)
-        }, signal).catch(reject)
-      }).finally(() => { this.queuedRequests-- })
-    }
-    this.pages.stop()
-    return this.requestQueue.run(async () => {
-      if (signal?.aborted) throw new Error('Translation cancelled')
-      if (this.refCount === 0) throw new Error('Translation engine was released')
-      if (options) await this.ensureModel(options)
-      if (signal?.aborted) throw new Error('Translation cancelled')
-      // A failed helper or a different model must use the ordinary serial path,
-      // even if this page was submitted before the engine changed.
-      return this.dispatchRequest(single, type, signal, onPartial)
-    }, signal).finally(() => { this.queuedRequests-- })
+      const task: LaneTask = { group, options, guest, fail: reject, start: () => {
+        signal?.removeEventListener('abort', cancel)
+        // Resolve each caller as soon as its own text completes. The model
+        // lease is held until the last text of the group has finished.
+        return send().then(resolve, reject)
+      } }
+      if (signal?.aborted) { reject(new Error('Translation cancelled')); return }
+      signal?.addEventListener('abort', cancel, { once: true })
+      this.laneTasks.push(task)
+      this.leaseLanes()
+    })
+  }
+
+  /** Someone waiting for one text goes before the rest of a page. */
+  private takeLane(group?: string, full = false): LaneTask | undefined {
+    // A lost process ends the group. The next lease loads the model again.
+    if (this.serialRequests || (group !== undefined && !this.worker)) return
+    const guest = this.laneTasks.findIndex(task => task.guest)
+    const index = guest >= 0 ? guest : full ? -1 : 0
+    const next = this.laneTasks[index]
+    if (!next || (group !== undefined && next.group !== group)) return
+    return this.laneTasks.splice(index, 1)[0]
+  }
+
+  /** Take the model once for every waiting lane text, and hold it while the group refills. */
+  private leaseLanes(): void {
+    if (this.laneLease || this.serialRequests || !this.laneTasks.length) return
+    this.laneLease = true
+    void this.requestQueue.run(async () => {
+      const first = this.takeLane()
+      if (!first) return
+      try {
+        if (!this.refCount) throw new Error('Translation engine was released')
+        await this.ensureModel(first.options)
+      } catch (error) { first.fail(error); return }
+      await this.pages.own(first.group, OPEN, first.start, () => this.room,
+        full => this.takeLane(first.group, full)?.start)
+    }).finally(() => { this.laneLease = false; this.leaseLanes() })
+  }
+
+  /** Ask the loaded model to look at a finished page text once more. This takes no lane, no lease and no
+   * place in a queue, loads nothing and never fails: without an answer the reader keeps the text. */
+  review(message: Record<string, unknown>, options: WorkerInitOptions, signal: AbortSignal): Promise<string> {
+    const worker = this.worker
+    if (!worker || !this.pairReady || this.lanes <= 2 || signal.aborted || this.currentOptionsKey !== optionsKey(options)) return Promise.resolve('')
+    const id = String(this.nextId++)
+    return new Promise(resolve => {
+      const finish = (text: string): void => {
+        clearTimeout(timer)
+        signal.removeEventListener('abort', cancel)
+        this.pending.delete(id)
+        resolve(text)
+      }
+      const cancel = (): void => {
+        finish('')
+        try { worker.postMessage({ type: 'cancel', id }) } catch { /* It exited. */ }
+      }
+      const timer = setTimeout(cancel, REVIEW_TIMEOUT_MS)
+      this.pending.set(id, { resolve: finish, reject: () => finish(''), timer })
+      signal.addEventListener('abort', cancel, { once: true })
+      try { worker.postMessage({ ...message, type: 'review', id }) } catch { finish('') }
+    })
   }
 
   private dispatchRequest(message: Record<string, unknown>, type: RequestType, signal?: AbortSignal, onPartial?: (text: string) => void): Promise<string> {
@@ -226,11 +316,11 @@ export class WorkerPool {
         // Keep ownership until the worker acknowledges cancellation. If native
         // inference is stuck, retire that process before admitting the next job.
         recoveryTimer = setTimeout(() => {
-          this.retireWorker(worker)
           fail(error)
+          this.retireWorker(worker)
         }, WORKER_DISPOSE_GRACE_MS)
         try { worker.postMessage({ type: 'cancel', id }) }
-        catch { this.retireWorker(worker); fail(error) }
+        catch { fail(error); this.retireWorker(worker) }
       }
       cancel = () => stop(new Error('Translation cancelled'))
       const timer = setTimeout(() => stop(new Error(`Worker request timed out (${type})`)), timeout)
@@ -252,8 +342,8 @@ export class WorkerPool {
         worker.postMessage({ ...message, id, ...(onPartial && { streamOutput: true }) })
         if (signal?.aborted) cancel()
       } catch (error) {
-        this.retireWorker(worker)
         fail(error instanceof Error ? error : new Error(String(error)))
+        this.retireWorker(worker)
       }
     }).finally(() => signal?.removeEventListener('abort', cancel))
   }
@@ -269,11 +359,22 @@ export class WorkerPool {
       try { process.kill(pid, 'SIGKILL') } catch { /* Already exited. */ }
     }
     try { worker.kill() } catch { /* Already exited. */ }
-    if (this.worker === worker) {
-      this.worker = null
-      this.currentOptionsKey = null
-      this.currentModelPath = null
-      this.initPromise = null
+    // Removing the listeners above suppresses the usual exit notification.
+    this.workerExited(worker)
+  }
+
+  private workerExited(worker: Electron.UtilityProcess): void {
+    if (this.worker !== worker) return
+    this.worker = null
+    this.currentOptionsKey = null
+    this.currentModelPath = null
+    this.initPromise = null
+    this.abortInit?.(new Error('Worker process exited'))
+    // Still-live lanes can recover once. Cancelled ones keep their own reason.
+    for (const [id, req] of this.pending) {
+      clearTimeout(req.timer)
+      req.reject(new Error('Worker process exited'))
+      this.pending.delete(id)
     }
   }
 
@@ -285,6 +386,11 @@ export class WorkerPool {
     void this.exclusive(async () => {
       if (!modelPath || this.currentModelPath === modelPath) this.worker?.postMessage(message)
     }).catch(error => log.error('Worker command failed', error))
+  }
+
+  /** Texts that may decode together. Before the model is loaded, what this machine should offer. */
+  get room(): number {
+    return !this.currentModelPath ? requestedPageLanes() : this.pairReady ? this.lanes : 1
   }
 
   /** Check if the worker is alive and initialized */
@@ -351,18 +457,7 @@ export class WorkerPool {
       log.info(`Worker exited with code ${code}`)
       // A terminated worker exits after it was already forgotten, possibly after
       // a replacement started. Its exit must not clear the replacement's state.
-      if (this.worker !== worker) return
-      this.worker = null
-      this.currentOptionsKey = null
-      this.currentModelPath = null
-      this.initPromise = null
-      this.abortInit?.(new Error('Worker process exited'))
-      // Reject all pending requests
-      for (const [id, req] of this.pending) {
-        clearTimeout(req.timer)
-        req.reject(new Error('Worker process exited'))
-        this.pending.delete(id)
-      }
+      this.workerExited(worker)
     })
 
     await this.initModel(options)
@@ -417,8 +512,7 @@ export class WorkerPool {
               clearTimeout(timeout)
               cleanup()
               this.currentModelPath = options.modelPath
-              this.pairReady = msg.paired === true
-              this.pageCapacity = msg.capacity === 3 || msg.capacity === 4 || msg.capacity === 5 ? msg.capacity : 2
+              this.setLanes(msg)
               resolve()
             } else if (msg.type === 'error') {
               settled = true
@@ -495,6 +589,14 @@ export class WorkerPool {
     return op
   }
 
+  /** One rejected translation says nothing about the decoder. Only the worker reports that its
+   * parallel helper is gone, and reports it again once a new one is ready. */
+  private setLanes(state: { paired?: boolean; capacity?: number }): void {
+    this.pairReady = state.paired === true
+    this.lanes = this.pairReady ? pageLanes(state.capacity) : 2
+    if (!this.pairReady) this.pages.stop()
+  }
+
   private registerMessageHandler(): void {
     if (!this.worker) return
 
@@ -514,8 +616,8 @@ export class WorkerPool {
         }
         return
       }
+      if (msg.type === 'lanes') { this.setLanes(msg); return }
       if (msg.type === 'error' && msg.id) {
-        if (msg.message === 'PAGE_RETRY_SINGLE') { this.pairReady = false; this.pages.stop() }
         const req = this.pending.get(msg.id)
         if (req) {
           clearTimeout(req.timer)

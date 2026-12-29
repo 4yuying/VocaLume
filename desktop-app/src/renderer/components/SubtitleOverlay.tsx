@@ -1,3 +1,5 @@
+import { followCaptionLines } from './caption-scroll'
+import { isSourcePreview } from '../source-preview'
 import { t, useUiLanguage } from '../ui-language'
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { absorbedAcknowledgement } from '../overlap-caption'
@@ -241,6 +243,7 @@ const ConfidenceText = React.memo(function ConfidenceText({
 })
 
 interface ResultData {
+  displayOnlySource?: true
   guide?: { pauseSamples: number }
   sourceLanguage?: string
   targetLanguage?: string
@@ -285,7 +288,7 @@ function SubtitleOverlay(): React.JSX.Element {
   const linux = !windows && !mac && /Linux/i.test(navigator.userAgent)
   const [provisional, setProvisional] = useState<ResultData | null>(null)
   useEffect(() => {
-    if (!provisional?.openingPreview && !provisional?.guide) return
+    if (!provisional?.openingPreview && !provisional?.guide && !isSourcePreview(provisional)) return
     const timer = setTimeout(() => setProvisional(current => current === provisional ? null : current), 4800)
     return () => clearTimeout(timer)
   }, [provisional])
@@ -304,6 +307,7 @@ function SubtitleOverlay(): React.JSX.Element {
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const captionRef = useRef<HTMLDivElement>(null)
   const captionScrollRef = useRef<HTMLDivElement>(null)
+  const lineFollower = useRef<ReturnType<typeof followCaptionLines> | null>(null)
   const dragRef = useRef<{ id: number; x: number; y: number; frame?: number } | null>(null)
   const resizeRef = useRef<{ id: number; side: ResizeSide; x: number; y: number; frame?: number } | null>(null)
 
@@ -323,8 +327,7 @@ function SubtitleOverlay(): React.JSX.Element {
       // Only expose the recognizer's vetted Japanese preview. It never
       // owns a translation or a history slot, and must not erase a freshly
       // completed cue or a newer translated preview in realtime mode.
-      if (result.isInterim && result.guide && result.sourceLanguage === 'ja' &&
-          !result.translatedText && !result.translationFailed && !result.transcriptionOnly &&
+      if (isSourcePreview(result) &&
           result.timestamp > (latestCaption.current ?? 0) &&
           (recordMode || performance.now() - lastArrival.current >= 900 || latestCaption.current === undefined)) {
         setProvisional(prior => prior?.translatedText && prior.timestamp >= result.timestamp ? prior : result)
@@ -502,11 +505,16 @@ function SubtitleOverlay(): React.JSX.Element {
   useLayoutEffect(() => {
     const scroller = captionScrollRef.current
     if (!scroller) return
-    const toEnd = (): void => { scroller.scrollTop = scroller.scrollHeight }
-    toEnd()
-    const observer = new ResizeObserver(toEnd)
-    for (const child of Array.from(scroller.children)) observer.observe(child)
-    return () => observer.disconnect()
+    const follower = followCaptionLines(scroller)
+    lineFollower.current = follower
+    return () => {
+      lineFollower.current = null
+      follower.disconnect()
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    lineFollower.current?.sync()
   }, [confirmedText, interimText, translatedText, provisional, completedCaptions, isEditing, speakerLabel, overlap, retained])
 
   // Load initial settings and listen for changes
@@ -690,7 +698,7 @@ function SubtitleOverlay(): React.JSX.Element {
   // Resolve display values based on accessibility settings
   const effectiveFontSize = a11y.highContrast ? Math.max(config.fontSize + 4, 34) : config.fontSize
   const translatedFontSize = Math.max(effectiveFontSize - 2, 16)
-  const preview = !isEditing && !isEditMode && (!recordMode || provisional?.guide) ? provisional : null
+  const preview = !isEditing && !isEditMode && (!recordMode || provisional?.guide || isSourcePreview(provisional)) ? provisional : null
   const hasContent = preview || confirmedText || interimText
   const previous = !isEditing && !recordMode && !overlap && retained !== undefined
     ? completedCaptions.find(c => c.timestamp === retained && !c.translationFailed &&

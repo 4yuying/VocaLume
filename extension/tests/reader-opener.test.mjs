@@ -308,7 +308,7 @@ test('a paragraph tracks its parent font after initial paint and reuses the tran
     matches: () => false,
     querySelector: () => child,
     hasAttribute: () => false,
-    append(el) { assert.equal(child, undefined); child = el; }
+    append(el) { assert.equal(child, undefined); child = el; el.parentNode = p; }
   };
   const start = reader.indexOf('function renderBlock(');
   const end = reader.indexOf('async function recoverVisibleLead(', start);
@@ -317,7 +317,7 @@ test('a paragraph tracks its parent font after initial paint and reuses the tran
     settings: {target: 'zh'},
     document: {createElement: () => ({
       style: {setProperty: (k,v) => values.set(k,v)},
-      hasAttribute: () => false,
+      hasAttribute: key => key === 'data-vlr',
       setAttribute() {},
       toggleAttribute() {}
     })},
@@ -330,6 +330,9 @@ test('a paragraph tracks its parent font after initial paint and reuses the tran
   assert.equal(child.textContent,'關於明天的一段短文。');
   assert.equal(child.lang,'zh-Hant');
   assert.equal(values.get('--vlr-size'),'1em');
+  child.textContent='Updated by the site';
+  ctx.renderBlock(p,'遲到的譯文');
+  assert.equal(child.textContent,'Updated by the site');
 });
 
 test('a wide article starts its short lead alone and still translates the heading', async () => {

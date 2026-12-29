@@ -78,6 +78,11 @@ export interface ElectronAPI {
   onSubtitlePointerNear: (callback: (near: boolean) => void) => (() => void)
   onSubtitleSettingsChanged: (callback: (settings: unknown) => void) => (() => void)
   onDisplaysChanged: (callback: () => void) => (() => void)
+  libraryStatus: () => Promise<import('../model-catalog').ModelStatus>
+  libraryInstall: (id:import('../model-catalog').LocalModel) => Promise<import('../model-catalog').ModelStatus>
+  libraryImport: (id:'haas5' | 'haas8') => Promise<import('../model-catalog').ModelStatus>
+  libraryPause: (id:import('../model-catalog').LocalModel) => Promise<import('../model-catalog').ModelStatus>
+  librarySelect: (language:import('../model-catalog').ModelLanguage, id:import('../model-catalog').SpeechModel|'auto') => Promise<import('../model-catalog').ModelStatus>
   getWhisperVariants: () => Promise<Array<{ key: string; label: string; description: string; filename: string; sizeMB: number; downloaded: boolean }>>
   getPlatform: () => Promise<string>
   getMacOSVersion: () => Promise<string | null>

@@ -458,3 +458,26 @@ it('requires agreement on the answer even when the two tracks share a long quest
   }
   expect(additionalSpeech(call, mixed, call, 'はい行きます')).toBeUndefined()
 })
+
+it('keeps stride and ownership across late bursts, overlapping previews and a padded gap', () => {
+  const windows = new OverlapWindows()
+  const burst = Float32Array.from({length: 191999}, (_, i) => i + 1)
+  const first = windows.push(burst, 191999)!
+  burst.fill(-1)
+  expect(windows.lastWindowEnd).toBe(160000)
+  expect(first.length).toBe(64000)
+  expect(first.every((v, i) => v === 96001 + i)).toBe(true)
+  const second = windows.push(Float32Array.of(-1, -1, 192000), 192000)!
+  expect(second.every((v, i) => v === 128001 + i)).toBe(true)
+  second.fill(-2)
+  const last = windows.push(new Float32Array(24999).fill(3), 217000, true)!
+  expect(windows.lastWindowEnd).toBe(217000)
+  // The previous stride retired through 160000. Only its last 32000 samples
+  // may be reused. A short flush left-pads 7000 and preserves the one-sample gap.
+  expect(last.length).toBe(64000)
+  expect(last.subarray(0, 7000).every(v => v === 0)).toBe(true)
+  expect(last.subarray(7000, 39000).every((v, i) => v === 160001 + i)).toBe(true)
+  expect(last[39000]).toBe(0)
+  expect(last.subarray(39001).every(v => v === 3)).toBe(true)
+  expect(first[63999]).toBe(160000)
+})

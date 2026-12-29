@@ -30,6 +30,8 @@ vi.mock('./store', () => ({
   }
 }))
 
+vi.mock('./mdm-config', () => ({ getMdmConfig: () => ({ lockedSttEngine: null }) }))
+
 vi.mock('./logger', () => ({
   createLogger: () => ({
     info: vi.fn(),
@@ -86,6 +88,36 @@ describe('shortcut-manager', () => {
         expect(globalShortcut.unregister).not.toHaveBeenCalled()
         expect(store.set).not.toHaveBeenCalled()
       })
+
+    it.each([
+      { active: true, engine: 'whisper-local', selected: 'kotoba', en: 'turbo', allow: false },
+      { active: true, engine: 'speech-qwen3', selected: 'qasr', en: 'qasr', allow: false },
+      { active: true, engine: 'haas-ja-fast', selected: undefined, en: undefined, allow: false },
+      { active: true, engine: 'sensevoice-sherpa', selected: undefined, en: 'base', allow: false },
+      { active: true, engine: 'sensevoice-sherpa', selected: 'sense', en: 'sense', allow: true },
+      { active: false, engine: 'whisper-local', selected: 'kotoba', en: 'turbo', allow: true }
+    ])('preserves compatible language shortcuts and never relabels another model %j', ({ active, engine, selected, en, allow }) => {
+      const ctx = createAppContext()
+      const setLanguageConfig = vi.fn()
+      ctx.pipeline = { active, captionPair: { source: 'ja', target: 'en' },
+        currentConfig: { mode: 'cascade', sttEngineId: engine, selectedSpeech: selected }, setLanguageConfig } as never
+      const send = vi.fn()
+      ctx.mainWindow = { webContents: { send } } as never
+      vi.mocked(store.get).mockReturnValueOnce({ 'switch-languages': 'Alt+F8' } as never)
+      const dispose = registerGlobalShortcuts(ctx)
+      try {
+        if (active) vi.mocked(store.get).mockReturnValueOnce({ en } as never)
+        vi.mocked(globalShortcut.register).mock.calls[0]![1]()
+        if (allow) {
+          expect(setLanguageConfig).toHaveBeenCalledWith('en', 'ja')
+          expect(store.set).toHaveBeenCalledWith('sourceLanguage', 'en')
+        } else {
+          expect(store.set).not.toHaveBeenCalled()
+          expect(setLanguageConfig).not.toHaveBeenCalled()
+          expect(send).toHaveBeenCalledWith('status-update', 'Stop captions before switching languages.')
+        }
+      } finally { dispose() }
+    })
 
     it('displays only a saved shortcut and releases it exactly once', () => {
       const saved = Object.freeze({ 'voice-reply': 'CommandOrControl+Alt+F9' })

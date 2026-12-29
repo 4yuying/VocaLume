@@ -17,6 +17,16 @@ MIN_FIREFOX = "140.0"
 CHROMIUM_ONLY_PERMISSIONS = {"offscreen", "tabCapture"}
 # Native-host setup scripts are written for Chrome/Opera manifests.
 SKIP_PREFIXES = ("desktop/",)
+# Only offscreen.js starts these workers. Keep player-audio.js, the separate
+# reader/vendor/ort OCR runtime, native messaging and all license notices.
+CHROMIUM_AUDIO_FILES = {
+    "offscreen.html", "offscreen.js", "audio-worklet.js", "desktop-worker.js",
+    "speech-worker.js", "vad-worker.js", "whisper-runtime.js",
+    "korean-zipformer-worker.js", "korean-zipformer.mjs",
+    "ort/ort-wasm-simd-threaded.asyncify.mjs", "ort/ort-wasm-simd-threaded.asyncify.wasm",
+    "vendor/silero/silero_vad_v5.onnx", "vendor/sherpa-onnx/sherpa-onnx-asr.js",
+    "vendor/sherpa-onnx/sherpa-onnx-wasm-web.js", "vendor/sherpa-onnx/sherpa-onnx-wasm-web.wasm",
+}
 READER_FILES = ("reader-background.mjs", "reader/text-tools.js", "reader/messages.js", "reader/content.js", "reader/content.css")
 READER_COMMANDS = {"reader-page", "reader-selection"}
 
@@ -63,7 +73,7 @@ def main():
     with ZipFile(source) as universal, ZipFile(target, "w") as firefox:
         for entry in universal.infolist():
             name = entry.filename
-            if name.startswith(SKIP_PREFIXES) or name in {"offscreen.html", "offscreen.js"}:
+            if name.startswith(SKIP_PREFIXES) or name in CHROMIUM_AUDIO_FILES:
                 continue
             data = universal.read(entry)
             if name == "manifest.json":

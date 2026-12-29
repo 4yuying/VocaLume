@@ -1,6 +1,19 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Resampler,SpeechWindows,SpeechGain,Agreement,DecodeQueue,Measurements,trimOverlap} from '../streaming.mjs';
+import {PcmRing,Resampler,SpeechWindows,SpeechGain,Agreement,DecodeQueue,Measurements,trimOverlap} from '../streaming.mjs';
+test('snapshots own exactly their requested prefix across a wrap and after clear',()=>{
+ const ring=new PcmRing(6);
+ ring.push(Float32Array.of(1,2,3,4,5));
+ ring.push(Float32Array.of(6,7,8));
+ const cut=ring.snapshot(5,4);
+ assert.equal(cut.byteLength,cut.buffer.byteLength);
+ assert.deepEqual(ring.snapshot(10),Float32Array.of(3,4,5,6,7,8));
+ assert.deepEqual(ring.snapshot(3,5),Float32Array.of(0,0,6,7,8));
+ ring.clear();
+ ring.push(Float32Array.of(9));
+ assert.deepEqual(ring.snapshot(5,3),Float32Array.of(0,0,9));
+ assert.deepEqual(cut,Float32Array.of(4,5,6,7));
+});
 test('gain preserves digital silence and bounds low-volume amplification',()=>{
  const gain=new SpeechGain();assert.ok(gain.push(new Float32Array(512)).every(x=>x===0));
  let out;for(let i=0;i<30;i++)out=gain.push(new Float32Array(512).fill(.001));
@@ -395,8 +408,14 @@ test('a delayed reading can see the next voiced packet but leaves it entirely in
  const end=w.clock;
  for(let i=0;i<4;i++)w.push(new Float32Array(512).fill(.001),.01);
  for(let i=0;i<3;i++)w.push(new Float32Array(512).fill(.75),.98);
+ const snapshot=w.pcm.snapshot.bind(w.pcm);
+ let delivered;
+ w.pcm.snapshot=(...args)=>delivered=snapshot(...args);
  const job=w.hint('今日はみんなで一緒に帰るんだよ。',w.utterance,w.id,end+1536,{closedTurn:true,pauseSamples:4800});
  assert.equal(job?.endSample,end+2048);
+ assert.equal(job.audio,delivered);
+ assert.equal(job.audio.buffer.byteLength,job.audio.byteLength);
+ assert.equal(job.audio.includes(.75),false);
  for(let i=0;i<11;i++)w.push(new Float32Array(512).fill(.75),.98);
  const next=w.finish();
  assert.equal(next.startSample,job.endSample);

@@ -33,7 +33,9 @@ export class TwitchVoices {
       // Do not put the main detector behind an asynchronous inference queue.
       if (!this.pending) {
         this.pending = true
-        const audio = this.samples.slice()
+        // Hand off the complete block. Future frames only touch the new buffer.
+        const audio = this.samples
+        this.samples = new Float32Array(audio.length)
         void this.model.process(audio).then(result => {
           if (result.isSpeech >= .75 && this.heard >= 1) this.lastSupport = block
           this.heard = result.isSpeech >= .32 ? this.heard + 1 : 0

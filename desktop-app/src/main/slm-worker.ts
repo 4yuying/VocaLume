@@ -1,11 +1,13 @@
 import { pageOutput } from './page-prompt'
+import { runawayWatch, shortenRuns } from './page-runs'
+import { alternativesFor, secondLook } from './second-look'
 import { japaneseChineseInstruction, type WritingStyle } from './japanese-chinese-prompt'
 import { buildHyMt3Prompt, hyMt3PromptEcho, HY_MT3_CAPTION_PARAMS } from './hy-mt3-prompt'
 import { multilingualTranslationInstruction } from './multilingual-prompt'
 import { boundedTranslation, TranslationCancelledError } from './bounded-translation'
 import { PageMetal, pageCacheFormat } from './page-metal'
 import { PlamoMetal, StandardContextRequired, GenerationLimitReached } from './plamo-metal'
-import { buildPlamo3Parts, buildPlamo3Prompt, normalizeWrittenCantonese } from './plamo-3-prompt'
+import { buildPlamo3Parts, buildPlamo3Prompt, normalizeWrittenCantonese, type PlamoPart } from './plamo-3-prompt'
 /**
  * UtilityProcess worker for SLM inference via node-llama-cpp.
  * Supports TranslateGemma, Hunyuan-MT, LFM2, and PLaMo models.
@@ -14,6 +16,7 @@ import { buildPlamo3Parts, buildPlamo3Prompt, normalizeWrittenCantonese } from '
  * IPC protocol:
  *   Main → Worker: { type: 'init', modelPath: string, kvCacheQuant?: boolean, modelType?: ModelType, draftModelPath?: string }
  *   Main → Worker: { type: 'translate', id: string, text: string, from: string, to: string }
+ *   Main → Worker: { type: 'review', id: string, text: string, from: string, to: string, pageHeading?: string } (result: '' keeps the text)
  *   Main → Worker: { type: 'translate-incremental', id: string, text: string, previousOutput: string, from: string, to: string }
  *   Main → Worker: { type: 'translate-ssbd', id: string, text: string, previousOutput: string, from: string, to: string }
  *   Main → Worker: { type: 'translate-simulmt', id: string, text: string, previousOutput: string, from: string, to: string, isRevision: boolean }
@@ -68,7 +71,8 @@ let activeRequest: {id:string,controller:AbortController,streamOutput?:boolean} 
 type WorkerInboundMessage =
   | {type:'cancel';id:string}
   | { type: 'init'; modelPath: string; kvCacheQuant?: boolean; modelType?: ModelType; draftModelPath?: string }
-  | { type: 'translate'; id: string; pagePrompt?: boolean; pageHeading?: string; text: string; from: string; to: string; context?: TranslateContextPayload }
+  | { type: 'translate'; id: string; pagePrompt?: boolean; pageHeading?: string; lane?: boolean; rank?: number; text: string; from: string; to: string; context?: TranslateContextPayload }
+  | { type: 'review'; id: string; text: string; from: string; to: string; pageHeading?: string }
   | { type: 'translate-incremental'; id: string; text: string; previousOutput: string; from: string; to: string; context?: TranslateContextPayload }
   | { type: 'translate-ssbd'; id: string; text: string; previousOutput: string; from: string; to: string; context?: TranslateContextPayload }
   | { type: 'translate-simulmt'; id: string; text: string; previousOutput: string; from: string; to: string; isRevision: boolean; context?: TranslateContextPayload }
@@ -198,7 +202,7 @@ async function handleInit(
         if (!probe.trim()) throw new Error('Empty decoder self-test')
         log.info('Model loaded (backend=metal, decoder=direct, PLaMo 3)' + (direct instanceof PageMetal ? ' paired-capable' : ''))
         stage('ready')
-        process.parentPort!.postMessage({ type: 'ready', paired: direct instanceof PageMetal, capacity: direct instanceof PageMetal ? direct.capacity : 2 })
+        process.parentPort!.postMessage({ type: 'ready', ...laneState() })
         return
       }
     } catch {
@@ -568,26 +572,68 @@ function createPartialEmitter(target?: string, sourceSize = 0, request = activeR
   }
 }
 
+const laneState = (): { paired: boolean; capacity: number } =>
+  direct instanceof PageMetal && !direct.unavailable ? { paired: true, capacity: direct.lanes } : { paired: false, capacity: 2 }
+
+/** A parallel helper that exits is replaced. After repeated losses this machine keeps one sequence. */
+const MAX_HELPER_LOSSES = 3
+let helperLosses = 0
+/** Set while a document too long for the direct decoder has borrowed the standard context. */
+let borrowed: { modelPath: string; kvCacheQuant?: boolean } | undefined
+const ORDINARY_TEXT = 1000
+
+async function reopenDirect({ modelPath, kvCacheQuant }: { modelPath: string; kvCacheQuant?: boolean }): Promise<void> {
+  await releaseModels()
+  direct = helperLosses < MAX_HELPER_LOSSES ? await PageMetal.open(modelPath, !!kvCacheQuant).catch(() => null) : null
+  if (direct instanceof PageMetal) direct.onTiming = line => log.info('Model phase native-timing', line)
+  direct ??= await PlamoMetal.open(modelPath, !!kvCacheQuant).catch(() => null)
+  log.info(`Reopened the ${direct instanceof PageMetal ? 'parallel' : direct ? 'single' : 'standard'} decoder`)
+  if (direct) standardOptions = { modelPath, kvCacheQuant }
+  else await handleInit(modelPath, kvCacheQuant, 'plamo-3', undefined, true)
+  process.parentPort!.postMessage({ type: 'lanes', ...laneState() })
+}
+
+/** The most output a text can need. Written pages report a runaway like any other broken result,
+ * so the browser recovers that text alone. */
+const outputLimit = (text: string): number => Math.min(512, Math.max(64, text.length * 4 + 32))
+const outputError = (error: unknown, page: boolean): unknown =>
+  page && error instanceof GenerationLimitReached ? new Error('翻譯服務回傳格式不正確') : error
+
+type Decode = (decoder: PlamoMetal | PageMetal, parts: PlamoPart[], source: string, signal?: AbortSignal, emit?: (chunk: string) => void, rank?: number) => Promise<string>
+const decode: Decode = (decoder, parts, source, signal, emit, rank) => decoder instanceof PageMetal
+  ? decoder.exchange(parts, outputLimit(source), signal, emit, rank)
+  : decoder.exchange(parts, outputLimit(source), signal, emit)
+
+/** A page text that only repeats itself gives its lane back at once instead of at the output limit. */
+const decodePage: Decode = async (decoder, parts, source, signal, emit, rank) => {
+  const loop = new AbortController(), runaway = runawayWatch(source)
+  try {
+    return await decode(decoder, parts, source, signal ? AbortSignal.any([signal, loop.signal]) : loop.signal, chunk => {
+      if (runaway(chunk)) loop.abort()
+      else emit?.(chunk)
+    }, rank)
+  } catch (error) {
+    throw loop.signal.aborted && !signal?.aborted ? new GenerationLimitReached('Translation repeats itself') : error
+  }
+}
+
 async function runPlamo3Inference(text: string, from: string, to: string, translateContext?: TranslateContextPayload, pagePrompt = false): Promise<string> {
   pagePrompt = pagePrompt && !translateContext?.previousSegments?.length && to === 'zh' && (from === 'en' || from === 'ja')
-  if (direct instanceof PageMetal && direct.unavailable && standardOptions) {
-    const { modelPath, kvCacheQuant } = standardOptions
-    await direct.close()
-    direct = await PlamoMetal.open(modelPath, !!kvCacheQuant).catch(() => null)
-    if (!direct) {
-      standardOptions = undefined
-      await handleInit(modelPath, kvCacheQuant, 'plamo-3', undefined, true)
-    }
+  const lost = direct instanceof PageMetal && direct.unavailable
+  const reopen = lost ? standardOptions : text.length <= ORDINARY_TEXT ? borrowed : undefined
+  if (reopen) {
+    if (lost) helperLosses++
+    await reopenDirect(reopen)
     activeRequest?.controller.signal.throwIfAborted()
   }
   if (direct && standardOptions) {
     const parts = buildPlamo3Parts(text, from, to, translateContext?.glossary, { history: translateContext?.previousSegments, pagePrompt })
     const signal = activeRequest?.controller.signal
+    let response: string | undefined
     try {
-      const response = await direct.exchange(parts, Math.min(512, Math.max(64, text.length * 4 + 32)), signal, createPartialEmitter(to, text.length, activeRequest, pagePrompt))
-      return finishTranslationResult(text, from, to, pagePrompt ? pageOutput(text, response) : response, pagePrompt)
+      response = await (pagePrompt ? decodePage : decode)(direct, parts, text, signal, createPartialEmitter(to, text.length, activeRequest, pagePrompt))
     } catch (error) {
-      if (error instanceof TranslationCancelledError || error instanceof GenerationLimitReached) throw error
+      if (error instanceof TranslationCancelledError || error instanceof GenerationLimitReached) throw outputError(error, pagePrompt)
       if (direct instanceof PageMetal && direct.unavailable) {
         return runPlamo3Inference(text, from, to, translateContext, pagePrompt)
       }
@@ -598,9 +644,14 @@ async function runPlamo3Inference(text: string, from: string, to: string, transl
       direct = null
       standardOptions = undefined
       await handleInit(modelPath, kvCacheQuant, 'plamo-3', undefined, true)
+      process.parentPort!.postMessage({ type: 'lanes', ...laneState() })
       if (!(error instanceof StandardContextRequired)) throw error
+      // Only this document needs it. The next ordinary text gets the fast decoder back.
+      borrowed = { modelPath, kvCacheQuant }
       if (signal?.aborted) throw new TranslationCancelledError()
     }
+    // An output that fails its checks is that text's problem. The decoder stays loaded.
+    if (response !== undefined) return finishTranslationResult(text, from, to, pagePrompt ? pageOutput(text, response) : response, pagePrompt)
   }
   if (!context || !model) throw new Error('Model not initialized')
   if (!plamo3Completion) {
@@ -1240,73 +1291,132 @@ async function handleGERCorrect(
   }
 }
 
+async function releaseModels(): Promise<void> {
+  drafts.clear()
+  await direct?.close()
+  direct = null
+  standardOptions = undefined
+  borrowed = undefined
+  plamoStops = undefined
+  plamo3Completion?.dispose()
+  plamo3Completion = null
+  // Clean up prefix cache session
+  if (prefixCacheSession) {
+    prefixCacheSequence?.dispose?.()
+    prefixCacheSession.dispose?.()
+    prefixCacheSession = null
+    prefixCacheSequence = null
+    prefixCacheSystemPrompt = undefined
+  }
+  // Clean up SimulMT session
+  if (simulMtSession) {
+    simulMtSequence?.dispose?.()
+    simulMtSession.dispose?.()
+    simulMtSession = null
+    simulMtSequence = null
+  }
+  if (draftContext) {
+    await draftContext.dispose()
+    draftContext = null
+  }
+  if (draftModel) {
+    await draftModel.dispose()
+    draftModel = null
+  }
+  speculativeEnabled = false
+  if (context) {
+    await context.dispose()
+    context = null
+  }
+  if (model) {
+    await model.dispose()
+    model = null
+  }
+  if (llama) {
+    await llama.dispose()
+    llama = null
+  }
+}
+
 async function handleDispose(): Promise<void> {
   try {
     flushInferenceTiming()
-    await direct?.close()
-    direct = null
-    standardOptions = undefined
-    plamoStops = undefined
-    plamo3Completion?.dispose()
-    plamo3Completion = null
-    // Clean up prefix cache session
-    if (prefixCacheSession) {
-      prefixCacheSequence?.dispose?.()
-      prefixCacheSession.dispose?.()
-      prefixCacheSession = null
-      prefixCacheSequence = null
-      prefixCacheSystemPrompt = undefined
-    }
-    // Clean up SimulMT session
-    if (simulMtSession) {
-      simulMtSequence?.dispose?.()
-      simulMtSession.dispose?.()
-      simulMtSession = null
-      simulMtSequence = null
-    }
-    if (draftContext) {
-      await draftContext.dispose()
-      draftContext = null
-    }
-    if (draftModel) {
-      await draftModel.dispose()
-      draftModel = null
-    }
-    speculativeEnabled = false
-    if (context) {
-      await context.dispose()
-      context = null
-    }
-    if (model) {
-      await model.dispose()
-      model = null
-    }
-    if (llama) {
-      await llama.dispose()
-      llama = null
-    }
+    await releaseModels()
   } finally {
     process.parentPort!.postMessage({ type: 'disposed' })
   }
 }
 
-// The parent holds the existing model lease while these two IDs run.
+/** What the model wrote for recent page texts, before any finishing step. A review starts from it. */
+type Draft = { raw: string; pageHeading?: string; better?: string }
+const drafts = new Map<string, Draft>()
+const MAX_DRAFTS = 400
+const draftKey = (msg: { text: string; from: string; to: string; pageHeading?: string }): string =>
+  JSON.stringify([msg.text, msg.from, msg.to, msg.pageHeading ?? ''])
+
+// The parent holds the existing model lease while these IDs run.
 const pageJobs = new Map<string, AbortController>()
 async function pageJob(engine: PageMetal, msg: Extract<WorkerInboundMessage, {type:'translate'}>): Promise<void> {
   const controller = new AbortController()
   pageJobs.set(msg.id, controller)
   try {
-    const pagePrompt = !msg.context?.previousSegments?.length && msg.to === 'zh' && (msg.from === 'en' || msg.from === 'ja')
-    const emit = createPartialEmitter(msg.to, msg.text.length, { id: msg.id, controller, streamOutput: 'streamOutput' in msg && Boolean(msg.streamOutput) }, pagePrompt)
-    const parts = buildPlamo3Parts(msg.text, msg.from, msg.to, msg.context?.glossary, { history: msg.context?.previousSegments, pageHeading: msg.pageHeading, pagePrompt })
-    const result = await engine.exchange(parts, Math.min(512, Math.max(64, msg.text.length * 4 + 32)), controller.signal, emit)
-    controller.signal.throwIfAborted()
-    const text = finishTranslationResult(msg.text, msg.from, msg.to, pagePrompt ? pageOutput(msg.text, result) : result, pagePrompt)
-    if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Model phase page-batch', engine.steps, engine.paired, 'reference', msg.from, !!msg.pageHeading && parts[2] === msg.pageHeading)
+    const pagePrompt = msg.pagePrompt === true && !msg.context?.previousSegments?.length && msg.to === 'zh' && (msg.from === 'en' || msg.from === 'ja')
+    const attempt = async (source: string, pageHeading?: string): Promise<{ text: string; referenced: boolean }> => {
+      const parts = buildPlamo3Parts(source, msg.from, msg.to, msg.context?.glossary, { history: msg.context?.previousSegments, pageHeading, pagePrompt })
+      const emit = createPartialEmitter(msg.to, source.length, { id: msg.id, controller, streamOutput: 'streamOutput' in msg && Boolean(msg.streamOutput) }, pagePrompt)
+      const result = await (pagePrompt ? decodePage : decode)(engine, parts, source, controller.signal, emit, msg.rank)
+      controller.signal.throwIfAborted()
+      const text = finishTranslationResult(source, msg.from, msg.to, pagePrompt ? pageOutput(source, result) : result, pagePrompt)
+      if (pagePrompt && source === msg.text && engine.lanes > 2 && !msg.context?.glossary?.length) {
+        drafts.delete(draftKey(msg))
+        drafts.set(draftKey(msg), { raw: result, pageHeading })
+        if (drafts.size > MAX_DRAFTS) drafts.delete(drafts.keys().next().value!)
+      }
+      return { text, referenced: !!pageHeading && parts[2] === pageHeading }
+    }
+    // Decoding is greedy, so only a different prompt can change a rejected result.
+    const { text, referenced } = await attempt(msg.text, msg.pageHeading).catch(error => {
+      if (controller.signal.aborted || engine.unavailable || error instanceof StandardContextRequired) throw error
+      const shorter = pagePrompt ? shortenRuns(msg.text) : msg.text
+      if (!msg.pageHeading && shorter === msg.text) throw error
+      return attempt(shorter)
+    })
+    if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Model phase page-batch', engine.steps, engine.paired, 'reference', msg.from, referenced)
     process.parentPort!.postMessage({ type: 'result', id: msg.id, text })
-  } catch {
-    process.parentPort!.postMessage({ type: 'error', id: msg.id, message: controller.signal.aborted ? 'Translation cancelled' : 'PAGE_RETRY_SINGLE' })
+  } catch (error) {
+    if (engine.unavailable) process.parentPort!.postMessage({ type: 'lanes', ...laneState() })
+    const failure = outputError(error, msg.pagePrompt === true)
+    process.parentPort!.postMessage({ type: 'error', id: msg.id, message: controller.signal.aborted ? 'Translation cancelled'
+      : engine.unavailable || error instanceof StandardContextRequired ? 'PAGE_RETRY_SINGLE'
+      : failure instanceof Error ? failure.message : String(failure) })
   } finally { pageJobs.delete(msg.id) }
+}
+
+const REVIEW_LIMIT_MS = 8000
+const reviews = new Map<string, AbortController>()
+/** Read a finished page text once more. Whatever goes wrong here, the reader keeps the text. */
+async function reviewJob(engine: PageMetal, msg: Extract<WorkerInboundMessage, {type:'review'}>): Promise<void> {
+  const controller = new AbortController(), signal = AbortSignal.any([controller.signal, AbortSignal.timeout(REVIEW_LIMIT_MS)])
+  reviews.set(msg.id, controller)
+  let text = ''
+  try {
+    const draft = drafts.get(draftKey(msg)), { from } = msg
+    if (draft && (from === 'en' || from === 'ja')) {
+      if (draft.better === undefined) {
+        const parts = buildPlamo3Parts(msg.text, from, msg.to, undefined, { pageHeading: draft.pageHeading, pagePrompt: true })
+        const others = await engine.trace(parts, draft.raw, alternativesFor(msg.text, from), signal)
+        const better = await secondLook(msg.text, from, draft.raw, others, (parts, scored) => engine.score(parts, scored, signal))
+        draft.better = better ? finishTranslationResult(msg.text, from, msg.to, pageOutput(msg.text, better), true) : ''
+      }
+      text = draft.better
+    }
+  } catch (error) { if (!signal.aborted) log.info('Review without a result:', error instanceof Error ? error.message : error) }
+  finally {
+    // A rejected score ends Promise.all while sibling scores may still hold KV.
+    controller.abort()
+    reviews.delete(msg.id)
+  }
+  process.parentPort!.postMessage({ type: 'result', id: msg.id, text })
 }
 
 // Listen for messages from main process
@@ -1315,12 +1425,19 @@ process.parentPort!.on('message', (e: { data: WorkerInboundMessage }) => {
   const msg = e.data
   if (msg.type === 'cancel') {
     pageJobs.get(msg.id)?.abort()
+    reviews.get(msg.id)?.abort()
     if (activeRequest?.id === msg.id) activeRequest.controller.abort()
     return
   }
 
-  if (msg.type === 'translate' && activeModelType === 'plamo-3' && 'webGroup' in msg && direct instanceof PageMetal && !direct.unavailable && !activeRequest && pageJobs.size < (msg.from === 'en' || msg.from === 'ja' ? direct.capacity : 2)) {
+  if (msg.type === 'translate' && activeModelType === 'plamo-3' && msg.lane === true && direct instanceof PageMetal && !direct.unavailable && !activeRequest) {
     void pageJob(direct, msg)
+    return
+  }
+  // Waits in no queue: the helper answers in the gaps between translations.
+  if (msg.type === 'review') {
+    if (activeModelType === 'plamo-3' && direct instanceof PageMetal && !direct.unavailable) void reviewJob(direct, msg)
+    else process.parentPort!.postMessage({ type: 'result', id: msg.id, text: '' })
     return
   }
   const handleMessage = async (): Promise<void> => {
@@ -1337,7 +1454,12 @@ process.parentPort!.on('message', (e: { data: WorkerInboundMessage }) => {
         if (msg.type === 'translate' || msg.type === 'translate-incremental' || msg.type === 'translate-ssbd' || msg.type === 'translate-simulmt') {
           // The translation-only template never forces a stale interim output as a prefix.
           const t0 = performance.now()
-          const text = await runPlamo3Inference(msg.text, msg.from, msg.to, msg.context, msg.type === 'translate' && msg.pagePrompt === true)
+          const page = msg.type === 'translate' && msg.pagePrompt === true, signal = activeRequest?.controller.signal
+          const text = await runPlamo3Inference(msg.text, msg.from, msg.to, msg.context, page).catch(error => {
+            const shorter = page ? shortenRuns(msg.text) : msg.text
+            if (shorter === msg.text || signal?.aborted || error instanceof TranslationCancelledError) throw error
+            return runPlamo3Inference(shorter, msg.from, msg.to, msg.context, page)
+          })
           const ms = performance.now() - t0
           recordInferenceTiming(msg.type, ms, ms)
           process.parentPort!.postMessage({ type: 'result', id: msg.id, text })

@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { TranslationPipeline } from './TranslationPipeline'
+import { RecognitionBoundary } from './RecognitionBoundary'
+import { GERProcessor } from './GERProcessor'
+import { HybridTranslator } from '../engines/translator/HybridTranslator'
 import type {
   STTEngine,
   STTResult,
@@ -83,7 +86,7 @@ class MockSTT implements STTEngine {
     readonly name = id
   ) {}
   async initialize(): Promise<void> {}
-  async processAudio(): Promise<STTResult | null> {
+  async processAudio(..._args: Parameters<STTEngine['processAudio']>): Promise<STTResult | null> {
     return this.result
   }
   async dispose(): Promise<void> {}
@@ -115,6 +118,37 @@ class MockTranslator implements TranslatorEngine {
   async dispose(): Promise<void> {}
 }
 
+it.each([false, true])('cannot revive a stopped recognizer during delayed recovery (restart=%s)', async restart => {
+  vi.useFakeTimers()
+  const p = new TranslationPipeline()
+  try {
+    p.on('error', () => {})
+    const old = new MockSTT('old', null)
+    old.processAudio = vi.fn(async () => { throw new Error('worker failed') })
+    const first = vi.fn(() => old)
+    const next = vi.fn(() => new MockSTT('next', null))
+    p.registerSTT('old', first)
+    p.registerSTT('next', next)
+    p.registerTranslator('mock', () => new MockTranslator('mock'))
+    await p.switchEngine({ mode: 'cascade', sttEngineId: 'old', translatorEngineId: 'mock' })
+    p.start()
+    for (let i = 0; i < 3; i++) await p.process(new Float32Array(16000), 16000)
+    expect(p.state).toBe('recovering')
+    await p.stop()
+    if (restart) {
+      await p.switchEngine({ mode: 'cascade', sttEngineId: 'next', translatorEngineId: 'mock' })
+      p.start()
+    }
+    await vi.advanceTimersByTimeAsync(1100)
+    expect(first).toHaveBeenCalledOnce()
+    expect(next).toHaveBeenCalledTimes(restart ? 1 : 0)
+    expect(p.running).toBe(restart)
+  } finally {
+    await p.dispose()
+    vi.useRealTimers()
+  }
+})
+
 it('cancels only the file-owned recognizer while it is decoding a segment', async () => {
   const p = new TranslationPipeline()
   const stt = new MockSTT('file-stt', null)
@@ -140,6 +174,27 @@ it('cancels only the file-owned recognizer while it is decoding a segment', asyn
     expect(translator.translateCalls).toHaveLength(0)
   } finally { await p.dispose() }
   expect(stt.dispose).toHaveBeenCalledOnce()
+})
+
+it.each([
+  ['qasr', 'speech-qwen3', 'yue'], ['sense', 'sensevoice-sherpa', 'zh'], ['turbo', 'whisper-local', 'zh']
+] as const)('uses the recognizer language for Cantonese boundaries with %s', async (selectedSpeech, id, language) => {
+  const p = new TranslationPipeline()
+  const boundary = vi.spyOn(RecognitionBoundary.prototype, 'prepare')
+  try {
+    const stt = new MockSTT(id, { text: '聽日見。', language, timestamp: 1, isFinal: true })
+    p.registerSTT(id, () => stt)
+    p.registerTranslator('hunyuan-mt-3', () => new MockTranslator('hunyuan-mt-3'))
+    p.setLanguageConfig('yue', 'en')
+    await p.switchEngine({ mode: 'cascade', selectedSpeech, sttEngineId: id, translatorEngineId: 'hunyuan-mt-3' })
+    p.start()
+    const result = await p.finalizeStreaming(new Float32Array(16000).fill(.1), 16000)
+    expect(result?.sourceLanguage).toBe(language)
+    expect(boundary.mock.calls.at(-1)?.[3]).toBe(language)
+  } finally {
+    boundary.mockRestore()
+    await p.dispose()
+  }
 })
 
 it('guides captions only for Japanese speech on an engine with word times', async () => {
@@ -548,6 +603,7 @@ it('runs the recognizer alone without loading a translator', async () => {
     expect(p.transcriptionOnly).toBe(true)
     expect(await p.process(audio, 16000)).toMatchObject({ sourceText: source.text, translatedText: '' })
     expect(await p.processStreaming(audio, 16000)).toMatchObject({ sourceText: source.text, isInterim: true })
+    expect(await p.processStreaming(audio, 16000, { speechSeconds: 1, guided: true, glance: true })).toBeNull()
     expect(await p.finalizeStreaming(audio, 16000)).toMatchObject({ sourceText: source.text, translatedText: '' })
     expect(factory).not.toHaveBeenCalled()
   } finally { await p.dispose() }
@@ -593,4 +649,414 @@ it('does not warm a translator when power changes during speech setup', async ()
     expect(factory).not.toHaveBeenCalled()
     expect(p.running).toBe(false)
   } finally { await p.dispose() }
+})
+
+it.each([false, true])('stop cancels delayed recovery even across restart (%s)', async restart => {
+  const p = new TranslationPipeline()
+  const stt = new MockSTT('first', null)
+  stt.processAudio = async () => { throw new Error('failed decode') }
+  const first = vi.fn(() => stt)
+  const second = vi.fn(() => new MockSTT('second', null))
+  p.on('error', vi.fn())
+  p.registerSTT('first', first)
+  p.registerSTT('second', second)
+  p.registerTranslator('fast', () => new MockTranslator('fast'))
+  const config = { mode: 'cascade' as const, sttEngineId: 'first', translatorEngineId: 'fast' }
+  vi.useFakeTimers()
+  try {
+    await p.switchEngine(config)
+    p.start()
+    for (let i = 0; i < 3; i++) await p.process(new Float32Array(16000), 16000)
+    expect(p.state).toBe('recovering')
+    await p.stop()
+    if (restart) {
+      await p.switchEngine({ ...config, sttEngineId: 'second' })
+      p.start()
+    }
+    await vi.advanceTimersByTimeAsync(1001)
+    expect(p.state).toBe(restart ? 'running' : 'idle')
+    expect(first).toHaveBeenCalledOnce()
+    expect(second).toHaveBeenCalledTimes(restart ? 1 : 0)
+  } finally { await p.stop(); vi.useRealTimers() }
+})
+
+it('disposes a delayed primary factory result without touching the new session', async () => {
+  const p = new TranslationPipeline()
+  const entered = Promise.withResolvers<void>(), plugin = Promise.withResolvers<STTEngine>()
+  const late = new MockSTT('late', null), current = new MockSTT('current', null)
+  const disposed = vi.spyOn(late, 'dispose'), initialized = vi.spyOn(late, 'initialize')
+  const activeDispose = vi.spyOn(current, 'dispose')
+  const ready = vi.fn(), errors = vi.fn()
+  p.on('error', errors)
+  p.on('engine-ready', ready)
+  p.registerSTT('late', (() => { entered.resolve(); return plugin.promise }) as unknown as () => STTEngine)
+  p.registerSTT('current', () => current)
+  p.registerTranslator('fast', () => new MockTranslator('fast'))
+  const config = { mode: 'cascade' as const, sttEngineId: 'late', translatorEngineId: 'fast' }
+  const retired = expect(p.switchEngine(config)).rejects.toThrow(/stopped/i)
+  try {
+    await entered.promise
+    await p.stop()
+    await p.switchEngine({ ...config, sttEngineId: 'current' })
+    p.start()
+    plugin.resolve(late)
+    await retired
+    expect(disposed).toHaveBeenCalledOnce()
+    expect(initialized).not.toHaveBeenCalled()
+    expect(activeDispose).not.toHaveBeenCalled()
+    expect(p.currentConfig?.sttEngineId).toBe('current')
+    expect(p.running).toBe(true)
+    expect(ready).toHaveBeenCalledOnce()
+    expect(errors).not.toHaveBeenCalled()
+  } finally { await p.stop() }
+})
+
+it('passes voice evidence and ignores a transcript returned after cancellation', async () => {
+  const p = new TranslationPipeline()
+  const heard = Promise.withResolvers<STTResult>()
+  const stt = new MockSTT('speech', null), published = vi.fn()
+  stt.processAudio = vi.fn(() => heard.promise)
+  p.registerSTT(stt.id, () => stt)
+  p.on('result', published)
+  await p.switchEngine({ mode: 'cascade', sttEngineId: stt.id, translatorEngineId: 'transcription-only' })
+  p.start()
+  try {
+    const audio = new Float32Array(16000), turn = new AbortController()
+    const evidence = { segment: 'tab:1', speechSeconds: .5, speechEndSample: 9100 }
+    const pending = p.transcribe(audio, 16000, false, evidence, turn.signal)
+    expect(stt.processAudio).toHaveBeenCalledWith(audio, 16000, evidence, turn.signal)
+    turn.abort()
+    heard.resolve({ text: '旧字幕', language: 'ja', isFinal: true, timestamp: 1 })
+    expect(await pending).toBeNull()
+    expect(published).not.toHaveBeenCalled()
+  } finally { await p.stop() }
+})
+
+it('keeps spoken content out of routine timing diagnostics', async () => {
+  const p = new TranslationPipeline()
+  const text = '私の住所と名前です。'
+  p.registerSTT('stt', () => new MockSTT('stt', { text, language:'ja', timestamp:1, isFinal:true }))
+  p.registerTranslator('fast', () => new MockTranslator('fast'))
+  const logged = vi.spyOn(console, 'log').mockImplementation(() => {})
+  try {
+    await p.switchEngine({ mode:'cascade', sttEngineId:'stt', translatorEngineId:'fast' })
+    p.start()
+    expect((await p.process(new Float32Array(16000), 16000))?.sourceText).toBe(text)
+    expect(JSON.stringify(logged.mock.calls)).not.toContain(text)
+  } finally { logged.mockRestore(); await p.stop() }
+})
+
+it('reuses only an exact local transcript within the same live turn', async () => {
+  const p = new TranslationPipeline()
+  const stt = new MockSTT('speech', { text:'明日は休みません。', language:'ja', timestamp:1, isFinal:true })
+  const decode = vi.spyOn(stt, 'processAudio')
+  const audio = new Float32Array(16000).fill(.1)
+  const evidence = { segment:'clip:1', speechSeconds:1, speechEndSample:16000 }
+  p.registerSTT(stt.id, () => stt)
+  await p.switchEngine({ mode:'cascade', sttEngineId:stt.id, translatorEngineId:'transcription-only' })
+  p.start()
+  try {
+    await p.processStreaming(audio, 16000, evidence)
+    await p.processStreaming(audio.slice(), 16000, evidence)
+    expect(await p.finalizeStreaming(audio.slice(), 16000, evidence)).toMatchObject({
+      sourceText:'明日は休みません。', translatedText:'', isInterim:false
+    })
+    expect(decode).toHaveBeenCalledOnce()
+    await p.processStreaming(audio, 16000, evidence)
+    await p.finalizeStreaming(audio, 16000, { ...evidence, segment:'clip:2' })
+    expect(decode).toHaveBeenCalledTimes(3)
+    const changed = audio.slice()
+    changed[15999] = .2
+    await p.processStreaming(audio, 16000, evidence)
+    await p.finalizeStreaming(changed, 16000, evidence)
+    expect(decode).toHaveBeenCalledTimes(5)
+    await p.processStreaming(audio, 16000, evidence)
+    p.setGlossary([{ source:'明日', target:'明天' }])
+    await p.finalizeStreaming(audio, 16000, evidence)
+    expect(decode).toHaveBeenCalledTimes(7)
+    const turn = new AbortController()
+    await p.transcribe(audio, 16000, true, evidence, turn.signal)
+    turn.abort()
+    await p.finalizeStreaming(audio, 16000, evidence)
+    expect(decode).toHaveBeenCalledTimes(9)
+    const desktop = { ...evidence, checkpointOnly: true as const }
+    await p.processStreaming(audio, 16000, desktop)
+    await p.finalizeStreaming(audio, 16000, desktop)
+    expect(decode).toHaveBeenCalledTimes(10)
+    expect(decode).toHaveBeenLastCalledWith(audio, 16000, undefined, expect.any(AbortSignal))
+    const signal = decode.mock.lastCall?.[3]
+    expect(signal?.aborted).toBe(false)
+    p.setGlossary([])
+    expect(signal?.aborted).toBe(true)
+  } finally { await p.stop() }
+})
+
+it('ends the capture clock when recovery fails, but keeps it during the temporary idle state', async () => {
+  const p = new TranslationPipeline()
+  const stt = new MockSTT('speech', null), clocks: Array<number | null> = []
+  stt.processAudio = async () => { throw new Error('failed decode') }
+  p.on('error', vi.fn())
+  p.registerSTT(stt.id, () => stt)
+  p.registerTranslator('fast', () => new MockTranslator('fast'))
+  vi.useFakeTimers()
+  try {
+    await p.switchEngine({ mode:'cascade', sttEngineId:stt.id, translatorEngineId:'fast' })
+    p.start()
+    const clock = p.sessionStartTime
+    expect(clock).not.toBeNull()
+    p.on('state-change', state => { if (state === 'idle') clocks.push(p.sessionStartTime) })
+    p.registerSTT(stt.id, () => { throw new Error('model unavailable') })
+    for (let i = 0; i < 3; i++) await p.process(new Float32Array(16000), 16000)
+    await vi.advanceTimersByTimeAsync(1001)
+    expect(clocks[0]).toBe(clock)
+    expect(clocks.at(-1)).toBeNull()
+    expect(p.active).toBe(false)
+    expect(p.sessionStartTime).toBeNull()
+  } finally { await p.stop(); vi.useRealTimers() }
+})
+
+describe('speech selection and live caption ownership', () => {
+  const audio = new Float32Array(16000).fill(.1)
+  const heard: STTResult = { text: 'See you tomorrow.', language: 'en', timestamp: 1, isFinal: true }
+  const config = { mode: 'cascade', selectedSpeech: 'qasr', sttEngineId: 'speech-qwen3', translatorEngineId: 'hunyuan-mt-3' } as const
+  let pipeline: TranslationPipeline
+  let stt: MockSTT
+  let translator: MockTranslator
+  beforeEach(() => {
+    pipeline = new TranslationPipeline()
+    stt = new MockSTT(config.sttEngineId, heard)
+    translator = new MockTranslator(config.translatorEngineId)
+    pipeline.registerSTT(stt.id, () => stt)
+    pipeline.registerTranslator(translator.id, () => translator)
+    pipeline.setLanguageConfig('en', 'zh')
+  })
+  afterEach(async () => { await pipeline.dispose() })
+
+  it('cancels live recognition before waiting to switch to transcription only', async () => {
+    const gate = Promise.withResolvers<STTResult>()
+    const recognize = vi.spyOn(stt, 'processAudio').mockReturnValueOnce(gate.promise)
+    await pipeline.switchEngine(config)
+    pipeline.start()
+    const old = pipeline.finalizeStreaming(audio, 16000)
+    const signal = recognize.mock.calls[0]?.[3]
+    const switching = pipeline.switchEngine({ ...config, translatorEngineId: 'transcription-only' })
+    const cancelledBeforeReply = signal?.aborted
+    gate.resolve(heard)
+    const [retired] = await Promise.all([old, switching])
+    expect(cancelledBeforeReply).toBe(true)
+    expect(retired).toBeNull()
+    expect(translator.translateCalls).toEqual([])
+    expect(await pipeline.finalizeStreaming(audio, 16000)).toMatchObject({
+      sourceText: heard.text, translatedText: '', transcriptionOnly: true
+    })
+  })
+
+  it('does not publish or refine an old hybrid draft during a live model switch', async () => {
+    const entered = Promise.withResolvers<void>(), gate = Promise.withResolvers<string>()
+    const draft = new MockTranslator('draft'), refine = new MockTranslator('refine')
+    draft.translate = async () => { entered.resolve(); return gate.promise }
+    pipeline.registerTranslator('hybrid', () => new HybridTranslator(draft, refine))
+    const preview = vi.fn(), result = vi.fn()
+    pipeline.on('draft-result', preview)
+    pipeline.on('result', result)
+    await pipeline.switchEngine({ ...config, translatorEngineId: 'hybrid' })
+    pipeline.start()
+    const old = pipeline.finalizeStreaming(audio, 16000)
+    await entered.promise
+    const switching = pipeline.switchEngine(config)
+    gate.resolve('retired')
+    const [retired] = await Promise.all([old, switching])
+    expect(retired).toBeNull()
+    expect(preview).not.toHaveBeenCalled()
+    expect(result).not.toHaveBeenCalled()
+    expect(refine.translateCalls).toEqual([])
+    expect(await pipeline.finalizeStreaming(audio, 16000)).toMatchObject({ translatedText: 'T(' + heard.text + ')' })
+  })
+
+  it.each([false, true])('retires active and waiting audio before a target change (SimulMT=%s)', async serial => {
+    const gate = Promise.withResolvers<STTResult>()
+    const recognize = vi.fn(async (_audio: Float32Array, _rate: number, _evidence?: unknown, _signal?: AbortSignal) => heard)
+      .mockReturnValueOnce(gate.promise)
+    Object.assign(stt, { processAudio: recognize })
+    Object.assign(translator, { translateSimulMt: async () => 'また明日。' })
+    pipeline.setSimulMt(serial, 3)
+    await pipeline.switchEngine(config)
+    pipeline.start()
+    const source = vi.fn(), result = vi.fn()
+    pipeline.on('source-result', source)
+    pipeline.on('result', result)
+    const active = pipeline.finalizeStreaming(audio, 16000)
+    const waiting = pipeline.finalizeStreaming(audio, 16000)
+    expect(recognize).toHaveBeenCalledOnce()
+    const before = pipeline.audioSessionGeneration
+    pipeline.setLanguageConfig('en', 'zh')
+    expect(pipeline.audioSessionGeneration).toBe(before)
+    pipeline.setLanguageConfig('en', 'ja')
+    expect(pipeline.audioSessionGeneration).not.toBe(before)
+    gate.resolve(heard)
+    expect(await Promise.all([active, waiting])).toEqual([null, null])
+    expect(recognize.mock.calls[0]![3]?.aborted).toBe(true)
+    expect(recognize).toHaveBeenCalledOnce()
+    expect(source).not.toHaveBeenCalled()
+    expect(result).not.toHaveBeenCalled()
+    expect(await pipeline.finalizeStreaming(audio, 16000)).toMatchObject({
+      sourceText: heard.text, targetLanguage: 'ja', translatedText: serial ? 'また明日。' : 'T(See you tomorrow.)'
+    })
+    expect(source).toHaveBeenCalledOnce()
+    expect(result).toHaveBeenCalledOnce()
+    expect(recognize).toHaveBeenCalledTimes(2)
+  })
+
+  it('preempts optional correction once at either final entry point', async () => {
+    await pipeline.switchEngine(config)
+    pipeline.start()
+    const preempt = vi.spyOn(GERProcessor.prototype, 'preempt')
+    try {
+      await pipeline.finalizeStreaming(audio, 16000)
+      expect(preempt).toHaveBeenCalledOnce()
+      preempt.mockClear()
+      const prepared = await pipeline.prepareFinalStreaming(audio, 16000)
+      await prepared?.completion
+      expect(preempt).toHaveBeenCalledOnce()
+    } finally { preempt.mockRestore() }
+  })
+
+  it.each([false, true])('finalizes an identical short preview once and keeps real repetitions (source only=%s)', async sourceOnly => {
+    const recognize = vi.spyOn(stt, 'processAudio')
+    const result = vi.fn()
+    pipeline.on('result', result)
+    await pipeline.switchEngine(config)
+    pipeline.start()
+    pipeline.setTranslationSuspended(sourceOnly)
+    const short = audio.slice(0, 8192)
+    const cue = { segment: 'tab:1', speechSeconds: .512, speechEndSample: short.length,
+      captureStartSample: 0, captureEndSample: short.length, guided: true as const }
+    expect((await pipeline.processStreaming(short, 16000, cue))?.sourceText).toBe(heard.text)
+    const first = await pipeline.finalizeStreaming(short.slice(), 16000, { ...cue })
+    expect(first?.sourceText).toBe(heard.text)
+    expect(recognize).toHaveBeenCalledOnce()
+    const second = await pipeline.finalizeStreaming(short, 16000, { ...cue,
+      segment: 'tab:2', captureStartSample: short.length, captureEndSample: short.length * 2 })
+    expect(second?.sourceText).toBe(heard.text)
+    expect(second!.timestamp).toBeGreaterThan(first!.timestamp)
+    expect(recognize).toHaveBeenCalledTimes(2)
+    expect(result).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([false, true])('reuses unchanged Japanese PCM when the decoder cannot take new vocabulary (SimulMT=%s)', async serial => {
+    const text = 'ポケカが好きです。'
+    const recognize = vi.fn(async (): Promise<STTResult> => ({ ...heard, text, language: 'ja' }))
+    Object.assign(stt, { processAudio: recognize })
+    Object.assign(translator, { translateSimulMt: vi.fn() })
+    pipeline.setSimulMt(serial, 3)
+    pipeline.setLanguageConfig('ja', 'zh')
+    await pipeline.switchEngine(config)
+    pipeline.start()
+    const evidence = { segment: 'tab:1', speechSeconds: 1, speechEndSample: audio.length }
+    expect((await pipeline.processStreaming(audio, 16000, evidence))?.sourceText).toBe(text)
+    expect((await pipeline.finalizeStreaming(audio.slice(), 16000, evidence))?.sourceText).toBe(text)
+    expect(recognize).toHaveBeenCalledOnce()
+    expect((await pipeline.finalizeStreaming(audio, 16000, { ...evidence, segment: 'tab:2' }))?.sourceText).toBe(text)
+    expect(recognize).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([false, true])('stops if a source listener retires this final (SimulMT=%s)', async serial => {
+    const revise = vi.fn(async () => '明天見。')
+    Object.assign(translator, { translateSimulMt: revise })
+    pipeline.setSimulMt(serial, 3)
+    await pipeline.switchEngine(config)
+    pipeline.start()
+    pipeline.once('source-result', () => pipeline.setTranslationSuspended(true))
+    expect(await pipeline.prepareFinalStreaming(audio, 16000)).toBeNull()
+    expect(revise).not.toHaveBeenCalled()
+    expect(translator.translateCalls).toEqual([])
+  })
+
+  it('leaves the active pair intact if a bound recognizer rejects a new source', async () => {
+    Object.assign(stt, { setLanguage: (source: string) => { if (source !== 'en') throw new Error('selection changed') } })
+    await pipeline.switchEngine(config)
+    pipeline.start()
+    const before = pipeline.audioSessionGeneration
+    expect(() => pipeline.setLanguageConfig('ko', 'ja')).toThrow('selection changed')
+    expect(pipeline.audioSessionGeneration).toBe(before)
+    expect(pipeline.captionPair).toEqual({ source: 'en', target: 'zh' })
+    expect(await pipeline.finalizeStreaming(audio, 16000)).toMatchObject({ sourceLanguage: 'en', targetLanguage: 'zh' })
+  })
+
+  it('does not carry over a confirmed prefix or suppress the next preview after retargeting', async () => {
+    await pipeline.switchEngine(config)
+    pipeline.start()
+    expect(await pipeline.processStreaming(audio, 16000)).toMatchObject({ confirmedText: '', targetLanguage: 'zh' })
+    pipeline.setLanguageConfig('en', 'ja')
+    expect(await pipeline.processStreaming(audio, 16000)).toMatchObject({ confirmedText: '', targetLanguage: 'ja' })
+    await vi.waitFor(() => expect(translator.translateCalls).toEqual([heard.text]))
+  })
+
+  it('aborts the serial translation on suspension even when a recognizer stays loaded', async () => {
+    const gate = Promise.withResolvers<string>()
+    const revise = vi.fn((..._args: Parameters<NonNullable<TranslatorEngine['translateSimulMt']>>) => gate.promise)
+    Object.assign(translator, { translateSimulMt: revise })
+    pipeline.setSimulMt(true, 3)
+    await pipeline.switchEngine(config)
+    pipeline.start()
+    const published = vi.fn()
+    pipeline.on('result', published)
+    const final = pipeline.finalizeStreaming(audio, 16000)
+    await vi.waitFor(() => expect(revise).toHaveBeenCalledOnce())
+    pipeline.setTranslationSuspended(true)
+    gate.resolve('明天見。')
+    expect(await final).toBeNull()
+    expect(revise.mock.calls[0]![5]?.signal?.aborted).toBe(true)
+    expect(published).not.toHaveBeenCalled()
+    expect(await pipeline.finalizeStreaming(audio, 16000)).toMatchObject({ sourceText: heard.text, transcriptionOnly: true })
+  })
+
+  it.each([false, true])('cancels the system recognizer on a power transition (source only=%s)', async only => {
+    const gate = Promise.withResolvers<STTResult>()
+    const recognize = vi.fn((_audio: Float32Array, _rate: number, _evidence?: unknown, _signal?: AbortSignal) => gate.promise)
+    Object.assign(stt, { processAudio: recognize })
+    await pipeline.switchEngine(config)
+    pipeline.start()
+    pipeline.setTranslationSuspended(only)
+    const pending = only ? pipeline.finalizeStreaming(audio, 16000) : pipeline.process(audio, 16000)
+    pipeline.setTranslationSuspended(!only)
+    gate.resolve(heard)
+    expect(await pending).toBeNull()
+    expect(recognize.mock.calls[0]![3]?.aborted).toBe(true)
+    expect(translator.translateCalls).toEqual([])
+  })
+
+  it.each([['en', 'moonshine-tiny-ja', 0], ['ja', 'moonshine-tiny-ja', 1], ['auto', 'moonshine-tiny-ja', 1],
+    ['en', 'multilingual', 1]] as const)('checks %s before loading the %s draft', async (source, draft, loads) => {
+    const factory = vi.fn(() => new MockSTT(draft, null))
+    pipeline.registerSTT(draft, factory)
+    pipeline.setDraftSttEnabled(true, draft)
+    pipeline.setLanguageConfig(source, 'zh')
+    await pipeline.switchEngine(config)
+    pipeline.start()
+    expect((await pipeline.processStreaming(audio, 16000))?.sourceText).toBe(heard.text)
+    expect(factory).toHaveBeenCalledTimes(loads)
+  })
+
+  it('only prewarms speaker recognition for the translated session on Apple silicon', async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+    const arch = Object.getOwnPropertyDescriptor(process, 'arch')!
+    const factory = vi.fn(() => ({
+      id: 'fluid-audio', name: 'Speaker', initialize: async () => {}, processAudio: async () => null, dispose: async () => {}
+    }))
+    pipeline.registerDiarizer('fluid-audio', factory)
+    pipeline.setDiarizationEnabled(true)
+    try {
+      Object.defineProperty(process, 'platform', { configurable: true, value: 'darwin' })
+      Object.defineProperty(process, 'arch', { configurable: true, value: 'arm64' })
+      await pipeline.switchEngine({ ...config, translatorEngineId: 'transcription-only' })
+      expect(factory).not.toHaveBeenCalled()
+      await pipeline.stop()
+      await pipeline.switchEngine(config)
+      expect(factory).toHaveBeenCalledOnce()
+    } finally {
+      Object.defineProperty(process, 'platform', platform)
+      Object.defineProperty(process, 'arch', arch)
+    }
+  })
 })

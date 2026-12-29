@@ -60,7 +60,7 @@ export class CompanionScheduler {
       }
       cancelSignal?.addEventListener('abort', cancel, { once: true })
       if (!audioPriority) promoteSignal?.addEventListener('abort', promote, { once: true })
-      if (pageKey && !audioPriority && !interactive) this.pageKeys.set(task, pageKey)
+      if (pageKey && !audioPriority) this.pageKeys.set(task, pageKey)
       ;(audioPriority ? this.high : interactive ? this.interactive : this.normal).push(task)
     })
     if (audioPriority) this.activePreemption?.abort(new Error('Preempted by live audio'))
@@ -71,12 +71,15 @@ export class CompanionScheduler {
   // Requests read from one native message burst may be queued before
   // the first one has acquired the model. Admit only the matching FIFO
   // head under its existing lease. Never skip a different or promoted task.
-  takePage(key: string): ((signal: AbortSignal) => Promise<void>) | undefined {
-    const next = this.normal[0]
-    if (!next || !this.activeTask || this.high.length || this.interactive.length ||
-        !this.activePreemption || this.activePreemption.signal.aborted ||
-        this.pageKeys.get(this.activeTask) !== key || this.pageKeys.get(next) !== key) return
-    this.normal.shift()
+  // A selection goes first, and may enter a full group. One that cannot share
+  // the decoder stops the refills instead, so the group drains for it.
+  takePage(key: string, full = false): ((signal: AbortSignal) => Promise<void>) | undefined {
+    if (!this.activeTask || this.high.length || !this.activePreemption || this.activePreemption.signal.aborted ||
+        this.pageKeys.get(this.activeTask) !== key) return
+    const queue = this.interactive.length ? this.interactive : this.normal
+    const next = queue[0]
+    if (!next || this.pageKeys.get(next) !== key || (full && queue !== this.interactive)) return
+    queue.shift()
     return signal => next(signal, true)
   }
 
@@ -117,5 +120,20 @@ export class CompanionScheduler {
       this.highStreak = 0
       this.idleWaiters.splice(0).forEach(resolve => resolve())
     }
+  }
+}
+
+/** One socket may admit several page operations before the previous translator
+ * has finished releasing its worker reference. Only share the selection step.
+ * Individual requests still own their signals, validation, and replies. */
+export function shareTranslatorSelection<Mode, Engine>(select: (mode: Mode) => Promise<Engine>): (mode: Mode) => Promise<Engine> {
+  let pending: { mode: Mode; result: Promise<Engine> } | undefined
+  return mode => {
+    if (pending && pending.mode === mode) return pending.result
+    const result = select(mode).finally(() => {
+      if (pending?.result === result) pending = undefined
+    })
+    pending = { mode, result }
+    return result
   }
 }

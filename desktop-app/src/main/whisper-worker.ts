@@ -10,7 +10,9 @@ async function start(): Promise<void> {
     if (message.type !== 'transcribe') return
     queue = queue.then(async () => {
       try {
-        const result = await transcribe({...message.options,n_threads: message.options.n_threads ?? windowsInferenceThreads().whisper})
+        const options = message.options
+        const result = await transcribe(process.platform === 'win32' && options.n_threads == null
+          ? {...options, n_threads: windowsInferenceThreads().whisper} : options)
         process.parentPort!.postMessage({type:'result',id:message.id,result})
       } catch (error) {
         process.parentPort!.postMessage({type:'error',id:message.id,message:String(error)})

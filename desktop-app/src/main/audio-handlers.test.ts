@@ -20,6 +20,7 @@ vi.mock('./error-utils', () => ({
 }))
 
 import { registerAudioHandlers } from './audio-handlers'
+import { liveWork } from './live-work'
 import { resetRealtimeAudioDispatcher } from './realtime-audio'
 import type { AppContext } from './app-context'
 
@@ -253,6 +254,23 @@ describe('registerAudioHandlers (#721)', () => {
     expect(pipeline.prepareFinalStreaming.mock.calls.map(call => call[0])).toEqual([first, second])
     translateFirst()
     await firstResult
+  })
+
+  it('keeps queued batch and preview audio out of a new language or power turn', async () => {
+    const gate = Promise.withResolvers<void>()
+    const busy = liveWork(ctx).run('final', () => gate.promise)
+    const chunk = new Float32Array(16000).fill(.2)
+    const batch = handlers.get('process-audio')!(null, chunk)
+    const preview = handlers.get('process-audio-streaming')!(null, chunk)
+    pipeline.audioSessionGeneration++
+    gate.resolve()
+    await Promise.all([busy, batch, preview])
+    expect(pipeline.process).not.toHaveBeenCalled()
+    expect(pipeline.processStreaming).not.toHaveBeenCalled()
+    await handlers.get('process-audio')!(null, chunk)
+    await handlers.get('process-audio-streaming')!(null, chunk)
+    expect(pipeline.process).toHaveBeenCalledOnce()
+    expect(pipeline.processStreaming).toHaveBeenCalledOnce()
   })
 
   it('drops a queued desktop final when capture has restarted', async () => {

@@ -96,7 +96,8 @@ export class AdaptiveRouter {
   private config: AdaptiveRoutingConfig
   private fastEngine: TranslatorEngine | null = null
   private qualityEngine: TranslatorEngine | null = null
-  private glossary: GlossaryEntry[] = []
+  private glossarySources: string[] = []
+  private routeRevision = 0
   private telemetryLog: RoutingTelemetry[] = []
   private maxTelemetryEntries = 1000
 
@@ -115,6 +116,10 @@ export class AdaptiveRouter {
     return { ...this.config }
   }
 
+  get enabled(): boolean {
+    return this.config.enabled
+  }
+
   /** Set the fast (small/lightweight) translation engine */
   setFastEngine(engine: TranslatorEngine | null): void {
     this.fastEngine = engine
@@ -125,9 +130,16 @@ export class AdaptiveRouter {
     this.qualityEngine = engine
   }
 
+  /** EngineManager owns disposal. Retire callbacks before releasing its engines. */
+  detachEngines(): void {
+    this.routeRevision++
+    this.fastEngine = null
+    this.qualityEngine = null
+  }
+
   /** Update glossary terms for complexity scoring */
   setGlossary(glossary: GlossaryEntry[]): void {
-    this.glossary = glossary
+    this.glossarySources = glossary.map(entry => entry.source.toLowerCase())
   }
 
   /** Whether the router has both engines available */
@@ -168,10 +180,11 @@ export class AdaptiveRouter {
    */
   static calculateRarityScore(tokens: string[]): number {
     if (tokens.length === 0) return 0
-    let uncommonCount = 0
+    let uncommonCount = 0, wordCount = 0
     for (const token of tokens) {
       // Skip punctuation-only tokens
-      if (/^[^\w\u3000-\u9fff]+$/u.test(token)) continue
+      if (!/[\w\u3000-\u9fff]/u.test(token)) continue
+      wordCount++
       // CJK tokens are always considered "common" for rarity purposes
       // (since we can't easily assess rarity without a frequency dictionary)
       if (/[\u3000-\u9fff]/.test(token)) continue
@@ -180,18 +193,16 @@ export class AdaptiveRouter {
         uncommonCount++
       }
     }
-    const wordTokens = tokens.filter((t) => /[\w\u3000-\u9fff]/u.test(t))
-    if (wordTokens.length === 0) return 0
-    return Math.min(1, uncommonCount / wordTokens.length)
+    return wordCount ? Math.min(1, uncommonCount / wordCount) : 0
   }
 
   /**
    * Check if text contains any glossary terms.
    */
   hasGlossaryMatch(text: string): boolean {
-    if (this.glossary.length === 0) return false
+    if (this.glossarySources.length === 0) return false
     const lower = text.toLowerCase()
-    return this.glossary.some((entry) => lower.includes(entry.source.toLowerCase()))
+    return this.glossarySources.some(source => lower.includes(source))
   }
 
   /**
@@ -246,6 +257,8 @@ export class AdaptiveRouter {
     context?: TranslateContext,
     recognitionConfidence?: number
   ): Promise<{ translated: string; complexity: ComplexityScore; engineId: string; latencyMs: number }> {
+    context?.signal?.throwIfAborted()
+    const revision = this.routeRevision
     const complexity = this.scoreComplexity(text, recognitionConfidence)
     const engine = this.selectEngine(complexity.tier, from, to)
 
@@ -257,6 +270,9 @@ export class AdaptiveRouter {
     const t0 = performance.now()
     const translated = await engine.translate(text, from, to, context)
     const latencyMs = performance.now() - t0
+    context?.signal?.throwIfAborted()
+    const result = { translated, complexity, engineId, latencyMs }
+    if (revision !== this.routeRevision) return result
 
     // Record telemetry
     this.recordTelemetry({
@@ -275,7 +291,7 @@ export class AdaptiveRouter {
       `latency=${latencyMs.toFixed(0)}ms]`
     )
 
-    return { translated, complexity, engineId, latencyMs }
+    return result
   }
 
   /** Select engine based on routing tier with fallback */
@@ -325,13 +341,9 @@ export class AdaptiveRouter {
     this.telemetryLog = []
   }
 
-  /** Dispose engines managed by this router */
   async dispose(): Promise<void> {
-    // Do not dispose engines here — EngineManager owns their lifecycle.
-    // Just clear references.
-    this.fastEngine = null
-    this.qualityEngine = null
-    this.glossary = []
-    this.telemetryLog = []
+    this.detachEngines()
+    this.glossarySources = []
+    this.clearTelemetry()
   }
 }

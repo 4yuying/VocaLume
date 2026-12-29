@@ -3,10 +3,11 @@ import React from 'react'
 import { ToolIcon } from '../ToolIcon'
 import { Section } from './Section'
 import { buttonStyle, withIpcTimeout } from './shared'
-import type { EngineMode } from './shared'
+import type { EngineMode, Language } from './shared'
 
 interface SessionControlsProps {
   enabled?: boolean
+  targetLanguage?: Language
   view?: 'all' | 'controls' | 'history'
   isRunning: boolean
   isStarting: boolean
@@ -32,6 +33,7 @@ interface SessionControlsProps {
 
 export function SessionControls({
   enabled = true,
+  targetLanguage,
   view = 'all',
   isRunning,
   isStarting,
@@ -52,6 +54,15 @@ export function SessionControls({
   onSetStatus,
   sessions
 }: SessionControlsProps): React.JSX.Element {
+  // Only the main process decides whether policy and model availability allow startup.
+  const managedRefusal = status === 'Error: Your managed translation engine does not support Cantonese captions.'
+  const statusText = managedRefusal ? ({
+    en: 'The managed translator does not support Cantonese captions. Contact your administrator.',
+    'zh-TW': '指定的翻譯器不支援廣東話字幕，請聯絡管理員。',
+    'zh-CN': '指定的翻译器不支持粤语字幕，请联系管理员。',
+    ja: '指定の翻訳エンジンは広東語の字幕に対応していません。管理者にお問い合わせください。',
+    ko: '지정된 번역기는 광둥어 자막을 지원하지 않습니다. 관리자에게 문의하세요.'
+  })[uiLocale()] : t(status)
   const transcription = ({
     en: ['Start transcription', 'Stop transcription'], 'zh-TW': ['開始轉錄', '停止轉錄'],
     'zh-CN': ['开始转录', '停止转录'], ja: ['文字起こしを開始', '文字起こしを停止'], ko: ['받아쓰기 시작', '받아쓰기 중지']
@@ -69,7 +80,7 @@ export function SessionControls({
           ...buttonStyle,
           background: isRunning ? 'var(--danger)' : isStarting ? 'var(--active)' : 'var(--primary)'
         }}
-        disabled={isStarting || (enabled && !isRunning && (
+        disabled={isStarting || (enabled && !isRunning && targetLanguage !== 'yue' && (
           (engineMode === 'online' && !apiKey) ||
           (engineMode === 'online-deepl' && !deeplApiKey) ||
           (engineMode === 'online-gemini' && !geminiApiKey) ||
@@ -86,7 +97,7 @@ export function SessionControls({
         <span aria-hidden="true" style={{ color: isRunning ? 'var(--ok)' : 'var(--dim)' }}>
           {isRunning ? '\u25CF' : '\u25CB'}
         </span>{' '}
-        <span>{t(status)}</span>
+        <span>{statusText}</span>
         {sessionDuration && (
           <span style={{ marginLeft: '8px', color: 'var(--label)' }}>
             ({sessionDuration})

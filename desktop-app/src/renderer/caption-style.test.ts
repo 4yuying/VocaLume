@@ -33,6 +33,15 @@ describe('subtitle line language', () => {
     }
   })
 
+  it('preserves Cantonese and uses Traditional Chinese fallback without changing the language', () => {
+    expect(captionLanguage('yue')).toBe('yue')
+    expect(captionFont('yue', false, 'serif')).toContain('Songti TC')
+    expect(captionFont('yue', false, 'local:Absent Face')).toMatch(/^"Absent Face", "PingFang TC"/)
+    expect(captionFont('yue', false, 'legacy-invalid')).toBe(captionFont('zh', false))
+    expect(captionLanguage('yue ')).toBeUndefined()
+    expect(captionLanguage('xyz')).toBeUndefined()
+  })
+
   it('leaves other scripts on their existing fonts and rejects malformed tags', () => {
     for (const lang of ['ja', 'en', 'de', 'ko', 'zh-CN', 'zh-Hans']) {
       expect(captionLanguage(lang)).toBe(lang)

@@ -4,7 +4,7 @@ const path = require('node:path')
 const assert = require('node:assert/strict')
 const { execFileSync } = require('node:child_process')
 const asar = require('@electron/asar')
-const { verifyBuild, manifestName } = require('./build-provenance.cjs')
+const verifyRuntimeFiles = require('./verify-runtime-files.cjs')
 const app = path.resolve(process.argv[2] || 'dist/mac-arm64/VocaLume.app')
 const build = path.resolve(process.argv[3] || 'out')
 const executable = path.join(app, 'Contents/MacOS/VocaLume')
@@ -14,16 +14,14 @@ assert(arch, `Expected a single supported Mac architecture, received ${appArchit
 const resources = path.join(app, 'Contents/Resources')
 for (const name of ['voice-tone-helper', 'capture-claim-helper']) {
   const helper = path.join(resources, 'bridge-scripts/bin', name)
+  fs.accessSync(helper, fs.constants.X_OK)
   const architectures = execFileSync('lipo', ['-archs', helper], { encoding: 'utf8' }).trim()
   assert.equal(architectures, appArchitectures, `Mismatched helper architecture: ${name}`)
 }
 const archive = path.join(resources, 'app.asar')
 const entries = asar.listPackage(archive)
-const provenance = verifyBuild(path.dirname(build))
-assert.deepEqual(JSON.parse(asar.extractFile(archive, 'out/' + manifestName)), provenance, 'Build provenance mismatch')
-for (const file of provenance.outputs) {
-  assert.deepEqual(asar.extractFile(archive, file.path), fs.readFileSync(path.join(path.dirname(build), file.path)), 'Packaged file mismatch: ' + file.path)
-}
+verifyRuntimeFiles(resources, entries, 'darwin', arch)
+verifyRuntimeFiles.verifyCompiled(archive, path.dirname(build))
 for (const entry of entries) {
   assert(!/(?:^|\/)(?:\.test-out|(?:speech-)?benchmark-[^/]*|[^/]*\.gguf)(?:\/|$)/.test(entry), `Test artifact in package: ${entry}`)
   assert(!/^\/out\/.*(?:\.(?:test|spec)\.|\.tsbuildinfo$|\.d\.ts(?:\.map)?$)/.test(entry), 'Development artifact in package: '+entry)
@@ -51,12 +49,6 @@ for (const match of html.matchAll(/(?:src|href)="(\.\/assets\/[^"?#]+)"/g)) {
 const version = JSON.parse(asar.extractFile(archive, 'package.json')).version
 assert.equal(version, JSON.parse(fs.readFileSync('package.json')).version)
 assert.deepEqual(fs.readFileSync(path.join(resources, 'bridge-scripts/mlx-whisper-bridge.py')), fs.readFileSync('resources/mlx-whisper-bridge.py'), 'Recognition bridge mismatch')
-const vadDir = path.join(resources, 'app.asar.unpacked/out/renderer/vad')
-for (const file of ['silero_vad_legacy.onnx', 'silero_vad_v5.onnx', 'vad.worklet.bundle.min.js', 'ort-wasm-simd-threaded.mjs',
-  'ort-wasm-simd-threaded.wasm', 'deepfilter/v2/models/DeepFilterNet3_onnx.tar.gz', 'deepfilter/v2/pkg/df_bg.wasm']) {
-  const asset = path.join(vadDir, file)
-  assert(fs.existsSync(asset) && fs.statSync(asset).size > 1024, `Missing packaged VAD asset: ${file}`)
-}
 const nodeModules = path.join(resources, 'app.asar.unpacked/node_modules')
 const ortBinding = path.join(nodeModules, 'onnxruntime-node/bin/napi-v3/darwin', arch, 'onnxruntime_binding.node')
 const whisperDir = path.join(nodeModules, '@kutalia/whisper-node-addon/dist')
@@ -73,6 +65,11 @@ if (arch === 'arm64') {
   assert.equal(hash, '3fa85c7bb2537ced4bb7acb2ea91255c7d6b222fd3d0fae5088e8a3999a963fd')
   assert(fs.readFileSync(path.join(resources, 'overlap/NOTICE.txt'), 'utf8').includes(hash))
 }
+const appleStt = path.join(bridgeBin, 'apple-stt')
+if (fs.existsSync(appleStt) || (arch === 'arm64' && process.env.GITHUB_ACTIONS === 'true')) {
+  fs.accessSync(appleStt, fs.constants.X_OK)
+  assert.equal(execFileSync('lipo', ['-archs', appleStt], { encoding: 'utf8' }).trim(), appArchitectures)
+}
 const diarizer = path.join(bridgeBin, 'fluid-audio-bridge')
 assert.equal(fs.existsSync(diarizer), arch === 'arm64', 'FluidAudio must only ship with the Apple Silicon package')
 for (const binary of [ortBinding, addon, ffmpeg, ...(arch === 'arm64' ? [diarizer, path.join(bridgeBin, 'live-speaker'), path.join(bridgeBin, 'plamo-metal'), ...(process.env.VL_PAGE_PAIR === '0' ? [] : [path.join(bridgeBin, 'plamo-page')])] : [])]) {
@@ -83,10 +80,21 @@ const dylibs = execFileSync('otool', ['-L', addon], {encoding:'utf8'})
 assert(!/\/(?:Users|home)\//.test(dylibs.split('\n').slice(1).join('\n')), 'Developer library path in native addon')
 const commands = execFileSync('otool', ['-l', addon], {encoding:'utf8'})
 const rpaths = [...commands.matchAll(/cmd LC_RPATH\n[\s\S]*?\n\s*path (.+?) \(offset /g)].map(m => m[1])
-assert(rpaths.includes('@loader_path') && rpaths.every(p => !/^\/(Users|home|Volumes)\//.test(p)), 'Non-portable addon search path')
+assert(rpaths.includes('@loader_path') && rpaths.every(p => !path.isAbsolute(p) || p.startsWith('/usr/lib/') || p.startsWith('/System/Library/')), 'Non-portable addon search path')
 execFileSync('codesign', ['--verify', '--deep', '--strict', app], {stdio:'pipe'})
 const nativeLoadTested = process.arch === arch
+const portAudioPackaged = entries.includes('/node_modules/naudiodon/index.js')
+// Mirror VirtualMicManager's Darwin 25+ guard, including in the native probe.
+const portAudioImportTested = nativeLoadTested && portAudioPackaged &&
+  Number(require('node:os').release().split('.')[0]) < 25
+if (process.env.GITHUB_ACTIONS === 'true') assert(nativeLoadTested, 'Use a native Mac runner for the package architecture')
 if (nativeLoadTested) {
+  const nativeEnv = { ...process.env, NODE_PATH: '', NODE_OPTIONS: '', ELECTRON_RUN_AS_NODE: '1' }
+  // Keep Sherpa's shared libraries out of the separate ONNX Runtime probe.
+  execFileSync(executable, ['-e', `
+    const sherpa = require(require('node:path').join(process.argv[1], 'node_modules/sherpa-onnx-node'))
+    require('node:assert/strict').equal(typeof sherpa.OfflineRecognizer, 'function')
+  `, archive], { env: nativeEnv, stdio: 'pipe', timeout: 45_000 })
   execFileSync(executable, ['-e', `
     const assert = require('node:assert/strict')
     const path = require('node:path')
@@ -94,8 +102,10 @@ if (nativeLoadTested) {
     const modules = path.join(process.argv[1], 'node_modules')
     assert.equal(typeof require(path.join(modules, 'onnxruntime-node')).InferenceSession.create, 'function')
     assert.equal(typeof require(path.join(modules, '@kutalia/whisper-node-addon')).transcribe, 'function')
-    if (require('node:fs').existsSync(path.join(modules, 'naudiodon'))) {
-      assert.equal(typeof require(path.join(modules, 'naudiodon')).AudioIO, 'function')
+    if (${portAudioImportTested}) {
+      const portAudio = require(path.join(modules, 'naudiodon'))
+      assert.equal(typeof portAudio.AudioIO, 'function')
+      assert.equal(typeof portAudio.getDevices, 'function')
     }
     const load = (entry) => import(pathToFileURL(path.join(modules, entry)).href)
     async function verifyEngines() {
@@ -108,7 +118,7 @@ if (nativeLoadTested) {
       await llama.dispose()
     }
     verifyEngines().catch(error => { console.error(error); process.exitCode = 1 })
-  `, archive], {env:{...process.env, ELECTRON_RUN_AS_NODE:'1'}, stdio:'pipe', timeout: 60_000})
+  `, archive], {env:nativeEnv, stdio:'pipe', timeout: 60_000})
   execFileSync(ffmpeg, ['-version'], {stdio:'pipe'})
 }
-console.log(JSON.stringify({version, arch, entries:entries.length, runtimeMatches:true, sourceMatches:true, rendererAssetsPresent:true, signatureValid:true, portableAddon:true, nativeLoadTested}))
+console.log(JSON.stringify({version, arch, entries:entries.length, runtimeMatches:true, sourceMatches:true, rendererAssetsPresent:true, signatureValid:true, portableAddon:true, nativeLoadTested, portAudioPackaged, portAudioImportTested}))

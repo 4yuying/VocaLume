@@ -103,3 +103,17 @@ with ZipFile(sys.argv[1]) as universal, ZipFile(sys.argv[2]) as windows:
  assert.doesNotMatch(archive.guide,/desktop\/install(?:-mac\.cjs|\.py)/);
  assert.match(workflow,/name: browser-extension-Windows\n\s+path: beta\/vocalume-extension-windows\.zip/);
 });
+
+test('Chromium install guides point to matching releases and explain model selection',()=>{
+ const {version}=JSON.parse(readFileSync(new URL('manifest.json',root),'utf8'));
+ for(const guide of ['installation.md','windows-extension-install.md']){
+  const text=readFileSync(new URL('../docs/'+guide,root),'utf8');
+  // Historical videos use beta tags. Check desktop and browser release links.
+  for(const [,tag] of text.matchAll(/\/releases\/(?:tag|download)\/(\d+\.\d+\.\d+)(?=[/)#?])/g)){
+   assert.equal(tag,version,guide);
+  }
+  assert.match(text,/\*\*Download\*\*/);
+  assert.match(text,/\*\*Use\*\*/);
+  assert.match(text,/\*\*Save and continue\*\*/);
+ }
+});

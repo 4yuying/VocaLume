@@ -33,6 +33,7 @@ function setup(hostname,japaneseOverride,composerDistractor,semanticOnly=false,g
   querySelectorAll(selector){
    selectors.push(selector);
    if(selector==='.jtl-social-translation,.jtl-social-controls')return [...translationLines,...controls].filter(node=>node.isConnected);
+   if(selector==='.jtl-social-translation')return translationLines.filter(node=>node.isConnected);
    if(wrappedComposer&&selector==='[data-a-target="chat-input"]')return [shell];
    if(hostname.endsWith('discord.com')&&selector==='[id^="message-content-"]')return Array.isArray(japanese)?japanese:[japanese];
    if(!semanticOnly&&(selector.includes('danmaku-content')||selector.includes('chat-message')||selector.includes('chat-line-message-body')||
@@ -52,8 +53,13 @@ function setup(hostname,japaneseOverride,composerDistractor,semanticOnly=false,g
   storage:{local:{get:()=>Promise.resolve({websiteTextOptInEnabled:true,languageSettings,genericSiteAccess:genericEnabled?{[hostname]:true}:{}})},onChanged:{addListener(fn){storageListeners.push(fn);}}}};
  let scan,disconnected=false,expiry,intervalCount=0;
  const root={nodeType:1,isConnected:true,closest:()=>null,matches:()=>false,querySelectorAll:document.querySelectorAll};
- vm.runInNewContext(source,{Date:{now:()=>now},VocaLumeStreamerVocabulary:{isStandaloneGreeting},window,document,location:{hostname},chrome,MutationObserver:class{constructor(fn){scan=fn;}observe(){}disconnect(){disconnected=true;}},setTimeout(fn,delay){if(delay===250||delay===350||delay===0)fn();else expiry=fn;return delay;},clearTimeout(){},setInterval(){intervalCount++;},Event:class{},InputEvent:class{}});
- return {requests,statusRequests,translationLines,controls,box,shell,selectors,rendered,node:japanese,
+ const location={hostname,href:'https://'+hostname+'/first'};
+ const segments=new WeakSet(),reader={isSegment:node=>segments.has(node)};
+ const layout={observed:0,disconnects:0};
+ class ResizeObserver {observe(){layout.observed++;}disconnect(){layout.disconnects++;}}
+ vm.runInNewContext(source,{ResizeObserver,__vocalumeReaderInternals:reader,Date:{now:()=>now},VocaLumeStreamerVocabulary:{isStandaloneGreeting},window,document,location,chrome,MutationObserver:class{constructor(fn){scan=fn;}observe(){}disconnect(){disconnected=true;}},setTimeout(fn,delay){if(delay===250||delay===350||delay===0)fn();else expiry=fn;return delay;},clearTimeout(){},setInterval(){intervalCount++;},Event:class{},InputEvent:class{}});
+ return {requests,statusRequests,translationLines,controls,box,shell,selectors,rendered,node:japanese,location,segments,layout,reader,
+  mutate:records=>scan(records),
   removed(node){
    node.nodeType=1;
    node.isConnected=false;
@@ -68,6 +74,7 @@ function setup(hostname,japaneseOverride,composerDistractor,semanticOnly=false,g
   fullscreen(element){document.fullscreenElement=element;documentEvents.fullscreenchange?.();},body:document.body,
   poll:()=>documentEvents.visibilitychange(), runtime:chrome.runtime,stopped:()=>disconnected,
   intervalCount:()=>intervalCount,expire:()=>expiry(),expiryCallback:()=>expiry,
+  compose(type){documentEvents[type]({composedPath:()=>[box]});},
   edit(value){box.value=value;documentEvents.input({composedPath:()=>[box]});},
   advance:ms=>now+=ms, visibility:hidden=>{document.hidden=hidden;documentEvents.visibilitychange();}, push:(item,running)=>runtimeListener({type:'subtitle-update',item,running}),
   update:values=>storageListeners.forEach(fn=>fn(Object.fromEntries(Object.entries(values).map(([key,newValue])=>[key,{newValue}])),'local')),
@@ -667,4 +674,261 @@ test('Twitch never restores a translation under a recycled message',async()=>{
  t.requests[1].reply({ok:true,text:'新的一則留言。'});
  t.requests[0].reply({ok:true,text:'謝謝直播'});await settle();
  assert.equal(t.translationLines.find(row=>row.isConnected).textContent,'中：新的一則留言。');
+});
+
+test('a cancelled IME session with no input event invalidates a pending social draft',async()=>{
+ const t=setup('www.instagram.com');await settle();
+ const [button,status]=t.controls[0].children,original=t.box.value;
+ t.controls[0].translateWithTab({keyCode:229,preventDefault(){assert.fail('leave IME Tab alone');}});
+ const request=button.onclick(click);
+ t.compose('compositionstart');t.compose('compositionend');
+ t.requests.find(r=>r.message.type==='make-draft').reply({ok:true,text:{draft:'また後で。'}});
+ await request;
+ assert.equal(t.box.value,original);
+ assert.match(status.textContent,/原文已修改/);
+});
+
+test('an inline social post keeps the whole sentence and the original link and emoji on restore',async()=>{
+ const label={textContent:'広場',href:'#square'},emoji={alt:'🌸'};
+ const part={textContent:'明日は',children:[],closest:()=>null};
+ const original='明日は広場で会おう🌸';
+ const node={isConnected:true,innerText:original,textContent:original,children:[part,label,emoji],
+  matches:s=>s.includes('span[dir="auto"]'),closest:()=>null,querySelector:()=>null,querySelectorAll:()=>[part],
+  parentElement:{},insertAdjacentElement(position,line){assert.equal(position,'afterend');line.isConnected=true;t.translationLines.push(line);}};
+ const t=setup('www.instagram.com',node);await settle();
+ const req=t.requests.find(r=>r.message.type==='translate');
+ assert.equal(req.message.text,original);
+ req.reply({ok:true,text:'明天廣場見🌸'});await settle();
+ assert.equal(t.translationLines[0].textContent,'中：明天廣場見🌸');
+ t.update({translationEnabled:false});await settle();
+ assert.equal(t.translationLines[0].isConnected,false);
+ assert.equal(node.innerText,original);
+ assert.equal(node.children[1],label);assert.equal(label.href,'#square');
+ assert.equal(node.children[2],emoji);assert.equal(emoji.alt,'🌸');
+});
+
+for (const kind of ['ancestor','descendant','design','inherited']) test('social reading excludes protected '+kind+' before inspecting text',async()=>{
+ const guarded = selector => selector.includes('[contenteditable]') && selector.includes('[data-private]');
+ let reads=0;
+ const node={isConnected:true,children:[],get innerText(){reads++;return 'まだ投稿していません。';},
+  firstElementChild:kind==='descendant'?{}:null,ownerDocument:{designMode:kind==='design'?'on':'off'},isContentEditable:kind==='inherited',
+  closest:s=>kind==='ancestor'&&guarded(s)?{}:null,querySelector:s=>kind==='descendant'&&guarded(s)?{}:null,
+  querySelectorAll:()=>[],insertAdjacentElement(){}};
+ for(const semantic of [false,true]){
+  const t=setup('www.instagram.com',node,undefined,semantic);await settle();
+  assert.equal(t.requests.length,0);
+ }
+ assert.equal(reads,0);
+});
+
+test('a queued social message becoming editable is not sent or repainted',async()=>{
+ const rows=Array.from({length:5},(_,i)=>({isConnected:true,innerText:'今日はいい天気です。'+i,children:[],
+  closest:()=>null,querySelector:()=>null,querySelectorAll:()=>[],
+  insertAdjacentElement(_,line){line.isConnected=true;this.line=line;}}));
+ const t=setup('www.instagram.com',rows);await settle();
+ assert.equal(t.requests.length,3);
+ for(const row of rows)row.isContentEditable=true;
+ for(const request of t.requests.slice())request.reply({ok:true,text:'今天天氣很好'});
+ await settle();await settle();
+ assert.equal(t.requests.length,3);
+ assert.ok(rows.every(row=>!row.line.isConnected));
+});
+
+test('a live reader line cannot change a pending or finished social message key',async()=>{
+ const output={nodeType:1,innerText:'天氣…',matches:s=>s.includes('.vlr-tr[data-vlr]'),
+  closest:s=>s.includes('.vlr-tr[data-vlr]')?output:null,getClientRects:()=>[{}]};
+ let source='今日は晴れています。';
+ const node={isConnected:true,children:[output],firstElementChild:output,lastElementChild:output,lastChild:output,
+  childNodes:[{nodeType:3,get nodeValue(){return source;}},output],
+  get innerText(){return source+'\n'+output.innerText;},closest:()=>null,
+  matches:s=>s.includes('span[dir="auto"]'),querySelector:s=>s==='.vlr-tr[data-vlr]'?output:null,
+  querySelectorAll:()=>[output],parentElement:{},
+  insertAdjacentElement(_,line){line.isConnected=true;t.translationLines.push(line);}};
+ const t=setup('www.instagram.com',node);await settle();
+ const sent=()=>t.requests.filter(r=>r.message.type==='translate').map(r=>r.message.text);
+ assert.deepEqual(sent(),[source]);
+ output.innerText='今天天氣晴朗。';
+ t.scan();await settle();
+ t.requests[0].reply({ok:true,text:'今天是晴天。'});await settle();
+ assert.equal(t.translationLines[0].textContent,'中：今天是晴天。');
+ t.scan();await settle();
+ assert.deepEqual(sent(),[source]);
+ const old=source;
+ source='明日は雨です。';
+ t.scan();await settle();
+ assert.deepEqual(sent(),[old,source]);
+});
+
+test('nested reader output is excluded without unwrapping links or exposing hidden text',()=>{
+ const start=source.indexOf('(() => {\n  const extensionUi ='),end=source.indexOf('})();',source.indexOf('globalThis.VocaLumeDomChanges =',start));
+ assert.ok(start>=0&&end>start);
+ const read=vm.runInNewContext(source.slice(start,end+5)+'\nglobalThis.VocaLumeDomChanges.sourceText',{
+  getComputedStyle:n=>({display:n.hidden?'none':'inline',visibility:'visible'})
+ });
+ const text=nodeValue=>({nodeType:3,nodeValue});
+ const element=(tagName,...childNodes)=>({nodeType:1,tagName,childNodes,
+  firstElementChild:childNodes.find(child=>child.nodeType===1),closest:()=>null,matches:()=>false});
+ const output=element('SPAN',text('不應讀取的譯文'));
+ output.matches=s=>s.includes('.vlr-tr[data-vlr]');
+ const link=element('A',text('港'),output);
+ const hidden=Object.assign(element('SPAN',text('隱藏文字')),{hidden:true});
+ const node=element('P',text('今日も'),link,hidden,text('へ。'),element('BR'),text('また明日。'));
+ Object.assign(node,{firstElementChild:link,lastChild:node.childNodes.at(-1),querySelector:s=>output.matches(s)?output:null});
+ assert.equal(read(node),'今日も港へ。\nまた明日。');
+ assert.equal(link.childNodes[1],output);
+});
+
+test('social adapters reject blank rendered text, private labels and hidden rows before dispatch',async()=>{
+ const node={isConnected:true,innerText:'',get textContent(){throw Error('read hidden fallback');},
+  children:[],closest:()=>null,querySelector:()=>null,querySelectorAll:()=>[],parentElement:{},
+  insertAdjacentElement(_,line){line.isConnected=true;this.line=line;}};
+ const t=setup('www.twitch.tv',node);await settle();
+ assert.equal(t.requests.length,0);
+ node.innerText='今日の確認番号：１２３４';
+ t.scan();await settle();
+ assert.equal(t.requests.length,0);
+ node.innerText='今日はどこに集まりますか？';
+ t.scan();await settle();
+ assert.equal(t.requests.length,1);
+ const old=node.line;
+ node.hidden=true;
+ t.scan();await settle();
+ assert.equal(old.isConnected,false);
+ t.requests[0].reply({ok:true,text:'今天在哪集合？'});await settle();
+ assert.equal(old.isConnected,false);
+ node.hidden=false;
+ t.scan();await settle();
+ assert.notEqual(old,node.line);
+ assert.equal(node.line.isConnected,true);
+ assert.equal(node.line.textContent,'中：今天在哪集合？');
+ assert.equal(t.requests.length,1);
+});
+
+test('same-document channel switch with identical chat text discards the old reply and cache',async()=>{
+ const t=setup('www.twitch.tv');await settle();
+ assert.equal(t.requests.length,1);
+ const old=t.translationLines[0];
+ t.location.href='https://www.twitch.tv/another';
+ t.scan();await settle();
+ assert.equal(old.isConnected,false);
+ assert.equal(t.requests.length,2);
+ t.requests[0].reply({ok:true,text:'舊頻道'});await settle();
+ const fresh=t.translationLines.find(row=>row.isConnected);
+ assert.ok(fresh);
+ assert.doesNotMatch(fresh.textContent,/舊頻道/u);
+ t.requests[1].reply({ok:true,text:'新頻道'});await settle();
+ assert.equal(fresh.textContent,'中：新頻道');
+ t.scan();await settle();
+ assert.equal(t.requests.length,2);
+ t.location.href='https://www.twitch.tv/third';
+ t.scan();await settle();
+ assert.equal(t.requests.length,3);
+ assert.equal(fresh.isConnected,false);
+});
+
+test('a detached editor gets one document search, then unrelated chat stays scoped until remount',async()=>{
+ const t=setup('www.twitch.tv');await settle();
+ assert.equal(t.layout.observed,2);
+ const first=t.controls[0];
+ t.box.closest=()=>null;
+ t.removed(t.box);await settle();
+ assert.equal(first.isConnected,false);
+ assert.equal(t.layout.disconnects,1);
+ const queries=t.selectors.length;
+ const parent={nodeType:1,isConnected:true,closest:()=>null};
+ for(let i=0;i<40;i++)t.mutate([{type:'characterData',target:{nodeType:3,parentElement:parent}}]);
+ assert.equal(t.selectors.length,queries,'no further document.querySelectorAll calls');
+ assert.equal(t.requests.length,1);
+ t.box.isConnected=true;
+ const added={nodeType:1,isConnected:true,closest:()=>null,matches:()=>false,
+  querySelectorAll:s=>s==='[data-a-target="chat-input"] textarea'?[t.box]:[]};
+ t.mutate([{type:'childList',target:parent,addedNodes:[added],removedNodes:[]}]);
+ assert.equal(t.controls.filter(n=>n.isConnected).length,1);
+ assert.notEqual(t.controls.at(-1),first);
+ assert.equal(t.layout.observed,4);
+ assert.equal(t.selectors.length,queries);
+});
+
+test('a permission change for a different website preserves this pending request and draft',async()=>{
+ const t=setup('example.com',null,null,false,true);await settle();
+ const line=t.translationLines[0], controls=t.controls[0], draft=t.box.value;
+ assert.equal(t.requests.length,1);
+ const queries=t.selectors.length;
+ for(let i=0;i<8;i++)t.update({genericSiteAccess:{'example.com':true,'elsewhere.example':!!(i%2)}});
+ await settle();
+ assert.equal(t.selectors.length,queries);
+ assert.equal(t.requests.length,1);
+ assert.equal(t.controls[0],controls);
+ assert.ok(controls.isConnected);
+ assert.equal(t.box.value,draft);
+ t.requests[0].reply({ok:true,text:'謝謝直播'});await settle();
+ assert.equal(line.textContent,'中：謝謝直播');
+ t.update({genericSiteAccess:{'elsewhere.example':true}});await settle();
+ assert.equal(line.isConnected,false);
+ assert.equal(controls.isConnected,false);
+ t.scan();await settle();
+ assert.equal(t.requests.length,1);
+});
+
+test('a recycled semantic-only message removes stale output even if the replacement is already translated',async()=>{
+ const t=setup('www.tiktok.com',null,null,true);await settle();
+ t.requests[0].reply({ok:true,text:'謝謝直播'});await settle();
+ const line=t.translationLines[0];
+ t.node.innerText=t.node.textContent='我已經到家了。';
+ t.scan();await settle();
+ assert.equal(line.isConnected,false);
+ assert.equal(t.requests.length,1);
+ t.node.innerText=t.node.textContent='また明日会いましょう。';
+ t.scan();await settle();
+ assert.equal(t.requests.length,2);
+ assert.equal(t.requests[1].message.text,t.node.innerText);
+});
+
+test('reader BR wrappers are not new semantic messages and edits still update the whole source',async()=>{
+ const messages=[],lines=[];
+ const text=nodeValue=>({nodeType:3,nodeValue});
+ const tag=(tagName,children=[])=>({nodeType:1,tagName,isConnected:true,childNodes:children,
+  get children(){return this.childNodes.filter(n=>n.nodeType===1);},get firstElementChild(){return this.children[0];},
+  matches:()=>false,querySelector:()=>null,querySelectorAll:()=>[],closest:()=>null,
+  insertAdjacentElement(_,line){line.isConnected=true;lines.push(line);}});
+ const a=text('本日のライブをとても楽しみにしています。'),b=text('集合場所は駅の前でよいでしょうか。'),c=text('明日も晴れるといいですね。');
+ const row=tag('DIV',[a,tag('BR'),b,tag('BR'),c]);
+ row.closest=s=>s.startsWith(':is([role="log"]')?row:null;
+ row.querySelectorAll=()=>row.children.filter(n=>n.tagName==='SPAN');
+ messages.push(row);
+ const t=setup('www.tiktok.com',messages,null,true);await settle();
+ const expected=()=>[a,b,c].map(n=>n.nodeValue).join('\n');
+ assert.deepEqual(t.requests.map(r=>r.message.text),[expected()]);
+ t.requests[0].reply({ok:true,text:'第一版'});await settle();
+ const wrappers=[a,b,c].map(n=>{
+  const el=tag('SPAN',[n]);el.parentElement=row;el.innerText=n.nodeValue;
+  el.closest=s=>s.startsWith(':is([role="log"]')?el:null;
+  t.segments.add(el);return el;
+ });
+ row.childNodes=[wrappers[0],tag('BR'),wrappers[1],tag('BR'),wrappers[2]];
+ messages.push(...wrappers);
+ t.scan();await settle();
+ assert.equal(t.requests.length,1);
+ assert.equal(lines.length,1);
+ const segment=wrappers[1],original=b.nodeValue,written='集合地點在車站前嗎？';
+ Object.assign(segment,{parentNode:row,firstChild:b,lastChild:b,hasAttribute:k=>k==='data-vlr-block'});
+ row.parentNode={};
+ const slot={node:b,parent:segment,block:row,host:row.parentNode,original,written};
+ const entry={run:1,source:original,swaps:[{base:segment,host:row,slots:[slot]}]};
+ t.reader.page={active:true,mode:'replace',route:t.location.href,run:1,blocks:new Map([[segment,entry]])};
+ b.nodeValue=segment.innerText=written;
+ t.mutate([{type:'characterData',target:{nodeType:3,parentElement:segment}}]);await settle();
+ assert.equal(t.requests.length,1,'one completed reader swap must not submit a mixed-language row');
+ assert.equal(lines[0].textContent,'中：第一版');
+ b.nodeValue=wrappers[1].innerText='会場は駅の隣に変更されました。';
+ t.mutate([{type:'characterData',target:{nodeType:3,parentElement:wrappers[1]}}]);
+ await settle();
+ assert.equal(t.requests.length,2);
+ assert.equal(t.requests[1].message.text,expected());
+ t.requests[1].reply({ok:true,text:'更新版'});await settle();
+ row.childNodes=[a,tag('BR'),b,tag('BR'),c];messages.splice(1);
+ t.scan();await settle();
+ assert.equal(t.requests.length,2);
+ assert.equal(lines.length,1);
+ assert.equal(lines[0].textContent,'中：更新版');
 });

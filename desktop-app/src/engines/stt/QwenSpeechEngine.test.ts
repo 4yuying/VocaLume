@@ -1,0 +1,452 @@
+import { EventEmitter } from 'node:events'
+import { PassThrough } from 'node:stream'
+import type { ChildProcessWithoutNullStreams } from 'node:child_process'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { QwenSpeechEngine } from './QwenSpeechEngine'
+import { StreamingRecognition } from '../../pipeline/StreamingRecognition'
+import { verifySpeechFile } from '../speech-files'
+
+vi.mock('../speech-files', () => ({ verifySpeechFile: vi.fn() }))
+vi.mock('../inference-resources', () => ({ macInferenceThreads: () => ({ speech: 2 }) }))
+
+const options = { binary: '/mock/speech', model: '/mock/q.gguf', language: 'ja' as const, validate: () => {} }
+const audio = new Float32Array([0.5])
+const ready = { type: 'ready', protocol: 4, version: '0.10.1' }
+const end = (id: string, text = '音声') => ({ type: 'end', id, text, stop: 'complete' })
+const engines: QwenSpeechEngine[] = []
+
+function worker() {
+  const writes: Record<string, unknown>[] = []
+  const child = Object.assign(new EventEmitter(), {
+    stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(),
+    exitCode: null, signalCode: null, kill: vi.fn()
+  })
+  child.stdin.on('data', (chunk: Buffer) => writes.push(JSON.parse(chunk.toString())))
+  return { child, writes, emit: (m: object) => child.stdout.write(JSON.stringify(m) + '\n') }
+}
+
+function trial(validate = options.validate) {
+  const workers: ReturnType<typeof worker>[] = []
+  const launch = vi.fn(() => {
+    const w = worker()
+    workers.push(w)
+    return w.child as unknown as ChildProcessWithoutNullStreams
+  })
+  const engine = new QwenSpeechEngine({ ...options, validate }, launch)
+  engines.push(engine)
+  async function boot() {
+    const previous = workers.length
+    const loading = engine.initialize()
+    await vi.waitFor(() => expect(workers.length).toBeGreaterThan(previous))
+    const w = workers.at(-1)!
+    w.emit(ready)
+    await loading
+    return w
+  }
+  return { engine, launch, workers, boot }
+}
+
+beforeEach(() => { vi.mocked(verifySpeechFile).mockReset().mockResolvedValue(undefined) })
+afterEach(async () => {
+  for (const e of engines.splice(0)) await e.dispose()
+  vi.useRealTimers()
+})
+
+it('requires local absolute paths and verifies the pinned artifact before spawning', async () => {
+  expect(() => new QwenSpeechEngine({ ...options, binary: 'speech' })).toThrow()
+  expect(() => new QwenSpeechEngine({ ...options, model: 'q.gguf' })).toThrow()
+  const h = trial()
+  vi.mocked(verifySpeechFile).mockRejectedValueOnce(new Error('private path'))
+  await expect(h.engine.initialize()).rejects.toThrow(/^Speech worker unavailable$/)
+  expect(h.launch).not.toHaveBeenCalled()
+  await h.boot()
+  expect(verifySpeechFile).toHaveBeenCalledWith(options.model, 841502336,
+    '416e10c15b4a3d9002bd337d18fc450233fdf68502b6e10d1379d2789838afd0', expect.any(AbortSignal))
+  expect(h.launch).toHaveBeenCalledWith(options.binary,
+    ['worker', options.model, '--device', 'auto', '--threads', '2'],
+    { env: expect.objectContaining({ SPEECH_NO_UPDATE_CHECK: '1' }) })
+})
+
+it('shares a cold start, removes cancelled audio and snapshots queued language and PCM', async () => {
+  const h = trial()
+  const load = h.engine.initialize()
+  expect(h.engine.initialize()).toBe(load)
+  const cancel = new AbortController()
+  const old = h.engine.processAudio(audio, 16000, undefined, cancel.signal)
+  const samples = new Float32Array(16001)
+  samples.set([-2, -0.5, 0, 0.5, 2])
+  samples[16000] = 1
+  const result = h.engine.processAudio(samples, 16000)
+  samples.fill(0)
+  h.engine.setLanguage('ko')
+  cancel.abort()
+  expect(await old).toBeNull()
+  await vi.waitFor(() => expect(h.workers).toHaveLength(1))
+  const w = h.workers[0]!
+  expect(w.writes).toHaveLength(0)
+  w.child.stdout.write('{"type":"rea')
+  expect(h.engine.warming).toBe(true)
+  w.child.stdout.write('dy","protocol":4,"version":"0.10.1"}\n')
+  await load
+  await vi.waitFor(() => expect(w.writes).toHaveLength(3))
+  const id = String(w.writes[0]!.id)
+  expect(w.writes[0]).toMatchObject({ type: 'chunk', id, seq: 0 })
+  expect(w.writes[1]).toMatchObject({ type: 'chunk', id, seq: 1, pcm: '/38=' })
+  expect(w.writes[2]).toEqual({ type: 'transcribe', sample_rate: 16000, language: 'ja', id })
+  const bytes = Buffer.from(String(w.writes[0]!.pcm), 'base64')
+  expect(bytes.length).toBe(32000)
+  expect([0,2,4,6,8].map(i => bytes.readInt16LE(i))).toEqual([-32767,-16383,0,16384,32767])
+  const lines = Buffer.from(JSON.stringify({ type: 'progress', id }) + '\n' + JSON.stringify(end(id)) + '\n')
+  const split = lines.indexOf(Buffer.from('音')) + 1
+  w.child.stdout.write(lines.subarray(0, split))
+  w.child.stdout.write(lines.subarray(split))
+  expect(await result).toMatchObject({ text: '音声', language: 'ja', isFinal: true })
+  expect(h.launch).toHaveBeenCalledOnce()
+})
+
+it.each(['zh','yue','ja','ko','en','auto'] as const)('passes %s to an independent request', async language => {
+  const h = trial(), w = await h.boot()
+  h.engine.setLanguage(language)
+  const p = h.engine.processAudio(audio, 24000)
+  await vi.waitFor(() => expect(w.writes[1]).toMatchObject({ language, sample_rate: 24000 }))
+  w.emit({ ...end('1'), languages: ['ko'] })
+  expect((await p)?.language).toBe(language === 'auto' ? 'ko' : language)
+})
+
+it('rejects invalid input and skips empty or pre-aborted audio', async () => {
+  const h = trial()
+  expect(() => h.engine.setLanguage('fr')).toThrow()
+  await expect(h.engine.processAudio(audio, 0)).rejects.toThrow()
+  await expect(h.engine.processAudio(new Float32Array([NaN]), 16000)).rejects.toThrow()
+  expect(await h.engine.processAudio(new Float32Array(), 16000)).toBeNull()
+  expect(await h.engine.processAudio(audio, 16000, undefined, AbortSignal.abort())).toBeNull()
+  expect(h.launch).not.toHaveBeenCalled()
+})
+
+it('serializes requests, sends cancel, ignores late terminals and preserves repeated speech', async () => {
+  const h = trial(), w = await h.boot()
+  const controller = new AbortController()
+  const first = h.engine.processAudio(audio, 16000, undefined, controller.signal)
+  const second = h.engine.processAudio(audio, 16000)
+  await vi.waitFor(() => expect(w.writes).toHaveLength(2))
+  controller.abort()
+  expect(await first).toBeNull()
+  expect(w.writes.at(-1)).toEqual({ type: 'cancel', id: '1' })
+  w.emit({ type: 'cancelled', id: '1' })
+  w.emit(end('1', 'old'))
+  await vi.waitFor(() => expect(w.writes.at(-1)).toMatchObject({ type: 'transcribe', id: '2' }))
+  w.emit(end('2'))
+  expect((await second)?.text).toBe('音声')
+})
+
+it.each([{ ...end('1'), stop: 'model_limit' }, { type: 'error', id: '1', message: 'private' }])(
+  'never promotes a failed request to a final', async terminal => {
+    const h = trial(), w = await h.boot()
+    const p = h.engine.processAudio(audio, 16000)
+    await vi.waitFor(() => expect(w.writes).toHaveLength(2))
+    w.emit(terminal)
+    await expect(p).rejects.toThrow(/^Speech recognition incomplete$/)
+  })
+
+it.each([{ ...ready, version: '0.10.0' }, { ...ready, protocol: 3 }, { type: 'fatal', detail: 'private' }])(
+  'refuses incompatible or failed startup', async message => {
+    const h = trial(), p = h.engine.initialize()
+    await vi.waitFor(() => expect(h.workers.length).toBeGreaterThan(0))
+    h.workers[0]!.emit(message)
+    await expect(p).rejects.toThrow(/^Speech worker unavailable$/)
+  })
+
+it('invalid JSON fails all work, a retired worker cannot affect the next session', async () => {
+  const h = trial(), w = await h.boot()
+  const both = Promise.allSettled([h.engine.processAudio(audio, 16000), h.engine.processAudio(audio, 16000)])
+  w.child.stdout.write('private invalid json\n')
+  expect((await both).map(r => r.status)).toEqual(['rejected', 'rejected'])
+  expect(w.child.stdin.writableEnded).toBe(true)
+  const fresh = await h.boot()
+  w.child.emit('exit', 1)
+  const p = h.engine.processAudio(audio, 16000)
+  fresh.child.emit('error', new Error('private'))
+  await expect(p).rejects.toThrow(/^Speech worker unavailable$/)
+})
+
+it('dispose during verification cannot spawn late or retire a new process', async () => {
+  const gate = Promise.withResolvers<void>()
+  vi.mocked(verifySpeechFile).mockReturnValueOnce(gate.promise)
+  const h = trial()
+  const old = h.engine.initialize()
+  await h.engine.dispose()
+  await expect(old).rejects.toThrow('closed')
+  const w = await h.boot()
+  gate.resolve()
+  await Promise.resolve()
+  expect(h.launch).toHaveBeenCalledOnce()
+  const p = h.engine.processAudio(audio, 16000)
+  await h.engine.dispose()
+  expect(await p).toBeNull()
+  expect(w.child.stdin.writableEnded).toBe(true)
+})
+
+it('bounds a silent startup and reaps a child ignoring EOF', async () => {
+  vi.useFakeTimers()
+  const h = trial()
+  const rejected = expect(h.engine.initialize()).rejects.toThrow('unavailable')
+  await vi.advanceTimersByTimeAsync(60000)
+  await rejected
+  await vi.waitFor(() => expect(h.workers).toHaveLength(1))
+  const w = h.workers[0]!
+  expect(w.child.stdin.writableEnded).toBe(true)
+  await vi.advanceTimersByTimeAsync(1500)
+  expect(w.child.kill).toHaveBeenCalledWith('SIGKILL')
+})
+
+it('cancels between chunks without submitting the discarded transcription', async () => {
+  const h = trial(), w = await h.boot()
+  const controller = new AbortController()
+  const task = h.engine.processAudio(new Float32Array(32000), 16000, undefined, controller.signal)
+  controller.abort()
+  expect(await task).toBeNull()
+  expect(w.writes.map(m => m.type)).toEqual(['chunk', 'cancel'])
+  w.emit({ type: 'cancelled', id: '1' })
+})
+
+it('does not guess the language of an automatic transcript', async () => {
+  const h = trial(), w = await h.boot()
+  h.engine.setLanguage('auto')
+  const p = h.engine.processAudio(audio, 16000)
+  await vi.waitFor(() => expect(w.writes).toHaveLength(2))
+  w.emit(end('1'))
+  await expect(p).rejects.toThrow('Unknown speech language')
+})
+
+it('rejects an active job on unexpected exit, even without an error line', async () => {
+  const h = trial(), w = await h.boot()
+  const p = h.engine.processAudio(audio, 16000)
+  w.child.emit('exit', 1)
+  await expect(p).rejects.toThrow('unavailable')
+})
+
+it('abandons a lone implicit hash check without spawning when it finishes late', async () => {
+  const gate = Promise.withResolvers<void>()
+  vi.mocked(verifySpeechFile).mockReturnValueOnce(gate.promise)
+  const h = trial(), ctl = new AbortController()
+  const first = h.engine.processAudio(audio, 16000, undefined, ctl.signal)
+  const verification = vi.mocked(verifySpeechFile).mock.calls[0]![3]
+  ctl.abort()
+  expect(await first).toBeNull()
+  expect(verification?.aborted).toBe(true)
+  const w = await h.boot()
+  gate.resolve()
+  await Promise.resolve()
+  expect(h.launch).toHaveBeenCalledOnce()
+  expect(w.child.stdin.writableEnded).toBe(false)
+})
+
+it('retires an abandoned implicit startup before ready', async () => {
+  const h = trial(), ctl = new AbortController()
+  const p = h.engine.processAudio(audio, 16000, undefined, ctl.signal)
+  await vi.waitFor(() => expect(h.workers).toHaveLength(1))
+  const stale = h.workers[0]!
+  ctl.abort()
+  expect(await p).toBeNull()
+  expect(stale.child.stdin.writableEnded).toBe(true)
+  const fresh = await h.boot()
+  stale.emit(ready)
+  expect(fresh.child.stdin.writableEnded).toBe(false)
+})
+
+it('bounds a stalled verification and rejects late completion', async () => {
+  vi.useFakeTimers()
+  const gate = Promise.withResolvers<void>()
+  vi.mocked(verifySpeechFile).mockReturnValueOnce(gate.promise)
+  const h = trial()
+  const rejected = expect(h.engine.initialize()).rejects.toThrow('unavailable')
+  await vi.advanceTimersByTimeAsync(60000)
+  await rejected
+  gate.resolve()
+  await Promise.resolve()
+  expect(h.launch).not.toHaveBeenCalled()
+})
+
+for (const stage of ['chunk', 'transcribe']) it('recovers unsent work after missing cancel ack at ' + stage, async () => {
+  const h = trial(), w = await h.boot()
+  vi.useFakeTimers()
+  const ctl = new AbortController(), queued = new AbortController()
+  const first = h.engine.processAudio(new Float32Array(32001), 16000, undefined, ctl.signal)
+  if (stage === 'transcribe') {
+    await vi.waitFor(() => expect(w.writes.at(-1)?.type).toBe('transcribe'))
+  }
+  h.engine.setLanguage('yue')
+  const second = h.engine.processAudio(audio, 16000)
+  const third = h.engine.processAudio(audio, 16000, undefined, queued.signal)
+  ctl.abort()
+  expect(await first).toBeNull()
+  expect(w.writes.at(-1)).toEqual({ type: 'cancel', id: '1' })
+  await vi.advanceTimersByTimeAsync(999)
+  expect(h.launch).toHaveBeenCalledOnce()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(w.child.stdin.writableEnded).toBe(true)
+  expect(h.launch).toHaveBeenCalledTimes(2)
+  const fresh = h.workers[1]!
+  queued.abort()
+  expect(await third).toBeNull()
+  w.emit(end('1', 'stale'))
+  w.child.emit('exit', 1)
+  fresh.emit(ready)
+  await vi.waitFor(() => expect(fresh.writes.at(-1)).toMatchObject({ type: 'transcribe', id: '2', language: 'yue' }))
+  fresh.emit(end('2'))
+  expect(await second).toMatchObject({ text: '音声', language: 'yue' })
+  expect(fresh.writes).toHaveLength(2)
+})
+
+it('a terminal just before the cancellation deadline releases the next job on the same worker', async () => {
+  const h = trial(), w = await h.boot()
+  vi.useFakeTimers()
+  const ctl = new AbortController()
+  const p = h.engine.processAudio(audio, 16000, undefined, ctl.signal)
+  const q = h.engine.processAudio(audio, 16000)
+  ctl.abort()
+  await vi.advanceTimersByTimeAsync(999)
+  w.emit({ type: 'cancelled', id: '1' })
+  await vi.advanceTimersByTimeAsync(2)
+  await vi.waitFor(() => expect(w.writes.at(-1)).toMatchObject({ type: 'transcribe', id: '2' }))
+  w.emit(end('2'))
+  expect(await p).toBeNull()
+  expect((await q)?.text).toBe('音声')
+  expect(h.launch).toHaveBeenCalledOnce()
+})
+
+for (const action of ['abort', 'dispose']) it('suppresses a completed result before promise delivery on ' + action, async () => {
+  const h = trial(), w = await h.boot(), ctl = new AbortController()
+  const p = h.engine.processAudio(audio, 16000, undefined, ctl.signal)
+  await vi.waitFor(() => expect(w.writes).toHaveLength(2))
+  w.emit(end('1'))
+  if (action === 'abort') ctl.abort()
+  else void h.engine.dispose()
+  expect(await p).toBeNull()
+  expect(w.writes).toHaveLength(2)
+})
+
+it('dispose during cancellation never resubmits queued audio', async () => {
+  const h = trial(), w = await h.boot(), ctl = new AbortController()
+  vi.useFakeTimers()
+  const p = h.engine.processAudio(audio, 16000, undefined, ctl.signal)
+  const q = h.engine.processAudio(audio, 16000)
+  ctl.abort()
+  await h.engine.dispose()
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(await Promise.all([p, q])).toEqual([null, null])
+  expect(h.launch).toHaveBeenCalledOnce()
+  expect(w.child.stdin.writableEnded).toBe(true)
+})
+
+it('leaves an explicit initializer alive when its only queued job is cancelled', async () => {
+  const h = trial(), ctl = new AbortController()
+  const p = h.engine.processAudio(audio, 16000, undefined, ctl.signal)
+  const readyPromise = h.engine.initialize()
+  ctl.abort()
+  expect(await p).toBeNull()
+  await vi.waitFor(() => expect(h.workers).toHaveLength(1))
+  const w = h.workers[0]!
+  w.emit(ready)
+  await readyPromise
+  expect(w.writes).toHaveLength(0)
+  expect(w.child.stdin.writableEnded).toBe(false)
+})
+
+it('does not extend the original request deadline when aborting near timeout', async () => {
+  const h = trial(), w = await h.boot(), ctl = new AbortController()
+  vi.useFakeTimers()
+  const p = h.engine.processAudio(audio, 16000, undefined, ctl.signal)
+  await vi.advanceTimersByTimeAsync(59990)
+  ctl.abort()
+  expect(await p).toBeNull()
+  await vi.advanceTimersByTimeAsync(10)
+  expect(w.child.stdin.writableEnded).toBe(true)
+  expect(h.launch).toHaveBeenCalledOnce()
+})
+
+it('does not launch on a revoked route or send audio after revocation during startup', async () => {
+  let allowed = false
+  const h = trial(() => { if (!allowed) throw new Error('revoked') })
+  await expect(h.engine.initialize()).rejects.toThrow('unavailable')
+  expect(h.launch).not.toHaveBeenCalled()
+  allowed = true
+  const pending = h.engine.processAudio(audio, 16000)
+  await vi.waitFor(() => expect(h.workers).toHaveLength(1))
+  allowed = false
+  const child = h.workers[0]!
+  child.emit(ready)
+  await expect(pending).rejects.toThrow('unavailable')
+  expect(child.writes).toHaveLength(0)
+  expect(child.child.stdin.writableEnded).toBe(true)
+})
+
+it('revalidates a cancelled worker replacement before sending queued audio', async () => {
+  let allowed = true
+  const h = trial(() => { if (!allowed) throw new Error('revoked') })
+  const old = await h.boot()
+  const failed = vi.fn()
+  h.engine.watchRuntimeFailure(failed)
+  const ctl = new AbortController()
+  const first = h.engine.processAudio(audio, 16000, undefined, ctl.signal)
+  const queued = h.engine.processAudio(audio, 16000)
+  ctl.abort()
+  allowed = false
+  old.child.emit('exit', 1)
+  await expect(queued).rejects.toThrow('unavailable')
+  expect(await first).toBeNull()
+  expect(verifySpeechFile).toHaveBeenCalledTimes(2)
+  expect(h.launch).toHaveBeenCalledOnce()
+  expect(failed).toHaveBeenCalledOnce()
+})
+
+it('reports a lost ready worker once, never for disposal and ignores stale audio', async () => {
+  const h = trial(), w = await h.boot(), failed = vi.fn()
+  h.engine.watchRuntimeFailure(failed)
+  w.child.emit('exit', 1)
+  w.child.emit('close', 1)
+  expect(failed).toHaveBeenCalledOnce()
+  expect(() => h.engine.watchRuntimeFailure(failed)).toThrow('stopped')
+  const next = await h.boot()
+  h.engine.watchRuntimeFailure(failed)
+  await h.engine.dispose()
+  next.child.emit('exit', 0)
+  await expect(h.engine.processAudio(audio, 16000)).resolves.toBeNull()
+  expect(h.launch).toHaveBeenCalledTimes(2)
+  expect(failed).toHaveBeenCalledOnce()
+})
+
+it('stops a cancelled explicit startup immediately without cancelling a later session', async () => {
+  const h = trial(), ctl = new AbortController()
+  const pending = h.engine.initialize(ctl.signal)
+  await vi.waitFor(() => expect(h.workers).toHaveLength(1))
+  ctl.abort()
+  await expect(pending).rejects.toThrow('closed')
+  expect(h.workers[0]!.child.stdin.writableEnded).toBe(true)
+  await expect(h.engine.initialize(ctl.signal)).rejects.toThrow()
+  expect(h.launch).toHaveBeenCalledOnce()
+  const next = new AbortController()
+  const loading = h.engine.initialize(next.signal)
+  await vi.waitFor(() => expect(h.workers).toHaveLength(2))
+  h.workers[1]!.emit(ready)
+  await loading
+  next.abort()
+  expect(h.workers[1]!.child.stdin.writableEnded).toBe(false)
+})
+
+it('retires a streaming final on context reset without restarting or replaying it', async () => {
+  const h = trial(), w = await h.boot()
+  const recognition = new StreamingRecognition(() => 'ja')
+  const stale = recognition.process(h.engine, audio, 16000, undefined, true)
+  await vi.waitFor(() => expect(w.writes.at(-1)).toMatchObject({ type: 'transcribe', id: '1' }))
+  recognition.clearContext()
+  expect(w.writes.at(-1)).toEqual({ type: 'cancel', id: '1' })
+  expect(await stale).toBeNull()
+  const fresh = recognition.process(h.engine, audio, 16000, undefined, true)
+  w.emit({ type: 'cancelled', id: '1' })
+  w.emit(end('1', '舊字幕'))
+  await vi.waitFor(() => expect(w.writes.at(-1)).toMatchObject({ type: 'transcribe', id: '2' }))
+  w.emit(end('2', '新字幕'))
+  expect(await fresh).toMatchObject({ text: '新字幕', language: 'ja', isFinal: true })
+  expect(h.launch).toHaveBeenCalledOnce()
+})
