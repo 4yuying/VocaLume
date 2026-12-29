@@ -78,8 +78,11 @@ async function verifyNativeModuleFilters(source, destination) {
       }
     }
     for (const entry of ['onnxruntime-web/dist/ort.min.mjs', '@huggingface/transformers/dist/transformers.web.js',
-      'kokoro-js/dist/kokoro.web.js', 'node-llama-cpp/llama/gitRelease.bundle',
-      'naudiodon/portaudio/bin/libportaudio.so.2', 'naudiodon/scratch/smokeSine.js', 'segfault-handler/example.js']) {
+      'kokoro-js/dist/kokoro.web.js', 'node-llama-cpp/llama/gitRelease.bundle', 'long/index.js',
+      '@huggingface/transformers/dist/ort-wasm-simd-threaded.wasm']) {
+      assert(!matches(`node_modules/${entry}`), `${platform}-${arch}: ${entry}`)
+    }
+    for (const entry of ['naudiodon/portaudio/bin/libportaudio.so.2', 'naudiodon/scratch/smokeSine.js', 'segfault-handler/example.js']) {
       assert.equal(matches(`node_modules/${entry}`), platform === 'linux', `${platform}-${arch}: ${entry}`)
     }
     for (const entry of ['@huggingface/transformers/src/transformers.js',

@@ -130,16 +130,16 @@ win:
     - '!**/node_modules/@kutalia/whisper-node-addon/dist/win-x64{,/**/*}'
     - '!**/node_modules/@node-llama-cpp/{linux-*,mac-*,win-!(${arch}|${arch}-*)}{,/**/*}'
     # Windows runs prebuilt llama bindings and never compiles llama.cpp locally.
-    - '!**/node_modules/node-llama-cpp/llama/{gitRelease.bundle,CMakeLists.txt}'
-    - '!**/node_modules/node-llama-cpp/llama/{addon,cmake,toolchains,xpack}{,/**/*}'
+    - &excludeLlamaBuildArchive '!**/node_modules/node-llama-cpp/llama/{gitRelease.bundle,CMakeLists.txt}'
+    - &excludeLlamaBuildSources '!**/node_modules/node-llama-cpp/llama/{addon,cmake,toolchains,xpack}{,/**/*}'
     - '!**/node_modules/@node-llama-cpp/win-*/bins/**/*.{lib,exp,pdb}'
     # Main-process Transformers and Kokoro select the Node exports.
     # The renderer's compiled VAD and DeepFilter assets remain in out/renderer.
-    - '!**/node_modules/onnxruntime-web{,/**/*}'
-    - '!**/node_modules/{@protobufjs/*,flatbuffers,guid-typescript,long,platform,protobufjs}{,/**/*}'
-    - '!**/node_modules/@huggingface/transformers/dist/{transformers,transformers.min,transformers.web,transformers.web.min}.js{,.map}'
-    - '!**/node_modules/@huggingface/transformers/dist/ort-wasm-*.{mjs,wasm}'
-    - '!**/node_modules/kokoro-js/dist/kokoro.web.js'
+    - &excludeOrtWeb '!**/node_modules/onnxruntime-web{,/**/*}'
+    - &excludeProtobufWeb '!**/node_modules/{@protobufjs/*,flatbuffers,guid-typescript,long,platform,protobufjs}{,/**/*}'
+    - &excludeTransformersWeb '!**/node_modules/@huggingface/transformers/dist/{transformers,transformers.min,transformers.web,transformers.web.min}.js{,.map}'
+    - &excludeTransformersWasm '!**/node_modules/@huggingface/transformers/dist/ort-wasm-*.{mjs,wasm}'
+    - &excludeKokoroWeb '!**/node_modules/kokoro-js/dist/kokoro.web.js'
     - *excludeDeepFilterModule
     # Windows routes the virtual microphone through the selected renderer output.
     - '!**/node_modules/{naudiodon,segfault-handler}{,/**/*}'
@@ -165,6 +165,15 @@ linux:
     - *excludeDevOutput
     - *excludeTransformersSources
     - *excludeDeepFilterModule
+    # Electron uses prebuilt llama and Node inference. Keep Linux PortAudio,
+    # CPU/GPU variants and the compiled renderer's VAD/DeepFilter assets.
+    - *excludeLlamaBuildArchive
+    - *excludeLlamaBuildSources
+    - *excludeOrtWeb
+    - *excludeProtobufWeb
+    - *excludeTransformersWeb
+    - *excludeTransformersWasm
+    - *excludeKokoroWeb
     - '!**/node_modules/onnxruntime-node/bin/napi-v3/{darwin,win32}{,/**/*}'
     - '!**/node_modules/onnxruntime-node/bin/napi-v3/linux/!(${arch}){,/**/*}'
     - '!**/node_modules/@kutalia/whisper-node-addon/dist/{darwin-*,mac-*,win-*,win32-*}{,/**/*}'

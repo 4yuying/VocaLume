@@ -15,8 +15,15 @@ async function verified(bytes, size, checksum) {
   return Array.from(digest, value => value.toString(16).padStart(2, '0')).join('') === checksum;
 }
 
+// A transient Cache Storage error is not a miss. Retry only the local read,
+// before downloading the whole release or falling back to another model.
+async function readCache(operation) {
+  try { return await operation(); }
+  catch { return operation(); }
+}
+
 async function loadAsset(url, size, checksum, cache, progress) {
-  const cached = await cache?.match(url);
+  const cached = cache && await readCache(() => cache.match(url));
   if (cached) {
     const bytes = new Uint8Array(await cached.arrayBuffer());
     if (await verified(bytes, size, checksum)) {
@@ -49,7 +56,8 @@ async function loadAsset(url, size, checksum, cache, progress) {
 }
 
 export async function createKoreanRecognizer(runtime, createRecognizer, progress) {
-  const cache = await globalThis.caches?.open('vocalume-zipformer-ko-' + revision).catch(() => undefined);
+  const storage = globalThis.caches;
+  const cache = storage && await readCache(() => storage.open('vocalume-zipformer-ko-' + revision)).catch(() => undefined);
   const total = modelFiles.reduce((sum, file) => sum + file[1], 0);
   const mounted = [];
   let loaded = 0;

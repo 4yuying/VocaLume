@@ -96,6 +96,7 @@ export interface SettingsState {
   setSpeakerDiarizationEnabled: (v: boolean) => void
 
   // Subtitle
+  subtitleIssue: ReturnType<typeof useSubtitleSettings>['subtitleIssue']
   sourceFont: string
   setSourceFont: (v: string) => void
   translatedFont: string
@@ -450,6 +451,7 @@ export function useSettingsState(enabled = true): SettingsState {
     handleDisplayChange: display.handleDisplayChange,
 
     // Subtitle
+    subtitleIssue: subtitle.subtitleIssue,
     sourceFont: subtitle.sourceFont, setSourceFont: subtitle.setSourceFont,
     translatedFont: subtitle.translatedFont, setTranslatedFont: subtitle.setTranslatedFont,
     subtitleFontSize: subtitle.subtitleFontSize, setSubtitleFontSize: subtitle.setSubtitleFontSize,

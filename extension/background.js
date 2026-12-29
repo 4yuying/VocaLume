@@ -782,19 +782,23 @@ function desktopEvent(event){
   if(desktopAdvanceTimer!==null)clearTimeout(desktopAdvanceTimer);
   desktopAdvanceTimer=null;desktopSettledAt=0;
  }
- meta.caption={original,translated,final,preview,error:canTranslate()&&final&&!translated?(error||'翻譯未完成'):''};
+ // The App can be transcribing even when the extension's own switch is on.
+ // Only an explicit source-only reply can excuse a missing translation.
+ const sourceOnly=!canTranslate()||(result.transcriptionOnly===true&&result.translationEnabled===false&&
+  !result.correction&&!error&&!translated);
+ meta.caption={original,translated,final,preview,sourceOnly,error:!sourceOnly&&final&&!translated?(error||'翻譯未完成'):''};
  if(final)meta.correction=!!result.correction;
  if(revision!==null&&final)meta.revision=revision;
  if(live){
   diagnostics.lastRecognition=Date.now();modelStatus='已辨識語音';
   if(meta.createdAt>=(diagnostics.captionPhaseAt||0)){
-   diagnostics.captionPhase=translated?'translated':final?'failed':'translating';
+   diagnostics.captionPhase=sourceOnly?'transcribed':translated?'translated':final?'failed':'translating';
    diagnostics.captionPhaseAt=meta.createdAt;
   }
   if(translated)diagnostics.chineseLagMs=Date.now()-meta.audioEndAt;
  }
  if(meta.mode==='record'){
-  updateRecordedCaption({key:event.segment,session:meta.session,group:meta.group,createdAt:meta.createdAt,direction:pair(sourceLanguage,targetLanguage),original,translated,state:final?(translated||!canTranslate()?'done':'failed'):'streaming',error:meta.caption.error},result.correction);
+  updateRecordedCaption({key:event.segment,session:meta.session,group:meta.group,createdAt:meta.createdAt,direction:pair(sourceLanguage,targetLanguage),original,translated,state:final?(translated||sourceOnly?'done':'failed'):'streaming',error:meta.caption.error},result.correction);
  }else{
   presentDesktopCaption(event.segment);
  }
@@ -1409,7 +1413,7 @@ chrome.runtime.onMessage.addListener(function receiveMessage(m,s,send){
     for(const [key,meta] of desktopSegments){
      if(desktopSegments.size<=200)break;
      if(desktopDelivered.has(key)||(meta.mode==='realtime'&&meta.session!==gate.session)||
-        (meta.mode==='record'&&meta.caption?.final&&(meta.caption.translated||!canTranslate()))){
+        (meta.mode==='record'&&meta.caption?.final&&(meta.caption.translated||meta.caption.sourceOnly))){
       desktopSegments.delete(key);desktopDelivered.delete(key);
      }
     }

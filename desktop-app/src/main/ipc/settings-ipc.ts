@@ -194,7 +194,13 @@ export function registerSettingsIpc(ctx: AppContext): void {
     for (const key of ['sourceFont', 'translatedFont', 'backgroundColor', 'captionOpacity', 'showOutline', 'outlineColor', 'outlineWidth'] as const) {
       if (validated[key] === undefined && previous?.[key] !== undefined) (validated as unknown as Record<string, unknown>)[key] = previous[key]
     }
-    store.set('subtitleSettings', validated)
+    // The overlay reads this flag from the style event and startup reads it
+    // from the top level. Commit both together or leave both unchanged.
+    if (typeof settings.showConfidenceIndicator === 'boolean') {
+      store.set({ subtitleSettings: validated, showConfidenceIndicator: settings.showConfidenceIndicator })
+    } else {
+      store.set('subtitleSettings', validated)
+    }
     ctx.subtitleWindow?.webContents.send('subtitle-settings-changed', validated)
     if (validated.position !== previous?.position) resetSubtitlePosition(ctx)
     if ((process.platform === 'win32' || process.platform === 'darwin') &&

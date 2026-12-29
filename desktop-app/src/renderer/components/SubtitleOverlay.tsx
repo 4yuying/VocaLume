@@ -398,7 +398,8 @@ function SubtitleOverlay(): React.JSX.Element {
     }
 
     // A correction keeps the original cue's silence deadline, even after it hid.
-    if (supportsCaptionModes && result.captionRevision) return
+    // On Linux, a revision received after 4 s must leave the cue hidden.
+    if (result.captionRevision) return
     setVisible(true)
     resetSilenceTimer()
   }, [resetSilenceTimer, supportsCaptionModes])

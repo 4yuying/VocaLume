@@ -276,6 +276,9 @@ function SettingsPanel(): React.JSX.Element {
 
   const captionModeControl = (
     <>
+          {s.subtitleIssue && <div role="alert">{s.subtitleIssue === 'save'
+            ? t('Could not save settings: {0}', [t('Subtitles')])
+            : t('Error: {0}', [t('Subtitles')])}</div>}
           {(s.platform === 'win32' || s.platform === 'darwin') && (
             <label className="settings-field caption-mode">
               {t('字幕顯示')}
@@ -439,7 +442,6 @@ function SettingsPanel(): React.JSX.Element {
             onShowConfidenceIndicatorChange={(v) => {
               s.setShowConfidenceIndicator(v)
               s.pushSubtitleSettings({ showConfidenceIndicator: v })
-              window.api.saveSettings({ showConfidenceIndicator: v })
             }}
             displays={s.displays}
             selectedDisplay={s.selectedDisplay}

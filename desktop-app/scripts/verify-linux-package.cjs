@@ -11,6 +11,14 @@ const archive = path.join(resources, 'app.asar')
 const entries = new Set(asar.listPackage(archive).map(entry => entry.replaceAll('\\', '/')))
 verifyRuntimeFiles(resources, entries, 'linux', 'x64')
 require('./linux-whisper.cjs').verify(resources, 'x64')
+for (const entry of entries) {
+  assert(!/\/node_modules\/(?:onnxruntime-web|@protobufjs\/[^/]+|flatbuffers|guid-typescript|long|platform|protobufjs)(?:\/|$)/.test(entry),
+    'Browser-only dependency in Linux package: ' + entry)
+  assert(!/\/node_modules\/node-llama-cpp\/llama\/(?:gitRelease\.bundle|CMakeLists\.txt|(?:addon|cmake|toolchains|xpack)(?:\/|$))/.test(entry),
+    'Source build input in Linux package: ' + entry)
+  assert(!/\/node_modules\/(?:@huggingface\/transformers\/dist\/(?:ort-wasm-|transformers(?:\.web)?(?:\.min)?\.js)|kokoro-js\/dist\/kokoro\.web\.js)/.test(entry),
+    'Unused web inference file in Linux package: ' + entry)
+}
 for (const name of ['careless-whisper-bridge.py', 'moonshine-tiny-ja-bridge.py', 'sensevoice-bridge.py']) {
   verifyRuntimeFiles.regularFile(resources, 'bridge-scripts/' + name)
 }

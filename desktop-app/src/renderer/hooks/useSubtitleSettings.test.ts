@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const slots = vi.hoisted(() => ({ calls: [] as Array<{ initial: unknown; set: ReturnType<typeof vi.fn> }>, effects: [] as Array<() => void | (() => void)> }))
 vi.mock('react', async (importOriginal) => ({
   ...await importOriginal<typeof import('react')>(),
+  useRef: (initial: unknown) => ({ current: initial }),
   useState: (initial: unknown) => {
     const slot = { initial, set: vi.fn() }
     slots.calls.push(slot)
