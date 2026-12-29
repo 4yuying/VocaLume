@@ -34,7 +34,9 @@ let pendingWorkerInit,desktopWorkerToken;
 function initDesktopWorker(owner,epoch){
  const previous=pendingWorkerInit;
  if(previous&&previous.owner===owner&&previous.epoch===epoch&&previous.port===desktopClient?.port)return previous.promise;
- const request=desktop.request('init',canTranslate()?{}:{translationEnabled:false},DESKTOP_INIT_MS);
+ // A failed early load can restore the App's previous pair before the worker starts.
+ const fields={sourceLanguage:speechFrom,targetLanguage:speechTo};
+ const request=desktop.request('init',canTranslate()?fields:{...fields,translationEnabled:false},DESKTOP_INIT_MS);
  const current=pendingWorkerInit={owner,epoch,port:desktopClient?.port};
  current.promise=request.finally(()=>{if(pendingWorkerInit===current)pendingWorkerInit=null;});
  return current.promise;

@@ -7,6 +7,7 @@ export const UI_JA = {
   "Download or select models in the app": "アプリの「モデル」でダウンロード・選択",
   "Cantonese needs the desktop app. Choose Automatic, Speech Recognition or Video sound only instead of YouTube CC.": "広東語にはデスクトップアプリが必要です。YouTube CC は使えません。自動、音声認識、動画の音声のみのいずれかを選んでください。",
   "Cantonese uses desktop audio. Automatic uses speech recognition. To use the browser or YouTube CC, change the language first.": "広東語はデスクトップアプリで音声を取得します。自動では音声認識を使います。ブラウザーや YouTube CC に切り替えるには、先に言語を変更してください。",
+  "Korean uses Zipformer first. The Whisper setting applies only if Zipformer is unavailable.": "韓国語ではまず Zipformer を使用します。利用できない場合にのみ Whisper の設定が適用されます。",
   "Update the VocaLume desktop app to transcribe Cantonese without translation.": "広東語の字幕を翻訳せずに文字起こしするには、VocaLume デスクトップアプリを更新してください。",
   "Speech settings were not saved. Change the setting again to retry.": "音声設定を保存できませんでした。もう一度設定を変更してください。",
   "Cantonese (desktop app)": "広東語（デスクトップアプリ）",

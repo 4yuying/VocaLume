@@ -149,7 +149,7 @@ jobs:
           xvfb-run -a npx playwright test ui-language --grep "extension switches live UI"
       - name: Install Linux packaging tools
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y patchelf
+        run: sudo apt-get update && sudo apt-get install -y patchelf squashfs-tools
       - name: Build unsigned verification package
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
@@ -180,4 +180,14 @@ jobs:
             python ../scripts/check-candidate.py Windows dist
           else
             python3 ../scripts/check-candidate.py "${{ matrix.artifact }}" dist
+          fi
+      - name: Match installer payloads to the checked binaries
+        shell: bash
+        env:
+          MAC_APP: ${{ matrix.mac_app }}
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            python ../scripts/verify-installer-payload.py
+          else
+            python3 ../scripts/verify-installer-payload.py
           fi

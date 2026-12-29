@@ -412,7 +412,8 @@ function renderEngine() {
   const {desktop, input, yue, compatible, problem, source, target} = speechRoute();
   $('#engineSummary').textContent = desktop ? '翻譯方式 · 本機 App' : '翻譯方式 · 瀏覽器';
   $('#desktopSettings').hidden = !desktop;
-  $('#browserSpeechOptions').hidden = desktop;
+  const browserAudio = !desktop && input !== 'youtube';
+  $('#browserSpeechOptions').hidden = !browserAudio;
   $('#speechToneMode').disabled = !desktop;
   // Allow recovery from old incompatible preferences without changing their values.
   for (const [id, code, blocked] of [
@@ -431,7 +432,8 @@ function renderEngine() {
     select.setAttribute('aria-describedby', speechHint.id);
   }
   const note = problem || (speechFailed ? '語音設定未儲存，請再調整一次以重試。'
-    : yue ? '廣東話使用桌面 App 收音，選自動時會使用語音辨識。要改用瀏覽器或 YouTube CC，請先換語言。' : '');
+    : yue ? '廣東話使用桌面 App 收音，選自動時會使用語音辨識。要改用瀏覽器或 YouTube CC，請先換語言。'
+    : browserAudio && source === 'ko' ? '韓文優先使用 Zipformer，無法使用時才會套用 Whisper 設定。' : '');
   speechHint.hidden = !note;
   speechHint.textContent = note;
   if (initialized) renderSpeech();

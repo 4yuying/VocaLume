@@ -38,6 +38,14 @@ async function verifyNativeModuleFilters(source, destination) {
     })
     assert(matches(`${whisperRoot}/js/index.js`))
     assert(matches('node_modules/onnxruntime-node/dist/binding.js'))
+    if (platform === 'linux') {
+      for (const [name, file] of [['sharp-linux-x64', 'sharp-linux-x64-0.35.5.node'],
+        ['sharp-libvips-linux-x64', 'libvips-cpp.so.8.18.7']]) {
+        const prefix = 'node_modules/@img/' + name
+        assert(matches(prefix + '/lib/' + file), 'Missing native image decoder: ' + file)
+        assert(config.linux.asarUnpack.includes(prefix + '/**'), 'Packaged image decoder must be unpacked: ' + name)
+      }
+    }
     const jinja = 'node_modules/@huggingface/jinja/'
     for (const prefix of ['', 'node_modules/@huggingface/transformers/']) {
       for (const name of ['ast', 'format', 'index', 'lexer']) {

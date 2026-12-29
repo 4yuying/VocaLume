@@ -7,6 +7,7 @@ export const UI_ZH_TW = {
   "Download or select models in the app": "到 App 的「模型」下載或選用",
   "Cantonese needs the desktop app. Choose Automatic, Speech Recognition or Video sound only instead of YouTube CC.": "廣東話須使用桌面 App。字幕來源請選自動、語音辨識或僅影片聲音，不支援 YouTube CC。",
   "Cantonese uses desktop audio. Automatic uses speech recognition. To use the browser or YouTube CC, change the language first.": "廣東話使用桌面 App 收音，選自動時會使用語音辨識。要改用瀏覽器或 YouTube CC，請先換語言。",
+  "Korean uses Zipformer first. The Whisper setting applies only if Zipformer is unavailable.": "韓文優先使用 Zipformer，無法使用時才會套用 Whisper 設定。",
   "Update the VocaLume desktop app to transcribe Cantonese without translation.": "如要只轉錄廣東話字幕，請更新 VocaLume 桌面 App。",
   "Speech settings were not saved. Change the setting again to retry.": "語音設定未儲存，請再調整一次以重試。",
   "Cantonese (desktop app)": "廣東話（本機 App）",

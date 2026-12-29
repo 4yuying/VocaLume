@@ -7,6 +7,7 @@ export const UI_KO = {
   "Download or select models in the app": "앱의 ‘모델’에서 다운로드 또는 선택",
   "Cantonese needs the desktop app. Choose Automatic, Speech Recognition or Video sound only instead of YouTube CC.": "광둥어는 데스크톱 앱이 필요합니다. YouTube CC 대신 자동, 음성 인식 또는 동영상 오디오만 선택하세요.",
   "Cantonese uses desktop audio. Automatic uses speech recognition. To use the browser or YouTube CC, change the language first.": "광둥어는 데스크톱 앱에서 오디오를 캡처합니다. 자동 모드에서는 음성 인식을 사용합니다. 브라우저나 YouTube CC를 사용하려면 먼저 언어를 변경하세요.",
+  "Korean uses Zipformer first. The Whisper setting applies only if Zipformer is unavailable.": "한국어는 Zipformer를 먼저 사용합니다. Zipformer를 사용할 수 없을 때만 Whisper 설정이 적용됩니다.",
   "Update the VocaLume desktop app to transcribe Cantonese without translation.": "광둥어 자막을 번역 없이 받아쓰려면 VocaLume 데스크톱 앱을 업데이트하세요.",
   "Speech settings were not saved. Change the setting again to retry.": "음성 설정이 저장되지 않았습니다. 설정을 다시 변경해 보세요.",
   "Cantonese (desktop app)": "광둥어(데스크톱 앱)",

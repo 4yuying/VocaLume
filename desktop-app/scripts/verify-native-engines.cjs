@@ -29,6 +29,10 @@ module.exports = function verifyNativeEngines(executable, archive, platform) {
     "assert.equal(typeof load('@kutalia/whisper-node-addon').transcribe, 'function')",
     `assert.equal(typeof load('sherpa-onnx-node').OfflineRecognizer, 'function')
      assert.equal(typeof load('sherpa-onnx-node').OnlineRecognizer, 'function')`,
+    `const sharp = load('sharp')
+     sharp({ create: { width: 2, height: 1, channels: 3, background: '#102030' } })
+       .png().toBuffer().then(png => sharp(png).raw().toBuffer())
+       .then(bytes => assert.deepEqual([...bytes], [16, 32, 48, 16, 32, 48])).catch(fail)`,
     `assert.equal(typeof load('onnxruntime-node').InferenceSession.create, 'function')
      assert.equal(typeof load('kokoro-js').KokoroTTS.from_pretrained, 'function')
      const entry = path.join(archive, 'node_modules/@huggingface/transformers/dist/transformers.node.mjs')

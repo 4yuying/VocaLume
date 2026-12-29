@@ -79,7 +79,7 @@ test('skipping a browser preview immediately drains the final behind it without 
 
 test('Korean browser recognition falls back to Whisper once when Zipformer is unavailable',async()=>{
  const h=harness();
- await h.call({type:'offscreen-start',session:'ko',streamId:'test',mode:'browser',sourceLanguage:'ko'});
+ await h.call({type:'offscreen-start',session:'ko',streamId:'test',mode:'browser',sourceLanguage:'ko',speechProfile:'small-fp16'});
  const zipformer=h.workers.find(w=>w.url==='korean-zipformer-worker.js');
  assert.ok(zipformer);
  zipformer.onmessage({data:{type:'error',error:'model unavailable'}});
@@ -88,6 +88,7 @@ test('Korean browser recognition falls back to Whisper once when Zipformer is un
  const whisper=h.workers.find(w=>w.url.startsWith('speech-worker.js'));
  assert.ok(whisper);
  assert.equal(whisper.posts[0].sourceLanguage,'ko');
+ assert.equal(whisper.posts[0].profile,'small-fp16','Zipformer failed before Whisper could try the selected precision');
  assert.equal(h.workers.filter(w=>w.url==='korean-zipformer-worker.js').length,1);
  await h.call({type:'offscreen-stop'});
 });

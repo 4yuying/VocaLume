@@ -79,6 +79,25 @@ for(const [speechSource,speechTarget] of [['yue','zh'],['ja','yue']]){
  });
 }
 
+for(const [speechSource,speechTarget] of [['ja','zh'],['yue','zh'],['zh','yue']]){
+ test(`desktop worker keeps ${speechSource}-${speechTarget} after an early reply or reconnection`,async()=>{
+  const h=setup({speechSource,speechTarget,respond(op,fields){
+   if(op==='init'&&fields.early&&speechSource==='ja')return {role:'desktop',loading:true};
+  }});
+  assert.equal((await h.start()).ok,true);
+  try{
+   for(const reconnect of [false,true]){
+    if(reconnect)h.disconnect();
+    assert.equal((await h.worker()).ok,true);
+    const {op,fields}=h.operations.at(-1);
+    assert.equal(op,'init');
+    assert.equal(fields.subscription,undefined);
+    assert.deepEqual([fields.sourceLanguage,fields.targetLanguage],[speechSource,speechTarget]);
+   }
+  }finally{await h.stop();}
+ });
+}
+
 test('unsupported transcription only cannot fall through to a translator or tab capture',async()=>{
  const h=setup({translationEnabled:false,capable:false});
  assert.equal((await h.start()).ok,false);

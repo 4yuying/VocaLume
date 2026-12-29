@@ -84,6 +84,24 @@ test('only the spoken source names Mandarin instead of the output script', async
   }
 });
 
+test('Korean explains the Whisper fallback and CC hides the unused profile without resetting it', async () => {
+  const v = await view({speechMode: 'browser', languageSettings: {speechSource: 'ko', speechTarget: 'zh'},
+    browserSpeechProfile: 'small-fp16'});
+  const hint = v.get('#speechCompatibility');
+  assert.equal(v.get('#browserSpeechOptions').hidden, false);
+  const notes = ['zh-TW', 'zh-CN', 'en', 'ja', 'ko'].map(locale => translateUiText(hint.textContent, locale));
+  assert.equal(new Set(notes).size, 5);
+  for (const note of notes) assert.match(note, /Zipformer.*Whisper/);
+  await v.change('captionInput', 'youtube');
+  assert.equal(v.get('#browserSpeechOptions').hidden, true);
+  assert.equal(hint.hidden, true);
+  await v.change('captionInput', 'audio');
+  assert.equal(v.get('#browserSpeechOptions').hidden, false);
+  assert.equal(v.saved.browserSpeechProfile, 'small-fp16');
+  await v.change('speechSource', 'en');
+  assert.equal(hint.hidden, true);
+});
+
 const pair = {speechSource: 'yue', speechTarget: 'en'};
 test('browser defaults and CC restrict both Cantonese options without changing preferences', async () => {
   const v = await view();

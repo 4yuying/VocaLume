@@ -177,6 +177,9 @@ linux:
     - 'node_modules/node-llama-cpp/**'
     - 'node_modules/sherpa-onnx*/**'
     - 'node_modules/naudiodon/build/Release/**'
+    # smartUnpack recognizes .so, but not a versioned libvips-cpp.so.8.x in a sibling package.
+    - 'node_modules/@img/sharp-linux-x64/**'
+    - 'node_modules/@img/sharp-libvips-linux-x64/**'
 nsis:
   oneClick: false
   perMachine: false
