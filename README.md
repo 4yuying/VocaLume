@@ -34,9 +34,13 @@
 
 VocaLume is a desktop app and browser extension. The app listens to your computer's audio and shows live captions in two languages; the extension translates posts, titles and chat on supported sites and turns your draft into another language before **you** send it. Local mode runs speech recognition and translation on your own computer, needs no account and no paid API, and never sends a message for you.
 
-**[What's new in 4.9.0](./docs/releases/4.9.0.md)**
+**Recent updates**
 
-Live captions handle short pauses and repeated phrases more reliably. Pick separate fonts for speech and translation, and choose a color for translated live chat. Page translation starts with visible text and selections. Update both the desktop app and the extension.
+- **[4.9.0](./docs/releases/4.9.0.md)** · Japanese captions split more reliably at pauses, and captions hide after a silence. Pick separate fonts for the original and the translation, and a color for translated live chat. Page translation starts with visible text and selections; supported Apple Silicon Macs can translate several paragraphs at once.
+- **[4.8.0](./docs/releases/4.8.0.md)** · Turn translation off to show the original only. Caption just the sound of a YouTube video, without other sounds in the tab. Drag the floating captions on more sites.
+- **[4.7.0](./docs/releases/4.7.0.md) – [4.7.2](./docs/releases/4.7.2.md)** · Livestream links, voice reply, page, manga and PDF translation, the optional Hy-MT3 1.8B model, and SRT export of the original text.
+
+Update the desktop app and the extension together. Full list: [CHANGELOG](./CHANGELOG.md).
 
 ## Download
 
@@ -49,6 +53,7 @@ Live captions handle short pauses and repeated phrases more reliably. Pick separ
 | Mac · Intel | [VocaLume-4.9.0.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0.dmg) |
 | Browser extension · Windows (Chrome / Edge) | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension-windows.zip) |
 | Browser extension · universal (Chrome / Edge / Opera GX; includes Windows setup) | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension.zip) |
+| Browser extension · Firefox 140+ (page and chat translation, no tab-audio captions; [temporary install](./docs/firefox-extension-install.md)) | [vocalume-extension-firefox.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension-firefox.zip) |
 | Linux x64 · experimental | [VocaLume-4.9.0.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0.AppImage) |
 
 Not sure which Mac you have? Open ** → About This Mac** and check *Chip* or *Processor*. Installers are not code-signed yet, so Windows or macOS may show a security prompt; check your download against `SHA256SUMS.txt` on the release page ([how](./docs/installation.md#verify-downloads)).
@@ -66,15 +71,16 @@ Not sure which Mac you have? Open ** → About This Mac** and check *Chip* or *P
 
 | | What you get |
 | --- | --- |
-| **Listen** | Live bilingual captions from any audio on your computer, with one or four caption groups. YouTube **CC mode** translates a video's own captions instead. |
+| **Listen** | Live bilingual captions from any audio on your computer, with one or four caption groups. YouTube **CC mode** translates a video's own captions instead. Paste a YouTube, Twitch, Kick or TwitCasting livestream link into the app, or caption only the sound of a YouTube video. |
 | **Read** | Translations under posts, titles and chat messages on YouTube, X, Discord, Twitch and other supported sites. |
 | **Reply** | Type in your language and press the translate button (or Tab) to turn the draft into the other language inside the site's own composer. Nothing is sent automatically. |
 | **Speak** | Open **Voice reply** to start and stop recording in your language. VocaLume translates it and says it out loud on your speakers, or on a virtual microphone so Zoom, Meet or Discord hear it. |
 | **Read more** | Translate a whole page (Alt+A) or a selection (Alt+S), subtitles on Netflix, Prime Video, Crunchyroll and other players, manga speech bubbles (Alt+M) and PDFs, with per-site glossaries. |
+| **Transcribe files** | Turn an audio or video file into subtitles and export the original, the translation or both as SRT. |
 | **On your phone** | Read live captions and translate text on your phone through a private Tailscale Serve link and a pairing code. |
 | **Stream** | Show captions in OBS through a Browser Source or a text file; Windows can also push straight to an OBS text source. Show the translation alone or with the original. |
 | **Tune** | Per-channel names, game terms and streamer vocabulary; caption fonts, colours, outlines and backgrounds. |
-| **Choose an engine** | On-device models (PLaMo 3 Translate, SenseVoice, Haas-ja) or your own optional Gemini, OpenAI, Claude or compatible API key. |
+| **Choose an engine** | On-device models (PLaMo 3 Translate, Hy-MT3 1.8B, SenseVoice, Haas-ja) or your own optional Gemini, OpenAI, Claude or compatible API key. |
 
 <table>
   <tr>

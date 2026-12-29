@@ -11,9 +11,9 @@
 
 <p align="center">
   <a href="https://github.com/4yuying/VocaLume/releases/tag/4.9.0"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="最新リリース"></a>
-  <a href="https://github.com/clark970417-eng/VocaLume/actions/workflows/compatibility.yml"><img src="https://github.com/clark970417-eng/VocaLume/actions/workflows/compatibility.yml/badge.svg" alt="互換性・安定性チェック"></a>
+  <a href="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml"><img src="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml/badge.svg" alt="互換性・安定性チェック"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-informational" alt="対応プラットフォーム：Windows と macOS">
-  <img src="https://img.shields.io/badge/status-public%20beta-orange" alt="ステータス：パブリックベータ">
+  <img src="https://img.shields.io/badge/status-stable-brightgreen" alt="ステータス：安定版">
 </p>
 
 <p align="center">
@@ -34,9 +34,13 @@ VocaLume はデスクトップアプリとブラウザ拡張機能で構成さ�
 
 音声・閲覧・入力の翻訳言語はそれぞれ個別に選べます。
 
-**[4.9.0 の新機能](./releases/4.9.0.md)**
+**最近の更新**
 
-ライブ字幕の区切り方を改善し、間を置いて繰り返した短い言葉を別々に表示しやすくしました。原文と訳文のフォントやチャットの訳文の色も選べます。ページ翻訳では、画面に表示中の段落と選択したテキストを優先します。アプリと拡張機能を両方更新してください。
+- **[4.9.0](./releases/4.9.0.md)** · 日本語字幕を間のある箇所でより安定して区切り、音声が途切れると字幕を自動で隠します。原文と訳文のフォント、チャットの訳文の色を選べます。ページ翻訳は表示中の段落と選択したテキストを優先し、対応する Apple シリコン Mac では複数の段落を同時に翻訳できます。
+- **[4.8.0](./releases/4.8.0.md)** · 翻訳をオフにして原文だけを表示できます。YouTube では動画の音声だけを字幕にでき、タブ内のほかの音は入りません。ドラッグできるフローティング字幕に対応するサイトも増えました。
+- **[4.7.0](./releases/4.7.0.md)～[4.7.2](./releases/4.7.2.md)** · 配信 URL の字幕、音声返信、ページ・漫画・PDF の翻訳、選択式の Hy-MT3 1.8B モデル、原文 SRT の書き出し。
+
+アプリと拡張機能を両方更新してください。詳しくは[変更履歴](../CHANGELOG.md)へ。
 
 ## ダウンロード
 
@@ -49,6 +53,7 @@ VocaLume はデスクトップアプリとブラウザ拡張機能で構成さ�
 | Mac · Intel | [VocaLume-4.9.0.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0.dmg) |
 | ブラウザ拡張機能 · Windows（Chrome／Edge） | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension-windows.zip) |
 | ブラウザ拡張機能 · 共通版（Chrome／Edge／Opera GX、Windows 接続ツール同梱） | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension.zip) |
+| ブラウザ拡張機能 · Firefox 140 以降（ページとチャットの翻訳。タブ音声の字幕は非対応。[一時的な読み込み](./firefox-extension-install.md)） | [vocalume-extension-firefox.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension-firefox.zip) |
 | Linux x64 · 実験的 | [VocaLume-4.9.0.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0.AppImage) |
 
 どの Mac か分からない場合は、** → この Mac について** で「チップ」または「プロセッサ」を確認してください。インストーラーはまだコード署名されていないため、Windows や macOS でセキュリティ警告が出ることがあります。リリースページの `SHA256SUMS.txt` でダウンロードしたファイルを確認できます（[手順・英語](./installation.md#verify-downloads)）。
@@ -66,15 +71,16 @@ VocaLume はデスクトップアプリとブラウザ拡張機能で構成さ�
 
 | | できること |
 | --- | --- |
-| **聞く** | パソコンで流れるあらゆる音声をリアルタイムで二言語字幕に。字幕グループは 1 つまたは 4 つから選べます。YouTube の **CC モード**では動画自体の字幕を翻訳します。 |
+| **聞く** | パソコンで流れるあらゆる音声をリアルタイムで二言語字幕に。字幕グループは 1 つまたは 4 つから選べます。YouTube の **CC モード**では動画自体の字幕を翻訳します。アプリに YouTube、Twitch、Kick、TwitCasting の配信 URL を貼り付けることも、YouTube の動画の音声だけを字幕にすることもできます。 |
 | **読む** | YouTube、X、Discord、Twitch などの対応サイトで、投稿・タイトル・チャットの下に翻訳を表示します。 |
 | **返信する** | 慣れた言語で入力し、翻訳ボタン（または Tab）を押すと、サイトの入力欄の中で相手の言語に変換されます。自動送信はしません。 |
 | **話す** | 音声返信で録音を開始し、話し終えて録音を停止すると、翻訳を読み上げます。仮想マイクに出力すれば Zoom、Meet、Discord の相手にも届きます。 |
 | **もっと読む** | ページ全体（Alt+A）や選択範囲（Alt+S）、Netflix・Prime Video・Crunchyroll などの字幕、漫画の吹き出し（Alt+M）、PDF を翻訳。サイトごとの用語集も使えます。 |
+| **ファイルを字幕に** | 音声・動画ファイルから字幕を作り、原文、訳文、または両方を SRT で書き出せます。 |
 | **スマホで見る** | Tailscale Serve の非公開リンクとペアリングコードで、スマホからリアルタイム字幕とテキスト翻訳を使えます。 |
 | **配信する** | OBS のブラウザソースまたはテキストファイルで字幕を表示。Windows では OBS のテキストソースへ直接送ることもできます。訳文のみ、または原文と訳文の両方を表示できます。 |
 | **調整する** | チャンネルごとに配信者名・ゲーム用語・配信用語を設定。字幕のフォント、色、縁取り、背景もカスタマイズできます。 |
-| **エンジンを選ぶ** | ローカルモデル（PLaMo 3 Translate、SenseVoice、Haas-ja）、または任意で自分の Gemini、OpenAI、Claude、互換 API キーを使えます。 |
+| **エンジンを選ぶ** | ローカルモデル（PLaMo 3 Translate、Hy-MT3 1.8B、SenseVoice、Haas-ja）、または任意で自分の Gemini、OpenAI、Claude、互換 API キーを使えます。 |
 
 <table>
   <tr>
@@ -104,7 +110,7 @@ VocaLume はデスクトップアプリとブラウザ拡張機能で構成さ�
 
 ローカルモードでは、音声・字幕・下書きはすべて自分のパソコン上で処理されます。ブラウザのみの翻訳や、有効にしたクラウドエンジンを使う場合は、翻訳する音声やテキストがその提供元に送信され、提供元のプライバシー規約と料金が適用されます。VocaLume があなたの代わりに投稿・送信することはありません。問題を報告する際は、パスワードや API キーを含めないでください。詳細は[プライバシー（英語）](./legal/privacy.md)をご覧ください。
 
-## ベータ版で保証できること・できないこと
+## 保証できること・できないこと
 
 - **認識や翻訳は間違えることがあります。** 大事な内容は原文と照らし合わせてください。人名、代名詞、スラングは特に注意が必要です。
 - **音声返信**は macOS 26 では対応するすべての言語を認識します。Windows と古い Mac では字幕用の認識エンジンを使うため、字幕の言語しか認識できない場合があります。Windows の音声出力は実機で未確認です。
@@ -113,13 +119,13 @@ VocaLume はデスクトップアプリとブラウザ拡張機能で構成さ�
 
 ## 最新情報を受け取る
 
-- **リリース通知：** [GitHub プロジェクト](https://github.com/clark970417-eng/VocaLume)で **Watch → Custom → Releases → Apply** を選ぶと、新しいバージョンの通知が届きます。⭐ Star はブックマークで、通知は届きません。
+- **リリース通知：** [GitHub プロジェクト](https://github.com/4yuying/VocaLume)で **Watch → Custom → Releases → Apply** を選ぶと、新しいバージョンの通知が届きます。⭐ Star はブックマークで、通知は届きません。
 - **変更履歴：** [CHANGELOG.md](../CHANGELOG.md) と[リリースノート](./releases/README.md)（旧バージョンへの戻し方を含む）。
 - **アップデート：** 音声キャプチャを停止してから、新しいバージョンを上書きインストールします（[詳細・英語](./installation.md#updating)）。
 
 ## フィードバックと参加
 
-[不具合の報告や機能の提案はこちら](https://github.com/clark970417-eng/VocaLume/issues/new/choose)。OS、VocaLume のバージョン、選んだ言語、何が起きたかを添えてください。
+[不具合の報告や機能の提案はこちら](https://github.com/4yuying/VocaLume/issues/new/choose)。OS、VocaLume のバージョン、選んだ言語、何が起きたかを添えてください。
 
 <details>
 <summary><strong>開発者向け：</strong>リポジトリ構成、ビルド、テスト</summary>

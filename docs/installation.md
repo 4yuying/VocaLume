@@ -120,7 +120,7 @@ Unsigned preview updates open the GitHub download page rather than silently repl
 | Excess heat or growing delay | Use a smaller model and avoid running two inference sessions or a demanding game at once. |
 | Unwanted page translation | Turn off website translation or revoke the site's opt-in in VocaLume. |
 
-Report the App/extension versions, computer, browser, languages and reproduction steps in [Issues](https://github.com/clark970417-eng/VocaLume/issues/new/choose). Exclude keys, private conversations and personal recordings.
+Report the App/extension versions, computer, browser, languages and reproduction steps in [Issues](https://github.com/4yuying/VocaLume/issues/new/choose). Exclude keys, private conversations and personal recordings.
 
 ## Verify downloads
 

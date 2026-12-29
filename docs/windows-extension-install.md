@@ -20,4 +20,4 @@ The installer uses the App’s bundled runtime. You can also use the browser eng
 
 To update, keep the extracted folder and extension ID. Stop capture, remove the previous extension files, then extract the new ZIP to that same folder. Reload the extension and refresh any open video tabs. Run the connection command again when upgrading from an older companion or if the extension ID changes.
 
-[繁體中文使用手冊](https://github.com/clark970417-eng/VocaLume/blob/main/docs/user-guide.md) · [Windows 設定與疑難排解](https://github.com/clark970417-eng/VocaLume/blob/main/docs/windows-repair.md)
+[繁體中文使用手冊](https://github.com/4yuying/VocaLume/blob/main/docs/user-guide.md) · [Windows 設定與疑難排解](https://github.com/4yuying/VocaLume/blob/main/docs/windows-repair.md)

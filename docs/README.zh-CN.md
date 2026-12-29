@@ -11,9 +11,9 @@
 
 <p align="center">
   <a href="https://github.com/4yuying/VocaLume/releases/tag/4.9.0"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="最新版本"></a>
-  <a href="https://github.com/clark970417-eng/VocaLume/actions/workflows/compatibility.yml"><img src="https://github.com/clark970417-eng/VocaLume/actions/workflows/compatibility.yml/badge.svg" alt="兼容性与稳定性检查"></a>
+  <a href="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml"><img src="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml/badge.svg" alt="兼容性与稳定性检查"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-informational" alt="平台：Windows 与 macOS">
-  <img src="https://img.shields.io/badge/status-public%20beta-orange" alt="状态：公开测试版">
+  <img src="https://img.shields.io/badge/status-stable-brightgreen" alt="状态：正式版">
 </p>
 
 <p align="center">
@@ -34,9 +34,13 @@ VocaLume 由桌面 App 与浏览器扩展组成。App 会听电脑播放的声�
 
 语音、阅读和打字可以分别选择翻译语言，不只限于日文。
 
-**[4.9.0 更新](./releases/4.9.0.md)**
+**近期更新**
 
-直播字幕改进了停顿前后的断句，连续重复的短句可以分开显示。原文和译文可以分别选择字体，聊天译文可自定义颜色。网页翻译优先处理当前可见的段落和选中的文字。请同时更新桌面端和浏览器扩展。
+- **[4.9.0](./releases/4.9.0.md)** · 日语字幕在停顿处的断句更稳定，没有新语音时字幕会自动隐藏。原文和译文可分别选择字体，聊天译文可自定义颜色。翻译网页时优先处理当前可见的段落和选中的文字，支持的 Apple Silicon Mac 可同时翻译多个段落。
+- **[4.8.0](./releases/4.8.0.md)** · 可以关闭翻译、只看原文。YouTube 可只收取视频声音，不收进标签页内的其他音效。更多网站支持可拖动的浮动字幕。
+- **[4.7.0](./releases/4.7.0.md)～[4.7.2](./releases/4.7.2.md)** · 直播链接字幕、语音回复、整页／漫画／PDF 翻译、可选用的 Hy-MT3 1.8B 模型，以及导出原文 SRT。
+
+请同时更新桌面端和浏览器扩展。完整列表见[更新记录](../CHANGELOG.md)。
 
 ## 下载
 
@@ -49,6 +53,7 @@ VocaLume 由桌面 App 与浏览器扩展组成。App 会听电脑播放的声�
 | Mac · Intel | [VocaLume-4.9.0.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0.dmg) |
 | 浏览器扩展 · Windows（Chrome／Edge） | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension-windows.zip) |
 | 浏览器扩展 · 通用版（Chrome／Edge／Opera GX，含 Windows 连接工具） | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension.zip) |
+| 浏览器扩展 · Firefox 140+（网页与聊天翻译，不支持标签页语音字幕；[临时安装](./firefox-extension-install.md)） | [vocalume-extension-firefox.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension-firefox.zip) |
 | Linux x64 · 实验性 | [VocaLume-4.9.0.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0.AppImage) |
 
 不知道 Mac 是哪一种？点 ** → 关于本机**，查看「芯片」或「处理器」。安装包尚未进行开发者签名，Windows 或 macOS 可能会弹出安全提示；可以用发布页上的 `SHA256SUMS.txt` 核对下载文件（[方法](./user-guide.md#核對下載)）。
@@ -66,15 +71,16 @@ VocaLume 由桌面 App 与浏览器扩展组成。App 会听电脑播放的声�
 
 | | 可以做什么 |
 | --- | --- |
-| **听懂** | 把电脑上任何声音实时转成双语字幕，可选单组或四组字幕。YouTube 的 **CC 模式**可直接翻译视频自带的字幕。 |
+| **听懂** | 把电脑上任何声音实时转成双语字幕，可选单组或四组字幕。YouTube 的 **CC 模式**可直接翻译视频自带的字幕。桌面端可直接粘贴 YouTube、Twitch、Kick 或 TwitCasting 直播链接，YouTube 也能只收取视频声音。 |
 | **读懂** | 在 YouTube、X、Discord、Twitch 等支持的网站，于帖子、标题和聊天消息下方显示译文。 |
 | **回复** | 用熟悉的语言打字，按翻译按钮（或 Tab）就在原本的输入框里换成对方的语言。不会自动发送。 |
 | **说出来** | 在“语音回复”开始录音，说完后停止录音。VocaLume 翻译后用扬声器读出来，或送到虚拟麦克风让 Zoom、Meet、Discord 的对方听到。 |
 | **读更多** | 整页翻译（Alt+A）、选中翻译（Alt+S）、Netflix、Prime Video、Crunchyroll 等播放器的字幕、漫画对话框（Alt+M）与 PDF，可按网站设置词汇表。 |
+| **文件字幕** | 把音视频文件转成字幕，可导出原文、译文或双语 SRT。 |
 | **用手机看** | 通过 Tailscale Serve 私人链接与配对码，在手机上看实时字幕、翻译文字。 |
 | **直播** | 通过 OBS 浏览器源或文本文件显示字幕；Windows 也能直接推送到 OBS 文本源。可只显示译文，或同时显示原文。 |
 | **调整** | 按频道设置主播名称、游戏用语与直播词汇；自定义字幕字体、颜色、描边与背景。 |
-| **选择引擎** | 本机模型（PLaMo 3 Translate、SenseVoice、Haas-ja），或选填自己的 Gemini、OpenAI、Claude 及兼容 API 密钥。 |
+| **选择引擎** | 本机模型（PLaMo 3 Translate、Hy-MT3 1.8B、SenseVoice、Haas-ja），或选填自己的 Gemini、OpenAI、Claude 及兼容 API 密钥。 |
 
 <table>
   <tr>
@@ -104,7 +110,7 @@ VocaLume 由桌面 App 与浏览器扩展组成。App 会听电脑播放的声�
 
 本机模式下，声音、字幕和草稿都在你的电脑上处理。纯浏览器翻译，以及你启用的任何云端引擎，会把要翻译的声音或文字发送到该服务商，并适用他们的隐私条款与收费。VocaLume 不会替你发帖或发送消息。反馈问题时，请不要附上密码或 API 密钥。详见[隐私说明](./legal/privacy.md)。
 
-## 测试版能保证与不能保证的事
+## 能保证与不能保证的事
 
 - **识别与翻译可能出错。** 重要内容请对照原文；人名、代词与俚语最需要留意。
 - **语音回复**在 macOS 26 可识别各种支持的语言；Windows 与较旧的 Mac 使用字幕识别引擎，可能只听得懂字幕语言。Windows 语音尚未在真机测试。
@@ -113,13 +119,13 @@ VocaLume 由桌面 App 与浏览器扩展组成。App 会听电脑播放的声�
 
 ## 关注新版本
 
-- **新版通知：** 在 [GitHub 项目页](https://github.com/clark970417-eng/VocaLume)选择 **Watch → Custom → 勾选 Releases → Apply**。点 ⭐ Star 只是收藏，不会通知你，也不会自动更新 App。
+- **新版通知：** 在 [GitHub 项目页](https://github.com/4yuying/VocaLume)选择 **Watch → Custom → 勾选 Releases → Apply**。点 ⭐ Star 只是收藏，不会通知你，也不会自动更新 App。
 - **更新记录：** [CHANGELOG.md](../CHANGELOG.md) 与[版本说明](./releases/README.md)，包含如何回到旧版。
 - **更新方式：** 先停止收音，再直接安装新版本（[详细步骤](./user-guide.md#更新與回復舊版)）。
 
 ## 反馈与参与
 
-[反馈问题或提出功能建议](https://github.com/clark970417-eng/VocaLume/issues/new/choose)。请附上操作系统、VocaLume 版本、选择的语言，以及发生了什么。
+[反馈问题或提出功能建议](https://github.com/4yuying/VocaLume/issues/new/choose)。请附上操作系统、VocaLume 版本、选择的语言，以及发生了什么。
 
 <details>
 <summary><strong>给开发者：</strong>项目结构、构建与测试</summary>

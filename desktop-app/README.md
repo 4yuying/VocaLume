@@ -8,9 +8,9 @@ Local-first live captions and translation for macOS, Windows and Linux. This fol
 - [中文安裝與使用手冊](../docs/user-guide.md) · [English installation](../docs/installation.md)
 - [Development guide / 開發說明](../docs/development.md)
 
-Latest source builds offer **English / 繁體中文** in the language selector at the top of the settings window. The preference is remembered independently of speech/translation languages.
+The interface is available in **English, 繁體中文, 简体中文, 日本語 and 한국어**. The preference is remembered independently of speech/translation languages.
 
-新版原始碼／本機版本可在首頁的「**介面語言**」切換繁體中文、英文或跟隨系統；不影響翻譯語言與模型設定。公開 4.6.0 安裝檔尚未包含此更新。
+「**介面語言**」可選繁體中文、简体中文、English、日本語、한국어；不影響翻譯語言與模型設定。
 
 ## Development / 開發
 

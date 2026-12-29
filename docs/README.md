@@ -2,8 +2,9 @@
 
 - [Install and start using VocaLume](installation.md)
 - [Detailed user manual — 繁體中文](user-guide.md)
+- [Firefox extension (preview) — 繁體中文](firefox-extension-install.md)
 - [Extension controls and API settings](extension-guide.md)
-- [Release notes](releases/4.6.7.md) and [updates / rollback](releases/README.md)
+- [Release notes](releases/4.9.0.md) and [updates / rollback](releases/README.md)
 - [Quality evaluation and remaining checks](quality/README.md)
 - [Development and repository layout](development.md)
 - [Privacy](legal/privacy.md) and [third-party notices](legal/third-party-notices.md)
