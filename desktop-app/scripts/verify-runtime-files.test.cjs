@@ -132,3 +132,34 @@ test('Mac postinstall passes the checkout name literally and adds only a relativ
     ['/usr/bin/install_name_tool', '-add_rpath', '@loader_path', binding]
   ])
 })
+
+test('Linux Whisper resolves transitive dependencies beside the packaged module', t => {
+  const { root, write } = fixture(t)
+  const linux = require('./linux-whisper.cjs')
+  const dir = 'app.asar.unpacked/node_modules/@kutalia/whisper-node-addon/dist/linux-x64/'
+  const names = ['whisper.node', 'libwhisper.so.1', 'libwhisper.so', 'libggml.so',
+    'libggml-base.so', 'libggml-cpu.so', 'libggml-vulkan.so']
+  const rpaths = new Map()
+  const run = (bin, args) => {
+    assert.equal(bin, 'patchelf')
+    const file = args.at(-1)
+    assert.equal(path.dirname(file), path.join(root, dir.slice(0, -1)))
+    if (args[0] === '--print-rpath') return (rpaths.get(path.basename(file)) || '/build/Release:') + '\n'
+    assert.deepEqual(args.slice(0, -1), ['--set-rpath', '$ORIGIN'])
+    rpaths.set(path.basename(file), args[1])
+  }
+  names.slice(1).forEach(name => write(dir + name))
+  assert.throws(() => linux.prepare(root, 'x64', run), /whisper\.node/)
+  assert.equal(rpaths.size, 0)
+  write(dir + names[0])
+  assert.throws(() => linux.verify(root, 'x64', run), /Non-portable/)
+  linux.prepare(root, 'x64', run)
+  assert.deepEqual([...rpaths.keys()].sort(), names.toSorted())
+  linux.verify(root, 'x64', run)
+  rpaths.set('libggml-cpu.so', '$ORIGIN:')
+  assert.throws(() => linux.verify(root, 'x64', run), /Non-portable/)
+  fs.linkSync(path.join(root, dir, 'libggml.so'), path.join(root, 'shared.so'))
+  rpaths.clear()
+  assert.throws(() => linux.prepare(root, 'x64', run), /shared Linux runtime/)
+  assert.equal(rpaths.size, 0)
+})

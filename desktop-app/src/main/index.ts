@@ -61,7 +61,7 @@ import {
   type MigratableKey
 } from './store-migrations'
 import { sanitizeErrorMessage, getErrorHint } from './error-utils'
-import { ensureDesktopWindows, isRecordCaptionLayout, registerDisplayHandlers } from './window-manager'
+import { ensureDesktopWindows, registerDisplayHandlers } from './window-manager'
 import { clearOverlayCaptions, discardPendingOverlay, sendOverlayCaption } from './subtitle-delivery'
 import { registerAudioHandlers } from './audio-handlers'
 import { registerIpcHandlers } from './ipc-handlers'
@@ -427,9 +427,10 @@ async function initPipeline(): Promise<void> {
     ctx.logger?.log(result)
     publishMobileCaption(result)
     // OBS applies revisions by timestamp, without resetting the silence deadline.
-    // Only a four-cue overlay may still display an earlier line.
     publishObsCaption(result)
-    if (!accepted.visible && !isRecordCaptionLayout()) return
+    // Both layouts retain four completed cues for a later mode change.
+    // Only the Mac and Windows overlays can revise those cues by timestamp.
+    if (!accepted.visible && process.platform !== 'darwin' && process.platform !== 'win32') return
     sendOverlayCaption(ctx, 'translation-result', result)
     if (!accepted.visible) return
     ctx.mainWindow?.webContents.send('translation-result', result)

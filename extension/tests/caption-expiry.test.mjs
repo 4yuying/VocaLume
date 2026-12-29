@@ -33,6 +33,12 @@ test('identical ASR does not extend expiry; later utterance can repeat; native e
  await call({type:'native-caption',cue:{key:'cue-1',language:'ja',text:'今日の天気ですね',startAt:now-200,observedAt:now}},sender);await flush();
  await call({type:'native-caption',cue:null},sender);finish();await flush();
  assert.equal((await current()).some(item=>item.source==='native'),false,'late translation cannot resurrect ended native cue');
+ now+=800;
+ await call({type:'native-caption',cue:{key:'cue-2',language:'ja',text:'今日の天気ですね',startAt:now-200,observedAt:now}},sender);await flush();
+ assert.equal((await current())[0]?.original,'今日の天気ですね','the same CC can return after an explicit gap');
+ now+=700;finish();await flush();
+ assert.ok((await current())[0]?.translated,'the new occurrence accepts its own translation');
+ await call({type:'subtitle-control',action:'stop'});
 });
 
 async function browserCaptions(){

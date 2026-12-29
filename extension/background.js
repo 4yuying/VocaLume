@@ -987,7 +987,8 @@ function addTranscript(m){
   }
   translateItem({session:m.session,item,fullSpeechText,reference:cueReferences.get(item),started:Date.now()});
  };
- if(gate.latest?.original===m.text && gate.latest.speechId===m.id && gate.latest.source===m.source){
+ // An explicit end separates identical legacy CC cues without speech IDs.
+ if(gate.latest?.original===m.text && !gate.latest.expired && gate.latest.speechId===m.id && gate.latest.source===m.source){
   const item=gate.latest;
   item.provisional=Boolean(m.provisional);
   if(m.source!=='native'&&m.final&&!item.final){

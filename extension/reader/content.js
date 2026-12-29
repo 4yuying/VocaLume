@@ -2098,8 +2098,11 @@
     return null;
   }
   let selectionGeneration = 0, selectionRoute;
-  function routeChanged() {
+  function expireSelection() {
     if (selectionRoute !== undefined && selectionRoute !== location.href) restoreSelections();
+  }
+  function routeChanged() {
+    expireSelection();
     if (page.active && page.route !== location.href) advancePageRoute();
   }
   addEventListener('popstate', routeChanged);

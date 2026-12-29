@@ -50,6 +50,7 @@ exports.default = async function afterPack(context) {
   } else if (platform === 'windows') {
     require('./windows-whisper.cjs').verify(context.appOutDir, context.packager.projectDir)
   } else if (platform === 'linux') {
+    require('./linux-whisper.cjs').prepare(resources, arch)
     fixLinuxPortAudio(context)
   }
 }

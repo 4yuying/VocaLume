@@ -22,6 +22,6 @@ describe('offline accessibility fonts', () => {
   it('distributes the complete license with the desktop app', () => {
     expect(text('fonts/OFL.txt')).toContain('Braille Institute of America')
     expect(text('fonts/OFL.txt')).toContain('SIL OPEN FONT LICENSE Version 1.1')
-    expect(text('../../electron-builder.yml')).toContain("from: 'src/renderer/fonts/OFL.txt'\n    to: 'legal/ATKINSON-HYPERLEGIBLE-OFL.txt'")
+    expect(text('../../electron-builder.yml').replace(/\r\n/g, '\n')).toContain("from: 'src/renderer/fonts/OFL.txt'\n    to: 'legal/ATKINSON-HYPERLEGIBLE-OFL.txt'")
   })
 })
