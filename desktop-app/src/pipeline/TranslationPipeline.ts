@@ -260,6 +260,7 @@ export class TranslationPipeline extends EventEmitter {
       getTranslator: () => this.engineManager.translator,
       getGlossary: () => this.glossary,
       getGeneration: () => this.generation,
+      rewritesCantonese: () => this.rewritesCantonese(),
       getConfigurationRevision: () => this.configurationRevision
     })
   }
@@ -750,7 +751,8 @@ export class TranslationPipeline extends EventEmitter {
 
     try {
       const t1 = performance.now()
-      const translated = await this.translateFinal(sourceText, sttResult.language, targetLang, undefined, undefined, file?.signal)
+      const translated = await this.translateFinal(sourceText, sttResult.language, targetLang,
+        file ? undefined : sttResult.confidence, undefined, file?.signal)
 
       if (!current()) return null
       log.info(`Translate: ${(performance.now() - t1).toFixed(0)}ms → length=${translated.length}`)

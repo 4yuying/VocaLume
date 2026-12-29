@@ -38,3 +38,40 @@ test('Korean speech snapshots append only the new samples and finalize once', ()
   assert.deepEqual(streams[2].lengths, [200]);
   decoder.reset();
 });
+
+test('Korean snapshots preserve the unconsumed suffix and reset at window and epoch boundaries', () => {
+  const streams = [];
+  const decoder = new KoreanCaptionDecoder({
+    createStream() {
+      const calls = [];
+      streams.push(calls);
+      return {
+        acceptWaveform(rate, samples) {
+          assert.equal(rate, 16000);
+          if (samples.length === 20480 && samples.every(value => value === 0)) calls.push('silence');
+          else calls.push([...samples]);
+        },
+        inputFinished() { calls.push('finish'); },
+        free() { calls.push('free'); },
+      };
+    },
+    isReady: () => false,
+    getResult: () => ({ text: '' }),
+  });
+  const send = (segment, captureStartSample, samples, final = false) => decoder.decode({
+    segment, captureStartSample, audio: Float32Array.from(samples), final,
+  }, () => {});
+  send('1:1', 10, [1, 2]);
+  send('1:1', 10, [1, 2]);
+  send('1:1', 10, [1, 2, 3]);
+  send('1:1', 11, [2, 3, 4]);
+  send('2:1', 11, [5, 6, 7]);
+  send('2:1', 11, [5, 6, 7], true);
+  send('2:1', 11, [8], true);
+  assert.deepEqual(streams, [
+    [[1, 2], [3], 'free'],
+    [[2, 3, 4], 'free'],
+    [[5, 6, 7], 'silence', 'finish', 'free'],
+    [[8], 'silence', 'finish', 'free'],
+  ]);
+});

@@ -23,8 +23,21 @@ const phrases = [
   'ポケカ=ポケカ'
 ]
 
-function wav(samples: Float32Array, sampleRate: number): Uint8Array<ArrayBuffer> {
-  const bytes = new Uint8Array(44 + samples.length * 2)
+function writePcm16(samples: Float32Array, bytes: Uint8Array<ArrayBuffer>, offset: number): void {
+  const start = bytes.byteOffset + offset
+  const pcm = LITTLE_ENDIAN ? new Int16Array(bytes.buffer, start, samples.length) : undefined
+  const buffer = pcm ? undefined : Buffer.from(bytes.buffer, start, samples.length * 2)
+  for (let i = 0; i < samples.length; i++) {
+    const value = Math.max(-1, Math.min(1, samples[i]!))
+    const sample = Math.round(value * (value < 0 ? 32768 : 32767))
+    if (pcm) pcm[i] = sample
+    else buffer!.writeInt16LE(sample, i * 2)
+  }
+}
+
+function wav(samples: Float32Array, sampleRate: number, lead?: Uint8Array): Uint8Array<ArrayBuffer> {
+  const offset = 44 + (lead?.length ?? 0)
+  const bytes = new Uint8Array(offset + samples.length * 2)
   const header = Buffer.from(bytes.buffer)
   header.write('RIFF')
   header.writeUInt32LE(bytes.length - 8, 4)
@@ -37,14 +50,9 @@ function wav(samples: Float32Array, sampleRate: number): Uint8Array<ArrayBuffer>
   header.writeUInt16LE(2, 32)
   header.writeUInt16LE(16, 34)
   header.write('data', 36)
-  header.writeUInt32LE(samples.length * 2, 40)
-  const pcm = LITTLE_ENDIAN ? new Int16Array(bytes.buffer, 44) : undefined
-  for (let i = 0; i < samples.length; i++) {
-    const value = Math.max(-1, Math.min(1, samples[i]!))
-    const sample = Math.round(value * (value < 0 ? 32768 : 32767))
-    if (pcm) pcm[i] = sample
-    else header.writeInt16LE(sample, 44 + i * 2)
-  }
+  header.writeUInt32LE(bytes.length - 44, 40)
+  if (lead) bytes.set(lead, 44)
+  writePcm16(samples, bytes, offset)
   return bytes
 }
 
@@ -220,15 +228,28 @@ export class HaasJaEngine implements STTEngine {
 
   /** Word times come with the same decode. The server rejects them together with keywords.
    * Only Macs have been measured to keep up with the longer audio these requests carry. */
-  readonly recognizeWords = process.platform === 'darwin'
-    ? async (samples: Float32Array, sampleRate: number, signal?: AbortSignal): Promise<TimedWord[] | null> => {
+  readonly recognizeWords = process.platform === 'darwin' ? this.wordReader() : undefined
+
+  prepareWordLead(samples: Float32Array) {
+    if (!this.recognizeWords) return
+    const lead = new Uint8Array(samples.length * 2)
+    writePcm16(samples, lead, 0)
+    return this.wordReader(lead)
+  }
+
+  private wordReader(lead?: Uint8Array) {
+    return async (samples: Float32Array, sampleRate: number, signal?: AbortSignal): Promise<TimedWord[] | null> => {
+      // Startup may suspend before WAV encoding. Preserve the snapshot that
+      // joining the two Float32 windows used to take before that wait.
+      if (lead && !this.endpoint) samples = samples.slice()
+      const combined = lead && samples.length + lead.length / 2
       const result = await this.transcribe(samples, sampleRate,
-        [['response_format', 'verbose_json'], ['timestamp_granularities[]', 'word']], signal)
+        [['response_format', 'verbose_json'], ['timestamp_granularities[]', 'word']], signal, lead)
       if (!result) return null
       const words = (result.words ?? []).map(({ word, start, end }) => ({ text: word, start, end }))
-      return isImplausibleTranscript(words.map(word => word.text).join(''), samples.length / sampleRate) ? [] : words
+      return isImplausibleTranscript(words.map(word => word.text).join(''), (combined ?? samples.length) / sampleRate) ? [] : words
     }
-    : undefined
+  }
 
   private releaseTemporary(): void {
     if (!this.endpoint || this.temporaryUsers) return
@@ -273,7 +294,7 @@ export class HaasJaEngine implements STTEngine {
     return !this.endpoint && this.temporary === cpu && cpu.endpoint ? cpu : this
   }
 
-  private async transcribe(samples: Float32Array, sampleRate: number, fields: Array<[string, string]>, signal?: AbortSignal):
+  private async transcribe(samples: Float32Array, sampleRate: number, fields: Array<[string, string]>, signal?: AbortSignal, lead?: Uint8Array):
       Promise<{ text?: string; words?: Array<{ word: string; start: number; end: number }> } | null> {
     // Keep the first utterance local to this session, even on a cold Metal start.
     const session = this.generation
@@ -284,7 +305,7 @@ export class HaasJaEngine implements STTEngine {
         this.temporaryUsers++
         try {
           if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Live startup: CPU audio during Metal load')
-          const result = await backend.transcribe(samples, sampleRate, fields, signal)
+          const result = await backend.transcribe(samples, sampleRate, fields, signal, lead)
           if (session !== this.generation || signal?.aborted) return null
           if (result) return result
         } finally {
@@ -303,7 +324,7 @@ export class HaasJaEngine implements STTEngine {
     const timeout=setTimeout(()=>controller.abort(),15_000)
     try {
       const form=new FormData()
-      form.append('file',new Blob([wav(samples,sampleRate)],{type:'audio/wav'}),'audio.wav')
+      form.append('file',new Blob([wav(samples,sampleRate,lead)],{type:'audio/wav'}),'audio.wav')
       for(const [name,value] of fields)form.append(name,value)
       const response=await fetch(this.endpoint+'/v1/audio/transcriptions',{method:'POST',body:form,signal:requestSignal})
       if(!response.ok)throw new Error(`Haas-ja recognition failed (HTTP ${response.status}).`)

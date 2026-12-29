@@ -80,6 +80,44 @@ describe('ContinuousRecognition', () => {
     expect(recognizeWords.mock.calls[1][0].length).toBe(4 * RATE)
   })
 
+  it('prepares one lead across previews, a glance and the final without changing the guide or text', async () => {
+    const baseline = new ContinuousRecognition(), optimized = new ContinuousRecognition()
+    const reference = listener(conversation), current = listener(conversation)
+    const windows: Float32Array[] = []
+    const prepare = vi.fn((lead: Float32Array) => async (audio: Float32Array) => {
+      windows.push(audio)
+      const joined = new Float32Array(lead.length + audio.length)
+      joined.set(lead)
+      joined.set(audio, lead.length)
+      return current.recognizeWords(joined)
+    })
+    current.engine.prepareWordLead = prepare
+    const steps = [
+      ['final', caption(1, 0, 2.1)], ['preview', caption(2, 2.1, 3)],
+      ['glance', caption(2, 2.1, 3.2)], ['preview', caption(2, 2.1, 3.5)],
+      ['final', caption(2, 2.1, 4)]
+    ] as const
+    for (const [method, { audio, evidence }] of steps) {
+      const cue = method === 'glance' ? { ...evidence, glance: true as const } : evidence
+      const expected = await baseline[method](reference.engine, audio, RATE, cue)
+      const actual = await optimized[method](current.engine, audio, RATE, cue)
+      expect(actual && { ...actual, timestamp: 0 }).toEqual(expected && { ...expected, timestamp: 0 })
+      if (method === 'final' && cue.segment === 'tab:2') expect(actual?.text).toBe('それから映画も見ました')
+    }
+    expect(prepare).toHaveBeenCalledOnce()
+    expect(windows).toHaveLength(4)
+    windows.forEach((audio, i) => expect(audio).toBe(steps[i + 1][1].audio))
+    const next = caption(3, 4, 5)
+    await optimized.preview(current.engine, next.audio, RATE, next.evidence)
+    expect(prepare).toHaveBeenCalledTimes(2)
+    const other = listener(conversation)
+    await optimized.preview(other.engine, next.audio, RATE, next.evidence)
+    expect(other.recognizeWords.mock.calls[0][0].length).toBe(5 * RATE)
+    optimized.clear()
+    await optimized.preview(current.engine, next.audio, RATE, next.evidence)
+    expect(current.recognizeWords.mock.calls.at(-1)![0]).toBe(next.audio)
+  })
+
   it.each([
     ['after a gap', caption(2, 2.2, 4)],
     ['in another stream', caption(2, 2.1, 4, 4, 'other')]

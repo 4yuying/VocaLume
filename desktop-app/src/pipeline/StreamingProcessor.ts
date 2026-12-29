@@ -1322,7 +1322,9 @@ export class StreamingProcessor {
 
       const simulMtConfig = this.deps.getSimulMtConfig()
       const useSimulMt = simulMtConfig.enabled && translator?.translateSimulMt &&
-        !prefersCompleteSentence(translator.id, sttResult.language, targetLang)
+        !prefersCompleteSentence(translator.id, sttResult.language, targetLang) &&
+        // A ready adaptive router disables interim reuse and owns the final and its retry.
+        (!this.deps.translateFinal || this.deps.canReuseInterimTranslation?.() !== false)
 
       let translatedText = ''
       let translationStage: 'simulmt-revised' | undefined

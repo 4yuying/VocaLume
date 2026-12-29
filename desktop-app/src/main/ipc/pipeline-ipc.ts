@@ -36,7 +36,7 @@ import { requireSpeechChoice, verifySelection } from '../local-models'
 import { getMdmConfig } from '../mdm-config'
 import { liveWork } from '../live-work'
 import { resetRealtimeAudioDispatcher } from '../realtime-audio'
-import { getMacEngineAvailability } from '../mac-engine-availability'
+import { getMacEngineAvailability, macAppleTranslator } from '../mac-engine-availability'
 import { recordSessionEnd } from '../../logger/UsageAnalytics'
 import type { LiveSessionMetrics } from '../../logger/UsageAnalytics'
 
@@ -174,8 +174,8 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
       } else if (mdm.lockedEngine && config.translatorEngineId) {
         log.info(`MDM: Overriding translator engine from ${config.translatorEngineId} to ${mdm.lockedEngine}`)
         config.translatorEngineId = mdm.lockedEngine
-      } else if (macEngines && !macEngines.appleTranslate && config.translatorEngineId === 'apple-translate') {
-        config.translatorEngineId = 'plamo-3'
+      } else if (macEngines && config.translatorEngineId === 'apple-translate') {
+        config.translatorEngineId = macAppleTranslator(macEngines.appleTranslate)
       }
       // Never trust a selection supplied by the renderer.
       config.selectedSpeech = config.mode === 'cascade'
@@ -360,10 +360,14 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
       const org = store.get('orgGlossaryTerms') || []
       const { mergeGlossaries } = await import('../../engines/translator/glossary-manager')
       const glossary = mergeGlossaries(personal, org)
+      // Match switchEngine: selecting the primary twice never starts a second translator.
+      const qualityEngine = store.get('adaptiveRoutingQualityEngine')
+      const routeQuality = !only && !cantoneseTarget && store.get('adaptiveRoutingEnabled') &&
+        !!qualityEngine && qualityEngine !== config.translatorEngineId
       if (owner === 'app' && !config.mediaFileSession && store.get('audioSource') === 'stream' &&
           isLocalCaptionTranslator(config.translatorEngineId) && config.sttEngineId === 'haas-ja-fast' &&
           store.get('sourceLanguage') === 'ja' && store.get('targetLanguage') === 'zh' &&
-          !store.get('adaptiveRoutingEnabled')) {
+          !routeQuality) {
         glossary.push(...channelTerms(store.get('liveStreamUrl') || '', glossary))
       }
       if (qasr && ctx.pipeline !== startingPipeline) return { error: '字幕工作階段已變更，請重新開始。' }
@@ -384,11 +388,11 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
       // Configure adaptive quality routing (#547)
       ctx.pipeline!.setAdaptiveRouting(
         {
-          enabled: !only && !cantoneseTarget && store.get('adaptiveRoutingEnabled'),
+          enabled: routeQuality,
           shortThreshold: store.get('adaptiveRoutingShortThreshold'),
           longThreshold: store.get('adaptiveRoutingLongThreshold')
         },
-        store.get('adaptiveRoutingQualityEngine')
+        qualityEngine
       )
 
       // Configure draft STT (#536)
@@ -407,7 +411,7 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
         if (tab) cancelStandby()
         // A browser capture shows what it hears while the translator loads, like a live stream.
         const overlapLocalStream = !only && !config.mediaFileSession && (stream || owner === 'extension') &&
-          isLocalCaptionTranslator(config.translatorEngineId) && !cantoneseTarget && !store.get('adaptiveRoutingEnabled')
+          isLocalCaptionTranslator(config.translatorEngineId) && !cantoneseTarget && !routeQuality
         const separateLiveVoices = stream && overlapLocalStream && liveDialoguePage(store.get('liveStreamUrl') || '')
         const parallelHaasStartup = process.platform === 'darwin' && stream && overlapLocalStream &&
           config.translatorEngineId === 'plamo-3' && isTwitchChannel(store.get('liveStreamUrl'))

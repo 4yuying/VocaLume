@@ -6,40 +6,129 @@ import {runInNewContext} from 'node:vm';
 
 const source = await readFile(new URL('../korean-zipformer.mjs', import.meta.url), 'utf8');
 
+// Use a new JS realm and new Response bodies on every start. Only the stored
+// bytes carry over. This does not exercise Chromium disk IO.
+const revision = 'f0e73b1653c3ea75898c6d949dd71c690c9121da';
+const root = 'https://huggingface.co/kangkyu/icefall-asr-ko-streaming-zipformer-174m/resolve/' + revision + '/';
+const types = ['encoder', 'decoder', 'joiner', 'tokens'];
+const urls = types.map(type => root + (type === 'tokens' ? 'tokens.txt' : type + '-epoch-99-avg-1-chunk-32-left-128.int8.onnx'));
+const bodies = types.map((_, i) => Uint8Array.of(i + 1, 2, 3));
+const paths = ['/encoder.onnx', '/decoder.onnx', '/joiner.onnx', '/tokens.txt'];
+
+function session(store, {online = false, rejectPut, badDownload, failure} = {}) {
+  const opens = [], reads = [], requests = [], puts = [], mounts = [];
+  const cache = {
+    async match(url) {
+      reads.push(url);
+      if (failure === 'match' && reads.length === 1) throw new Error('storage busy');
+      return store.has(url) ? new Response(store.get(url)) : undefined;
+    },
+    async put(url, response) {
+      puts.push(url);
+      if (url === rejectPut) throw new Error('quota exceeded');
+      store.set(url, new Uint8Array(await response.arrayBuffer()));
+    },
+    async delete(url) { return store.delete(url); }
+  };
+  const {createKoreanRecognizer, modelFiles} = runInNewContext(
+    source.replace(/^export /gm, '') + '\n({createKoreanRecognizer, modelFiles})',
+    {
+      Response, crypto: webcrypto,
+      caches: {async open(name) {
+        opens.push(name);
+        if (failure === 'open' && opens.length === 1) throw new Error('storage busy');
+        return cache;
+      }},
+      async fetch(url, options) {
+        requests.push(url);
+        if (!online) throw new Error('offline');
+        assert.equal(options.credentials, 'omit');
+        assert.ok(urls.includes(url));
+        return new Response(url === badDownload ? Uint8Array.of(0, 0, 0) : bodies[urls.indexOf(url)]);
+      }
+    }
+  );
+  // Replace only the size and checksum in memory. The source derives the real keys.
+  for (const file of modelFiles) {
+    const bytes = bodies[types.indexOf(file[0])];
+    file[1] = bytes.length;
+    file[2] = createHash('sha256').update(bytes).digest('hex');
+  }
+  const runtime = {FS: {
+    writeFile(path, data) {
+      assert.deepEqual([...data], [...bodies[paths.indexOf(path)]]);
+      mounts.push(path);
+    },
+    unlink() {}
+  }};
+  async function start() {
+    await createKoreanRecognizer(runtime, () => ({handle: 1}), () => {});
+    const name = 'vocalume-zipformer-ko-' + revision;
+    assert.deepEqual(opens, failure === 'open' ? [name, name] : [name]);
+    assert.deepEqual(reads, failure === 'match' ? [urls[0], ...urls] : urls);
+    assert.deepEqual(mounts, paths);
+  }
+  return {start, requests, puts, mounts};
+}
+
 for (const failure of ['none', 'open', 'match']) {
   test('reopens cached Korean speech files without fetch, transient error: ' + failure, async () => {
-    const bytes = Uint8Array.of(1, 2, 3);
-    const digest = createHash('sha256').update(bytes).digest('hex');
-    let opens = 0, lookups = 0, requests = 0, writes = 0;
-    const cache = {
-      async match() {
-        if (++lookups === 1 && failure === 'match') throw new Error('storage busy');
-        return new Response(bytes);
-      }
-    };
-    const caches = {
-      async open() {
-        if (++opens === 1 && failure === 'open') throw new Error('storage busy');
-        return cache;
-      }
-    };
-    // Isolate browser globals and shrink only the in-memory release descriptors.
-    const {createKoreanRecognizer, modelFiles} = runInNewContext(
-      source.replace(/^export /gm, '') + '\n({createKoreanRecognizer, modelFiles})',
-      {caches, crypto: webcrypto, fetch() { requests++; throw new Error('offline'); }}
-    );
-    for (const file of modelFiles) {
-      file[1] = bytes.length;
-      file[2] = digest;
-    }
-    const runtime = {FS: {
-      writeFile(_path, data) { assert.deepEqual([...data], [...bytes]); writes++; },
-      unlink() {}
-    }};
-    await createKoreanRecognizer(runtime, () => ({handle: 1}), () => {});
-    assert.equal(opens, failure === 'open' ? 2 : 1);
-    assert.equal(lookups, failure === 'match' ? 5 : 4);
-    assert.equal(writes, 4);
-    assert.equal(requests, 0);
+    const store = new Map(urls.map((url, i) => [url, bodies[i]]));
+    const reopened = session(store, {failure});
+    await reopened.start();
+    assert.deepEqual(reopened.requests, []);
+    assert.deepEqual(reopened.puts, []);
   });
 }
+
+test('a fresh Korean loader writes the pinned keys and a second loader uses them offline', async () => {
+  const store = new Map();
+  const cold = session(store, {online: true});
+  await cold.start();
+  assert.deepEqual(cold.requests, urls);
+  assert.deepEqual(cold.puts, urls);
+  assert.deepEqual([...store.keys()], urls);
+  for (const [i, url] of urls.entries()) assert.deepEqual(store.get(url), bodies[i]);
+
+  const reopened = session(store);
+  await reopened.start();
+  assert.deepEqual(reopened.requests, []);
+  assert.deepEqual(reopened.puts, []);
+});
+
+test('Korean startup can succeed after a failed put but the missing file still needs a fetch', async () => {
+  const store = new Map();
+  const missing = urls[1];
+  const cold = session(store, {online: true, rejectPut: missing});
+  await cold.start();
+  assert.deepEqual(cold.puts, urls);
+  assert.equal(store.size, 3);
+  assert.equal(store.has(missing), false);
+
+  const offline = session(store);
+  await assert.rejects(offline.start(), /offline/);
+  assert.deepEqual(offline.requests, [missing]);
+  const repair = session(store, {online: true});
+  await repair.start();
+  assert.deepEqual(repair.requests, [missing]);
+  assert.deepEqual(repair.puts, [missing]);
+});
+
+test('a matching Korean key and length cannot hide corrupt cached or downloaded bytes', async () => {
+  const store = new Map(urls.map((url, i) => [url, bodies[i]]));
+  const bad = urls[2];
+  store.set(bad, Uint8Array.of(0, 0, 0));
+  const rejected = session(store, {online: true, badDownload: bad});
+  await assert.rejects(rejected.start(), /checksum mismatch/);
+  assert.deepEqual(rejected.mounts, paths.slice(0, 2));
+  assert.deepEqual(rejected.requests, [bad]);
+  assert.deepEqual(rejected.puts, []);
+  assert.equal(store.has(bad), false);
+  const repair = session(store, {online: true});
+  await repair.start();
+  assert.deepEqual(repair.requests, [bad]);
+  assert.deepEqual(repair.puts, [bad]);
+  const reopened = session(store);
+  await reopened.start();
+  assert.deepEqual(reopened.requests, []);
+});

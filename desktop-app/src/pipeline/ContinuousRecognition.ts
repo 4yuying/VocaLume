@@ -428,7 +428,10 @@ export function firstNewWord(words: readonly TimedWord[], cut: number, shown: st
  */
 export class ContinuousRecognition {
   private stream = ''
-  private previous?: { end: number; audio: Float32Array; text: string }
+  private previous?: {
+    end: number; audio: Float32Array; text: string
+    reader?: { engine: STTEngine; read: NonNullable<STTEngine['recognizeWords']> }
+  }
   private readings: Reading[] = []
   // The first partial stem only participates in the next display check
   // inside the same segment. It never votes on a final transcript.
@@ -1093,13 +1096,23 @@ export class ContinuousRecognition {
 
   private async read(engine: STTEngine, audio: Float32Array, rate: number, evidence: CaptureWindow, signal?: AbortSignal): Promise<Heard | null> {
     if (signal?.aborted) return null
-    const joined = this.withLead(audio, evidence)
-    const words = await engine.recognizeWords!(joined, rate, signal)
+    // Only the independent history is fixed across previews. The current window
+    // can change even at the same sample count. Retire the reader with its lead.
+    const prior = this.previous?.end === evidence.captureStartSample ? this.previous : undefined
+    if (prior && prior.reader?.engine !== engine) {
+      const read = engine.prepareWordLead?.(prior.audio)
+      prior.reader = read && { engine, read }
+    }
+    const input = prior?.reader ? audio : this.withLead(audio, evidence)
+    const combined = prior?.reader && prior.audio.length + audio.length
+    const words = prior?.reader
+      ? await prior.reader.read(input, rate, signal)
+      : await engine.recognizeWords!(input, rate, signal)
     if (signal?.aborted || !words) return null
-    const origin = (evidence.captureEndSample - joined.length) / rate
+    const origin = (evidence.captureEndSample - (combined ?? input.length)) / rate
     const timed = words.filter(word => word.text.trim())
       .map(({ text, start, end }) => ({ text, start: start + origin, end: end + origin }))
-    const first = joined === audio ? 0 : firstNewWord(timed, evidence.captureStartSample / rate, this.previous?.text ?? '')
+    const first = prior ? firstNewWord(timed, evidence.captureStartSample / rate, this.previous?.text ?? '') : 0
     return { words: timed.slice(first), before: wordsText(timed.slice(0, first)) }
   }
 

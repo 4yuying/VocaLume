@@ -24,6 +24,15 @@ export function isMacAppleSpeechAvailable(): boolean {
   return supportsMac26Helpers() && isExecutable(findAppleSttBinary())
 }
 
+function appleTranslationAvailable(): boolean {
+  return supportsMac26Helpers() && isExecutable(findAppleTranslateBinary())
+}
+
+// Rechecking a live translator must not probe speech or diarization helpers.
+export function macAppleTranslator(available = appleTranslationAvailable()): 'apple-translate' | 'plamo-3' {
+  return available ? 'apple-translate' : 'plamo-3'
+}
+
 export function isMacSpeakerIdentificationAvailable(): boolean {
   return process.platform === 'darwin' && process.arch === 'arm64' && isExecutable(findFluidAudioBinary())
 }
@@ -37,7 +46,7 @@ export async function getMacEngineAvailability(skipHaas = false): Promise<MacEng
     haasJa: !skipHaas && appleSilicon && await isHaasAvailable(),
     qwenAsr: appleSilicon && isExecutable(findSpeechSwiftBinary()),
     appleSpeech: isMacAppleSpeechAvailable(),
-    appleTranslate: supportsMac26Helpers() && isExecutable(findAppleTranslateBinary()),
+    appleTranslate: appleTranslationAvailable(),
     speakerIdentification: isMacSpeakerIdentificationAvailable()
   }
 }

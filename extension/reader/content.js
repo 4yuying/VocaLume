@@ -1774,8 +1774,10 @@
     let sharedRanks;
     const atEnd = scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 3;
     if (Math.abs(scrollY - lastScrollTop) > innerHeight) jumped = true;
+    // Tail translations can grow the document before pending jobs drain.
+    // Keep the end sweep at this scroll position, but rank with live bounds.
+    if (atEnd || scrollY !== lastScrollTop) page.atEnd = atEnd;
     lastScrollTop = scrollY;
-    page.atEnd = atEnd;
     for (const job of queue) {
       const {owner} = job;
       if (!ranks.has(owner)) {
@@ -1907,9 +1909,16 @@
         }
         continue;
       }
-      if (!entry || entry.state === 'waiting') {
-        if (entry?.gap) entry.gap.element = null;
-        if (entry && !el.isConnected) detachBlock(el,entry);
+      if (!entry) continue;
+      if (entry.state === 'waiting') {
+        if (entry.gap) entry.gap.element = null;
+        if (!el.isConnected) detachBlock(el,entry);
+        else if (el.childElementCount && hasBlockChild(el)) {
+          // An offscreen placeholder became a list. Its old marker would
+          // hide every row from the walker, even after a later rescan.
+          detachBlock(el,entry);
+          scan = true;
+        }
         continue;
       }
       if (el.isConnected && blockSource(el) === (entry.rendered ?? entry.source) &&

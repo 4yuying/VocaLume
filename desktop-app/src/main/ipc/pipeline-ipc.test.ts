@@ -1,6 +1,8 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { AppContext } from '../app-context'
 import { power } from '../translation-power'
+import { getMacEngineAvailability } from '../mac-engine-availability'
+import { store } from '../store'
 import { startPipeline, type PipelineStartConfig } from './pipeline-ipc'
 
 const { policy, google, disposeProvider, save } = vi.hoisted(() => ({
@@ -12,15 +14,20 @@ vi.mock('../store', () => {
   const settings: Record<string, unknown> = { sourceLanguage: 'en', targetLanguage: 'ko', sttEngine: 'whisper-local' }
   return { store: { store: settings, get: (key: string) => settings[key], set: save } }
 })
-vi.mock('../mac-engine-availability', () => ({ getMacEngineAvailability: async () => null }))
+vi.mock('../mac-engine-availability', async importOriginal => ({
+  ...await importOriginal<typeof import('../mac-engine-availability')>(),
+  getMacEngineAvailability: vi.fn(async () => null)
+}))
 vi.mock('../local-models', () => ({ requireSpeechChoice: () => undefined }))
 vi.mock('../live-capture-claim', () => ({}))
 vi.mock('../stream-recognizer', () => ({ cancelStandby: vi.fn() }))
-vi.mock('../../engines/stt/HaasJaEngine', () => ({}))
-vi.mock('../../engines/stt/haas-library', () => ({}))
+vi.mock('../../engines/stt/HaasJaEngine', () => ({ isHaasAvailable: async () => true }))
+vi.mock('../../engines/stt/haas-library', () => ({ haasPaths: () => ({ ready: false }) }))
 vi.mock('../../engines/stt/qwen-speech-library', () => ({}))
 vi.mock('../../engines/stt/SenseVoiceSherpaEngine', () => ({}))
-vi.mock('../../engines/model-downloader', () => ({}))
+vi.mock('../../engines/model-downloader', () => ({
+  isGGUFDownloaded: () => false, PLAMO_3_VARIANTS: { Q4_K_M: { filename: 'plamo' } }
+}))
 vi.mock('../../engines/translator/PLaMo3Translator', () => ({ PLaMo3Translator: class {} }))
 vi.mock('../../engines/translator/GoogleTranslator', () => ({
   GoogleTranslator: class {
@@ -51,11 +58,52 @@ function session(lockedEngine: string | null = null) {
     })
   }
   const ctx = { pipeline } as unknown as AppContext
-  const start = (translatorEngineId: string) => startPipeline(ctx, {
+  const start = (translatorEngineId: string, owner: 'app' | 'extension' = 'app') => startPipeline(ctx, {
     mode: 'cascade', sttEngineId: 'whisper-local', translatorEngineId
-  })
+  }, owner)
   return { pipeline, start }
 }
+
+const mac = {
+  appleSilicon: true, haasJa: true, qwenAsr: false, appleSpeech: false, appleTranslate: false, speakerIdentification: true
+}
+
+it.each([
+  { enabled: false, quality: 'hunyuan-mt', lock: null, routed: false },
+  { enabled: true, quality: 'hunyuan-mt-3', lock: null, routed: false },
+  { enabled: true, quality: 'hunyuan-mt-3', lock: 'hunyuan-mt-3', routed: false },
+  { enabled: true, quality: 'hunyuan-mt', lock: null, routed: true }
+])('gates Twitch terms and separation on distinct translators ($enabled, $quality, $lock)', async ({ enabled, quality, lock, routed }) => {
+  const settings: Record<string, unknown> = {
+    sourceLanguage: 'ja', targetLanguage: 'zh', audioSource: 'stream', liveStreamUrl: 'https://www.twitch.tv/zerost_s',
+    speakerDiarizationEnabled: true, adaptiveRoutingEnabled: enabled, adaptiveRoutingQualityEngine: quality
+  }
+  const get = vi.spyOn(store, 'get').mockImplementation(key => settings[key] as never)
+  try {
+    for (const owner of ['app', 'extension'] as const) {
+      vi.mocked(getMacEngineAvailability).mockResolvedValueOnce(mac)
+      const { pipeline, start } = session(lock)
+      await expect(start(lock ? 'plamo-3' : 'hunyuan-mt-3', owner)).resolves.toMatchObject({ success: true })
+      const live = owner === 'app' && !routed
+      expect(pipeline.setGlossary).toHaveBeenCalledWith(live ? [{ source: 'ゼロスト', target: 'Zerost' }] : [])
+      expect(pipeline.setAdaptiveRouting).toHaveBeenCalledWith(expect.objectContaining({ enabled: routed }), quality)
+      expect(pipeline.switchEngine.mock.calls[0][0]).toMatchObject({
+        sttEngineId: 'haas-ja-fast', translatorEngineId: 'hunyuan-mt-3', overlapLocalStream: !routed, separateLiveVoices: live
+      })
+    }
+  } finally { get.mockRestore() }
+})
+
+it.each([
+  { available: false, lock: null, expected: 'plamo-3' },
+  { available: true, lock: null, expected: 'apple-translate' },
+  { available: false, lock: 'apple-translate', expected: 'apple-translate' }
+])('resolves Apple translation at startup ($available, lock $lock)', async ({ available, lock, expected }) => {
+  vi.mocked(getMacEngineAvailability).mockResolvedValueOnce({ ...mac, appleTranslate: available })
+  const { pipeline, start } = session(lock)
+  await expect(start('apple-translate', 'extension')).resolves.toMatchObject({ success: true })
+  expect(pipeline.switchEngine.mock.calls[0][0].translatorEngineId).toBe(expected)
+})
 
 it.each([
   { selected: 'hunyuan-mt-2', lock: null },

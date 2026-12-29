@@ -57,6 +57,7 @@ export interface GERDeps {
   readonly emitter: EventEmitter
   getTranslator(): TranslatorEngine | null
   getGlossary(): GlossaryEntry[]
+  rewritesCantonese?(): boolean
   /** Current pipeline session generation — used to drop stale async emits (#719) */
   getGeneration?(): number
   getConfigurationRevision?(): number
@@ -189,7 +190,7 @@ export class GERProcessor {
     if (!current()) return
 
     const gerMs = performance.now() - t0
-    log.info(`GER: ${gerMs.toFixed(0)}ms "${sttText}" → "${correctedText}"`)
+    log.info(`GER: ${gerMs.toFixed(0)}ms`)
 
     // Only proceed if the correction actually changed the text
     const trimmedOriginal = sttText.trim()
@@ -207,7 +208,13 @@ export class GERProcessor {
     }
 
     let translatedText: string
-    if (language === targetLanguage) {
+    if (language === 'zh' && targetLanguage === 'zh' && this.deps.rewritesCantonese?.()) {
+      // SSBD can copy same-language input. Keep the written final if the rewrite echoes the source.
+      translatedText = await translator.translate(trimmedCorrected, language, targetLanguage, {
+        cantoneseToWrittenChinese: true, previousSegments: [], glossary, signal
+      })
+      if (translatedText.trim() === trimmedCorrected) return
+    } else if (language === targetLanguage) {
       translatedText = trimmedCorrected
     } else {
       const context = { glossary, previousSegments: [], signal }
@@ -236,7 +243,7 @@ export class GERProcessor {
       return
     }
 
-    log.info(`GER corrected: "${trimmedOriginal}" → "${trimmedCorrected}" → "${translatedText}"`)
+    log.info('GER: caption correction ready')
     this.deps.emitter.emit('ger-corrected', result)
   }
 }

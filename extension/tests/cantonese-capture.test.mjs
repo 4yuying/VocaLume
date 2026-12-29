@@ -12,9 +12,9 @@ import {ResultGate} from '../stream-core.mjs';
 import {CueCursor} from '../cue-cursor.mjs';
 import {NativeCueTimeline} from '../youtube-cue.mjs';
 
-function setup({speechMode='desktop',captionInput='auto',speechSource='yue',speechTarget='zh',
+function setup({speechMode='desktop',captionInput='auto',speechSource='yue',speechTarget='zh',speechToneMode,
  translationEnabled=true,capable=true,firstStarting=false,respond}={}){
- const saved={speechMode,translationEnabled,languageSettings:{speechSource,speechTarget},subtitleSettings:{captionMode:'realtime',captionInput}};
+ const saved={speechMode,translationEnabled,languageSettings:{speechSource,speechTarget},subtitleSettings:{captionMode:'realtime',captionInput,speechToneMode}};
  const operations=[],starts=[],changes=[];
  let listener,client,streams=0;
  const toggle=on=>{
@@ -81,17 +81,26 @@ for(const [speechSource,speechTarget] of [['yue','zh'],['ja','yue']]){
 
 for(const [speechSource,speechTarget] of [['ja','zh'],['yue','zh'],['zh','yue']]){
  test(`desktop worker keeps ${speechSource}-${speechTarget} after an early reply or reconnection`,async()=>{
-  const h=setup({speechSource,speechTarget,respond(op,fields){
+  const h=setup({speechSource,speechTarget,speechToneMode:speechSource==='ja'?'草':'invalid',respond(op,fields){
    if(op==='init'&&fields.early&&speechSource==='ja')return {role:'desktop',loading:true};
   }});
   assert.equal((await h.start()).ok,true);
   try{
+   const owner=h.starts[0].session;
+   const first=h.operations.find(m=>m.op==='init').fields;
+   assert.equal(first.subscription,owner);
+   assert.equal(first.speechToneMode,speechSource==='ja'?'草':'off');
+   await h.call({type:'subtitle-reset'},{tab:{id:7}});
    for(const reconnect of [false,true]){
     if(reconnect)h.disconnect();
     assert.equal((await h.worker()).ok,true);
     const {op,fields}=h.operations.at(-1);
     assert.equal(op,'init');
     assert.equal(fields.subscription,undefined);
+    assert.equal(fields.early,undefined);
+    assert.equal(fields.failureOwner,owner);
+    assert.equal(fields.retrySpeechToneMode,first.speechToneMode);
+    assert.equal(fields.speechToneMode,undefined);
     assert.deepEqual([fields.sourceLanguage,fields.targetLanguage],[speechSource,speechTarget]);
    }
   }finally{await h.stop();}
@@ -311,9 +320,13 @@ test('an old decode waiting for a power transition cannot run after worker repla
 });
 
 test('only a matching live tab stops on a recognizer failure with no speech yet',async()=>{
- const h=setup({speechSource:'ja',captionInput:'audio'});
+ const h=setup({speechSource:'ja',captionInput:'audio',respond(op,fields){
+  if(op==='init'&&fields.early)return {role:'desktop',loading:true};
+ }});
  assert.equal((await h.start()).ok,true);
- const {subscription}=h.operations.find(x=>x.op==='init').fields;
+ assert.equal((await h.worker()).ok,true);
+ const {failureOwner:subscription}=h.operations.at(-1).fields;
+ assert.equal(subscription,h.starts[0].session);
  const health=async()=> (await h.call({type:'health'})).text;
  h.event({event:'recognizer-failed',subscription:'retired'});
  assert.equal((await health()).running,true);
@@ -324,13 +337,15 @@ test('only a matching live tab stops on a recognizer failure with no speech yet'
 });
 
 test('a seek preserves the native failure subscription through translation changes',async()=>{
- const h=setup({speechSource:'ja',captionInput:'audio'});
+ const h=setup({speechSource:'ja',captionInput:'audio',speechToneMode:'natural'});
  await h.start();
  const owner=h.starts[0].session;
  await h.call({type:'subtitle-reset'},{tab:{id:7}});
  h.toggle(false);await h.worker();
  h.toggle(true);await h.worker();
- assert.equal(h.operations.find(m=>m.fields.translationEnabled===true).fields.subscription,owner);
+ const resume=h.operations.find(m=>m.fields.translationEnabled===true).fields;
+ assert.equal(resume.subscription,owner);
+ assert.equal(resume.retrySpeechToneMode,'natural');
  h.event({event:'recognizer-failed',subscription:owner});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal((await h.call({type:'health'})).text.running,false);

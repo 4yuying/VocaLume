@@ -188,6 +188,9 @@ export interface STTEngine {
    * decide where captions end. Returns null after a failure or an abort.
    */
   recognizeWords?(audioChunk: Float32Array, sampleRate: number, signal?: AbortSignal): Promise<TimedWord[] | null>
+  /** Optional word reader for adjacent windows. Snapshot the lead without modifying it.
+   * Return word times relative to the beginning of that lead, as for joined PCM. */
+  prepareWordLead?(lead: Float32Array): NonNullable<STTEngine['recognizeWords']> | undefined
   /** True when `processAudio` corrects names that `recognizeWords` leaves as heard. */
   readonly correctsNames?: boolean
   /** Optional single-cue keyword pass. Never modifies the saved glossary. */

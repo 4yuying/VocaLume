@@ -383,6 +383,9 @@ it('shares App system captions with matching languages and leaves App ownership 
     request({ id: 16, op: 'resume-shared', subscription: 'current-tab', translationEnabled: true })
     await vi.waitFor(() => expect(messages[24]).toMatchObject({ id: 16, result: { resumed: false } }))
     expect(messages.slice(17).filter(m => m.event === 'shared-caption')).toHaveLength(3)
+    // A worker reconnect must not turn an existing desktop capture into a mirror.
+    request({ id: 17, op: 'init', failureOwner: 'worker', sourceLanguage: 'ja', targetLanguage: 'zh' })
+    await vi.waitFor(() => expect(messages[25]).toMatchObject({ id: 17, ok: false, error: expect.stringContaining('Stop desktop audio') }))
     expect(pipeline.stop).not.toHaveBeenCalled()
     expect(pipeline.process).not.toHaveBeenCalled()
   } finally {
@@ -851,6 +854,7 @@ it('lets the browser open its capture while installed models load, and never whi
   const socket = connect(companionEndpoint(directory))
   socket.setEncoding('utf8')
   const replies: Array<{ id: number; ok: boolean; error?: string; result: Record<string, unknown> }> = []
+  const notices: unknown[] = []
   let buffer = ''
   socket.on('data', chunk => {
     buffer += chunk
@@ -858,6 +862,7 @@ it('lets the browser open its capture while installed models load, and never whi
     while ((end = buffer.indexOf('\n')) >= 0) {
       const reply = JSON.parse(buffer.slice(0, end))
       if (reply.id !== undefined) replies.push(reply)
+      if (reply.event === 'recognizer-failed') notices.push(reply)
       buffer = buffer.slice(end + 1)
     }
   })
@@ -911,6 +916,48 @@ it('lets the browser open its capture while installed models load, and never whi
       await until(() => expect(of(id + 2)[0]).toMatchObject({ ok:true }))
       loads.length = 0
     }
+
+    // Early loading can fail after the browser opens the graph. The worker
+    // must restore this attempt's settings without acquiring a subscription.
+    notices.length = 0
+    settings.speechToneMode = 'natural'
+    const pair = { sourceLanguage: 'ja', targetLanguage: 'en' }
+    send(220, 'init', { ...pair, early: true, subscription: 'tab_retry', speechToneMode: '草' })
+    await until(() => expect(of(220)[0]).toMatchObject({ ok: true, result: { loading: true } }))
+    await until(() => expect(loads).toHaveLength(1))
+    loads[0]({ error: 'Model unavailable' })
+    await until(() => expect(settings).toMatchObject({ targetLanguage: 'zh', speechToneMode: 'natural' }))
+    send(221, 'init', { ...pair, failureOwner: 'tab_retry', retrySpeechToneMode: '草' })
+    await until(() => expect(loads).toHaveLength(2))
+    loads[1]({ success: true })
+    await until(() => expect(of(221)[0]).toMatchObject({ ok: true, result: { role: 'desktop' } }))
+    expect(settings).toMatchObject({ ...pair, speechToneMode: '草' })
+    expect(pipeline.setSpeechToneMode).toHaveBeenLastCalledWith('草')
+    send(222, 'release-capture', { subscription: 'tab_retry' })
+    await until(() => expect(of(222)[0]).toMatchObject({ ok: true }))
+    expect(pipeline.active).toBe(true)
+    settings.speechToneMode = 'ww'
+    send(223, 'init', { ...pair, failureOwner: 'retired', retrySpeechToneMode: '草' })
+    await until(() => expect(of(223)[0]).toMatchObject({ ok: true }))
+    expect(settings.speechToneMode).toBe('ww')
+    pipeline.emit('recognizer-failed', new Error('private host path'))
+    pipeline.emit('recognizer-failed', new Error('duplicate'))
+    send(224, 'stop')
+    await until(() => expect(of(224)[0]).toMatchObject({ ok: true }))
+    expect(notices).toEqual([{ event: 'recognizer-failed', subscription: 'tab_retry' }])
+    expect(of(220)).toHaveLength(1)
+
+    // A translation resume can arrive before the worker, using its own existing subscription.
+    send(225, 'init', { ...pair, subscription: 'tab_resume', translationEnabled: true, retrySpeechToneMode: 'natural' })
+    await until(() => expect(loads).toHaveLength(3))
+    loads[2]({ success: true })
+    await until(() => expect(of(225)[0]).toMatchObject({ ok: true }))
+    expect(settings.speechToneMode).toBe('natural')
+    send(226, 'release-capture', { subscription: 'tab_resume' })
+    await until(() => expect(of(226)[0]).toMatchObject({ ok: true }))
+    expect(pipeline.active).toBe(false)
+    loads.length = 0
+    Object.assign(settings, initial)
 
     // The capture opens at once. Its recognizer start waits for the models.
     send(1, 'init', { early: true })
@@ -980,6 +1027,7 @@ it('lets the browser open its capture while installed models load, and never whi
     pipeline.emit('recognizer-failed', new Error('recognizer stopped'))
     send(15, 'stop')
     await until(() => expect(of(15)[0]).toMatchObject({ ok: true }))
+    expect(notices).toHaveLength(1) // A later legacy init has no notification owner.
     expect(pipeline.finalizeStreaming).toHaveBeenCalledTimes(calls)
     pipeline.active = pipeline.running = false
     loads.splice(3)
@@ -1108,6 +1156,33 @@ it('honours either translation switch, reports capability and resumes legacy dec
     settings.targetLanguage = 'zh'
     settings.translationEngine = 'offline-plamo3'
     pipeline.currentConfig = { translatorEngineId: 'plamo-3' }
+
+    // A saved Apple preference can start PLaMo on a Mac without the helper.
+    // Both worker re-init and legacy audio resume must compare the effective route.
+    const apple = await import('../engines/translator/AppleTranslator')
+    const helper = vi.spyOn(apple, 'findAppleTranslateBinary').mockReturnValue(null)
+    vi.stubGlobal('process', Object.create(process, {
+      platform: { value: 'darwin' }, getSystemVersion: { value: () => '26.0' }
+    }))
+    try {
+      settings.translationEngine = 'offline-apple'
+      expect(await request('init')).toMatchObject({ ok: true })
+      await request('cancel-translation')
+      expect(await request('decode', { audio })).toMatchObject({ result: { translated: '新譯文' } })
+      expect(settings.translationEngine).toBe('offline-apple')
+      policy.lockedEngine = 'apple-translate'
+      expect(await request('init')).toMatchObject(restart)
+      policy.lockedEngine = null
+      helper.mockReturnValue(process.execPath)
+      expect(await request('init')).toMatchObject(restart)
+      expect(suspended).toBe(true)
+      expect(startPipeline).toHaveBeenCalledTimes(beforeResume)
+    } finally {
+      settings.translationEngine = 'offline-plamo3'
+      policy.lockedEngine = null
+      vi.unstubAllGlobals()
+      helper.mockRestore()
+    }
 
     // A cancelled startup may still own a failed model. Keep transcription
     // available and rebuild once when translation is actually requested.

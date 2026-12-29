@@ -70,6 +70,40 @@ it('keeps the WAV header and clipped PCM samples byte-for-byte equivalent', asyn
   -32768, -32768, -16384, -3277, 0, 3277, 16384, 32767, 32767, 0
  ])
 })
+it('encodes a fixed lead once and sends the same WAV and word times as a fresh join', async () => {
+ Object.defineProperty(process, 'platform', { value: 'darwin' })
+ engine = new HaasJaEngine(false)
+ const word = 'あい'.repeat(13) // Valid for the combined duration only.
+ const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ words: [{ word, start: 0, end: 2 }] }) })
+ vi.stubGlobal('fetch', fetch)
+ const lead = new Float32Array(32002).subarray(1, 32001)
+ lead.set([-2, -.5, -0, .1, .5, 2, NaN, Infinity])
+ const joined = new Float32Array(lead.length + 4)
+ joined.set(lead)
+ const read = engine.prepareWordLead(lead)!
+ lead.fill(-1)
+ const wave = async () => {
+  const form = fetch.mock.calls.at(-1)![1].body as FormData
+  expect(form.get('timestamp_granularities[]')).toBe('word')
+  return Buffer.from(await (form.get('file') as File).arrayBuffer())
+ }
+ const loading = ready()
+ const audio = Float32Array.of(-2, -1, -.5, .5, 1, 2).subarray(1, 5)
+ for (const value of [.25, -.75]) {
+  audio[2] = value
+  joined.set(audio, lead.length)
+  const pending = read(audio, 16000)
+  audio[2] = 0
+  await loading
+  const words = await pending
+  const actual = await wave()
+  expect(words).toEqual([{ text: word, start: 0, end: 2 }])
+  expect(await engine.recognizeWords!(joined, 16000)).toEqual(words)
+  expect(actual.equals(await wave())).toBe(true)
+ }
+ expect(await read(audio, 16000, AbortSignal.abort())).toBeNull()
+ expect(fetch).toHaveBeenCalledTimes(4)
+})
 it('cancels only the selected preview request and keeps the engine available', async () => {
  await ready()
  const fetch = vi.fn().mockImplementationOnce((_url, { signal }: { signal: AbortSignal }) =>

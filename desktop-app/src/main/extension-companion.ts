@@ -20,6 +20,7 @@ import { changedCaptionRoute } from './caption-route'
 import { store } from './store'
 import { requireSpeechChoice, verifySelection } from './local-models'
 import { getMdmConfig } from './mdm-config'
+import { macAppleTranslator } from './mac-engine-availability'
 import { profileFor } from '../model-catalog'
 import { haasPaths } from '../engines/stt/haas-library'
 import { startPipeline, type PipelineStartConfig } from './ipc/pipeline-ipc'
@@ -242,6 +243,8 @@ export async function startExtensionCompanion(
     const previousTeardown = teardown
     let ownsSession = false
     let ownerSubscription: string | undefined
+    // A worker retry can receive failure notices without a sharing or release subscription.
+    let workerFailureOwner: string | undefined
     let sharedSubscription: { id: string; source: string; target: string } | undefined
     let browserCapture: { subscription: string; release: () => void } | undefined
     socket.setEncoding('utf8')
@@ -506,7 +509,9 @@ export async function startExtensionCompanion(
       const pipeline = ctx.pipeline
       const activeId = pipeline?.currentConfig?.translatorEngineId
       const lock = getMdmConfig().lockedEngine
-      const expected = target === 'yue' ? 'hunyuan-mt-3-cantonese' : lock || browserConfig(false).translatorEngineId
+      const selected = target === 'yue' ? 'hunyuan-mt-3-cantonese' : lock || browserConfig(false).translatorEngineId
+      const expected = !lock && selected === 'apple-translate' && process.platform === 'darwin'
+        ? macAppleTranslator() : selected
       if (!activeId || activeId !== expected || (lock && lock !== expected)) {
         needsTranslatorCheck = true
         lastAudio = null; lastEvidence = undefined; current = {}
@@ -525,7 +530,8 @@ export async function startExtensionCompanion(
       if (closed || !ownsSession || recognizerFailure) return
       recognizerFailure = 'The local speech recognizer stopped. Please restart captions.'
       // No stack, host path, audio or recognized text crosses the native port.
-      if (ownerSubscription) send({ event: 'recognizer-failed', subscription: ownerSubscription })
+      const subscription = ownerSubscription ?? workerFailureOwner
+      if (subscription) send({ event: 'recognizer-failed', subscription })
     }
     const translatorFailed = (error: unknown): void => { if (ownsSession) translatorFailure = sanitizeErrorMessage(String(error)) }
     const sharedCaption = (r: TranslationResult, revised = false): void => {
@@ -569,7 +575,7 @@ export async function startExtensionCompanion(
         lastAudio = null; lastEvidence = undefined
         await drainFinals()
         adoptCaptionTranslator(await pipeline?.stop({ retainTranslator: 'plamo-3' }))
-        ownsSession = false; ownerSubscription = undefined; ctx.extensionConnected = false
+        ownsSession = false; ownerSubscription = undefined; workerFailureOwner = undefined; ctx.extensionConnected = false
         current = {}; revisions.clear(); lastShown.clear(); translatorFailure = undefined; recognizerFailure = undefined
         const logger = ctx.logger
         ctx.logger = null
@@ -607,7 +613,7 @@ export async function startExtensionCompanion(
       for (;;) {
         const newline = buffer.indexOf('\n'); if (newline < 0) break
         const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1)
-        let m: { pagePrompt?: boolean; pageHeading?: string; pageRun?: string; pageRetryRun?: string; opening?: boolean; id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; fragmentedOnset?: unknown; faintTail?: unknown; glance?: unknown; early?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
+        let m: { pagePrompt?: boolean; pageHeading?: string; pageRun?: string; pageRetryRun?: string; opening?: boolean; id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; fragmentedOnset?: unknown; faintTail?: unknown; glance?: unknown; early?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; retrySpeechToneMode?: unknown; failureOwner?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
         try { m = JSON.parse(line) } catch { send({ ok: false, error: 'Invalid request' }); continue }
         if (!m || typeof m !== 'object') { send({ ok: false, error: 'Invalid request' }); continue }
         // Snapshot only. Health polling must not wait behind cold model startup
@@ -843,7 +849,14 @@ export async function startExtensionCompanion(
                 const target = explicit ? m.targetLanguage : previous.target
                 if (typeof source !== 'string' || !source || (explicit && !supported.has(source))) throw new Error('Invalid source language')
                 if (typeof target !== 'string' || !target || (explicit && (!supported.has(target) || source === target))) throw new Error('Invalid language pair')
-                if (m.speechToneMode !== undefined && !isSpeechToneMode(m.speechToneMode)) throw new Error('Invalid speech tone setting')
+                // The worker or a translation resume may be first after rollback.
+                // Do not overwrite live desktop edits on an already owned capture.
+                const retry = !alreadyOwned && explicit && m.early !== true
+                const retryOwner = retry && m.subscription === undefined && typeof m.failureOwner === 'string' &&
+                  /^[a-z0-9_-]{1,64}$/iu.test(m.failureOwner) ? m.failureOwner : undefined
+                const tone = retry && (retryOwner || subscription) && m.speechToneMode === undefined
+                  ? m.retrySpeechToneMode : m.speechToneMode
+                if (tone !== undefined && !isSpeechToneMode(tone)) throw new Error('Invalid speech tone setting')
                 const selected = requireSpeechChoice(store.get('speechSelections'), source, getMdmConfig().lockedSttEngine, store.get('whisperVariant'))
                 if (selected) {
                   await verifySelection(selected, turn)
@@ -860,7 +873,6 @@ export async function startExtensionCompanion(
 
                 // startPipeline reads these preferences. Undo only this attempt's
                 // writes on failure, leaving concurrent desktop edits alone.
-                const tone = m.speechToneMode
                 const beforeTone = store.get('speechToneMode')
                 const beforeStt = store.get('sttEngine')
                 const replaceMlx = !(process.platform === 'darwin' && process.arch === 'arm64') && beforeStt === 'mlx-whisper'
@@ -917,6 +929,7 @@ export async function startExtensionCompanion(
                   turn?.throwIfAborted()
                   pipeline.setTranslationSuspended?.(sourceOnly)
                 }
+                if (!alreadyOwned) workerFailureOwner = retryOwner
                 rollbackInit = undefined
                 result = { role: 'desktop', translationEnabled: !sourceOnly && !pipeline.transcriptionOnly, supportsTranscriptionOnly: true, model: `${pipeline.currentConfig?.sttEngineId} + ${pipeline.currentConfig?.translatorEngineId}`, dtype: 'native', ...(!sourceOnly && pipeline.guidesCaptions && { glances: true }), performance: performanceState() }
               } else if (m.op === 'decode') {
@@ -1071,7 +1084,7 @@ export async function startExtensionCompanion(
                 needsTranslatorCheck = true
                 try { rollbackInit() } catch { log.warn('Could not restore browser caption settings after a failed start') }
               }
-              if (m.op === 'init' && !alreadyOwned && ownsSession) { ownsSession = false; ownerSubscription = undefined; ctx.extensionConnected = false }
+              if (m.op === 'init' && !alreadyOwned && ownsSession) { ownsSession = false; ownerSubscription = undefined; workerFailureOwner = undefined; ctx.extensionConnected = false }
               retryRead = canRetry(preempt)
               if (!retryRead && !early) reply({ ok: false, error: error instanceof Error ? error.message : String(error) })
             }

@@ -257,6 +257,86 @@ test('a collapsed banner leaves stale coordinates beyond the last possible scrol
   assert.equal(f.timers.length,0);
 });
 
+test('a busy jump survives tail reflow and returning to the rows does not translate them twice', async () => {
+  const f = fixture(), {env,page} = f;
+  const rows = [8000,8200,8400].map(y=>f.add(y));
+  Object.assign(page,{scanned:true,run:1,mode:'bilingual',lead:true,done:0,failed:0});
+  f.add(2900); // Newly appended rows stay on the observer path.
+  const painted = [];
+  Object.assign(env,{queue:[],lastScrollTop:env.scrollY,jumped:false,pageLang:()=>'en',pumpReviews(){},
+    translate(text,{owner}) { f.calls.push(owner.y); return '花園'; },
+    renderBlock(el) { painted.push(el); }
+  });
+  const {reorderPending,enterReadingRange} = vm.runInContext(
+    section('async function translateBlock(', '// ---------- a second look')+
+    section('function enterReadingRange(', 'async function startPage(')+
+    section('function reorderPending()', 'let scrollFrame')+'({reorderPending,enterReadingRange})',env);
+  for (const row of rows) row.y -= 5400; // A large banner collapsed.
+  env.document.documentElement = {scrollHeight:5600};
+  env.scrollY = 5000;
+  page.pending = 4;
+  reorderPending(); f.step();
+  assert.equal(f.timers.length,0);
+  env.document.documentElement.scrollHeight += 800;
+  reorderPending(); // Observer delivery after the visible translations grew taller.
+  page.pending = 0;
+  f.step();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(f.calls,[2600,2800,3000]);
+  env.scrollY = 2200;
+  reorderPending(); f.step();
+  assert.equal(page.atEnd,false);
+  rows.forEach(enterReadingRange);
+  env.scrollY = 5800;
+  reorderPending(); f.step();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(f.calls,[2600,2800,3000]);
+  assert.deepEqual(painted,rows);
+  assert.deepEqual([page.done,page.failed,page.pending],[3,0,0]);
+  assert.equal(f.timers.length,0);
+});
+
+test('a waiting placeholder releases its visible rows even with a hidden sibling', () => {
+  const f = fixture(), {page,env} = f;
+  const list = f.add(7000), ticket = page.blocks.get(list).gap;
+  page.scanned = true;
+  const observed = [], retired = [], marks = new Set(['data-vlr-block']);
+  page.observer = {observe:el=>observed.push(el),unobserve:el=>retired.push(el)};
+  const rows = [false,true,false].map((hidden,i)=>{
+    const firstChild = {nodeType:3,nodeValue:'List row '+i};
+    return {...list,nodeType:1,tagName:'LI',firstChild,childNodes:[firstChild],children:[],
+      text:firstChild.nodeValue,hasAttribute:()=>false,matches:q=>hidden && q.includes('[hidden]'),
+      getClientRects:()=>[{}]};
+  });
+  Object.assign(list,{
+    nodeType:1, tagName:'UL', firstChild:rows[0], childNodes:rows, children:rows, childElementCount:rows.length,
+    matches:()=>false,hasAttribute:key=>marks.has(key),
+    closest:q=>q==='[data-vlr-block]' && marks.has('data-vlr-block') ? list : null,
+    removeAttribute:key=>marks.delete(key)
+  });
+  Object.assign(env,{
+    unread:new Set(),splitMoves:null,NodeFilter:{SHOW_ELEMENT:1,FILTER_ACCEPT:1,FILTER_REJECT:2},
+    T:{elementText:el=>el.text,isTranslatable:()=>true},
+    scanPage:()=>f.api.registerBlocks(env.collectBlocks(list))
+  });
+  env.document.createTreeWalker = (root,mask,filter)=>{
+    const visible = rows.filter(row=>filter.acceptNode(row)===1);
+    return {currentNode:root,nextNode:()=>visible.shift()};
+  };
+  const update = vm.runInContext(section('const BLOCK_TAGS =', 'let splitMoves =')+
+    section('function collectBlocks(', 'function registerBlocks(')+
+    section('function detachBlock(', 'function clearPage(')+'updateBlocks',env);
+  update(rows.map(row=>({type:'childList',target:list,addedNodes:[row],removedNodes:[]})));
+  assert.deepEqual(retired,[list]);
+  assert.equal(ticket.element,null);
+  assert.equal(marks.has('data-vlr-block'),false);
+  assert.equal(f.timers.length,1);
+  f.timers.shift()();
+  assert.deepEqual(observed,[rows[0],rows[2]]);
+  assert.deepEqual([...page.blocks.keys()],observed);
+  assert.ok(observed.every(row=>!page.blocks.get(row).gap && !page.blocks.get(row).initial));
+});
+
 test('end checks yield at 80, preserve visible tickets and do not poll after completion', () => {
   const f = fixture();
   const visible = f.add(5100);

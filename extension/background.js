@@ -30,12 +30,12 @@ review:async fields=>{
 const DESKTOP_INIT_MS=15*60_000; // Match the desktop first-download deadline.
 // A local worker watchdog can expire while the native init is still in flight.
 // Only another full init for this graph, power setting and port may join it.
-let pendingWorkerInit,desktopWorkerToken;
+let pendingWorkerInit,desktopWorkerToken,desktopSpeechTone='off';
 function initDesktopWorker(owner,epoch){
  const previous=pendingWorkerInit;
  if(previous&&previous.owner===owner&&previous.epoch===epoch&&previous.port===desktopClient?.port)return previous.promise;
- // A failed early load can restore the App's previous pair before the worker starts.
- const fields={sourceLanguage:speechFrom,targetLanguage:speechTo};
+ // A failed early load restores desktop preferences. Retry without claiming a mirror.
+ const fields={sourceLanguage:speechFrom,targetLanguage:speechTo,retrySpeechToneMode:desktopSpeechTone,failureOwner:owner};
  const request=desktop.request('init',canTranslate()?fields:{...fields,translationEnabled:false},DESKTOP_INIT_MS);
  const current=pendingWorkerInit={owner,epoch,port:desktopClient?.port};
  current.promise=request.finally(()=>{if(pendingWorkerInit===current)pendingWorkerInit=null;});
@@ -1112,7 +1112,7 @@ function stopCapture(){
     await desktop.request('release-capture',{subscription:owner,launch:false},4000);
    }
   }catch(error){lastError='停止收音後的字幕未全部完成：'+error.message;}
-  finally{drainingSession=null;drainingOwner=null;desktopWorkerToken=null;pendingWorkerInit=null;gate.reset();modelStatus='已停止';scheduleOffscreenIdle();scheduleNativeIdle();}
+  finally{drainingSession=null;drainingOwner=null;desktopWorkerToken=null;desktopSpeechTone='off';pendingWorkerInit=null;gate.reset();modelStatus='已停止';scheduleOffscreenIdle();scheduleNativeIdle();}
   const displayError=await hidden;
   if(displayError)lastError=[lastError,displayError].filter(Boolean).join("；");
   return{running};
@@ -1264,7 +1264,8 @@ async function startCapture(tabId){
  let selected;
  if(engineMode==='desktop'){
   modelStatus='正在載入桌面模型，首次可能需要下載…';
-  selected=await negotiateCapture('init',{...fields,early:true,speechToneMode:['off','natural','ww','笑','草'].includes(prefs?.speechToneMode)?prefs.speechToneMode:'off'},DESKTOP_INIT_MS,checkStart);
+  desktopSpeechTone=['off','natural','ww','笑','草'].includes(prefs?.speechToneMode)?prefs.speechToneMode:'off';
+  selected=await negotiateCapture('init',{...fields,early:true,speechToneMode:desktopSpeechTone},DESKTOP_INIT_MS,checkStart);
   desktopPerformance=selected?.performance??desktopPerformance;
  }else selected=await browserCaptureClaim(fields,checkStart);
  checkStart();
@@ -1560,7 +1561,7 @@ function syncTranslationPower(saved){
     const supported=sourceOnlyCapable||await supportsSourceOnly();
     if(epoch!==translationEpoch||!canTranslate()||owner!==audioOwner||!running||captureRole!=='desktop')return;
     if(!supported||!sourceOnlyCapable)throw new Error(updateApp);
-    return desktop.request('init',{subscription:owner,sourceLanguage:speechFrom,targetLanguage:speechTo,translationEnabled:true},DESKTOP_INIT_MS);
+    return desktop.request('init',{subscription:owner,sourceLanguage:speechFrom,targetLanguage:speechTo,retrySpeechToneMode:desktopSpeechTone,translationEnabled:true},DESKTOP_INIT_MS);
    })());
   }
   return;

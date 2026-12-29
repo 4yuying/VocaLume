@@ -5,6 +5,7 @@ import hashlib
 import os
 import re
 import shutil
+import stat
 import struct
 import subprocess
 import sys
@@ -33,32 +34,39 @@ def digest(stream):
     return h.hexdigest()
 
 
-def snapshot(root):
+def snapshot(root, top_level=None):
     check(root.is_dir() and not root.is_symlink(), "Missing application directory")
     hashes = {}
-    for entry in root.rglob("*"):
+    # Unlike rglob, iterdir propagates directory read errors.
+    pending = [p for p in root.iterdir() if top_level is None or p.name in top_level]
+    while pending:
+        entry = pending.pop()
         key = unicodedata.normalize("NFC", entry.relative_to(root).as_posix())
         check(key not in hashes, "Ambiguous file " + key)
-        if entry.is_symlink():
+        mode = entry.lstat().st_mode
+        if stat.S_ISLNK(mode):
             target = os.readlink(entry)
             check(not os.path.isabs(target) and entry.resolve(strict=True).is_relative_to(root.resolve()), "External or broken link " + key)
-            hashes[key] = "link:" + target
-        elif entry.is_file():
+            hashes[key] = ("link", target)
+        elif stat.S_ISREG(mode):
             with entry.open("rb") as f:
-                hashes[key] = digest(f)
-        elif not entry.is_dir():
+                hashes[key] = (digest(f), bool(mode & stat.S_IXUSR))
+        elif stat.S_ISDIR(mode):
+            pending.extend(entry.iterdir())
+        else:
             raise ValueError("Unexpected file type " + key)
     return hashes
 
 
-def compare(original, installed):
+def compare(original, installed, archive="resources/app.asar"):
     missing = original.keys() - installed.keys()
     changed = [p for p, h in original.items() if p in installed and h != installed[p]]
     extra = installed.keys() - original.keys()
     check(not missing and not changed and not extra,
           f"Installer mismatch. Missing {sorted(missing)[:4]}, changed {changed[:4]}, additional {sorted(extra)[:4]}")
-    check(any(key == "app.asar" or key.endswith("/app.asar") for key in original), "Empty application archive")
-    print("VerifiedPayload", len(original), "files and links", flush=True)
+    check(archive in original and original[archive][0] not in ("link", hashlib.sha256(b"").hexdigest()),
+          "Missing, linked or empty application archive: " + archive)
+    return len(original)
 
 
 @contextmanager
@@ -84,10 +92,13 @@ def mac_zip(z):
             key = unicodedata.normalize("NFC", item.filename[len(prefix):])
             check(key not in hashes, "Duplicate member " + key)
             with archive.open(item) as stream:
-                if (item.external_attr >> 16) & 0o170000 == 0o120000:
-                    hashes[key] = "link:" + stream.read(4097).decode("utf8")
+                mode = item.external_attr >> 16
+                if stat.S_ISLNK(mode):
+                    check(item.file_size <= 4096, "Oversize ZIP link " + key)
+                    hashes[key] = ("link", stream.read().decode("utf8"))
                 else:
-                    hashes[key] = digest(stream)
+                    check(stat.S_IFMT(mode) in (0, stat.S_IFREG), "Unexpected ZIP file type " + key)
+                    hashes[key] = (digest(stream), bool(mode & stat.S_IXUSR))
     return hashes
 
 
@@ -108,6 +119,15 @@ def linux_offset(image):
     raise ValueError("No valid SquashFS superblock in the AppImage runtime prefix")
 
 
+def compare_linux(source, payload):
+    # Include Electron libraries and locales, but skip new AppImage integration roots.
+    original = snapshot(source)
+    binary = next((name for name in ("live-translate", "vocalume", "VocaLume") if name in original), None)
+    check(binary and one(source, binary).stat().st_mode & stat.S_IXUSR, "Missing or non-executable Linux application")
+    roots = {key.split("/", 1)[0] for key in original}
+    return compare(original, snapshot(payload, roots))
+
+
 def windows_files(dist, target):
     seven = shutil.which("7z")
     check(seven, "7-Zip required on the Windows runner")
@@ -123,29 +143,28 @@ def windows_files(dist, target):
 def main():
     check(os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_TEMP"), "Run in a clean CI environment")
     base = Path("dist").resolve()
+    counts = []
     with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as tmp:
         root = Path(tmp)
         if sys.platform == "darwin":
             original = snapshot(Path(os.environ["MAC_APP"]))
+            archive = "Contents/Resources/app.asar"
             with mount(one(base, "*.dmg"), root / "mounted") as app:
-                compare(original, snapshot(app))
-            compare(original, mac_zip(one(base, "*-mac.zip")))
+                counts.append(compare(original, snapshot(app), archive))
+            counts.append(compare(original, mac_zip(one(base, "*-mac.zip")), archive))
         elif sys.platform == "win32":
-            compare(snapshot(base / "win-unpacked"), snapshot(windows_files(base, root)))
+            counts.append(compare(snapshot(base / "win-unpacked"), snapshot(windows_files(base, root))))
         elif sys.platform == "linux":
             image = one(base, "*.AppImage")
             payload = root / "payload"
             subprocess.run(["unsquashfs", "-no-progress", "-processors", "2", "-offset",
                             str(linux_offset(image)), "-d", str(payload), str(image)], check=True)
-            # AppRun and desktop integration are added at the image root.
-            # Compare the entire embedded resources tree and the Electron executable.
-            original = base / "linux-unpacked"
-            compare(snapshot(original / "resources"), snapshot(payload / "resources"))
-            binary = one(original, "live-translate")
-            with binary.open("rb") as a, (payload / binary.name).open("rb") as b:
-                check(digest(a) == digest(b), "Linux executable mismatch")
+            counts.append(compare_linux(base / "linux-unpacked", payload))
         else:
             raise ValueError("Unsupported CI platform")
+    # Only report success after all formats, detach and temporary cleanup succeed.
+    for count in counts:
+        print("VerifiedPayload", count, "files and links", flush=True)
 
 
 if __name__ == "__main__":
