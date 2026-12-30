@@ -127,7 +127,13 @@ VocaLume은 데스크톱 앱과 브라우저 확장 프로그램으로 구성됩
 
 [문제 신고 또는 기능 제안](https://github.com/4yuying/VocaLume/issues/new/choose). 운영체제, VocaLume 버전, 선택한 언어, 무슨 일이 있었는지 함께 적어 주세요.
 
-[기여자와 기여 내용](../CONTRIBUTORS.md)
+### `main`에 병합된 기여
+
+- [**4yuying**](https://github.com/4yuying)은 VocaLume을 개발하고 유지 관리하며 음성 인식과 번역 모델을 통합합니다. [#78](https://github.com/4yuying/VocaLume/pull/78)에서 YouTube 플레이어가 바뀌는 즉시 확장 프로그램이 이전 플레이어에서 아직 보내지 않은 오디오를 버리도록 수정했습니다.
+- [**humanNoC3**](https://github.com/humanNoC3)는 [#74](https://github.com/4yuying/VocaLume/pull/74)에서 플레이어 전환과 광고 등을 테스트하는 방법과 사례를 제안했습니다. [#78](https://github.com/4yuying/VocaLume/pull/78)에서는 이 제안 중 [프로젝트에 맞게 수정한 테스트](https://github.com/4yuying/VocaLume/commit/1a97bdfaf33b80790a18d0e0a5487ee6c33452b9)만 병합했습니다.
+- [**skytale-bot**](https://github.com/skytale-bot)은 자동 유지 관리 작업의 일환으로 [#77](https://github.com/4yuying/VocaLume/pull/77)을 제출했습니다. [커밋 `088db0e`](https://github.com/4yuying/VocaLume/commit/088db0e184c5eda3c0c8e5dae77ee5e564c6553d)에서 데스크톱 앱의 잠금 파일에 지정된 `ws` 버전을 8.23.1에서 8.23.4로 업데이트했습니다.
+
+[기여자와 기여 내용](../CONTRIBUTORS.md)에서 버그 신고, 질문, 기반이 된 프로젝트도 확인할 수 있습니다.
 
 <details>
 <summary><strong>개발자용:</strong> 저장소 구조, 빌드, 테스트</summary>
