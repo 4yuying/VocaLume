@@ -20,6 +20,46 @@ afterEach(() => {
   rmSync(folder, { recursive: true, force: true })
 })
 
+it('resumes a new archive directly into a private folder without a second permanent copy',async () => {
+  const sink = join(mkdtempSync(join(folder,'extract-')), 'archive')
+  writeFileSync(path+'.partial','012')
+  vi.mocked(fetch).mockResolvedValueOnce(new Response('345', { status: 206,
+    headers: { 'Content-Range': 'bytes 3-5/6', 'Content-Length': '3' } }))
+  const options = { verifyExisting: true, archiveSink: sink }
+  await expect(downloadModelAsset(path,url,'fixture',undefined,sha,options)).resolves.toBe(sink)
+  expect(readFileSync(sink,'utf8')).toBe('012345')
+  expect(existsSync(path)).toBe(false)
+  expect(existsSync(path+'.partial')).toBe(false)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  writeFileSync(path,'012345')
+  await expect(downloadModelAsset(path,url,'fixture',undefined,sha,options)).resolves.toBe(path)
+  expect(readFileSync(path,'utf8')).toBe('012345')
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it('hands a completed checkpoint to the extractor before the completion listener can throw', async () => {
+  const archiveSink = join(folder, 'private')
+  writeFileSync(path + '.partial', '012345')
+  const progress = (message: string) => {
+    if (message.endsWith('download complete')) throw new Error('window closed')
+  }
+  await expect(downloadModelAsset(path, url, 'fixture', progress, sha,
+    { verifyExisting: true, archiveSink })).resolves.toBe(archiveSink)
+  expect(readFileSync(archiveSink, 'utf8')).toBe('012345')
+  expect(existsSync(path + '.partial')).toBe(false)
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it('does not overwrite an occupied private sink or forfeit a completed checkpoint',async () => {
+  const archiveSink = join(folder, 'occupied')
+  writeFileSync(archiveSink,'other')
+  writeFileSync(path+'.partial','012345')
+  await expect(downloadModelAsset(path,url,'fixture',undefined,sha,{ verifyExisting:true, archiveSink })).rejects.toBeTruthy()
+  expect(readFileSync(archiveSink,'utf8')).toBe('other')
+  expect(readFileSync(path+'.partial','utf8')).toBe('012345')
+  expect(fetch).not.toHaveBeenCalled()
+})
+
 it('shares one copy for concurrent users, then opens it offline in a fresh module', async () => {
   vi.mocked(fetch).mockResolvedValueOnce(new Response('012345'))
   const files = await Promise.all([install(), install(), install()])

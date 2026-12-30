@@ -15,6 +15,27 @@ it('keeps inference serial while queued audio passes page text in FIFO order', a
   expect(order).toEqual(['audio1', 'audio2', 'text'])
 })
 
+it.each([true, false])('rejects cancelled work without preempting the active page (audio %s)', async audio => {
+  const queue = new CompanionScheduler()
+  const order: string[] = []
+  let release!: () => void
+  const active = queue.run(false, async signal => {
+    await new Promise<void>(resolve => { release = resolve })
+    return signal.aborted
+  })
+  const page = queue.run(false, async () => order.push('page'))
+  const selection = queue.run(false, async () => order.push('selection'), undefined, true)
+  const cancelled = new AbortController(), promoted = new AbortController()
+  cancelled.abort(new Error('disabled'))
+  if (!audio) promoted.abort()
+  const skipped = queue.run(audio, async () => order.push('skipped'), promoted.signal, false, cancelled.signal)
+  await expect(skipped).rejects.toBe(cancelled.signal.reason)
+  release()
+  await expect(active).resolves.toBe(false)
+  await Promise.all([page, selection, queue.idle()])
+  expect(order).toEqual(['selection', 'page'])
+})
+
 it('does not starve text under sustained audio, and recovers from failed work', async () => {
   const queue = new CompanionScheduler()
   const order: string[] = []

@@ -257,6 +257,11 @@
       const rows = fresh ? (group ? item.recordingRows : [item]).filter(row =>
         row && !row.expired && (String(row.original || '').trim() || String(row.translated || '').trim())
       ) : [];
+      // Keep translated groups first. Fill any free slots with the latest drafts.
+      while (rows.length > 4) {
+        const draft = rows.findIndex(row => !String(row.translated || '').trim());
+        rows.splice(Math.max(0, draft), 1);
+      }
       if (!rows.length) cancel();
       else {
         // Polls and preview revisions can share a deadline but replace the view.

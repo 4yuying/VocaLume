@@ -27,9 +27,9 @@ export class CompanionScheduler {
   private idleWaiters: Array<() => void> = []
 
   run<T>(audioPriority: boolean, operation: (preempt: AbortSignal, joined?: boolean) => Promise<T>, promoteSignal?: AbortSignal, interactive = false, cancelSignal?: AbortSignal, pageKey?: string): Promise<T> {
+    if (cancelSignal?.aborted) return Promise.reject(cancelSignal.reason)
     audioPriority ||= !!promoteSignal?.aborted
     const result = new Promise<T>((resolve, reject) => {
-      if (cancelSignal?.aborted) { reject(cancelSignal.reason); return }
       const cancel = (): void => {
         for (const list of [this.normal, this.interactive, this.high]) {
           const index = list.indexOf(task)
@@ -68,6 +68,21 @@ export class CompanionScheduler {
     return result
   }
 
+  // Count borrowed work against the same burst as standalone requests.
+  // When a paragraph is due, wait for a vacancy before admitting more guests.
+  private takeText(key?: string, full = false): LocalTask | undefined {
+    const selection = this.interactive[0]
+    if (key !== undefined && selection && this.pageKeys.get(selection) !== key) return
+    if (selection && (this.interactiveStreak < 3 || !this.normal.length)) {
+      this.interactiveStreak++
+      return this.interactive.shift()
+    }
+    const next = this.normal[0]
+    if (full || !next || (key !== undefined && this.pageKeys.get(next) !== key)) return
+    this.interactiveStreak = 0
+    return this.normal.shift()
+  }
+
   // Requests read from one native message burst may be queued before
   // the first one has acquired the model. Admit only the matching FIFO
   // head under its existing lease. Never skip a different or promoted task.
@@ -76,10 +91,8 @@ export class CompanionScheduler {
   takePage(key: string, full = false): ((signal: AbortSignal) => Promise<void>) | undefined {
     if (!this.activeTask || this.high.length || !this.activePreemption || this.activePreemption.signal.aborted ||
         this.pageKeys.get(this.activeTask) !== key) return
-    const queue = this.interactive.length ? this.interactive : this.normal
-    const next = queue[0]
-    if (!next || this.pageKeys.get(next) !== key || (full && queue !== this.interactive)) return
-    queue.shift()
+    const next = this.takeText(key, full)
+    if (!next) return
     return signal => next(signal, true)
   }
 
@@ -100,11 +113,7 @@ export class CompanionScheduler {
     try {
       while (this.high.length || this.normal.length || this.interactive.length) {
         const useHigh = this.high.length > 0 && (this.highStreak < CompanionScheduler.MAX_AUDIO_STREAK || (!this.normal.length && !this.interactive.length))
-        // Selections, typed replies and current video cues overtake waiting
-        // page work. Bound the burst so long documents still advance.
-        const urgent = !useHigh && this.interactive.length && (this.interactiveStreak < 3 || !this.normal.length)
-        if (!useHigh) this.interactiveStreak = urgent ? this.interactiveStreak + 1 : 0
-        const task = (useHigh ? this.high : urgent ? this.interactive : this.normal).shift()!
+        const task = (useHigh ? this.high.shift() : this.takeText())!
         this.highStreak = useHigh ? this.highStreak + 1 : 0
         const preemption = new AbortController()
         this.activeTask = task
@@ -118,6 +127,7 @@ export class CompanionScheduler {
     } finally {
       this.active = false
       this.highStreak = 0
+      this.interactiveStreak = 0
       this.idleWaiters.splice(0).forEach(resolve => resolve())
     }
   }

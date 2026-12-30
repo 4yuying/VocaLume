@@ -1,8 +1,8 @@
 import { join } from 'path'
 import { fileURLToPath } from 'node:url'
-import { downloadModelAsset, waitForTransfer } from '../model-transfer'
+import { downloadModelAsset, matches, waitForTransfer } from '../model-transfer'
 import { occupied } from '../speech-files'
-import { mkdtemp, rename, rm } from 'node:fs/promises'
+import { copyFile, link, mkdtemp, rename, rm } from 'node:fs/promises'
 import { accessSync, constants, existsSync, mkdirSync, statSync } from 'node:fs'
 import { execFile } from 'child_process'
 import { promisify } from 'node:util'
@@ -408,10 +408,21 @@ export class SenseVoiceSherpaEngine implements STTEngine {
   private async downloadModel(modelsRoot: string, modelDir: string, signal?: AbortSignal): Promise<void> {
     const staging = await mkdtemp(join(modelsRoot, 'sensevoice-download-'))
     const tarName = `${SENSEVOICE_MODEL.dirName}.tar`
-    const archivePath = join(modelsRoot, tarName + '.bz2')
+    const archivePath = join(staging, tarName + '.bz2')
+    const shared = join(modelsRoot, tarName + '.bz2')
+    let fresh = false
     try {
-      await downloadModelAsset(archivePath, SENSEVOICE_MODEL.downloadUrl, 'SenseVoice Small', this.onProgress,
-        SENSEVOICE_MODEL.sha256, { signal, verifyExisting: true })
+      const saved = await downloadModelAsset(shared, SENSEVOICE_MODEL.downloadUrl,
+        'SenseVoice Small', this.onProgress, SENSEVOICE_MODEL.sha256, { signal, verifyExisting: true, archiveSink: archivePath })
+      fresh = saved === archivePath
+      signal?.throwIfAborted()
+      if (fresh) this.onProgress?.('SenseVoice Small download complete')
+      // A shared archive can change after download verification. Extract only a checked private copy.
+      if (!fresh) await copyFile(saved, archivePath, constants.COPYFILE_FICLONE | constants.COPYFILE_EXCL)
+      if (!(await matches(archivePath, SENSEVOICE_MODEL.sha256, signal))) {
+        fresh = false
+        throw new Error('SenseVoice archive changed before extraction')
+      }
       signal?.throwIfAborted()
       this.onProgress?.('Extracting SenseVoice model...')
       const run = promisify(execFile)
@@ -436,9 +447,21 @@ export class SenseVoiceSherpaEngine implements STTEngine {
       signal?.throwIfAborted()
       if (occupied(modelDir)) throw new Error('SenseVoice destination changed during installation')
       await rename(pair, modelDir)
-      // The verified expanded files are sufficient from this point on.
-      await rm(archivePath, { force: true }).catch(() => {})
+    } catch (error) {
+      // Keep a complete checkpoint after interruption. Never replace another writer's file.
+      if (fresh) {
+        const part = shared + '.partial'
+        try {
+          await copyFile(archivePath, part, constants.COPYFILE_FICLONE | constants.COPYFILE_EXCL)
+        } catch (restoreError) {
+          // Extraction can fill the volume. A same-volume link also refuses existing entries.
+          const code = (restoreError as NodeJS.ErrnoException).code
+          if (code === 'ENOSPC' || code === 'EDQUOT') await link(archivePath, part).catch(() => {})
+        }
+      }
+      throw error
     } finally {
+      // Only the private staging directory belongs to this attempt.
       await rm(staging, { recursive: true, force: true }).catch(() => {})
     }
   }

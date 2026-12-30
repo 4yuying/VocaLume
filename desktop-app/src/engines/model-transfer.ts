@@ -10,6 +10,8 @@ export type TransferOptions = {
   bytes?: number
   signal?: AbortSignal
   verifyExisting?: boolean
+  /** Fresh archives are for a single private extractor. Keep the original resume path. */
+  archiveSink?: string
   /** Original catalog path when an explicit repair targets a different file. */
   repairFrom?: string
   /** Explicit multi-file repair may reuse an intact sibling from the original set. */
@@ -89,7 +91,7 @@ export async function importWeight(
 
 async function transfer(
   path: string, url: string, label: string, progress: Progress | undefined, sha: string | undefined,
-  { signal, bytes, verifyExisting, repairFrom, reuseOriginal }: TransferOptions
+  { signal, bytes, verifyExisting, repairFrom, reuseOriginal, archiveSink }: TransferOptions
 ): Promise<string> {
   signal?.throwIfAborted()
   const size = readSize(path)
@@ -102,10 +104,14 @@ async function transfer(
   const part = path + '.partial'
   const finish = async (source = part): Promise<string> => {
     signal?.throwIfAborted()
-    await publishWeight(source, path)
+    // An existing catalog archive is read-only. A new one can go straight to
+    // the current private extraction folder without leaving a second model on disk.
+    const destination = archiveSink ?? path
+    await publishWeight(source, destination)
     await unlink(part)
-    progress?.(label + ' download complete')
-    return path
+    // The private extractor reports completion once it owns the checkpoint.
+    if (!archiveSink) progress?.(label + ' download complete')
+    return destination
   }
   let restart = false, failures = 0
   for (let request = 0; ; request++) {
@@ -250,7 +256,10 @@ export async function downloadModelAsset(
   path: string, url: string, label: string, progress?: Progress, sha?: string, options: TransferOptions = {}
 ): Promise<string> {
   options.signal?.throwIfAborted()
-  const signature = JSON.stringify([url, sha, options.bytes])
+  if (options.archiveSink !== undefined && (!options.archiveSink || !sha || !options.verifyExisting || options.repairFrom)) {
+    throw new InvalidAsset('Invalid archive request')
+  }
+  const signature = JSON.stringify([url, sha, options.bytes, options.archiveSink])
   const existing = inFlight.get(path)
   if (existing) {
     if (existing.signature !== signature) throw new InvalidAsset('Conflicting download')

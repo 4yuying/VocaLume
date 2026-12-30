@@ -61,5 +61,6 @@ export interface ModelStatus {
   busy?: LocalModel
   progress?: number
   failure?: LocalModel
+  failureReason?: 'fileAccess' | 'diskFull' | 'downloadAccess' | 'downloadNetwork'
   localImport?: boolean
 }

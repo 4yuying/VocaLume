@@ -259,6 +259,9 @@ export class WorkerPool {
         if (!this.refCount) throw new Error('Translation engine was released')
         await this.ensureModel(first.options)
       } catch (error) { first.fail(error); return }
+      // A queued page can outlive its parallel decoder. A one-slot PagePair
+      // still admits guests, but the serial worker can only cancel its active ID.
+      if (!this.pairReady) return first.start()
       await this.pages.own(first.group, OPEN, first.start, () => this.room,
         full => this.takeLane(first.group, full)?.start)
     }).finally(() => { this.laneLease = false; this.leaseLanes() })

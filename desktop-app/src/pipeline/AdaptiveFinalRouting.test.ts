@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import type { STTResult, TranslatorEngine } from '../engines/types'
+import { GERProcessor } from './GERProcessor'
 import { TranslationPipeline } from './TranslationPipeline'
 
 vi.mock('../main/worker-pool', () => ({ workerPool: { isAlive: false, sendRequest: vi.fn() } }))
@@ -63,12 +64,34 @@ it('keeps the short SimulMT preview and routes the low-confidence final', async 
 })
 
 it.each(['plamo-3', 'missing'])('keeps SimulMT revision without a distinct ready engine (%s)', async qualityId => {
-  const { fast, quality, simul } = await start(long, { qualityId })
+  const { fast, quality, simul, reset } = await start(long, { qualityId })
   expect((await pipeline.finalizeStreaming(audio, 16000))?.translationStage).toBe('simulmt-revised')
   expect(simul).toHaveBeenCalledOnce()
+  expect(reset).toHaveBeenCalledOnce()
   expect(simul.mock.calls[0]![4]).toBe(true)
   expect(fast).not.toHaveBeenCalled()
   expect(quality).not.toHaveBeenCalled()
+})
+
+it.each([false, true])('does not restart GER after a result listener retires the caption (SimulMT=%s)', async simulMt => {
+  const { quality } = await start(short, { confidence: .5, simulMt })
+  pipeline.setGEREnabled(true)
+  const correct = vi.spyOn(GERProcessor.prototype, 'maybeCorrect')
+  try {
+    pipeline.once('result', () => pipeline.setTranslationSuspended(true))
+    expect((await pipeline.finalizeStreaming(audio, 16000))?.translatedText).toBe('定稿')
+    expect(correct).not.toHaveBeenCalled()
+    pipeline.setTranslationSuspended(false)
+    await pipeline.finalizeStreaming(audio, 16000)
+    expect(correct).toHaveBeenCalledOnce()
+    let stopping: Promise<unknown> | undefined
+    pipeline.once('result', () => { stopping = pipeline.stop() })
+    expect((await pipeline.finalizeStreaming(audio, 16000))?.translatedText).toBe('定稿')
+    expect(stopping).toBeDefined()
+    await stopping
+    expect(quality).toHaveBeenCalledTimes(3)
+    expect(correct).toHaveBeenCalledOnce()
+  } finally { correct.mockRestore() }
 })
 
 it('keeps Japanese to Chinese on the complete sentence path', async () => {

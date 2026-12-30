@@ -37,12 +37,15 @@ function fixture(mode='bilingual',max=true) {
       entry.outputText=value;
       entry.output={parentNode:el,hasAttribute:key=>key==='data-vlr',textContent:value,remove(){paints.push([el,null]);}};
     },
-    textGroups:el=>el.parts.map(text=>({text,el})),
-    layoutGroup:slots=>({base:slots.el,source:slots.text,plain:slots.text,tags:[]}),
+    textGroups:el=>el.parts.map((text,index)=>({text,el,index})),
+    layoutGroup:({el,text,index})=>({base:el,source:text,plain:text,tags:[],slots:[{
+      parent:el,block:el,original:text,node:{parentElement:el,isConnected:true,get nodeValue(){return el.parts[index];}}
+    }]}),
     applySwap(_layout,result){writes.push(result);return {result};},
     restoreSwap:swap=>restored.push(swap.result)
   });
   const api=vm.runInContext(part('function translate(text, {','let ui;')+
+    part('const sameSlot =', 'function applySwap(')+
     part('async function swapGroup(', '// ---------- whole page')+
     part('async function translateBlock(', '// ---------- a second look')+
     part('function detachBlock(', 'function updateBlocks(')+'({translateBlock,detachBlock})',env);
@@ -56,6 +59,227 @@ function fixture(mode='bilingual',max=true) {
     start:api.translateBlock,detach:el=>api.detachBlock(el,page.blocks.get(el)),
     dispatch:()=>queue.shift().dispatch()};
 }
+
+test('a reopened reader does not inherit cancellation of an old port retry',async()=>{
+  const f=fixture(), el=f.add(), old=f.start(el), pending=f.dispatch();
+  f.env.document={querySelectorAll:()=>[]};
+  f.page.active=false;
+  vm.runInContext(part('function clearPage(', 'function stopPage(')+'clearPage()',f.env);
+  f.page.active=true; f.page.run++;
+  f.page.blocks.set(el,{state:'waiting'});
+  const fresh=f.start(el);
+  assert.equal(f.queue.length,1);
+  const next=f.dispatch();
+  assert.equal(f.calls[0].retryAllowed(),false);
+  f.calls[0].reject(Error('cancelled'));
+  await Promise.all([pending,old]);
+  assert.equal(f.page.pending,1);
+  f.calls[1].resolve('新譯文');
+  await Promise.all([fresh,next]);
+  assert.deepEqual(f.paints,[[el,'新譯文']]);
+  assert.deepEqual([f.page.pending,f.page.failed,f.page.done],[0,0,1]);
+});
+
+for(const mode of ['bilingual','replace']) test('a same-URL edit invalidates an in-flight reading hint — '+mode,async()=>{
+  const f=fixture(mode), el=f.add('Proceed to gate 19.');
+  const near={isConnected:true,source:'Check your boarding pass.',parentElement:{},
+    matches:selector=>selector==='p,h1,h2,h3,h4,blockquote'};
+  el.previousElementSibling=near;
+  el.parentElement=near.parentElement;
+  el.parts=[el.source];
+  f.env.T.readingTerms=globalThis.VocaLumeReaderText.readingTerms;
+  Object.assign(f.env,{SKIP_SELECTOR:'script',lineOwners:new WeakMap(),lastLineOwner:0});
+  const old=f.start(el), pending=f.dispatch();
+  assert.equal(f.calls[0].terms[0].target,'登機門');
+  near.source='The park is open.';
+  assert.equal(f.calls[0].retryAllowed(),false);
+  f.calls[0].preview?.('舊');
+  f.calls[0].resolve('登機門');
+  await Promise.all([old,pending]);
+  assert.deepEqual(f.observed,[el]);
+  assert.deepEqual([f.writes.length,f.paints.length,f.page.failed,f.page.pending],[0,0,0,0]);
+  const fresh=f.start(el), next=f.dispatch();
+  assert.equal(f.calls[1].terms.length,0);
+  f.calls[1].resolve('前往十九號門。');
+  await Promise.all([fresh,next]);
+  assert.equal(mode==='replace'?f.writes.at(-1):f.paints.at(-1)[1],'前往十九號門。');
+});
+
+test('a changed reference only invalidates its own copy of a shared result',async()=>{
+  const f=fixture(), text='They opened the doors to the public.', a=f.add(text), b=f.add(text);
+  for (const el of [a,b]) {
+    el.matches=s=>s.startsWith(':is(main > article,');
+    el.topic='The gardeners arrived.';
+  }
+  f.env.T.articleHeading=el=>el.topic;
+  const first=f.start(a), second=f.start(b), pending=f.dispatch();
+  assert.equal(f.calls[0].heading,a.topic);
+  a.topic='The musicians arrived.';
+  f.calls[0].preview('園丁');
+  f.calls[0].resolve('園丁開門。');
+  await Promise.all([first,second,pending]);
+  assert.deepEqual(f.observed,[a]);
+  assert.deepEqual(f.paints,[[b,'園丁開門。']]);
+  assert.deepEqual([f.page.done,f.page.failed,f.page.pending],[1,0,0]);
+});
+
+for(const queued of [true,false]) test('a recycled replacement slot cannot send or replay old text, queued='+queued,async()=>{
+  const f=fixture('replace'), el=f.add('Old text.');
+  el.parts=[el.source];
+  const messages=[], edit=()=>{el.parts[0]=el.source='New text.';};
+  f.env.T.requestTranslation=globalThis.VocaLumeReaderText.requestTranslation;
+  Object.assign(f.env,{previews:new Map(),nextPreview:0,noteLanes(){},
+    chrome:{runtime:{sendMessage:async message=>{
+      messages.push(message.type);
+      if(message.type==='reader-translate'){
+        edit();
+        throw Error('port closed before a response');
+      }
+      return {ok:true,text:'舊'};
+    }}}});
+  vm.runInContext(part('async function request(', 'function translate(text, {'),f.env);
+  const old=f.start(el);
+  if(queued)edit();
+  await Promise.all([old,f.dispatch()]);
+  assert.deepEqual(messages,queued?[]:['reader-translate']);
+  assert.deepEqual(f.observed,[el]);
+  assert.deepEqual([f.writes.length,f.page.failed,f.page.pending],[0,0,0]);
+});
+
+// Real visibility, paragraph selection and batching. Only geometry and transport
+// are scripted. The URL is a value for the article privacy checks.
+function articlePair() {
+  const f=fixture(), owner=f.add('They opened the doors to the public.');
+  const prev=f.add('The gardeners arrived.'), second=f.add('The doors closed before dark.');
+  const article={querySelector:()=>null};
+  let top=130;
+  const context={innerWidth:960,innerHeight:700,window:{},location:new URL('https://example.test/reading'),
+    document:{visibilityState:'visible',documentElement:{lang:'en'},elementFromPoint:()=>true,
+      createRange:()=>({selectNodeContents(){},getClientRects:()=>[{width:90,height:22,top,bottom:top+22,left:5,right:95}]})},
+    getComputedStyle:()=>({clipPath:'none',webkitLineClamp:'none',clip:'auto',maskImage:'none',
+      filter:'none',visibility:'visible',opacity:1,fontSize:'16px'})};
+  context.window.top=context.window;
+  vm.runInNewContext(readFileSync(new URL('../reader/text-tools.js',import.meta.url),'utf8'),context);
+  for(const p of [prev,owner,second]){
+    p.parentElement=article; p.nodeType=1; p.tagName='P';
+    p.firstChild={nodeType:3,get nodeValue(){return p.source;}}; p.childNodes=[p.firstChild];
+    p.matches=q=>q==='p'||q.startsWith(':is(main > article,')||q==='p,h1,h2,h3,h4,blockquote'||
+      q.startsWith('article > p,')||q.startsWith('nav li, nav a, aside li, article li,');
+    p.closest=q=>q==='article'?article:null;
+    p.contains=p.checkVisibility=()=>true;
+  }
+  owner.previousSibling=owner.previousElementSibling=prev;
+  second.previousSibling=second.previousElementSibling=owner;
+  owner.nextSibling=owner.nextElementSibling=second;
+  Object.assign(f.page.blocks.get(prev),{run:1,source:prev.source,state:'done'});
+  const gap=f.page.blocks.get(owner).gap={element:owner,y:152};
+  Object.assign(f.env,{SKIP_SELECTOR:'script',innerHeight:700});
+  for(const key of ['fluentProse','articleHeading','safeShortBody','lineBatch','acceptLines','joinArticle'])
+    f.env.T[key]=context.VocaLumeReaderText[key];
+  return {f,owner,prev,second,gap,move:y=>{top=y;}};
+}
+
+for(const action of ['before','queued','scroll','edit']) test('approved paragraph reference — '+action,async()=>{
+  const {f,owner,prev,gap,move}=articlePair();
+  if(action==='before') move(-2000);
+  const pending=f.start(owner);
+  if(action==='before') move(130);
+  if(action==='queued') move(-2000);
+  const send=f.dispatch(), call=f.calls[0];
+  assert.equal(call.heading,['before','queued'].includes(action)?'':prev.source);
+  if(action==='scroll') move(-2000);
+  if(action==='edit') prev.source='The musicians arrived.';
+  assert.equal(call.retryAllowed(),action!=='edit');
+  call.preview('開'); call.resolve('開門。');
+  await Promise.all([send,pending]);
+  assert.deepEqual(f.observed,action==='edit'?[owner]:[]);
+  if(action==='edit') assert.deepEqual(f.paints,[]);
+  else {
+    assert.equal(f.paints.at(-1)[1],'開門。');
+    assert.equal(gap.element,owner);
+    assert.equal(f.page.blocks.get(owner).state,'done');
+  }
+  assert.deepEqual([f.page.pending,f.page.failed],[0,0]);
+});
+
+test('a closed port after scrolling can retry only the body',async()=>{
+  const {f,owner,prev,move}=articlePair(), messages=[];
+  f.env.T.requestTranslation=globalThis.VocaLumeReaderText.requestTranslation;
+  Object.assign(f.env,{previews:new Map(),nextPreview:0,noteLanes(){},
+    chrome:{runtime:{sendMessage:async m=>{
+      messages.push(m);
+      if(m.type==='reader-translate'){
+        move(-2000);
+        throw Error('port closed before a response');
+      }
+      return {ok:true,text:'開門。'};
+    }}}});
+  vm.runInContext(part('async function request(', 'function translate(text, {'),f.env);
+  const task=f.start(owner);
+  await Promise.all([task,f.dispatch()]);
+  assert.equal(messages[0].pageHeading,prev.source);
+  assert.deepEqual(messages.map(m=>m.type),['reader-translate','translate']);
+  assert.deepEqual(Object.keys(messages[1]).sort(),['direction','priority','text','type']);
+  assert.equal(messages[1].text,owner.source);
+  assert.deepEqual(f.paints,[[owner,'開門。']]);
+});
+
+for(const action of ['edit','scroll','member']) test('local batch checks its actual inputs — '+action,async()=>{
+  const {f,owner,prev,second,move}=articlePair();
+  for(let i=0;i<5;i++) f.add('Extra paragraph.');
+  let reply, message;
+  Object.assign(f.env,{jumped:false,urgent:[],parallel:()=>false,
+    chrome:{runtime:{sendMessage:m=>new Promise(resolve=>{reply=resolve;message=m;})}},
+    schedule:(run,priority,owner,size,wide,pack,key,selection,group)=>
+      new Promise((resolve,reject)=>f.queue.push({run,owner,pack,key,group,resolve,reject}))});
+  const api=vm.runInContext(part('const lineOwners =','  // A short visible navigation list')+
+    part('async function sendLines(', '// Give an article')+'({takeLines,sendLines})',f.env);
+  const tasks=[f.start(owner),f.start(second)];
+  const batch=api.takeLines(f.queue.shift());
+  const pending=api.sendLines(batch);
+  assert.equal(message.pageHeading,prev.source);
+  if(action==='edit') prev.source=f.page.blocks.get(prev).source='The musicians arrived.';
+  if(action==='member') second.source='A new sentence.';
+  if(action==='scroll') move(-2000);
+  reply({ok:true,text:'園丁開門。\n天黑前關上門。'});
+  await Promise.all([pending,...tasks]);
+  assert.equal(f.observed.length,action==='scroll'?0:2);
+  assert.equal(f.paints.length,action==='scroll'?2:0);
+  if(action==='scroll') {
+    const outputs=new Map(f.paints);
+    assert.equal(outputs.get(owner),'園丁開門。');
+    assert.equal(outputs.get(second),'天黑前關上門。');
+  } else {
+    assert.ok(f.observed.includes(owner) && f.observed.includes(second));
+  }
+  assert.deepEqual([f.page.pending,f.page.failed,f.queue.length],[0,0,0]);
+});
+
+for(const action of ['queued','sent','copy','provider']) test('shared replacement ownership — '+action,async()=>{
+  const f=fixture('replace'), a=f.add('Same source.'), b=f.add('Same source.');
+  a.parts=[a.source]; b.parts=[b.source];
+  const old=f.start(a), copy=f.start(b);
+  const edit=()=>{a.parts[0]=a.source='New source.';};
+  if(action==='queued') edit();
+  const send=f.dispatch();
+  assert.equal(f.calls.length,action==='queued'?0:1);
+  if(action==='sent') { edit(); f.calls[0].resolve('正常副本'); }
+  if(action==='copy') { b.parts[0]=b.source='New source.'; f.calls[0].resolve('正常副本'); }
+  if(action==='provider') f.calls[0].reject(Error('offline'));
+  await Promise.all([old,copy,send]);
+  if(action==='queued'){
+    assert.equal(f.queue.length,1);
+    assert.equal(f.queue[0].owner,b);
+    const next=f.dispatch();
+    f.calls[0].resolve('正常副本');
+    await next; await settle();
+  }
+  assert.equal(f.calls.length,1);
+  assert.deepEqual([f.queue.length,f.page.pending],[0,0]);
+  assert.deepEqual(f.observed,action==='provider'?[]:[action==='copy'?b:a]);
+  assert.deepEqual(f.writes,action==='provider'?[]:['正常副本']);
+  assert.deepEqual([f.page.done,f.page.failed],action==='provider'?[0,2]:[1,0]);
+});
 
 function navigation(f) {
   const events={}, listen=(name,callback)=>{events[name]=callback;};

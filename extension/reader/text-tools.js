@@ -495,7 +495,32 @@
     return document.visibilityState === 'visible' && articleAllowed(node) &&
       !!readableParagraph(node, blocks, run, direction);
   }
-  function articleHeading(owner, blocks, direction, run) {
+  // Only the normal visibility checks may select a reference for transport.
+  // For a reply already in flight, watch the approved text and its adjacency
+  // without requiring the reader to stay in the original viewport.
+  function articleHeading(owner, blocks, direction, run, remember) {
+    const heading = selectArticleHeading(owner, blocks, direction, run);
+    if (heading && remember) {
+      const parent = owner.parentElement, path = [];
+      let cursor = owner, found = false;
+      for (let n = 0; n < 8; n++) {
+        const node = precedingParagraph(cursor), source = blocks.get(node)?.source;
+        if (!source) break;
+        path.push({node, source});
+        if (previousExcerpt(source, direction) === heading) { found = true; break; }
+        cursor = node;
+      }
+      remember(() => found && owner.parentElement === parent && path.every(({node, source}, i) => {
+        const entry = blocks.get(node);
+        return node.isConnected && node.parentElement === parent && entry?.run === run && entry.source === source &&
+          precedingParagraph(i ? path[i-1].node : owner) === node && !node.closest(privateArea) &&
+          node.firstChild?.nodeType === 3 && node.firstChild.nodeValue.trim() === source &&
+          [...node.childNodes].slice(1).every(n => n.nodeType === 1 && n.matches('span.vlr-tr[data-vlr]'));
+      }));
+    }
+    return heading;
+  }
+  function selectArticleHeading(owner, blocks, direction, run) {
     if (!run || !articleAllowed(owner)) return '';
     const prev = precedingParagraph(owner);
     if (!prev || prev.parentElement !== owner.parentElement || !prev.matches('p')) return '';

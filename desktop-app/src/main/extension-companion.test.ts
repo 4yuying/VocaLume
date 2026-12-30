@@ -937,9 +937,14 @@ it('lets the browser open its capture while installed models load, and never whi
     await until(() => expect(of(222)[0]).toMatchObject({ ok: true }))
     expect(pipeline.active).toBe(true)
     settings.speechToneMode = 'ww'
+    Object.assign(pipeline, { captionPair: { source: 'ja', target: 'en' } })
+    Object.assign(settings, { sourceLanguage: 'auto', targetLanguage: 'zh' })
     send(223, 'init', { ...pair, failureOwner: 'retired', retrySpeechToneMode: '草' })
     await until(() => expect(of(223)[0]).toMatchObject({ ok: true }))
     expect(settings.speechToneMode).toBe('ww')
+    expect(settings).toMatchObject({ sourceLanguage: 'auto', targetLanguage: 'zh' })
+    Object.assign(settings, pair)
+    Object.assign(pipeline, { captionPair: undefined })
     pipeline.emit('recognizer-failed', new Error('private host path'))
     pipeline.emit('recognizer-failed', new Error('duplicate'))
     send(224, 'stop')
@@ -1112,9 +1117,20 @@ it('honours either translation switch, reports capability and resumes legacy dec
     expect(loadTextModel.mock.calls).toHaveLength(prior)
     expect(pipeline.process).not.toHaveBeenCalled()
     expect(await request('translate', { translationEnabled: false, text: 'テスト' })).toMatchObject(disabled)
+    // The App can save a different source or target while the tab only transcribes.
+    const beforeRebuild = vi.mocked(startPipeline).mock.calls.length
+    Object.assign(pipeline, { captionPair: { source: 'ja', target: 'zh' } })
+    for (const [sourceLanguage, targetLanguage] of [['yue', 'zh'], ['ja', 'en']]) {
+      Object.assign(settings, { sourceLanguage, targetLanguage })
+      expect(await request('decode', { audio })).toMatchObject({ ok: false, error: expect.stringContaining('語言已變更') })
+      expect(startPipeline).toHaveBeenCalledTimes(beforeRebuild)
+      expect(pipeline.process).not.toHaveBeenCalled()
+    }
+    Object.assign(settings, { sourceLanguage: 'ja', targetLanguage: 'zh' })
     expect(await request('decode', { audio })).toMatchObject({ result: { translated: '新譯文' } })
     expect(pipeline.transcribe).toHaveBeenCalledTimes(2)
     expect(pipeline.process).toHaveBeenCalledOnce()
+    Object.assign(pipeline, { captionPair: undefined })
 
     pipeline.active = true
     pipeline.currentConfig = { translatorEngineId: 'plamo-3' }
@@ -1168,6 +1184,10 @@ it('honours either translation switch, reports capability and resumes legacy dec
       settings.translationEngine = 'offline-apple'
       expect(await request('init')).toMatchObject({ ok: true })
       await request('cancel-translation')
+      // A later desktop switch to Japanese must not bypass the live Cantonese source check.
+      Object.assign(pipeline, { captionPair: { source: 'yue', target: 'zh' } })
+      expect(await request('decode', { audio })).toMatchObject({ ok: false, error: expect.stringContaining('廣東話') })
+      Object.assign(pipeline, { captionPair: undefined })
       expect(await request('decode', { audio })).toMatchObject({ result: { translated: '新譯文' } })
       expect(settings.translationEngine).toBe('offline-apple')
       policy.lockedEngine = 'apple-translate'

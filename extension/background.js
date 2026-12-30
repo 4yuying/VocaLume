@@ -643,12 +643,15 @@ function presentDesktopCaption(segment){
  }
  if(!caption.final||desktopOrder.length<2||desktopAdvanceTimer!==null)return;
  const hold=caption.translated?Math.min(captionHold*1000,Math.max(1000,caption.translated.length*60)):2000;
+ // The current cue can expire before the reading delay, even if the
+ // user has since increased the hold time for upcoming cues.
+ const expiresAt=items[0]?.id===current?items[0].expiresAt*1000:Infinity;
  desktopAdvanceTimer=setTimeout(()=>{
   desktopAdvanceTimer=null;
   if(!running)return;
   desktopDelivered.add(desktopOrder.shift());desktopSettledAt=0;
   if(desktopOrder.length)presentDesktopCaption(desktopOrder[0]);
- },Math.max(0,hold-(Date.now()-desktopSettledAt)));
+ },Math.max(0,Math.min(desktopSettledAt+hold,expiresAt)-Date.now()));
 }
 function cancelTranslations(){translationPending=null;publishedId=-1;for(const controller of captionRequests.values())controller.abort();captionRequests.clear();}
 async function translateCaption(text,signal,direction=pair(speechFrom,speechTo),configured,glossary=[],liveCaption=true,reference,final=false,onPreview){
@@ -939,7 +942,7 @@ async function translateItem(job){
   if(gate.session===job.session&&job.item.id>publishedId&&!expiredTranslation(job.item)&&
      (job.item.source!=='native'||(gate.latest===job.item&&!hiddenNativeCue(job.item)))){
    publishedId=job.item.id;job.item.translated=result;job.item.pending=false;job.item.error='';job.item.expiresAt=Date.now()/1000+captionHold;items.length=0;items.push(job.item);
-   if(job.item.source!=='native')cueCursor.markDelivered(job.item.speechId,job.fullSpeechText,job.item.original);
+   if(job.item.source!=='native')cueCursor.markDelivered(job.item.speechId,job.fullSpeechText,job.item.original,job.item);
    lastError='';diagnostics.translationMs=Date.now()-job.started;diagnostics.chineseLagMs=job.item.audioEndAt?Date.now()-job.item.audioEndAt:diagnostics.translationMs;
    settleBrowserFinal(job.item,'translated');pushSubtitle(job.item);
   }else if(gate.session===job.session)settleBrowserFinal(job.item,'superseded');
@@ -965,20 +968,39 @@ function addTranscript(m){
  // Translate exactly the short source cue displayed, retaining the full ASR
  // hypothesis in the worker for agreement and overlap alignment.
  const fullSpeechText=m.text;
+ let repeatedCue=false;
  if(m.source!=='native'){
-  m.text=cueCursor.select(m.text,m.id);
+  const latest=gate.latest;
+  const cue=cueCursor.resolve(m.text,m.id,!m.partial&&latest&&latest.speechId===m.id&&!latest.final&&latest.source===m.source);
+  m.text=cue.text;
   // Keep the whole clause for translation; CSS controls visible line length.
   // Cutting the last 44 characters here discarded subjects and negation.
- }
- if(m.source!=='native'){
   lastSpeechId=m.id;
   // Only a full ASR pass can contradict a pending preview. A token
   // fragment may have displayed the new wording already.
   if(!m.partial){
+   // Split a repeated sentence only once, while the delivered item is latest.
+   repeatedCue=cue.after===gate.latest;
+   // A delivered reading needs no pending prefix. A shorter preview could
+   // otherwise arrive after confirmation and replace the restored pair.
    const revised=job=>!job.item.final&&job.item.source!=='native'&&job.item.speechId===m.id&&
-    job.item.original!==m.text&&!fullSpeechText.startsWith(job.fullSpeechText);
+    (cue.confirmed||(job.item.original!==m.text&&!fullSpeechText.startsWith(job.fullSpeechText)));
    if(translationPending&&revised(translationPending))translationPending=null;
    for(const [job,controller] of captionRequests)if(revised(job))controller.abort();
+   // A full reading can retract an uncommitted suffix even when both
+   // occurrences display the same text. Keep the original deadline.
+   const draft=gate.latest;
+   if(cue.confirmed&&draft&&draft!==cue.confirmed&&!draft.final&&
+      draft.speechId===m.id&&draft.source===m.source){
+    if(cue.retracted&&items[0]?.speechId===m.id&&items[0].source===m.source){
+     // A translated preview may already be on screen. Restore the old deadline.
+     items.length=0;
+     if(fresh(cue.confirmed))items.push(cue.confirmed);
+     // A live final is pushed by the normal promotion below.
+     if(!items.length||!m.final)pushSubtitle(items[0]??null);
+    }else if(items[0]===draft){items.length=0;pushSubtitle(null);}
+    gate.latest=cue.confirmed;
+   }
   }
  }
  // Show raw token revisions as source text and leave the network free for
@@ -994,7 +1016,7 @@ function addTranscript(m){
   translateItem({session:m.session,item,fullSpeechText,reference:cueReferences.get(item),started:Date.now()});
  };
  // An explicit end separates identical legacy CC cues without speech IDs.
- if(gate.latest?.original===m.text && !gate.latest.expired && gate.latest.speechId===m.id && gate.latest.source===m.source){
+ if(!repeatedCue&&gate.latest?.original===m.text && !gate.latest.expired && gate.latest.speechId===m.id && gate.latest.source===m.source){
   const item=gate.latest;
   item.provisional=Boolean(m.provisional);
   if(m.source!=='native'&&m.final&&!item.final){
@@ -1155,6 +1177,7 @@ async function negotiateCapture(op, fields, timeout, checkStart) {
    const supported=await supportsSourceOnly();
    checkClaim();
    if(epoch!==translationEpoch)continue;
+   if(supported===null)throw new Error('請先開啟 VocaLume 桌面 App 再試一次。若已開啟，請檢查擴充連線與版本。');
    if(!supported||!sourceOnlyCapable)throw new Error(updateApp);
    verifiedPort=desktopClient?.port;
   }
@@ -1269,6 +1292,8 @@ async function startCapture(tabId){
   desktopPerformance=selected?.performance??desktopPerformance;
  }else selected=await browserCaptureClaim(fields,checkStart);
  checkStart();
+ // A matching language pair cannot isolate one player's sound from system audio.
+ if(playerAudio&&['shared','incompatible'].includes(selected?.role))throw new Error('請先停止桌面 App 收音，再使用「僅影片聲音」。');
  if(selected?.role==='incompatible'){
   throw new Error(selected.reason==='audio-source'?'桌面 App 正在使用其他音訊來源。請在 App 選系統音訊，或先停止桌面字幕。':'桌面 App 的字幕語言和 Chrome 設定不同。請選相同語言，或先停止桌面字幕。');
  }
@@ -1514,12 +1539,16 @@ function supportsSourceOnly(){
  const probe=statusProbe={port:desktopClient?.port};
  const current=()=>statusProbe===probe&&probe.port===desktopClient?.port;
  probe.promise=request.then(info=>{
-  if(!current())return false;
+  if(!current())return null;
   desktopPaused=info?.translationEnabled===false;
-  return sourceOnlyCapable=info?.supportsTranscriptionOnly===true;
+  sourceOnlyCapable=info?.supportsTranscriptionOnly===true;
+  // A non-launching host can report an idle desktop without reaching the App.
+  // null means unverified. Only explicit support can authorize an init.
+  if(info?.desktopUI===false&&info.captureActive===false&&info.supportsTranscriptionOnly===undefined)return null;
+  return sourceOnlyCapable;
  },()=>{
   if(current())sourceOnlyCapable=false;
-  return false;
+  return null;
  }).finally(()=>{if(statusProbe===probe)statusProbe=null;});
  return probe.promise;
 }

@@ -24,7 +24,7 @@ function progress() {
   if (progressFrame) return;
   progressFrame = requestAnimationFrame(() => {
     progressFrame = 0;
-    if (!powered || pausedDocument) return;
+    if (!powered || pausedDocument || document.body.dataset.mode === 'original') return;
     const {done, total, failed} = state;
     if (failed && done >= total) setStatus(t('部分文字未能翻譯，已保留原文。'));
     else if (total) setStatus(done < total ? t('翻譯中 {done}/{total}', {done, total}) : t('已翻譯 {done} 段', {done}));
@@ -239,20 +239,30 @@ async function textBlocks(page, viewport) {
   return T.groupPdfItems(items);
 }
 
-async function ocrBlocks(canvas, cssScale, documentVersion) {
-  state.ocr ??= import('./ocr-engine.mjs');
+const deferredScans = new Set();
+const canScan = () => powered && !pausedDocument && document.body.dataset.mode !== 'original';
+async function scanPage(page, documentVersion) {
+  // Leave the row unobserved until an explicit mode change. Even a late
+  // intersection record must not requeue it while the reader is paused.
+  if (!canScan()) { deferredScans.add(page); return; }
+  state.ocr ??= import('./ocr-engine.mjs').catch(error => { state.ocr = null; throw error; });
   const {recognize} = await state.ocr;
+  if (documentVersion !== state.documentVersion) return;
+  if (!canScan()) { deferredScans.add(page); return; }
+  const {canvas, cssScale} = page.scan;
   const context = canvas.getContext('2d', {willReadFrequently: true});
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-  if (documentVersion !== state.documentVersion) return [];
-  if (powered && !pausedDocument) setStatus(t('正在辨識畫面上的文字…'));
+  setStatus(t('正在辨識畫面上的文字…'));
   const result = await recognize({width: canvas.width, height: canvas.height, data: pixels.data}, (loaded, total) => {
-    if (powered && !pausedDocument && documentVersion === state.documentVersion) setStatus(t('第一次使用要下載文字辨識模型（23 MB）… {percent}%', {percent: Math.round(100 * loaded / total)}));
+    if (canScan() && documentVersion === state.documentVersion) setStatus(t('第一次使用要下載文字辨識模型（23 MB）… {percent}%', {percent: Math.round(100 * loaded / total)}));
   });
-  return T.groupOcrRegions(result.regions, {minConfidence: 0.6}).map(block => ({
+  if (documentVersion !== state.documentVersion) return;
+  const blocks = T.groupOcrRegions(result.regions, {minConfidence: 0.6}).map(block => ({
     text: block.text, lineHeight: block.glyph / cssScale,
     box: {x: block.box.x / cssScale, y: block.box.y / cssScale, w: block.box.w / cssScale, h: block.box.h / cssScale}
   }));
+  page.scan = null;
+  finishPage(page, blocks);
 }
 
 // Canvas and OCR preparation have their own two slots. Do not hold them
@@ -269,6 +279,9 @@ function preparePages() {
     preparing++;
     renderPage(page, version).catch(() => {
       if (version !== state.documentVersion) return;
+      // A model load or recognition can reject after the reader paused.
+      // Retain the original canvas and retry only on an explicit resume.
+      if (page.scan && !canScan()) { deferredScans.add(page); return; }
       page.failed = true;
       if (powered && !pausedDocument) setStatus(t('翻譯失敗，請再試一次。'));
     }).finally(() => {
@@ -293,6 +306,7 @@ function sizePage(page, {scale, view}) {
 async function renderPage(page, documentVersion) {
   if (page.rendering) return;
   page.rendering = true;
+  if (page.scan) return scanPage(page, documentVersion);
   if (!page.pdf) {
     const pdfPage = await state.pdf.getPage(page.number);
     if (documentVersion !== state.documentVersion) return;
@@ -307,12 +321,15 @@ async function renderPage(page, documentVersion) {
   page.sheet.prepend(canvas);
   await page.pdf.render({canvasContext: canvas.getContext('2d'), viewport: page.pdf.getViewport({scale: page.scale * ratio})}).promise;
   if (documentVersion !== state.documentVersion) return;
-  let blocks = await textBlocks(page, viewport);
+  const blocks = await textBlocks(page, viewport);
   if (documentVersion !== state.documentVersion) return;
   if (blocks.length === 0) {
-    blocks = await ocrBlocks(canvas, ratio, documentVersion);
+    page.scan = {canvas, cssScale: ratio};
+    return scanPage(page, documentVersion);
   }
-  if (documentVersion !== state.documentVersion) return;
+  finishPage(page, blocks);
+}
+function finishPage(page, blocks) {
   page.blocks = blocks;
   state.total += blocks.length;
   for (const block of blocks) drawBlock(page, block);
@@ -365,6 +382,7 @@ async function openPdf(data, name) {
   const documentVersion = ++state.documentVersion;
   state.observer?.disconnect();
   preload.clear();
+  deferredScans.clear();
   state.pdf?.destroy().catch(() => {});
   state.pdf = null;
   resetTranslations();
@@ -374,7 +392,8 @@ async function openPdf(data, name) {
   state.total = state.done = 0;
   $('#name').textContent = name || '';
   document.title = (name ? name + ' · ' : '') + 'VocaLume PDF';
-  setStatus(t('翻譯中…'));
+  setStatus(!powered || pausedDocument ? t('翻譯已暫停，保留原文與記錄。') :
+    canScan() ? t('翻譯中…') : '');
   try {
     const [module, bytes] = await Promise.all([pdfjs ?? import('./vendor/pdfjs/pdf.min.mjs'), data]);
     if (documentVersion !== state.documentVersion) return;
@@ -436,7 +455,18 @@ function setMode(mode) {
     resetTranslations();
     queuePages(state.pages);
   }
+  const previous = document.body.dataset.mode;
   document.body.dataset.mode = mode;
+  if (state.pdf && mode === 'original') setStatus('');
+  if (state.pdf && previous === 'original' && mode !== 'original') progress();
+  if (canScan() && deferredScans.size) {
+    // Reuse the original canvases and the two preparation slots, nearest pages first.
+    for (const page of deferredScans) {
+      page.rendering = false;
+      state.observer.observe(page.row);
+    }
+    deferredScans.clear();
+  }
   if (mode !== 'original' && deferredFits.size) {
     for (const block of deferredFits) fitBlock(block);
     deferredFits.clear();

@@ -204,7 +204,7 @@
     // again now, exactly as for a single paragraph.
     const {heading, direction, run} = first.pack;
     const reference = direction === 'en-zh' && heading &&
-      T.articleHeading(first.owner, page.blocks, direction, run) === heading ? heading : '';
+      T.articleHeading(first.owner, page.blocks, direction, run, check => { first.pack.referenceCurrent = check; }) === heading ? heading : '';
     return {jobs, text: plan.text, reference};
   }
   // A short visible navigation list can leave the viewport while the
@@ -244,7 +244,8 @@
   }
   async function sendLines(batch) {
     const {jobs, text, reference} = batch;
-    const {direction, run} = jobs[0].pack;
+    const {direction, run, referenceCurrent} = jobs[0].pack;
+    const parent = jobs[0].owner.parentElement;
     let results;
     try {
       // Dedicated local-only route, no generic reader/cloud fallback.
@@ -255,13 +256,19 @@
     }
     // Without an extra reference, the ordered rows are the whole model input.
     // Keep only their identities for navigation, including any discarded row.
-    const parent = jobs[0].owner.parentElement;
+    // All rows used the same input, even when one row's own heading was empty.
+    if (results && ((reference && referenceCurrent && !referenceCurrent()) ||
+        !jobs.every((job, i) => job.owner.parentElement === parent &&
+          (!i || adjacentLines(jobs[i-1].owner, job.owner)) && lineCurrent(job)))) {
+      for (const job of jobs) job.reject(Object.assign(new Error('cancelled'), {staleBlock: job.pack.entry}));
+      return;
+    }
     const group = results && !reference && parent && {direction, parent: new WeakRef(parent),
       rows: jobs.map(job => new WeakRef(job.owner))};
     const retry = [];
     for (let i = 0; i < jobs.length; i++) {
       const job = jobs[i];
-      if (!lineCurrent(job)) job.reject(new Error('cancelled'));
+      if (!results && !lineCurrent(job)) job.reject(new Error('cancelled'));
       else if (results) {
         job.pack.entry.contextual = !group;
         if (group) job.pack.entry.lineGroup = group;
@@ -441,7 +448,9 @@
       // selection or page block through a newly chosen translator.
       const runtime = {sendMessage(message) {
         if (generation !== epoch || !extensionOn) throw new Error('cancelled');
-        if (message.type === 'translate' && retryAllowed && !retryAllowed()) throw new Error('cancelled');
+        // The legacy retry carries the body alone. Never replay a reference
+        // through this route, even if the original paragraph is still current.
+        if (message.type === 'translate' && retryAllowed && (message.pageHeading || !retryAllowed())) throw new Error('cancelled');
         return chrome.runtime.sendMessage(message);
       }};
       const response = await T.requestTranslation(runtime, {text, direction, priority, local, ...(pageRun && {pageRun}), ...(pageRun && pageHeading && {pageHeading}), ...(prose && {prose}), ...(opening && {opening}), ...(previewId && {previewId}), glossary: T.matchingTerms(text, glossary)});
@@ -455,7 +464,7 @@
     } finally { previews.delete(previewId); }
   }
   /** Translates one block of text into the reading language. Resolves '' when nothing to do. */
-  function translate(text, {priority = false, local = false, lang = pageLang(), plain = text, onPreview, owner, reviewed} = {}) {
+  function translate(text, {priority = false, local = false, lang = pageLang(), plain = text, onPreview, owner, reviewed, sourceCurrent} = {}) {
     const source = String(text || '').trim();
     const direction = T.directionFor(plain, settings.target, lang);
     if (!direction || !T.isTranslatable(plain)) return Promise.resolve('');
@@ -498,6 +507,7 @@
       !!owner?.matches('p') && !owner.closest('[role="log"],[role="feed"],[aria-live],[contenteditable],blockquote,aside,nav,footer,[class*="chat" i],[class*="comment" i],[id*="chat" i],[id*="comment" i],[itemprop="comment"]') &&
       !/(?:^|\.)(?:youtube\.com|twitch\.tv|discord\.com|x\.com|twitter\.com|tiktok\.com|bilibili\.com)$/iu.test(host);
     // The context is keyed locally and separately from the text to translate.
+    let headingCurrent;
     const heading = !fill && settings.desktop && extensionOn && !priority && page.mode === 'bilingual' &&
       (direction === 'en-zh' || direction === 'ja-zh') && owner?.matches(':is(main > article,body > article,main > article > section,body > article > section) > p') &&
       !settings.glossary.length && !glossary.length && !prose && (source.length >= (direction === 'ja-zh' ? 12 : 60) ||
@@ -505,7 +515,7 @@
          /\b(?:their|his|her|its|that|those|this|these|them|then|ones|others|the same|instead|another|former|latter|he|she|they|it|too|either)\b/iu.test(source))) &&
       source.length <= (direction === 'ja-zh' ? 230 : 420) && !source.includes('<i') &&
       !owner.closest('aside,nav,footer,figure,blockquote,[aria-live],[contenteditable],[role="feed"],[role="log"],[class*="chat" i],[class*="comment" i],[itemprop="comment"]')
-        ? T.articleHeading(owner, page.blocks, direction, run) : '';
+        ? T.articleHeading(owner, page.blocks, direction, run, check => { headingCurrent = check; }) : '';
     // A current, standalone label may use a separate decoder sequence.
     // It provides no context and cannot join live, form or selection work.
     const label = !priority && !local && !prose && !heading && settings.desktop &&
@@ -525,10 +535,21 @@
     // never create work, change the source key or replace the first answer.
     if (reviewed && (reviewed.key !== key || !reviewed.task || memo.get(key) !== reviewed.task)) return Promise.resolve('');
     if (block && !reviewed) {
+      // A stopped reader may still own a pending port retry. Keep completed
+      // hits, but a later run must not inherit that retry's cancellation.
+      const pendingRun = page.pendingRuns?.get(memo.get(key));
+      if (pendingRun !== undefined && pendingRun !== run) memo.delete(key);
       block.key = key;
       // A replacement can contain several groups. Any one may use its neighbour.
       if (hinted || heading) block.contextual = true;
     }
+    // A same-URL edit can change the reference without touching the sentence.
+    // Check each consumer separately, including readers of a shared promise.
+    let usedHint = hinted && memo.has(key), usedHeading = heading && memo.has(key);
+    const inputCurrent = block && !reviewed && !fill && (sourceCurrent || hinted || heading) && ((final = false) =>
+      generation === epoch && page.run === run && location.href === page.route && page.blocks.get(owner) === block &&
+      (!sourceCurrent || sourceCurrent()) && (!usedHint || termContext() === context) &&
+      (!usedHeading || (headingCurrent ? headingCurrent() : final && T.articleHeading(owner, page.blocks, direction, run) === heading)));
     if (!memo.has(key)) {
       let lostHint = false;
       const article = owner && !priority && !local && !glossary.length && !settings.glossary.length &&
@@ -561,12 +582,13 @@
         if (failed || generation !== epoch || !extensionOn || (!priority && owner && (page.run !== run || location.href !== page.route))) {
           throw new Error('cancelled');
         }
-        if (owner?.isConnected === false || (!priority && owner && ((block && page.blocks.get(owner) !== block) ||
+        if ((sourceCurrent && !sourceCurrent()) || owner?.isConnected === false || (!priority && owner && ((block && page.blocks.get(owner) !== block) ||
             !automaticPageAllowed(owner, source) || (page.mode === 'bilingual' && blockSource(owner) !== source)))) {
           const error = new Error('cancelled');
           // No part was sent. A duplicate may still be readable under its own
           // context. Never promote a failed provider call or a local-only job.
-          if (block && !priority && !local && !fill && parts.length === 1 && page.mode === 'bilingual') error.lostOwner = block;
+          if (block && !priority && !local && !fill && parts.length === 1 &&
+              (page.mode === 'bilingual' || sourceCurrent)) error.lostOwner = block;
           throw error;
         }
         // The engine and native port can avoid emitting every partial token
@@ -603,9 +625,11 @@
               return String(reply.text || '').trim();
             });
         }
+        if (hinted && !lostHint) usedHint = true;
+        if (excerpt) usedHeading = true;
         if (look && excerpt) look.parts[index].heading = excerpt;
         const response = request(part, direction, priority, local, lostHint ? user : glossary, preview ? value => {
-          if (generation === epoch && extensionOn) show(index, value, false);
+          if (generation === epoch && extensionOn && (!inputCurrent || inputCurrent())) show(index, value, false);
         } : undefined, prose,
           parallel() ? !priority && owner && page.run === run && location.href === page.route && !owner.closest(CHATTER) ? run : undefined :
           !priority && (follower || opener) && page.run === run && location.href === page.route && page.blocks.size >= 8 &&
@@ -620,9 +644,9 @@
           !owner.closest('[role="log"],[role="feed"],[aria-live],[contenteditable],aside,nav,footer,blockquote,[class*="chat" i],[class*="comment" i],[itemprop="comment"]'))) ? run : undefined, excerpt, !priority && !index && !!page.opening?.has(owner),
           owner && (() => !failed && page.active && page.run === run && location.href === page.route &&
             page.blocks.get(owner) === block && block?.state === 'busy' && automaticPageAllowed(owner, source) &&
-            (page.mode !== 'bilingual' || blockSource(owner) === source)));
+            (page.mode !== 'bilingual' || blockSource(owner) === source) && (!inputCurrent || inputCurrent())));
         return preview && parts.length > 1 ? response.then(value => {
-          if (generation === epoch && extensionOn) show(index, value, true);
+          if (generation === epoch && extensionOn && (!inputCurrent || inputCurrent())) show(index, value, true);
           return value;
         }) : response;
       }, priority, owner, part.length,
@@ -637,6 +661,7 @@
       if (jobs.length > 1) for (const job of jobs) job.catch(() => { failed = true; });
       const task = group.task = Promise.all(jobs)
         .then(values => {
+          if (block) page.pendingRuns.delete(task);
           if (look && settings.review && page.active && page.run === run && generation === epoch &&
               page.route === location.href && memo.get(key) === task && page.blocks.get(owner) === block) {
             look.parts.forEach((part, index) => { part.value = values[index]; });
@@ -644,6 +669,7 @@
           }
           return joined(values);
         });
+      if (block) (page.pendingRuns ??= new WeakMap()).set(task, run);
       task.catch(() => { if (memo.get(key) === task) memo.delete(key); });
       if (hinted) task.then(() => {
         if (lostHint && memo.get(key) === task) memo.delete(key);
@@ -667,7 +693,13 @@
     }
     // Apply only after the engine has validated every part. Keep the memo
     // and interactive/selection requests independent of the display style.
-    const task = reviewed ? Promise.resolve(reviewed.value) : memo.get(key);
+    let task = reviewed ? Promise.resolve(reviewed.value) : memo.get(key);
+    if (inputCurrent) {
+      const check = () => {
+        if (!inputCurrent(true)) throw Object.assign(new Error('cancelled'), {staleBlock: block});
+      };
+      task = task.then(value => { check(); return value; }, error => { check(); throw error; });
+    }
     if (!owner || page.mode !== 'bilingual' || priority || prose || !settings.desktop || settings.target !== 'zh' ||
         settings.glossary.length || glossary.length || !owner.matches(':is(main > article,body > article,main > article > section,body > article > section) > p') ||
         source.length > (direction === 'ja-zh' ? 230 : 420) ||
@@ -776,6 +808,7 @@
   // as <i1>…</i1>, so they end up around the right words and keep working.
   const UNTOUCHED = 'script,style,noscript,template,svg,math,textarea,select,button,iframe,[contenteditable]:not([contenteditable="false"]),[data-vlr]:not([data-vlr-seg]),.vlr-tr';
   const KEPT = 'code,kbd,samp,[translate="no"],.notranslate';
+  const GROUP_BREAKS = new Set(['BR','BUTTON','INPUT','TEXTAREA','SELECT','IFRAME']);
   const INLINE_DISPLAY = /^(?:inline$|contents|ruby)/u;
   function blockOf(element) {
     while (element?.parentElement && INLINE_DISPLAY.test(getComputedStyle(element).display)) element = element.parentElement;
@@ -799,13 +832,18 @@
       const owner = blockOf(parent.closest('ruby') || parent);
       if (!group || owner !== block) { group = []; groups.push(group); block = owner; }
       // Furigana belongs to the original words, so it goes away with them.
-      group.push({node, parent, block, host: block.parentNode, start, end, original: node.nodeValue, keep, text: keep || parent.closest('rt,rp') ? '' : node.nodeValue.slice(start, end)});
+      group.push({node, parent, block, host: block.parentNode, start, end, original: node.nodeValue, keep,
+        before: node.previousSibling, after: node.nextSibling,
+        text: keep || parent.closest('rt,rp') ? '' : node.nodeValue.slice(start, end)});
     };
     if (root.nodeType === 3) add(root);
     else {
       const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        if (node.nodeType === 1) { if (node.tagName === 'BR') group = null; } else if (!range || range.intersectsNode(node)) add(node);
+        if (node.nodeType === 1) {
+          // An excluded control still separates the words on its two sides.
+          if (GROUP_BREAKS.has(node.tagName)) group = null;
+        } else if (!range || range.intersectsNode(node)) add(node);
       }
     }
     return groups.filter(slots => slots.some(slot => slot.text.trim()));
@@ -835,8 +873,21 @@
   /** Puts `elements` (siblings) into a new order without disturbing anything between them. */
   function arrange(elements, order) {
     if (elements.every((element, index) => element === order[index])) return;
-    const marks = elements.map(element => { const mark = document.createComment(''); element.before(mark); return mark; });
-    order.forEach((element, index) => marks[index].replaceWith(element));
+    const marks = elements.map((element, index) => {
+      if (element === order[index]) return null;
+      const mark = document.createComment('');
+      element.before(mark);
+      return mark;
+    });
+    order.forEach((element, index) => {
+      const mark = marks[index];
+      if (!mark) return;
+      // Keep focus on the same link where atomic moves are supported.
+      if (element.isConnected && typeof mark.parentNode.moveBefore === 'function' && element.contains(document.activeElement)) {
+        mark.parentNode.moveBefore(element, mark);
+        mark.remove();
+      } else mark.replaceWith(element);
+    });
   }
   function writeSlots(slots, text) {
     const target = slots.reduce((best, slot) => (slot.text.trim().length > (best?.text.trim().length ?? -1) && slot.text ? slot : best), null) || slots[0];
@@ -862,7 +913,8 @@
   const sameSlot = slot => slot.node.parentElement === slot.parent &&
     slot.block.parentNode === slot.host && (slot.parent === slot.block || slot.block.contains(slot.node));
   function originalLayout({slots, tags, base, host}) {
-    return base.parentNode === host && slots.every(slot => slot.node.isConnected && sameSlot(slot) && slot.node.nodeValue === slot.original) &&
+    return base.parentNode === host && slots.every(slot => slot.node.isConnected && sameSlot(slot) &&
+        slot.node.nodeValue === slot.original && slot.node.previousSibling === slot.before && slot.node.nextSibling === slot.after) &&
       tags.every(tag => tag.element.parentNode === base && tag.element.previousSibling === tag.before &&
         tag.element.nextSibling === tag.after && tag.slots.every(slot => tag.element.contains(slot.node)));
   }
@@ -882,6 +934,8 @@
       parsed.gaps[0] = lead + parsed.gaps[0].trimStart();
       parsed.gaps[tags.length] = parsed.gaps[tags.length].trimEnd() + trail;
       arrange(elements, order);
+      // Compare the site's neighbours after our temporary gaps are removed.
+      if (moved) swap.positions = order.map(element => ({element, before: element.previousSibling, after: element.nextSibling}));
       gaps.forEach((gap, index) => {
         const text = parsed.gaps[index];
         if (gap.length) { writeSlots(gap, text); return; }
@@ -898,19 +952,25 @@
     } else writeSlots(swap.slots, lead + swap.translated.trim() + trail);
     return swap;
   }
-  const swapAlive = swap => swap.base.parentNode === swap.host && swap.slots.every(slot => slot.node.isConnected && sameSlot(slot) && slot.node.nodeValue === slot.written) &&
+  const swapIntact = (swap, live) => swap.base.parentNode === swap.host &&
+    swap.slots.every(slot => (!live || slot.node.isConnected) && sameSlot(slot) && slot.node.nodeValue === slot.written) &&
     swap.created.every(({node, written, parent}) => node.parentNode === parent && node.nodeValue === written);
+  const swapAlive = swap => swapIntact(swap, true);
   function restoreSwap(swap) {
     if (swap.base.parentNode !== swap.host) return;
     // Never reorder a site's edited links, even if their relative order
     // happens to match ours. Unedited slots can still be restored separately.
-    const intact = swapAlive(swap);
+    // Virtual tables can detach an entire row before undo. Its cell and
+    // links must still belong together, but need not be in the document.
+    const intact = swapIntact(swap, false);
     for (const {node, written, parent} of swap.created) {
       if (node.parentNode === parent && node.nodeValue === written) node.remove();
     }
     // Move elements back only while they still stand in the order this swap gave them.
     const parent = swap.elements[0]?.parentNode;
-    const untouched = intact && parent === swap.base && swap.order.every((element, index, all) => element.parentNode === parent &&
+    const samePositions = !swap.positions || swap.positions.every(({element, before, after}) =>
+      element.previousSibling === before && element.nextSibling === after);
+    const untouched = intact && samePositions && parent === swap.base && swap.order.every((element, index, all) => element.parentNode === parent &&
       (!index || all[index - 1].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING));
     if (untouched) arrange(swap.order, swap.elements);
     for (const slot of swap.slots) if (!slot.keep && sameSlot(slot) && slot.node.nodeValue === slot.written) slot.node.nodeValue = slot.original;
@@ -919,7 +979,9 @@
   async function swapGroup(slots, options) {
     const layout = layoutGroup(slots);
     const lang = layout.base.closest('[lang]')?.lang || pageLang();
-    const config = {...options, lang, plain: layout.plain};
+    // Other BR groups can already be translated. Validate this group's own slots.
+    const sourceCurrent = options.owner && (() => originalLayout(layout));
+    const config = {...options, lang, plain: layout.plain, sourceCurrent};
     let translated;
     // An unbalanced response must never empty or repurpose an interactive link.
     // Preserve each boundary and translate its text in place on a failed alignment.
@@ -945,7 +1007,7 @@
           const original = slots.map(slot => slot.text).join('');
           if (!original.trim() || options.cancelled?.()) return original;
           if (pinned && !T.isTranslatable(original)) return original;
-          const value = await translate(original, pinned ? config : {...options, lang});
+          const value = await translate(original, pinned ? config : {...options, lang, sourceCurrent});
           return value ? original.replace(original.trim(), () => value) : original;
         };
         const gaps = await Promise.all(layout.gaps.map(fragment));
@@ -990,6 +1052,29 @@
   function directText(element) {
     for (const node of element.childNodes) if (node.nodeType === 3 && node.nodeValue.trim()) return true;
     return false;
+  }
+  function standaloneInline(element) {
+    return element.matches('a,span,[role="heading"],[role="listitem"]') &&
+      !element.closest('button,pre,code,ruby') && !element.querySelector('p,div,section,li');
+  }
+  // A recycled shell can receive empty rows first and move its text in a
+  // later delivery. Do not retire a label still owned by an inline child.
+  function hasOnlyRows(element) {
+    if (!hasBlockChild(element)) return false;
+    let found = false;
+    for (const node of element.childNodes) {
+      if (node.nodeType === 3 && node.nodeValue.trim()) return false;
+      if (node.nodeType !== 1 || node.hasAttribute('data-vlr')) continue;
+      if (!node.firstChild) continue;
+      if (!isBlockish(node)) {
+        // Decoration owns no text. Keep labels the walker cannot claim on their own.
+        const text = T.elementText(node);
+        if (text && (!standaloneInline(node) || !T.isTranslatable(text) || node.querySelector(deniedPageArea))) return false;
+        continue;
+      }
+      if (!found && !node.matches(SKIP_SELECTOR) && !node.matches(deniedPageArea) && T.elementText(node)) found = true;
+    }
+    return found;
   }
   // Only the next observer delivery owns these moves. Track the actual
   // nodes, since a site can append more text in the very same microtask.
@@ -1112,9 +1197,7 @@
         if (!element.childElementCount || !element.querySelector(deniedPageArea)) found.push(element);
         continue;
       }
-      const inlineGroup = element.matches('a,span,[role="heading"],[role="listitem"]') &&
-        !element.closest('button,pre,code,ruby') && !element.querySelector('p,div,section,li');
-      if (BLOCK_TAGS.has(element.tagName) || CONTAINER_TAGS.has(element.tagName) || inlineGroup) {
+      if (isBlockish(element) || standaloneInline(element)) {
         if (!hasBlockChild(element)) {
           if (element.childElementCount && element.querySelector(deniedPageArea)) continue;
           // Keep separate controls apart in navigation and flex/grid rows.
@@ -1335,10 +1418,17 @@
       }
     } catch (error) {
       if (moved()) return;
+      if (error?.staleBlock === entry && page.blocks.get(element) === entry) {
+        detachBlock(element, entry, true);
+        throttledPill();
+        return;
+      }
       // A recycled card can be the same element with a new registration.
       if (error?.lostOwner && error.lostOwner !== entry && page.blocks.get(element) === entry &&
-          page.active && extensionOn && !contextLost && !recovering && !entry.fill && page.mode === 'bilingual' &&
+          page.active && extensionOn && !contextLost && !recovering && !entry.fill &&
+          (page.mode === 'bilingual' || (page.mode === 'replace' && !entry.retriedOwner)) &&
           element.isConnected && blockSource(element) === source && automaticPageAllowed(element, source)) {
+        if (page.mode === 'replace') entry.retriedOwner = true;
         entry.state = 'waiting';
         promote = true;
         return;
@@ -1613,6 +1703,7 @@
   function resetGaps() {
     clearTimeout(gapTimer); gapTimer = 0;
     page.gaps = []; page.sortedGaps = false; page.endCursor = null;
+    page.reorderAt = Infinity; page.tailGrew = false;
   }
   function canFill() {
     return page.active && page.manual && !settings.autoSites[host] && top && extensionOn && !contextLost &&
@@ -1631,10 +1722,17 @@
   }
   function queueGaps() {
     if (gapTimer || !canFill() || !page.gaps.length || scrollY <= page.entryY || page.pending > 3 ||
-        (page.sortedGaps && page.gaps.at(-1).y > scrollY && (!page.atEnd || page.endCursor === 0))) return;
+        (page.sortedGaps && page.reorderAt > scrollY && page.gaps.at(-1).y > scrollY &&
+         (!page.atEnd || page.endCursor === 0))) return;
     gapTimer = setTimeout(fillGaps, 110);
   }
+  function orderGaps() {
+    page.gaps.sort((a,b) => b.y - a.y);
+    page.sortedGaps = true;
+    page.reorderAt = Infinity;
+  }
   function insertGap(gap) {
+    if (page.reorderAt < Infinity) orderGaps();
     let lo = 0, hi = page.gaps.length;
     while (lo < hi) {
       const mid = (lo + hi) >>> 1;
@@ -1647,27 +1745,42 @@
     if (!canFill() || page.pending > 3 || scrollY <= page.entryY) return;
     if (urgent.length || selectionBusy()) { queueGaps(); return; }
     // A jump can land in whitespace without a single observer entry.
-    // Sort cached coordinates once, off the opening and scroll paths.
-    if (!page.sortedGaps) {
-      page.gaps.sort((a,b) => b.y - a.y);
-      page.sortedGaps = true;
-    }
+    // Reorder a changed suffix only when a lowered ticket can be crossed.
+    if (!page.sortedGaps || page.reorderAt <= scrollY) orderGaps();
     let count = 0, budget = 4 - page.pending;
     while (page.gaps.length && count++ < 80 && budget > 0) {
       let index = page.gaps.length - 1;
       if (page.gaps[index].y > scrollY) {
         // A collapsing banner can leave cached coordinates past the new
-        // document end. Check the remaining tickets once per run, under
+        // document end. Check the remaining tickets once per end sweep, under
         // the same budget. Leave untouched rows available for later scrolls.
         if (!page.atEnd || page.endCursor === 0) break;
         index = Math.min(page.endCursor ?? page.gaps.length, page.gaps.length) - 1;
         page.endCursor = index;
         const ticket = page.gaps[index], node = ticket.element;
         const candidate = page.blocks.get(node);
-        if (!candidate || candidate.gap !== ticket || candidate.state !== 'waiting' ||
-            !node?.isConnected || node.getBoundingClientRect().bottom > 0) continue;
+        if (!candidate || candidate.gap !== ticket || candidate.state !== 'waiting' || !node?.isConnected) continue;
+        const bottom = node.getBoundingClientRect().bottom;
+        if (bottom > 0) {
+          // The tail can grow again before this sweep starts. Keep a row
+          // below us reachable on the next jump even after the cursor ends.
+          if (bottom > innerHeight && !page.tailGrew &&
+              scrollY + innerHeight < document.documentElement.scrollHeight - 3) page.tailGrew = true;
+          // Lower keys stay in the checked suffix. Avoid shifting that
+          // entire suffix on every row when a list reverses.
+          const y = scrollY + bottom;
+          if (y < ticket.y) {
+            ticket.y = y;
+            if (page.gaps[index + 1]?.y > y) page.reorderAt = Math.min(page.reorderAt, y);
+          }
+          continue;
+        }
       }
-      const gap = index === page.gaps.length - 1 ? page.gaps.pop() : page.gaps.splice(index, 1)[0];
+      const gap = page.gaps[index], last = page.gaps.pop();
+      if (last !== gap) {
+        page.gaps[index] = last;
+        page.reorderAt = Math.min(page.reorderAt, last.y);
+      }
       const el = gap.element;
       const entry = page.blocks.get(el);
       if (!entry || entry.gap !== gap || entry.state !== 'waiting' || !gapAllowed(el)) continue;
@@ -1777,6 +1890,12 @@
     // Tail translations can grow the document before pending jobs drain.
     // Keep the end sweep at this scroll position, but rank with live bounds.
     if (atEnd || scrollY !== lastScrollTop) page.atEnd = atEnd;
+    // A later jump may reach the end below the stale ticket keys.
+    // Only rearm if the prior sweep actually found rows beyond the viewport.
+    if (atEnd && page.tailGrew) {
+      page.endCursor = null;
+      page.tailGrew = false;
+    }
     lastScrollTop = scrollY;
     for (const job of queue) {
       const {owner} = job;
@@ -1922,7 +2041,8 @@
         continue;
       }
       if (el.isConnected && blockSource(el) === (entry.rendered ?? entry.source) &&
-          (!entry.swaps || entry.swaps.every(swapAlive))) {
+          (!entry.swaps || entry.swaps.every(swapAlive)) &&
+          !(page.mode === 'bilingual' && el.childElementCount && hasOnlyRows(el))) {
         // A redraw can drop just our finished line while keeping the source.
         // Reuse it once. A site that repeatedly removes it must not start a loop.
         if (entry.state === 'done' && entry.output && entry.output.parentNode !== el) {
@@ -2149,8 +2269,16 @@
     }
     showPill('selection', () => {
       const copy = button(t('複製譯文'), async () => {
-        await navigator.clipboard.writeText(done.map(swap => swap.translated).join('\n')).catch(() => {});
-        copy.textContent = t('已複製');
+        // A site can reuse the same nodes, or the reader can undo just one group.
+        if (cancelled()) return;
+        const text = done.filter(swap => swaps.has(swap) && swapAlive(swap))
+          .map(swap => swap.translated).join('\n');
+        copy.textContent = t('複製譯文');
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+          copy.textContent = t('已複製');
+        } catch { /* Leave the copy action available if permission was denied. */ }
       });
       const restore = button(t('還原原文'), restoreSelections);
       const failed = results.some(result => result.status === 'rejected') ? [message(t('翻譯失敗，請再試一次。'))] : [];
@@ -2952,6 +3080,11 @@
     applySettings(values);
     if (changes.readerReview && !settings.review) { looks.clear(); unread.clear(); }
     const powerChanged = changes.extensionEnabled || changes.translationEnabled;
+    // While a settings restart waits for lanes, the reader is temporarily
+    // inactive. Only a newer language or glossary edit can carry it forward.
+    const pending = page.settingsRestart;
+    const continuing = pending && pending.epoch === epoch && pending.intent === pageIntent &&
+      pending.route === location.href && !profileChanged && !powerChanged;
     if (powerChanged && !extensionOn) {
       stopPage();
       ui?.host?.remove();
@@ -2970,7 +3103,11 @@
       applySubtitleSettings(providerChanged || Boolean(changes.speechMode));
     }
     if (profileChanged && page.active) stopPage();
-    if ((targetChanged || changes.readerGlossary) && page.active) { stopPage(); startPage(); }
+    if ((targetChanged || changes.readerGlossary) && (page.active || continuing)) {
+      if (page.active) stopPage();
+      const restart = page.settingsRestart = {epoch, intent: pageIntent, route: location.href};
+      startPage().finally(() => { if (page.settingsRestart === restart) page.settingsRestart = null; });
+    }
   });
   ready.then(() => {
     applySubtitleSettings();

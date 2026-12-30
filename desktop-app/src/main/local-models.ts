@@ -11,6 +11,7 @@ import { downloadQasr, qasrInstalled, supportsQasr, verifyQasr } from '../engine
 import { haasFile, haasModels, haasBinaryAvailable } from '../engines/stt/haas-library'
 import { isSenseVoiceModelInstalled, SenseVoiceSherpaEngine } from '../engines/stt/SenseVoiceSherpaEngine'
 import { ensureKoreanZipformerModel, isKoreanZipformerModelInstalled, verifyKoreanZipformerModel } from '../engines/stt/KoreanZipformerEngine'
+import { modelFailureReason } from './model-failure'
 import { modelLanguage, modelLanguages, speechModels, speechOptions, whisperChoices, profileFor,
   type LocalModel, type ModelLanguage, type ModelStatus, type SpeechModel, type SpeechSelections } from '../model-catalog'
 
@@ -36,7 +37,7 @@ export function installed(id:LocalModel):boolean {
 
 type Transfer = { id: LocalModel; localImport: boolean }
 let current: (Transfer & {job:Promise<void>; control:AbortController; percent?:number}) | undefined
-let failed: Transfer | undefined
+let failed: (Transfer & { reason?: ModelStatus['failureReason'] }) | undefined
 export function modelStatus(saved?:SpeechSelections):ModelStatus {
   const available=supported()
   const all:LocalModel[]=[...available,'plamo','hymt']
@@ -57,7 +58,7 @@ export function modelStatus(saved?:SpeechSelections):ModelStatus {
     })
   if (failed && present.includes(failed.id)) failed = undefined
   return {supported:available,installed:present,active,invalidSelections,windowsJapanese,busy:current?.id,progress:current?.percent,
-    failure:failed?.id,localImport:(current ?? failed)?.localImport}
+    failure:failed?.id,failureReason:failed?.reason,localImport:(current ?? failed)?.localImport}
 }
 export function validChoice(lang:unknown,id:unknown):boolean {
   const language=modelLanguages.find(x=>x===lang)
@@ -174,7 +175,10 @@ async function install(id:LocalModel,kind:'download'|'import',run:(signal:AbortS
   const transfer = { id, localImport: kind === 'import' }
   const control=new AbortController()
   const job = run(control.signal).catch(error => {
-    if (!control.signal.aborted) { failed = transfer; throw error }
+    if (!control.signal.aborted) {
+      failed = { ...transfer, reason: modelFailureReason(error, transfer.localImport) }
+      throw error
+    }
   }).finally(() => {
     if (current?.control === control) current = undefined
   })

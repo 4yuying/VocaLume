@@ -550,6 +550,7 @@ function renderSpeech() {
     ? captureStatus(d).replace(/^●\s*/, '') : '正在啟動字幕…';
   const message = pendingAction ? (pendingAction === 'start' ? starting : '正在停止收音…')
     : error ? `提示：${error}`
+    : !masterOn && !d.running && !busy ? '已停止'
     : !supportedTab && !d.running && !d.draining ? '請回到影片或直播分頁，再開啟 VocaLume。'
     : !healthReady ? '正在確認字幕狀態…'
     : captureStatus(d).replace(/^●\s*/, '');

@@ -72,7 +72,7 @@ export interface SettingsState {
   setStatus: (v: string) => void
   isRunning: boolean
   isStarting: boolean
-  sessionDuration: string
+  sessionStartedAt: number | null
   sessions: Array<{ id: string; startedAt: number; engineMode: string; entryCount: number }>
 
   // Language
@@ -96,6 +96,8 @@ export interface SettingsState {
   setSpeakerDiarizationEnabled: (v: boolean) => void
 
   // Subtitle
+  subtitleReady: boolean
+  retrySubtitleLoad: () => void
   subtitleIssue: ReturnType<typeof useSubtitleSettings>['subtitleIssue']
   sourceFont: string
   setSourceFont: (v: string) => void
@@ -451,6 +453,7 @@ export function useSettingsState(enabled = true): SettingsState {
     handleDisplayChange: display.handleDisplayChange,
 
     // Subtitle
+    subtitleReady: subtitle.subtitleReady, retrySubtitleLoad: subtitle.retrySubtitleLoad,
     subtitleIssue: subtitle.subtitleIssue,
     sourceFont: subtitle.sourceFont, setSourceFont: subtitle.setSourceFont,
     translatedFont: subtitle.translatedFont, setTranslatedFont: subtitle.setTranslatedFont,
@@ -484,7 +487,7 @@ export function useSettingsState(enabled = true): SettingsState {
     // Session
     status: session.status, setStatus: session.setStatus,
     isRunning: session.isRunning, isStarting: session.isStarting,
-    sessionDuration: session.sessionDuration,
+    sessionStartedAt: session.sessionStartedAt,
     sessions: session.sessions,
     lastTranscriptPath: session.lastTranscriptPath,
     summaryText: session.summaryText,

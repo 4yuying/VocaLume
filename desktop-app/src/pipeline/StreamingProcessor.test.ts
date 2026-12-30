@@ -169,8 +169,9 @@ it.each([false,true])('bounds other-language SimulMT final recovery and resets r
     else expect(result).toMatchObject({sourceText:source,translatedText:output})
     expect(stt).toHaveBeenCalledOnce()
     expect(translator.translateSimulMt).toHaveBeenCalledOnce();expect(translate).toHaveBeenCalledOnce()
-    expect(translator.resetSimulMtSession).toHaveBeenCalled()
+    expect(translator.resetSimulMtSession).toHaveBeenCalledOnce()
     expect(await p.finalizeStreaming(new Float32Array(16000),16000)).toMatchObject({translatedText:output})
+    expect(translator.resetSimulMtSession).toHaveBeenCalledTimes(2)
     expect(translate).toHaveBeenCalledOnce()
   }finally{p.reset()}
 })
@@ -226,6 +227,27 @@ it.each([false,true])('uses visible source context for final captions, including
     p.reset();source='しまいました。'
     expect((await p.finalizeStreaming(audio,16000))?.sourceText).toBe('しまいました。')
   } finally {p.reset()}
+})
+
+it('drops the old source repetition delay without discarding the pressure floor', async () => {
+  vi.useFakeTimers()
+  const state = { ...new pressure.PerformanceMonitor().snapshot(), previewFloorMs: 0 }
+  const policy = vi.spyOn(pressure, 'performanceState').mockReturnValue(state)
+  const stt = { id: 'mock', processAudio: async () => ({ text: 'Same words', language: 'en' }) }
+  const processor = new StreamingProcessor({
+    emitter: new EventEmitter(), agreement: new LocalAgreement(), contextBuffer: new ContextBuffer(),
+    getSTTEngine: () => stt, getTranslator: () => null, getGlossary: () => [],
+    getSimulMtConfig: () => ({ enabled: false, waitK: 3 }), resolveTargetLanguage: () => 'en',
+    incrementProcessing() {}, decrementProcessing() {}
+  } as unknown as StreamingDeps)
+  try {
+    for (let i = 0; i < 3; i++) await processor.processStreaming(new Float32Array(16000 + i), 16000)
+    expect(processor.previewDelayMs()).toBe(900)
+    processor.resetSourceContext()
+    expect(processor.previewDelayMs()).toBe(0)
+    state.previewFloorMs = 1500
+    expect(processor.previewDelayMs()).toBe(1500)
+  } finally { processor.reset(); policy.mockRestore(); vi.useRealTimers() }
 })
 
 it('leaves idle time after slow previews while final sentences bypass thermal admission', async () => {

@@ -50,6 +50,51 @@ it('leaves every page place free and survives unusable answers', async () => {
   expect(engine.unavailable).toBe(false)
 })
 
+it.each(['error', 'end', 'close'])('retires all jobs on stdout %s before child close', async fault => {
+  const engine = await open(4)
+  const jobs = Promise.allSettled([engine.exchange(['page'], 64), engine.score(['a', 'b'], 1, live)])
+  try {
+    if (fault === 'end') child.stdout.end('1 done') // A truncated frame must not complete the job.
+    else if (fault === 'error') child.stdout.emit('error', new Error('pipe lost'))
+    else child.stdout.emit('close')
+    await new Promise(resolve => setImmediate(resolve))
+    expect(engine.unavailable).toBe(true)
+    expect(child.kill).toHaveBeenCalledOnce()
+    await expect(engine.exchange(['next'], 64)).rejects.toThrow('Page decoder unavailable')
+    expect((await jobs).map(job => job.status)).toEqual(['rejected', 'rejected'])
+  } finally { child.emit('close') }
+  await engine.close()
+  expect(child.kill).toHaveBeenCalledOnce()
+})
+
+it('keeps a working reply channel when only diagnostics fail', async () => {
+  const engine = await open(4)
+  const page = engine.exchange(['page'], 64)
+  child.stderr.emit('error', new Error('diagnostics lost'))
+  await say('1 tYQ==')
+  await say('1 done')
+  await expect(page).resolves.toBe('a')
+  expect(child.kill).not.toHaveBeenCalled()
+  child.emit('close')
+})
+
+it('rejects later jobs and ignores buffered replies as soon as one page times out', async () => {
+  const engine = await open(4), progress = vi.fn()
+  vi.useFakeTimers()
+  try {
+    const first = engine.exchange(['first'], 64)
+    vi.advanceTimersByTime(10000)
+    const jobs = Promise.allSettled([first, engine.exchange(['next'], 64, live, progress),
+      engine.score(['a', 'b'], 1, live)])
+    vi.advanceTimersByTime(5000)
+    child.stdout.write('2 tYQ==\n2 done\n3 s-1 1\n')
+    vi.advanceTimersByTime(10000)
+    expect(progress).not.toHaveBeenCalled()
+    expect((await jobs).map(job => job.status)).toEqual(['rejected', 'rejected', 'rejected'])
+    expect(child.kill).toHaveBeenCalledOnce()
+  } finally { child.emit('close'); vi.useRealTimers() }
+})
+
 it('ignores a late score after cancellation while the page is full', async () => {
   const engine = await open(3), leaving = new AbortController()
   const score = engine.score(['a', 'b'], 1, leaving.signal)

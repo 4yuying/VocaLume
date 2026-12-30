@@ -22,6 +22,20 @@ function harness(getUserMedia,resume,deliver,creatingWorker){
  return {call,fire,speech,workers,messages,contexts,advance:ms=>{now+=ms;},get capture(){return capture;}};
 }
 
+test('a worklet failure stops only its own capture and reports the interruption once',async()=>{
+ const h=harness(),open=session=>h.call({type:'offscreen-start',mode:'browser',session});
+ await open('a');const old=h.capture;
+ await open('b');old.onprocessorerror();
+ assert.equal(h.messages.some(m=>m.type==='speech-error'),false);
+ assert.equal(h.contexts[1].closed,undefined);
+ const current=h.capture;
+ current.onprocessorerror();current.onprocessorerror();
+ const failures=h.messages.filter(m=>m.type==='speech-error');
+ assert.deepEqual(failures.map(m=>m.session),['b']);
+ assert.match(failures[0].error,/分頁音訊已中斷/);
+ assert.equal(h.contexts[1].closed,true);
+});
+
 test('stale controls cannot stop a replacement capture, even after a seek',async()=>{
  const h=harness();
  const open=session=>h.call({type:'offscreen-start',session,mode:'desktop',streamId:'fake'});
@@ -75,6 +89,40 @@ test('skipping a browser preview immediately drains the final behind it without 
  h.advance(5000);await worker.onmessage({data:{type:'result',id:1,text:''}});
  assert.deepEqual(worker.posts.filter(m=>m.type==='decode').map(m=>m.id),[1,3]);
  await h.call({type:'offscreen-stop'});
+});
+
+for(const queued of [false,true])test(`stop after a seek and a stale decode failure (new final queued: ${queued})`,async()=>{
+ const h=harness();
+ await h.call({type:'offscreen-start',session:'a',mode:'browser',sourceLanguage:'ko',streamId:'test',recording:true});
+ const vad=h.workers.find(w=>w.url.startsWith('vad')),worker=h.workers.find(w=>w.url==='korean-zipformer-worker.js');
+ vad.onmessage({data:{type:'ready'}});await worker.onmessage({data:{type:'ready'}});
+ const segment=epoch=>{
+  h.capture.port.onmessage({data:new Float32Array(8)});
+  vad.onmessage({data:{type:'segment',job:{epoch,id:1,utteranceId:1,final:true,utteranceEnd:true,audio:new Float32Array(8),audioEndAt:Date.now()}}});
+  vad.onmessage({data:{type:'processed',epoch,vadMs:1}});
+ };
+ segment(1);
+ assert.equal(worker.posts.at(-1).segment,'1:1');
+ await h.call({type:'offscreen-reset',owner:'a',session:'b'});
+ if(queued)segment(2);
+ const stopping=h.call({type:'offscreen-stop',owner:'a',drain:true});
+ h.capture.port.onmessage({data:{type:'flushed'}});
+ assert.equal(vad.posts.at(-1).type,'flush');
+ assert.equal(vad.posts.at(-1).epoch,2);
+ vad.onmessage({data:{type:'flushed',epoch:2}});
+ await worker.onmessage({data:{type:'error',error:'stale decode failed'}});
+ assert.equal(worker.terminated,true);
+ if(queued){
+  h.fire(250);
+  const next=h.workers.at(-1);
+  await next.onmessage({data:{type:'ready'}});
+  assert.equal(next.posts.at(-1).segment,'2:1');
+  assert.ok(!vad.terminated);
+  await next.onmessage({data:{type:'result',id:1,text:''}});
+  assert.equal(next.terminated,true);
+ }
+ assert.equal(vad.terminated,true);
+ assert.equal((await stopping).ok,true);
 });
 
 test('Korean browser recognition falls back to Whisper once when Zipformer is unavailable',async()=>{
@@ -428,6 +476,32 @@ for(const recording of [false,true])test(`desktop VAD warmup preserves ordered p
  await h.call({type:'offscreen-stop'});
 });
 
+test('live VAD overrun anchors the new epoch to the start of the retained packet',async t=>{
+ const h=harness();
+ await h.call({type:'offscreen-start',session:'overrun',mode:'desktop'});
+ const vad=h.workers[0],packetMs=2048*1000/h.contexts[0].sampleRate;
+ vad.onmessage({data:{type:'ready'}});
+ let now=0,packet;
+ t.mock.method(Date,'now',()=>now);
+ // One packet in flight, 24 waiting, then the first packet of the next epoch.
+ for(let i=1;i<=26;i++){
+  now=10000-Math.round((26-i)*packetMs);
+  packet=new Float32Array(2048);
+  h.capture.port.onmessage({data:packet});
+ }
+ const reset=vad.posts.at(-1);
+ assert.equal(reset.type,'reset');
+ assert.equal(reset.epoch,2);
+ assert.equal(reset.origin,Math.round(now-packetMs));
+ vad.onmessage({data:{type:'processed',epoch:1,vadMs:1}});
+ const next=vad.posts.at(-1);
+ assert.equal(next.type,'audio');
+ assert.equal(next.epoch,reset.epoch);
+ assert.equal(next.batch.length,1);
+ assert.equal(next.batch[0],packet);
+ await h.call({type:'offscreen-stop'});
+});
+
 test('a seek discards buffered startup audio and a stop prevents late VAD replay',async()=>{
  const h=harness();
  await h.call({type:'offscreen-start',session:'warm',mode:'desktop'});
@@ -475,6 +549,91 @@ test('a superseded stream failure cannot terminate the current tab',async()=>{
  await h.call({type:'offscreen-stop'});
 });
 
+for(const order of ['empty','slow-empty','queued','late'])test('stop preserves the VAD tail across a failed old epoch: '+order,async()=>{
+ const empty=order.endsWith('empty'),slow=order==='late'||order==='slow-empty';
+ let delivered,stopped=false;
+ const h=harness(undefined,undefined,m=>m.type==='speech-result'?new Promise(resolve=>{delivered=resolve;}):undefined);
+ await h.call({type:'offscreen-start',session:'owner',mode:'browser',sourceLanguage:'ko',streamId:'test',recording:true});
+ const [vad,old]=h.workers;
+ vad.onmessage({data:{type:'ready'}});
+ await old.onmessage({data:{type:'ready'}});
+ const packet=()=>h.capture.port.onmessage({data:new Float32Array(2048)});
+ const segment=epoch=>vad.onmessage({data:{type:'segment',job:{epoch,id:1,utteranceId:1,utteranceEnd:true,
+  final:true,voicedSeconds:1,sampleCount:16000,audio:new Float32Array(16000),audioEndAt:Date.now()}}});
+ packet();segment(1);
+ vad.onmessage({data:{type:'processed',epoch:1}});
+ await h.call({type:'offscreen-reset',owner:'owner',session:'next'});
+ const stopping=h.call({type:'offscreen-stop',owner:'owner',drain:true}).then(r=>{stopped=true;return r;});
+ packet();
+ h.capture.port.onmessage({data:{type:'flushed'}});
+ assert.equal(vad.posts.at(-1).type,'audio');
+ await old.onmessage({data:{type:'error',error:'old worker failed'}});
+ assert.equal(old.terminated,true);
+ assert.ok(!vad.terminated);
+ assert.equal((await h.call({type:'offscreen-reset',owner:'owner',session:'late'})).ok,false);
+ if(slow)h.fire(250);
+ vad.onmessage({data:{type:'processed',epoch:2}});
+ assert.equal(vad.posts.at(-1).type,'flush');
+ vad.onmessage({data:{type:'flushed',epoch:1}});
+ assert.ok(!vad.terminated);
+ if(!empty)segment(2);
+ vad.onmessage({data:{type:'flushed',epoch:2}});
+ if(empty){
+  if(!slow){
+   assert.equal(h.workers.length,2);
+   assert.throws(()=>h.fire(250),/missing 250 ms timer/);
+  }
+  assert.ok(h.workers.every(w=>w.terminated));
+  assert.equal(h.messages.some(m=>m.type==='speech-result'),false);
+ }else{
+  assert.ok(!vad.terminated);
+  if(order==='queued')h.fire(250);
+  assert.equal(h.workers.length,3);
+  const next=h.workers[2];
+  await next.onmessage({data:{type:'ready'}});
+  await old.onmessage({data:{type:'result',id:1,text:'이전 문장입니다.'}});
+  const result=next.onmessage({data:{type:'result',id:1,text:'오늘은 날씨가 좋습니다.'}});
+  await Promise.resolve();
+  assert.equal(stopped,false);
+  assert.ok(!vad.terminated);
+  assert.deepEqual(h.messages.filter(m=>m.type==='speech-result').map(m=>[m.session,m.text,m.final]),
+   [['next','오늘은 날씨가 좋습니다.',true]]);
+  delivered({ok:true});await result;
+  assert.equal(next.terminated,true);
+ }
+ assert.equal(vad.terminated,true);
+ assert.equal((await stopping).ok,true);
+ assert.ok(h.workers.filter(w=>w!==vad).flatMap(w=>w.posts.filter(m=>m.type==='init')).length<=2);
+ assert.deepEqual(h.workers.flatMap(w=>w.posts.filter(m=>m.type==='decode').map(m=>m.segment)),
+  empty?['1:1']:['1:1','2:1']);
+});
+
+test('a failed current final still retries once when the VAD has already flushed',async()=>{
+ const h=harness();
+ await h.call({type:'offscreen-start',session:'owner',mode:'desktop',recording:true});
+ const [vad,worker]=h.workers;
+ vad.onmessage({data:{type:'ready'}});
+ await worker.onmessage({data:{type:'ready'}});
+ h.capture.port.onmessage({data:new Float32Array(2048)});
+ vad.onmessage({data:{type:'processed',epoch:1}});
+ const stopping=h.call({type:'offscreen-stop',owner:'owner',drain:true});
+ h.capture.port.onmessage({data:{type:'flushed'}});
+ vad.onmessage({data:{type:'segment',job:{epoch:1,id:1,utteranceId:1,final:true,utteranceEnd:true,
+  audio:Float32Array.of(.5),audioEndAt:Date.now()}}});
+ vad.onmessage({data:{type:'flushed',epoch:1}});
+ await worker.onmessage({data:{type:'error',error:'current final failed'}});
+ assert.ok(!vad.terminated);
+ h.fire(250);
+ const retry=h.speech[1];
+ await retry.onmessage({data:{type:'ready'}});
+ assert.deepEqual(h.speech.flatMap(w=>w.posts.filter(m=>m.type==='decode').map(m=>[m.segment,m.audio[0]])),
+  [['1:1',.5],['1:1',.5]]);
+ await retry.onmessage({data:{type:'result',id:1,text:'最後の一言です。'}});
+ assert.equal((await stopping).ok,true);
+ assert.equal(vad.terminated,true);
+ assert.equal(h.speech.length,2);
+});
+
 for(const mode of ['desktop','browser'])test(mode+' recording drains a first partial packet even before VAD is ready',async()=>{
  const h=harness();
  await h.call({type:'offscreen-start',session:'tail',mode,recording:true});
@@ -482,6 +641,8 @@ for(const mode of ['desktop','browser'])test(mode+' recording drains a first par
  assert.equal(h.capture.command.type,'flush');
  h.capture.port.onmessage({data:Float32Array.of(.5)});
  h.capture.port.onmessage({data:{type:'flushed'}});
+ h.capture.onprocessorerror(); // A late event cannot interrupt draining accepted samples.
+ assert.equal(h.messages.some(m=>m.type==='speech-error'),false);
  assert.equal((await h.call({type:'offscreen-reset',session:'late'})).ok,false);
  vad.onmessage({data:{type:'ready'}});
  assert.equal(vad.posts.at(-1).batch[0][0],.5);

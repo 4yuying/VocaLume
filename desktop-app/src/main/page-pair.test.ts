@@ -139,6 +139,29 @@ function burstQueue() {
 }
 const cycle = () => new Promise<void>(resolve => setImmediate(resolve))
 
+it.each([0, 1, 4])('starts with a fresh selection burst after idle (room %i, zero for serial)', async room => {
+  const queue = new CompanionScheduler(), page = new PagePair()
+  const key = room ? 'lanes' : undefined
+  const first = gate()
+  const lead = queue.run(false, signal => key
+    ? page.own(key, signal, () => first.work, room, full => queue.takePage(key, full))
+    : first.work, undefined, false, undefined, key)
+  const burst = Array.from({ length: 3 }, () => queue.run(false, async (_signal, joined) => {
+    expect(!!joined).toBe(!!room)
+  }, undefined, true, undefined, key))
+  if (key) page.pull(key)
+  first.release()
+  await Promise.all([lead, ...burst, queue.idle()])
+
+  const live = gate(), order: string[] = []
+  const audio = queue.run(true, () => live.work)
+  const paragraph = queue.run(false, async () => order.push('page'))
+  const selection = queue.run(false, async () => order.push('selection'), undefined, true)
+  live.release()
+  await Promise.all([audio, paragraph, selection])
+  expect(order).toEqual(['selection', 'page'])
+})
+
 it('admits the oldest pending page operation before later arrivals and holds the lease', async () => {
   const { submit, queue, starts } = burstQueue()
   const gates = [gate(), gate(), gate(), gate()]
@@ -227,6 +250,33 @@ it('starts a selection ahead of waiting page text, even while every lane is take
   expect(starts).toEqual(['a', 'b', 'selection', 'c'])
   for (const id of ['b', 'c', 'd']) gates.get(id)!.release()
   expect(await Promise.all(texts)).toEqual(['a', 'b', 'c', 'd'])
+})
+
+it.each([4, 8])('gives page text a turn after three borrowed selections across %i lanes', async room => {
+  const queue = new CompanionScheduler(), page = new PagePair()
+  const starts: string[] = []
+  const texts = gate(), selections = gate()
+  const submit = (id: string, interactive = false) => {
+    const work = async () => { starts.push(id); await (interactive ? selections : texts).work }
+    const result = queue.run(false, (signal, joined) => {
+      return joined ? work() : page.own('lanes', signal, work, room, full => queue.takePage('lanes', full))
+    }, undefined, interactive, undefined, 'lanes')
+    page.pull('lanes')
+    return result
+  }
+  const active = Array.from({ length: room }, (_, i) => 'p' + i)
+  const jobs = [...active, 'tail'].map(id => submit(id))
+  await cycle()
+  for (const id of ['s1', 's2', 's3', 's4']) jobs.push(submit(id, true))
+  await cycle()
+  const burst = starts.slice()
+  texts.release()
+  await cycle()
+  const refill = starts.slice()
+  selections.release()
+  await Promise.all(jobs)
+  expect(burst).toEqual([...active, 's1', 's2', 's3'])
+  expect(refill).toEqual([...burst, 'tail', 's4'])
 })
 
 it('stops borrowing on live preemption and resumes with a new signal', async () => {

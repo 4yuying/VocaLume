@@ -53,7 +53,7 @@ type CaptureWindow = SpeechEvidence & Required<Pick<SpeechEvidence, 'segment' | 
 interface Heard { words: TimedWord[]; before: string }
 
 /** What the recognizer heard in an open caption, with sample positions of the capture. */
-interface Reading extends Heard { segment: string; speechEnd: number; end: number; periodAtStart?: number }
+interface Reading extends Heard { segment: string; start: number; speechEnd: number; end: number; periodAtStart?: number }
 
 /** The newest words heard in the open caption, whether or not they were shown. */
 interface Look { segment: string; end: number; words: TimedWord[] }
@@ -551,7 +551,7 @@ export class ContinuousRecognition {
   private consider(engine: STTEngine, heard: Heard, rate: number, evidence: CaptureWindow, clearEnd?: CaptionEnd): STTResult {
     const { words } = heard
     const { segment, captureStartSample: start, captureEndSample: end } = evidence
-    const source: Reading = { ...heard, segment, speechEnd: start + evidence.speechEndSample, end }
+    const source: Reading = { ...heard, segment, start, speechEnd: start + evidence.speechEndSample, end }
     let found = clearEnd ?? findCaptionEnd(words, end / rate, source.speechEnd / rate, evidence.liveDialogue, evidence.glance, this.agreement(words, rate, evidence))
     // A spoken explanation can end on a negative predicate plus から / ので.
     // Keep ordinary hanging clauses open. Only use an earlier endpoint when
@@ -750,8 +750,11 @@ export class ContinuousRecognition {
     const { segment, captureStartSample: start, captureEndSample: end } = evidence
     const latest = this.readings[this.readings.length - 1]
     // A reading that already heard what follows words the caption's end best.
-    const settled = this.settled?.end === end && this.settled.source.segment === segment ? this.settled : undefined
-    const complete = latest?.segment === segment && latest.speechEnd === start + evidence.speechEndSample ? latest : undefined
+    // A final may trim the tail. A different start adds or removes words even at the same endpoint.
+    const settled = this.settled?.end === end && this.settled.source.segment === segment &&
+      this.settled.source.start === start ? this.settled : undefined
+    const complete = latest?.segment === segment && latest.start === start &&
+      latest.speechEnd === start + evidence.speechEndSample ? latest : undefined
     const source = settled?.source ?? complete
     let heard = source ?? await this.read(engine, audio, rate, evidence, signal)
     if (signal?.aborted) return null

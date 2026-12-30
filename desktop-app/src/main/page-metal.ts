@@ -41,16 +41,25 @@ export class PageMetal {
   steps = 0
   paired = 0
 
+  private retire(terminate: boolean): void {
+    const wasOpen = !this.closed
+    this.closed = true
+    // Each job removes its own timer, listener and slot before any retry.
+    for (const job of this.jobs.values()) job.fail(new Error('Page decoder unavailable'))
+    if (terminate && wasOpen) this.child.kill()
+  }
+
   private constructor(private readonly child: ChildProcessWithoutNullStreams) {
-    const error = () => {
-      this.closed = true
-      for (const job of this.jobs.values()) job.fail(new Error('Page decoder unavailable'))
-    }
-    this.ended = new Promise(resolve => child.once('close', () => { error(); resolve() }))
-    child.on('error', error)
-    child.stdin.on('error', error)
+    const lost = () => this.retire(true)
+    this.ended = new Promise(resolve => child.once('close', () => { this.retire(false); resolve() }))
+    child.on('error', lost)
+    child.stdin.on('error', lost)
+    // Register before readline, which emits an unterminated last line on EOF.
+    child.stdout.once('end', lost)
+    child.stdout.once('close', lost)
+    child.stderr.on('error', () => { /* Diagnostics carry no replies. */ })
     child.stderr.resume()
-    createInterface({ input: child.stdout }).on('line', line => {
+    createInterface({ input: child.stdout }).on('error', lost).on('line', line => {
       const [id, message, steps, paired, width] = line.split(' ')
       const item = this.jobs.get(id === 'ready' ? 0 : Number(id))
       // A cancelled score can still arrive as "id s<sum> <tokens>".
@@ -91,8 +100,13 @@ export class PageMetal {
     return new Promise((resolve, reject) => {
       const utf8 = new StringDecoder('utf8')
       let value = ''
-      const cancel = (): void => { this.child.stdin.write(JSON.stringify({ id, cancel: true }) + '\n') }
-      const timer = setTimeout(() => { this.closed = true; this.child.kill(); finish(new Error('Page decoder timeout')) }, parts ? 15000 : 60000)
+      const cancel = (): void => {
+        if (!this.closed) this.child.stdin.write(JSON.stringify({ id, cancel: true }) + '\n')
+      }
+      const timer = setTimeout(() => {
+        finish(new Error('Page decoder timeout'))
+        this.retire(true)
+      }, parts ? 15000 : 60000)
       const finish = (error?: Error): void => {
         if (!this.jobs.delete(id)) return
         clearTimeout(timer)

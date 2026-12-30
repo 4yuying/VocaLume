@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { buildPlamo3Parts } from './plamo-3-prompt'
+import { buildPlamo3Parts, usesPageHeading } from './plamo-3-prompt'
 const make = (pageHeading?: string, from = 'en', to = 'zh', glossary?: Array<{source:string;target:string}>) =>
   buildPlamo3Parts('A report on the weather.', from, to, glossary, { pageHeading })
 it('inserts the heading as a literal PFML3 context before the input', () => {
@@ -12,6 +12,18 @@ it('keeps glossary, wrong language, other target and malformed cases unchanged',
   expect(make('Field notes.', 'en', 'ko')).toEqual(make(undefined, 'en', 'ko'))
   const terms = [{source:'weather',target:'天氣'}]
   expect(make('Field notes.', 'en', 'zh',terms)).toEqual(make(undefined,'en','zh',terms))
+})
+
+it('only retries without a heading when it was actually encoded in the page prompt', () => {
+  const pageHeading = '新しい番組のお知らせです。'
+  const build = (text: string, heading?: string) =>
+    buildPlamo3Parts(text, 'ja', 'zh', [], { pagePrompt: true, pageHeading: heading })
+  const withTerm = '今夜は配信を休みます。'
+  expect(build(withTerm, pageHeading)).toEqual(build(withTerm))
+  expect(usesPageHeading(build(withTerm, pageHeading), pageHeading)).toBe(false)
+  const ordinary = '作業がようやく終わりました。'
+  expect(usesPageHeading(build(ordinary, pageHeading), pageHeading)).toBe(true)
+  expect(usesPageHeading(build(ordinary), ordinary)).toBe(false)
 })
 
 it('allows literal matching Japanese and rejects clipped or mixed references', () => {

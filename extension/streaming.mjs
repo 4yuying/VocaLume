@@ -26,9 +26,15 @@ export class PcmRing {
 // PCM sample positions, rather than timer cadence, define every audio boundary.
 export class Resampler {
  constructor(rate){this.ratio=rate/16000;this.reset();}
- reset(){this.sum=0;this.weight=0;this.remaining=this.ratio;}
- push(input){
-  const out=new Float32Array(Math.ceil(input.length/this.ratio)+1);
+ reset(){this.sum=0;this.weight=0;this.remaining=this.ratio;this.scratch=null;}
+ // Borrowed output is valid only until the next push. Other callers own their PCM.
+ push(input,borrow=false){
+  const size=Math.ceil(input.length/this.ratio)+1;
+  let out=borrow?this.scratch:null;
+  if(!out||out.length<size||out.buffer===input.buffer){
+   out=new Float32Array(size);
+   if(borrow)this.scratch=out;
+  }
   let offset=0;
   for(const value of input){
    let left=1;
@@ -391,7 +397,10 @@ export function trimOverlap(previous,text){
  const normalized=previous.replace(/[\p{P}\s]/gu,'');
  let prefix='';const ends=[];
  for(let i=0;i<text.length;i++){if(!/[\p{P}\s]/u.test(text[i])){prefix+=text[i];ends.push(i+1);}}
- for(let n=Math.min(normalized.length,prefix.length,80);n>=3;n--)if(normalized.endsWith(prefix.slice(0,n)))return text.slice(ends[n-1]).replace(/^[、。\s]+/u,'');
+ for(let n=Math.min(normalized.length,prefix.length,80);n>=3;n--)if(normalized.endsWith(prefix.slice(0,n))){
+  // No new words follow the overlap. Trailing punctuation alone is not a cue.
+  return n===prefix.length?'':text.slice(ends[n-1]).replace(/^[、。\s]+/u,'');
+ }
  return text;
 }
 export class Agreement {
@@ -423,8 +432,14 @@ export class Agreement {
   if(this.id!==job.id){this.prefixTail=job.overlap?this.tail:'';this.id=job.id;this.previous='';this.stable='';this.lastSample=-1;}
   if(job.sampleCount<=this.lastSample)return null;
   this.lastSample=job.sampleCount;
+  const hypothesis=text;
   text=this.prefixTail?trimOverlap(this.prefixTail,text):text;
-  if(!text)return null;
+  if(!text){
+   // An overlap-only segment can confirm its own suffix for the next cut,
+   // but not earlier words from two segments ago. Keep prefixTail for revisions.
+   if(!this.previous)this.tail=hypothesis.slice(-100);
+   return null;
+  }
   const common=commonPrefix(this.previous,text);
   // Only advertise a prefix as stable if the current hypothesis still supports it.
   this.stable=job.final?text:common;

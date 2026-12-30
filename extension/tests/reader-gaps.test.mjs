@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {installReaderTools} from '../reader-background.mjs';
+import '../reader/text-tools.js';
 
 const code = readFileSync(new URL('../reader/content.js', import.meta.url), 'utf8');
 function section(from, to) {
@@ -257,6 +258,72 @@ test('a collapsed banner leaves stale coordinates beyond the last possible scrol
   assert.equal(f.timers.length,0);
 });
 
+test('a tail sweep keeps offscreen rows reachable when the page grows again before work drains', () => {
+  const f=fixture(), {env,page}=f;
+  Object.assign(env,{lanes:4,queue:[],lastScrollTop:env.scrollY,jumped:false});
+  env.document.documentElement={scrollHeight:16000};
+  const reorder=vm.runInContext(section('function reorderPending()', 'let scrollFrame')+'reorderPending',env);
+  const a=f.add(13200), b=f.add(13500);
+  page.pending=4;
+  env.scrollY=5000; env.document.documentElement.scrollHeight=5600;
+  a.y=2800; b.y=3100;
+  reorder(); f.step();
+  assert.equal(page.atEnd,true);
+  assert.equal(f.timers.length,0);
+  env.document.documentElement.scrollHeight=11000;
+  a.y=9300; b.y=8500;
+  page.pending=0;
+  reorder(); f.step();
+  assert.deepEqual(f.calls,[]);
+  assert.equal(page.endCursor,0);
+  assert.equal(f.timers.length,0);
+  env.scrollY=10400;
+  reorder(); f.step(); f.step();
+  assert.deepEqual(f.calls,[8500,9300]);
+  assert.equal(f.timers.length,0);
+});
+
+for (const layout of ['reverse','mixed','shrink']) test('tail tickets after another reflow — '+layout, () => {
+  const f=fixture(), {env,page}=f;
+  Object.assign(env,{queue:[],lastScrollTop:env.scrollY,jumped:false});
+  env.document.documentElement={scrollHeight:16000};
+  const reorder=vm.runInContext(section('function reorderPending()', 'let scrollFrame')+'reorderPending',env);
+  const rows=Array.from({length:layout==='shrink'?3:8},(_,i)=>f.add(13200+i*20));
+  let moved=0, sorts=0;
+  page.gaps.splice=function(i,n,...items) {
+    moved+=this.length-i-n;
+    return Array.prototype.splice.call(this,i,n,...items);
+  };
+  page.gaps.sort=function(fn) { sorts++; return Array.prototype.sort.call(this,fn); };
+  function visit(y,height) {
+    env.scrollY=y; env.document.documentElement.scrollHeight=height;
+    reorder(); f.step();
+    if (f.timers.length) f.step();
+    assert.equal(f.timers.length,0);
+  }
+  page.pending=4;
+  visit(5000,5600);
+  rows.forEach((el,i)=>{el.y=layout==='mixed' && i>=4 ? 2200+i*10 : 9300-i*20;});
+  page.pending=0;
+  visit(5000,11000);
+  assert.deepEqual(f.calls,layout==='mixed'?[2240,2250,2260,2270]:[]);
+  assert.equal(page.endCursor,0);
+  assert.ok(moved<=rows.length);
+  if (layout==='shrink') {
+    rows.forEach((el,i)=>{el.y=2900+i*100;});
+    visit(6900,7500);
+  } else {
+    if (layout==='reverse') {
+      visit(9180,11000);
+      assert.deepEqual(f.calls,[9160,9180]);
+    }
+    visit(10400,11000);
+  }
+  assert.deepEqual(f.calls,rows.map(el=>el.y).sort((a,b)=>a-b));
+  assert.ok(sorts<=2);
+  assert.equal(page.gaps.length,0);
+});
+
 test('a busy jump survives tail reflow and returning to the rows does not translate them twice', async () => {
   const f = fixture(), {env,page} = f;
   const rows = [8000,8200,8400].map(y=>f.add(y));
@@ -294,6 +361,54 @@ test('a busy jump survives tail reflow and returning to the rows does not transl
   assert.deepEqual(painted,rows);
   assert.deepEqual([page.done,page.failed,page.pending],[3,0,0]);
   assert.equal(f.timers.length,0);
+});
+
+for (const shape of ['direct','staged','inline','icon','link','linked span','label']) test('recycled bilingual rows — '+shape, () => {
+  const f=fixture(), {env,page}=f, list=f.add(7000);
+  const entry=page.blocks.get(list), labels=['The train is late.','Read the timetable.'];
+  const text=nodeValue=>({nodeType:3,nodeValue});
+  const child=(tagName,childNodes=[])=>({nodeType:1,tagName,parentElement:list,childNodes,
+    closest:q=>q==='[data-vlr-block]'?list:null,
+    get firstChild(){return this.childNodes[0];},hasAttribute:()=>false,querySelectorAll:()=>[],querySelector:()=>null,
+    matches:q=>q.startsWith('a,span,') && ['A','SPAN'].includes(tagName)});
+  const rows=labels.map(()=>child('P'));
+  if (shape==='link') rows[0]=child('A');
+  if (shape==='linked span') rows[0]=child('SPAN');
+  if (shape==='label') rows[0].childNodes=[text(' ')];
+  const original=text(labels.join(''));
+  const before=shape==='inline'?child('STRONG',[original]):shape==='label'?child('A',[original]):original;
+  const busy=shape==='staged';
+  Object.assign(page,{scanned:true,mode:'bilingual',done:Number(!busy),pending:Number(busy)});
+  Object.assign(entry,{state:busy?'busy':'done',source:original.nodeValue});
+  let marked=true;
+  Object.assign(list,{nodeType:1,tagName:'DIV',childElementCount:rows.length,matches:()=>false,
+    hasAttribute:key=>key==='data-vlr-block' && marked,
+    closest:q=>q==='[data-vlr-block]' && marked ? list : null,
+    removeAttribute:key=>{if(key==='data-vlr-block') marked=false;}});
+  page.observer.unobserve=()=>{};
+  Object.assign(env,{unread:new Set(),splitMoves:null,T:globalThis.VocaLumeReaderText});
+  const update=vm.runInContext(section('const BLOCK_TAGS =','let splitMoves =')+
+    section('const blockSource =','function renderBlock(')+
+    section('function detachBlock(', 'function clearPage(')+'updateBlocks',env);
+  const change=(target,addedNodes,removedNodes=[])=>({type:'childList',target,addedNodes,removedNodes});
+  if (shape!=='direct') {
+    list.childNodes=[before,...rows];
+    list.children=list.childNodes.filter(node=>node.nodeType===1);
+    list.firstChild=before;
+    before.nextSibling=rows[0];
+    update([change(list,rows)]);
+    assert.equal(page.blocks.get(list),entry);
+    assert.equal(f.timers.length,0);
+  }
+  rows.forEach((row,i)=>{row.childNodes=[text(labels[i])];});
+  if (shape==='linked span') rows[0].childNodes=[child('A',rows[0].childNodes)];
+  if (shape==='icon') rows.push(child('A'));
+  list.children=rows; list.childElementCount=rows.length;
+  list.childNodes=rows; list.firstChild=rows[0];
+  update([change(list,shape==='direct'?rows:[],[before]),...rows.map(row=>change(row,row.childNodes))]);
+  assert.equal(marked,false);
+  assert.equal(page.blocks.has(list),false);
+  assert.deepEqual([page.done,page.pending,f.timers.length],[0,0,1]);
 });
 
 test('a waiting placeholder releases its visible rows even with a hidden sibling', () => {

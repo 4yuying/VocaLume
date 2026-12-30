@@ -7,7 +7,7 @@ import { multilingualTranslationInstruction } from './multilingual-prompt'
 import { boundedTranslation, TranslationCancelledError } from './bounded-translation'
 import { PageMetal, pageCacheFormat } from './page-metal'
 import { PlamoMetal, StandardContextRequired, GenerationLimitReached } from './plamo-metal'
-import { buildPlamo3Parts, buildPlamo3Prompt, normalizeWrittenCantonese, type PlamoPart } from './plamo-3-prompt'
+import { buildPlamo3Parts, buildPlamo3Prompt, usesPageHeading, normalizeWrittenCantonese, type PlamoPart } from './plamo-3-prompt'
 /**
  * UtilityProcess worker for SLM inference via node-llama-cpp.
  * Supports TranslateGemma, Hunyuan-MT, LFM2, and PLaMo models.
@@ -1361,8 +1361,10 @@ async function pageJob(engine: PageMetal, msg: Extract<WorkerInboundMessage, {ty
   pageJobs.set(msg.id, controller)
   try {
     const pagePrompt = msg.pagePrompt === true && !msg.context?.previousSegments?.length && msg.to === 'zh' && (msg.from === 'en' || msg.from === 'ja')
-    const attempt = async (source: string, pageHeading?: string): Promise<{ text: string; referenced: boolean }> => {
+    let referenced = !!msg.pageHeading
+    const attempt = async (source: string, pageHeading?: string): Promise<string> => {
       const parts = buildPlamo3Parts(source, msg.from, msg.to, msg.context?.glossary, { history: msg.context?.previousSegments, pageHeading, pagePrompt })
+      referenced = usesPageHeading(parts, pageHeading)
       const emit = createPartialEmitter(msg.to, source.length, { id: msg.id, controller, streamOutput: 'streamOutput' in msg && Boolean(msg.streamOutput) }, pagePrompt)
       const result = await (pagePrompt ? decodePage : decode)(engine, parts, source, controller.signal, emit, msg.rank)
       controller.signal.throwIfAborted()
@@ -1372,13 +1374,13 @@ async function pageJob(engine: PageMetal, msg: Extract<WorkerInboundMessage, {ty
         drafts.set(draftKey(msg), { raw: result, pageHeading })
         if (drafts.size > MAX_DRAFTS) drafts.delete(drafts.keys().next().value!)
       }
-      return { text, referenced: !!pageHeading && parts[2] === pageHeading }
+      return text
     }
     // Decoding is greedy, so only a different prompt can change a rejected result.
-    const { text, referenced } = await attempt(msg.text, msg.pageHeading).catch(error => {
+    const text = await attempt(msg.text, msg.pageHeading).catch(error => {
       if (controller.signal.aborted || engine.unavailable || error instanceof StandardContextRequired) throw error
       const shorter = pagePrompt ? shortenRuns(msg.text) : msg.text
-      if (!msg.pageHeading && shorter === msg.text) throw error
+      if (!referenced && shorter === msg.text) throw error
       return attempt(shorter)
     })
     if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Model phase page-batch', engine.steps, engine.paired, 'reference', msg.from, referenced)

@@ -83,6 +83,7 @@ function SettingsPanel(): React.JSX.Element {
   const [voiceReplyPresses, setVoiceReplyPresses] = useState(0)
   const contentRef = useRef<HTMLElement>(null)
   const selectTab = (tab: SettingsTab): void => {
+    if (tab === 'subtitles') s.retrySubtitleLoad()
     setSelectedTab(tab)
     setInspectorOpen(true)
     setVisited(previous => ({ ...previous, [tab]: true }))
@@ -282,7 +283,7 @@ function SettingsPanel(): React.JSX.Element {
           {(s.platform === 'win32' || s.platform === 'darwin') && (
             <label className="settings-field caption-mode">
               {t('字幕顯示')}
-              <select value={s.captionMode} onChange={event => {
+              <select disabled={!s.subtitleReady} value={s.captionMode} onChange={event => {
                 const mode = event.target.value === 'record' ? 'record' : 'realtime'
                 s.setCaptionMode(mode)
                 s.pushSubtitleSettings({ captionMode: mode })
@@ -391,6 +392,7 @@ function SettingsPanel(): React.JSX.Element {
             </div>
             <div className="inspector">
           {captionModeControl}
+          {s.subtitleReady && <>
           <SubtitleSettings
             sourceFont={s.sourceFont}
             onSourceFontChange={v => { s.setSourceFont(v); s.pushSubtitleSettings({ sourceFont: v }) }}
@@ -463,6 +465,7 @@ function SettingsPanel(): React.JSX.Element {
           />
 
             </details>
+          </>}
             </div>
           </>}
         </section>
@@ -585,7 +588,6 @@ function SettingsPanel(): React.JSX.Element {
         microsoftApiKey={s.microsoftApiKey}
         microsoftRegion={s.microsoftRegion}
         status={s.status}
-        sessionDuration={s.sessionDuration}
         onStart={s.handleStart}
         onStop={s.handleStop}
         lastTranscriptPath={s.lastTranscriptPath}
@@ -625,7 +627,7 @@ function SettingsPanel(): React.JSX.Element {
         microsoftApiKey={s.microsoftApiKey}
         microsoftRegion={s.microsoftRegion}
         status={sessionStatus(s.status)}
-        sessionDuration={s.sessionDuration}
+        sessionStartedAt={s.sessionStartedAt}
         onStart={s.handleStart}
         onStop={mediaJobId ? cancelMediaFile : s.handleStop}
         lastTranscriptPath={s.lastTranscriptPath}

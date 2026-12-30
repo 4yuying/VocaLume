@@ -21,7 +21,7 @@ function setup(speechMode, respond, lifecycle={}) {
  };
  const operations=[],offscreen=[],updates=[],prepares=[],changes=[];
  const chrome={storage:{onChanged:{addListener:fn=>changes.push(fn)},local:{
-   get:async()=>({speechMode,subtitleSettings:{captionMode:'realtime',...lifecycle.settings}}),set:async values=>lifecycle.store?.(values)}},
+   get:async()=>({speechMode,...(lifecycle.languages&&{languageSettings:lifecycle.languages}),subtitleSettings:{captionMode:'realtime',...lifecycle.settings}}),set:async values=>lifecycle.store?.(values)}},
   tabs:{get:async()=>({url:'https://www.youtube.com/watch?v=test'}),onRemoved:{addListener:fn=>removed=fn},sendMessage:async(_tab,event)=>updates.push(event)},
   offscreen:{hasDocument:async()=>exists,
    ...(lifecycle.enabled&&{createDocument:async()=>{if(lifecycle.create)await lifecycle.create();exists=true;created++;},closeDocument:async()=>{exists=false;closed++;}})},
@@ -84,6 +84,40 @@ for(const mode of ['desktop','browser']){
   assert.deepEqual(state.operations.map(item=>item.op),
    mode==='browser'?['browser-claim','translate','release-capture']:['init','translate','release-capture']);
   assert.equal(state.updates.at(-1).item,null);
+ });
+}
+
+for(const [mode,speechSource,role] of [['desktop','yue','shared'],['browser','ja','shared'],['desktop','ja','incompatible']]){
+ test(mode+' video sound only refuses a '+role+' App capture and can retry on another tab',async()=>{
+  let appActive=true;
+  const state=setup(mode,(client,op,{subscription})=>{
+   if(op!=='init'&&op!=='browser-claim')return {stopped:true};
+   if(!appActive)return {role:mode};
+   if(role==='incompatible')return {role,reason:'audio-source'};
+   const cue=finalCue(subscription,100,'另一個分頁');
+   cue.result.sourceLanguage=speechSource;
+   client.onEvent(cue);
+   return {role,subscription};
+  },{languages:{speechSource,speechTarget:'zh'},settings:{captionInput:'player',captionMode:'record'}});
+  const start=tabId=>state.call({type:'subtitle-control',action:'start',tabId});
+  const blocked=await start(7);
+  assert.equal(blocked.ok,false);
+  assert.match(blocked.error,/僅影片聲音/);
+  assert.deepEqual(state.operations.map(m=>m.op),[mode==='desktop'?'init':'browser-claim','release-capture']);
+  const [claim,release]=state.operations;
+  assert.equal(claim.fields.sourceLanguage,speechSource);
+  assert.ok(claim.fields.subscription);
+  assert.equal(release.fields.subscription,claim.fields.subscription);
+  assert.equal(state.updates.some(m=>m.item),false);
+  assert.equal((await state.call({type:'recording-export'})).text.length,0);
+  assert.equal(state.offscreen.length,0);
+  appActive=false;
+  assert.equal((await start(8)).ok,true);
+  const opened=state.offscreen.find(m=>m.type==='offscreen-start');
+  assert.ok(opened.playerAudio&&opened.tabId===8&&opened.sourceLanguage===speechSource);
+  assert.notEqual(opened.session,claim.fields.subscription);
+  assert.equal(state.tabCaptures,0);
+  await state.call({type:'subtitle-control',action:'stop'});
  });
 }
 

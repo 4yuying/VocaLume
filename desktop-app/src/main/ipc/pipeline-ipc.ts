@@ -30,7 +30,7 @@ import type { EngineConfig } from '../../engines/types'
 import { sanitizeErrorMessage } from '../error-utils'
 import { createLogger } from '../logger'
 import { engineOf, profileFor } from '../../model-catalog'
-import { captionSessionLabel, isPrivateSpeechId, missingCantoneseRewrite } from '../caption-route'
+import { captionSessionLabel, isPrivateSpeechId, missingCantoneseRewrite, type CaptionPair } from '../caption-route'
 import { qasrOptions } from '../../engines/stt/qwen-speech-library'
 import { requireSpeechChoice, verifySelection } from '../local-models'
 import { getMdmConfig } from '../mdm-config'
@@ -96,6 +96,11 @@ export async function startPipeline(ctx: AppContext, config: PipelineStartConfig
   ctx.pipelineStarting = true
   try {
     const inputSource = owner === 'app' ? store.get('audioSource') : undefined
+    // The tab's pair is fixed before admission. A desktop edit can arrive
+    // while claiming capture or stopping the previous recognizer.
+    const tabPair = owner === 'extension'
+      ? { source: store.get('sourceLanguage'), target: store.get('targetLanguage') }
+      : undefined
     if (owner !== 'file' && ctx.liveCaptureClaimPath && !captureClaims.has(ctx)) {
       const release = await claimLiveCapture(ctx.liveCaptureClaimPath)
       if (!release) return { error: 'Chrome already owns live audio. Stop its browser capture before starting desktop capture.' }
@@ -113,7 +118,7 @@ export async function startPipeline(ctx: AppContext, config: PipelineStartConfig
       })
     }
     turn.throwIfAborted()
-    const result = await configurePipeline(ctx, config, owner, turn)
+    const result = await configurePipeline(ctx, config, owner, turn, tabPair)
     if (turn.aborted) {
       await pipeline.stop()
       return { error: DISABLED }
@@ -136,7 +141,8 @@ export async function startPipeline(ctx: AppContext, config: PipelineStartConfig
   }
 }
 
-async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, owner: NonNullable<AppContext['pipelineInputOwner']>, turn: AbortSignal) {
+async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, owner: NonNullable<AppContext['pipelineInputOwner']>,
+  turn: AbortSignal, tabPair?: CaptionPair) {
     const only = config.translatorEngineId === 'transcription-only'
     if (!ctx.pipeline) return { error: 'Pipeline not initialized' }
     const startingPipeline = ctx.pipeline
@@ -151,6 +157,9 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
       const mdm = getMdmConfig()
       const source = store.get('sourceLanguage')
       const target = store.get('targetLanguage')
+      if (tabPair && (tabPair.source !== source || tabPair.target !== target)) {
+        return { error: '啟動期間語言已變更，請重新開始。' }
+      }
       const qasr = !mdm.lockedSttEngine && profileFor(store.get('speechSelections'), source) === 'qasr'
       if ((!qasr && isPrivateSpeechId(config.sttEngineId)) ||
           isPrivateSpeechId(mdm.lockedSttEngine) || isPrivateSpeechId(store.get('sttEngine'))) {

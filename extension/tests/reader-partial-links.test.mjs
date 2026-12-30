@@ -70,7 +70,7 @@ function fixture(reply) {
       endOffset:last.nodeValue.length-right,intersectsNode});
   }
   const swap = (slots,cancelled=()=>false,applied)=>api.swapGroup(slots,{priority:true,local:true,cancelled,applied});
-  return {block,text,link,groups,swap,calls,restore:api.restoreSwap,alive:api.swapAlive,br:()=>add(block,element('BR'))};
+  return {document,block,text,link,groups,swap,calls,restore:api.restoreSwap,alive:api.swapAlive,br:()=>add(block,element('BR'))};
 }
 
 const reversed = '<i2>南門</i2>與<i1>北門</i1>';
@@ -131,6 +131,106 @@ test('full selection can still reorder links and undo the move',async ()=>{
   assert.equal(b.nodeValue,'South');
 });
 
+function liveSiblings(block) {
+  const children=block.childNodes;
+  for (const node of children) Object.defineProperties(node,{
+    previousSibling:{get:()=>children[children.indexOf(node)-1]??null},
+    nextSibling:{get:()=>children[children.indexOf(node)+1]??null}
+  });
+}
+
+test('a button separates two translations without becoming a slot',async()=>{
+  const f=fixture(text=>text==='North'?'北':'南');
+  const left=f.text('North'), button=f.br();
+  button.tagName='BUTTON';
+  button.closest=q=>q.split(',').includes('button') ? button : null;
+  const caption=f.text('Open',button), right=f.text('South');
+  const groups=f.groups(left,right,0,0);
+  assert.equal(groups.length,2);
+  const swaps=await Promise.all(groups.map(slots=>f.swap(slots)));
+  assert.deepEqual(f.calls.map(c=>c.source),['North','South']);
+  assert.deepEqual([left.nodeValue,caption.nodeValue,right.nodeValue],['北','Open','南']);
+  swaps.forEach(f.restore);
+  assert.equal(f.block.childNodes[1],button);
+  assert.equal(button.firstChild,caption);
+  assert.equal(f.block.textContent,'NorthOpenSouth');
+});
+
+test('a BR inserted during translation separates adjacent text before a late reply',async()=>{
+  const f=fixture(()=>'合併譯文'), a=f.text('North '), b=f.text('South');
+  liveSiblings(f.block);
+  const work=f.swap(f.groups(a,b,0,0)[0]);
+  const br=f.br();
+  f.block.childNodes.splice(1,0,f.block.childNodes.pop());
+  assert.equal(await work,null);
+  assert.deepEqual([a.nodeValue,b.nodeValue],['North ','South']);
+  assert.equal(f.block.childNodes[1],br);
+});
+
+test('undo does not move links across a new line inserted by the site',async()=>{
+  const f=fixture(()=>reversed), a=f.link('North','#n');
+  f.text(' and ');
+  const b=f.link('South','#s');
+  liveSiblings(f.block);
+  const swap=await f.swap(f.groups(a,b,0,0)[0]);
+  const br=f.br();
+  f.block.childNodes.splice(1,0,f.block.childNodes.pop());
+  f.restore(swap);
+  assert.equal(f.block.firstChild,b.parentNode);
+  assert.equal(f.block.childNodes[1],br);
+  assert.equal(f.block.lastChild,a.parentNode);
+  assert.equal(f.block.textContent,'South and North');
+});
+
+for (const edited of [false,true]) test('undo in a detached table row, site edit='+edited,async()=>{
+  const f=fixture(()=>reversed);
+  const cell=f.block, row={tagName:'TR',childNodes:[cell]};
+  cell.tagName='TD';
+  cell.parentNode=cell.parentElement=row;
+  const a=f.link('North','#n'), gap=f.text(' and '), b=f.link('South','#s');
+  liveSiblings(cell);
+  const swap=await f.swap(f.groups(a,b,0,0)[0]);
+  for (const text of [a,gap,b]) text.isConnected=false;
+  if (edited) b.nodeValue='Changed';
+  assert.equal(f.alive(swap),false);
+  f.restore(swap);
+  assert.equal(cell.firstChild,edited?b.parentNode:a.parentNode);
+  assert.equal(cell.lastChild,edited?a.parentNode:b.parentNode);
+  assert.equal(cell.textContent,edited?'Changed and North':'North and South');
+});
+
+test('equal labels retain their link identities and avoid detaching the focused or stationary link',async()=>{
+  const f=fixture(()=>'<i3>丙</i3>及<i2>乙</i2>及<i1>甲</i1>');
+  const a=f.link('Same','#a'); f.text(' and ');
+  const b=f.link('Same','#b'); f.text(' and ');
+  const c=f.link('Same','#c');
+  const children=f.block.childNodes, moved=[], replaced=[];
+  const create=f.document.createComment;
+  f.document.activeElement=a.parentNode;
+  a.parentNode.isConnected=true;
+  f.document.createComment=()=>{
+    const mark=create(), replace=mark.replaceWith;
+    mark.remove=()=>children.splice(children.indexOf(mark),1);
+    mark.replaceWith=node=>{replaced.push(node.href);replace.call(mark,node);};
+    return mark;
+  };
+  f.block.moveBefore=(node,mark)=>{
+    moved.push(node.href);
+    children.splice(children.indexOf(node),1);
+    children.splice(children.indexOf(mark),0,node);
+  };
+  const swap=await f.swap(f.groups(a,c,0,0)[0]);
+  assert.equal(children[0],c.parentNode);
+  assert.equal(children[2],b.parentNode);
+  assert.equal(children[4],a.parentNode);
+  f.restore(swap);
+  assert.deepEqual(moved,['#a','#a']);
+  assert.deepEqual(replaced,['#c','#c']);
+  assert.equal(children[0],a.parentNode);
+  assert.equal(children[2],b.parentNode);
+  assert.equal(children[4],c.parentNode);
+});
+
 for (const mode of ['cancel','edit','broken']) test('partial reorder fails safely on '+mode,async ()=>{
   let cancelled=false;
   const f=fixture(source=>{
@@ -170,6 +270,40 @@ test('restoring a swap preserves site edits to inserted gaps and original slots'
   a.nodeValue='New';
   f.restore(swap);
   assert.equal(f.block.textContent,'New updated South');
+});
+
+test('copy excludes edited links and individually restored groups',async()=>{
+  const f=fixture(source=>({Read:'閱讀',Next:'下一頁',More:'更多'})[source]);
+  const left=f.link('Read','#read'); f.br();
+  const middle=f.text('Next'); f.br();
+  const right=f.link('More','#more');
+  const writes=[];
+  let controls, denied=false;
+  const env={epoch:1,extensionOn:true,location:{href:'article'},window:{},addEventListener(){},document:{addEventListener(){}},
+    t:s=>s,message:s=>s,button:(textContent,click)=>({textContent,click}),showPill:(_,make)=>{controls=make();},
+    getSelection:()=>({removeAllRanges(){}}),swapGroup:(slots,options)=>f.swap(slots,options.cancelled),
+    swapAlive:f.alive,restoreSwap:f.restore,removeSelectionUi(){},closeBubble(){},hidePill(){},
+    navigator:{clipboard:{writeText:async text=>{if(denied) throw Error('denied'); writes.push(text);}}}};
+  const api=vm.runInNewContext(code.slice(code.indexOf('const swaps = new Set();'),code.indexOf('function translateSelection(text)'))+
+    'selectionRoute=location.href;({replaceSelection,restoreSelections,undoSwap,swaps})',env);
+  await api.replaceSelection(f.groups(left,right,0,0));
+  const copy=controls.find(c=>c.textContent==='複製譯文');
+  await copy.click();
+  assert.deepEqual(writes,['閱讀\n下一頁\n更多']);
+  left.nodeValue='Listen';
+  api.undoSwap([...api.swaps].find(s=>s.slots[0].node===middle));
+  assert.equal(middle.nodeValue,'Next');
+  await copy.click();
+  assert.deepEqual(writes,['閱讀\n下一頁\n更多','更多']);
+  denied=true;
+  await copy.click();
+  assert.equal(copy.textContent,'複製譯文');
+  denied=false;
+  right.nodeValue='Updated';
+  await copy.click();
+  assert.equal(writes.length,2);
+  api.restoreSelections();
+  assert.deepEqual([left.nodeValue,middle.nodeValue,right.nodeValue],['Listen','Next','Updated']);
 });
 
 test('restoring the page before a second BR group finishes undoes the first immediately',async()=>{

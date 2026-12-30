@@ -482,11 +482,11 @@ export async function startExtensionCompanion(
       if (segment) send({ event: 'caption', segment, result: { text: r.sourceText, translated: r.translatedText, correction: true, timestamp: r.timestamp, revision: r.captionRevision ?? 1 } })
       sharedCaption(r, true)
     }
-    const browserConfig = (sourceOnly: boolean): PipelineStartConfig => {
+    const browserConfig = (sourceOnly: boolean, source = store.get('sourceLanguage')): PipelineStartConfig => {
       const sttEngineId = store.get('sttEngine') as SttEngineType
       let config: PipelineStartConfig = { mode: 'cascade', sttEngineId, translatorEngineId: 'transcription-only' }
       if (!sourceOnly) {
-        if (store.get('sourceLanguage') === 'yue' && !isLocalCaptionMode(store.get('translationEngine'))) {
+        if (source === 'yue' && !isLocalCaptionMode(store.get('translationEngine'))) {
           throw new Error('請在本機 App 選擇 PLaMo 3 或 Hy-MT3 再開始廣東話字幕。')
         }
         const keys = { apiKey: store.get('googleApiKey'), deeplApiKey: store.get('deeplApiKey'),
@@ -509,7 +509,7 @@ export async function startExtensionCompanion(
       const pipeline = ctx.pipeline
       const activeId = pipeline?.currentConfig?.translatorEngineId
       const lock = getMdmConfig().lockedEngine
-      const selected = target === 'yue' ? 'hunyuan-mt-3-cantonese' : lock || browserConfig(false).translatorEngineId
+      const selected = target === 'yue' ? 'hunyuan-mt-3-cantonese' : lock || browserConfig(false, pipeline?.captionPair?.source).translatorEngineId
       const expected = !lock && selected === 'apple-translate' && process.platform === 'darwin'
         ? macAppleTranslator() : selected
       if (!activeId || activeId !== expected || (lock && lock !== expected)) {
@@ -878,9 +878,11 @@ export async function startExtensionCompanion(
                 const replaceMlx = !(process.platform === 'darwin' && process.arch === 'arm64') && beforeStt === 'mlx-whisper'
                 const beforeSource = store.get('sourceLanguage')
                 const beforeTarget = store.get('targetLanguage')
+                // Reusing the live pair must not undo a later desktop language edit.
+                const writePair = explicit && !!restart
                 rollbackInit = () => {
-                  if (explicit && store.get('sourceLanguage') === source) store.set('sourceLanguage', beforeSource)
-                  if (explicit && store.get('targetLanguage') === target) store.set('targetLanguage', beforeTarget)
+                  if (writePair && store.get('sourceLanguage') === source) store.set('sourceLanguage', beforeSource)
+                  if (writePair && store.get('targetLanguage') === target) store.set('targetLanguage', beforeTarget)
                   if (replaceMlx && store.get('sttEngine') === 'whisper-local') store.set('sttEngine', beforeStt)
                   if (tone !== undefined && store.get('speechToneMode') === tone) {
                     store.set('speechToneMode', beforeTone)
@@ -891,7 +893,7 @@ export async function startExtensionCompanion(
                   store.set('speechToneMode', tone)
                   pipeline.setSpeechToneMode(tone)
                 }
-                if (explicit) {
+                if (writePair) {
                   store.set('sourceLanguage', source as Language)
                   store.set('targetLanguage', target as Language)
                 }
@@ -949,6 +951,11 @@ export async function startExtensionCompanion(
                 const evidence = speechEvidenceFor(m.speechSeconds, audio.length / 16000, m)
                 if (!sourceOnly && (pipeline.captureTranslatorFailed || pipeline.currentConfig?.translatorEngineId === 'transcription-only')) {
                   // A legacy client may resume with audio instead of re-initializing.
+                  // startPipeline reads the desktop preferences. Audio alone cannot authorize a new pair.
+                  const pair = pipeline.captionPair
+                  if (pair && (pair.source !== store.get('sourceLanguage') || pair.target !== store.get('targetLanguage'))) {
+                    throw new Error('啟動期間語言已變更，請重新開始。')
+                  }
                   ctx.logger?.endSession()
                   ctx.logger = null
                   await startBrowserSession(false, turn)

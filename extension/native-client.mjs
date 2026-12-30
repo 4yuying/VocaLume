@@ -113,7 +113,7 @@ export class NativeClient {
   // An App that reports its lanes counts page texts separately from everything else.
   const page=isPageText(op,fields),reviews=this.reviews,others=this.pending.size-reviews-(this.lanes>2?this.pageTexts:0);
   if(op==='review'?reviews>=REVIEW_PLACES:page?!this.pageRoom:others>=(backgroundText?TEXT_PLACES:16))return Promise.reject(new Error('Desktop queue is full'));
-  this.connect();const id=++this.sequence;
+  this.connect();const port=this.port,id=++this.sequence;
   const result=new Promise((resolve,reject)=>{
    // A slow recognition request must not tear down the shared native port:
    // page translation and later audio use the same connection.  Forget only
@@ -124,7 +124,13 @@ export class NativeClient {
     reject(new Error(`${op} timed out`));
    },timeout);
    this.pending.set(id,{resolve,reject,timer,progress,op,page});
-   try{this.port.postMessage({id,op,...fields});}catch(error){clearTimeout(timer);this.pending.delete(id);const failed=this.port;this.port=null;this.lanes=0;this.rejectAll(error.message);failed?.disconnect();reject(error);}
+   try{port.postMessage({id,op,...fields});}catch(error){
+    clearTimeout(timer);this.pending.delete(id);reject(error);
+    if(this.port!==port)return;
+    // A local disconnect can suppress onDisconnect. Invalidate capabilities before reconnecting.
+    this.port=null;this.lanes=0;this.rejectAll(error.message);
+    try{port.disconnect();}finally{this.onDisconnect?.(error.message);}
+   }
   });
   if(probe&&this.pending.has(id))this.pending.get(id).probe={at:start,expires:start+timeout,result};
   return result;

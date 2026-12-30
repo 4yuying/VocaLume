@@ -12,15 +12,15 @@ function page(){
  ctx.window=ctx;ctx.top=ctx;vm.runInNewContext(read('player-audio.js'),ctx);return ctx.VocaLumePlayerAudio;
 }
 function host(){
- let listen,connect,captured=0;const sent=[],vad=[],timers=[];
+ let listen,connect,captured=0;const sent=[],vad=[],speech=[],timers=[];
  const chrome={runtime:{id:'vl',getURL:p=>p,sendMessage:async m=>{sent.push(m);return {ok:true};},onMessage:{addListener:f=>listen=f},onConnect:{addListener:f=>connect=f}}};
- class Worker{constructor(url){this.url=String(url);}postMessage(m){if(this.url.startsWith('vad'))vad.push([this,m]);}terminate(){}}
+ class Worker{constructor(url){this.url=String(url);}postMessage(m){if(this.url.startsWith('vad'))vad.push([this,m]);else speech.push([this,m]);}terminate(){}}
  let now=1000;const D=class extends Date{static now(){return now;}};
  vm.runInNewContext(read('offscreen.js').replace(/^import .*;\n/gm,''),{chrome,Worker,DesktopWorker:Worker,atob,Date:D,
   navigator:{mediaDevices:{getUserMedia:async()=>{captured++;throw Error('must not capture');}}},SpeechResultFilter,cleanText,Agreement,DecodeQueue,Measurements,PreviewBudget,
   performance:{now:()=>0},setTimeout:(f,ms)=>{timers.push([f,ms]);return timers.length;},clearTimeout:i=>{if(timers[i-1])timers[i-1][0]=()=>{};},setInterval:(f,ms)=>{timers.push([f,ms]);return timers.length;},clearInterval:i=>{if(timers[i-1])timers[i-1][0]=()=>{};}});
  const port=(session='A',o={})=>{const p={name:'player-audio:'+session,sender:{id:'vl',tab:{id:9},frameId:0,...o},open:true,got:[],postMessage(m){p.got.push(m);},onMessage:{addListener:f=>p.data=f},onDisconnect:{addListener:f=>p.gone=f},disconnect(){p.open=false;}};connect(p);return p;};
- return {sent,vad,timers,port,tick:ms=>now+=ms,captured:()=>captured,call:m=>new Promise(r=>listen(m,{},r)),
+ return {sent,vad,speech,timers,port,tick:ms=>now+=ms,captured:()=>captured,call:m=>new Promise(r=>listen(m,{},r)),
   start(){return this.call({type:'offscreen-start',playerAudio:true,mode:'browser',session:'A',tabId:9});},
   ready(){const [w]=vad[0];w.onmessage({data:{type:'ready'}});}};
 }
@@ -34,6 +34,104 @@ test('resamples stereo to 16 kHz mono without drift and encodes 16-bit frames',(
  }
  assert.equal(P.encode(new Float32Array(2048)).length,5464);
 });
+test('rate changes preserve the waveform across partial samples and packet boundaries',()=>{
+ const out=[],feed=page().mixer(packet=>out.push(packet));
+ const low=Float32Array.from({length:1024},(_,i)=>(i%8-4)/4);
+ const tail=Float32Array.from({length:4095},(_,i)=>(3-i%7)/4);
+ feed([Float32Array.of(1)],32000); // half an output sample
+ feed([low.subarray(0,511)],8000);
+ feed([low.subarray(511)],8000);
+ assert.equal(out.length,1);
+ feed([tail],32000);
+ assert.equal(out.length,2);
+ // Each low-rate value spans half a window, a full window and half the next.
+ for(let i=0;i<low.length;i++){
+  assert.equal(out[0][2*i],((i?low[i-1]:1)+low[i])/2);
+  assert.equal(out[0][2*i+1],low[i]);
+ }
+ assert.equal(out[1][0],(low.at(-1)+tail[0])/2);
+ for(let i=1;i<2048;i++)assert.equal(out[1][i],(tail[2*i-1]+tail[2*i])/2);
+});
+
+test('48 kHz to 44.1 kHz and back keeps both fractional boundaries in the same packet',()=>{
+ const out=[],feed=page().mixer(packet=>out.push(packet));
+ const middle=new Float32Array(441).fill(-.5);middle[440]=.5;
+ feed([Float32Array.of(1)],48000);
+ feed([middle],44100); // exactly 160 output samples, starting one third into a window
+ feed([new Float32Array(5663).fill(-.25)],48000);
+ assert.equal(out.length,1);
+ assert.ok(Math.abs(out[0][0])<1e-6);
+ assert.equal(out[0][1],-.5);
+ assert.ok(Math.abs(out[0][160])<1e-6);
+ assert.equal(out[0][2047],-.25);
+});
+
+for(const [missed,readFirst,byId] of [[false,false,false],[true,false,false],[true,true,false],[true,true,true]])test('same-video replacement releases a live reader, missed removetrack='+missed+', read first='+readFirst+', ID lookup='+byId,async()=>{
+ const watches=new Set(),listeners=new Set(),sent=[],stopped=[],closed=[];
+ const track=id=>({id:String(id),readyState:'live',stop:()=>stopped.push(id)});
+ const old=track(1),next=track(2);
+ let selected=old,tries=0,deliver,cancels=0,lists=0;
+ const video={closest:()=>null,captureStream(){
+  tries++;
+  return {getAudioTracks:()=>{lists++;return [selected];},getTracks:()=>[selected],
+   getTrackById:byId?id=>selected.id===id?selected:null:undefined,
+   addEventListener(name,f){if(name==='removetrack')listeners.add(f);},
+   removeEventListener(name,f){if(name==='removetrack')listeners.delete(f);}};
+ }};
+ class Processor{constructor(){
+  this.readable={getReader:()=>({read:()=>new Promise(resolve=>deliver=resolve),
+   cancel:async()=>{cancels++;deliver({done:true});}})};
+ }}
+ const data=v=>({value:{numberOfChannels:1,numberOfFrames:6144,sampleRate:48000,
+  copyTo:p=>p.fill(v),close:()=>closed.push(v)}});
+ const ctx={btoa,document:{querySelector:()=>video},MediaStreamTrackProcessor:Processor,addEventListener(){},
+  setInterval(fn){watches.add(fn);return fn;},clearInterval:fn=>watches.delete(fn),
+  setTimeout(){throw Error('unexpected retry delay');},
+  chrome:{runtime:{id:'vl',onMessage:{addListener(){}},connect:()=>({
+   onDisconnect:{addListener(){}},onMessage:{addListener(){}},postMessage:m=>sent.push(m),disconnect(){}
+  })}}};
+ ctx.window=ctx;ctx.top=ctx;vm.runInNewContext(read('player-audio.js'),ctx);
+ const api=ctx.VocaLumePlayerAudio;
+ api.start('owner');
+ const [removed]=listeners,[watch]=watches;
+ removed({track:next});watch();assert.equal(cancels,0);
+ selected=next;
+ if(missed){
+  deliver(data(-.5)); // resolved just before cancellation, not yet consumed
+  if(readFirst)await flush();
+  watch();
+ }else{
+  removed({track:old});watch();
+ }
+ await flush();
+ assert.equal(cancels,1);assert.equal(tries,2);assert.deepEqual(stopped,[1]);
+ assert.equal(listeners.has(removed),false);assert.equal(watches.has(watch),false);
+ assert.deepEqual(closed,missed?[-.5]:[]);assert.equal(sent.length,0);
+ deliver(data(.25));await flush();
+ assert.equal(sent.length,1);assert.equal(sent[0].pcm,api.encode(new Float32Array(2048).fill(.25)));
+ api.stop();await flush();
+ if(byId)assert.equal(lists,tries,'only enumerate once per new stream');
+ assert.deepEqual(stopped,[1,2]);assert.equal(watches.size,0);assert.equal(listeners.size,0);
+});
+
+test('delayed player packets do not refresh stale speech when the idle timer was also blocked',async()=>{
+ const h=host();await h.start();h.ready();
+ const vad=h.vad[0][0],worker=h.speech[0][0],p=h.port();
+ worker.onmessage({data:{type:'ready',model:'fixture'}});
+ const pcm=page().encode(new Float32Array(2048).fill(.25));
+ const packet=()=>{p.data({pcm});vad.onmessage({data:{type:'processed',epoch:1,probability:1,vadMs:1}});};
+ const final=(id,end)=>vad.onmessage({data:{type:'segment',job:{id,epoch:1,final:true,
+  speechAt:end-128,speechEndAt:end,audioEndAt:end,audio:Float32Array.of(.25)}}});
+ packet();h.tick(6400);
+ packet();final(1,1128);
+ for(let i=0;i<10;i++)packet();
+ final(2,1256);
+ h.timers.find(t=>t[1]===1000)[0]();
+ assert.equal(h.sent.at(-1).expired,2);
+ assert.equal(h.speech.some(([,m])=>m.type==='decode'),false);
+ await h.call({type:'offscreen-stop',owner:'A'});
+});
+
 test('only the owning page may supply sound; no tab capture is opened',async()=>{
  const h=host();assert.equal((await h.start()).ok,true);h.ready();
  for(const bad of [h.port('B'),h.port('A',{tab:{id:8}}),h.port('A',{frameId:3}),h.port('A',{id:'other'})])assert.equal(bad.open,false);

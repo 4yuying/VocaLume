@@ -403,6 +403,12 @@ export async function buildPlamo3Prompt(
 /** Only template-owned text may be parsed as special tokens. */
 export type PlamoPart = string | { special: string }
 
+/** A supplied heading may be omitted when the prompt already has applicable terms. */
+export function usesPageHeading(parts: readonly PlamoPart[], heading?: string): boolean {
+  const marker = parts[1]
+  return !!heading && typeof marker !== 'string' && marker?.special === tag + 'context' + msg && parts[2] === heading
+}
+
 export function buildPlamo3Parts(
   text: string,
   from: string,

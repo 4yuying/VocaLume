@@ -23,9 +23,13 @@ async function readCache(operation) {
 }
 
 async function loadAsset(url, size, checksum, cache, progress) {
-  const cached = cache && await readCache(() => cache.match(url));
+  const cached = cache && await readCache(async () => {
+    // A failed body read consumes the Response. Retry with a fresh match.
+    const hit = await cache.match(url);
+    return hit?.arrayBuffer();
+  });
   if (cached) {
-    const bytes = new Uint8Array(await cached.arrayBuffer());
+    const bytes = new Uint8Array(cached);
     if (await verified(bytes, size, checksum)) {
       progress(size);
       return bytes;
@@ -50,6 +54,7 @@ async function loadAsset(url, size, checksum, cache, progress) {
   } finally {
     await reader.cancel().catch(() => {});
   }
+  if (loaded !== size) throw new Error('Korean model size mismatch');
   if (!await verified(bytes, size, checksum)) throw new Error('Korean model checksum mismatch');
   if (cache) await cache.put(url, new Response(bytes)).catch(() => {});
   return bytes;

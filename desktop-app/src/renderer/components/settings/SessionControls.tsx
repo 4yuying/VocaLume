@@ -1,6 +1,7 @@
 import { t, uiLocale } from '../../ui-language'
 import React from 'react'
 import { ToolIcon } from '../ToolIcon'
+import { watchSessionDuration } from './session-duration'
 import { Section } from './Section'
 import { buttonStyle, withIpcTimeout } from './shared'
 import type { EngineMode, Language } from './shared'
@@ -18,7 +19,8 @@ interface SessionControlsProps {
   microsoftApiKey: string
   microsoftRegion: string
   status: string
-  sessionDuration: string
+  sessionDuration?: string
+  sessionStartedAt?: number | null
   onStart: () => void
   onStop: () => void
   // Meeting summary
@@ -29,6 +31,16 @@ interface SessionControlsProps {
   onSetStatus: (s: string) => void
   // Session history
   sessions: Array<{ id: string; startedAt: number; engineMode: string; entryCount: number }>
+}
+
+function SessionDuration({ startedAt, label }: { startedAt?: number | null; label?: string }) {
+  const [elapsed, setElapsed] = React.useState('')
+  React.useEffect(() => {
+    if (startedAt == null) return
+    return watchSessionDuration(document, startedAt, setElapsed)
+  }, [startedAt])
+  const value = startedAt == null ? label : elapsed
+  return value ? <span style={{ marginLeft: '8px', color: 'var(--label)' }}>({value})</span> : null
 }
 
 export function SessionControls({
@@ -45,6 +57,7 @@ export function SessionControls({
   microsoftRegion,
   status,
   sessionDuration,
+  sessionStartedAt,
   onStart,
   onStop,
   lastTranscriptPath,
@@ -98,11 +111,7 @@ export function SessionControls({
           {isRunning ? '\u25CF' : '\u25CB'}
         </span>{' '}
         <span>{statusText}</span>
-        {sessionDuration && (
-          <span style={{ marginLeft: '8px', color: 'var(--label)' }}>
-            ({sessionDuration})
-          </span>
-        )}
+        <SessionDuration key={sessionStartedAt ?? 'idle'} startedAt={sessionStartedAt} label={sessionDuration} />
       </div>
 
       </>}

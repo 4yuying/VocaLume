@@ -68,6 +68,16 @@ test('rolling admission skips busy and unchanged speech windows while final PCM 
  assert.equal(final.audio[(14+25+19)*512],.125);
  assert.equal(preview.audio.at(-1),.25,'an already transferred preview owns its PCM');
 });
+test('an overlap-only segment cannot carry older words into the next cut',()=>{
+ const a=new Agreement();
+ const full='これは大丈夫。';
+ a.accept(full,{id:1,sampleCount:80000,final:true});
+ assert.equal(a.accept('大丈夫。',{id:2,sampleCount:144000,overlap:true,final:true}),null);
+ const next={id:3,sampleCount:208000,overlap:true};
+ assert.equal(a.preview('大丈夫、次です。',next)?.text,'次です。','the adjacent overlap still counts');
+ assert.equal(a.preview(full,next)?.text,full);
+ assert.equal(a.accept(full,{...next,final:true})?.text,full);
+});
 test('local agreement confirms prefixes and rejects out-of-order revisions',()=>{
  assert.equal(trimOverlap('ありがとうございます。','ありがとうございます、またね'),'またね');
  const a=new Agreement();
@@ -78,6 +88,16 @@ test('local agreement confirms prefixes and rejects out-of-order revisions',()=>
  assert.equal(a.accept('ありがとうまたね',{id:2,sampleCount:40,overlap:true}).text,'またね');
  assert.equal(a.accept('ありがとう',{id:3,sampleCount:50}).text,'ありがとう');
 });
+test('overlap cannot leave a punctuation-only cue or discard a new short sound',()=>{
+ const a=new Agreement();
+ a.accept('これは大丈夫！',{id:1,sampleCount:100,final:true});
+ const next={id:2,sampleCount:120,overlap:true};
+ assert.equal(a.preview('大丈夫！',next),null);
+ assert.equal(a.accept('大丈夫！？',next),null);
+ assert.equal(a.accept('大丈夫、ドン！',{...next,sampleCount:140,final:true}).text,'ドン！');
+ assert.equal(a.accept('ドン！',{id:3,sampleCount:160,final:true}).text,'ドン！');
+});
+
 test('decode queue retains final followed by latest partial with bounded overload',()=>{
  const q=new DecodeQueue();q.push({id:1,final:true});q.push({id:2});q.push({id:2,revision:2});
  assert.equal(q.shift().id,1);assert.equal(q.shift().revision,2);

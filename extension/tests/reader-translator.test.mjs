@@ -117,6 +117,57 @@ test('changing provider stops an active page without replaying it or reading pro
   assert.deepEqual(r.calls,[]);
 });
 
+// Hold only the lane probe. Exercise the storage listener and actual page
+// intent/epoch checks together without waiting on real timers or opening a tab.
+for (const interruption of ['none','restore','profile','navigation','power']) {
+  test('target round trip during a page restart — '+interruption,async()=>{
+    const probes=[], scans=[], noop=()=>{};
+    let change;
+    const page={active:true,route:'article',blocks:new Map(),run:1};
+    const settings={target:'zh',autoSites:{},desktop:true};
+    const env={
+      page,settings,location:{href:'article'},initialChanges:null,extensionOn:true,epoch:1,
+      chrome:{storage:{onChanged:{addListener:fn=>{change=fn;}}}},
+      SETTING_KEYS:['languageSettings','writingStyle','translationEnabled'],
+      applySettings(values) {
+        if (values.languageSettings) settings.target=values.languageSettings.readTarget;
+        if ('translationEnabled' in values) env.extensionOn=values.translationEnabled;
+      },
+      invalidateTranslations(){env.epoch++;},applySubtitleSettings:noop,
+      ready:Promise.resolve(),askLanes:()=>new Promise(resolve=>probes.push(resolve)),
+      restoreSelections:noop,removeSelectionUi:noop,closeBubble:noop,hidePill:noop,clearPage:noop,
+      clearTimeout:noop,removeEventListener:noop,addEventListener:noop,queueGaps:noop,onPageScroll:noop,
+      resetGaps:noop,setTimeout:()=>1,throttledPill:noop,T:{SLOW_ENGINE_MS:1000},
+      scrollY:0,host:'example.test',splitMoves:null,queue:[],lanes:2,ui:null,
+      document:{documentElement:{classList:{add:noop,remove:noop}},addEventListener:noop,
+        removeEventListener:noop,visibilityState:'visible'},
+      IntersectionObserver:class{},MutationObserver:class{observe(){}},updateBlocks:noop,
+      setPageMode:noop,scanPage:()=>scans.push(settings.target),startVisible:noop
+    };
+    const stop=vm.runInNewContext(part('let pageIntent =','function readingRank(')+
+      part('function stopPage(', '// ---------- selection')+
+      part('chrome.storage.onChanged.addListener(', '  ready.then(() => {')+'stopPage',env);
+    const next=target=>change({languageSettings:{
+      oldValue:{readTarget:settings.target},newValue:{readTarget:target}}},'local');
+    const settle=()=>new Promise(resolve=>setImmediate(resolve));
+    next('ja');
+    await settle();
+    assert.equal(probes.length,1);
+    assert.equal(page.active,false);
+    if (interruption==='restore') stop(true);
+    if (interruption==='profile') change({writingStyle:{newValue:'formal'}},'local');
+    if (interruption==='navigation') env.location.href='elsewhere';
+    if (interruption==='power') change({translationEnabled:{newValue:false}},'local');
+    next('zh');
+    await settle();
+    for (const release of probes.reverse()) { release(); await settle(); }
+    assert.deepEqual(scans,interruption==='none'?['zh']:[]);
+    assert.equal(page.active,interruption==='none');
+    assert.equal(page.run,interruption==='none'?2:1);
+    assert.equal(page.settingsRestart,null);
+  });
+}
+
 test('late previews, replies and port retries cannot cross a translator change', async () => {
   for (const retry of [false,true]) {
     const r = await reader();

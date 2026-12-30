@@ -107,9 +107,28 @@ for(const [speechSource,speechTarget] of [['ja','zh'],['yue','zh'],['zh','yue']]
  });
 }
 
+test('a cold or unreachable desktop does not imply an outdated App when starting transcription only',async()=>{
+ for(const denied of [false,true]){
+  const h=setup({translationEnabled:false,respond(op){
+   if(op!=='status')return;
+   if(denied)throw Error('Access to the specified native messaging host is forbidden.');
+   return {captureActive:false,desktopUI:false};
+  }});
+  const reply=await h.start();
+  assert.equal(reply.ok,false);
+  assert.match(reply.error,/請先開啟 VocaLume 桌面 App/);
+  assert.equal(h.operations.find(m=>m.op==='status')?.fields.launch,false);
+  assert.ok(!h.operations.some(m=>m.op==='init'));
+  assert.equal(h.streams,0);
+  assert.equal(h.starts.length,0);
+ }
+});
+
 test('unsupported transcription only cannot fall through to a translator or tab capture',async()=>{
  const h=setup({translationEnabled:false,capable:false});
- assert.equal((await h.start()).ok,false);
+ const reply=await h.start();
+ assert.equal(reply.ok,false);
+ assert.match(reply.error,/請更新桌面 App/);
  assert.equal(h.streams,0);
  assert.ok(!h.operations.some(m=>m.op==='init'));
 });

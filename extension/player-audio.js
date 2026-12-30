@@ -8,14 +8,22 @@
  if(window.top!==window||globalThis.VocaLumePlayerAudio)return;
  const RATE=16000,SIZE=2048,RETRY_MS=700;
  function mixer(emit){
-  let sum=0,count=0,phase=0,fill=0,out=new Float32Array(SIZE);
+  let sum=0,weight=0,fill=0,out=new Float32Array(SIZE);
   return (planes,rate)=>{
+   if(!Number.isFinite(rate)||rate<1)throw new Error('Invalid audio sample rate');
+   // Measure time in output samples so a partial window survives a rate change.
+   const duration=RATE/rate;
    for(let i=0;i<planes[0].length;i++){
     let v=0;for(const p of planes)v+=p[i];
-    sum+=v/planes.length;count++;phase+=RATE;
-    if(phase>=rate){
-     phase-=rate;out[fill++]=sum/count;sum=0;count=0;
-     if(fill===SIZE){emit(out);out=new Float32Array(SIZE);fill=0;}
+    const mono=v/planes.length;
+    let left=duration;
+    while(left>1e-8){
+     const take=Math.min(left,1-weight);
+     sum+=mono*take;weight+=take;left-=take;
+     if(1-weight<1e-8){
+      out[fill++]=sum/weight;sum=0;weight=0;
+      if(fill===SIZE){emit(out);out=new Float32Array(SIZE);fill=0;}
+     }
     }
    }
   };
@@ -73,10 +81,10 @@
   void (async()=>{
    if(typeof MediaStreamTrackProcessor!=='function'){fail('unsupported');return;}
    while(connected()){
-    const video=findVideo();let track;adjust();
+    const video=findVideo();let stream,track;adjust();
     // A finished video hands out a track that stays silent after a replay.
     try{
-     const stream=video?.ended?undefined:video?.captureStream();
+     stream=video?.ended?undefined:video?.captureStream();
      track=stream?.getAudioTracks()[0];
      // Only the first audio copy is consumed, including when retrying a video-only stream.
      if(stream)for(const copy of stream.getTracks())if(copy!==track)copy.stop();
@@ -88,14 +96,31 @@
     catch{track.stop();fail("unsupported");return;}
     const feed=mixer(samples=>{if(alive())post({pcm:encode(samples)});});
     // YouTube can swap the element, the source or the track without a reload.
-    const watch=setInterval(()=>{if(connected()&&(findVideo()!==video||track.readyState==='ended'))current.cancel().catch(()=>{});},RETRY_MS);
+    // A removed track can stay live with a pending read on the same video.
+    let replaced=false;
+    const reconnect=()=>{
+     if(replaced||reader!==current)return;
+     replaced=true;current.cancel().catch(()=>{});
+    };
+    // Avoid allocating an array for every PCM frame on native MediaStreams.
+    const attached=typeof stream.getTrackById==='function'
+     ? ()=>stream.getTrackById(track.id)===track
+     : ()=>stream.getAudioTracks().includes(track);
+    const removed=e=>{if(e.track===track)reconnect();};
+    stream.addEventListener?.('removetrack',removed);
+    const watch=setInterval(()=>{
+     if(connected()&&(findVideo()!==video||video.ended||track.readyState==='ended'||!attached()))reconnect();
+    },RETRY_MS);
     try{
      for(;;){
       const {value,done}=await current.read();
       if(done)break;
       try{
+       if(!alive()||replaced)break;
+       // A buffered frame can win the race with removetrack and the next watch.
+       if(!attached()){reconnect();break;}
        // An advertisement is not the video the viewer chose.
-       if(alive()&&!video.closest('.ad-showing')){
+       if(!video.closest('.ad-showing')){
         const planes=[];
         for(let c=0;c<value.numberOfChannels;c++){const p=new Float32Array(value.numberOfFrames);value.copyTo(p,{planeIndex:c,format:'f32-planar'});planes.push(p);}
         feed(planes,value.sampleRate);
@@ -103,8 +128,11 @@
       }finally{value.close();}
      }
     }catch{}
-    finally{clearInterval(watch);if(reader===current)reader=null;track.stop();}
-    if(alive())await pause();
+    finally{
+     clearInterval(watch);stream.removeEventListener?.('removetrack',removed);
+     if(reader===current)reader=null;track.stop();
+    }
+    if(alive()&&!replaced)await pause();
    }
   })();
  }

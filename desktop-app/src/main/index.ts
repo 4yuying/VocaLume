@@ -62,7 +62,7 @@ import {
 } from './store-migrations'
 import { sanitizeErrorMessage, getErrorHint } from './error-utils'
 import { ensureDesktopWindows, registerDisplayHandlers } from './window-manager'
-import { clearOverlayCaptions, discardPendingOverlay, sendOverlayCaption } from './subtitle-delivery'
+import { clearOverlayOnIdle, sendOverlayCaption } from './subtitle-delivery'
 import { registerAudioHandlers } from './audio-handlers'
 import { registerIpcHandlers } from './ipc-handlers'
 import { createLogger } from './logger'
@@ -340,11 +340,7 @@ async function initPipeline(): Promise<void> {
     if (state === PipelineState.IDLE) {
       void clearObsCaption()
       setMobileCaptioning(false)
-      // Recovery briefly enters idle without ending the current session.
-      if (ctx.pipeline?.sessionStartTime === null) {
-        if (process.platform === 'darwin') clearOverlayCaptions(ctx)
-        else discardPendingOverlay(ctx)
-      }
+      clearOverlayOnIdle(ctx)
     }
   })
 

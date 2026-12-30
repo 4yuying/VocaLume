@@ -123,9 +123,10 @@ test('clock-only VAD resets reuse untouched state but never share a partial fram
 
 test('player PCM bypasses only the identity resample and keeps every gained frame',async()=>{
  const {Resampler,SpeechGain}=await import('../streaming.mjs');
- const self={},messages=[],frames=[],rates=[];
+ const self={},messages=[],frames=[],rates=[],buffers=[];
  class CountingResampler extends Resampler{
   constructor(rate){super(rate);rates.push(rate);}
+  push(...args){const out=super.push(...args);buffers.push(out.buffer);return out;}
  }
  const ort={env:{wasm:{}},Tensor:class{dispose(){}},InferenceSession:{create:async()=>({
   run:async()=>({stateN:{dispose(){}},output:{data:[0],dispose(){}}})
@@ -145,7 +146,33 @@ test('player PCM bypasses only the identity resample and keeps every gained fram
  await drained();
  assert.equal(messages.some(m=>m.type==='error'),false);
  assert.deepEqual(rates,[16000,48000]);
+ assert.equal(buffers.length,4);
+ assert.equal(buffers[0],buffers[1]);
+ assert.equal(buffers[2],buffers[3]);
+ assert.notEqual(buffers[0],buffers[2]);
  assert.equal(frames.length,8*3+3);
  for(const i of [8,16])assert.deepEqual(frames.slice(i,i+8),frames.slice(0,8));
  assert.deepEqual(pcm,original);
+});
+
+test('borrowed resampling preserves bits and fractional carry across speech and silence',async()=>{
+ const {Resampler}=await import('../streaming.mjs');
+ const bits=x=>new Uint32Array(x.buffer,x.byteOffset,x.length);
+ const pcm=Float32Array.from({length:23},(_,i)=>((i*7)%13-6)/8);
+ pcm[4]=-0;
+ const original=pcm.slice();
+ for(const rate of [8000,16000,44100,48000]){
+  const ref=new Resampler(rate),vad=new Resampler(rate);
+  let scratch,owned;
+  for(const packet of [pcm.subarray(1,20),new Float32Array(19),pcm.subarray(20),pcm.subarray(2,3)]){
+   const expected=ref.push(packet),actual=vad.push(packet,true);
+   assert.deepEqual(bits(actual),bits(expected));
+   if(scratch)assert.equal(actual.buffer,scratch);
+   assert.notEqual(expected.buffer,owned);
+   scratch=actual.buffer;owned=expected.buffer;
+  }
+  vad.reset();
+  assert.notEqual(vad.push(pcm.subarray(1,20),true).buffer,scratch);
+ }
+ assert.deepEqual(bits(pcm),bits(original));
 });

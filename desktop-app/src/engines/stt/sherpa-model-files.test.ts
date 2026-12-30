@@ -1,4 +1,5 @@
-import { join } from 'node:path'
+import { copyFile, link, mkdtemp, rename, rm } from 'node:fs/promises'
+import { basename, join } from 'node:path'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 const disk = vi.hoisted(() => new Map<string, number>())
@@ -17,8 +18,13 @@ vi.mock('electron', () => ({ app: { getPath: () => '/test' } }))
 vi.mock('../model-transfer', async importOriginal => ({
   ...await importOriginal<typeof import('../model-transfer')>(), downloadModelAsset: transfer, matches: digest
 }))
+const unpack = vi.hoisted(() => vi.fn())
+vi.mock('child_process', async importOriginal => ({
+  ...await importOriginal<typeof import('child_process')>(), execFile: unpack
+}))
 vi.mock('node:fs/promises', async importOriginal => ({
   ...await importOriginal<typeof import('node:fs/promises')>(), mkdir: vi.fn(),
+  copyFile: vi.fn(), link: vi.fn(), rename: vi.fn(),
   mkdtemp: vi.fn().mockResolvedValue('/test/staging'), rm: vi.fn().mockResolvedValue(undefined)
 }))
 vi.mock('node:fs', async importOriginal => ({
@@ -66,6 +72,116 @@ beforeEach(() => {
   digest.mockReset().mockResolvedValue(true)
   transfer.mockReset()
   worker.mockClear()
+})
+
+it.each(['ENOSPC', 'EDQUOT', 'EEXIST', 'notify'])('protects the SenseVoice checkpoint on Windows (%s)', async failure => {
+  const stage = '/test/staging'
+  const archive = current + '.tar.bz2'
+  const snapshot = join(stage, basename(archive))
+  const part = archive + '.partial'
+  const exe = join('/test/app', '7zip', '7za.exe')
+  const control = new AbortController()
+  const stop = new Error('window closed')
+  disk.set(exe, 1)
+  if (failure === 'EEXIST') disk.set(part, 42)
+  transfer.mockImplementation(async () => { disk.set(snapshot, 60); return snapshot })
+  vi.mocked(copyFile).mockImplementation(async (from, to) => {
+    if (failure !== 'notify') throw Object.assign(new Error(failure), { code: failure })
+    disk.set(String(to), disk.get(String(from))!)
+  })
+  vi.mocked(link).mockImplementation(async (from, to) => {
+    if (disk.has(String(to))) throw new Error('occupied')
+    disk.set(String(to), disk.get(String(from))!)
+  })
+  unpack.mockImplementation((_exe, args, _options, done) => {
+    if (args[1] === '-ttar') control.abort(stop)
+    done(control.signal.reason ?? null)
+  })
+  vi.stubGlobal('process', Object.create(process, {
+    platform: { value: 'win32' }, resourcesPath: { value: '/test/app' }
+  }))
+  try {
+    const engine = new SenseVoiceSherpaEngine({ modelsRoot: root, onProgress(message) {
+      if (failure === 'notify' && message === 'SenseVoice Small download complete') throw stop
+    } })
+    await expect(engine.installWeights(control.signal)).rejects.toBe(stop)
+    if (failure === 'notify') expect(unpack).not.toHaveBeenCalled()
+    else expect(unpack.mock.calls.map(([bin, args]) => [bin, args])).toEqual([
+      [exe, ['x', '-tbzip2', snapshot, '-o' + stage, '-y']],
+      [exe, ['x', '-ttar', join(stage, basename(current) + '.tar'), '-o' + stage, '-y']]
+    ])
+    expect(copyFile).toHaveBeenCalledWith(snapshot, part, expect.any(Number))
+    if (failure === 'ENOSPC' || failure === 'EDQUOT') expect(link).toHaveBeenCalledWith(snapshot, part)
+    else expect(link).not.toHaveBeenCalled()
+    expect(disk.get(part)).toBe(failure === 'EEXIST' ? 42 : 60)
+  } finally {
+    vi.unstubAllGlobals()
+    vi.mocked(copyFile).mockReset()
+    vi.mocked(link).mockReset()
+    unpack.mockReset()
+  }
+})
+
+it.each(['before-copy', 'after-copy', 'fresh', 'interrupted'])('does not extract or remove a replacement SenseVoice archive (%s)', async when => {
+  const platform = vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
+  const saved = current + '.tar.bz2'
+  const snapshot = join('/test/staging', basename(saved))
+  const pairDir = join('/test/staging', 'pair-private')
+  vi.mocked(mkdtemp).mockImplementation(async prefix => String(prefix).endsWith('pair-') ? pairDir : '/test/staging')
+  // Distinct values stand for the verified bytes and a replacement at the shared path.
+  transfer.mockImplementation(async (path: string) => {
+    if (when === 'fresh' || when === 'interrupted') {
+      disk.set(snapshot, 60)
+      return snapshot
+    }
+    disk.set(path, 60)
+    if (when === 'before-copy') disk.set(path, 61)
+    return path
+  })
+  vi.mocked(copyFile).mockImplementation(async (from, to) => {
+    disk.set(String(to), disk.get(String(from))!)
+    if (when === 'after-copy') disk.set(saved, 61)
+  })
+  digest.mockImplementation(async (path: string) => disk.get(path) === 60)
+  unpack.mockImplementation((_bin, _args, _options, done) => {
+    if (when === 'interrupted') return done(new Error('Extraction aborted'))
+    pair(join('/test/staging', basename(current)))
+    done(null)
+  })
+  vi.mocked(rename).mockImplementation(async (from, to) => {
+    if (to === current) {
+      expect(from).toBe(pairDir)
+      pair(current)
+    }
+  })
+  vi.mocked(rm).mockClear()
+  try {
+    const install = new SenseVoiceSherpaEngine({ modelsRoot: root }).installWeights()
+    if (when === 'before-copy') {
+      await expect(install).rejects.toThrow('archive changed')
+      expect(unpack).not.toHaveBeenCalled()
+      expect(rename).not.toHaveBeenCalled()
+    } else if (when === 'interrupted') {
+      await expect(install).rejects.toThrow('Extraction aborted')
+      expect(copyFile).toHaveBeenCalledWith(snapshot, saved + '.partial', expect.any(Number))
+      expect(disk.get(saved + '.partial')).toBe(60)
+    } else {
+      await expect(install).resolves.toBe(current)
+      if (when === 'fresh') expect(copyFile).not.toHaveBeenCalled()
+      expect(unpack).toHaveBeenCalledOnce()
+      expect(unpack.mock.calls[0][1][1]).toBe(snapshot)
+    }
+    expect(transfer).toHaveBeenCalledOnce()
+    expect(transfer.mock.calls[0][5]).toMatchObject({ verifyExisting: true, archiveSink: snapshot })
+    expect(digest).toHaveBeenCalledWith(snapshot, transfer.mock.calls[0][4], undefined)
+    expect(vi.mocked(rm).mock.calls.map(([path]) => path)).toEqual(['/test/staging'])
+  } finally {
+    vi.mocked(mkdtemp).mockResolvedValue('/test/staging')
+    vi.mocked(copyFile).mockReset()
+    vi.mocked(rename).mockReset()
+    unpack.mockReset()
+    platform.mockRestore()
+  }
 })
 
 it('never combines an isolated legacy vocabulary with a current model', () => {

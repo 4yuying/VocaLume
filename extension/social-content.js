@@ -798,6 +798,12 @@
 
   function installCaptionBox() {
     if (window.top !== window || captionBox?.isConnected || !document.body) return;
+    // A replaced page container can detach a live window. Keep its lines and font leases.
+    if (captionBox) {
+      mountCaptionBox();
+      captionBox.controller.syncPointerTracking();
+      return;
+    }
     captionBox = document.createElement('div');
     captionBox.id = 'jtl-social-subtitles';
     captionBox.className = 'jtl-caption-window';
@@ -979,7 +985,11 @@
     active: () => enabled && !contextInvalid && !document.hidden,
     attributeFilter: [...domChanges.sourceAttributes, 'disabled', 'aria-disabled', 'data-testid', 'data-a-target', 'data-test-selector', 'data-e2e', 'aria-live']
   });
-  document.addEventListener('fullscreenchange', mountCaptionBox);
+  document.addEventListener('fullscreenchange', () => {
+    const detached = captionBox && !captionBox.isConnected;
+    mountCaptionBox();
+    if (detached && captionBox.isConnected) captionBox.controller.syncPointerTracking();
+  });
   document.addEventListener('focusin', focusedComposer, true);
   document.addEventListener('input', event => {
     const box = composerFromEvent(event);

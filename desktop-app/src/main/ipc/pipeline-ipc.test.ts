@@ -64,6 +64,41 @@ function session(lockedEngine: string | null = null) {
   return { pipeline, start }
 }
 
+it.each([
+  ['yue', 'en', 'zh', 'en'],
+  ['ja', 'zh', 'ja', 'yue'],
+  ['zh', 'ja', 'auto', 'ja'],
+  ['en', 'ko', 'en', 'ko']
+])('keeps the tab pair %s→%s while stopping the prior pipeline, desktop now %s→%s',
+  async (source, target, nextSource, nextTarget) => {
+    const settings: Record<string, unknown> = {
+      sourceLanguage: source, targetLanguage: target, sttEngine: 'whisper-local'
+    }
+    const get = vi.spyOn(store, 'get').mockImplementation(key => settings[key] as never)
+    try {
+      const { pipeline, start } = session()
+      const stop = vi.fn(async () => { Object.assign(pipeline, { active: false }) })
+      Object.assign(pipeline, { active: true, stop })
+      const pending = start('plamo-3', 'extension')
+      expect(stop).toHaveBeenCalledTimes(1)
+      // The awaited stop has yielded, but model selection has not started.
+      Object.assign(settings, { sourceLanguage: nextSource, targetLanguage: nextTarget })
+      const result = await pending
+      if (source === nextSource && target === nextTarget) {
+        expect(result).toMatchObject({ success: true })
+        expect(pipeline.setLanguageConfig).toHaveBeenCalledWith(source, target)
+        expect(pipeline.start).toHaveBeenCalledTimes(1)
+      } else {
+        expect(result).toMatchObject({ error: expect.stringContaining('語言已變更') })
+        expect(pipeline.setLanguageConfig).not.toHaveBeenCalled()
+        expect(pipeline.switchEngine).not.toHaveBeenCalled()
+        expect(pipeline.start).not.toHaveBeenCalled()
+      }
+    } finally {
+      get.mockRestore()
+    }
+  })
+
 const mac = {
   appleSilicon: true, haasJa: true, qwenAsr: false, appleSpeech: false, appleTranslate: false, speakerIdentification: true
 }

@@ -75,7 +75,8 @@ self.onmessage=({data:m})=>{
   let probability=0;
   const batch=m.batch||[m.audio];
   for(const audio of batch){
-   probability=await processFrames(resampler?resampler.push(audio):audio,m.interval,m.allowPreview!==false,m.opening===true,m.glance);
+   // processFrames copies even a partial tail into frame before the next push.
+   probability=await processFrames(resampler?resampler.push(audio,true):audio,m.interval,m.allowPreview!==false,m.opening===true,m.glance);
   }
   postMessage({type:'processed',epoch,probability,vadMs:(performance.now()-began)/batch.length});
  }).catch(error=>postMessage({type:'error',error:error.message,epoch}));

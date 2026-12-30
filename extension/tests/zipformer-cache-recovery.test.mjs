@@ -15,12 +15,15 @@ const urls = types.map(type => root + (type === 'tokens' ? 'tokens.txt' : type +
 const bodies = types.map((_, i) => Uint8Array.of(i + 1, 2, 3));
 const paths = ['/encoder.onnx', '/decoder.onnx', '/joiner.onnx', '/tokens.txt'];
 
-function session(store, {online = false, rejectPut, badDownload, failure} = {}) {
+function session(store, {online = false, rejectPut, badDownload, failure, assets = bodies} = {}) {
   const opens = [], reads = [], requests = [], puts = [], mounts = [];
   const cache = {
     async match(url) {
       reads.push(url);
       if (failure === 'match' && reads.length === 1) throw new Error('storage busy');
+      if (failure === 'body' && reads.length === 1) {
+        return new Response(new ReadableStream({start(c) { c.error(new Error('storage busy')); }}));
+      }
       return store.has(url) ? new Response(store.get(url)) : undefined;
     },
     async put(url, response) {
@@ -44,19 +47,21 @@ function session(store, {online = false, rejectPut, badDownload, failure} = {}) 
         if (!online) throw new Error('offline');
         assert.equal(options.credentials, 'omit');
         assert.ok(urls.includes(url));
-        return new Response(url === badDownload ? Uint8Array.of(0, 0, 0) : bodies[urls.indexOf(url)]);
+        const bytes = assets[urls.indexOf(url)];
+        if (failure === 'short' && url === urls[1]) return new Response(bytes.subarray(0, -1), {status: 206});
+        return new Response(url === badDownload ? Uint8Array.of(0, 0, 0) : bytes);
       }
     }
   );
   // Replace only the size and checksum in memory. The source derives the real keys.
   for (const file of modelFiles) {
-    const bytes = bodies[types.indexOf(file[0])];
+    const bytes = assets[types.indexOf(file[0])];
     file[1] = bytes.length;
     file[2] = createHash('sha256').update(bytes).digest('hex');
   }
   const runtime = {FS: {
     writeFile(path, data) {
-      assert.deepEqual([...data], [...bodies[paths.indexOf(path)]]);
+      assert.deepEqual([...data], [...assets[paths.indexOf(path)]]);
       mounts.push(path);
     },
     unlink() {}
@@ -65,13 +70,13 @@ function session(store, {online = false, rejectPut, badDownload, failure} = {}) 
     await createKoreanRecognizer(runtime, () => ({handle: 1}), () => {});
     const name = 'vocalume-zipformer-ko-' + revision;
     assert.deepEqual(opens, failure === 'open' ? [name, name] : [name]);
-    assert.deepEqual(reads, failure === 'match' ? [urls[0], ...urls] : urls);
+    assert.deepEqual(reads, failure === 'match' || failure === 'body' ? [urls[0], ...urls] : urls);
     assert.deepEqual(mounts, paths);
   }
   return {start, requests, puts, mounts};
 }
 
-for (const failure of ['none', 'open', 'match']) {
+for (const failure of ['none', 'open', 'match', 'body']) {
   test('reopens cached Korean speech files without fetch, transient error: ' + failure, async () => {
     const store = new Map(urls.map((url, i) => [url, bodies[i]]));
     const reopened = session(store, {failure});
@@ -131,4 +136,18 @@ test('a matching Korean key and length cannot hide corrupt cached or downloaded 
   const reopened = session(store);
   await reopened.start();
   assert.deepEqual(reopened.requests, []);
+});
+
+test('short Korean downloads cannot use zero padding; restart keeps complete files', async () => {
+  const store = new Map();
+  const assets = bodies.slice();
+  assets[1] = Uint8Array.of(2, 2, 0);
+  const partial = session(store, {online: true, assets, failure: 'short'});
+  await assert.rejects(partial.start(), /size mismatch/);
+  assert.deepEqual(partial.mounts, [paths[0]]);
+  assert.deepEqual(partial.puts, [urls[0]]);
+
+  const restart = session(store, {online: true, assets});
+  await restart.start();
+  assert.deepEqual(restart.requests, urls.slice(1));
 });

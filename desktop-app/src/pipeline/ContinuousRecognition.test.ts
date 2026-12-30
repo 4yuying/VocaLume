@@ -70,6 +70,27 @@ describe('ContinuousRecognition', () => {
     expect(recognizeWords).toHaveBeenCalledTimes(1)
   })
 
+  it.each([
+    { settled: false, from: 0, finalFrom: 1 },
+    { settled: false, from: 1, finalFrom: 0 },
+    { settled: true, from: 0, finalFrom: 1 },
+    { settled: false, from: 0, finalFrom: 0 },
+    { settled: true, from: 0, finalFrom: 0 }
+  ])('reuses an ending only when the caption still starts at the same sample %j', async ({ settled, from, finalFrom }) => {
+    const flow = new ContinuousRecognition()
+    const prefix = '午前中は', body = '北の公園で写真を撮りました。'
+    const { engine, recognizeWords } = listener([said(prefix, .2, .85), said(body, 1.125, 1.9375)])
+    const open = caption(1, from, settled ? 3 : 2, 2)
+    const preview = await flow.preview(engine, open.audio, RATE, open.evidence)
+    // Isolate the guide path by changing the last speech sample only in that case.
+    const end = settled ? preview!.guide!.endSample! / RATE : 2
+    if (settled) expect(end).toBeGreaterThan(2)
+    const closed = caption(1, finalFrom, end, settled ? 1.9375 : 2)
+    const result = await flow.final(engine, closed.audio, RATE, closed.evidence)
+    expect(result?.text).toBe(finalFrom === 0 ? prefix + body : body)
+    expect(recognizeWords).toHaveBeenCalledTimes(from === finalFrom ? 1 : 2)
+  })
+
   it('hears the previous caption again without repeating its words', async () => {
     const recognition = new ContinuousRecognition()
     const { engine, recognizeWords } = listener(conversation)

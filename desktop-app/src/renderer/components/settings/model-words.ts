@@ -112,6 +112,29 @@ const vocabulary = {
   unassigned:['Installed · not assigned for this language','已安裝 · 未指定給此語言','已安装 · 未指定给此语言','インストール済み・この言語では未指定','설치됨 · 이 언어에 미지정'],
   downloading:['Downloading','下載中','下载中','ダウンロード中','다운로드 중'],
   open:['Model info & license','模型介紹與授權','模型信息与许可','モデル情報とライセンス','모델 정보 및 라이선스'],
+  importFailed:['Import failed','匯入失敗','导入失败','インポート失敗','가져오기 실패'],
+  fileAccess:[
+    'Check read and write permissions for the model files and folders, then retry.',
+    '請確認模型檔和資料夾的讀寫權限，再重試。',
+    '请检查模型文件和文件夹的读写权限，然后重试。',
+    'モデルファイルとフォルダーの読み書き権限を確認し、再試行してください。',
+    '모델 파일과 폴더의 읽기 및 쓰기 권한을 확인한 뒤 다시 시도하세요.'
+  ],
+  diskFull:['Free up disk space, then retry.','請清出磁碟空間後重試。','请释放磁盘空间后重试。','ディスクの空き容量を増やしてから再試行してください。','디스크 공간을 확보한 뒤 다시 시도하세요.'],
+  downloadAccess:[
+    'The download source denied access. Check the access requirements under “Model info & license”.',
+    '下載來源拒絕存取。請在「模型介紹與授權」查看存取條件。',
+    '下载来源拒绝访问。请在“模型信息与许可”中查看访问条件。',
+    'ダウンロード元にアクセスを拒否されました。「モデル情報とライセンス」で利用条件を確認してください。',
+    '다운로드 서버가 접근을 거부했습니다. ‘모델 정보 및 라이선스’에서 이용 조건을 확인하세요.'
+  ],
+  downloadNetwork:[
+    'Could not reach the download source. Check your connection and retry.',
+    '無法連線至下載來源。請檢查網路連線後重試。',
+    '无法连接到下载来源。请检查网络连接后重试。',
+    'ダウンロード元に接続できません。ネットワーク接続を確認し、再試行してください。',
+    '다운로드 서버에 연결할 수 없습니다. 네트워크 연결을 확인한 뒤 다시 시도하세요.'
+  ],
   error:['Could not complete this action. Check the connection, disk space and model files, then retry.','操作未完成，請檢查網路、剩餘空間與模型檔後重試。','操作未完成，请检查网络、可用空间和模型文件后重试。','ネットワーク、空き容量、モデルファイルを確認し、再試行してください。','네트워크, 디스크 공간, 모델 파일을 확인한 뒤 다시 시도하세요.'],
   speech:['Speech recognition','語音辨識','语音识别','音声認識','음성 인식'],
   auto:['Use automatic selection','改用自動選擇','改用自动选择','自動選択に戻す','자동 선택 사용'],

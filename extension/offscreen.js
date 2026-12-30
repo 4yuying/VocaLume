@@ -120,7 +120,11 @@ function sample(s,data){
  if(!s.vadReady&&!s.recording&&s.vadQueue.length>=LIVE_VAD_BACKLOG){
   s.origin+=1000*s.vadQueue.shift().length/s.context.sampleRate;s.overruns++;
  }
- if(s.vadQueue.length>=(s.recording?120:LIVE_VAD_BACKLOG)){if(s.recording){send(s,'speech-error',{error:'收音處理積壓，已停止收音；已辨識文字仍保留'});stop();return;}s.overruns++;resetAudio(s);}
+ if(s.vadQueue.length>=(s.recording?120:LIVE_VAD_BACKLOG)){
+  if(s.recording){send(s,'speech-error',{error:'收音處理積壓，已停止收音；已辨識文字仍保留'});stop();return;}
+  // As on first receipt, the retained packet ends now. Its first sample starts the new clock.
+  s.overruns++;resetAudio(s,Date.now()-1000*data.length/s.context.sampleRate);
+ }
  s.vadQueue.push(data);drainVad(s);
 }
 // A rejected ONNX run can leave the GPU session unusable. Keep the user's
@@ -130,13 +134,17 @@ function gpuFailure(reason){
 }
 function restartWorker(s,reason){
  if(active!==s||s.restartTimer)return;
+ // A failed decode from before a seek may be the last thing blocking stop.
+ if(s.stopping&&s.busy&&s.busy.epoch!==s.epoch){
+  s.busy=null;finishDrain(s);if(active!==s)return;
+ }
  const wasZipformer=s.workerUsesZipformer;
  const switchToCpu=!s.desktop&&!wasZipformer&&!s.cpu&&gpuFailure(reason);
  if(wasZipformer){
   s.zipformerUnavailable=true;s.workerUsesZipformer=false;
   reason='韓文 Zipformer 無法使用，切換到 Whisper';
  }
- if(s.restarts>=MAX_WORKER_RESTARTS){send(s,'speech-error',{error:reason+'；自動復原已達上限，請按停止後再開始'});stop();return;}
+ if(s.restarts>=MAX_WORKER_RESTARTS){send(s,'speech-error',{error:reason+'；自動復原已達上限，請重新開始字幕'});stop();return;}
  const attempt=++s.restarts,delay=restartDelay(attempt);
  clearTimeout(s.timeout);
  // Keep completed speech from the same capture, never a queued preview.
@@ -287,7 +295,8 @@ async function openTab(s,m){
   if(active!==s){s.stream.getTracks().forEach(t=>t.stop());return;}
   const track=s.stream.getAudioTracks()[0];
   if(!track||track.readyState==='ended')throw new Error('分頁音訊已中斷，請重新開始');
-  track.onended=()=>{if(active===s){send(s,'speech-error',{error:'分頁音訊已中斷，請重新開始'});stop();}};
+  const interrupted=()=>{if(active===s&&!s.inputFlushed){send(s,'speech-error',{error:'分頁音訊已中斷，請重新開始'});stop();}};
+  track.onended=interrupted;
   s.context??=new AudioContext();await s.context.resume();if(active!==s)return;
   s.source=s.context.createMediaStreamSource(s.stream);
   // Only the listening branch changes level. VAD and ASR always get the original stream.
@@ -296,7 +305,9 @@ async function openTab(s,m){
    s.source.connect(s.playback);s.playback.connect(s.context.destination);
   }else s.source.connect(s.context.destination);
   await (early?early.opened:s.context.audioWorklet.addModule('audio-worklet.js'));if(active!==s)return;
-  s.node=new AudioWorkletNode(s.context,'subtitle-capture');s.node.port.onmessage=e=>{if(e.data?.type==='flushed')finishInput(s);else sample(s,e.data);};s.source.connect(s.node);s.node.connect(s.context.destination);
+  s.node=new AudioWorkletNode(s.context,'subtitle-capture');
+  s.node.onprocessorerror=interrupted;
+  s.node.port.onmessage=e=>{if(e.data?.type==='flushed')finishInput(s);else sample(s,e.data);};s.source.connect(s.node);s.node.connect(s.context.destination);
 }
 async function start(m){
  stop();const s=active={session:m.session,owner:m.session,epoch:0,ready:false,vadReady:false,restarts:0,restartTimer:null,frames:0,level:0,decodeMs:500,previewBudget:new PreviewBudget(),previewsSkipped:0,recording:Boolean(m.recording),queue:new DecodeQueue({retainFinals:Boolean(m.recording)||m.mode==='desktop',retainInterim:m.mode==='desktop'}),vadQueue:[],filter:new SpeechResultFilter(),agreement:new Agreement(),metrics:new Measurements(),expired:0,rejected:0,overruns:0,finalRecognition:{emitted:0,accepted:0,rejected:0}};

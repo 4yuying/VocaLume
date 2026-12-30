@@ -116,6 +116,34 @@ test('no second window where the site script already owns one',()=>{
  run(true);assert.equal(made,0);run(undefined);assert.equal(made,1);
 });
 
+test('reinjection retires a detached floating window before fullscreen can remount it',()=>{
+ const roots=[],timers=[],listeners={fullscreenchange:new Set(),visibilitychange:new Set()};
+ const event=()=>({all:new Set(),addListener(f){this.all.add(f);},removeListener(f){this.all.delete(f);}});
+ const onMessage=event(),onChanged=event();
+ const host={append(el){el.parentElement=this;}};
+ const document={body:host,querySelector:s=>s==='#jtl-subtitles'&&roots.find(r=>r.parentElement),
+  createElement(){const root={classList:{toggle(){}},remove(){this.parentElement=null;}};roots.push(root);return root;},
+  addEventListener:(k,f)=>listeners[k].add(f),removeEventListener:(k,f)=>listeners[k].delete(f)};
+ const ctx={document,Date:{now:()=>10000},setTimeout:f=>timers.push(f),clearTimeout(){},
+  JtlCaptionWindow:class{constructor(root){this.root=root;}render(rows){this.root.rows=rows;}dispose(){this.root.disposed=true;}},
+  chrome:{runtime:{id:'own',onMessage,sendMessage:async()=>({ok:false})},storage:{onChanged}}};
+ ctx.window=ctx;ctx.top=ctx;
+ const inject=()=>vm.runInNewContext(read('dom-changes.js')+'\n'+read('float-caption.js'),ctx);
+ const push=running=>{for(const f of onMessage.all)f({type:'subtitle-update',running,item:{original:'今',expiresAt:15}},{id:'own'});};
+ inject();push(true);roots[0].remove();
+ inject();inject();push(true);
+ document.fullscreenElement={...host};
+ for(const f of listeners.fullscreenchange)f();
+ timers[0]();
+ assert.equal(roots[0].disposed,true);
+ assert.equal(roots.filter(root=>root.parentElement).length,1);
+ assert.equal(roots[1].rows[0].original,'今');
+ const hooks=[onMessage.all,onChanged.all,...Object.values(listeners)];
+ assert.ok(hooks.every(set=>set.size===1));
+ push(false);
+ assert.ok(hooks.every(set=>set.size===0));
+});
+
 function floating() {
  const rows=[],timers=[],reads=[],events={};
  const event=()=>({addListener(f){this.fn=f;},removeListener(f){if(this.fn===f)delete this.fn;}});
@@ -154,6 +182,39 @@ test('the floating window starts empty and ignores a late stopped snapshot after
  assert.equal(t.root.connected,true);
  assert.equal(t.rows.at(-1)[0].original,'今は大丈夫。');
 });
+test('a source preview cannot evict a translation before its own group is committed',()=>{
+ const t=floating();
+ const done=Array.from({length:4},(_,i)=>({id:i+1,original:'同じ',translated:'譯'+(i+1)}));
+ const preview={id:5,original:'続き',pending:1};
+ const ids=()=>Array.from(t.rows.at(-1),row=>row.id);
+ const rows=[...done,preview];
+ t.push({recordingRows:rows,expiresAt:13});
+ assert.deepEqual(ids(),[1,2,3,4]);
+ assert.equal(rows.length,5);
+ t.push({recordingRows:[done[0],{...done[1],translated:''},...done.slice(2),preview],expiresAt:13});
+ assert.deepEqual(ids(),[1,3,4,5]);
+ t.push({recordingRows:[...done.slice(1),{...preview,translated:'第五組',pending:0}],expiresAt:14});
+ assert.deepEqual(ids(),[2,3,4,5]);
+ t.push({id:6,original:'次',translated:'單組',expiresAt:15});
+ t.timers[0]();
+ assert.deepEqual(ids(),[6]);
+ t.timers.at(-1)();
+ assert.equal(t.root.visible,false);
+});
+test('a new floating cue reattaches a removed root without a second injection',()=>{
+ const t=floating();
+ t.push({original:'前',translated:'前句',expiresAt:13});
+ let restored=0;
+ t.root.captionWindow.syncPointerTracking=()=>restored++;
+ t.root.remove();t.root.parentElement=null;t.root.isConnected=false;
+ t.push({original:'次',translated:'後句',expiresAt:16});
+ assert.equal(t.root.connected,true);
+ assert.equal(restored,1);
+ assert.equal(t.rows.at(-1)[0].translated,'後句');
+ t.root.remove();t.root.parentElement=null;
+ t.timers.at(-1)();
+ assert.equal(t.root.connected,false);
+});
 test('a late startup reply never repaints a closed floating window',async()=>{
  const t=floating();
  t.push(null,false);
@@ -185,6 +246,17 @@ test('floating caption ignores messages from another tab and keeps genuine repea
  t.timers.at(-1)();
  assert.equal(t.root.visible,false);
 });
+test('a live preview shares the four visible groups without changing recorded history',()=>{
+ const t=floating();
+ const recordingRows=Array.from({length:4},(_,i)=>({id:i+1,original:'同じです'}));
+ recordingRows.push({id:5,original:'続き',pending:1},{id:6,original:' '},{id:7,original:'古い',expired:true});
+ t.push({recordingRows,expiresAt:15});
+ assert.deepEqual(Array.from(t.rows.at(-1),row=>row.id),[2,3,4,5]);
+ assert.equal(recordingRows.length,7);
+ t.timers.at(-1)();
+ assert.equal(t.root.visible,false);
+});
+
 test('returning to a floating tab needs fresh status; closing it also retires visibility events',async()=>{
  const t=floating();
  t.push({original:'前の行',expiresAt:14});

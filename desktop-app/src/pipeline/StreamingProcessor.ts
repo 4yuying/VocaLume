@@ -343,6 +343,8 @@ export class StreamingProcessor {
     // Invalidate settings-bound work without releasing a busy recognition lock.
     this.finalGeneration++
     this.lastPreviewStartedAt = -Infinity
+    // Repetitions belong to the old source. Preserve the decoder cost and pressure limits.
+    this.recognition.budget.resetSource()
     for (const request of this.finalRequests) request.abort()
     this.interruptStreamingPreview()
     this.interimAbort.abort()
@@ -404,7 +406,7 @@ export class StreamingProcessor {
       tone.mode === this.deps.getSpeechToneMode?.() ? tone.mode : 'off', tone.confidence)
   }
 
-  private resetUtterance(): void {
+  private resetUtterance(alreadyReset?: TranslatorEngine): void {
     this.lastPreviewStartedAt = -Infinity
     this.recognition.clearPreviews()
     this.recognition.budget.resetSource()
@@ -443,7 +445,7 @@ export class StreamingProcessor {
 
     // Reset persistent SimulMT session in worker
     const translator = this.deps.getTranslator()
-    if (translator?.resetSimulMtSession) {
+    if (translator?.resetSimulMtSession && translator !== alreadyReset) {
       translator.resetSimulMtSession()
     }
   }
@@ -1123,6 +1125,8 @@ export class StreamingProcessor {
             log.info(`Caption timing: final audio to source ${Math.round(sourceReadyAt - finalStartedAt)}ms, queue ${Math.round(translationStartedAt - sourceReadyAt)}ms, translation ${Math.round(performance.now() - translationStartedAt)}ms`)
           }
           this.deps.emitter.emit('result', result)
+          // A synchronous result listener can retire the session before GER starts.
+          if (!valid()) return result
           if (!publishedSpeaker) finalSpeaker?.(result.timestamp)
           if (!nonverbal && this.finalQueue.pending <= 1 && performanceState().previewDutyCycle >= .85) this.deps.getGER?.()?.maybeCorrect(sourceText, sttResult.confidence, sttResult.language,
             targetLanguage, result.timestamp, translatedText || undefined)
@@ -1268,6 +1272,7 @@ export class StreamingProcessor {
     const tone = this.beginTone(audioChunk, sampleRate)
     let finalSpeaker = captureEvidence?.liveDialogue ? undefined : this.beginFinalSpeaker(audioChunk, sampleRate, captureEvidence)
     let localRequest: AbortController | undefined
+    let resetTranslator: TranslatorEngine | undefined
     let sourceForFailure: { text: string; from: Language; to: Language } | undefined
     try {
       const finalStartedAt = performance.now()
@@ -1361,6 +1366,7 @@ export class StreamingProcessor {
 
         // Reset SimulMT session for the next speech segment
         translator.resetSimulMtSession?.()
+        resetTranslator = translator
       } else if (!nonverbal && translator && agreement.confirmedText.trim()) {
         const preparation = this.preparation
         const matches = !sourceContext && preparation && preparation.segment === captureEvidence?.segment && preparation.text === agreement.confirmedText &&
@@ -1432,6 +1438,7 @@ export class StreamingProcessor {
         log.info(`Caption timing: final audio to source ${Math.round(sourceReadyAt - finalStartedAt)}ms, source to translation ${Math.round(performance.now() - sourceReadyAt)}ms`)
       }
       this.deps.emitter.emit('result', result)
+      if (!this.isCurrentGeneration(gen, utterance, contextRevision)) return result
       if (!speaker) finalSpeaker?.(result.timestamp)
 
       // Fire-and-forget GER correction on finalized result (async, non-blocking)
@@ -1447,12 +1454,12 @@ export class StreamingProcessor {
         )
       }
 
-      this.resetUtterance()
+      this.resetUtterance(resetTranslator)
       return result
     } catch (err) {
       if (this.isCurrentGeneration(gen, utterance, contextRevision)) {
         this.deps.agreement.reset()
-        this.resetUtterance()
+        this.resetUtterance(resetTranslator)
         if (sourceForFailure) this.publishTranslationFailure(sourceForFailure.text, sourceForFailure.from, sourceForFailure.to, err)
         else this.deps.emitter.emit('error', err instanceof Error ? err : new Error(String(err)))
       }

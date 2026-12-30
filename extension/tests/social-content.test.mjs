@@ -149,6 +149,21 @@ test('social caption timers cannot erase a newer lease, and silent rows do not h
  assert.equal(t.rendered.at(-1).length,0);
 });
 
+test('leaving fullscreen restores tracking after the host was removed',async()=>{
+ const t=setup('example.com');await settle();
+ let box,restored=0;
+ t.fullscreen({append(node){box=node;node.isConnected=true;node.parentElement=this;}});
+ t.push({original:'前',translated:'譯文',expiresAt:15},true);
+ box.controller.syncPointerTracking=()=>restored++;
+ box.remove();box.parentElement=null;
+ t.fullscreen(null);
+ assert.equal(box.parentElement,t.body);
+ assert.equal(restored,1);
+ assert.equal(t.rendered.at(-1)[0].translated,'譯文');
+ t.fullscreen(null);
+ assert.equal(restored,1);
+});
+
 test('the caption window follows the page into and out of full screen',async()=>{
  const t=setup('example.com');await settle();
  let box;const stage={append(node){box=node;node.parentElement=stage;}};
@@ -156,6 +171,23 @@ test('the caption window follows the page into and out of full screen',async()=>
  t.fullscreen(null);t.push({original:'こんにちは',translated:'你好',expiresAt:20},true);
  t.fullscreen(stage);assert.equal(box.id,'jtl-social-subtitles');
  t.fullscreen(null);assert.equal(box.parentElement,t.body);
+});
+
+test('a detached social caption reuses its controller on the next update',async()=>{
+ const t=setup('example.com');await settle();
+ const mounted=[],stage={append(el){el.isConnected=true;el.parentElement=this;mounted.push(el);}};
+ t.fullscreen(stage);
+ t.push({original:'前半',expiresAt:10},true);
+ const first=mounted[0],oldExpiry=t.expiryCallback();
+ let restored=0;
+ first.controller.syncPointerTracking=()=>restored++;
+ first.remove();first.parentElement=null;
+ t.push({original:'後半',expiresAt:15},true);
+ oldExpiry();
+ assert.equal(mounted.at(-1),first);
+ assert.equal(first.isConnected,true);
+ assert.equal(restored,1);
+ assert.equal(t.rendered.at(-1)[0].original,'後半');
 });
 
 test('an older idle status response cannot erase a pushed caption',async()=>{

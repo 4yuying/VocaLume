@@ -17,6 +17,8 @@ export interface AccessibilityState {
 }
 
 export interface SubtitleSettingsState {
+  subtitleReady: boolean
+  retrySubtitleLoad: () => void
   subtitleIssue: 'load' | 'save' | null
   sourceFont: string
   setSourceFont: (v: string) => void
@@ -83,6 +85,7 @@ export function useSubtitleSettings(): SubtitleSettingsState {
   const revision = useRef(0)
   const shortcut = useRef(0)
   const recover = useRef<((epoch: number, size: number) => void) | null>(null)
+  const [subtitleReady, setSubtitleReady] = useState(false)
   const [subtitleIssue, setSubtitleIssue] = useState<SubtitleSettingsState['subtitleIssue']>(null)
   useEffect(() => {
     // A global shortcut already saved the new size. Keep later style edits
@@ -123,6 +126,7 @@ export function useSubtitleSettings(): SubtitleSettingsState {
         setWordSpacing(num(a11y.wordSpacing, 0))
       }
       setShowConfidenceIndicator(bool(s.showConfidenceIndicator, true))
+      setSubtitleReady(true)
     }
     recover.current = (epoch, size) => {
       void load(epoch, size).catch(() => {
@@ -139,6 +143,8 @@ export function useSubtitleSettings(): SubtitleSettingsState {
   }, [])
 
   const pushSubtitleSettings = (overrides: Record<string, unknown> = {}): void => {
+    // A full write before the first snapshot would replace unrelated saved fields.
+    if (!subtitleReady) return
     const settings = {
       sourceFont, translatedFont,
       fontSize: subtitleFontSize,
@@ -181,6 +187,12 @@ export function useSubtitleSettings(): SubtitleSettingsState {
   }
 
   return {
+    subtitleReady,
+    retrySubtitleLoad: () => {
+      if (subtitleReady || subtitleIssue !== 'load') return
+      setSubtitleIssue(null)
+      recover.current?.(++revision.current, shortcut.current)
+    },
     subtitleIssue,
     sourceFont, setSourceFont,
     translatedFont, setTranslatedFont,

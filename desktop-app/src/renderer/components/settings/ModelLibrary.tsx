@@ -13,6 +13,7 @@ type Issue = 'importError' | 'selectionError' | 'error' | 'linkError'
 // a displayed field, capability, or language preference has changed.
 export function mergeModelStatus(previous: ModelStatus | undefined, next: ModelStatus): ModelStatus {
   if (!previous || previous.busy !== next.busy || previous.failure !== next.failure ||
+      previous.failureReason !== next.failureReason ||
       previous.progress !== next.progress || previous.localImport !== next.localImport ||
       previous.speechLocked !== next.speechLocked || previous.windowsJapanese !== next.windowsJapanese) return next
   for (const key of ['supported', 'installed'] as const) {
@@ -97,7 +98,10 @@ export function useModelLibrary(shown: boolean) {
 export function downloadLabel(status: ModelStatus): string {
   if (status.busy) return [word(status.localImport ? 'importing' : 'downloading'), modelNames[status.busy],
     status.progress == null ? '' : status.progress + '%'].join(' ').trim()
-  return status.failure ? word(status.localImport ? 'importError' : 'failed') + ' · ' + modelNames[status.failure] : ''
+  if (!status.failure) return ''
+  const name = modelNames[status.failure]
+  if (status.failureReason) return [word(status.localImport ? 'importFailed' : 'failed'), name, word(status.failureReason)].join(' · ')
+  return word(status.localImport ? 'importError' : 'failed') + ' · ' + name
 }
 
 interface Props {
@@ -224,7 +228,7 @@ export function ModelLibrary({source,target,translation,useTranslator,onEditSour
     </div>
     {offline && <p role="alert">{word('unavailable')}</p>}
     {issue && !(failed && issue === (status?.localImport ? 'importError' : 'error')) && <p role="alert">{word(issue)}</p>}
-    {status && failed && <p role="alert">{downloadLabel(status)}{!status.localImport && '. ' + word('error')}</p>}
+    {status && failed && <p role="alert">{downloadLabel(status)}{!status.localImport && !status.failureReason && '. ' + word('error')}</p>}
     {retryHere && <button type="button" className="vl-info-link" disabled={disabled || offline || pausing || !!downloading}
       aria-disabled={blocked} onClick={() => {
         if (blocked) return

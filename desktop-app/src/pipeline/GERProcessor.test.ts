@@ -28,6 +28,21 @@ it('clears a successful correction deadline and avoids same-language retranslati
   expect(vi.getTimerCount()).toBe(0)
 })
 
+it('checks the normalized edit limit before reserving a correction or starting inference',async()=>{
+  vi.useFakeTimers()
+  const f=fixture()
+  const accepted='𠮷'.repeat(159)+' ，甲'
+  worker.sendRequest.mockResolvedValue(accepted.replace('甲','乙'))
+  f.p.maybeCorrect('甲'.repeat(161),.4,'zh','zh',1)
+  f.p.maybeCorrect('ﬃ'.repeat(54),.4,'en','zh',2)
+  expect(worker.sendRequest).not.toHaveBeenCalled()
+  expect(vi.getTimerCount()).toBe(0)
+  f.p.maybeCorrect(accepted,.4,'zh','zh',3)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(worker.sendRequest).toHaveBeenCalledOnce()
+  expect(f.corrected).toHaveBeenCalledWith(expect.objectContaining({timestamp:3,translatedText:accepted.replace('甲','乙')}))
+})
+
 it('configuration changes discard pending corrections before retranslation',async()=>{
   vi.useFakeTimers()
   let finish!: (value:string)=>void

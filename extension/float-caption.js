@@ -3,11 +3,21 @@
 (() => {
  // social-content.js already shows, and after a reload restores, its own window.
  if(window.top!==window||window.__jtlSocial||document.querySelector('#jtl-subtitles'))return;
+ // A page redraw can detach the root while its document listeners are still live.
+ window.__jtlCloseFloatingCaption?.();
  const root=document.createElement('div');root.id='jtl-subtitles';
  const view=root.captionWindow=new window.JtlCaptionWindow(root,'floatingCaptionRect');
  const lease=globalThis.VocaLumeDomChanges.captionLease();
  let generation=0,closed=false;
- const mount=()=>{if(!valid())return;const host=document.fullscreenElement||document.body;if(host&&root.parentElement!==host)host.append(root);};
+ const mount=()=>{
+  if(!valid())return;
+  const host=document.fullscreenElement||document.body;
+  if(host&&root.parentElement!==host){
+   const detached=!root.isConnected;
+   host.append(root);
+   if(detached&&view.visible)view.syncPointerTracking?.();
+  }
+ };
  function valid(){
   if(closed)return false;
   if(chrome.runtime?.id)return true;
@@ -18,11 +28,13 @@
   // X Spaces manages its own captions. Hiding a tab never stops capture.
   const allowed=!document.hidden&&!document.querySelector('.jtl-x-live');
   const {rows}=lease.read(allowed?item:null,()=>render(null));
+  if(rows.length&&!root.isConnected)mount();
   view.render(rows);root.classList.toggle('jtl-visible',rows.length>0);
  }
  function close(){
   if(closed)return;
   closed=true;generation++;lease.cancel();
+  if(window.__jtlCloseFloatingCaption===close)delete window.__jtlCloseFloatingCaption;
   // On extension reload the event objects may already have been invalidated.
   try{chrome.runtime.onMessage.removeListener(update);}catch{}
   try{chrome.storage.onChanged.removeListener(restyle);}catch{}
@@ -46,6 +58,7 @@
   },()=>{valid();});
  }
  function restyle(changes,area){if(!closed&&area==='local'&&changes.subtitleSettings)view.apply(changes.subtitleSettings.newValue||{});}
+ window.__jtlCloseFloatingCaption=close;
  chrome.runtime.onMessage.addListener(update);
  chrome.storage.onChanged.addListener(restyle);
  document.addEventListener('fullscreenchange',mount);
