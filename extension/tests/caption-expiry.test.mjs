@@ -41,7 +41,7 @@ test('identical ASR does not extend expiry; later utterance can repeat; native e
  await call({type:'subtitle-control',action:'stop'});
 });
 
-async function browserCaptions(){
+async function browserCaptions(timers={}){
  let listener,session;const requests=[],updates=[],deadlines=[],changes=[];
  let now=Date.now();
  class Clock extends Date{static now(){return now;}}
@@ -63,7 +63,7 @@ async function browserCaptions(){
  });
  const source=fs.readFileSync(new URL('../background.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
  vm.runInNewContext(source,{...cloudApi,...youtubeGlossary,...taiwanChinese,RecordingQueue,chrome,ResultGate,CueCursor,NativeCueTimeline,
-  ...policy,URLSearchParams,AbortSignal:signalTools,AbortController,Date:Clock,console,fetch});
+  ...policy,URLSearchParams,AbortSignal:signalTools,AbortController,Date:Clock,console,fetch,...timers});
  const call=(m,s={})=>new Promise(resolve=>listener(m,s,resolve));
  const tick=()=>new Promise(resolve=>setImmediate(resolve));
  const cue=(id,text,extra)=>call({type:'speech-result',session,id,text,audioEndAt:now-10,
@@ -452,6 +452,41 @@ test('a late prefix cannot replace a confirmed reading after a rolling correctio
  }
 });
 
+for(const outcome of ['ready','expired','disabled']){
+ test('a completed browser final waits only while its predecessor can publish: '+outcome,async()=>{
+  const timers=new Map();
+  const {cue,requests,updates,tick,advance,call,power}=await browserCaptions({
+   setTimeout(fn,ms){timers.set(fn,ms);return fn;},
+   clearTimeout(fn){timers.delete(fn);}
+  });
+  const delivered=()=>updates.filter(m=>m.item?.final&&m.item.translated).map(m=>m.item.speechId);
+  await cue(1,'山の近くは雨です。',{final:true});await tick();
+  advance(1000);
+  await cue(2,'海の近くは雨でした。',{final:true});await tick();
+  advance(400);requests[1].complete();await tick();
+  assert.deepEqual(delivered(),[]);
+  assert.deepEqual([...timers.values()],[18600]);
+  if(outcome==='ready'){
+   advance(18599);requests[0].complete();await tick();
+   assert.deepEqual(delivered(),[1,2]);
+  }else if(outcome==='expired'){
+   advance(18600);[...timers.keys()][0]();await tick();
+   assert.deepEqual(delivered(),[2]);
+   assert.equal(requests[0].signal.aborted,false);
+   advance(1200);requests[0].complete();await tick();
+   assert.deepEqual(delivered(),[2]);
+   const counts=(await call({type:'health'})).text.diagnostics.browserFinals;
+   assert.equal(counts.translated,1);
+   assert.equal(counts.failed,1);
+  }else{
+   power(false);await tick();
+   assert.deepEqual(delivered(),[]);
+  }
+  assert.equal(timers.size,0);
+  await call({type:'subtitle-control',action:'stop'});
+ });
+}
+
 test('browser token drafts do not compete with finals, including an identical promoted cue',async()=>{
  const {call,cue,requests,updates,deadlines,tick}=await browserCaptions();
  const draft='今日は雨が降っていました。';
@@ -497,4 +532,67 @@ test('browser token drafts do not compete with finals, including an identical pr
  assert.deepEqual(updates.slice(beforeOrderedDelivery).map(message=>message.item.speechId),[6,7]);
  assert.equal((await call({type:'health'})).text.diagnostics.browserFinals.superseded,0);
  await call({type:'subtitle-control',action:'stop'});
+});
+
+const finalTexts=['春になると鳥が来ます。','散歩は公園から始めます。','会議室で話しましょう。','隣の町でお祭りがあります。','新幹線は北に向かいます。'];
+async function sendFinal(h,id){
+ await h.cue(id,finalTexts[id-1],{final:true});
+ await h.tick();
+}
+const finalIds=h=>h.updates.filter(m=>m.item?.final&&m.item.translated).map(m=>m.item.speechId);
+
+for(const burst of [4,5])test('speech finals survive a burst behind an out-of-order response, bounded at two waiting: '+burst,async()=>{
+ const h=await browserCaptions();
+ await sendFinal(h,1);await sendFinal(h,2);
+ h.requests[1].complete();await h.tick();
+ for(let id=3;id<=burst;id++)await sendFinal(h,id);
+ await sendFinal(h,burst);
+ assert.equal(h.requests.length,2);
+ assert.deepEqual(finalIds(h),[]);
+ h.requests[0].complete();await h.tick();
+ assert.equal(h.requests.length,4);
+ h.requests[3].complete();await h.tick();
+ assert.deepEqual(finalIds(h),[1,2]);
+ h.requests[2].complete();await h.tick();
+ assert.deepEqual(finalIds(h),[1,2,burst-1,burst]);
+ const {browserFinals:stats}=(await h.call({type:'health'})).text.diagnostics;
+ assert.deepEqual([stats.received,stats.translated,stats.failed,stats.superseded],[burst,4,0,burst-4]);
+ await h.call({type:'subtitle-control',action:'stop'});
+});
+
+test('the deadline for a queued final starts with its source, not its translation request',async()=>{
+ const timers=new Map();
+ const h=await browserCaptions({
+  setTimeout(fn,ms){timers.set(fn,ms);return fn;},
+  clearTimeout(fn){timers.delete(fn);}
+ });
+ for(let i=1;i<=4;i++){
+  if(i>1)h.advance(1000);
+  await sendFinal(h,i);
+ }
+ h.advance(14100);h.requests[0].complete();await h.tick();
+ h.advance(100);h.requests[1].complete();await h.tick();
+ assert.equal(h.requests.length,4);
+ h.advance(200);h.requests[3].complete();await h.tick();
+ assert.deepEqual([...timers.values()],[4600]);
+ h.advance(4600);[...timers.keys()][0]();await h.tick();
+ assert.deepEqual(finalIds(h),[1,2,4]);
+ h.advance(1600);h.requests[2].complete();await h.tick();
+ assert.deepEqual(finalIds(h),[1,2,4]);
+ assert.equal((await h.call({type:'health'})).text.diagnostics.browserFinals.failed,1);
+ assert.equal(timers.size,0);
+ await h.call({type:'subtitle-control',action:'stop'});
+});
+
+test('switching off retires two waiting speech finals and any late replies',async()=>{
+ const h=await browserCaptions();
+ for(let id=1;id<=4;id++)await sendFinal(h,id);
+ h.power(false);h.power(true);await h.tick();
+ assert.ok(h.requests.every(r=>r.signal.aborted));
+ for(const r of h.requests)r.complete();
+ await h.tick();assert.equal(h.requests.length,2);
+ await sendFinal(h,5);assert.equal(h.requests.length,3);
+ h.requests[2].complete();await h.tick();
+ assert.deepEqual(finalIds(h),[5]);
+ await h.call({type:'subtitle-control',action:'stop'});
 });

@@ -619,6 +619,9 @@ function recordDeliveryTime(name,value){
  diagnostics.deliveryMetrics[name]={count:sorted.length,p50:percentile(.5),p95:percentile(.95),p99:percentile(.99),max:Math.round(sorted.at(-1))};
 }
 const captionRequests=new Map();
+// Keep two more distinct speech finals while the two active slots translate or wait for order.
+const pendingBrowserFinals=[];
+const MAX_WAITING_BROWSER_FINALS=2;
 // Speech continues to be captured while the current subtitle finishes translating.
 // Display order is independent of recognition arrival order.
 const desktopOrder=[],desktopDelivered=new Set();
@@ -656,7 +659,7 @@ function presentDesktopCaption(segment){
   if(desktopOrder.length)presentDesktopCaption(desktopOrder[0]);
  },Math.max(0,Math.min(desktopSettledAt+hold,expiresAt)-Date.now()));
 }
-function cancelTranslations(){translationPending=null;publishedId=-1;for(const controller of captionRequests.values())controller.abort();captionRequests.clear();}
+function cancelTranslations(){pendingBrowserFinals.length=0;translationPending=null;publishedId=-1;for(const controller of captionRequests.values())controller.abort();captionRequests.clear();}
 async function translateCaption(text,signal,direction=pair(speechFrom,speechTo),configured,glossary=[],liveCaption=true,reference,final=false,onPreview){
  const epoch=translationEpoch;checkTranslation(epoch);
  const terms=matchingYoutubeGlossary(text,glossary);
@@ -888,6 +891,29 @@ function pushSubtitle(item){if(captureTabId)chrome.tabs.sendMessage(captureTabId
 // An already displayed CC must not reopen after its own deadline.
 const hiddenNativeCue=item=>item.source==='native'&&items[0]===item&&!fresh(item);
 const expiredTranslation=item=>item.expired||(item.source!=='native'&&!item.final&&!fresh(item));
+// A queued final can run past its original deadline. It can no longer
+// publish then, so it must not consume a later, ready caption's budget.
+function waitForEarlierFinal(active,signal){
+ const end=active.started+MAX_CAPTION_TRANSLATION_MS;
+ if(Date.now()>=end)return;
+ if(typeof setTimeout!=='function')return active.finished;
+ return new Promise(resolve=>{
+  let timer;
+  const finish=()=>{
+   if(timer===null)return;
+   clearTimeout(timer);timer=null;
+   signal.removeEventListener('abort',finish);
+   resolve();
+  };
+  const check=()=>{
+   const left=end-Date.now();
+   if(left<=0)finish();else timer=setTimeout(check,left);
+  };
+  signal.addEventListener('abort',finish,{once:true});
+  active.finished.then(finish);
+  check();
+ });
+}
 function failCaptionTranslation(job,error){
  const {item,session}=job;
  if(gate.session!==session)return;
@@ -900,8 +926,7 @@ function failCaptionTranslation(job,error){
 }
 async function translateItem(job){
  if(!canTranslate()){job.item.pending=false;job.item.translated='';pushSubtitle(job.item);return;}
- // Finish useful work; keep only the newest waiting revision. Repeatedly
- // aborting the oldest request starves subtitles on slower connections.
+ // Keep speech finals in order. Only rolling revisions can replace each other.
  if(expiredTranslation(job.item))return;
  if(Date.now()-job.started>=MAX_CAPTION_TRANSLATION_MS){failCaptionTranslation(job,new Error('翻譯等待逾時'));return;}
  if(job.item.final){
@@ -911,8 +936,21 @@ async function translateItem(job){
   }
  }else if([...captionRequests.keys()].some(active=>active.item.final))return;
  if(captionRequests.size>=2){
-  if(translationPending?.item.final&&!job.item.final)return;
-  if(translationPending)settleBrowserFinal(translationPending.item,'superseded');
+  if(job.item.finalSourceAt){
+   while(pendingBrowserFinals.length&&Date.now()-pendingBrowserFinals[0].started>=MAX_CAPTION_TRANSLATION_MS){
+    failCaptionTranslation(pendingBrowserFinals.shift(),new Error('翻譯等待逾時'));
+   }
+   if(pendingBrowserFinals.length>=MAX_WAITING_BROWSER_FINALS){
+    // On sustained overload, retire the oldest waiting cue rather than losing the last sentence.
+    settleBrowserFinal(pendingBrowserFinals.shift().item,'superseded');
+   }
+   translationPending=null;
+   pendingBrowserFinals.push(job);return;
+  }
+  if((translationPending?.item.final||pendingBrowserFinals.length)&&!job.item.final)return;
+  // A switch to native CC can supersede queued speech just as it did with one waiting job.
+  for(const pending of pendingBrowserFinals)settleBrowserFinal(pending.item,'superseded');
+  pendingBrowserFinals.length=0;
   translationPending=job;return;
  }
  job.item.translationAttempted=job.item.final?'final':'preview';
@@ -938,7 +976,7 @@ async function translateItem(job){
    // Network requests can overlap, but a faster newer reply must not discard
    // an earlier final. No hold timer is added when the earlier cue is ready.
    const earlier=[...captionRequests.keys()].filter(active=>active.item.finalSourceAt&&active.item.id<job.item.id);
-   if(earlier.length)await Promise.all(earlier.map(active=>active.finished));
+   if(earlier.length)await Promise.all(earlier.map(active=>waitForEarlierFinal(active,controller.signal)));
    if(controller.signal.aborted)return;
   }
   if(Date.now()-job.started>=MAX_CAPTION_TRANSLATION_MS){failCaptionTranslation(job,new Error('翻譯等待逾時'));return;}
@@ -950,7 +988,15 @@ async function translateItem(job){
    settleBrowserFinal(job.item,'translated');pushSubtitle(job.item);
   }else if(gate.session===job.session)settleBrowserFinal(job.item,'superseded');
  } catch(error){if(!controller.signal.aborted)failCaptionTranslation(job,error);}
- finally{captionRequests.delete(job);finish();if(translationPending&&captionRequests.size<2){const next=translationPending;translationPending=null;if(next.session===gate.session)translateItem(next);}}
+ finally{
+  captionRequests.delete(job);finish();
+  // An expired job may return before starting a request. Keep draining in that case.
+  while(captionRequests.size<2&&(pendingBrowserFinals.length||translationPending)){
+   const next=pendingBrowserFinals.shift()??translationPending;
+   if(next===translationPending)translationPending=null;
+   if(next.session===gate.session)translateItem(next);
+  }
+ }
 }
 const cueReferences=new WeakMap();
 const shownBeforeSourceOnly=new WeakSet();
@@ -1010,7 +1056,7 @@ function addTranscript(m){
  const shouldTranslate=m.source==='native'||m.final||(!m.partial&&(!m.provisional||m.stableText===fullSpeechText));
  const schedule=item=>{
   if(!shouldTranslate||item.translated||item.finalOutcome||item.translationAttempted===(item.final?'final':'preview')||
-     [...captionRequests.keys()].some(job=>job.item===item))return;
+     pendingBrowserFinals.some(job=>job.item===item)||[...captionRequests.keys()].some(job=>job.item===item))return;
   if(translationPending?.item===item){
    if(!item.final)return;
    translationPending=null;
