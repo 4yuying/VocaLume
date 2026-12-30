@@ -129,7 +129,6 @@ VocaLume 由桌面 App 与浏览器扩展组成。App 会听电脑播放的声�
 
 ### 已合并到 `main` 的贡献
 
-- [**4yuying**](https://github.com/4yuying) 负责开发和维护 VocaLume，集成语音识别和翻译模型。[#78](https://github.com/4yuying/VocaLume/pull/78) 让扩展在 YouTube 切换播放器时立即丢弃上一个播放器尚未发送的音频。
 - [**humanNoC3**](https://github.com/humanNoC3) 在 [#74](https://github.com/4yuying/VocaLume/pull/74) 中提供了测试方法和用例，涵盖播放器切换、广告等场景。我们只采用了其中的测试，[改写后](https://github.com/4yuying/VocaLume/commit/1a97bdfaf33b80790a18d0e0a5487ee6c33452b9)通过 [#78](https://github.com/4yuying/VocaLume/pull/78) 合并。
 - [**skytale-bot**](https://github.com/skytale-bot) 在 [#77](https://github.com/4yuying/VocaLume/pull/77) 中提交了自动化维护更新。[原始提交 `088db0e`](https://github.com/4yuying/VocaLume/commit/088db0e184c5eda3c0c8e5dae77ee5e564c6553d) 将桌面版锁文件中的 `ws` 从 8.23.1 更新到 8.23.4。
 
