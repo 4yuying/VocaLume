@@ -101,7 +101,11 @@ function verifyPackagedWs(archive, project) {
   const files = fs.readdirSync(path.join(project, root), { recursive: true })
     .map(p => root + '/' + p.replaceAll('\\', '/')).filter(p => runtime.test(p))
   assert.deepEqual(names.sort(), files.sort(), 'Missing, extra or duplicate packaged ws files')
-  assert(files.includes(root + '/package.json') && files.includes(root + '/index.js'), 'Missing ws entry point')
+  // The installed tree may itself be incomplete or contain a second copy.
+  assert(!files.some(file => /\/node_modules\/ws\//i.test(file)), 'Unexpected duplicate installed ws')
+  for (const entry of ['package.json', 'index.js', 'lib/receiver.js']) {
+    assert(files.includes(root + '/' + entry), 'Missing ws entry point: ' + entry)
+  }
   for (const file of files) {
     const meta = asar.statFile(archive, path.normalize(file), false)
     assert(meta && !meta.link && Number.isSafeInteger(meta.size) && meta.size > 0 && meta.size <= 128 * 1024, 'Unexpected ws entry')
@@ -116,8 +120,15 @@ function verifyPackagedWs(archive, project) {
       assert.equal(manifest.version, locked.version, 'Packaged ws version differs from lock')
       // electron-builder removes dev metadata. Check the runtime fields only.
       const current = JSON.parse(source)
+      assert.equal(current.name, 'ws', 'Unexpected installed ws name')
       assert.equal(current.version, locked.version, 'Installed ws version differs from lock')
       for (const name of ['main', 'type', 'exports', 'browser']) assert.deepEqual(manifest[name], current[name])
+      // Exact subpaths are looked up by name. Preserve the order of conditions within each one.
+      const keys = Object.keys(current.exports ?? {})
+      const exactPaths = keys.length > 1 &&
+        keys.every(key => key === '.' || (key.startsWith('./') && !key.includes('*') && !key.endsWith('/')))
+      const ordered = value => JSON.stringify(exactPaths ? keys.map(key => value[key]) : value)
+      assert.equal(ordered(manifest.exports), ordered(current.exports), 'Changed ws export order')
     } else {
       assert(data.equals(source), 'Packaged ws code differs from npm ci: ' + file)
     }

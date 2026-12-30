@@ -183,18 +183,33 @@ test('check the packaged ws runtime against the production lock and the installe
       fs.writeFileSync(dest, data)
     }
   }
-  write(temp, { ...files, 'package-lock.json': JSON.stringify(lock) })
-  async function check(name, changes, expectedError) {
+  async function check(name, changes, expectedError, installed = {}) {
+    const project = path.join(temp, name, 'project')
+    write(project, { ...files, ...installed, 'package-lock.json': JSON.stringify(lock) })
     const src = path.join(temp, name, 'src')
     const archive = path.join(temp, name, 'app.asar')
     write(src, { ...files, ...changes })
     await asar.createPackage(src, archive)
-    if (expectedError) assert.throws(() => verify.verifyPackagedWs(archive, temp), expectedError)
-    else verify.verifyPackagedWs(archive, temp)
+    if (expectedError) assert.throws(() => verify.verifyPackagedWs(archive, project), expectedError)
+    else verify.verifyPackagedWs(archive, project)
   }
   await check('same', {})
   await check('stale', { 'node_modules/ws/package.json': JSON.stringify({ ...manifest, version: '8.23.1' }) }, /version differs/)
   await check('changed', { 'node_modules/ws/lib/receiver.js': 'module.exports = 2' }, /code differs/)
   await check('missing', { 'node_modules/ws/lib/receiver.js': null }, /Missing, extra/)
   await check('nested', { 'node_modules/other/node_modules/ws/index.js': 'module.exports = 3' }, /duplicate/)
+  const incomplete = { 'node_modules/ws/lib/receiver.js': null, 'node_modules/ws/index.js': "require('./lib/receiver.js')" }
+  await check('missing-both', incomplete, /Missing ws entry point: lib\/receiver/, incomplete)
+  const nested = { 'node_modules/ws/node_modules/ws/index.js': 'module.exports = 3' }
+  await check('nested-both', nested, /duplicate/, nested)
+  const pkg = fields => ({ 'node_modules/ws/package.json': JSON.stringify({ ...manifest, ...fields }) })
+  await check('wrong-name', {}, /installed ws name/, pkg({ name: 'other' }))
+  const entry = './index.js', fallback = './lib/receiver.js'
+  await check('ordered-exports', pkg({ exports: { default: fallback, require: entry } }), /export order/,
+    pkg({ exports: { require: entry, default: fallback } }))
+  const conditions = { require: entry, default: fallback }
+  const subpaths = pkg({ exports: { '.': conditions, './package.json': './package.json' } })
+  const reversed = main => pkg({ exports: { './package.json': './package.json', '.': main } })
+  await check('reordered-subpaths', reversed(conditions), undefined, subpaths)
+  await check('reordered-conditions', reversed({ default: fallback, require: entry }), /export order/, subpaths)
 })
