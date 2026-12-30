@@ -1122,7 +1122,7 @@ export class StreamingProcessor {
           const translatedText = nonverbal ? '' : sameLanguage ? sourceText : candidate || (translator
             ? ready?.value ?? await translate() : '')
           if (!valid()) return null
-          if (!nonverbal) this.deps.contextBuffer.add(sourceText, translatedText)
+          if (!nonverbal) this.deps.contextBuffer.add(sourceText, sameLanguage ? null : translatedText)
           const publishedSpeaker = finalSpeaker ? finalSpeaker() : speaker
           const result: TranslationResult = {
             sourceText, translatedText: this.decorateTone(sourceText, translatedText, targetLanguage, tone), sourceLanguage: sttResult.language, targetLanguage,
@@ -1355,6 +1355,7 @@ export class StreamingProcessor {
       if (!nonverbal && sameLanguage) {
         // Preserve target-language speech exactly instead of running a model.
         translatedText = agreement.confirmedText
+        this.deps.contextBuffer.add(agreement.confirmedText, null)
       } else if (!nonverbal && rewriteCantonese && this.deps.translateFinal) {
         translatedText = await this.deps.translateFinal(agreement.confirmedText, sttResult.language, targetLang)
         if (!this.isCurrentGeneration(gen, utterance, contextRevision)) return null

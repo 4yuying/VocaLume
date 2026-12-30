@@ -30,6 +30,15 @@ describe('ContextBuffer', () => {
     expect(ctx.previousSegments[0]).toEqual({ source: 'two', translated: '2' })
   })
 
+  it('ages translated history across pass-through cues without dropping genuine identical translations', () => {
+    buffer.add('Tokyo', 'Tokyo')
+    buffer.add('甲', null)
+    buffer.add('乙', null)
+    expect(buffer.getContext().previousSegments).toEqual([{ source: 'Tokyo', translated: 'Tokyo' }])
+    buffer.add('丙', null)
+    expect(buffer.getContext().previousSegments).toEqual([])
+  })
+
   it('reset clears all segments', () => {
     buffer.add('hello', 'world')
     buffer.reset()

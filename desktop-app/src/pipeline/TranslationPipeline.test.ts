@@ -269,6 +269,28 @@ it('keeps already-Chinese recognition in the selected Chinese target for whole a
   } finally {await p.dispose()}
 })
 
+it.each(['process', 'finalizeStreaming'] as const)('does not let a pass-through in %s displace the next exact draft', async method => {
+  const p = new TranslationPipeline()
+  const stt = new MockSTT('speech', { text: 'They are ready', language: 'en', timestamp: 2, isFinal: true })
+  vi.spyOn(stt, 'processAudio').mockResolvedValueOnce({ text: '今天開會。', language: 'zh', timestamp: 1, isFinal: true })
+  const translator: TranslatorEngine = new MockTranslator('gemini-translate')
+  const translate = vi.spyOn(translator, 'translate').mockResolvedValue('他們準備好了。')
+  p.registerSTT(stt.id, () => stt)
+  p.registerTranslator(translator.id, () => translator)
+  const audio = new Float32Array(16000).fill(.1)
+  try {
+    p.setLanguageConfig('auto', 'zh')
+    await p.switchEngine({ mode: 'cascade', sttEngineId: stt.id, translatorEngineId: translator.id })
+    p.start()
+    expect((await p[method](new Float32Array(16000).fill(.2), 16000))?.translatedText).toBe('今天開會。')
+    expect(translate).not.toHaveBeenCalled()
+    await p.processStreaming(audio, 16000)
+    await vi.waitFor(() => expect(translate).toHaveBeenCalledOnce())
+    expect((await p.finalizeStreaming(audio, 16000))?.translatedText).toBe('他們準備好了。')
+    expect(translate).toHaveBeenCalledOnce()
+  } finally { await p.dispose() }
+})
+
 it.each(['process', 'finalizeStreaming'] as const)('retries an empty Cantonese rewrite once in %s', async method => {
   const p = new TranslationPipeline()
   const text = '我哋聽日見。'

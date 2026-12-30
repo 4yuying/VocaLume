@@ -757,7 +757,10 @@ export class TranslationPipeline extends EventEmitter {
 
       if (!current()) return null
       log.info(`Translate: ${(performance.now() - t1).toFixed(0)}ms → length=${translated.length}`)
-      if (publish) this.contextBuffer.add(sourceText, translated)
+      if (publish) {
+        const passThrough = sttResult.language === targetLang && !(targetLang === 'zh' && this.rewritesCantonese())
+        this.contextBuffer.add(sourceText, passThrough ? null : translated)
+      }
 
       // Fire-and-forget GER correction (async, non-blocking)
       const timestamp = file ? Date.now() : this.streaming.nextFinalTimestamp()
