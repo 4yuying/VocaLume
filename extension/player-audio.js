@@ -119,12 +119,19 @@
       try{
        if(!alive()||replaced)break;
        // A buffered frame can win the race with removetrack and the next watch.
-       if(!attached()){reconnect();break;}
-       // An advertisement is not the video the viewer chose.
-       if(!video.closest('.ad-showing')){
+       if(track.readyState==='ended'||!attached()){reconnect();break;}
+       if(video.seeking||track.enabled===false){feed=null;continue;}
+       // A partial packet or resampling window must not span an ad break.
+       if(video.closest('.ad-showing'))feed=null;
+       else{
         const planes=[];
         for(let c=0;c<value.numberOfChannels;c++){const p=new Float32Array(value.numberOfFrames);value.copyTo(p,{planeIndex:c,format:'f32-planar'});planes.push(p);}
-        feed??=mixer(samples=>{if(alive())post({pcm:encode(samples),timeline});});
+        feed??=mixer(samples=>{
+         if(replaced||!connected())return;
+         // Check the element once per complete packet, even before the next poll.
+         if(findVideo()!==video){reconnect();return;}
+         post({pcm:encode(samples),timeline});
+        });
         feed(planes,value.sampleRate);
        }
       }finally{value.close();}

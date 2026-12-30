@@ -199,6 +199,33 @@ for(const kind of ['ad','disabled track','seek'])test('skips player audio and re
  page.player.stop();await flush();
 });
 
+test('an ad splits the PCM stream without losing or repeating the next half-packet',async()=>{
+ const page=fakePage();
+ await page.push(.125);await page.push(.25,1024);
+ page.ad=true;await page.push(.75,4096);
+ page.ad=false;await page.push(-.25,1024);
+ assert.equal(page.posted.length,1,'only the complete packet before the ad was sent');
+ await page.push(.5);await page.push(-.5,1024);
+ assert.equal(page.posted.length,3);
+ for(const [i,a,b] of [[0,.125,.125],[1,-.25,.5],[2,.5,-.5]]){
+  const expected=new Float32Array(2048).fill(a).fill(b,1024);
+  assert.ok(page.posted[i].pcm===page.player.encode(expected),'packet '+i);
+ }
+ assert.equal(page.captured,1);assert.ok(page.framesSeen.every(item=>item.closed));
+ page.player.stop();await flush();
+});
+
+for(const n of [1,3072])test('an ad clears a '+n+'-sample remainder before the next full packet',async()=>{
+ const page=fakePage(),partial=frame([new Float32Array(n).fill(.25)]);
+ page.track.deliver({value:partial});await flush();
+ page.ad=true;await page.push(.75);
+ page.ad=false;await page.push(-.5);
+ assert.equal(page.posted.length,1);
+ assert.ok(page.posted[0].pcm===page.player.encode(new Float32Array(2048).fill(-.5)));
+ assert.ok(partial.closed);assert.equal(page.captured,1);
+ page.player.stop();await flush();
+});
+
 for(const exit of ['stop','disconnect','invalid context','new owner'])test('a resolved read cannot post after '+exit,async()=>{
  const page=fakePage(),old=page.port;
  await page.push(.25);
