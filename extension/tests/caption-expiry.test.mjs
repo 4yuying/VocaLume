@@ -71,7 +71,7 @@ async function browserCaptions(timers={}){
  await call({type:'subtitle-control',action:'start',tabId:7});
  const current=async()=> (await call({type:'subtitles'},{tab:{id:7}})).text.items;
  const power=on=>changes.forEach(f=>f({translationEnabled:{newValue:on}},'local'));
- return {call,cue,requests,updates,deadlines,tick,current,power,Clock,advance:ms=>{now+=ms;}};
+ return {call,cue,requests,updates,deadlines,tick,current,power,Clock,storage:chrome.storage.local,advance:ms=>{now+=ms;}};
 }
 
 test('a changed ASR word retires only superseded previews, including one waiting for a slot',async()=>{
@@ -594,5 +594,64 @@ test('switching off retires two waiting speech finals and any late replies',asyn
  await sendFinal(h,5);assert.equal(h.requests.length,3);
  h.requests[2].complete();await h.tick();
  assert.deepEqual(finalIds(h),[5]);
+ await h.call({type:'subtitle-control',action:'stop'});
+});
+
+test('a power toggle cannot reopen a queued final on replay, even after its old deadline',async()=>{
+ const h=await browserCaptions();
+ for(let id=1;id<=4;id++)await sendFinal(h,id);
+ assert.equal(h.requests.length,2);
+ h.power(false);h.power(true);await h.tick();
+ h.advance(21000);
+ await sendFinal(h,4);
+ assert.equal(h.requests.length,2);
+ assert.deepEqual(finalIds(h),[]);
+ // Identical speech with a new ID is still a new utterance.
+ await h.cue(5,finalTexts[3],{final:true});await h.tick();
+ assert.equal(h.requests.length,3);
+ h.requests[2].complete();await h.tick();
+ assert.deepEqual(finalIds(h),[5]);
+ const {browserFinals:stats}=(await h.call({type:'health'})).text.diagnostics;
+ assert.deepEqual([stats.received,stats.translated,stats.failed,stats.superseded],[5,1,0,4]);
+ await h.call({type:'subtitle-control',action:'stop'});
+});
+
+test('a queued speech final expiring during settings lookup leaves its slot to the last sentence',async()=>{
+ const h=await browserCaptions();
+ for(let id=1;id<=3;id++)await sendFinal(h,id);
+ h.advance(1000);await sendFinal(h,4);
+ assert.equal(h.requests.length,2);
+ h.advance(18999);
+ const get=h.storage.get;
+ h.storage.get=async keys=>{
+  h.storage.get=get;
+  h.advance(2);
+  return get(keys);
+ };
+ h.requests[0].complete();await h.tick();
+ assert.equal(h.requests.length,3);
+ h.advance(1);h.requests[1].complete();await h.tick();
+ h.advance(600);h.requests[2].complete();await h.tick();
+ assert.equal(h.requests.length,3);
+ assert.equal(h.requests[2].signal.aborted,false);
+ assert.deepEqual(finalIds(h),[1,4]);
+ const {browserFinals:stats}=(await h.call({type:'health'})).text.diagnostics;
+ assert.deepEqual([stats.received,stats.translated,stats.failed,stats.superseded],[4,2,2,0]);
+ await h.call({type:'subtitle-control',action:'stop'});
+});
+
+for(const promoted of [true,false])test('power retires an in-flight preview only if already final: '+promoted,async()=>{
+ const h=await browserCaptions();
+ const text=finalTexts[0];
+ await h.cue(1,text,{provisional:true,stableText:text});await h.tick();
+ if(promoted)await sendFinal(h,1);
+ assert.equal(h.requests.length,1);
+ h.power(false);h.power(true);await h.tick();
+ assert.equal(h.requests[0].signal.aborted,true);
+ h.advance(21000);
+ await sendFinal(h,1);
+ assert.equal(h.requests.length,promoted?1:2);
+ if(!promoted){h.requests[1].complete();await h.tick();}
+ assert.deepEqual(finalIds(h),promoted?[]:[1]);
  await h.call({type:'subtitle-control',action:'stop'});
 });

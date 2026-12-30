@@ -659,7 +659,16 @@ function presentDesktopCaption(segment){
   if(desktopOrder.length)presentDesktopCaption(desktopOrder[0]);
  },Math.max(0,Math.min(desktopSettledAt+hold,expiresAt)-Date.now()));
 }
-function cancelTranslations(){pendingBrowserFinals.length=0;translationPending=null;publishedId=-1;for(const controller of captionRequests.values())controller.abort();captionRequests.clear();}
+function cancelTranslations(){
+ // A power toggle can keep gate.latest. Retire its final even if it never got a request slot.
+ for(const job of pendingBrowserFinals)settleBrowserFinal(job.item,'superseded');
+ pendingBrowserFinals.length=0;translationPending=null;publishedId=-1;
+ for(const [job,controller] of captionRequests){
+  settleBrowserFinal(job.item,'superseded');
+  controller.abort();
+ }
+ captionRequests.clear();
+}
 async function translateCaption(text,signal,direction=pair(speechFrom,speechTo),configured,glossary=[],liveCaption=true,reference,final=false,onPreview){
  const epoch=translationEpoch;checkTranslation(epoch);
  const terms=matchingYoutubeGlossary(text,glossary);
@@ -963,6 +972,8 @@ async function translateItem(job){
   const glossary=job.item.source==='native' ? await youtubeGlossaryFor(job.item.youtubeChannelId) : [];
   const terms=matchingYoutubeGlossary(job.item.original,glossary);
   if(controller.signal.aborted||expiredTranslation(job.item))return;
+  // The settings read can use the last of a queued speech final's original budget.
+  if(job.item.finalSourceAt&&Date.now()-job.started>=MAX_CAPTION_TRANSLATION_MS){failCaptionTranslation(job,new Error('翻譯等待逾時'));return;}
   const key=apiCacheScope(configured)+`:${engineMode}:${configured.speechMode}:${speechFrom}-${speechTo}:`+JSON.stringify([terms,job.item.original,job.reference]);
   const show=job.item.source==='native'&&captionMode!=='record'?value=>{
    if(controller.signal.aborted||job.item.expired||hiddenNativeCue(job.item)||gate.session!==job.session||gate.latest!==job.item||job.item.id<=publishedId)return;
