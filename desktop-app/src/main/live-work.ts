@@ -26,9 +26,9 @@ export class LiveWorkScheduler {
     waitingSignal?: AbortSignal,
     promoteSignal?: AbortSignal
   ): Promise<T> {
+    if (waitingSignal?.aborted) return Promise.reject(waitingSignal.reason)
     if (promoteSignal?.aborted) priority = 'final'
     const result = new Promise<T>((resolve, reject) => {
-      if (waitingSignal?.aborted) { reject(waitingSignal.reason); return }
       const task: Task = { run: async signal => {
         waitingSignal?.removeEventListener('abort', cancel)
         try { resolve(await operation(signal)) } catch (error) { reject(error) }

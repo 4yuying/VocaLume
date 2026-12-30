@@ -273,6 +273,30 @@ describe('registerAudioHandlers (#721)', () => {
     expect(pipeline.processStreaming).toHaveBeenCalledOnce()
   })
 
+  it.each([false, true])('only lets a current queued desktop final interrupt a reader (stale=%s)', async stale => {
+    const active = Promise.withResolvers<void>()
+    pipeline.finalizeStreaming.mockReturnValueOnce(active.promise)
+    const finish = handlers.get('finalize-streaming')!
+    const chunk = new Float32Array(8000).fill(0.5)
+    const first = finish(null, chunk)
+    const second = finish(null, chunk)
+    await flush()
+    expect(pipeline.finalizeStreaming).toHaveBeenCalledTimes(1)
+
+    const page = Promise.withResolvers<void>()
+    const read = liveWork(ctx).run('background', async signal => {
+      await page.promise
+      return signal.aborted
+    })
+    if (stale) pipeline.audioSessionGeneration++
+    active.resolve()
+    await flush()
+    page.resolve()
+    await Promise.all([first, second])
+    await expect(read).resolves.toBe(!stale)
+    expect(pipeline.finalizeStreaming).toHaveBeenCalledTimes(stale ? 1 : 2)
+  })
+
   it('drops a queued desktop final when capture has restarted', async () => {
     let finishActive!: () => void
     pipeline.finalizeStreaming.mockReturnValueOnce(new Promise<void>(resolve => { finishActive = resolve }))

@@ -64,3 +64,39 @@ it('rolls back a failed subtitle write, keeps newer shortcut sizes and ignores a
   expect(write).toHaveBeenCalledTimes(3)
   dispose()
 })
+
+it('requires a fresh subtitle snapshot when a write and its recovery read both fail', async () => {
+  const saved = { subtitleSettings: { captionMode: 'realtime', translatedTextColor: '#abcdef' } }
+  const read = vi.fn(async () => saved)
+  const write = vi.fn().mockRejectedValueOnce(new Error('write failed')).mockResolvedValue(undefined)
+  vi.stubGlobal('navigator', { userAgent: 'Windows' })
+  vi.stubGlobal('window', { api: { getSettings: read, saveSubtitleSettings: write } })
+  render()
+  const dispose = hooks.effect()
+  try {
+    await settle()
+    read.mockRejectedValueOnce(new Error('read failed'))
+    const view = render()
+    view.setSubtitleTranslatedColor('#123456')
+    view.pushSubtitleSettings({ translatedTextColor: '#123456' })
+    await settle()
+    const failed = render()
+    expect(failed).toMatchObject({ subtitleIssue: 'load', subtitleReady: false })
+    failed.pushSubtitleSettings({ captionMode: 'record' })
+    expect(write).toHaveBeenCalledTimes(1)
+
+    failed.retrySubtitleLoad()
+    await settle()
+    const ready = render()
+    expect(read).toHaveBeenCalledTimes(3)
+    expect(ready).toMatchObject({ subtitleIssue: null, subtitleReady: true, subtitleTranslatedColor: '#abcdef' })
+    ready.pushSubtitleSettings({ captionMode: 'record' })
+    await settle()
+    expect(write).toHaveBeenCalledTimes(2)
+    expect(write).toHaveBeenLastCalledWith(expect.objectContaining({
+      captionMode: 'record', translatedTextColor: '#abcdef'
+    }))
+  } finally {
+    dispose()
+  }
+})

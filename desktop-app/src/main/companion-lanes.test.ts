@@ -6,6 +6,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { companionEndpoint, startExtensionCompanion } from './extension-companion'
 import type { AppContext } from './app-context'
+import { LiveWorkPreempted, liveWork } from './live-work'
 import { store } from './store'
 
 vi.mock('./store', () => ({ store: { get: vi.fn() } }))
@@ -22,10 +23,11 @@ vi.mock('../engines/translator/PLaMo3Translator', () => ({ PLaMo3Translator: cla
 } }))
 
 const RUN = 'f3d00ca4-4804-4109-8deb-8b89c45bd6ae:1'
-type Running = { text: string; context: { rank?: number; webGroup?: string; signal: AbortSignal }; finish: () => void }
+type Running = { text: string; context: { rank?: number; webGroup?: string; signal: AbortSignal; onPartial?: (text: string) => void }; finish: () => void }
 let directory: string, server: Server, socket: Socket, resources: string | undefined
 let messages: Array<{ id: number; ok: boolean; error?: string; result?: { text?: string; lanes?: number } }>, running: Running[]
-const pipeline = Object.assign(new EventEmitter(), { active: false, running: false })
+let ctx: AppContext
+const pipeline = Object.assign(new EventEmitter(), { active: false, running: false, getTranslatorForBackgroundText: vi.fn() })
 const settings: Record<string, unknown> = {}
 const send = (message: object): void => { socket.write(JSON.stringify(message) + '\n') }
 const page = (id: number, extra = {}): void =>
@@ -51,7 +53,9 @@ beforeEach(async () => {
       context.signal.addEventListener('abort', () => reject(context.signal.reason), { once: true })
       running.push({ text, context, finish: () => resolve(`譯 ${text}`) })
     }))
-  server = await startExtensionCompanion({ pipeline } as unknown as AppContext, directory)
+  pipeline.getTranslatorForBackgroundText.mockReset()
+  ctx = { pipeline } as unknown as AppContext
+  server = await startExtensionCompanion(ctx, directory)
   socket = connect(companionEndpoint(directory))
   socket.setEncoding('utf8')
   let buffer = ''
@@ -125,6 +129,65 @@ it('reports one lane while captions own the hardware or another engine is chosen
   await until(() => expect(reply(2)).toMatchObject({ ok: true, result: { lanes: 1 } }))
 })
 
+it.each(['admitted', 'withdrawn before admission', 'withdrawn behind the first final'])(
+  'keeps one page retry with the second caption %s', async second => {
+    pipeline.active = pipeline.running = true
+    const model = { translate: inference }
+    pipeline.getTranslatorForBackgroundText.mockReturnValue(model)
+    const work = liveWork(ctx)
+    const caption = (text: string, waiting?: AbortSignal) =>
+      work.run('final', async signal => model.translate(text, 'ja', 'zh', { signal }), waiting)
+    const turn = new AbortController()
+    const withdrawn = new Error('Withdrawn')
+    const body = 'Paragraph number 1.'
+    page(1, { streamOutput: true })
+    await until(() => expect(texts()).toEqual([body]))
+    const first = caption('字幕一')
+    await until(() => expect(texts()).toEqual([body, '字幕一']))
+    expect(running[0].context.signal.aborted).toBe(true)
+    if (second === 'withdrawn behind the first final') {
+      const queued = caption('字幕二', turn.signal)
+      turn.abort(withdrawn)
+      await expect(queued).rejects.toBe(withdrawn)
+    }
+    running[1].finish()
+    await expect(first).resolves.toBe('譯 字幕一')
+
+    // Hold the actual retry. Two finals queued together would only interrupt the page once.
+    await until(() => expect(texts()).toEqual([body, '字幕一', body]))
+    const retry = running[2].context
+    expect(retry.signal).not.toBe(running[0].context.signal)
+    expect(retry.rank).toBeUndefined()
+    expect(retry.webGroup).toBeUndefined()
+    expect(reply(1)).toBeUndefined()
+    if (second === 'admitted') {
+      const next = caption('字幕二')
+      await until(() => expect(texts()).toEqual([body, '字幕一', body, '字幕二']))
+      expect(retry.signal.aborted).toBe(true)
+      running[3].finish()
+      await expect(next).resolves.toBe('譯 字幕二')
+      await until(() => expect(reply(1)).toMatchObject({ ok: false, error: new LiveWorkPreempted().message }))
+    } else {
+      if (second === 'withdrawn before admission') {
+        turn.abort(withdrawn)
+        await expect(caption('字幕二', turn.signal)).rejects.toBe(withdrawn)
+      }
+      expect(retry.signal.aborted).toBe(false)
+      running[2].finish()
+      await until(() => expect(reply(1)).toMatchObject({ ok: true, result: { text: `譯 ${body}`, lanes: 1 } }))
+    }
+
+    // A new document must get its own answer, with no extra retry or late preview.
+    page(2, { pageRun: RUN.replace(/:1$/, ':2') })
+    const expected = [body, '字幕一', body, ...(second === 'admitted' ? ['字幕二'] : []), 'Paragraph number 2.']
+    await until(() => expect(texts()).toEqual(expected))
+    running[0].context.onPartial!('stale preview')
+    running.at(-1)!.finish()
+    await until(() => expect(reply(2)?.result?.text).toBe('譯 Paragraph number 2.'))
+    expect(messages.map(m => m.id)).toEqual([1, 2])
+  }
+)
+
 it('one failed paragraph neither stops nor repeats the others', async () => {
   for (let id = 1; id <= 4; id++) page(id)
   await until(() => expect(running).toHaveLength(4))
@@ -193,4 +256,27 @@ it('keeps page tasks separate and ignores a late review after cancellation or a 
   page(5, { op: 'review', text })
   await until(() => expect(reply(5)?.result?.text).toBe(''))
   expect(look).toHaveBeenCalledOnce()
+})
+
+it('keeps a retried paragraph when a retired subscription releases capture', async () => {
+  // Stay on the serial text path, even on a device with a page helper.
+  const text = 'A'.repeat(1001)
+  page(1, { text })
+  await until(() => expect(texts()).toEqual([text]))
+  send({ id: 2, op: 'translate', direction: 'ja-zh', text: '字幕', liveCaption: true })
+  await until(() => expect(texts()).toEqual([text, '字幕']))
+  expect(running[0].context.signal.aborted).toBe(true)
+  running[1].finish()
+  await until(() => expect(texts()).toEqual([text, '字幕', text]))
+  await until(() => expect(reply(2)?.ok).toBe(true))
+
+  send({ id: 3, op: 'release-capture', subscription: 'retired' })
+  // Status bypasses the queue, so the reader can still hold the model here.
+  send({ id: 4, op: 'status' })
+  await until(() => expect(reply(4)?.ok).toBe(true))
+  expect(running[2].context.signal.aborted).toBe(false)
+  running[2].finish()
+  await until(() => expect([reply(1)?.ok, reply(3)?.ok]).toEqual([true, true]))
+  expect(messages.filter(m => m.id === 1)).toHaveLength(1)
+  expect(texts()).toEqual([text, '字幕', text])
 })

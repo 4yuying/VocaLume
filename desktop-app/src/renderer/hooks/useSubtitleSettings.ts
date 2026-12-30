@@ -130,7 +130,10 @@ export function useSubtitleSettings(): SubtitleSettingsState {
     }
     recover.current = (epoch, size) => {
       void load(epoch, size).catch(() => {
-        if (active && epoch === revision.current) setSubtitleIssue('load')
+        if (active && epoch === revision.current) {
+          setSubtitleReady(false)
+          setSubtitleIssue('load')
+        }
       })
     }
     recover.current(revision.current, shortcut.current)

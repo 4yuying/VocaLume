@@ -6,7 +6,7 @@ import {SpeechResultFilter,cleanText} from '../stream-core.mjs';
 import {Agreement,DecodeQueue,Measurements} from '../streaming.mjs';
 import {PreviewBudget} from '../preview-budget.mjs';
 
-function harness(getUserMedia,resume,deliver,creatingWorker){
+function harness(getUserMedia,resume,deliver,creatingWorker,interval=()=>1){
  let listener,capture,now=0;const speech=[],workers=[],messages=[],timers=[],contexts=[];
  class Worker{constructor(url){creatingWorker?.();this.url=url;this.posts=[];workers.push(this);}postMessage(m){this.posts.push(m);}terminate(){this.terminated=true;}}
  class DesktopWorker extends Worker{constructor(){super('speech-desktop');speech.push(this);}}
@@ -18,7 +18,7 @@ function harness(getUserMedia,resume,deliver,creatingWorker){
  const chrome={runtime:{sendMessage:async m=>{messages.push(m);return deliver?.(m)??{ok:true};},onMessage:{addListener:f=>listener=f}}};
  const timeout=(fn,ms)=>{const timer={fn,ms,cleared:false};timers.push(timer);return timer;};
  const src=fs.readFileSync(new URL('../offscreen.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
- vm.runInNewContext(src,{chrome,Worker,DesktopWorker,AudioContext,AudioWorkletNode,navigator:{mediaDevices:{getUserMedia:getUserMedia??(async()=>({getTracks:()=>[track],getAudioTracks:()=>[track]}))}},SpeechResultFilter,cleanText,Agreement,DecodeQueue,Measurements,PreviewBudget,Date,performance:{now:()=>now},setTimeout:timeout,clearTimeout:t=>{if(t)t.cleared=true;},setInterval:()=>1,clearInterval(){}});
+ vm.runInNewContext(src,{chrome,Worker,DesktopWorker,AudioContext,AudioWorkletNode,navigator:{mediaDevices:{getUserMedia:getUserMedia??(async()=>({getTracks:()=>[track],getAudioTracks:()=>[track]}))}},SpeechResultFilter,cleanText,Agreement,DecodeQueue,Measurements,PreviewBudget,Date,performance:{now:()=>now},setTimeout:timeout,clearTimeout:t=>{if(t)t.cleared=true;},setInterval:interval,clearInterval(){}});
  const call=(m,sender={})=>new Promise(r=>listener(m,sender,r));
  const fire=ms=>{const t=timers.find(x=>x.ms===ms&&!x.cleared&&!x.fired);assert.ok(t,`missing ${ms} ms timer`);t.fired=true;t.fn();};
  return {call,fire,speech,workers,messages,contexts,advance:ms=>{now+=ms;},get capture(){return capture;}};
@@ -219,6 +219,32 @@ test('Korean model progress distinguishes cached files from downloads',async()=>
   assert.ok(h.messages.some(m=>m.type==='model-status'&&m.text===label+'80%…'));
   await h.call({type:'offscreen-stop'});
  }
+});
+
+test('Korean recovery clears the retired model in health until Whisper is ready',async()=>{
+ let pulse;
+ const h=harness(undefined,undefined,undefined,undefined,fn=>{pulse=fn;return 1;});
+ const health=()=>{
+  pulse();
+  const m=h.messages.at(-1);
+  assert.equal(m.type,'audio-health');
+  return [m.ready,m.model,m.dtype];
+ };
+ await h.call({type:'offscreen-start',session:'ko',streamId:'test',mode:'browser',sourceLanguage:'ko'});
+ const [vad,zip]=h.workers;
+ assert.equal(zip.url,'korean-zipformer-worker.js');
+ vad.onmessage({data:{type:'ready'}});
+ await zip.onmessage({data:{type:'ready',model:'Korean Zipformer 174M',dtype:'int8'}});
+ assert.deepEqual(health(),[true,'Korean Zipformer 174M','int8']);
+ await zip.onmessage({data:{type:'error',error:'decode failed'}});
+ assert.equal(zip.terminated,true);
+ h.fire(250);
+ const whisper=h.workers.at(-1);
+ assert.ok(whisper.url.startsWith('speech-worker.js'));
+ assert.deepEqual(health(),[false,null,null]);
+ await whisper.onmessage({data:{type:'ready',model:'whisper-small',dtype:'fp32'}});
+ assert.deepEqual(health(),[true,'whisper-small','fp32']);
+ await h.call({type:'offscreen-stop'});
 });
 
 test('Korean browser recognition falls back to Whisper once when Zipformer is unavailable',async()=>{

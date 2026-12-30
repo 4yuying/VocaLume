@@ -1497,15 +1497,21 @@
         const eligible = (error.fillRejected === true || orphan) && !staleFill() && blockSource(element) === source;
         const bottom = eligible ? element.getBoundingClientRect().bottom : Infinity;
         const held = bottom <= 0;
-        // Only a duplicate whose original owner disappeared before dispatch
-        // can return its own ticket once. Keep it on the local path.
-        if (held && orphan && entry.gap?.element === element && !entry.gap.requeued) {
-          entry.state = 'waiting';
-          entry.fill = false;
+        // A return above the row waits for a new crossing, even when the
+        // shared owner vanished. Only an in-place retry spends that allowance.
+        if (eligible && entry.gap?.element === element &&
+            (!held || (orphan && !entry.gap.retriedOrphan))) {
           entry.gap.requeued = true;
           entry.gap.y = scrollY + bottom;
           insertGap(entry.gap);
-          return;
+          // A new ticket below the viewport can outlive an earlier end sweep.
+          if (page.endCursor != null && bottom > innerHeight) page.tailGrew = true;
+          if (held) {
+            entry.gap.retriedOrphan = true;
+            entry.state = 'waiting';
+            entry.fill = false;
+            return;
+          }
         }
         entry.state = held ? 'failed' : 'waiting';
         entry.fill = entry.retryOnSight = held;

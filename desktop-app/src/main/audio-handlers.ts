@@ -272,7 +272,7 @@ export function registerAudioHandlers(ctx: AppContext): void {
       const isCurrent = (): boolean => desktopAudioPipeline() === pipeline && pipeline.running &&
         pipeline.audioSessionGeneration === finals.generation
       pipeline.interruptStreamingPreview?.(evidence)
-      const accepted = await finals.queue.enqueue(() => work.run('final', async () => {
+      const runFinal = async () => {
         if (!isCurrent()) return null
         if (!pipeline.canOverlapFinalTranslation) {
           return { completion: Promise.resolve(await pipeline.finalizeStreaming(chunk, SAMPLE_RATE, evidence)) }
@@ -287,7 +287,12 @@ export function registerAudioHandlers(ctx: AppContext): void {
         finals.cloudCompletions.add(completion)
         void completion.then(() => finals.cloudCompletions.delete(completion))
         return prepared
-      }), () => { finals.pcmSamples -= chunk.length })
+      }
+      // An older generation can expire behind another final. Skip it before it preempts a reader.
+      const accepted = await finals.queue.enqueue(
+        () => pipeline.audioSessionGeneration === finals.generation ? work.run('final', runFinal) : Promise.resolve(null),
+        () => { finals.pcmSamples -= chunk.length }
+      )
       const result = accepted ? await accepted.completion : null
       const elapsed = (performance.now() - t0).toFixed(0)
       if (result) logTiming(`finalize: ${elapsed}ms, ${(chunk.length / SAMPLE_RATE).toFixed(1)}s audio`)

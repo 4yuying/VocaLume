@@ -714,3 +714,210 @@ for (const via of ['button','observer','hidden','restricted','changed']) {
     assert.equal(sends.length,2);
   });
 }
+
+function returnFixture() {
+  const f=fixture(), {env,page}=f, sends=[], paints=[], replies=[];
+  const rows=[2600,2650,2700,2750].map((y,i)=>{
+    const el=f.add(y);
+    el.text='A paragraph about the garden '+i+'.';
+    el.matches=q=>q.startsWith('p,li,td');
+    return el;
+  });
+  Object.assign(page,{mode:'bilingual',run:1,lead:true,done:0,failed:0,skipped:0,error:'',scanned:true});
+  page.observer.unobserve=()=>{};
+  env.document.documentElement={scrollHeight:5600};
+  Object.assign(env.settings,{target:'zh',glossary:[]});
+  Object.assign(env,{
+    queue:[],lastScrollTop:env.scrollY,jumped:false,pageLang:()=> 'en',pumpReviews(){},t:key=>key,
+    renderBlock:el=>paints.push(el),memo:new Map(),looks:new Map(),
+    lanes:4,running:0,urgentRunning:0,CHATTER:'chat',lineRequest:()=>undefined,
+    T:{directionFor:()=>'en-zh',isTranslatable:()=>true,matchingTerms:()=>[],readingTerms:()=>[],
+      articlePieces:text=>[text],readerParts:text=>[text]},
+    chrome:{runtime:{sendMessage(message){
+      sends.push(message.type);
+      return new Promise(resolve=>replies.push(resolve));
+    }}}
+  });
+  const reorder=vm.runInContext(
+    section('const LOOKAHEAD =', 'let laneConfirmations')+
+    section('function pumpLanes()', '// Finish the original viewport')+
+    section('function pump() {','async function request(')+
+    section('function translate(text, {','let ui;')+
+    section('async function translateBlock(', '// ---------- a second look')+
+    section('function reorderPending()', 'let scrollFrame')+'reorderPending',env);
+  function jump(y) {
+    env.scrollY=y;
+    for (const el of rows) {
+      const r=el.getBoundingClientRect();
+      assert.ok(r.bottom < -800 || r.top > env.innerHeight+1200);
+    }
+    reorder(); f.step();
+  }
+  return {f,env,page,rows,sends,paints,replies,jump};
+}
+
+test('four crossed rows survive a worker cancellation after scrolling back beyond the observer',async()=>{
+  const {f,page,sends,paints,replies,jump}=returnFixture();
+  jump(5000);
+  assert.equal(replies.length,4);
+  jump(500);
+  for (const reply of replies.splice(0)) reply({ok:false,error:'cancelled'});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual([page.pending,page.failed,paints.length,f.timers.length],[0,0,0,0]);
+  jump(5000);
+  assert.equal(replies.length,4);
+  for (const reply of replies.splice(0)) reply({ok:true,text:'花園'});
+  await new Promise(resolve=>setImmediate(resolve));
+  jump(500); jump(5000);
+  assert.deepEqual(sends,Array(8).fill('reader-local-fill'));
+  assert.equal(new Set(paints).size,4);
+  assert.deepEqual([paints.length,page.done,page.pending,page.failed,f.timers.length],[4,4,0,0,0]);
+});
+
+test('returning farther up cannot poll a denied fill or stack tickets',async()=>{
+  const {f,page,sends,paints,replies,jump}=returnFixture();
+  for(let i=1; i<=3; i++){
+    jump(5000);jump(5000);jump(500);
+    assert.equal(replies.length,4);
+    for(const reply of replies.splice(0).reverse())reply({ok:false,error:'cancelled'});
+    await new Promise(resolve=>setImmediate(resolve));
+    for(let n=0;n<8;n++)f.step();
+    assert.equal(sends.length,4*i);
+    assert.equal(page.gaps.length,4);
+    assert.equal(new Set(page.gaps).size,4);
+    assert.deepEqual([page.pending,page.failed,page.done,f.timers.length],[0,0,0,0]);
+  }
+  jump(5000);
+  for(const reply of replies.splice(0))reply({ok:true,text:'完成'});
+  await new Promise(resolve=>setImmediate(resolve));
+  jump(500);jump(5000);
+  assert.equal(new Set(paints).size,4);
+  assert.deepEqual([paints.length,page.done,page.pending,page.failed,page.gaps.length,f.timers.length],[4,4,0,0,0,0]);
+  assert.deepEqual(sends,Array(16).fill('reader-local-fill'));
+});
+
+for (const reason of ['disabled','route','edit','context','chat','hidden']) {
+  test('restored gap cannot bypass local reader checks after '+reason,async()=>{
+    const {f,env,page,rows,sends,paints,replies,jump}=returnFixture();
+    jump(5000);jump(500);
+    for (const reply of replies.splice(0)) reply({ok:false,error:'cancelled'});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(page.gaps.length,4);
+    if(reason==='disabled')env.extensionOn=false;
+    if(reason==='route')env.location.href='new';
+    if(reason==='edit')for(const item of rows)item.text='Another article.';
+    if(reason==='context')env.contextLost=true;
+    if(reason==='chat')for(const item of rows)item.chat=true;
+    if(reason==='hidden')env.document.visibilityState='hidden';
+    jump(5000);jump(5000);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(sends,Array(4).fill('reader-local-fill'));
+    assert.deepEqual([replies.length,paints.length,page.done,page.pending,f.timers.length],[0,0,0,0,0]);
+  });
+}
+
+for (const declined of [false,true]) {
+  test('an unsent duplicate keeps its next crossing and one in-place retry, earlier return='+declined,async()=>{
+    const {f,env,page,rows,sends,paints,replies,jump}=returnFixture();
+    const [,,owner,survivor]=rows;
+    survivor.text=owner.text;
+    owner.removeAttribute=()=>{};
+    Object.assign(env,{lanes:2,extraInFlight:false,single:0,burst:0,unread:new Set(),
+      takeVisibleLabels:()=>null,takeLines:()=>null,discardOutput(){}});
+    const detach=vm.runInContext(section('function nextReadingJob()', 'function followsParagraph(')+
+      section('function readingRank(', 'function reorderPending()')+
+      section('function detachBlock(', 'function discardOutput(')+'detachBlock',env);
+    const settle=()=>new Promise(resolve=>setImmediate(resolve));
+    if (declined) {
+      jump(5000);
+      jump(500);
+      for (const reply of replies.splice(0)) reply({ok:false,error:'cancelled'});
+      await settle();
+      assert.equal(replies.length,1);
+      replies.shift()({ok:false,error:'cancelled'});
+      await settle();
+      assert.equal(new Set(page.gaps).size,4);
+    }
+    jump(5000);
+    assert.equal(replies.length,2);
+    assert.equal(env.queue.length,1);
+    assert.ok(env.queue[0].shared.has(survivor));
+    if (!declined) jump(500);
+    owner.isConnected=false;
+    detach(owner,page.blocks.get(owner));
+    for (const reply of replies.splice(0)) reply({ok:true,text:'完成'});
+    await settle();
+    assert.equal(page.gaps.length,1);
+    assert.equal(page.gaps[0],page.blocks.get(survivor).gap);
+    if (!declined) {
+      f.step();
+      assert.equal(replies.length,0);
+    }
+    jump(5000);
+    assert.equal(replies.length,1);
+    replies.shift()({ok:true,text:'完成'});
+    await settle();
+    jump(500);jump(5000);
+    assert.deepEqual(sends,Array(declined?6:3).fill('reader-local-fill'));
+    assert.equal(paints.filter(el=>el===survivor).length,1);
+    assert.deepEqual([page.done,page.pending,page.failed,page.gaps.length,f.timers.length],[3,0,0,0,0]);
+  });
+}
+
+for (const gapFirst of [false,true]) {
+  test('a rearmed row is claimed once inside the observer margin, gap first='+gapFirst,async()=>{
+    const {env,page,rows,sends,paints,replies,jump,f}=returnFixture();
+    let ordinary=0;
+    env.request=async()=>{ordinary++;return '完成';};
+    env.IntersectionObserver=class {
+      constructor(callback){this.callback=callback;}
+      observe(){} unobserve(){}
+    };
+    vm.runInContext(section('function readingRank(', 'function reorderPending()')+
+      section('function queueReadingRange(', '// IntersectionObserver can miss')+
+      section('function enterReadingRange(', 'async function startPage(')+
+      section('page.observer = new IntersectionObserver(', "document.addEventListener('visibilitychange', queueGaps)"),env);
+    jump(5000);
+    jump(500);
+    for (const reply of replies.splice(0)) reply({ok:false,error:'cancelled'});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(new Set(page.gaps).size,4);
+    env.scrollY=2800; // Crossed, yet still within the 800px top margin.
+    if (gapFirst) f.step();
+    page.observer.callback(rows.map(target=>({target,isIntersecting:true})),page.observer);
+    f.step();
+    for (const reply of replies.splice(0)) reply({ok:true,text:'完成'});
+    await new Promise(resolve=>setImmediate(resolve));
+    f.step();
+    assert.deepEqual(sends,Array(gapFirst?8:4).fill('reader-local-fill'));
+    assert.equal(ordinary,gapFirst?0:4);
+    assert.deepEqual([paints.length,new Set(paints).size,page.done,page.pending,page.failed,page.gaps.length,f.timers.length],
+      [4,4,4,0,0,0,0]);
+  });
+}
+
+test('a rearmed row remains reachable after a second collapse below its stored bottom',async()=>{
+  const {f,env,page,rows,sends,replies,jump}=returnFixture();
+  function collapse() {
+    env.document.documentElement.scrollHeight=3100;
+    rows.forEach((el,i)=>el.y=1500+i*50);
+    jump(2500);
+  }
+  collapse();
+  assert.equal(replies.length,4);
+  assert.equal(page.endCursor,0);
+  env.document.documentElement.scrollHeight=5600;
+  rows.forEach((el,i)=>el.y=2600+i*50);
+  jump(500);
+  for (const reply of replies.splice(0)) reply({ok:false,error:'cancelled'});
+  await new Promise(resolve=>setImmediate(resolve));
+  for (let i=0;i<3;i++) f.step();
+  assert.deepEqual([page.gaps.length,sends.length,f.timers.length],[4,4,0]);
+  collapse();
+  assert.equal(replies.length,4);
+  for (const reply of replies.splice(0)) reply({ok:true,text:'完成'});
+  await new Promise(resolve=>setImmediate(resolve));
+  collapse();
+  assert.deepEqual(sends,Array(8).fill('reader-local-fill'));
+  assert.deepEqual([page.gaps.length,page.pending,page.done,page.failed,f.timers.length],[0,0,4,0,0]);
+});

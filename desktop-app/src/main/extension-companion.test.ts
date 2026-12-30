@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { CompanionScheduler } from './companion-scheduler'
+import { liveWork } from './live-work'
 import { companionEndpoint, startExtensionCompanion } from './extension-companion'
 import type { AppContext } from './app-context'
 import { HunyuanMT2Translator } from '../engines/translator/HunyuanMT2Translator'
@@ -471,6 +472,40 @@ it('emits Japanese before translation, rejects invalid audio, and continues afte
     socket.write(JSON.stringify({id:8,op:'stop'})+'\n')
     await vi.waitFor(()=>expect(messages.find(m=>m.id===8)).toMatchObject({ok:false}))
     expect(pipeline.stop).toHaveBeenCalledOnce()
+    expect(ctx.extensionConnected).toBe(false)
+
+    // Hold global admission so neither the queued init nor the browser claim owns anything yet.
+    let unblock!: () => void
+    const gate = new Promise<void>(resolve => { unblock = resolve })
+    const held = liveWork(ctx).run('final', () => gate)
+    const replies = (id: number) => messages.filter(m => m.id === id && !m.event)
+    try {
+      socket.write([
+        { id: 9, op: 'init', subscription: 'withdrawn' },
+        { id: 10, op: 'release-capture', subscription: 'withdrawn' },
+        { id: 11, op: 'cancel-translation' },
+        { id: 12, op: 'init', subscription: 'queued' },
+        { id: 13, op: 'decode', segment: 'tail', final: false, audio },
+        { id: 14, op: 'release-capture', subscription: 'queued' },
+        { id: 15, op: 'browser-claim', subscription: 'tab' },
+        { id: 16, op: 'release-capture', subscription: 'tab' },
+        { id: 17, op: 'release-capture', subscription: 'retired' },
+        { id: 18, op: 'status' }
+      ].map(m => JSON.stringify(m) + '\n').join(''))
+      await vi.waitFor(() => expect(replies(18)).toHaveLength(1))
+      expect(replies(17)).toEqual([{ id: 17, ok: true, result: { stopped: true } }])
+      await vi.waitFor(() => expect(replies(10)).toEqual([{ id: 10, ok: true, result: { stopped: true } }]))
+      expect(replies(9)).toEqual([expect.objectContaining({ ok: false, code: 'TRANSLATION_DISABLED' })])
+      expect(replies(14)).toHaveLength(0)
+      expect(replies(16)).toHaveLength(0)
+    } finally { unblock(); await held }
+    await vi.waitFor(() => expect(replies(16)).toHaveLength(1))
+    for (const id of [10, 11, 12, 13, 14, 15, 16, 17]) expect(replies(id)).toEqual([expect.objectContaining({ ok: true })])
+    expect(messages).toContainEqual(expect.objectContaining({
+      event: 'caption', segment: 'tail', result: expect.objectContaining({ final: true, translated: '你好' })
+    }))
+    expect(pipeline.finalizeStreaming).toHaveBeenCalledTimes(3)
+    expect(pipeline.stop).toHaveBeenCalledTimes(2)
     expect(ctx.extensionConnected).toBe(false)
   } finally {
     socket.destroy()

@@ -241,12 +241,17 @@ export async function startExtensionCompanion(
   function serve(socket: Socket): void {
     owned = true
     const previousTeardown = teardown
+    let startedWork = false
     let ownsSession = false
     let ownerSubscription: string | undefined
     // A worker retry can receive failure notices without a sharing or release subscription.
     let workerFailureOwner: string | undefined
     let sharedSubscription: { id: string; source: string; target: string } | undefined
     let browserCapture: { subscription: string; release: () => void } | undefined
+    const holdsCapture = (id?: string): boolean => !!id &&
+      (id === ownerSubscription || id === sharedSubscription?.id || id === browserCapture?.subscription)
+    // Track accepted requests by identity: two still-pending claims can name the same subscription.
+    const pendingCaptures = new Set<{ subscription?: string }>()
     socket.setEncoding('utf8')
     // Page texts are counted within `pending`, but limited on their own.
     let buffer = '', pending = 0, pendingPages = 0, closed = false
@@ -669,6 +674,16 @@ export async function startExtensionCompanion(
             ctx.pipeline?.setTranslationSuspended?.(true)
           }
         }
+        const subscription = typeof m.subscription === 'string' && /^[a-z0-9_-]{1,64}$/iu.test(m.subscription)
+          ? m.subscription : undefined
+        // A retired subscription must not cancel reviews or preempt a read in either scheduler.
+        // An earlier init or browser-claim can still acquire it before this release runs.
+        if (m.op === 'release-capture' && !holdsCapture(subscription) &&
+            ![...pendingCaptures].some(request => request.subscription === subscription)) {
+          send(ctx.pipeline ? { id: m.id, ok: true, result: { stopped: true } }
+            : { id: m.id, ok: false, error: 'Desktop pipeline not ready' })
+          continue
+        }
         // Caption translations from the extension wait like audio, not like page text.
         const liveCaption = m.op === 'translate' && m.liveCaption === true
         const audioPriority = liveCaption || ['decode', 'init', 'stop', 'browser-claim', 'release-capture'].includes(m.op || '')
@@ -754,7 +769,9 @@ export async function startExtensionCompanion(
         }
         pending++
         if (pageText) pendingPages++
+        if (subscription && (m.op === 'init' || m.op === 'browser-claim')) pendingCaptures.add(m)
         const settle = (): void => {
+          pendingCaptures.delete(m)
           pending--
           if (pageText) pendingPages--
           if (m.op === 'translate') finishTextRequest()
@@ -764,6 +781,7 @@ export async function startExtensionCompanion(
           : m.op === 'decode' && !m.final && !!m.segment ? 'preview' : 'final'
         let retried = false, serialOnly = false
         const run = async (localPreempt: AbortSignal, joined = false): Promise<boolean> => {
+          startedWork = true
           // Wait before reserving the shared slot: prior teardown may still
           // need that slot to finish draining its accepted messages.
           await previousTeardown
@@ -783,8 +801,6 @@ export async function startExtensionCompanion(
               }
               const pipeline = ctx.pipeline
               if (!pipeline) throw new Error('Desktop pipeline not ready')
-              const subscription = typeof m.subscription === 'string' && /^[a-z0-9_-]{1,64}$/iu.test(m.subscription)
-                ? m.subscription : undefined
               let result: unknown
               if (m.op === 'prepare-text') {
                 // Do not hold the companion command queue while warming up.
@@ -1106,7 +1122,9 @@ export async function startExtensionCompanion(
               if (!retryRead) settle()
             }
           }
-          if (joined || m.op === 'settings' || !['translate', 'decode', 'init', 'stop', 'release-capture'].includes(m.op || '')) {
+          // A preceding claim may have failed or been withdrawn while this release waited.
+          const retired = m.op === 'release-capture' && !holdsCapture(subscription)
+          if (joined || retired || m.op === 'settings' || !['translate', 'decode', 'init', 'stop', 'release-capture'].includes(m.op || '')) {
             await operate(localPreempt)
           } else {
             try {
@@ -1171,7 +1189,21 @@ export async function startExtensionCompanion(
       ctx.pipeline?.off('recognizer-failed', recognizerFailed)
       // The socket is gone, so another client may connect now; its work waits for this.
       owned = false
-      teardown = queue.idle().then(async () => { try { if (ownsSession) { adoptCaptionTranslator(await ctx.pipeline?.stop({ retainTranslator: 'plamo-3' })); ctx.logger?.endSession(); ctx.logger = null }; await drainFinals(); await handOverTranslator() } finally { ctx.extensionConnected = false } }).catch(() => {})
+      // A started run waits for previousTeardown before this queue can go idle.
+      // Empty and status-only connections must leave that same promise in place.
+      if (startedWork) {
+        teardown = queue.idle().then(async () => {
+          try {
+            if (ownsSession) {
+              adoptCaptionTranslator(await ctx.pipeline?.stop({ retainTranslator: 'plamo-3' }))
+              ctx.logger?.endSession()
+              ctx.logger = null
+            }
+            await drainFinals()
+            await handOverTranslator()
+          } finally { ctx.extensionConnected = false }
+        }).catch(() => {})
+      }
       waiting.shift()?.()
     })
   }

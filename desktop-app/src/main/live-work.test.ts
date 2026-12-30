@@ -25,6 +25,24 @@ describe('shared inference admission', () => {
     expect(order).toEqual(['yield', 'final', 'preview', 'next file chunk'])
   })
 
+  it('keeps active text when a final was cancelled before admission', async () => {
+    const work = new LiveWorkScheduler()
+    const done = latch()
+    const text = work.run('background', async signal => {
+      await done.promise
+      return signal.aborted
+    })
+    const turn = new AbortController()
+    const final = vi.fn(async () => {})
+    // The companion waits for the previous connection before requesting the shared slot.
+    const queued = Promise.resolve().then(() => work.run('final', final, turn.signal))
+    turn.abort(new Error('Withdrawn'))
+    await expect(queued).rejects.toThrow('Withdrawn')
+    done.release()
+    await expect(text).resolves.toBe(false)
+    expect(final).not.toHaveBeenCalled()
+  })
+
   it('allows recognition to overlap a detached final but blocks unrelated model work', async () => {
     const work = new LiveWorkScheduler()
     const translated = latch()

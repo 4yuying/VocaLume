@@ -195,6 +195,8 @@ function restartWorker(s,reason){
  if(!wasZipformer&&!s.ready&&s.profile==='small-fp16'){s.profile='default';s.profileFallback=true;}
  if(s.busy?.epoch===s.epoch&&(s.recording||s.desktop))s.queue.retry(s.busy);
  const failed=s.worker;s.worker=null;failed?.terminate();s.ready=false;s.busy=null;
+ // Explicit nulls clear the previous heartbeat when the background merges diagnostics.
+ s.model=null;s.dtype=null;
  send(s,'model-status',{text:switchToCpu?'WebGPU 無法使用，改用本機 CPU 辨識。首次載入 Whisper Base 需下載約 294 MB。':`${reason}，${delay} 毫秒後進行第 ${attempt}/${MAX_WORKER_RESTARTS} 次復原…`});
  s.restartTimer=setTimeout(()=>{s.restartTimer=null;replaceWorker(s);},delay);
 }

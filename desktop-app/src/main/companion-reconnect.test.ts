@@ -212,3 +212,48 @@ it('keeps the previous connection results away from the new client, then caption
     after.socket.destroy()
   } finally { c.release(); await new Promise<void>(r => server.close(() => r())); rmSync(c.directory, { recursive: true, force: true }) }
 })
+
+it('keeps the original stop in the chain across a status-only reconnect', async () => {
+  const c = companion()
+  const ctx = { pipeline: c.pipeline, pipelineInputOwner: 'extension' } as unknown as AppContext
+  const stopped = Promise.withResolvers<void>()
+  c.pipeline.stop.mockImplementationOnce(async () => {
+    c.pipeline.active = false // stop enters idle before engine disposal finishes
+    await stopped.promise
+  })
+  const server = await startExtensionCompanion(ctx, c.directory)
+  const clients: Client[] = []
+  const open = async () => {
+    const next = await client(c.directory)
+    clients.push(next)
+    return next
+  }
+  const ok = (peer: Client, id: number) => vi.waitFor(() =>
+    expect(peer.messages.some(m => m.id === id && m.ok)).toBe(true))
+  try {
+    const first = await open()
+    await ok(first, first.request({ op: 'init' }))
+    first.socket.destroy()
+    await vi.waitFor(() => expect(c.pipeline.stop).toHaveBeenCalledOnce())
+
+    const probe = await open()
+    await ok(probe, probe.request({ op: 'status' }))
+    probe.socket.destroy()
+
+    const next = await open()
+    const init = next.request({ op: 'init' })
+    await ok(next, next.request({ op: 'status' }))
+    expect(c.pipeline.active).toBe(false)
+    expect(next.messages.some(m => m.id === init)).toBe(false)
+    stopped.resolve()
+    await ok(next, init)
+    expect(ctx.extensionConnected).toBe(true)
+    expect(next.messages.filter(m => m.id === init)).toHaveLength(1)
+    expect(c.pipeline.finalizeStreaming).not.toHaveBeenCalled()
+  } finally {
+    stopped.resolve()
+    for (const peer of clients) peer.socket.destroy()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    rmSync(c.directory, { recursive: true, force: true })
+  }
+})
