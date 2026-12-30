@@ -458,10 +458,14 @@
         // The legacy retry carries the body alone. Never replay a reference
         // through this route, even if the original paragraph is still current.
         if (message.type === 'translate' && retryAllowed && (message.pageHeading || !retryAllowed())) {
-          // Only a locally blocked legacy fallback can release a recycled copy.
-          // A provider failure (even "cancelled") never sets this flag.
-          if (share && !message.pageHeading) share.blockedRetry = true;
-          throw new Error('cancelled');
+          // Only the first locally blocked fallback may release live copies.
+          // A provider failure (even "cancelled") never grants a handoff.
+          const error = new Error('cancelled');
+          if (share && !share.portHandoff && !message.pageHeading) {
+            error.lostOwner = share.entry;
+            error.portHandoff = true;
+          }
+          throw error;
         }
         return chrome.runtime.sendMessage(message);
       }};
@@ -476,7 +480,7 @@
     } finally { previews.delete(previewId); }
   }
   /** Translates one block of text into the reading language. Resolves '' when nothing to do. */
-  function translate(text, {priority = false, local = false, lang = pageLang(), plain = text, onPreview, owner, reviewed, sourceCurrent} = {}) {
+  function translate(text, {priority = false, local = false, lang = pageLang(), plain = text, onPreview, owner, reviewed, sourceCurrent, portHandoff = false} = {}) {
     const source = String(text || '').trim();
     const direction = T.directionFor(plain, settings.target, lang);
     if (!direction || !T.isTranslatable(plain)) return Promise.resolve('');
@@ -594,7 +598,7 @@
       const look = !fill && block && parallel() && !priority && !local && !prose && !glossary.length && !settings.glossary.length &&
         settings.target === 'zh' && ['en-zh','ja-zh'].includes(direction) && page.mode === 'bilingual' && !owner.closest(CHATTER)
         ? {direction, run, joined, parts: parts.map(text => ({text}))} : undefined;
-      const group = {run, owner};
+      const group = {run, owner, portHandoff};
       const jobs = parts.map((part, index) => schedule(async opener => {
         if (failed || generation !== epoch || !extensionOn || (!priority && owner && (page.run !== run || location.href !== page.route))) {
           throw new Error('cancelled');
@@ -606,7 +610,11 @@
           // Never replay a dispatched prefix or promote a local-only request.
           const canPromote = parts.length === 1 ? page.mode === 'bilingual' || sourceCurrent
             : page.mode === 'bilingual' && !group.entry;
-          if (block && !priority && !local && !fill && canPromote) error.lostOwner = block;
+          if (block && !priority && !local && !fill && canPromote) {
+            error.lostOwner = block;
+            // Moving an unsent job must not reset a spent port handoff.
+            error.portHandoff = portHandoff;
+          }
           if (fill && block && !priority && !local && parts.length === 1 && page.mode === 'bilingual') {
             error.lostFillOwner = block;
           }
@@ -728,9 +736,7 @@
       if (recycled.waiter) recycled.waiter.reject(new Error('cancelled'));
       else task.then(
         value => recycled.waiter.resolve(value),
-        error => recycled.waiter.reject(recycled.blockedRetry
-          ? Object.assign(new Error('cancelled'), {lostOwner: recycled.entry})
-          : error));
+        error => recycled.waiter.reject(error));
       task = new Promise((resolve, reject) => {
         recycled.waiter = {entry: block, resolve, reject};
       });
@@ -1400,7 +1406,7 @@
     entry.state = 'waiting';
     void translateBlock(element, true);
   }
-  async function translateBlock(element, recovering = false) {
+  async function translateBlock(element, recovering = false, portHandoff = false) {
     if (!page.active) return;
     if (page.route !== location.href) advancePageRoute();
     const entry = page.blocks.get(element);
@@ -1417,7 +1423,7 @@
       return;
     }
     const run = page.run;
-    let promote = false;
+    let promotion;
     const moved = () => page.run !== run || location.href !== page.route;
     const staleFill = () => entry.fill && (!canFill() || entry.run !== page.run || !gapAllowed(element));
     entry.state = 'busy'; entry.source = source; entry.run = page.run; page.pending++;
@@ -1445,7 +1451,7 @@
       } else {
         const current = () => page.blocks.get(element) === entry && page.mode !== 'replace' &&
           element.isConnected && !moved() && !staleFill() && blockSource(element) === source;
-        const translated = await translate(source, {owner: element, local: recovering === true ? 'recover-lead' : false, lang: element.closest('[lang]')?.lang || pageLang(), onPreview: value => {
+        const translated = await translate(source, {owner: element, portHandoff, local: recovering === true ? 'recover-lead' : false, lang: element.closest('[lang]')?.lang || pageLang(), onPreview: value => {
           if (current()) renderBlock(element, value + '…');
         }});
         if (page.blocks.get(element) !== entry || page.mode === 'replace' || moved()) return;
@@ -1487,7 +1493,7 @@
           element.isConnected && blockSource(element) === source && automaticPageAllowed(element, source)) {
         if (page.mode === 'replace') entry.retriedOwner = true;
         entry.state = 'waiting';
-        promote = true;
+        promotion = error;
         return;
       }
       if (page.blocks.get(element) === entry && entry.fill && error?.message === 'cancelled') {
@@ -1544,7 +1550,7 @@
     } finally {
       if (page.blocks.get(element) === entry) {
         page.pending--;
-        if (promote) void translateBlock(element);
+        if (promotion) void translateBlock(element, false, promotion.portHandoff);
         else if (moved()) {
           // Discard this run's preview and ask the observer for fresh visibility.
           discardOutput(element, entry);

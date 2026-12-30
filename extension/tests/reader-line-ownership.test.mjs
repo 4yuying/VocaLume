@@ -357,3 +357,62 @@ test('a recycled sender after the first piece starts cannot replay a shared pref
   assert.equal(f.paints.has(b),false);
   assert.deepEqual([f.calls.length,f.queue.length,f.page.pending,f.page.failed],[1,0,0,1]);
 });
+
+test('a blocked legacy retry from a removed sender leaves one request for its other live copies',async()=>{
+  const f=batch('LI');
+  await f.finish();
+  const a=f.row('Opening times'), b=f.row('Opening times'), c=f.row('Opening times');
+  a.matches=b.matches=c.matches=()=>false;
+  const old=f.api.translateBlock(a), sent=dispatch(f);
+  a.isConnected=false;
+  f.api.detachBlock(a,f.page.blocks.get(a));
+  const copies=[b,c].map(el=>f.api.translateBlock(el));
+  assert.equal(f.queue.length,0);
+  f.calls[0].reject(Error('The message port closed before a response was received.'));
+  await Promise.all([sent,old,...copies]);
+  assert.deepEqual([f.calls.length,f.queue.length,f.page.pending,f.page.failed],[1,1,2,0]);
+  const next=dispatch(f);
+  assert.deepEqual(f.calls.map(c=>c.message.type),['reader-translate','reader-translate']);
+  f.calls[1].resolve({ok:true,text:'開放時間'});
+  await next;
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual([f.paints.has(a),f.paints.get(b),f.paints.get(c)],[false,'開放時間','開放時間']);
+  assert.deepEqual([f.queue.length,f.page.pending,f.page.failed],[0,0,0]);
+});
+
+test('a second closed port cannot pass the same request on to another late copy',async()=>{
+  const f=batch('LI');
+  await f.finish();
+  const [a,b,c,d]=Array.from({length:4},()=>f.row('Opening times'));
+  a.matches=b.matches=c.matches=d.matches=()=>false;
+  const retire=el=>{
+    el.isConnected=false;
+    f.api.detachBlock(el,f.page.blocks.get(el));
+  };
+  const close=i=>f.calls[i].reject(Error('The message port closed before a response was received.'));
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));
+  const first=f.api.translateBlock(a), port=dispatch(f);
+  retire(a);
+  const copies=[b,c].map(el=>f.api.translateBlock(el));
+  close(0);
+  await Promise.all([first,port,...copies]);
+  assert.equal(f.queue.length,1);
+  assert.equal(f.queue[0].owner,b);
+
+  // Moving the unsent retry from B to C must not replenish the allowance.
+  retire(b);
+  await dispatch(f);
+  await settle();
+  assert.equal(f.queue.length,1);
+  assert.equal(f.queue[0].owner,c);
+  const second=dispatch(f), late=f.api.translateBlock(d);
+  assert.equal(f.queue.length,0);
+  retire(c);
+  close(1);
+  await Promise.all([second,late]);
+  await settle();
+  assert.deepEqual(f.calls.map(call=>call.message.type),['reader-translate','reader-translate']);
+  assert.deepEqual([f.queue.length,f.page.pending,f.page.failed],[0,0,1]);
+  assert.equal(f.page.blocks.get(d).state,'failed');
+  assert.ok([a,b,c,d].every(el=>!f.paints.has(el)));
+});
