@@ -114,18 +114,21 @@ function drainVad(s){
   !state.previewsPaused&&(state.memoryPressure==='nominal'||state.memoryPressure==='warning');
  s.vad.postMessage({type:'audio',batch,epoch:s.epoch,interval:s.previewBudget.intervalMs(state)/1000,allowPreview,opening,glance},batch.map(audio=>audio.buffer));
 }
-function sample(s,data){
+function sample(s,data,syntheticSilence=false){
  if(active!==s||s.inputFlushed)return;
- s.frames++;let energy=0;for(const v of data)energy+=v*v;s.level=Math.sqrt(energy/data.length);
+ s.frames++;
+ if(syntheticSilence)s.level=0;
+ else{let energy=0;for(const v of data)energy+=v*v;s.level=Math.sqrt(energy/data.length);}
  // The detector and its sample clock outlive a decoder restart. Keep the
  // onset during warmup. Browser live finals still use the two-job, four-second queue.
  if(!s.receiving){s.receiving=true;resetAudio(s,Date.now()-1000*data.length/s.context.sampleRate);}
- // Before init completes no frames have reached VAD. Slide the live window
- // one packet at a time and align the detector clock to its oldest sample.
- if(!s.vadReady&&!s.recording&&s.vadQueue.length>=LIVE_VAD_BACKLOG){
+ // Before VAD starts, slide the live window. For a recording only retire
+ // leading digital silence from a full tab queue, never a nonzero sample.
+ const limit=s.recording?120:LIVE_VAD_BACKLOG;
+ if(!s.vadReady&&s.vadQueue.length>=limit&&(!s.recording||(!s.player&&s.vadQueue[0].every(v=>v===0)))){
   s.origin+=1000*s.vadQueue.shift().length/s.context.sampleRate;s.overruns++;
  }
- if(s.vadQueue.length>=(s.recording?120:LIVE_VAD_BACKLOG)){
+ if(s.vadQueue.length>=limit){
   if(s.recording){send(s,'speech-error',{error:'收音處理積壓，已停止收音；已辨識文字仍保留'});stop();return;}
   // As on first receipt, the retained packet ends now. Its first sample starts the new clock.
   s.overruns++;resetAudio(s,Date.now()-1000*data.length/s.context.sampleRate);
@@ -381,7 +384,7 @@ function startPlayer(s,m){
  s.context={sampleRate:PLAYER_RATE,close:async()=>{}};s.tabId=m.tabId;
  const frameMs=PLAYER_FRAME/PLAYER_RATE*1000;
  let heard,idle,port=null,timeline=0;
- const fillGap=()=>{if(active===s&&port&&Date.now()-heard>frameMs*2)sample(s,new Float32Array(PLAYER_FRAME));};
+ const fillGap=()=>{if(active===s&&port&&Date.now()-heard>frameMs*2)sample(s,new Float32Array(PLAYER_FRAME),true);};
  const wait=setTimeout(()=>{if(active===s&&!port){send(s,'speech-error',{error:'影片聲音未連線，請重新載入分頁'});stop();}},8000);
  s.player={
   reset(){

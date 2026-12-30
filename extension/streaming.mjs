@@ -54,6 +54,9 @@ export class SpeechGain {
   const rms=Math.sqrt(energy/frame.length);
   const target=rms>1e-5?Math.max(1,Math.min(12,.06/rms)):1;
   this.gain+=.2*(target-this.gain);
+  // Even the smallest nonzero Float32 has a nonzero square in JS.
+  // Keep gain decay above, but preserve in-place signed zeros as they are.
+  if(energy===0&&out===frame&&frame instanceof Float32Array)return out;
   for(let i=0;i<frame.length;i++)out[i]=Math.max(-1,Math.min(1,frame[i]*this.gain));
   return out;
  }

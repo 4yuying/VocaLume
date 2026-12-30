@@ -20,6 +20,16 @@ test('gain preserves digital silence and bounds low-volume amplification',()=>{
  assert.ok(out[0]>.01&&out[0]<=.012001);
  assert.ok(gain.push(new Float32Array(512).fill(.9)).every(x=>Math.abs(x)<=1));
 });
+test('in-place silence decays gain and preserves signed zeros before the next voice',()=>{
+ const live=new SpeechGain(),copy=new SpeechGain();
+ for(const value of [.001,0,-0,2**-149,.003,.9]){
+  const input=new Float32Array(512).fill(value),actual=input.slice(),expected=new Float32Array(512).fill(1);
+  copy.push(input,expected);
+  assert.equal(live.push(actual,actual),actual);
+  assert.deepEqual(new Uint32Array(actual.buffer),new Uint32Array(expected.buffer));
+  assert.equal(live.gain,copy.gain);
+ }
+});
 test('resampling across arbitrary block boundaries preserves clock and amplitude',()=>{
  for(const rate of [44100,48000]){
   const r=new Resampler(rate);let out=[];

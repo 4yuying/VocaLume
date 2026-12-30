@@ -598,6 +598,42 @@ for(const recording of [false,true])test(`desktop VAD warmup preserves ordered p
  await h.call({type:'offscreen-stop'});
 });
 
+for(const mode of ['browser','desktop'])test(mode+' recording keeps the onset after a silent tab fills the VAD warmup queue',async t=>{
+ const h=harness();
+ await h.call({type:'offscreen-start',session:'silent',mode,recording:true});
+ const vad=h.workers[0],packetMs=2048*1000/h.contexts[0].sampleRate;
+ let now=10000;
+ t.mock.method(Date,'now',()=>now);
+ for(let i=1;i<=121;i++){
+  now=10000+i*packetMs;
+  h.capture.port.onmessage({data:new Float32Array(2048)});
+ }
+ const onset=new Float32Array(2048);onset[0]=.25;onset[2047]=-.25;
+ now+=packetMs+350; // Delayed delivery must not move the sample clock.
+ h.capture.port.onmessage({data:onset.slice()});
+ assert.ok(!h.messages.some(m=>m.type==='speech-error'));
+ vad.onmessage({data:{type:'ready'}});
+ assert.equal(vad.posts.find(m=>m.type==='reset').origin,Math.round(10000+2*packetMs));
+ for(let i=0;i<30;i++)vad.onmessage({data:{type:'processed',epoch:1,vadMs:1}});
+ const packets=vad.posts.filter(m=>m.type==='audio').flatMap(m=>m.batch);
+ assert.equal(packets.length,120);
+ assert.ok(packets.slice(0,-1).every(p=>p.every(v=>v===0)));
+ assert.deepEqual(packets.at(-1),onset);
+ await h.call({type:'offscreen-stop'});
+});
+
+test('recording still stops before dropping even one quiet nonzero sample during VAD warmup',async()=>{
+ const h=harness();
+ await h.call({type:'offscreen-start',session:'quiet',mode:'browser',recording:true});
+ const first=new Float32Array(2048);first[2047]=1e-8;
+ h.capture.port.onmessage({data:first});
+ for(let i=1;i<120;i++)h.capture.port.onmessage({data:new Float32Array(2048)});
+ assert.ok(!h.messages.some(m=>m.type==='speech-error'));
+ h.capture.port.onmessage({data:new Float32Array(2048)});
+ assert.match(h.messages.find(m=>m.type==='speech-error').error,/積壓/);
+ assert.equal(h.contexts[0].closed,true);
+});
+
 test('live VAD overrun anchors the new epoch to the start of the retained packet',async t=>{
  const h=harness();
  await h.call({type:'offscreen-start',session:'overrun',mode:'desktop'});

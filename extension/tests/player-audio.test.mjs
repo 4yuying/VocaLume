@@ -229,11 +229,17 @@ test('a paused video becomes silence so the last sentence can end',async()=>{
  const [w,m]=h.vad.at(-1);
  assert.equal(m.type,'audio');
  w.onmessage({data:{type:'processed',epoch:m.epoch,probability:1,vadMs:1}});
+ const health=h.timers.find(t=>t[1]===1000)[0];
+ health();const level=h.sent.at(-1).level;assert.ok(level>0);
  const frame=h.timers.find(t=>t[1]===128);
  assert.ok(frame);h.tick(1000);
  const speech=h.sent.length;frame[0]();assert.equal(h.sent.length,speech);
  assert.equal(h.vad.filter(([,msg])=>msg.type==='audio').length,2);
  assert.ok(h.vad.at(-1)[1].batch[0].every(v=>v===0));
+ health();assert.equal(h.sent.at(-1).level,0);
+ w.onmessage({data:{type:'processed',epoch:m.epoch,probability:0,vadMs:1}});
+ p.data({pcm:page().encode(new Float32Array(2048).fill(.25))});
+ health();assert.equal(h.sent.at(-1).level,level);assert.equal(h.sent.at(-1).frames,3);
  await h.call({type:'offscreen-stop',owner:'A'});assert.equal(p.open,false);
 });
 test('protected video, reload and missing page each end with a clear message',async()=>{
