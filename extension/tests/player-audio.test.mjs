@@ -1,3 +1,5 @@
+// Player frame and capture mocks, replacement, ad and disconnect cases adapted
+// from humanNoC3, PR #74 (1f37408), for the 5.0 player port and track lifecycle.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -112,6 +114,112 @@ for(const [missed,readFirst,byId] of [[false,false,false],[true,false,false],[tr
  api.stop();await flush();
  if(byId)assert.equal(lists,tries,'only enumerate once per new stream');
  assert.deepEqual(stopped,[1,2]);assert.equal(watches.size,0);assert.equal(listeners.size,0);
+});
+
+/** Sound frames the way MediaStreamTrackProcessor gives them. */
+function frame(channels, rate = 48000) {
+ return {numberOfFrames: channels[0].length, numberOfChannels: channels.length, sampleRate: rate, closed: false,
+  copyTo(target, {planeIndex}) { target.set(channels[planeIndex]); }, close() { this.closed = true; }};
+}
+function fakePage(){
+ const page = {captured: 0, cancelled: 0, posted: [], disconnected: 0, framesSeen: [], trackStopped: 0};
+ const video = {captureStream() {
+  page.captured++;
+  const track = {readyState: 'live', stop() { page.trackStopped++; }};
+  page.track=track;
+  return {getAudioTracks:()=>[track],getTracks:()=>[track]};
+ }};
+ page.video = video;
+ video.closest=selector=>selector==='.ad-showing'&&page.ad;
+ class Processor{
+  constructor({track}){
+   let cancelled=false;
+   this.readable = {getReader: () => ({
+    read:()=>cancelled?Promise.resolve({done:true}):new Promise(resolve=>track.deliver=resolve),
+    cancel:async()=>{cancelled=true;page.cancelled++;track.deliver({done:true});}
+   })};
+  }
+ }
+ page.runtime={id:'vl',onMessage:{addListener(){}},connect:({name})=>{
+  const port={postMessage:message=>page.posted.push({name,...message}),disconnect:()=>{page.disconnected++;},
+   onMessage:{addListener:f=>port.control=f},onDisconnect:{addListener:f=>port.drop=f}};
+  page.port=port;return port;
+ }};
+ page.lookups=0;
+ const ctx={btoa,chrome:{runtime:page.runtime},document:{querySelector:()=>{page.lookups++;return page.video;}},
+  MediaStreamTrackProcessor:Processor,addEventListener(){},setInterval(){},clearInterval(){},
+  setTimeout(){throw Error('unexpected retry delay');}};
+ ctx.window=ctx;ctx.top=ctx;vm.runInNewContext(read('player-audio.js'),ctx);
+ page.player=ctx.VocaLumePlayerAudio;
+ page.push=async(v,samples=2048)=>{
+  const item=frame([new Float32Array(samples*3).fill(v)]);
+  page.framesSeen.push(item);page.track.deliver({value:item});await flush();
+ };
+ page.player.start('A');
+ return page;
+}
+
+for(const change of ['new element','ended track still in the stream'])test('no stale PCM before the poll: '+change,async()=>{
+ const page=fakePage(),before=page.lookups;
+ assert.equal(page.captured, 1);
+ await page.push(.25,1024);
+ assert.equal(page.lookups,before,'no player lookup for a partial packet');
+ if(change==='new element')page.video={...page.video};
+ else page.track.readyState='ended';
+ // Two full packets from the old reader and half a packet left over.
+ await page.push(.25,4096);
+ assert.equal(page.posted.length,0);
+ assert.equal(page.captured, 2);
+ assert.equal(page.cancelled, 1);
+ assert.equal(page.trackStopped, 1, 'the copy ends; the video itself is untouched');
+ assert.ok(page.framesSeen.every(item=>item.closed));
+ const lookups=page.lookups;
+ await page.push(.5,1024);assert.equal(page.posted.length,0);
+ await page.push(.5,1024);assert.equal(page.posted.length,1);
+ assert.equal(page.lookups,lookups+1,'one player lookup for two reads forming a packet');
+ assert.equal(page.posted[0].pcm,page.player.encode(new Float32Array(2048).fill(.5)));
+ page.player.stop();await flush();
+});
+
+for(const kind of ['ad','disabled track','seek'])test('skips player audio and resumes after interruption: '+kind,async()=>{
+ const page=fakePage();
+ await page.push(.25);
+ if(kind==='ad')page.ad=true;
+ if(kind==='disabled track'){await page.push(.125,1024);page.track.enabled=false;}
+ if(kind==='seek'){page.video.seeking=true;page.port.control({type:'reset',timeline:1});}
+ await page.push(.75);
+ assert.equal(page.posted.length,1);
+ assert.equal(page.posted[0].timeline,0);
+ page.ad=false;page.track.enabled=true;page.video.seeking=false;
+ await page.push(.5);
+ assert.equal(page.posted.length,2);
+ assert.equal(page.posted[1].timeline,kind==='seek'?1:0);
+ assert.equal(page.posted[1].pcm,page.player.encode(new Float32Array(2048).fill(.5)));
+ assert.ok(page.framesSeen.every(item => item.closed), 'held-back frames are released too');
+ page.player.stop();await flush();
+});
+
+for(const exit of ['stop','disconnect','invalid context','new owner'])test('a resolved read cannot post after '+exit,async()=>{
+ const page=fakePage(),old=page.port;
+ await page.push(.25);
+ assert.equal(page.posted.length,1);
+ const pending=page.push(.75,4096);
+ if(exit==='stop')page.player.stop();
+ if(exit==='disconnect')old.drop();
+ if(exit==='invalid context')page.runtime.id=undefined;
+ if(exit==='new owner'){page.player.start('B');old.control({type:'reset',timeline:9});old.drop();}
+ await pending;
+ assert.equal(page.posted.length,1);
+ assert.equal(page.posted[0].pcm,page.player.encode(new Float32Array(2048).fill(.25)));
+ assert.ok(page.framesSeen[1].closed);
+ assert.equal(page.cancelled, 1);
+ assert.equal(page.disconnected,1);assert.equal(page.trackStopped,1);
+ if(exit==='new owner'){
+  await page.push(.5);assert.equal(page.posted.length,2);assert.equal(page.posted[1].timeline,0);
+  assert.equal(page.posted[1].name,'player-audio:B');
+  assert.equal(page.posted[1].pcm,page.player.encode(new Float32Array(2048).fill(.5)));
+  page.player.stop();await flush();
+ }
 });
 
 test('a seek discards both buffered player PCM and a partial resampling window',async()=>{
