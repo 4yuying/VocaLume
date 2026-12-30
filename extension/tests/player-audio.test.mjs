@@ -43,7 +43,8 @@ function fakePage() {
  const port = {postMessage: message => page.posted.push(message), disconnect: () => { page.disconnected++; },
   onMessage: {addListener() {}},
   onDisconnect: {addListener: listener => { page.dropPort = listener; }}};
- page.player = loadPage({document: {querySelector: () => page.video}, MediaStreamTrackProcessor: Processor,
+ page.lookups = 0;
+ page.player = loadPage({document: {querySelector: () => { page.lookups++; return page.video; }}, MediaStreamTrackProcessor: Processor,
   chrome: {runtime: {connect: () => port, onMessage: {addListener() {}}}},
   setInterval: task => { page.check = task; }, clearInterval: () => { page.check = null; },
   setTimeout: task => { page.retry = task; }});
@@ -80,7 +81,14 @@ test('follows YouTube to a new video element', async () => {
  const page = fakePage();
  page.player.start('A');
  assert.equal(page.captured, 1);
+ const lookups = page.lookups;
+ await page.push(0.25, 1024);
+ assert.equal(page.lookups, lookups, 'a partial packet needs no player lookup');
  page.video = {...page.video};
+ // Complete one old packet before the poll and leave half of another buffered.
+ await page.push(0.25);
+ assert.equal(page.posted.length, 0, 'a late frame from the old player must not pass before the next check');
+ assert.ok(page.framesSeen[1].closed);
  page.check?.(); await flush();
  assert.equal(page.trackStopped, 1);
  page.retry(); await flush();
