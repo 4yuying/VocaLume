@@ -86,6 +86,14 @@ export class RecordingHistory {
  }
 }
 
+// A location may contain spaces. Keep ordinary errors and retry hints (I/O, 1/2),
+// but use the existing localized fallback for a failure containing a path.
+function recordingError(error){
+ const message=String(error?.message||error);
+ const location=/(?:[A-Za-z]:\\|\\\\|(?:^|[\s'"`=:：\p{Ps}\p{Pi}])(?:(?:~|\.\.?)[\\/]|\/))\S/u;
+ return location.test(message)?'翻譯未完成':message;
+}
+
 export class RecordingQueue {
  constructor({save,translate,onChange=()=>{},onError=()=>{},timeoutMs=15000,factory,history}){
   this.timeoutMs=timeoutMs;this.save=save;this.translate=translate;this.onChange=onChange;this.onError=onError;
@@ -203,6 +211,7 @@ export class RecordingQueue {
   if(!entry){entry={key:row.key};this.byKey.set(row.key,entry);}
   const previous=entry.state;
   Object.assign(entry,row);entry.state=previous;
+  if(row.error)entry.error=recordingError(row.error);
   this.changeState(entry,row.state,existed);this.onChange();
   try{await this.persist([entry]);this.compact(entry);}
   catch(error){this.onError(error);throw error;}
@@ -224,7 +233,7 @@ export class RecordingQueue {
      // A recovered desktop final can replace this manual retry in place.
      if(generation!==this.generation||entry.state!=='working')continue;
      entry.translated=translated;delete entry.error;this.changeState(entry,'done');
-    }catch(error){if(generation!==this.generation||entry.state!=='working')continue;entry.error=String(error.message||error);this.changeState(entry,'failed');}
+    }catch(error){if(generation!==this.generation||entry.state!=='working')continue;entry.error=recordingError(error);this.changeState(entry,'failed');}
     finally{clearTimeout(timer);}
     try{await this.persist([entry]);this.compact(entry);}catch(error){this.onError(error);break;}
     this.onChange();

@@ -499,7 +499,7 @@ listen('#browserSpeechProfile', 'change', async () => {
       // Another popup may have committed a choice before its change event arrives.
       const saved = await chrome.storage.local.get('browserSpeechProfile');
       renderBrowserProfile(saved.browserSpeechProfile);
-      await savePreferences({browserSpeechProfile: profile}, '翻譯方式已儲存；下次開始時套用');
+      await savePreferences({browserSpeechProfile: profile}, '已儲存 Whisper 辨識設定，下次使用時套用');
       renderBrowserProfile(profile);
     });
   } finally {

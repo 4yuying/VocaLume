@@ -4,6 +4,7 @@ import { connect } from 'net'
 import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
+import { CompanionScheduler } from './companion-scheduler'
 import { companionEndpoint, startExtensionCompanion } from './extension-companion'
 import type { AppContext } from './app-context'
 import { HunyuanMT2Translator } from '../engines/translator/HunyuanMT2Translator'
@@ -687,7 +688,7 @@ it('releases optional draft repair for arriving audio, keeps the draft, and drai
   }
 })
 
-it('keeps the caption model for the next page after an idle large draft', async () => {
+it.each([false, true])('keeps the caption model for the next page after an idle large draft (queued expiry %s)', async queuedExpiry => {
   const directory = mkdtempSync(join(tmpdir(), 'jtl-caption-text-'))
   const settings = { sourceLanguage: 'ja', targetLanguage: 'zh', sttEngine: 'haas-ja-fast',
     translationEngine: 'offline-plamo3', draftTranslationEngine: 'offline-hymt2' }
@@ -698,7 +699,8 @@ it('keeps the caption model for the next page after an idle large draft', async 
   const pipeline = Object.assign(new EventEmitter(), {
     running: false, active: false, stop: vi.fn(async () => shared), getTranslatorForBackgroundText: () => shared
   })
-  const server = await startExtensionCompanion({ pipeline } as unknown as AppContext, directory)
+  const idleMs = queuedExpiry ? 3_600_001 : undefined // Unique delay for the timer spy.
+  const server = await startExtensionCompanion({ pipeline } as unknown as AppContext, directory, idleMs)
   const socket = connect(companionEndpoint(directory))
   socket.setEncoding('utf8')
   const replies = new Map<number, { ok: boolean }>()
@@ -724,8 +726,35 @@ it('keeps the caption model for the next page after an idle large draft', async 
     shared = caption
     pipeline.running = pipeline.active = true
     const page = { direction: 'en-zh', pagePrompt: true, pageRun: 'f3d00ca4-4804-4109-8deb-8b89c45bd6ae:1' }
-    await request(3, 'translate', { ...page, text: 'A quiet morning.' })
+    let cleanup: Promise<unknown> | undefined
+    const timers = queuedExpiry ? vi.spyOn(globalThis, 'setTimeout') : undefined
+    try {
+      await request(3, 'translate', { ...page, text: 'A quiet morning.' })
+      if (timers) {
+        const index = timers.mock.calls.findIndex(([, delay]) => delay === idleMs)
+        const expire = timers.mock.calls[index]?.[0]
+        const handle = timers.mock.results[index]
+        if (typeof expire !== 'function' || handle?.type !== 'return') throw new Error('Missing draft idle timer')
+        clearTimeout(handle.value)
+        pipeline.stop.mockImplementationOnce(async () => {
+          // Stop owns the scheduler. The old cleanup must wait behind the handoff.
+          const enqueue = vi.spyOn(CompanionScheduler.prototype, 'run')
+          try {
+            expire()
+            const job = enqueue.mock.results[0]
+            if (job?.type === 'return') cleanup = job.value
+          } finally { enqueue.mockRestore() }
+          return caption
+        })
+      }
+    } finally { timers?.mockRestore() }
     await request(4, 'stop')
+    if (queuedExpiry) {
+      // A new page would invalidate the stale timer even without the handoff fix.
+      expect(cleanup).toBeDefined()
+      await cleanup
+      expect(disposeTextModel.mock.calls.some(([model]) => model === caption)).toBe(false)
+    }
     shared = null
     pipeline.running = pipeline.active = false
     expect(releaseDraft).toHaveBeenCalledOnce()

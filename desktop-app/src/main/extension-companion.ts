@@ -355,7 +355,8 @@ export async function startExtensionCompanion(
     const scheduleTranslatorRelease = (delay = translatorIdleMs): void => {
       if (closed || textRequests || !translator) return
       clearTranslatorTimer()
-      const epoch = textRequestEpoch
+      // A timeout may already be queued when a handoff restarts the idle period.
+      const epoch = ++textRequestEpoch
       translatorIdleTimer = setTimeout(() => {
         translatorIdleTimer = undefined
         // A later draft may have entered the queue while disposal was waiting.

@@ -213,7 +213,7 @@ function initializeWorker(s){
    clearTimeout(s.timeout);s.timeout=setTimeout(()=>restartWorker(s,'模型載入逾時'),120000);
    const whisper=!s.desktop&&!s.workerUsesZipformer;
    if(!s.cpu&&Number.isFinite(data.progress)&&data.progress>=0&&(data.progress<100||!whisper)&&Date.now()-(s.lastProgress||0)>1000){
-    const label=whisper?'載入辨識模型 ':'下載辨識模型 ';
+    const label=whisper||data.fromCache?'載入辨識模型 ':'下載辨識模型 ';
     s.lastProgress=Date.now();send(s,'model-status',{text:label+data.progress+'%…'});
    }
    return;
@@ -226,8 +226,10 @@ function initializeWorker(s){
   if(data.type==='ready'){
    if(s.ready)return;
    clearTimeout(s.timeout);s.ready=true;s.glances=s.desktop&&data.glances===true;s.model=data.model;s.dtype=data.dtype;
-   const status=s.cpu?' (CPU)':s.profileFallback||data.fallback?'，已回到 FP32':'';
-   send(s,'model-status',{text:data.model+(data.dtype?' '+data.dtype:'')+status+' 已就緒，等待人聲'});
+   const text=!s.cpu&&(s.profileFallback||data.fallback)
+    ?data.model+' 已回到 FP32，等待人聲'
+    :data.model+(data.dtype?' '+data.dtype:'')+(s.cpu?' (CPU)':'')+' 已就緒，等待人聲';
+   send(s,'model-status',{text});
    // A single live caption shows what is being said. A recording keeps everything.
    expireStartupJobs(s);
    s.everReady=true;
@@ -340,7 +342,13 @@ async function openTab(s,m){
   await (early?early.opened:s.context.audioWorklet.addModule('audio-worklet.js'));if(active!==s)return;
   s.node=new AudioWorkletNode(s.context,'subtitle-capture');
   s.node.onprocessorerror=()=>interrupted(true);
-  s.node.port.onmessage=e=>{if(e.data?.type==='flushed')finishInput(s);else sample(s,e.data);};s.source.connect(s.node);s.node.connect(s.context.destination);
+  s.node.port.onmessage=({data})=>{
+   if(data?.type==='flushed')finishInput(s);
+   else if(data?.type==='reset'){
+    if(data.epoch===s.pendingReset)s.pendingReset=null;
+   }else if(!s.pendingReset)sample(s,data);
+  };
+  s.source.connect(s.node);s.node.connect(s.context.destination);
 }
 async function start(m){
  stop();const s=active={session:m.session,owner:m.session,epoch:0,ready:false,vadReady:false,restarts:0,restartTimer:null,frames:0,level:0,decodeMs:500,previewBudget:new PreviewBudget(),previewsSkipped:0,recording:Boolean(m.recording),queue:new DecodeQueue({retainFinals:Boolean(m.recording)||m.mode==='desktop',retainInterim:m.mode==='desktop'}),vadQueue:[],filter:new SpeechResultFilter(),agreement:new Agreement(),metrics:new Measurements(),expired:0,rejected:0,overruns:0,finalRecognition:{emitted:0,accepted:0,rejected:0}};
@@ -372,19 +380,24 @@ const PLAYER_ERRORS={protected:'這部影片受版權保護，無法使用「僅
 function startPlayer(s,m){
  s.context={sampleRate:PLAYER_RATE,close:async()=>{}};s.tabId=m.tabId;
  const frameMs=PLAYER_FRAME/PLAYER_RATE*1000;
- let heard,idle,port=null;
+ let heard,idle,port=null,timeline=0;
  const fillGap=()=>{if(active===s&&port&&Date.now()-heard>frameMs*2)sample(s,new Float32Array(PLAYER_FRAME));};
  const wait=setTimeout(()=>{if(active===s&&!port){send(s,'speech-error',{error:'影片聲音未連線，請重新載入分頁'});stop();}},8000);
  s.player={
-  reset(){try{port?.postMessage({type:'reset'});}catch{/* disconnect handles a lost port */}},
-  accepts:p=>!port&&p.name==='player-audio:'+s.owner&&p.sender?.id===chrome.runtime.id&&p.sender.tab?.id===s.tabId&&p.sender.frameId===0,
+  reset(){
+   if(!port)return;
+   try{port.postMessage({type:'reset',timeline:++timeline});}catch{/* disconnect handles a lost port */}
+  },
+  accepts:p=>!s.stopping&&!port&&p.name==='player-audio:'+s.owner&&p.sender?.id===chrome.runtime.id&&p.sender.tab?.id===s.tabId&&p.sender.frameId===0,
   attach(p){
    port=p;clearTimeout(wait);
    // This sound never passes through here, so the page sets its own player.
    s.playback={setLevel:level=>p.postMessage({level}),disconnect(){}};s.playbackLevel=100;s.lastAudible=100;
    p.onMessage.addListener(d=>{
     if(active!==s||port!==p)return;
-    if(d?.error){send(s,'speech-error',{error:PLAYER_ERRORS[d.error]||PLAYER_ERRORS.unsupported});stop();return;}
+    if(d?.error){send(s,'speech-error',{error:PLAYER_ERRORS[d.error]||PLAYER_ERRORS.unsupported});void stopCapture(true);return;}
+    // Unversioned packets are from a page running the previous player script.
+    if(d?.timeline!==undefined&&d.timeline!==timeline)return;
     if(typeof d?.pcm!=='string'||d.pcm.length!==5464)return;
     const raw=atob(d.pcm),data=new Float32Array(PLAYER_FRAME);
     for(let i=0;i<PLAYER_FRAME;i++){const v=raw.charCodeAt(i*2)|raw.charCodeAt(i*2+1)<<8;data[i]=(v>32767?v-65536:v)/32768;}
@@ -451,8 +464,12 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
  if(m.type==='offscreen-reset'){
   if(active&&!active.stopping){
    active.session=m.session;resetAudio(active);
-   // Only a timeline change discards a partially assembled source packet.
-   active.node?.port.postMessage?.({type:'reset'});active.player?.reset();
+   // A full block may already be in transit when the timeline changes.
+   if(active.node?.port.postMessage){
+    active.pendingReset=active.epoch;
+    active.node.port.postMessage({type:'reset',epoch:active.epoch});
+   }
+   active.player?.reset();
   }
   reply({ok:Boolean(active&&!active.stopping)});return;
  }

@@ -66,14 +66,15 @@ function session(store, {online = false, rejectPut, badDownload, failure, assets
     },
     unlink() {}
   }};
+  const cacheFlags = [];
   async function start() {
-    await createKoreanRecognizer(runtime, () => ({handle: 1}), () => {});
+    await createKoreanRecognizer(runtime, () => ({handle: 1}), (_, fromCache) => cacheFlags.push(fromCache));
     const name = 'vocalume-zipformer-ko-' + revision;
     assert.deepEqual(opens, failure === 'open' ? [name, name] : [name]);
     assert.deepEqual(reads, failure === 'match' || failure === 'body' ? [urls[0], ...urls] : urls);
     assert.deepEqual(mounts, paths);
   }
-  return {start, requests, puts, mounts};
+  return {start, requests, puts, mounts, cacheFlags};
 }
 
 for (const failure of ['none', 'open', 'match', 'body']) {
@@ -82,6 +83,7 @@ for (const failure of ['none', 'open', 'match', 'body']) {
     const reopened = session(store, {failure});
     await reopened.start();
     assert.deepEqual(reopened.requests, []);
+    assert.deepEqual(reopened.cacheFlags, urls.map(() => true));
     assert.deepEqual(reopened.puts, []);
   });
 }
@@ -91,6 +93,7 @@ test('a fresh Korean loader writes the pinned keys and a second loader uses them
   const cold = session(store, {online: true});
   await cold.start();
   assert.deepEqual(cold.requests, urls);
+  assert.ok(cold.cacheFlags.length && cold.cacheFlags.every(value => value === false));
   assert.deepEqual(cold.puts, urls);
   assert.deepEqual([...store.keys()], urls);
   for (const [i, url] of urls.entries()) assert.deepEqual(store.get(url), bodies[i]);

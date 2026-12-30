@@ -18,6 +18,21 @@ test('the browser model selector explains both precision choices in the active U
   }
 });
 
+test('Whisper preference and actual fallback are separate localized statuses', () => {
+  for (const [language, [setting, fallback]] of Object.entries({
+    'zh-TW': ['辨識設定', '回到 FP32'],
+    'zh-CN': ['识别设置', '回退到 FP32'],
+    en: ['recognition settings', 'Switched whisper-small to FP32'],
+    ja: ['音声認識設定', 'FP32 に切り替えました'],
+    ko: ['음성 인식 설정', 'FP32로 전환했습니다']
+  })) {
+    const saved = translatePopupStatus('已儲存 Whisper 辨識設定，下次使用時套用', language);
+    assert.ok(saved.includes('Whisper') && saved.includes(setting), saved);
+    const ready = translatePopupStatus('whisper-small 已回到 FP32，等待人聲', language);
+    assert.ok(ready.includes('whisper-small') && ready.includes(fallback), ready);
+  }
+});
+
 test('model recovery localizes the reason and offers the available action after automatic stop', () => {
   const expected = {
     'zh-TW': ['模型載入逾時', '請重新開始字幕'],
@@ -67,4 +82,20 @@ test('first-use downloads are distinct from ordinary loading in all five locales
   assert.equal(translatePopupStatus('提示：本機語音辨識已中斷，請檢查模型後重新開始字幕', 'en'),
     'Notice: Local speech recognition stopped. Check the model and restart captions.')
   assert.equal(translatePopupStatus('等待桌面 App 啟動字幕…', 'en'), 'Waiting for the desktop app to start captions…');
+});
+
+test('unsupported tab audio is explained in all five popup languages', () => {
+  const detail = '這個瀏覽器（例如 Firefox）不支援擷取分頁聲音。網頁、聊天室與選取文字翻譯仍可使用；分頁字幕請改用 Chrome、Edge 或 Opera。';
+  const reasons = {
+    'zh-TW': '不支援擷取分頁聲音',
+    'zh-CN': '不支持捕获标签页音频',
+    en: 'cannot capture tab audio',
+    ja: 'タブの音声を取得できません',
+    ko: '탭 오디오를 캡처할 수 없습니다'
+  };
+  for (const [locale, reason] of Object.entries(reasons)) {
+    const status = translatePopupStatus('提示：' + detail, locale);
+    assert.ok(status.includes(reason), status);
+    for (const browser of ['Firefox', 'Chrome', 'Edge', 'Opera']) assert.ok(status.includes(browser), status);
+  }
 });

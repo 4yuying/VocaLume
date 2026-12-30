@@ -9,10 +9,10 @@ self.onmessage = async ({ data }) => {
       importScripts(new URL('sherpa-onnx-wasm-web.js', vendor), new URL('sherpa-onnx-asr.js', vendor));
       const { createKoreanRecognizer, KoreanCaptionDecoder } = await import('./korean-zipformer.mjs');
       const runtime = await SherpaOnnx({ locateFile: name => new URL(name, vendor).href });
-      const recognizer = await createKoreanRecognizer(runtime, createOnlineRecognizer, progress => {
+      const recognizer = await createKoreanRecognizer(runtime, createOnlineRecognizer, (progress, fromCache) => {
         if (progress === lastProgress) return;
         lastProgress = progress;
-        postMessage({ type: 'progress', progress });
+        postMessage({ type: 'progress', progress, fromCache });
       });
       decoder = new KoreanCaptionDecoder(recognizer);
       postMessage({ type: 'ready', model: 'Korean Zipformer 174M', dtype: 'int8' });

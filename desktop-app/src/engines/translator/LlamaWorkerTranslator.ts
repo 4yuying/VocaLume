@@ -47,6 +47,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
   private readonly finished = new Map<string, (signal: AbortSignal, group?: string) => Promise<string>>()
   protected initialized = false
   private initPromise: Promise<void> | null = null
+  private disposing: Promise<void> | null = null
   protected captureLoad?: Promise<void>
   protected onProgress?: (message: string) => void
   protected variant: string
@@ -110,6 +111,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
   }
 
   async initialize(): Promise<void> {
+    if (this.disposing) await this.disposing
     if (this.initPromise) return this.initPromise
     this.initPromise = this.doInitialize().catch(error => { this.initPromise = null; throw error })
     return this.initPromise
@@ -569,7 +571,16 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     this.finished.clear()
   }
 
-  async dispose(): Promise<void> {
+  dispose(): Promise<void> {
+    if (this.disposing) return this.disposing
+    // Publish the shared completion before clearing history can trigger abort callbacks.
+    const done = Promise.withResolvers<void>()
+    this.disposing = done.promise.finally(() => { this.disposing = null })
+    void this.disposeOnce().then(done.resolve, done.reject)
+    return this.disposing
+  }
+
+  private async disposeOnce(): Promise<void> {
     this.clearTextHistory()
     const pending = this.captureLoad
     this.captureLoad = undefined
@@ -579,10 +590,9 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
       this.interruption.abort()
       await pending.catch(() => {})
     }
-    if (this.initialized) {
-      await this.pool.release()
-      this.initialized = false
-    }
+    const release = this.initialized
+    this.initialized = false
     this.initPromise = null
+    if (release) await this.pool.release()
   }
 }

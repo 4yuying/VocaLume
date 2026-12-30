@@ -11,7 +11,9 @@ function harness(getUserMedia,resume,deliver,creatingWorker){
  class Worker{constructor(url){creatingWorker?.();this.url=url;this.posts=[];workers.push(this);}postMessage(m){this.posts.push(m);}terminate(){this.terminated=true;}}
  class DesktopWorker extends Worker{constructor(){super('speech-desktop');speech.push(this);}}
  class AudioContext{constructor(){contexts.push(this);this.sampleRate=48000;this.audioWorklet={addModule:async()=>{}};}resume(){return resume?.();}createMediaStreamSource(){return {connect(){},disconnect(){}};}close(){this.closed=true;return Promise.resolve();}}
- class AudioWorkletNode{constructor(){this.port={postMessage:m=>this.command=m};capture=this;}connect(){}disconnect(){}}
+ class AudioWorkletNode{constructor(){this.port={postMessage:m=>{
+  this.command=m;if(m.type==='reset')this.port.onmessage({data:m});
+ }};capture=this;}connect(){}disconnect(){}}
  const track={stop(){}};
  const chrome={runtime:{sendMessage:async m=>{messages.push(m);return deliver?.(m)??{ok:true};},onMessage:{addListener:f=>listener=f}}};
  const timeout=(fn,ms)=>{const timer={fn,ms,cleared:false};timers.push(timer);return timer;};
@@ -49,6 +51,37 @@ for(const cause of ['ended','processor','during stop','flush timeout'])test('rec
  assert.equal(h.messages.filter(m=>m.type==='speech-error').length,1);
  assert.ok(worker.terminated&&vad.terminated);
  assert.equal((await stopping).ok,false);
+});
+
+test('queued worklet blocks cannot cross two seeks and only the new tail drains',async()=>{
+ const h=harness(),pending=[];
+ await h.call({type:'offscreen-start',session:'a',mode:'browser',recording:true,streamId:'test'});
+ let Processor;
+ vm.runInNewContext(fs.readFileSync(new URL('../audio-worklet.js',import.meta.url),'utf8'),{
+  Float32Array,registerProcessor:(_,p)=>Processor=p,
+  AudioWorkletProcessor:class{constructor(){this.port={postMessage:data=>pending.push(data)};}}
+ });
+ const cap=new Processor(),vad=h.workers[0],port=h.capture.port;
+ port.postMessage=data=>cap.port.onmessage({data});
+ const push=(value,n)=>{for(let i=0;i<n;i++)cap.process([[new Float32Array(128).fill(value)]]);};
+ const deliver=()=>{while(pending.length)port.onmessage({data:pending.shift()});};
+ vad.onmessage({data:{type:'ready'}});
+ push(.125,16);deliver();vad.onmessage({data:{type:'processed',epoch:1}});
+ for(const session of ['b','c']){
+  push(.75,16); // full packet posted before the reset, delivered after it
+  await h.call({type:'offscreen-reset',owner:'a',session});
+ }
+ push(-.25,1);
+ const stopping=h.call({type:'offscreen-stop',owner:'a',drain:true});
+ deliver();port.onmessage({data:{type:'flushed'}});
+ const audio=vad.posts.filter(m=>m.type==='audio');
+ assert.deepEqual(audio.map(m=>m.epoch),[1,3]);
+ assert.equal(audio[1].batch[0].length,128);
+ assert.ok(audio[1].batch[0].every(x=>x===-.25));
+ vad.onmessage({data:{type:'processed',epoch:3}});
+ assert.equal(vad.posts.filter(m=>m.type==='flush').length,1);
+ vad.onmessage({data:{type:'flushed',epoch:3}});
+ assert.equal((await stopping).ok,true);
 });
 
 test('a seek also clears a partial worklet block before silence and new speech',async()=>{
@@ -175,6 +208,17 @@ for(const queued of [false,true])test(`stop after a seek and a stale decode fail
  }
  assert.equal(vad.terminated,true);
  assert.equal((await stopping).ok,true);
+});
+
+test('Korean model progress distinguishes cached files from downloads',async()=>{
+ for(const [fromCache,label] of [[true,'載入辨識模型 '],[false,'下載辨識模型 ']]){
+  const h=harness();
+  await h.call({type:'offscreen-start',session:'ko',streamId:'test',mode:'browser',sourceLanguage:'ko'});
+  const worker=h.workers.find(w=>w.url==='korean-zipformer-worker.js');
+  worker.onmessage({data:{type:'progress',progress:80,fromCache}});
+  assert.ok(h.messages.some(m=>m.type==='model-status'&&m.text===label+'80%…'));
+  await h.call({type:'offscreen-stop'});
+ }
 });
 
 test('Korean browser recognition falls back to Whisper once when Zipformer is unavailable',async()=>{
@@ -385,6 +429,7 @@ test('optional FP16 failure terminates its worker before loading FP32',async()=>
  assert.equal(fallback.posts[0].sourceLanguage,'ja');
  await fallback.onmessage({data:{type:'ready',model:'whisper-small',dtype:'fp32'}});
  assert.ok(h.messages.some(m=>m.type==='model-status'&&m.text.includes('已回到 FP32')));
+ assert.ok(h.messages.some(m=>m.type==='model-status'&&m.text==='whisper-small 已回到 FP32，等待人聲'));
  await h.call({type:'offscreen-stop'});
 });
 

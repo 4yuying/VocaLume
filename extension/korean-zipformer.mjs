@@ -31,7 +31,7 @@ async function loadAsset(url, size, checksum, cache, progress) {
   if (cached) {
     const bytes = new Uint8Array(cached);
     if (await verified(bytes, size, checksum)) {
-      progress(size);
+      progress(size, true);
       return bytes;
     }
     await cache.delete(url);
@@ -49,7 +49,7 @@ async function loadAsset(url, size, checksum, cache, progress) {
       if (loaded + value.length > size) throw new Error('Korean model size mismatch');
       bytes.set(value, loaded);
       loaded += value.length;
-      progress(loaded);
+      progress(loaded, false);
     }
   } finally {
     await reader.cancel().catch(() => {});
@@ -70,8 +70,8 @@ export async function createKoreanRecognizer(runtime, createRecognizer, progress
     for (const [type, size, checksum] of modelFiles) {
       const name = type === 'tokens' ? 'tokens.txt' : type + '-epoch-99-avg-1-chunk-32-left-128.int8.onnx';
       const path = type === 'tokens' ? '/tokens.txt' : '/' + type + '.onnx';
-      const bytes = await loadAsset(source + name, size, checksum, cache, received => {
-        progress(Math.floor(100 * (loaded + received) / total));
+      const bytes = await loadAsset(source + name, size, checksum, cache, (received, fromCache) => {
+        progress(Math.floor(100 * (loaded + received) / total), fromCache);
       });
       runtime.FS.writeFile(path, bytes, { canOwn: true });
       mounted.push(path);

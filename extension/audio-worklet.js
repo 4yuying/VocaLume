@@ -3,7 +3,10 @@ class CaptureProcessor extends AudioWorkletProcessor {
     this.port.onmessage = ({data}) => {
       if(data?.type === 'reset' && !this.finished){
         // Silent input advances offset without writing. Clear the old prefix.
-        this.buffer.fill(0,0,this.offset);this.offset=0;return;
+        this.buffer.fill(0,0,this.offset);this.offset=0;
+        // The reset marker follows every previously posted block on this port.
+        if(Number.isInteger(data.epoch))this.port.postMessage(data);
+        return;
       }
       if(data?.type !== 'flush' || this.finished)return;
       this.finished = true;

@@ -385,6 +385,46 @@ test('switching to source only does not give a withdrawn repetition a new deadli
  }
 });
 
+test('source-only confirmation cannot turn a delivered preview into a first translation again',async()=>{
+ for(const delivered of [true,false]){
+  const {call,cue,current,updates,tick,power,advance,requests}=await browserCaptions();
+  const text='今日は雨が降りました。',twice=text+text;
+  const stable={provisional:true,stableText:text};
+  await cue(1,text,stable);await tick();
+  if(delivered){requests[0].complete();await tick();}
+  const first=updates.at(-1).item;
+  advance(500);
+  if(delivered){
+   await cue(1,twice,stable);await tick();
+   await cue(1,twice,{provisional:true,stableText:twice});await tick();
+   assert.notEqual(updates.at(-1).item.id,first.id);
+  }
+  power(false);await tick();
+  if(!delivered)assert.equal(requests[0].signal.aborted,true);
+  await cue(1,text,stable);await tick();
+  const [source]=await current();
+  assert.equal(source.id,first.id);
+  assert.equal(source.expiresAt,first.expiresAt);
+  assert.equal(source.translated,'');
+  power(true);await tick();
+  const cleared=updates.length;
+  await cue(1,text,{final:true});await tick();
+  assert.equal(requests.length,delivered?1:2);
+  advance(2600);
+  if(delivered){
+   assert.equal(updates.slice(cleared).some(m=>m.item),false);
+   assert.equal((await current()).length,0);
+   await cue(2,text,{final:true});await tick();
+   assert.equal(requests.length,2);
+  }
+  requests[1].complete();await tick();
+  const [row]=await current();
+  assert.equal(row.speechId,delivered?2:1);
+  assert.equal(row.translated,'今天下雨了');
+  await call({type:'subtitle-control',action:'stop'});
+ }
+});
+
 test('a late prefix cannot replace a confirmed reading after a rolling correction',async()=>{
  for(const repeat of [false,true]){
   const {call,cue,current,requests,updates,tick,advance}=await browserCaptions();

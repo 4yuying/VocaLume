@@ -248,6 +248,8 @@
   async function sendLines(batch) {
     const {jobs, text, reference, labels} = batch;
     const {direction, run, referenceCurrent} = jobs[0].pack;
+    // A line reply can only complete for the registration that sent it.
+    for (const job of jobs) if (job.group) job.group.entry = job.pack.entry;
     const parent = jobs[0].owner.parentElement;
     let results;
     try {
@@ -433,7 +435,7 @@
     }
     pump();
   });
-  async function request(text, direction, priority, local, glossary, onPreview, prose, pageRun, pageHeading, opening, retryAllowed) {
+  async function request(text, direction, priority, local, glossary, onPreview, prose, pageRun, pageHeading, opening, retryAllowed, share) {
     if (!extensionOn) throw new Error('cancelled');
     if (contextLost) throw new Error('reload');
     if (local === 'recover-lead') {
@@ -455,7 +457,12 @@
         if (generation !== epoch || !extensionOn) throw new Error('cancelled');
         // The legacy retry carries the body alone. Never replay a reference
         // through this route, even if the original paragraph is still current.
-        if (message.type === 'translate' && retryAllowed && (message.pageHeading || !retryAllowed())) throw new Error('cancelled');
+        if (message.type === 'translate' && retryAllowed && (message.pageHeading || !retryAllowed())) {
+          // Only a locally blocked legacy fallback can release a recycled copy.
+          // A provider failure (even "cancelled") never sets this flag.
+          if (share && !message.pageHeading) share.blockedRetry = true;
+          throw new Error('cancelled');
+        }
         return chrome.runtime.sendMessage(message);
       }};
       const response = await T.requestTranslation(runtime, {text, direction, priority, local, ...(pageRun && {pageRun}), ...(pageRun && pageHeading && {pageHeading}), ...(prose && {prose}), ...(opening && {opening}), ...(previewId && {previewId}), glossary: T.matchingTerms(text, glossary)});
@@ -539,11 +546,16 @@
     // A second reading can use the normal display rules, but it must
     // never create work, change the source key or replace the first answer.
     if (reviewed && (reviewed.key !== key || !reviewed.task || memo.get(key) !== reviewed.task)) return Promise.resolve('');
+    let recycled;
     if (block && !reviewed) {
-      // A stopped reader may still own a pending port retry. Keep completed
-      // hits, but a later run must not inherit that retry's cancellation.
-      const pendingRun = page.pendingRuns?.get(memo.get(key));
-      if (pendingRun !== undefined && pendingRun !== run) memo.delete(key);
+      // Explicit re-observation and line batches invalidate the registration.
+      // Simple recycled cards can share the actual outcome, including failure.
+      const pending = page.pendingRuns?.get(memo.get(key));
+      if (pending && pending.run !== run) memo.delete(key);
+      else if (pending?.owner === owner && pending.entry && pending.entry !== block) {
+        if (pending.share && !pending.entry.superseded) recycled = pending;
+        else memo.delete(key);
+      }
       block.key = key;
       // A replacement can contain several groups. Any one may use its neighbour.
       if (hinted || heading) block.contextual = true;
@@ -582,7 +594,7 @@
       const look = !fill && block && parallel() && !priority && !local && !prose && !glossary.length && !settings.glossary.length &&
         settings.target === 'zh' && ['en-zh','ja-zh'].includes(direction) && page.mode === 'bilingual' && !owner.closest(CHATTER)
         ? {direction, run, joined, parts: parts.map(text => ({text}))} : undefined;
-      const group = {};
+      const group = {run, owner};
       const jobs = parts.map((part, index) => schedule(async opener => {
         if (failed || generation !== epoch || !extensionOn || (!priority && owner && (page.run !== run || location.href !== page.route))) {
           throw new Error('cancelled');
@@ -590,10 +602,11 @@
         if ((sourceCurrent && !sourceCurrent()) || owner?.isConnected === false || (!priority && owner && ((block && page.blocks.get(owner) !== block) ||
             !automaticPageAllowed(owner, source) || (page.mode === 'bilingual' && blockSource(owner) !== source)))) {
           const error = new Error('cancelled');
-          // No part was sent. A duplicate may still be readable under its own
-          // context. Never promote a failed provider call or a local-only job.
-          if (block && !priority && !local && !fill && parts.length === 1 &&
-              (page.mode === 'bilingual' || sourceCurrent)) error.lostOwner = block;
+          // A queued paragraph may lose its owner before any piece starts.
+          // Never replay a dispatched prefix or promote a local-only request.
+          const canPromote = parts.length === 1 ? page.mode === 'bilingual' || sourceCurrent
+            : page.mode === 'bilingual' && !group.entry;
+          if (block && !priority && !local && !fill && canPromote) error.lostOwner = block;
           if (fill && block && !priority && !local && parts.length === 1 && page.mode === 'bilingual') {
             error.lostFillOwner = block;
           }
@@ -636,6 +649,12 @@
         if (hinted && !lostHint) usedHint = true;
         if (excerpt) usedHeading = true;
         if (look && excerpt) look.parts[index].heading = excerpt;
+        // Never reuse a dispatched prefix, context or private recovery job.
+        if (block) {
+          group.entry = block;
+          group.share = parts.length === 1 && page.mode === 'bilingual' && !priority && !local &&
+            !inputCurrent && !fill && !pack && !glossary.length && !settings.glossary.length;
+        }
         const response = request(part, direction, priority, local, lostHint ? user : glossary, preview ? value => {
           if (generation === epoch && extensionOn && (!inputCurrent || inputCurrent())) show(index, value, false);
         } : undefined, prose,
@@ -652,7 +671,8 @@
           !owner.closest('[role="log"],[role="feed"],[aria-live],[contenteditable],aside,nav,footer,blockquote,[class*="chat" i],[class*="comment" i],[itemprop="comment"]'))) ? run : undefined, excerpt, !priority && !index && !!page.opening?.has(owner),
           owner && (() => !failed && page.active && page.run === run && location.href === page.route &&
             page.blocks.get(owner) === block && block?.state === 'busy' && automaticPageAllowed(owner, source) &&
-            (page.mode !== 'bilingual' || blockSource(owner) === source) && (!inputCurrent || inputCurrent())));
+            (page.mode !== 'bilingual' || blockSource(owner) === source) && (!inputCurrent || inputCurrent())),
+          group.share ? group : undefined);
         return preview && parts.length > 1 ? response.then(value => {
           if (generation === epoch && extensionOn && (!inputCurrent || inputCurrent())) show(index, value, true);
           return value;
@@ -677,7 +697,7 @@
           }
           return joined(values);
         });
-      if (block) (page.pendingRuns ??= new WeakMap()).set(task, run);
+      if (block) (page.pendingRuns ??= new WeakMap()).set(task, group);
       task.catch(() => { if (memo.get(key) === task) memo.delete(key); });
       if (hinted) task.then(() => {
         if (lostHint && memo.get(key) === task) memo.delete(key);
@@ -702,6 +722,11 @@
     // Apply only after the engine has validated every part. Keep the memo
     // and interactive/selection requests independent of the display style.
     let task = reviewed ? Promise.resolve(reviewed.value) : memo.get(key);
+    if (recycled) task = task.catch(error => {
+      // Do not attach the promotion marker to the shared rejection.
+      if (recycled.blockedRetry) throw Object.assign(new Error('cancelled'), {lostOwner: recycled.entry});
+      throw error;
+    });
     if (inputCurrent) {
       const check = () => {
         if (!inputCurrent(true)) throw Object.assign(new Error('cancelled'), {staleBlock: block});
@@ -2002,6 +2027,7 @@
     if (entry.state === 'done') page.done--;
     if (entry.state === 'failed') page.failed--;
     if (reobserve && element.isConnected) {
+      entry.superseded = true;
       // A new registration rejects late writes and goes through the usual
       // visibility, source and privacy checks without a full page scan.
       page.blocks.set(element, {state: 'waiting', source: ''});

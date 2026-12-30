@@ -953,6 +953,7 @@ async function translateItem(job){
  finally{captionRequests.delete(job);finish();if(translationPending&&captionRequests.size<2){const next=translationPending;translationPending=null;if(next.session===gate.session)translateItem(next);}}
 }
 const cueReferences=new WeakMap();
+const shownBeforeSourceOnly=new WeakSet();
 function captionReference(message){
  if(speechFrom!=='ja'||speechTo!=='zh'||message.text.length>120||!/配信|アーカイブ|初見/u.test(message.text))return;
  const previous=items[0];
@@ -1026,6 +1027,9 @@ function addTranscript(m){
      m.source!=='native'&&!item.final&&shouldTranslate&&!items.length){
    if(m.final){item.final=true;markBrowserFinal(item,m);}
    if(!fresh(item))return;
+   // Clearing the text must not make a delivered preview eligible for a
+   // first translation again if power returns before final confirmation.
+   if(item.translated&&!item.final)shownBeforeSourceOnly.add(item);
    item.translated='';item.pending=false;item.error='';
    items.push(item);pushSubtitle(item);return;
   }
@@ -1034,7 +1038,7 @@ function addTranscript(m){
    markBrowserFinal(item,m);
    // Confirming a pair already shown is not new speech. Only its first
    // translation or a different cue should bring it back after silence.
-   if(item.translated){cueCursor.confirm(item);settleBrowserFinal(item,'translated');}
+   if(item.translated||(canTranslate()&&shownBeforeSourceOnly.has(item))){cueCursor.confirm(item);settleBrowserFinal(item,'translated');}
    else {item.pending=true;item.error='';}
    if(items[0]===item&&fresh(item))pushSubtitle(item);
   }

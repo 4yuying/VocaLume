@@ -399,6 +399,7 @@ test('browser speech profile waits for storage, rolls back a failed write and su
   assert.equal(h.get('#start').disabled, false);
   h.state.writeError = null;
   await h.change('browserSpeechProfile', 'small-fp16');
+  assert.equal(h.get('#languageStatus').textContent, '已儲存 Whisper 辨識設定，下次使用時套用');
   const reopened = await harness({saved: h.state.saved});
   assert.equal(reopened.get('#browserSpeechProfile').value, 'small-fp16');
   reopened.notify({browserSpeechProfile: 'default'});

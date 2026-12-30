@@ -61,9 +61,9 @@
   stop();
   const token=run,own=port=chrome.runtime.connect({name:'player-audio:'+session});
   own.onDisconnect.addListener(()=>{if(port===own)stop();});
-  let feed;
+  let feed,timeline=0;
   own.onMessage.addListener(m=>{
-   if(port===own&&m?.type==='reset'){feed=null;return;}
+   if(port===own&&m?.type==='reset'){feed=null;timeline=m.timeline??0;return;}
    if(port!==own||!Number.isInteger(m?.level)||m.level<0||m.level>100)return;
    level=m.level;adjust();
   });
@@ -124,7 +124,7 @@
        if(!video.closest('.ad-showing')){
         const planes=[];
         for(let c=0;c<value.numberOfChannels;c++){const p=new Float32Array(value.numberOfFrames);value.copyTo(p,{planeIndex:c,format:'f32-planar'});planes.push(p);}
-        feed??=mixer(samples=>{if(alive())post({pcm:encode(samples)});});
+        feed??=mixer(samples=>{if(alive())post({pcm:encode(samples),timeline});});
         feed(planes,value.sampleRate);
        }
       }finally{value.close();}

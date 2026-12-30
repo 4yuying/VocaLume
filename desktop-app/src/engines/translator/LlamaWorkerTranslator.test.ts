@@ -101,6 +101,43 @@ function fakePool() {
   return { pool, order }
 }
 
+it('releases a retiring draft only once while PLaMo 3 still owns the shared worker', async () => {
+  const { pool } = fakePool()
+  const shared = pool as unknown as WorkerPool
+  const draft = new HunyuanMT2Translator({ pool: shared, variant: '7B-Q4_K_M' })
+  const caption = new PLaMo3Translator({ pool: shared })
+  await draft.initialize()
+  await caption.initialize()
+  const released = Promise.withResolvers<void>()
+  pool.release.mockReturnValueOnce(released.promise)
+  const first = draft.dispose()
+  const second = draft.dispose()
+  expect(second).toBe(first)
+  released.resolve()
+  await Promise.all([first, second])
+  expect(pool.acquire).toHaveBeenCalledTimes(2)
+  expect(pool.release).toHaveBeenCalledOnce()
+  expect(pool.terminate).not.toHaveBeenCalled()
+  await caption.dispose()
+  expect(pool.release).toHaveBeenCalledTimes(2)
+})
+
+it('waits for a retiring worker reference before reinitializing the same translator', async () => {
+  const { pool } = fakePool()
+  const draft = new HunyuanMT2Translator({ pool: pool as unknown as WorkerPool })
+  await draft.initialize()
+  const released = Promise.withResolvers<void>()
+  pool.release.mockReturnValueOnce(released.promise)
+  const retirement = draft.dispose()
+  const restarted = draft.initialize()
+  expect(pool.acquire).toHaveBeenCalledOnce()
+  released.resolve()
+  await Promise.all([retirement, restarted])
+  expect(pool.acquire).toHaveBeenCalledTimes(2)
+  await draft.dispose()
+  expect(pool.release).toHaveBeenCalledTimes(2)
+})
+
 it('retires a secondary load before acquisition without killing a shared primary', async () => {
   const { pool } = fakePool()
   const engine = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
