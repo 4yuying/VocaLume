@@ -11,10 +11,16 @@ test.beforeAll(async () => {
   const profile = mkdtempSync(resolve(tmpdir(), 'jtl-ui-'))
   if (process.env.JTL_TEST_MODELS) symlinkSync(resolve(process.env.JTL_TEST_MODELS),resolve(profile,'models'),process.platform==='win32'?'junction':'dir')
   app = await electron.launch({
-    args: [resolve(__dirname, 'isolated-bootstrap.cjs'), ...(process.env.JTL_TEST_MIC_FILE ? [
-      '--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',
-      '--use-file-for-fake-audio-capture='+resolve(process.env.JTL_TEST_MIC_FILE)
-    ] : [])],
+    args: [
+      resolve(__dirname, 'isolated-bootstrap.cjs'),
+      // Same isolated Linux runner as desktop-caption-drag. No changes to the packaged app.
+      ...(process.platform === 'linux' && process.env.GITHUB_ACTIONS === 'true'
+        ? ['--no-sandbox', '--disable-dev-shm-usage'] : []),
+      ...(process.env.JTL_TEST_MIC_FILE ? [
+        '--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',
+        '--use-file-for-fake-audio-capture='+resolve(process.env.JTL_TEST_MIC_FILE)
+      ] : [])
+    ],
     env: {
       ...process.env,
       JTL_UI_PROFILE: profile,
