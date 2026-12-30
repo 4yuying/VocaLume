@@ -127,6 +127,8 @@ VocaLume 由桌面 App 与浏览器扩展组成。App 会听电脑播放的声�
 
 [反馈问题或提出功能建议](https://github.com/4yuying/VocaLume/issues/new/choose)。请附上操作系统、VocaLume 版本、选择的语言，以及发生了什么。
 
+[贡献者与参与内容](../CONTRIBUTORS.md#繁體中文)
+
 <details>
 <summary><strong>给开发者：</strong>项目结构、构建与测试</summary>
 
