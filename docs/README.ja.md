@@ -127,6 +127,8 @@ VocaLume はデスクトップアプリとブラウザ拡張機能で構成さ�
 
 [不具合の報告や機能の提案はこちら](https://github.com/4yuying/VocaLume/issues/new/choose)。OS、VocaLume のバージョン、選んだ言語、何が起きたかを添えてください。
 
+[貢献者とその取り組み](../CONTRIBUTORS.md)
+
 <details>
 <summary><strong>開発者向け：</strong>リポジトリ構成、ビルド、テスト</summary>
 

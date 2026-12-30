@@ -127,6 +127,8 @@ In local mode, audio, captions and drafts are processed on your computer. Browse
 
 [Report a problem or suggest a feature](https://github.com/4yuying/VocaLume/issues/new/choose). Include your OS, VocaLume version, the languages you chose and what happened.
 
+[Contributors and their work](./CONTRIBUTORS.md)
+
 <details>
 <summary><strong>For developers:</strong> repository layout, builds and tests</summary>
 
