@@ -74,3 +74,23 @@ it('applies the Cantonese speech lock to locale aliases before consulting person
   expect(requireSpeechChoice(saved, 'YUE-HK', 'whisper-local', 'large-v3-turbo')).toBe('turbo')
   expect(isModelDownloaded).toHaveBeenLastCalledWith('large-v3-turbo')
 })
+
+it('rejects incompatible managed recognizers before a fixed-language session starts', () => {
+  const saved = Object.freeze({ zh: 'sense', ko: 'sense', ja: 'sense', en: 'sense' } as const)
+  for (const source of ['zh', 'zh-TW', 'zh-Hant', 'en', 'ko']) {
+    for (const lock of ['haas-ja-fast', 'haas-ja-recommended', 'kotoba-whisper']) {
+      expect(() => requireSpeechChoice(saved, source, lock)).toThrow(/管理設定/)
+    }
+    for (const variant of ['kotoba-v2.0', undefined]) {
+      expect(() => requireSpeechChoice(saved, source, 'whisper-local', variant)).toThrow(/管理設定/)
+    }
+    expect(requireSpeechChoice(saved, source, 'whisper-local', 'large-v3-turbo')).toBeUndefined()
+  }
+  for (const source of ['zh-TW', 'ja', 'en']) {
+    expect(() => requireSpeechChoice(saved, source, 'korean-zipformer')).toThrow(/管理設定/)
+  }
+  expect(requireSpeechChoice(saved, 'ko-KR', 'korean-zipformer')).toBeUndefined()
+  expect(requireSpeechChoice(saved, 'ja', 'haas-ja-fast')).toBeUndefined()
+  expect(requireSpeechChoice(saved, 'ja', 'whisper-local', 'kotoba-v2.0')).toBeUndefined()
+  expect(requireSpeechChoice(saved, 'auto', 'kotoba-whisper')).toBeUndefined()
+})

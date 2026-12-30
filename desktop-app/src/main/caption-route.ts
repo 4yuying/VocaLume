@@ -44,6 +44,13 @@ export function changedCaptionRoute(current: CaptionPair, next: CaptionPair,
 
 // MDM chooses the engine. Do not resurrect a saved per-language override under a lock.
 export function managedSpeech(source: string, lock: string, variant: unknown): SpeechModel | undefined {
+  // A managed engine bypasses automatic language routing, including on a browser restart.
+  const japaneseOnly = lock === 'haas-ja-fast' || lock === 'haas-ja-recommended' || lock === 'kotoba-whisper' ||
+    (lock === 'whisper-local' && (!variant || variant === whisperChoices.kotoba))
+  if ((japaneseOnly && ['zh', 'en', 'ko'].includes(source)) ||
+      (lock === 'korean-zipformer' && ['zh', 'en', 'ja'].includes(source))) {
+    throw new Error('管理設定指定的語音模型缺檔或本機不支援，請聯絡管理員。')
+  }
   if (source !== 'yue' || lock === 'sensevoice-sherpa') return
   if (lock === 'whisper-local' && variant === whisperChoices.turbo) return 'turbo'
   throw new Error('管理設定指定的辨識引擎或模型不支援廣東話，請聯絡管理員。')
