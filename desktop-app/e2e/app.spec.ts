@@ -505,9 +505,15 @@ test('transcription mode clears translations and retains the Hy-MT3 choice', asy
 })
 
 test('a late manual revision stays with the selected source and leaves the new final visible', async () => {
+  await expect.poll(() => app.windows().filter(page => page.url().endsWith('#/subtitle')).length).toBe(1)
   const overlay = app.windows().find(page => page.url().endsWith('#/subtitle'))!
   const card = overlay.locator('[data-caption-box]')
   await expect(card).toBeAttached()
+  const expectActiveCaption = async () => {
+    await expect(card).toHaveCSS('visibility', 'visible')
+    await expect(card).toHaveCSS('pointer-events', 'auto')
+    await expect.poll(() => card.evaluate(el => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0)
+  }
   const send = (timestamp: number, translatedText: string, captionRevision = 0, sourceText = 'Cue ' + timestamp) =>
     app.evaluate(({ BrowserWindow }, cue) => {
       const win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().endsWith('#/subtitle'))!
@@ -516,8 +522,10 @@ test('a late manual revision stays with the selected source and leaves the new f
   await settingsWindow.evaluate(() => window.api.toggleSubtitleEditMode(true))
   try {
     await send(101, 'Earlier translation')
-    await card.getByRole('button', { name: 'Earlier translation' }).press('Enter')
+    await card.getByRole('button', { name: 'Earlier translation', exact: true }).press('Enter')
     const editor = card.getByRole('textbox')
+    await expect(editor).toHaveAccessibleName(/\S/)
+    await expect(editor).toHaveAttribute('aria-description', 'Cue 101')
     await editor.fill('Manual revision')
     // Enter and Escape may just confirm or dismiss an IME candidate.
     for (const key of ['Enter', 'Escape']) {
@@ -529,10 +537,11 @@ test('a late manual revision stays with the selected source and leaves the new f
       await send(101, 'Automatic revision', 1)
     }
     await expect(card.locator('[aria-live="assertive"]')).toHaveText('Newer translation')
+    await expectActiveCaption()
     await expect(editor).toHaveValue('Manual revision')
     await editor.press('Enter')
     await expect(editor).toHaveCount(0)
-    await expect(card.getByRole('button', { name: 'Newer translation' })).toBeAttached()
+    await expect(card.getByRole('button', { name: 'Newer translation', exact: true })).toBeAttached()
     expect(await settingsWindow.evaluate(async () => (await window.api.getCorrectionHistory()).at(-1))).toMatchObject({
       sourceText: 'Cue 101', originalTranslation: 'Earlier translation', correctedTranslation: 'Manual revision'
     })
@@ -541,14 +550,15 @@ test('a late manual revision stays with the selected source and leaves the new f
     const west = '明日の朝は西口でお待ちください。'
     const east = '明日の朝は東口でお待ちください。'
     await send(103, 'West gate', 0, west)
-    await card.getByRole('button', { name: 'West gate' }).press('Enter')
+    await card.getByRole('button', { name: 'West gate', exact: true }).press('Enter')
     await editor.fill('West entrance')
     await send(103, 'East gate', 1, east)
     await expect(card.getByTitle(west)).toBeAttached()
+    await expectActiveCaption()
     await expect(card.locator('[aria-live="assertive"]')).toHaveText('East gate')
     await editor.press('Enter')
     await expect(editor).toHaveCount(0)
-    await expect(card.getByRole('button', { name: 'East gate' })).toBeAttached()
+    await expect(card.getByRole('button', { name: 'East gate', exact: true })).toBeAttached()
     expect(await settingsWindow.evaluate(async () => (await window.api.getCorrectionHistory()).at(-1))).toMatchObject({
       sourceText: west, originalTranslation: 'West gate', correctedTranslation: 'West entrance'
     })
