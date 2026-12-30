@@ -41,6 +41,32 @@ test('video-only volume scales the player, never writes zero and restores it',as
  assert.equal(old.volume,.6);assert.equal(h.video.volume,.5);
  h.hide();assert.equal(h.video.volume,1);assert.equal(h.video.listeners.size,0);
 });
+for(const action of ['settle','stop','disconnect'])test('a player drag back to the scaled value keeps its new base on '+action,async()=>{
+ const h=player();h.video.v=.8;h.level(50);
+ for(const volume of [.7,.6,.5,.4]){
+  h.video.v=volume;h.video.listeners.forEach(f=>f());
+ }
+ assert.equal(h.video.writes,1,'wait for the original debounce');
+ if(action==='settle'){
+  await h.run(50);
+  assert.equal(h.video.volume,.2);
+ }
+ if(action==='disconnect')h.gone();else h.api.stop();
+ await h.run(50);
+ assert.equal(h.video.volume,.4);
+ assert.equal(h.video.listeners.size,0);
+});
+
+test('unchanged volume events preserve the quiet level and its original base',async()=>{
+ const h=player();h.video.v=.8;h.level(0);
+ for(const muted of [true,false]){
+  h.video.muted=muted;h.video.listeners.forEach(f=>f());await h.run(50);
+  assert.equal(h.video.volume,.0001);
+ }
+ assert.equal(h.video.writes,1);
+ h.api.stop();assert.equal(h.video.volume,.8);
+});
+
 test('a finished video is attached only once it plays again',async()=>{
  let taken=0;const h=player();h.api.stop();
  h.video={...h.element(1),ended:true,captureStream:()=>{taken++;return {getAudioTracks:()=>[],getTracks:()=>[]};}};
