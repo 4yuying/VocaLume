@@ -130,6 +130,7 @@ export class StreamingProcessor {
 
   // Streaming translation state
   private lastTranslatedSource = ''
+  private lastInterimWasIncremental = false
   lastTranslatedConfirmed = ''
   simulMtPreviousOutput = ''
 
@@ -241,6 +242,13 @@ export class StreamingProcessor {
       this.deps.getTranslator()?.resetSimulMtSession?.()
     }
     return this.translationDirectionRevision
+  }
+
+  /** Let the non-reentrant request finish, but retire work accepted before disable. */
+  retireSimulMtPreview(): void {
+    if (!this.simulMtInFlight) return
+    this.simulMtPending = null
+    this.simulMtResetPending = true
   }
 
   private isCurrentTranslationDirection(revision: number): boolean {
@@ -910,6 +918,7 @@ export class StreamingProcessor {
                   !this.isCurrentGeneration(gen, utterance, contextRevision) || !this.samePrefix(fullSourceText, this.lastSourceTextForTranslate)) return
               this.lastTranslatedSource = fullSourceText
               this.lastTranslatedConfirmed = translated
+              this.lastInterimWasIncremental = false
               const debouncedResult: TranslationResult = {
                 sourceText: this.lastSourceTextForTranslate,
                 confirmedText: agreement.confirmedText,
@@ -1049,7 +1058,7 @@ export class StreamingProcessor {
       // A matching candidate becomes an accepted final. Resetting the next cue
       // must not cancel it; session reset still cancels every live preparation.
       if (prepared) this.preparation = undefined
-      const reused = !sameLanguage && !rewriteCantonese && !sourceContext && this.deps.canReuseInterimTranslation?.() !== false && this.lastTranslatedSource === sourceText
+      const reused = !sameLanguage && !rewriteCantonese && !sourceContext && this.canPromoteInterim(sourceText, sttResult.language, targetLanguage, translator)
         ? this.lastTranslatedConfirmed.trim() : ''
       const valid = (): boolean => contextRevision === this.recognitionContextRevision && finalGeneration === this.finalGeneration &&
         (gen === undefined || gen === this.deps.getGeneration?.())
@@ -1236,6 +1245,15 @@ export class StreamingProcessor {
     }
   }
 
+  private canPromoteInterim(text: string, from: Language, to: Language, translator: TranslatorEngine | null): boolean {
+    // An incremental SimulMT result still needs its revision even if the setting changed.
+    if (!translator || this.lastInterimWasIncremental || this.lastTranslatedSource !== text ||
+        !this.lastTranslatedConfirmed.trim() || this.deps.canReuseInterimTranslation?.() === false) return false
+    // Ordinary drafts and clauses were translated with no previous caption pairs.
+    if (translator.id !== 'plamo-3' && !canReadSourceReference(translator)) return true
+    return !this.deps.contextBuffer.forCaption(from, to, undefined, undefined, translator.id).previousSegments?.length
+  }
+
   /** Identity of the caption pairs a final translation would send right now. */
   private captionHistoryKey(from: Language, to: Language, translator?: TranslatorEngine | null): string {
     return JSON.stringify(this.deps.contextBuffer.forCaption(from, to, undefined, undefined, translator?.id).previousSegments ?? [])
@@ -1393,7 +1411,7 @@ export class StreamingProcessor {
         if (!this.isCurrentGeneration(gen, utterance, contextRevision)) return null
         if (candidate instanceof CaptionLoopError) throw candidate
         if (candidate && this.measureWork) this.workStats.usedPreparations++
-        translatedText = candidate || ((!sourceContext && this.deps.canReuseInterimTranslation?.() !== false && this.lastTranslatedSource === agreement.confirmedText && this.lastTranslatedConfirmed.trim())
+        translatedText = candidate || ((!sourceContext && this.canPromoteInterim(agreement.confirmedText, sttResult.language, targetLang, translator))
           ? this.lastTranslatedConfirmed
           : this.deps.translateFinal ? await this.deps.translateFinal(agreement.confirmedText, sttResult.language, targetLang, sttResult.confidence, sourceContext, localRequest?.signal, onPartial) : await translator.translate(
           agreement.confirmedText,
@@ -1538,12 +1556,13 @@ export class StreamingProcessor {
       false, // not a revision — incremental
       { ...this.deps.contextBuffer.getContext(glossary), ...this.captionSource(translator.id), signal }
     ).then((translated) => {
-      if (signal.aborted || !this.isCurrentTranslationDirection(translationDirectionRevision) ||
+      if (signal.aborted || this.simulMtResetPending || !this.isCurrentTranslationDirection(translationDirectionRevision) ||
           !this.isCurrentGeneration(gen, utterance, contextRevision)) return
 
       this.simulMtPreviousOutput = translated
       this.lastTranslatedSource = textToTranslate
       this.lastTranslatedConfirmed = translated
+      this.lastInterimWasIncremental = true
 
       const simulMtResult: TranslationResult = {
         sourceText: fullSourceText,
@@ -1728,6 +1747,7 @@ export class StreamingProcessor {
       this.clauseTranslation = translated
       this.lastTranslatedSource = textToTranslate
       this.lastTranslatedConfirmed = translated
+      this.lastInterimWasIncremental = false
 
       const clauseResult: TranslationResult = {
         sourceText: this.lastSourceTextForTranslate,

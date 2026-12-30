@@ -379,6 +379,7 @@ export class TranslationPipeline extends EventEmitter {
 
   /** Configure simultaneous translation (Wait-k policy) */
   setSimulMt(enabled: boolean, waitK: number): void {
+    if (this.simulMtEnabled && !enabled) this.streaming.retireSimulMtPreview()
     this.simulMtEnabled = enabled
     this.simulMtWaitK = Math.max(1, Math.min(waitK, 10))
   }

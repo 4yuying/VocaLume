@@ -63,6 +63,21 @@ it('keeps the short SimulMT preview and routes the low-confidence final', async 
   expect(fast).not.toHaveBeenCalled()
 })
 
+it('finishes the full source when SimulMT is disabled after an incremental preview', async () => {
+  const { fast, quality, simul } = await start('Hello', { qualityId: 'plamo-3' })
+  pipeline.setSimulMt(true, 1)
+  const preview = vi.fn()
+  pipeline.on('interim-result', preview)
+  await pipeline.processStreaming(audio, 16000)
+  expect(simul.mock.calls[0]![0]).toBe('Hello')
+  expect(preview).toHaveBeenCalledWith(expect.objectContaining({ translationStage: 'simulmt-partial', translatedText: '串流' }))
+  pipeline.setSimulMt(false, 1)
+  expect(await pipeline.finalizeStreaming(audio, 16000)).toMatchObject({ sourceText: 'Hello', translatedText: '快速' })
+  expect(simul).toHaveBeenCalledOnce()
+  expect(fast).toHaveBeenCalledOnce()
+  expect(quality).not.toHaveBeenCalled()
+})
+
 it.each(['plamo-3', 'missing'])('keeps SimulMT revision without a distinct ready engine (%s)', async qualityId => {
   const { fast, quality, simul, reset } = await start(long, { qualityId })
   expect((await pipeline.finalizeStreaming(audio, 16000))?.translationStage).toBe('simulmt-revised')
@@ -92,6 +107,46 @@ it.each([false, true])('does not restart GER after a result listener retires the
     expect(quality).toHaveBeenCalledTimes(3)
     expect(correct).toHaveBeenCalledOnce()
   } finally { correct.mockRestore() }
+})
+
+it.each([false, true])('retires a busy SimulMT preview and its pending source on disable (resume=%s)', async resume => {
+  const { recognize, simul, fast } = await start('Sun', { qualityId: 'plamo-3' })
+  pipeline.setSimulMt(true, 1)
+  const held = Promise.withResolvers<string>()
+  simul.mockReturnValueOnce(held.promise)
+  const published: string[] = []
+  pipeline.on('interim-result', result => {
+    if (result.translationStage === 'simulmt-partial') published.push(result.sourceText)
+  })
+  vi.useFakeTimers()
+  try {
+    await pipeline.processStreaming(audio, 16000)
+    expect(simul).toHaveBeenCalledOnce()
+    const grow = async (text: string) => {
+      await vi.advanceTimersByTimeAsync(5001)
+      recognize.mockResolvedValue({ text, language: 'en', confidence: .95, isFinal: true, timestamp: 2 })
+      await pipeline.processStreaming(audio, 16000)
+    }
+    await grow('Sunset')
+    expect(recognize).toHaveBeenCalledTimes(2)
+    pipeline.setSimulMt(false, 1)
+    if (resume) {
+      pipeline.setSimulMt(true, 1)
+      await grow('Sunsets')
+    }
+    expect(simul).toHaveBeenCalledOnce()
+    held.resolve('舊試譯')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(published).toEqual(resume ? ['Sunsets'] : [])
+    expect(simul.mock.calls.map(call => call[0])).toEqual(resume ? ['Sun', 'Sunsets'] : ['Sun'])
+    const result = await pipeline.finalizeStreaming(audio, 16000)
+    expect(result?.translatedText).toBe(resume ? '串流' : '快速')
+    expect(simul.mock.calls.filter(call => call[4])).toHaveLength(resume ? 1 : 0)
+    expect(fast).toHaveBeenCalledTimes(resume ? 0 : 1)
+  } finally {
+    held.resolve('舊試譯')
+    vi.useRealTimers()
+  }
 })
 
 it('keeps Japanese to Chinese on the complete sentence path', async () => {

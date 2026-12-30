@@ -553,6 +553,34 @@ it('cancels the interim inference before processing the final utterance', async 
   expect((await processor.finalizeStreaming(new Float32Array(16000),16000))?.translatedText).toBe('你好')
  }finally{processor.reset();vi.useRealTimers()}
 })
+
+it.each([false, true])('only promotes a plain draft when the final needs no caption pairs (history=%s)', async history => {
+  vi.useFakeTimers()
+  const contextBuffer = new ContextBuffer()
+  const previous = { source: 'Which players are here?', translated: '哪些球員到了？' }
+  if (history) contextBuffer.add(previous.source, previous.translated)
+  const text = 'They are ready'
+  const translate = vi.fn().mockResolvedValueOnce('他們準備好了').mockResolvedValueOnce('球員準備好了')
+  const translator = { id: 'gemini-translate', isOffline: false, translate }
+  const processor = new StreamingProcessor({
+    emitter: new EventEmitter(), agreement: new LocalAgreement(), contextBuffer,
+    getSTTEngine: () => ({ processAudio: async () => ({ text, language: 'en' }) }),
+    getTranslator: () => translator, getGlossary: () => [], resolveTargetLanguage: () => 'zh',
+    getSimulMtConfig: () => ({ enabled: false, waitK: 3 }), incrementProcessing() {}, decrementProcessing() {}
+  } as unknown as StreamingDeps)
+  try {
+    const audio = new Float32Array(16000)
+    await processor.processStreaming(audio, 16000)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(translate).toHaveBeenCalledOnce()
+    expect(translate).toHaveBeenCalledWith(text, 'en', 'zh', expect.objectContaining({ previousSegments: [] }))
+    const result = await processor.finalizeStreaming(audio, 16000)
+    expect(result?.translatedText).toBe(history ? '球員準備好了' : '他們準備好了')
+    expect(translate).toHaveBeenCalledTimes(history ? 2 : 1)
+    if (history) expect(translate).toHaveBeenLastCalledWith(text, 'en', 'zh', expect.objectContaining({ previousSegments: [previous] }))
+  } finally { processor.reset(); vi.useRealTimers() }
+})
+
 it('reuses an exact completed translation at speech end but re-translates a changed sentence', async () => {
  vi.useFakeTimers()
  let text='今日は休みです。'
