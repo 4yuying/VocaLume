@@ -391,7 +391,7 @@ export function registerSettingsIpc(ctx: AppContext): void {
     if (history.length > 500) history.splice(0, history.length - 500)
     store.set('correctionHistory', history)
 
-    _log.info(`Correction saved: "${sourceText}" -> "${correctedTranslation}" (was: "${originalTranslation}")`)
+    _log.info('Correction saved')
     return { success: true, glossaryCount: glossary.length }
   })
 

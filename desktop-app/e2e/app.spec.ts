@@ -503,3 +503,71 @@ test('transcription mode clears translations and retains the Hy-MT3 choice', asy
   await expect(hy).toBeChecked()
   await expect.poll(engine).toBe('offline-hymt3')
 })
+
+test('a late manual revision stays with the selected source and leaves the new final visible', async () => {
+  const overlay = app.windows().find(page => page.url().endsWith('#/subtitle'))!
+  const card = overlay.locator('[data-caption-box]')
+  await expect(card).toBeAttached()
+  const send = (timestamp: number, translatedText: string, captionRevision = 0, sourceText = 'Cue ' + timestamp) =>
+    app.evaluate(({ BrowserWindow }, cue) => {
+      const win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().endsWith('#/subtitle'))!
+      win.webContents.send('translation-result', cue)
+    }, { timestamp, sourceText, translatedText, captionRevision })
+  await settingsWindow.evaluate(() => window.api.toggleSubtitleEditMode(true))
+  try {
+    await send(101, 'Earlier translation')
+    await card.getByRole('button', { name: 'Earlier translation' }).press('Enter')
+    const editor = card.getByRole('textbox')
+    await editor.fill('Manual revision')
+    // Enter and Escape may just confirm or dismiss an IME candidate.
+    for (const key of ['Enter', 'Escape']) {
+      await editor.dispatchEvent('keydown', { key, isComposing: true, bubbles: true })
+      await expect(editor).toHaveValue('Manual revision')
+    }
+    await send(102, 'Newer translation')
+    if (process.platform === 'darwin' || process.platform === 'win32') {
+      await send(101, 'Automatic revision', 1)
+    }
+    await expect(card.locator('[aria-live="assertive"]')).toHaveText('Newer translation')
+    await expect(editor).toHaveValue('Manual revision')
+    await editor.press('Enter')
+    await expect(editor).toHaveCount(0)
+    await expect(card.getByRole('button', { name: 'Newer translation' })).toBeAttached()
+    expect(await settingsWindow.evaluate(async () => (await window.api.getCorrectionHistory()).at(-1))).toMatchObject({
+      sourceText: 'Cue 101', originalTranslation: 'Earlier translation', correctedTranslation: 'Manual revision'
+    })
+
+    // A corrected source can still have the same timestamp as the edit.
+    const west = '明日の朝は西口でお待ちください。'
+    const east = '明日の朝は東口でお待ちください。'
+    await send(103, 'West gate', 0, west)
+    await card.getByRole('button', { name: 'West gate' }).press('Enter')
+    await editor.fill('West entrance')
+    await send(103, 'East gate', 1, east)
+    await expect(card.getByTitle(west)).toBeAttached()
+    await expect(card.locator('[aria-live="assertive"]')).toHaveText('East gate')
+    await editor.press('Enter')
+    await expect(editor).toHaveCount(0)
+    await expect(card.getByRole('button', { name: 'East gate' })).toBeAttached()
+    expect(await settingsWindow.evaluate(async () => (await window.api.getCorrectionHistory()).at(-1))).toMatchObject({
+      sourceText: west, originalTranslation: 'West gate', correctedTranslation: 'West entrance'
+    })
+    if (process.platform === 'darwin' || process.platform === 'win32') {
+      await send(104, 'Next translation')
+      await expect(card.locator('[aria-live="assertive"]')).toHaveText('Next translation')
+      await openSection('Subtitles & OBS')
+      const mode = settingsWindow.getByRole('combobox', { name: 'Caption mode' })
+      const previous = await mode.inputValue()
+      try {
+        await mode.selectOption('record')
+        await expect(card.getByText(east, { exact: true })).toBeAttached()
+        await expect(card.getByText('East gate', { exact: true })).toBeAttached()
+        await expect(card.getByText('West entrance', { exact: true })).toHaveCount(0)
+      } finally {
+        await mode.selectOption(previous)
+      }
+    }
+  } finally {
+    await settingsWindow.evaluate(() => window.api.toggleSubtitleEditMode(false))
+  }
+})

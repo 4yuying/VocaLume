@@ -259,13 +259,21 @@ interface ResultData {
   tokenConfidences?: number[]
 }
 
+type CaptionTranslation = Pick<ResultData, 'timestamp' | 'sourceText' | 'translatedText'>
+
+// GER may correct the source while retaining the original cue timestamp.
+function matchesEdit(caption: CaptionTranslation, target: CaptionTranslation): boolean {
+  return caption.timestamp === target.timestamp && caption.sourceText === target.sourceText
+}
+
 function SubtitleOverlay(): React.JSX.Element {
   useUiLanguage()
   const [sourceLanguage, setSourceLanguage] = useState<string>()
   const [targetLanguage, setTargetLanguage] = useState<string>()
   const [confirmedText, setConfirmedText] = useState('')
   const [interimText, setInterimText] = useState('')
-  const [translatedText, setTranslatedText] = useState('')
+  const [translation, setTranslation] = useState<CaptionTranslation>()
+  const translatedText = translation?.translatedText ?? ''
   const [visible, setVisible] = useState(false)
   const [confidence, setConfidence] = useState<number | undefined>(undefined)
   const [tokenConfidences, setTokenConfidences] = useState<number[] | undefined>(undefined)
@@ -296,9 +304,12 @@ function SubtitleOverlay(): React.JSX.Element {
   // the active caption's silence, overlap and previous-line deadlines.
   const recordModeRef = useRef(recordMode)
   useLayoutEffect(() => { recordModeRef.current = recordMode }, [recordMode])
-  const [isEditing, setIsEditing] = useState(false)
+  const [editTarget, setEditTarget] = useState<CaptionTranslation>()
+  const isEditing = !!editTarget
+  const editingDisplayed = !!(editTarget && translation && matchesEdit(translation, editTarget))
   const [editValue, setEditValue] = useState('')
   const [editSaving, setEditSaving] = useState(false)
+  const [editError, setEditError] = useState(false)
   const editInputRef = useRef<HTMLInputElement>(null)
   const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const captionRef = useRef<HTMLDivElement>(null)
@@ -381,7 +392,13 @@ function SubtitleOverlay(): React.JSX.Element {
 
     if (result.transcriptionOnly || result.translatedText || result.translationFailed) {
       setTargetLanguage(result.targetLanguage)
-      setTranslatedText(result.translatedText)
+      setTranslation(result.translatedText ? {
+        timestamp: result.timestamp, sourceText: result.confirmedText ?? result.sourceText, translatedText: result.translatedText
+      } : undefined)
+      if (result.transcriptionOnly) {
+        setEditTarget(undefined)
+        setEditValue('')
+      }
     }
 
     // Update confidence data for visualization (#581)
@@ -557,7 +574,7 @@ function SubtitleOverlay(): React.JSX.Element {
       useInitialMode = false
       setIsEditMode(enabled)
       if (!enabled) {
-        setIsEditing(false)
+        setEditTarget(undefined)
         setEditValue('')
       }
     })
@@ -621,10 +638,10 @@ function SubtitleOverlay(): React.JSX.Element {
       setProvisional(null)
       setConfirmedText('')
       setInterimText('')
-      setTranslatedText('')
+      setTranslation(undefined)
       setSpeakerLabel(null)
       setVisible(false)
-      setIsEditing(false)
+      setEditTarget(undefined)
       setEditValue('')
     })
 
@@ -645,46 +662,55 @@ function SubtitleOverlay(): React.JSX.Element {
   }, [handleResult, mac, resetSilenceTimer, supportsCaptionModes])
 
   // Edit mode: click translated text to start editing (#590)
+  const canEdit = isEditMode && !isEditing && !editSaving && !!translation?.sourceText.trim()
   const handleTranslationClick = useCallback(() => {
-    if (!isEditMode || isEditing || !translatedText) return
-    setEditValue(translatedText)
-    setIsEditing(true)
+    if (!canEdit || !translation) return
+    // Keep the pair the user selected even if a new final arrives before Save.
+    setEditError(false)
+    setEditTarget(translation)
+    setEditValue(translation.translatedText)
     // Focus the input on next render
     setTimeout(() => editInputRef.current?.focus(), 0)
-  }, [isEditMode, isEditing, translatedText])
+  }, [canEdit, translation])
 
   // Save the corrected translation as a glossary entry (#590)
   const handleEditSave = useCallback(async () => {
     const trimmed = editValue.trim()
-    if (!trimmed || trimmed === translatedText || editSaving) return
+    if (!editTarget || !trimmed || trimmed === editTarget.translatedText || editSaving) return
 
-    const captionTimestamp = latestCaption.current
     setEditSaving(true)
     try {
-      await window.api.saveCorrection?.({
-        sourceText: confirmedText,
-        originalTranslation: translatedText,
+      const saved = await window.api.saveCorrection({
+        sourceText: editTarget.sourceText,
+        originalTranslation: editTarget.translatedText,
         correctedTranslation: trimmed
       })
-      if (!supportsCaptionModes || latestCaption.current === captionTimestamp) setTranslatedText(trimmed)
+      if (!saved?.success) {
+        setEditError(true)
+        return
+      }
+      setTranslation(current => current && matchesEdit(current, editTarget) ? { ...current, translatedText: trimmed } : current)
       if (supportsCaptionModes) {
         setCompletedCaptions(previous => previous.map(caption =>
-          caption.timestamp === captionTimestamp ? { ...caption, translatedText: trimmed } : caption
+          matchesEdit(caption, editTarget) ? { ...caption, translatedText: trimmed } : caption
         ))
       }
+      setEditTarget(undefined)
+      setEditValue('')
+    } catch {
+      setEditError(true)
     } finally {
       setEditSaving(false)
-      setIsEditing(false)
-      setEditValue('')
     }
-  }, [editValue, translatedText, confirmedText, editSaving, supportsCaptionModes])
+  }, [editValue, editTarget, editSaving, supportsCaptionModes])
 
   const handleEditCancel = useCallback(() => {
-    setIsEditing(false)
+    setEditTarget(undefined)
     setEditValue('')
   }, [])
 
   const handleEditKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (editSaving || e.nativeEvent.isComposing || e.keyCode === 229) return
     if (e.key === 'Enter') {
       e.preventDefault()
       handleEditSave()
@@ -692,7 +718,7 @@ function SubtitleOverlay(): React.JSX.Element {
       e.preventDefault()
       handleEditCancel()
     }
-  }, [handleEditSave, handleEditCancel])
+  }, [handleEditSave, handleEditCancel, editSaving])
 
   // Resolve display values based on accessibility settings
   const { effectiveFontSize, translatedFontSize, effectiveSourceColor, effectiveTranslatedColor,
@@ -702,7 +728,7 @@ function SubtitleOverlay(): React.JSX.Element {
   const previous = !isEditing && !recordMode && !overlap && retained !== undefined
     ? completedCaptions.find(c => c.timestamp === retained && !c.translationFailed &&
       c.translatedText && !translatedText.includes(c.translatedText) && !confirmedText.includes(c.sourceText)) : undefined
-  const captionVisible = ((visible || recordMode) && Boolean(hasContent)) || Boolean(overlap && !isEditing)
+  const captionVisible = isEditing || ((visible || recordMode) && Boolean(hasContent)) || Boolean(overlap)
   const captionHoverHidden = config.hideOnHover && hoverHidden && !isDragMode && !isEditMode
   // macOS and Linux poll the pointer against this region; Windows clips the window to it.
   const pointerHoverActive = (mac || linux) && config.hideOnHover && captionVisible && !isDragMode && !isEditMode
@@ -927,14 +953,14 @@ function SubtitleOverlay(): React.JSX.Element {
           color: effectiveTranslatedColor, fontSize: translatedFontSize, fontWeight: 600,
           lineHeight: 1.5, marginTop: '0.25rem', wordBreak: 'normal', overflowWrap: 'anywhere', ...outlineStyle, ...spacingStyle
         }}>{preview.translatedText}…</div>}
-        {!preview && translatedText && !isEditing && (
+        {!preview && translatedText && !editingDisplayed && (
           <div
             lang={captionLanguage(targetLanguage)}
             aria-live="assertive"
-            role={isEditMode ? 'button' : undefined}
-            tabIndex={isEditMode ? 0 : undefined}
+            role={canEdit ? 'button' : undefined}
+            tabIndex={canEdit ? 0 : undefined}
             onClick={handleTranslationClick}
-            onKeyDown={isEditMode ? (e) => {
+            onKeyDown={canEdit ? (e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault()
                 handleTranslationClick()
@@ -949,9 +975,9 @@ function SubtitleOverlay(): React.JSX.Element {
               marginTop: '0.25rem',
               ...outlineStyle,
               wordBreak: 'normal', overflowWrap: 'anywhere',
-              cursor: isEditMode ? 'text' : 'inherit',
-              borderBottom: isEditMode ? '1px dashed rgba(255,255,255,0.3)' : 'none',
-              paddingBottom: isEditMode ? '2px' : 0,
+              cursor: canEdit ? 'text' : 'inherit',
+              borderBottom: canEdit ? '1px dashed rgba(255,255,255,0.3)' : 'none',
+              paddingBottom: canEdit ? '2px' : 0,
               ...spacingStyle
             }}
           >
@@ -985,18 +1011,31 @@ function SubtitleOverlay(): React.JSX.Element {
           </div>
         )}
         {/* Inline edit input (#590) */}
-        {isEditing && (
+        {editTarget && editError && (
+          <div id="correction-error" role="alert" style={{ color: '#fff', background: '#812d25', padding: '4px 8px' }}>
+            {t('Unable to save. Please try again.')}
+          </div>
+        )}
+        {editTarget && (
           <div style={{ marginTop: '0.25rem', display: 'flex', gap: '4px', alignItems: 'center' }}>
+            {(!editingDisplayed || editTarget.sourceText !== confirmedText) && (
+              <span title={editTarget.sourceText} style={{ color: effectiveSourceColor, maxWidth: '30%',
+                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{editTarget.sourceText}</span>
+            )}
             <input
               lang={captionLanguage(targetLanguage)}
               ref={editInputRef}
               type="text"
               value={editValue}
-              onChange={(e) => setEditValue(e.target.value)}
+              readOnly={editSaving}
+              onChange={(e) => { setEditError(false); setEditValue(e.target.value) }}
+              aria-describedby={editError ? 'correction-error' : undefined}
               onKeyDown={handleEditKeyDown}
               aria-label={t("Correct translation")}
+              aria-description={editTarget.sourceText}
               style={{
                 flex: 1,
+                minWidth: 0,
                 background: 'rgba(0,0,0,0.6)',
                 color: effectiveTranslatedColor,
                 fontSize: `${translatedFontSize}px`,
@@ -1011,7 +1050,7 @@ function SubtitleOverlay(): React.JSX.Element {
             />
             <button
               onClick={handleEditSave}
-              disabled={editSaving || !editValue.trim() || editValue.trim() === translatedText}
+              disabled={editSaving || !editValue.trim() || editValue.trim() === editTarget.translatedText}
               aria-label={t("Save correction")}
               style={{
                 background: '#0165dd',
@@ -1029,6 +1068,7 @@ function SubtitleOverlay(): React.JSX.Element {
               {editSaving ? '...' : 'Save'}
             </button>
             <button
+              disabled={editSaving}
               onClick={handleEditCancel}
               aria-label={t("Cancel edit")}
               style={{
