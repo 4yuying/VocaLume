@@ -614,6 +614,156 @@ it('promotes a matching queued read, shares its result, and separates channel te
   }
 })
 
+// T: same data event, before previousTeardown resumes. G: waiting for liveWork.
+// M: translate already entered. Only T/G may yield, once per shared page read.
+const pageYieldCases: Array<[string, string, number, number, boolean]> = [
+  ['idle', '', 1, 1, true],
+  ['burst', 'TM', 2, 3, true],
+  ['waiting', 'GM', 2, 3, true],
+  ['retry waiting', 'MG', 2, 3, true],
+  ['two translations', 'MM', 2, 2, false],
+  ['continuous previews', 'GGG', 0, 3, false],
+  ['opening', 'TM', 1, 2, false],
+  ['final', 'TM', 1, 2, false],
+  ['bad audio', 'TM', 1, 2, false],
+  ['changed session', 'TM', 1, 2, false],
+  ['expired retry', 'MG', 1, 3, false],
+  ['changed model', 'TM', 1, 2, false],
+  ['cancel', 'G', 0, 2, false],
+  ['off-on', 'G', 0, 2, false],
+  ['disconnect', 'G', 0, 2, false]
+]
+it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (kind, steps, calls, passes, ok) => {
+  const { power } = await import('./translation-power')
+  const directory = mkdtempSync(join(tmpdir(), 'jtl-page-wait-'))
+  const settings = { sourceLanguage: 'ja', targetLanguage: 'zh', translationEngine: 'offline-plamo3', glossaryTerms: [] }
+  const read = vi.fn(() => settings)
+  Object.defineProperty(store, 'store', { get: read, configurable: true })
+  vi.mocked(store.get).mockImplementation(key => settings[key as keyof typeof settings] as never)
+  const translate = vi.fn(async (_text: string, _from: string, _to: string, context: { signal: AbortSignal }) => {
+    context.signal.throwIfAborted()
+    return '段落'
+  })
+  for (const point of steps) {
+    if (point === 'M') translate.mockImplementationOnce((_text, _from, _to, { signal }) =>
+      new Promise<string>((_, reject) => {
+        signal.throwIfAborted()
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+      }))
+  }
+  const shared = { id: 'plamo-3', translate }
+  let step = 0, release: () => void = () => {}
+  const pipeline = Object.assign(new EventEmitter(), {
+    active: false, running: true, audioSessionGeneration: 1, currentConfig: { translatorEngineId: shared.id },
+    getTranslatorForBackgroundText: () => shared, stop: vi.fn(async () => {}), finalizeStreaming: vi.fn(async () => null),
+    processStreaming: vi.fn(async () => {
+      if (kind === 'changed session' || (kind === 'expired retry' && step === 1)) pipeline.audioSessionGeneration++
+      if (kind === 'changed model') {
+        settings.translationEngine = 'offline-hymt3'
+        shared.id = 'hunyuan-mt-3'
+        pipeline.currentConfig.translatorEngineId = shared.id
+      }
+      if (steps[step + 1] === 'G') holdGlobal()
+      return null
+    })
+  })
+  const ctx = { pipeline } as unknown as AppContext
+  const work = liveWork(ctx)
+  function holdGlobal(): void {
+    const gate = Promise.withResolvers<void>()
+    release = () => gate.resolve()
+    void work.run('final', () => gate.promise)
+  }
+  const server = await startExtensionCompanion(ctx, directory)
+  const accepted = new Promise<import('net').Socket>(resolve => server.once('connection', socket => resolve(socket)))
+  const socket = connect(companionEndpoint(directory))
+  const peer = await accepted
+  // Deliver an exact burst to the real parser, independent of OS packet boundaries.
+  const burst = (...requests: object[]) => peer.emit('data', Buffer.from(requests.map(m => JSON.stringify(m) + '\n').join('')))
+  const messages: Array<{ id: number; ok: boolean; result?: { text?: string } }> = []
+  let buffer = ''
+  socket.setEncoding('utf8')
+  socket.on('data', chunk => {
+    const lines = (buffer + chunk).split('\n')
+    buffer = lines.pop()!
+    for (const line of lines) messages.push(JSON.parse(line))
+  })
+  const replies = (id: number) => messages.filter(m => m.id === id)
+  const until = (check: () => void) => vi.waitFor(check, { interval: 3, timeout: 2000 })
+  const queued = vi.spyOn(CompanionScheduler.prototype, 'run')
+  const admitted = vi.spyOn(work, 'run')
+  const count = (priority: string) => admitted.mock.calls.filter(([p]) => p === priority).length
+  const enabled = power.enabled
+  try {
+    burst({ id: 0, op: 'init' })
+    await until(() => expect(replies(0)[0]?.ok).toBe(true))
+    pipeline.active = true
+    const audio = Buffer.from(new Float32Array([.1]).buffer).toString('base64')
+    const page = { op: 'translate', text: 'A paragraph.', direction: 'en-zh', opening: kind === 'opening',
+      pageRun: 'f3d00ca4-4804-4109-8deb-8b89c45bd6ae:1' }
+    const pair = [{ ...page, id: 1 }, { ...page, id: 2 }]
+    if (steps[0] === 'G') holdGlobal()
+    if (steps[0] !== 'T') burst(...pair)
+    let started = 0
+    for (; step < steps.length; step++) {
+      const point = steps[step]
+      if (point === 'G') await until(() => expect(count('background')).toBe(step + 1))
+      if (point === 'M') {
+        started++
+        await until(() => expect(translate).toHaveBeenCalledTimes(started))
+      }
+      const id = 10 + step
+      const unblock = release
+      burst(...(point === 'T' ? pair : []), {
+        id, op: 'decode', segment: 's:1', final: point === 'T' && kind === 'final',
+        audio: point === 'T' && kind === 'bad audio' ? 'AA==' : audio
+      })
+      if (point === 'G') {
+        // The first queued preview must reach the shared queue while the owner is still held.
+        if (!steps.slice(0, step).includes('G')) await until(() => expect(count('preview')).toBe(step + 1))
+        if (kind === 'cancel') burst({ id: 4, op: 'cancel-translation' })
+        if (kind === 'off-on') { power.set(false); power.set(true) }
+        if (kind === 'cancel' || kind === 'off-on') {
+          await until(() => expect([replies(1)[0]?.ok, replies(2)[0]?.ok]).toEqual([false, false]))
+        }
+        if (kind === 'disconnect') {
+          socket.destroy()
+          await until(() => expect(pipeline.listenerCount('interim-result')).toBe(0))
+          await until(() => expect(pipeline.stop).toHaveBeenCalledOnce())
+        }
+        unblock()
+      }
+      if (kind !== 'disconnect') {
+        const acceptedAudio = !(kind === 'cancel' || kind === 'off-on' || (kind === 'bad audio' && point === 'T'))
+        await until(() => expect(replies(id)[0]?.ok).toBe(acceptedAudio))
+      }
+    }
+    if (kind === 'burst') expect(admitted.mock.calls.filter(([p]) => p !== 'final')[0][0]).toBe('preview')
+    if (kind === 'cancel') await until(() => expect(replies(4)[0]?.ok).toBe(true))
+    for (const id of [1, 2]) {
+      if (kind === 'disconnect') expect(replies(id)).toHaveLength(0)
+      else {
+        await until(() => expect(replies(id)).toEqual([expect.objectContaining({ ok })]))
+        if (ok) expect(replies(id)[0].result?.text).toBe('段落')
+        if (kind === 'cancel' || kind === 'off-on') expect(replies(id)[0]).toMatchObject({ error: 'TRANSLATION_DISABLED' })
+      }
+    }
+    expect(queued.mock.calls.filter(([high]) => !high)).toHaveLength(passes)
+    expect(translate).toHaveBeenCalledTimes(calls)
+    expect(read).toHaveBeenCalledTimes(2)
+  } finally {
+    release()
+    power.set(enabled)
+    admitted.mockRestore()
+    queued.mockRestore()
+    socket.destroy()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    Reflect.deleteProperty(store, 'store')
+    vi.mocked(store.get).mockReset()
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
 it('acknowledges recognized speech before translation, routes late Chinese to its own segment and drains on stop', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'jtl-overlap-'))
   const releases: Array<(r: unknown) => void> = []

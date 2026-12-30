@@ -256,6 +256,9 @@ export async function startExtensionCompanion(
     // Page texts are counted within `pending`, but limited on their own.
     let buffer = '', pending = 0, pendingPages = 0, closed = false
     const queue = new CompanionScheduler()
+    // The serial companion has at most one ordinary page waiting for global admission.
+    type PageWait = { local: AbortSignal; leave: AbortController; processed?: boolean }
+    let waitingPage: PageWait | undefined
     const pages = new PagePair()
     const pageHelper = pageSupported(process.platform, process.arch, totalmem(), true, process.env.VL_PAGE_PAIR) &&
       !!process.resourcesPath && existsSync(join(process.resourcesPath, 'bridge-scripts/bin/plamo-page'))
@@ -779,9 +782,21 @@ export async function startExtensionCompanion(
         if (m.op === 'translate') beginTextRequest()
         const priority = m.op === 'translate' && !liveCaption ? 'background'
           : m.op === 'decode' && !m.final && !!m.segment ? 'preview' : 'final'
+        const owner = pageRead && !lane && !watched && m.pageRun && ownsSession ? ctx.pipeline : undefined
+        const generation = owner?.audioSessionGeneration
+        const canYield = (): boolean => !!owner && owner === ctx.pipeline && ownsSession && owner.running &&
+          generation !== undefined && owner.audioSessionGeneration === generation &&
+          browserTranslation && !owner.transcriptionOnly && !recognizerFailure && !translatorFailure &&
+          owner.currentConfig?.translatorEngineId === 'plamo-3' && !needsTranslatorCheck &&
+          !closed && !turn?.aborted && !read?.promote.signal.aborted && !work.hasDetachedFinals &&
+          owner.getTranslatorForBackgroundText?.()?.id === 'plamo-3'
+        let yielded: PageWait | undefined, displaced: PageWait | undefined
         let retried = false, serialOnly = false
-        const run = async (localPreempt: AbortSignal, joined = false): Promise<boolean> => {
+        const run = async (localPreempt: AbortSignal, joined = false): Promise<boolean | 'yield'> => {
           startedWork = true
+          const wait: PageWait | undefined = !yielded && canYield()
+            ? { local: localPreempt, leave: new AbortController() } : undefined
+          if (wait) waitingPage = wait
           // Wait before reserving the shared slot: prior teardown may still
           // need that slot to finish draining its accepted messages.
           await previousTeardown
@@ -1023,6 +1038,7 @@ export async function startExtensionCompanion(
                     } else {
                     const translated = m.segment ? (m.final ? await pipeline.finalizeStreaming(audio, 16000, evidence) : await pipeline.processStreaming(audio, 16000, evidence)) : await pipeline.process(audio, 16000)
                     turn?.throwIfAborted()
+                    if (displaced) displaced.processed = true
                     if (translated && m.final && m.segment) {
                       revisions.set(translated.timestamp, m.segment)
                       if (revisions.size > 100) revisions.delete(revisions.keys().next().value!)
@@ -1128,31 +1144,52 @@ export async function startExtensionCompanion(
             await operate(localPreempt)
           } else {
             try {
+              // Invalid audio or a changed owner cannot grant an extra retry.
+              if (yielded && (!yielded.processed || !canYield())) {
+                if (retried) throw yielded.local.reason
+                retried = true
+              }
+              wait?.leave.signal.throwIfAborted()
               await work.run(priority, globalPreempt => {
+                if (wait) waitingPage = undefined
                 const signal = AbortSignal.any([localPreempt, globalPreempt])
                 return lane && !serialOnly && !retried && !signal.aborted ? pages.own(LANES, signal, operate,
                   () => workerPool.room, full => queue.takePage(LANES, full)) : operate(signal)
               },
-                priority === 'background' && work.hasDetachedFinals && turn ? AbortSignal.any([localPreempt, turn]) : turn, read?.promote.signal)
+                wait ? AbortSignal.any([wait.leave.signal, turn!])
+                  : priority === 'background' && work.hasDetachedFinals && turn ? AbortSignal.any([localPreempt, turn]) : turn, read?.promote.signal)
             } catch (error) {
+              if (wait?.leave.signal.aborted && canYield()) {
+                yielded = wait
+                return 'yield'
+              }
               retryRead = canRetry(localPreempt)
               if (!retryRead) {
                 settle()
                 reply({ ok: false, error: error instanceof Error ? error.message : String(error) })
               }
+            } finally {
+              if (wait) waitingPage = undefined
             }
           }
           return retryRead
         }
         const schedule = (): void => {
           const admission = lane && !serialOnly && !retried ? LANES : undefined
+          // Only this accepted preview may claim the synchronous preemption it caused.
+          const candidate = waitingPage && !waitingPage.local.aborted && priority === 'preview' && !sourceOnly &&
+            !m.glance && typeof m.audio === 'string' && m.audio && typeof m.segment === 'string' ? waitingPage : undefined
           const queued = queue.run(audioPriority, run, read?.promote.signal, interactive, turn, admission)
+          if (candidate?.local.aborted) {
+            displaced = candidate
+            candidate.leave.abort(candidate.local.reason)
+          }
           if (admission) pages.pull(admission)
           void queued.then(retryRead => {
             // A caption may interrupt an unrelated read. Give its waiters one
             // chance to finish after the caption, without reserving a second slot.
             if (retryRead) {
-              if (!(admission && serialOnly)) retried = true
+              if (retryRead !== 'yield' && !(admission && serialOnly)) retried = true
               schedule()
             }
           }, () => {
