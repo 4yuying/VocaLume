@@ -381,6 +381,30 @@ test('generic site access is separate and a failed save restores its visible swi
   assert.match(h.get('#languageStatus').textContent, /storage unavailable/);
 });
 
+test('browser speech profile waits for storage, rolls back a failed write and survives reopening', async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const locks = {request: (_key, write) => gate.then(write)};
+  const h = await harness({saved: {speechMode: 'browser', browserSpeechProfile: 'default'}, locks});
+  h.state.writeError = new Error('storage unavailable');
+  await h.change('browserSpeechProfile', 'small-fp16');
+  assert.equal(h.get('#start').disabled, true);
+  await h.click('#start');
+  assert.ok(!h.requests.some(m => m.type === 'subtitle-control'));
+  release();
+  await settle();
+  assert.equal(h.state.saved.browserSpeechProfile, 'default');
+  assert.equal(h.get('#browserSpeechProfile').value, 'default');
+  assert.match(h.get('#languageStatus').textContent, /storage unavailable/);
+  assert.equal(h.get('#start').disabled, false);
+  h.state.writeError = null;
+  await h.change('browserSpeechProfile', 'small-fp16');
+  const reopened = await harness({saved: h.state.saved});
+  assert.equal(reopened.get('#browserSpeechProfile').value, 'small-fp16');
+  reopened.notify({browserSpeechProfile: 'default'});
+  assert.equal(reopened.get('#browserSpeechProfile').value, 'default');
+});
+
 test('start failure leaves an actionable error and permits retry; a pending request cannot be started twice', async () => {
   const h = await harness({saved: {speechMode: 'desktop'}});
   h.state.handler = (_, reply) => reply({ok: false, error: 'Native host has exited.'});
@@ -403,6 +427,12 @@ test('start failure leaves an actionable error and permits retry; a pending requ
   await settle();
   assert.equal(h.get('#stop').hidden, false);
   assert.equal(h.get('#stop').disabled, false);
+});
+
+test('a model path from a rejected caption start is not shown in the popup', async () => {
+  const h = await harness({health: {running: false, lastError: "open '/synthetic/private/model'"}});
+  assert.match(h.get('#status').textContent, /語音模型發生錯誤/);
+  assert.doesNotMatch(h.get('#status').textContent, /synthetic/);
 });
 
 test('stop failures remain retryable; draining captions block a new capture', async () => {

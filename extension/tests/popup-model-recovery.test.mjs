@@ -1,6 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { translatePopupStatus } from '../popup-locale.mjs';
+import { translateUiText } from '../ui-language.mjs';
+
+test('the browser model selector explains both precision choices in the active UI language', () => {
+  const text = ['瀏覽器辨識模型', 'Whisper Small · FP32（預設）', 'Whisper Small · FP16（支援時試用）'];
+  for (const [locale, terms] of Object.entries({
+    'zh-TW': ['瀏覽器', '預設', '支援'],
+    'zh-CN': ['浏览器', '默认', '支持'],
+    en: ['Browser', 'default', 'supported'],
+    ja: ['ブラウザー', '既定', '対応'],
+    ko: ['브라우저', '기본값', '지원']
+  })) {
+    const labels = text.map(value => translateUiText(value, locale));
+    for (const [i, term] of terms.entries()) assert.ok(labels[i].includes(term), labels[i]);
+    assert.ok(labels[1].includes('FP32') && labels[2].includes('FP16'));
+  }
+});
 
 test('model recovery localizes the reason and offers the available action after automatic stop', () => {
   const expected = {
@@ -16,6 +32,22 @@ test('model recovery localizes the reason and offers the available action after 
     const stopped = translatePopupStatus('提示：模型載入逾時；自動復原已達上限，請重新開始字幕', language);
     assert.ok(stopped.includes(reason) && stopped.endsWith(action), stopped);
     assert.doesNotMatch(stopped, /停止|Stop|중지/);
+  }
+});
+
+test('redacted download errors keep the HTTP status and localized recovery instructions', () => {
+  const messages = {
+    'zh-TW': ['下載來源拒絕存取', '模型下載失敗', '請重新開始字幕'],
+    'zh-CN': ['下载来源拒绝访问', '模型下载失败', '请重新开始字幕'],
+    en: ['Download source denied access', 'Model download failed', 'Start captions again.'],
+    ja: ['ダウンロード元がアクセスを拒否しました', 'モデルのダウンロードに失敗しました', '字幕を再開してください。'],
+    ko: ['다운로드 서버가 접근을 거부했습니다', '모델 다운로드에 실패했습니다', '자막을 다시 시작하세요.']
+  };
+  for (const [language, [access, failure, action]] of Object.entries(messages)) {
+    const retry = translatePopupStatus('模型下載失敗（HTTP 429），500 毫秒後進行第 2/2 次復原…', language);
+    assert.ok([failure, 'HTTP 429', '500', '2/2'].every(part => retry.includes(part)), retry);
+    const stopped = translatePopupStatus('提示：下載來源拒絕存取（HTTP 403）；自動復原已達上限，請重新開始字幕', language);
+    assert.ok(stopped.includes(access) && stopped.includes('HTTP 403') && stopped.endsWith(action), stopped);
   }
 });
 

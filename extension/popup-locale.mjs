@@ -40,7 +40,8 @@ export async function initializePopupLanguage() {
       const value = line.slice(separator + 1);
       const localizedSeparator = language === 'en' || language === 'ko' ? ':' : '：';
       if (!value) return translate(label) + localizedSeparator;
-      const detail = label === '辨識模型' ? value : translate(value);
+      const detail = label === '辨識模型' ? value
+        : label === '最近錯誤' ? translatePopupStatus(value, language) : translate(value);
       return translate(label) + localizedSeparator + (localizedSeparator === ':' ? ' ' : '') + detail;
     };
     const translateError = source => translatePopupStatus(source, language);

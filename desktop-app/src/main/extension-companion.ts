@@ -329,10 +329,15 @@ export async function startExtensionCompanion(
      * which would otherwise wait several seconds to load a second copy. */
     const adoptCaptionTranslator = (engine: TranslatorEngine | null | undefined): void => {
       if (!engine) return
-      if (!(engine instanceof PLaMo3Translator) || translator || closed) {
+      // Captions replaced the large draft model in the shared worker. Keeping
+      // only its idle reference would unload PLaMo 3 on the next page read.
+      const replaceDraft = !closed && !textRequests && translator instanceof HunyuanMT2Translator &&
+        store.get('translationEngine') === 'offline-plamo3' && !mustFreeTextModel()
+      if (!(engine instanceof PLaMo3Translator) || (translator && !replaceDraft) || closed) {
         void engine.dispose().catch(() => {})
         return
       }
+      if (translator) void translator.dispose().catch(() => {})
       engine.clearTextHistory?.()
       translator = engine
       translatorMode = 'offline-plamo3'

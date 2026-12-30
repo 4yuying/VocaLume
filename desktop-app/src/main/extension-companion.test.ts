@@ -6,6 +6,8 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { companionEndpoint, startExtensionCompanion } from './extension-companion'
 import type { AppContext } from './app-context'
+import { HunyuanMT2Translator } from '../engines/translator/HunyuanMT2Translator'
+import { PLaMo3Translator } from '../engines/translator/PLaMo3Translator'
 import { store } from './store'
 import { startPipeline } from './ipc/pipeline-ipc'
 import * as models from '../engines/model-downloader'
@@ -681,6 +683,64 @@ it('releases optional draft repair for arriving audio, keeps the draft, and drai
     socket.destroy()
     await new Promise<void>(resolve => server.close(() => resolve()))
     textInference.mockReset().mockResolvedValue('こんにちは')
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+it('keeps the caption model for the next page after an idle large draft', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'jtl-caption-text-'))
+  const settings = { sourceLanguage: 'ja', targetLanguage: 'zh', sttEngine: 'haas-ja-fast',
+    translationEngine: 'offline-plamo3', draftTranslationEngine: 'offline-hymt2' }
+  vi.mocked(store.get).mockImplementation(key => settings[key as keyof typeof settings] as never)
+  Object.defineProperty(store, 'store', { get: () => settings, configurable: true })
+  const releaseDraft = vi.spyOn(HunyuanMT2Translator.prototype, 'dispose')
+  let shared: PLaMo3Translator | null = null
+  const pipeline = Object.assign(new EventEmitter(), {
+    running: false, active: false, stop: vi.fn(async () => shared), getTranslatorForBackgroundText: () => shared
+  })
+  const server = await startExtensionCompanion({ pipeline } as unknown as AppContext, directory)
+  const socket = connect(companionEndpoint(directory))
+  socket.setEncoding('utf8')
+  const replies = new Map<number, { ok: boolean }>()
+  let buffer = ''
+  socket.on('data', chunk => {
+    buffer += chunk
+    const lines = buffer.split('\n')
+    buffer = lines.pop()!
+    for (const line of lines) {
+      const reply = JSON.parse(line)
+      if (reply.id !== undefined) replies.set(reply.id, reply)
+    }
+  })
+  const request = async (id: number, op: string, fields = {}) => {
+    socket.write(JSON.stringify({ id, op, ...fields }) + '\n')
+    await vi.waitFor(() => expect(replies.get(id)?.ok).toBe(true), { interval: 5 })
+  }
+  try {
+    await request(1, 'translate', { direction: 'ja-zh', quality: 'quality', text: '本日休業' })
+    await request(2, 'init')
+    const caption = new PLaMo3Translator()
+    const translate = vi.spyOn(caption, 'translate')
+    shared = caption
+    pipeline.running = pipeline.active = true
+    const page = { direction: 'en-zh', pagePrompt: true, pageRun: 'f3d00ca4-4804-4109-8deb-8b89c45bd6ae:1' }
+    await request(3, 'translate', { ...page, text: 'A quiet morning.' })
+    await request(4, 'stop')
+    shared = null
+    pipeline.running = pipeline.active = false
+    expect(releaseDraft).toHaveBeenCalledOnce()
+    expect(clearTextHistory.mock.calls.some(([model]) => model === caption)).toBe(true)
+    const created = loadTextModel.mock.calls.length
+    await request(5, 'translate', { ...page, text: 'A sunny afternoon.' })
+    expect(loadTextModel.mock.calls).toHaveLength(created)
+    expect(translate).toHaveBeenCalledTimes(2)
+    expect(disposeTextModel.mock.calls.some(([model]) => model === caption)).toBe(false)
+  } finally {
+    releaseDraft.mockRestore()
+    Reflect.deleteProperty(store, 'store')
+    vi.mocked(store.get).mockReset()
+    socket.destroy()
+    await new Promise<void>(resolve => server.close(() => resolve()))
     rmSync(directory, { recursive: true, force: true })
   }
 })

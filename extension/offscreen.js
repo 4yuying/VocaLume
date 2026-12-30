@@ -42,17 +42,22 @@ function finishInput(s){
  s.node?.disconnect();s.context?.close().catch(()=>{});
  drainVad(s);flushVad(s);
 }
-function stopCapture(drain){
+function stopCapture(drain,workletFailed=false){
  const s=active;
- if(!s||!drain||!s.recording||(!s.node&&!s.receiving&&!s.busy&&!s.queue.jobs.length)){stop();return Promise.resolve({ok:true});}
- if(s.stopPromise)return s.stopPromise;
+ if(!s||!drain||!s.recording||((!s.node||workletFailed)&&!s.receiving&&!s.busy&&!s.queue.jobs.length)){stop();return Promise.resolve({ok:true});}
+ if(s.stopPromise){if(workletFailed)finishInput(s);return s.stopPromise;}
  s.stopping=true;
  s.stopPromise=new Promise(resolve=>{s.stopResolve=resolve;});
  // Stop acquiring sound immediately; keep decoders alive until accepted audio drains.
  s.source?.disconnect();s.stream?.getTracks().forEach(t=>{t.onended=null;t.stop();});
  send(s,'model-status',{text:'已停止收音，正在完成剩餘字幕…'});
- s.flushTimeout=setTimeout(()=>{if(active===s){send(s,'speech-error',{error:'收音收尾逾時，字幕未全部完成'});stop();}},5000);
- if(s.player){s.player.close();finishInput(s);}else s.node.port.postMessage({type:'flush'});
+ // If the worklet cannot flush its tail, still drain audio already accepted.
+ s.flushTimeout=setTimeout(()=>{
+  if(active!==s)return;
+  if(!s.stopFailure)send(s,'speech-error',{error:'收音收尾逾時，字幕未全部完成'});
+  if(s.receiving||s.busy||s.queue.jobs.length)finishInput(s);else stop();
+ },5000);
+ if(s.player||workletFailed){s.player?.close();finishInput(s);}else s.node.port.postMessage({type:'flush'});
  return s.stopPromise;
 }
 function syncVad(s){
@@ -132,6 +137,29 @@ function sample(s,data){
 function gpuFailure(reason){
  return /WebGPU (?:validation failed|(?:is )?not supported|(?:is )?not available|is unavailable|device (?:was )?lost)|(?:no available backend|unsupported device|device not supported|failed to (?:initialize|create))[^\n]{0,160}webgpu|\bGPU(?:ValidationError|DeviceLost|OutOfMemoryError)\b|failed to get GPU adapter|\[Invalid Buffer[^\n]{0,250}is invalid due to a previous error|\[Device\]\.CreateBindGroup/i.test(String(reason));
 }
+// Whisper's fatal download errors attach the remote location to a fixed label.
+// Keep only the status from that label, never the location or a number inside it.
+const downloadCodes=new Map([
+ ['Bad request error occurred while trying to load file',400],
+ ['Unauthorized access to file',401],
+ ['Forbidden access to file',403],
+ ['Could not locate file',404],
+ ['Request timeout error occurred while trying to load file',408],
+ ['Internal server error error occurred while trying to load file',500],
+ ['Bad gateway error occurred while trying to load file',502],
+ ['Service unavailable error occurred while trying to load file',503],
+ ['Gateway timeout error occurred while trying to load file',504]
+]);
+function recoveryReason(reason){
+ const text=String(reason),end=text.indexOf(': "');
+ if(end>=0){
+  const label=text.slice(0,end);
+  const code=downloadCodes.get(label)??Number(/^Error \(([45]\d\d)\) occurred while trying to load file$/.exec(label)?.[1]);
+  if(code===401||code===403)return `下載來源拒絕存取（HTTP ${code}）`;
+  if(code)return `模型下載失敗（HTTP ${code}）`;
+ }
+ return /\\|(?:^|[\s'":：=(])\/\S/.test(text)?'語音模型發生錯誤':reason;
+}
 function restartWorker(s,reason){
  if(active!==s||s.restartTimer)return;
  // A failed decode from before a seek may be the last thing blocking stop.
@@ -140,6 +168,7 @@ function restartWorker(s,reason){
  }
  const wasZipformer=s.workerUsesZipformer;
  const switchToCpu=!s.desktop&&!wasZipformer&&!s.cpu&&gpuFailure(reason);
+ reason=recoveryReason(reason);
  if(wasZipformer){
   s.zipformerUnavailable=true;s.workerUsesZipformer=false;
   reason='韓文 Zipformer 無法使用，切換到 Whisper';
@@ -295,8 +324,12 @@ async function openTab(s,m){
   if(active!==s){s.stream.getTracks().forEach(t=>t.stop());return;}
   const track=s.stream.getAudioTracks()[0];
   if(!track||track.readyState==='ended')throw new Error('分頁音訊已中斷，請重新開始');
-  const interrupted=()=>{if(active===s&&!s.inputFlushed){send(s,'speech-error',{error:'分頁音訊已中斷，請重新開始'});stop();}};
-  track.onended=interrupted;
+  const interrupted=workletFailed=>{
+   if(active!==s||s.inputFlushed)return;
+   if(!s.stopFailure)send(s,'speech-error',{error:'分頁音訊已中斷，請重新開始'});
+   void stopCapture(true,workletFailed);
+  };
+  track.onended=()=>interrupted(false);
   s.context??=new AudioContext();await s.context.resume();if(active!==s)return;
   s.source=s.context.createMediaStreamSource(s.stream);
   // Only the listening branch changes level. VAD and ASR always get the original stream.
@@ -306,7 +339,7 @@ async function openTab(s,m){
   }else s.source.connect(s.context.destination);
   await (early?early.opened:s.context.audioWorklet.addModule('audio-worklet.js'));if(active!==s)return;
   s.node=new AudioWorkletNode(s.context,'subtitle-capture');
-  s.node.onprocessorerror=interrupted;
+  s.node.onprocessorerror=()=>interrupted(true);
   s.node.port.onmessage=e=>{if(e.data?.type==='flushed')finishInput(s);else sample(s,e.data);};s.source.connect(s.node);s.node.connect(s.context.destination);
 }
 async function start(m){
@@ -343,6 +376,7 @@ function startPlayer(s,m){
  const fillGap=()=>{if(active===s&&port&&Date.now()-heard>frameMs*2)sample(s,new Float32Array(PLAYER_FRAME));};
  const wait=setTimeout(()=>{if(active===s&&!port){send(s,'speech-error',{error:'影片聲音未連線，請重新載入分頁'});stop();}},8000);
  s.player={
+  reset(){try{port?.postMessage({type:'reset'});}catch{/* disconnect handles a lost port */}},
   accepts:p=>!port&&p.name==='player-audio:'+s.owner&&p.sender?.id===chrome.runtime.id&&p.sender.tab?.id===s.tabId&&p.sender.frameId===0,
   attach(p){
    port=p;clearTimeout(wait);
@@ -357,7 +391,7 @@ function startPlayer(s,m){
     // Until the first PCM packet there is no timeline or sentence to finish.
     heard=Date.now();idle??=setInterval(fillGap,frameMs);sample(s,data);
    });
-   p.onDisconnect.addListener(()=>{if(active===s&&port===p&&!s.stopping){send(s,'speech-error',{error:'影片分頁已重新載入，請重新開始'});stop();}});
+   p.onDisconnect.addListener(()=>{if(active===s&&port===p&&!s.stopping){send(s,'speech-error',{error:'影片分頁已重新載入，請重新開始'});void stopCapture(true);}});
   },
   close(){clearInterval(idle);clearTimeout(wait);const p=port;port=null;try{p?.disconnect();}catch{}}
  };
@@ -414,6 +448,13 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
  if((m.type==='offscreen-reset'||m.type==='offscreen-stop')&&m.owner!==undefined&&m.owner!==active?.owner){
   reply({ok:m.type==='offscreen-stop',stale:true});return;
  }
- if(m.type==='offscreen-reset'){if(active&&!active.stopping){active.session=m.session;resetAudio(active);}reply({ok:Boolean(active&&!active.stopping)});return;}
+ if(m.type==='offscreen-reset'){
+  if(active&&!active.stopping){
+   active.session=m.session;resetAudio(active);
+   // Only a timeline change discards a partially assembled source packet.
+   active.node?.port.postMessage?.({type:'reset'});active.player?.reset();
+  }
+  reply({ok:Boolean(active&&!active.stopping)});return;
+ }
  if(m.type==='offscreen-stop'){discardPrepared();stopCapture(m.drain).then(reply,e=>reply({ok:false,error:e.message}));return true;}
 });

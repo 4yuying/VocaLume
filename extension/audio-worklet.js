@@ -1,6 +1,10 @@
 class CaptureProcessor extends AudioWorkletProcessor {
   constructor() { super(); this.buffer = new Float32Array(2048); this.offset = 0; this.finished = false;
     this.port.onmessage = ({data}) => {
+      if(data?.type === 'reset' && !this.finished){
+        // Silent input advances offset without writing. Clear the old prefix.
+        this.buffer.fill(0,0,this.offset);this.offset=0;return;
+      }
       if(data?.type !== 'flush' || this.finished)return;
       this.finished = true;
       if(this.offset){const tail=this.buffer.slice(0,this.offset);this.port.postMessage(tail,[tail.buffer]);this.offset=0;}

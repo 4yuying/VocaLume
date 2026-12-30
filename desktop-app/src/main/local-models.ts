@@ -146,7 +146,7 @@ export async function installModel(key:unknown):Promise<void> {
     if (!file || !bytes || !sha256) throw new Error('Missing pinned model')
     await verifyModelFile(file, bytes, sha256, signal)
     if (installedGGUFPath(filename) !== file) throw new Error('Translation model changed')
-  })
+  }).catch(rejectTransfer)
 }
 
 export async function importHaas(id:'haas5' | 'haas8', selected:string):Promise<void> {
@@ -160,7 +160,17 @@ export async function importHaas(id:'haas5' | 'haas8', selected:string):Promise<
     const folder = join(getModelsDir(),'haas-ja')
     mkdirSync(folder,{recursive:true})
     await importWeight(source,speechPath(join(folder,spec.name),spec.bytes,spec.sha),spec,signal)
-  })
+  }).catch(rejectTransfer)
+}
+
+// Keep raw filesystem errors inside the main process. Classification has already run.
+function rejectTransfer(error: unknown): never {
+  const e = error as NodeJS.ErrnoException | undefined
+  const message = String(e?.message ?? error)
+  const statusLine = /^HTTP\/\d(?:\.\d)? [45]\d\d(?: [A-Za-z ]+)?$/.test(message)
+  if (!e?.path && (statusLine || message === 'I/O error' || !/[\\/]/.test(message))) throw error
+  const code = typeof e?.code === 'string' && /^E[A-Z0-9_]+$/.test(e.code) ? e.code : undefined
+  throw Object.assign(new Error('Model transfer failed'), { code })
 }
 
 async function install(id:LocalModel,kind:'download'|'import',run:(signal:AbortSignal)=>Promise<void>):Promise<void> {

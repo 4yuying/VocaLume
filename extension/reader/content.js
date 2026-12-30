@@ -594,6 +594,9 @@
           // context. Never promote a failed provider call or a local-only job.
           if (block && !priority && !local && !fill && parts.length === 1 &&
               (page.mode === 'bilingual' || sourceCurrent)) error.lostOwner = block;
+          if (fill && block && !priority && !local && parts.length === 1 && page.mode === 'bilingual') {
+            error.lostFillOwner = block;
+          }
           throw error;
         }
         // The engine and native port can avoid emitting every partial token
@@ -1457,8 +1460,20 @@
       if (page.blocks.get(element) === entry && entry.fill && error?.message === 'cancelled') {
         // A worker can decline local backfill during live capture. Its ticket
         // is already spent and the reader may never scroll back to the block.
-        const held = error.fillRejected === true && !staleFill() && blockSource(element) === source &&
-          element.getBoundingClientRect().bottom <= 0;
+        const orphan = error.lostFillOwner && error.lostFillOwner !== entry;
+        const eligible = (error.fillRejected === true || orphan) && !staleFill() && blockSource(element) === source;
+        const bottom = eligible ? element.getBoundingClientRect().bottom : Infinity;
+        const held = bottom <= 0;
+        // Only a duplicate whose original owner disappeared before dispatch
+        // can return its own ticket once. Keep it on the local path.
+        if (held && orphan && entry.gap?.element === element && !entry.gap.requeued) {
+          entry.state = 'waiting';
+          entry.fill = false;
+          entry.gap.requeued = true;
+          entry.gap.y = scrollY + bottom;
+          insertGap(entry.gap);
+          return;
+        }
         entry.state = held ? 'failed' : 'waiting';
         entry.fill = entry.retryOnSight = held;
         if (held) {
@@ -1805,7 +1820,7 @@
       const el = gap.element;
       const entry = page.blocks.get(el);
       if (!entry || entry.gap !== gap || entry.state !== 'waiting' || !gapAllowed(el)) continue;
-      if (gap.resumed && blockSource(el) !== entry.source) continue;
+      if ((gap.resumed || gap.requeued) && blockSource(el) !== entry.source) continue;
       const bottom = el.getBoundingClientRect().bottom;
       if (bottom > 0) {
         // Earlier translations pushed this paragraph down. Revisit it

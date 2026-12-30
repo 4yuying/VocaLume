@@ -36,6 +36,30 @@ it('shares pause semantics and waits for cancellation before an immediate retry'
   expect(validChoice('zh','base')).toBe(true)
 })
 
+it('keeps model paths out of install rejections and the status even when the file cannot be opened', async () => {
+  for (const path of ['/synthetic/private/model', 'D:\\synthetic\\private\\model', '\\\\synthetic\\private\\model']) {
+    vi.mocked(downloadModel).mockRejectedValueOnce(Object.assign(new Error('open ' + path), { code: 'EACCES', path }))
+    const job = installModel('turbo')
+    await expect(job).rejects.toMatchObject({ code: 'EACCES', message: 'Model transfer failed' })
+    await expect(job).rejects.not.toHaveProperty('path')
+    expect(modelStatus().failure).toBe('turbo')
+    expect(JSON.stringify(modelStatus())).not.toContain('synthetic')
+  }
+})
+
+it('preserves path-free download, verification and interruption errors', async () => {
+  const messages = ['Unavailable download 403', 'SHA256 mismatch', 'Transfer interrupted',
+    'HTTP/1.1 403 Forbidden', 'I/O error']
+  for (const message of messages) {
+    const error = new Error(message)
+    vi.mocked(downloadModel).mockRejectedValueOnce(error)
+    await expect(installModel('turbo')).rejects.toBe(error)
+    expect(modelStatus().failureReason).toBe(message === 'Unavailable download 403' ? 'downloadAccess' : undefined)
+  }
+  vi.mocked(downloadModel).mockRejectedValueOnce(new Error('HTTP/1.1 403 /synthetic/private/model'))
+  await expect(installModel('turbo')).rejects.toThrow('Model transfer failed')
+})
+
 it('distinguishes a failed local import from a download through the next status poll', async () => {
   vi.stubGlobal('process', Object.create(process, { platform: { value: 'win32' }, arch: { value: 'x64' } }))
   vi.mocked(haasBinaryAvailable).mockReturnValue(true)

@@ -61,7 +61,9 @@
   stop();
   const token=run,own=port=chrome.runtime.connect({name:'player-audio:'+session});
   own.onDisconnect.addListener(()=>{if(port===own)stop();});
+  let feed;
   own.onMessage.addListener(m=>{
+   if(port===own&&m?.type==='reset'){feed=null;return;}
    if(port!==own||!Number.isInteger(m?.level)||m.level<0||m.level>100)return;
    level=m.level;adjust();
   });
@@ -94,7 +96,6 @@
     let current;
     try{current=reader=new MediaStreamTrackProcessor({track}).readable.getReader();}
     catch{track.stop();fail("unsupported");return;}
-    const feed=mixer(samples=>{if(alive())post({pcm:encode(samples)});});
     // YouTube can swap the element, the source or the track without a reload.
     // A removed track can stay live with a pending read on the same video.
     let replaced=false;
@@ -123,13 +124,14 @@
        if(!video.closest('.ad-showing')){
         const planes=[];
         for(let c=0;c<value.numberOfChannels;c++){const p=new Float32Array(value.numberOfFrames);value.copyTo(p,{planeIndex:c,format:'f32-planar'});planes.push(p);}
+        feed??=mixer(samples=>{if(alive())post({pcm:encode(samples)});});
         feed(planes,value.sampleRate);
        }
       }finally{value.close();}
      }
     }catch{}
     finally{
-     clearInterval(watch);stream.removeEventListener?.('removetrack',removed);
+     feed=null;clearInterval(watch);stream.removeEventListener?.('removetrack',removed);
      if(reader===current)reader=null;track.stop();
     }
     if(alive()&&!replaced)await pause();

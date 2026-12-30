@@ -114,6 +114,46 @@ for(const [missed,readFirst,byId] of [[false,false,false],[true,false,false],[tr
  assert.deepEqual(stopped,[1,2]);assert.equal(watches.size,0);assert.equal(listeners.size,0);
 });
 
+test('a seek discards both buffered player PCM and a partial resampling window',async()=>{
+ const h=host();await h.start();h.ready();
+ const p=h.port(),track={readyState:'live',stop(){}};
+ const video={closest:()=>null,captureStream:()=>({getAudioTracks:()=>[track],getTracks:()=>[track]})};
+ let deliver,control;
+ const ctx={btoa,document:{querySelector:()=>video},addEventListener(){},setInterval(){},clearInterval(){},clearTimeout(){},
+  MediaStreamTrackProcessor:class{constructor(){this.readable={getReader:()=>({
+   read:()=>new Promise(r=>deliver=r),cancel:async()=>deliver({done:true})})};}},
+  chrome:{runtime:{id:'vl',onMessage:{addListener(){}},connect:()=>({
+   onDisconnect:{addListener(){}},onMessage:{addListener:f=>control=f},postMessage:m=>p.data(m),disconnect(){}})}}};
+ ctx.window=ctx;ctx.top=ctx;vm.runInNewContext(read('player-audio.js'),ctx);
+ p.postMessage=m=>control(m);ctx.VocaLumePlayerAudio.start('A');
+ const part=async(n,v,rate)=>{
+  deliver({value:{numberOfChannels:1,numberOfFrames:n,sampleRate:rate,copyTo:x=>x.fill(v),close(){}}});
+  await flush();
+ };
+ await part(2048,.125,16000);
+ h.vad[0][0].onmessage({data:{type:'processed',epoch:1}});
+ await part(5762,.75,48000);
+ await h.call({type:'offscreen-reset',owner:'A',session:'B'});
+ await part(2048,-.25,16000);
+ const m=h.vad.at(-1)[1];
+ assert.equal(m.epoch,2);assert.equal(m.batch[0].length,2048);
+ assert.ok(m.batch[0].every(x=>x===-.25));
+ ctx.VocaLumePlayerAudio.stop();await h.call({type:'offscreen-stop'});
+});
+
+test('player disconnect still flushes received recording audio',async()=>{
+ const h=host();
+ await h.call({type:'offscreen-start',playerAudio:true,mode:'browser',session:'A',recording:true,tabId:9});h.ready();
+ const p=h.port(),vad=h.vad[0][0];
+ p.data({pcm:page().encode(new Float32Array(2048).fill(.25))});
+ vad.onmessage({data:{type:'processed',epoch:1}});p.gone();
+ const stopping=h.call({type:'offscreen-stop',owner:'A',drain:true});
+ assert.equal(h.vad.at(-1)[1].type,'flush');
+ vad.onmessage({data:{type:'flushed',epoch:1}});
+ assert.equal((await stopping).ok,false);
+ assert.equal(h.sent.filter(m=>m.type==='speech-error').length,1);
+});
+
 test('delayed player packets do not refresh stale speech when the idle timer was also blocked',async()=>{
  const h=host();await h.start();h.ready();
  const vad=h.vad[0][0],worker=h.speech[0][0],p=h.port();

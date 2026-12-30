@@ -65,12 +65,17 @@ test('ignore private, password and editable descendants before reading their con
 test('a protected descendant added after registration vetoes replacement dispatch', () => {
   const from = content.indexOf('const restrictedBlock =');
   const to = content.indexOf('function collectBlocks(', from);
+  const blocks = new Map();
   const allowed = vm.runInNewContext(content.slice(from,to) + 'automaticPageAllowed', {
+    page: {mode:'replace',blocks}, blockSource: el => blocks.get(el).source,
     getComputedStyle: () => ({visibility:'visible',opacity:'1'})
   });
   for (const attr of ['[translate="no" i]','form','[autocomplete]','[role="dialog" i]','[role="textbox" i]']) {
     const child = fixture(null, {matches: selector => selector.split(',').includes(attr)});
     const parent = fixture(null, {isConnected:true, querySelectorAll:()=>[child]});
+    blocks.set(parent,{state:'busy',source:'Public paragraph.'});
     assert.equal(allowed(parent,'Public paragraph.'), false, attr);
+    parent.querySelectorAll=()=>[];
+    assert.equal(allowed(parent,'Public paragraph.'), true, attr);
   }
 });

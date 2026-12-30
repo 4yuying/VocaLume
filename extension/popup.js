@@ -406,7 +406,7 @@ function speechRoute(source = $('#speechSource').value, target = $('#speechTarge
   return {source, target, desktop, input, yue, compatible, problem};
 }
 function speechBlocked() {
-  return !masterOn || Boolean(speechRoute().problem || speechWrites || speechEdits.size || pendingStyle.has('captionMode'));
+  return !masterOn || Boolean(speechRoute().problem || speechWrites || profileWrites || speechEdits.size || pendingStyle.has('captionMode'));
 }
 function renderEngine() {
   const {desktop, input, yue, compatible, problem, source, target} = speechRoute();
@@ -484,7 +484,30 @@ async function saveSpeech(key) {
 }
 listen('#engineMode', 'change', () => saveSpeech('speechMode'));
 listen('#writingStyle', 'change', () => savePreferences({writingStyle: $('#writingStyle').value}));
-listen('#browserSpeechProfile','change',()=>savePreferences({browserSpeechProfile:$('#browserSpeechProfile').value},'翻譯方式已儲存；下次開始時套用'));
+let savedBrowserProfile = 'default', profileWrites = 0;
+function renderBrowserProfile(value) {
+  savedBrowserProfile = value === 'small-fp16' ? 'small-fp16' : 'default';
+  if (!profileWrites) $('#browserSpeechProfile').value = savedBrowserProfile;
+}
+listen('#browserSpeechProfile', 'change', async () => {
+  if (!initialized) return;
+  const profile = $('#browserSpeechProfile').value;
+  profileWrites++;
+  renderSpeech();
+  try {
+    await editStyle(async () => {
+      // Another popup may have committed a choice before its change event arrives.
+      const saved = await chrome.storage.local.get('browserSpeechProfile');
+      renderBrowserProfile(saved.browserSpeechProfile);
+      await savePreferences({browserSpeechProfile: profile}, '翻譯方式已儲存；下次開始時套用');
+      renderBrowserProfile(profile);
+    });
+  } finally {
+    profileWrites--;
+    if (!profileWrites) $('#browserSpeechProfile').value = savedBrowserProfile;
+    renderSpeech();
+  }
+});
 
 function showPlayback(level) {
   $('#playbackLevel').value = String(level);
@@ -528,6 +551,8 @@ listen('#playbackLevel', 'input', e => playback('set', Number(e.target.value)));
 listen('#playbackToggle', 'click', () => playback('toggle'));
 
 function speechError(message) {
+  // A start request can fail before the offscreen worker exists.
+  if (/\\|(?:^|[\s'":：=(])\/\S/.test(message)) return '語音模型發生錯誤';
   return speechRoute().yue && message === '請更新桌面 App 或改用瀏覽器語音辨識。'
     ? '如要只轉錄廣東話字幕，請更新 VocaLume 桌面 App。' : message;
 }
@@ -785,6 +810,7 @@ chrome.storage.onChanged?.addListener((changes, area) => {
     if (changes[key]) openingChanges[key] = changes[key].newValue;
   }
   if (changes.chatTranslationColor) renderChatColor(changes.chatTranslationColor.newValue);
+  if (!openingChanges && changes.browserSpeechProfile) renderBrowserProfile(changes.browserSpeechProfile.newValue);
   if (!openingChanges && changes.subtitleSettings) {
     renderSubtitles(changes.subtitleSettings.newValue, changes.subtitleSettings.oldValue);
     if (!initialized) renderEngine();
@@ -843,7 +869,7 @@ async function initialize() {
   $('#streamerChatMode').checked = saved.streamerChatMode === true;
   $('#websiteText').checked = saved.websiteTextOptInEnabled === true;
   $('#engineMode').value = saved.speechMode === 'desktop' ? 'desktop' : 'browser';
-  $('#browserSpeechProfile').value = saved.browserSpeechProfile==='small-fp16'?'small-fp16':'default';
+  renderBrowserProfile(saved.browserSpeechProfile);
   $('#writingStyle').value = ['general', 'viewer', 'polite'].includes(saved.writingStyle) ? saved.writingStyle : 'general';
   renderEngine();
   if (saved.speechMode === 'desktop' && $('#extensionEnabled').checked && translationOn)

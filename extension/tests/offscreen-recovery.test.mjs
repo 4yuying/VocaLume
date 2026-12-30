@@ -22,6 +22,58 @@ function harness(getUserMedia,resume,deliver,creatingWorker){
  return {call,fire,speech,workers,messages,contexts,advance:ms=>{now+=ms;},get capture(){return capture;}};
 }
 
+for(const cause of ['ended','processor','during stop','flush timeout'])test('recording preserves accepted finals on input loss: '+cause,async()=>{
+ const track={stop(){}},h=harness(async()=>({getTracks:()=>[track],getAudioTracks:()=>[track]}));
+ await h.call({type:'offscreen-start',session:'a',mode:'browser',recording:true,sourceLanguage:'ko',streamId:'test'});
+ const [vad,worker]=h.workers;
+ vad.onmessage({data:{type:'ready'}});await worker.onmessage({data:{type:'ready'}});
+ h.capture.port.onmessage({data:new Float32Array(64)});
+ for(const id of [1,2])vad.onmessage({data:{type:'segment',job:{epoch:1,id,utteranceId:id,final:true,utteranceEnd:true,
+  voicedSeconds:.5,sampleCount:8000,audio:new Float32Array(32).fill(id/4),audioEndAt:Date.now()}}});
+ vad.onmessage({data:{type:'processed',epoch:1}});
+ const stop=()=>h.call({type:'offscreen-stop',owner:'a',drain:true});
+ let stopping;
+ if(cause==='during stop'||cause==='flush timeout')stopping=stop();
+ if(cause==='ended')track.onended();
+ else if(cause!=='flush timeout')h.capture.onprocessorerror();
+ stopping??=stop();
+ if(cause==='ended')h.capture.port.onmessage({data:{type:'flushed'}});
+ if(cause==='flush timeout')h.fire(5000);
+ assert.equal(vad.posts.filter(m=>m.type==='flush').length,1);
+ vad.onmessage({data:{type:'flushed',epoch:1}});
+ for(const id of [1,2]){
+  assert.equal(worker.posts.at(-1).id,id);
+  await worker.onmessage({data:{type:'result',id,text:'PCM'+id}});
+ }
+ assert.deepEqual(h.messages.filter(m=>m.type==='speech-result'&&m.final).map(m=>m.id),[1000001,1000002]);
+ assert.equal(h.messages.filter(m=>m.type==='speech-error').length,1);
+ assert.ok(worker.terminated&&vad.terminated);
+ assert.equal((await stopping).ok,false);
+});
+
+test('a seek also clears a partial worklet block before silence and new speech',async()=>{
+ const h=harness();
+ await h.call({type:'offscreen-start',session:'a',mode:'browser',streamId:'test'});
+ let Processor;
+ vm.runInNewContext(fs.readFileSync(new URL('../audio-worklet.js',import.meta.url),'utf8'),{
+  Float32Array,registerProcessor:(_,p)=>Processor=p,
+  AudioWorkletProcessor:class{constructor(){this.port={postMessage:data=>h.capture.port.onmessage({data})};}}
+ });
+ const cap=new Processor(),vad=h.workers[0];
+ h.capture.port.postMessage=data=>cap.port.onmessage({data});
+ vad.onmessage({data:{type:'ready'}});
+ for(let i=0;i<31;i++)cap.process([[new Float32Array(128).fill(.75)]]);
+ vad.onmessage({data:{type:'processed',epoch:1}});
+ await h.call({type:'offscreen-reset',owner:'a',session:'b'});
+ for(let i=0;i<8;i++)cap.process([]);
+ for(let i=0;i<8;i++)cap.process([[new Float32Array(128).fill(-.25)]]);
+ const m=vad.posts.at(-1);
+ assert.equal(m.epoch,2);assert.equal(m.batch[0].length,2048);
+ assert.ok(m.batch[0].subarray(0,1024).every(x=>x===0));
+ assert.ok(m.batch[0].subarray(1024).every(x=>x===-.25));
+ await h.call({type:'offscreen-stop'});
+});
+
 test('a worklet failure stops only its own capture and reports the interruption once',async()=>{
  const h=harness(),open=session=>h.call({type:'offscreen-start',mode:'browser',session});
  await open('a');const old=h.capture;
@@ -139,6 +191,31 @@ test('Korean browser recognition falls back to Whisper once when Zipformer is un
  assert.equal(whisper.posts[0].profile,'small-fp16','Zipformer failed before Whisper could try the selected precision');
  assert.equal(h.workers.filter(w=>w.url==='korean-zipformer-worker.js').length,1);
  await h.call({type:'offscreen-stop'});
+});
+
+test('raw model paths stay out of retry messages and the final stop notice',async()=>{
+ const h=harness();
+ await h.call({type:'offscreen-start',session:'paths',streamId:'test',mode:'desktop'});
+ const fail=(i,error)=>h.speech[i].onmessage({data:{type:'error',error}});
+ await fail(0,'open D:\\synthetic\\private\\model');h.fire(250);
+ await fail(1,"open '/synthetic/private/model'");h.fire(500);
+ await fail(2,'open \\\\synthetic\\private\\model');
+ const notices=h.messages.filter(m=>m.type==='model-status'||m.type==='speech-error').map(m=>m.text||m.error);
+ assert.doesNotMatch(notices.join(' '),/synthetic/);
+ assert.ok(notices.some(text=>text.includes('語音模型發生錯誤，250 毫秒後進行第 1/2 次復原')));
+ assert.match(notices.at(-1),/語音模型發生錯誤；自動復原已達上限/);
+});
+
+test('Whisper recovery keeps HTTP status but never echoes the download location',async()=>{
+ const {h,fail}=await browserSession();
+ await fail('Unauthorized access to file: "synthetic://private/404".');h.fire(250);
+ await fail('Error (429) occurred while trying to load file: "synthetic://private/401".');h.fire(500);
+ await fail('Forbidden access to file: "synthetic://private/500".');
+ const notices=h.messages.filter(m=>m.type==='model-status'||m.type==='speech-error').map(m=>m.text||m.error);
+ assert.doesNotMatch(notices.join(' '),/synthetic|private/);
+ assert.ok(notices.some(text=>text.includes('下載來源拒絕存取（HTTP 401），250 毫秒後進行第 1/2 次復原')));
+ assert.ok(notices.some(text=>text.includes('模型下載失敗（HTTP 429），500 毫秒後進行第 2/2 次復原')));
+ assert.match(notices.at(-1),/^下載來源拒絕存取（HTTP 403）；自動復原已達上限/);
 });
 
 test('two separated desktop deaths recover with backoff, a third stops, and manual Start resets the budget',async()=>{

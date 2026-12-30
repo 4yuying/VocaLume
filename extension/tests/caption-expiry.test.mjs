@@ -71,7 +71,7 @@ async function browserCaptions(){
  await call({type:'subtitle-control',action:'start',tabId:7});
  const current=async()=> (await call({type:'subtitles'},{tab:{id:7}})).text.items;
  const power=on=>changes.forEach(f=>f({translationEnabled:{newValue:on}},'local'));
- return {call,cue,requests,updates,deadlines,tick,current,power,advance:ms=>{now+=ms;}};
+ return {call,cue,requests,updates,deadlines,tick,current,power,Clock,advance:ms=>{now+=ms;}};
 }
 
 test('a changed ASR word retires only superseded previews, including one waiting for a slot',async()=>{
@@ -189,6 +189,56 @@ test('a retraction also cancels the pending cache hit for a repeated preview',as
  await call({type:'subtitle-control',action:'stop'});
 });
 
+test('a published clipped prefix cannot renew or duplicate an earlier pair',async()=>{
+ for(const repeat of [false,true]){
+  const {call,cue,current,requests,tick,advance,text,twice}=await rollingDraft();
+  await cue(1,twice,{provisional:true,stableText:twice});await tick();
+  const [second]=await current();
+  advance(100);
+  const prefix=(repeat?text:'')+'今日は雨が';
+  await cue(1,prefix,{provisional:true,stableText:prefix});await tick();
+  requests[1].complete();await tick();
+  assert.equal((await current())[0].original,prefix);
+  await cue(1,repeat?twice:text,{final:true});await tick();
+  assert.equal(requests.length,2);
+  const rows=await current();
+  if(repeat){
+   assert.equal(rows[0].id,second.id);
+   assert.equal(rows[0].expiresAt,second.expiresAt);
+   assert.equal(rows[0].final,true);
+  }else assert.equal(rows.length,0);
+  await call({type:'subtitle-control',action:'stop'});
+ }
+});
+
+test('a deadline crossed during retraction clears the superseded preview',async()=>{
+ const {call,cue,current,requests,updates,tick,advance,Clock}=await browserCaptions();
+ const a='今日は雨が降りました。';
+ await cue(1,a,{provisional:true,stableText:a});await tick();
+ requests[0].complete();await tick();
+ advance(500);
+ await cue(1,a+a,{provisional:true,stableText:a+a});await tick();
+ assert.ok((await current())[0].translated);
+ advance(2498);
+ let now=Clock.now();
+ Clock.now=()=>now++;
+ await cue(1,a,{final:true});await tick();
+ assert.equal(updates.at(-1).item,null);
+ assert.equal((await current()).length,0);
+ await call({type:'subtitle-control',action:'stop'});
+});
+
+test('only restorable pairs remain linked until final confirmation',()=>{
+ const c=new CueCursor(),a='今日は雨が降りました。',p='今日は雨が',first={},second={};
+ c.select(p,1);c.markDelivered(1,p,p,{});c.markDelivered(1,a,a,first);
+ assert.equal(c.delivered.previous,null);
+ c.markDelivered(1,a+a,a,second);
+ assert.equal(c.delivered.previous.item,first);
+ second.final=true;c.confirm(second);
+ assert.equal(c.delivered.previous,null);
+ assert.equal(c.resolve(a+a,1,true).confirmed,second);
+});
+
 test('a repeated preview already translated from cache can still be withdrawn',async()=>{
  const {call,cue,current,updates,tick,text,twice,draft}=await rollingDraft();
  await cue(1,twice,{provisional:true,stableText:twice});await tick();
@@ -272,6 +322,67 @@ test('disabling translation cancels a revised rolling suffix without restoring t
  assert.equal(updates.length,cleared);
  assert.equal((await current()).length,0);
  await call({type:'subtitle-control',action:'stop'});
+});
+
+test('a fresh ASR confirmation after translation stops keeps its source through polling',async()=>{
+ for(const stage of ['draft','pending','translated','expired']){
+  const {call,cue,current,requests,updates,tick,power,advance}=await browserCaptions();
+  const text='今日は雨が降りました。';
+  await cue(1,'きょうは雨が降りました。',{partial:true,provisional:true});
+  await cue(1,text,{provisional:true,stableText:''});await tick();
+  const stable={provisional:true,stableText:text};
+  if(stage!=='draft'){await cue(1,text,stable);await tick();}
+  if(stage==='translated'){requests[0].complete();await tick();}
+  const prior=updates.at(-1).item;
+  advance(stage==='expired'?3001:500);
+  power(false);await tick();
+  assert.equal(updates.at(-1).item,null);
+  assert.equal((await current()).length,0);
+  if(stage==='pending')assert.equal(requests[0].signal.aborted,true);
+  await cue(1,text,stage==='draft'?stable:{final:true});await tick();
+  if(stage!=='translated')requests[0]?.complete();
+  await tick();
+  const [row]=await current();
+  if(stage==='expired'){
+   assert.equal(row,undefined);
+  }else{
+   assert.ok(row,stage+' must survive the next poll');
+   assert.equal(row.id,prior.id);
+   assert.equal(row.original,text);
+   assert.equal(row.translated,'');
+   assert.equal(row.pending,false);
+   assert.equal(row.final,stage!=='draft');
+   assert.equal(row.expiresAt,prior.expiresAt);
+   assert.equal(updates.at(-1).item.id,row.id);
+   assert.equal(updates.at(-1).item.translated,'');
+   advance(700);
+   assert.equal((await current())[0].id,row.id);
+   advance(1800);
+   assert.equal((await current()).length,0);
+  }
+  assert.equal(requests.length,stage==='draft'?0:1);
+  power(true);await tick();
+  assert.equal((await current()).length,0);
+  await call({type:'subtitle-control',action:'stop'});
+ }
+});
+
+test('switching to source only does not give a withdrawn repetition a new deadline',async()=>{
+ for(const delivered of [false,true]){
+  const {call,cue,current,updates,tick,power,text,twice}=await rollingDraft();
+  if(delivered){await cue(1,twice,{provisional:true,stableText:twice});await tick();}
+  power(false);await tick();
+  const cleared=updates.length;
+  await cue(1,text,{final:true});await tick();
+  assert.equal(updates.slice(cleared).some(m=>m.item),false);
+  assert.equal((await current()).length,0);
+  await cue(2,text,{final:true});await tick();
+  const [next]=await current();
+  assert.equal(next.speechId,2);
+  assert.equal(next.original,text);
+  assert.equal(next.translated,'');
+  await call({type:'subtitle-control',action:'stop'});
+ }
 });
 
 test('a late prefix cannot replace a confirmed reading after a rolling correction',async()=>{

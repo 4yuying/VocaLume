@@ -1,16 +1,23 @@
 import {completeSentence, unfinishedSentence} from './sentence-boundary.mjs';
 
+const restorable=text=>/[。！？.!?][」』）)]*$/u.test(text.trim())&&!unfinishedSentence(text);
+
 // Keep all recognized clauses until their translation has actually been shown.
 // A rolling ASR result may contain several sentences on its very first update.
 export class CueCursor {
  constructor(){this.reset();}
  reset(){this.id=null;this.delivered=null;}
+ confirm(item){if(this.delivered?.item===item)this.delivered.previous=null;}
  markDelivered(id,fullText,shownText,item){
   if(id!==this.id||!fullText||!shownText)return;
-  // Keep only published, strictly growing prefixes of this rolling decode.
+  // A clipped preview can finish translating before the full reading returns.
+  // Keep the last complete pair across the clip, never a chain of fragments.
   const last=this.delivered;
-  const previous=last?.item&&!last.item.final&&fullText.length>last.fullText.length&&
-   fullText.startsWith(last.fullText)?last:null;
+  const pair=last&&restorable(last.shownText)?last:last?.previous;
+  const previous=!item?.final&&pair?.item&&!pair.item.final&&(
+   (fullText.length>pair.fullText.length&&fullText.startsWith(pair.fullText))||
+   (pair.fullText.startsWith(fullText)&&!restorable(shownText))
+  )?pair:null;
   this.delivered={fullText,shownText,item,previous};
  }
  select(text,id){return this.resolve(text,id).text;}
@@ -20,8 +27,7 @@ export class CueCursor {
   const delivered=this.delivered;
   if(allowRetraction&&delivered?.item&&!delivered.item.final){
    for(let prior=delivered.previous;prior;prior=prior.previous){
-    if(prior.fullText!==full.text||!/[。！？.!?][」』）)]*$/u.test(prior.shownText.trim())||
-       unfinishedSentence(prior.shownText))continue;
+    if(prior.fullText!==full.text)continue;
     this.delivered=prior;
     return {text:prior.shownText,confirmed:prior.item,retracted:true};
    }

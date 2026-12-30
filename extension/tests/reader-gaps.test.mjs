@@ -509,6 +509,82 @@ test('end checks yield at 80, preserve visible tickets and do not poll after com
   assert.deepEqual(f.calls,[3000,visible.y]);
 });
 
+test('after 80 retired tickets a recycled owner cannot strand its unsent local duplicate',async()=>{
+  const f=fixture(), {env,page}=f;
+  Object.assign(page,{mode:'bilingual',run:1,lead:true,done:0,failed:0,skipped:0,error:''});
+  Object.assign(env.settings,{target:'zh',glossary:[]});
+  page.observer.unobserve=()=>{};
+  let decline;
+  const sends=[], paints=[], queue=[];
+  function add(y,text) {
+    const el=f.add(y);
+    Object.assign(el,{text,nodeType:1,removeAttribute(){},hasAttribute:()=>false,matches:q=>q.startsWith('p,li,td')});
+    return el;
+  }
+  const retired=Array.from({length:80},(_,i)=>add(900+i*20,'old row'));
+  const bad=add(2600,'Permanent error'), other=add(2700,'Other row');
+  const owner=add(2800,'Duplicate row'), survivor=add(2900,'Duplicate row'), last=add(3000,'Last row');
+  page.scanned=true;
+  const parent={nodeType:1,closest:()=>null};
+  let fresh=0;
+  Object.assign(env,{
+    pageLang:()=> 'en',t:key=>key,pumpReviews(){},unread:new Set(),splitMoves:null,queue,
+    lastScrollTop:5000,readingRank:()=>20,jumped:false,single:0,
+    renderBlock:el=>paints.push(el.text),memo:new Map(),looks:new Map(),
+    parallel:()=>false,CHATTER:'chat',lineRequest:()=>undefined,
+    scanPage(){add(5700+20*fresh++,'Added later');},
+    T:{directionFor:()=>'en-zh',isTranslatable:()=>true,matchingTerms:()=>[],readingTerms:()=>[],
+      articlePieces:text=>[text],readerParts:text=>[text]},
+    running:0,burst:0,extraInFlight:false,takeVisibleLabels:()=>null,takeLines:()=>null,
+    request:async()=>{sends.push('ordinary');return '譯';},
+    chrome:{runtime:{async sendMessage(message){
+      sends.push([message.type,message.text]);
+      if (message.text===bad.text) return new Promise(resolve=>{decline=resolve;});
+      return {ok:true,text:'譯'};
+    }}}
+  });
+  const update=vm.runInContext(
+    section('function nextReadingJob()', 'function followsParagraph(')+
+    section('function pump() {','async function request(')+
+    section('function translate(text, {','let ui;')+
+    section('async function translateBlock(', '// ---------- a second look')+
+    section('function reorderPending()', 'let scrollFrame')+
+    section('function detachBlock(', 'function clearPage(')+'updateBlocks',env);
+  function recycle(removedNodes) {
+    for(const el of removedNodes)el.isConnected=false;
+    update([{type:'childList',target:parent,addedNodes:[],removedNodes}]);
+  }
+  recycle(retired.slice(0,40));
+  recycle(retired.slice(40));
+  f.timers.shift()();
+  env.scrollY=5000;env.document.documentElement={scrollHeight:6500};
+  f.api.queueGaps();
+  f.timers.shift()(); // Spend the first 80 checks without dispatch.
+  assert.deepEqual(sends,[]);
+  assert.equal(f.timers.length,1);
+  f.timers.shift()();
+  assert.deepEqual([page.pending,env.running,queue.length],[4,2,1]);
+  assert.ok(queue[0].shared.has(survivor));
+  recycle([owner]); // Rows 83 and 84 share this unsent job.
+  f.timers.pop()(); // The 75 ms rescan runs before the next gap timer.
+  await new Promise(resolve=>setImmediate(resolve));
+  for (let i=0;i<4 && f.timers.length;i++) {
+    f.timers.shift()();
+    await new Promise(resolve=>setImmediate(resolve));
+  }
+  assert.deepEqual([page.pending,page.done,f.timers.length],[1,3,0]);
+  decline({ok:false,error:'permanent'});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(fresh,2);
+  assert.ok(!page.blocks.has(owner));
+  assert.equal(page.blocks.get(bad).state,'failed');
+  assert.equal(page.blocks.get(survivor).state,'done');
+  assert.deepEqual(sends,[bad,other,survivor,last].map(el=>['reader-local-fill',el.text]));
+  assert.deepEqual(paints,[other.text,survivor.text,last.text]);
+  assert.deepEqual([page.pending,page.done,page.failed],[0,3,1]);
+  assert.deepEqual([page.gaps.length,queue.length,env.running,f.timers.length],[0,0,0,0]);
+});
+
 test('a hidden interruption can resume after consuming the final stale end ticket',async()=>{
   const f=fixture(), el=f.add(8200);
   const {env,page}=f;

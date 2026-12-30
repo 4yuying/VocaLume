@@ -971,7 +971,7 @@ function addTranscript(m){
  // Translate exactly the short source cue displayed, retaining the full ASR
  // hypothesis in the worker for agreement and overlap alignment.
  const fullSpeechText=m.text;
- let repeatedCue=false;
+ let repeatedCue=false,restoring=false;
  if(m.source!=='native'){
   const latest=gate.latest;
   const cue=cueCursor.resolve(m.text,m.id,!m.partial&&latest&&latest.speechId===m.id&&!latest.final&&latest.source===m.source);
@@ -996,11 +996,9 @@ function addTranscript(m){
    if(cue.confirmed&&draft&&draft!==cue.confirmed&&!draft.final&&
       draft.speechId===m.id&&draft.source===m.source){
     if(cue.retracted&&items[0]?.speechId===m.id&&items[0].source===m.source){
-     // A translated preview may already be on screen. Restore the old deadline.
+     // Decide once after promotion, even if the deadline passes during this event.
      items.length=0;
-     if(fresh(cue.confirmed))items.push(cue.confirmed);
-     // A live final is pushed by the normal promotion below.
-     if(!items.length||!m.final)pushSubtitle(items[0]??null);
+     restoring=true;
     }else if(items[0]===draft){items.length=0;pushSubtitle(null);}
     gate.latest=cue.confirmed;
    }
@@ -1022,14 +1020,27 @@ function addTranscript(m){
  if(!repeatedCue&&gate.latest?.original===m.text && !gate.latest.expired && gate.latest.speechId===m.id && gate.latest.source===m.source){
   const item=gate.latest;
   item.provisional=Boolean(m.provisional);
+  // A power change clears the display but keeps the current ASR draft.
+  // Restore only a fresh source confirmation, with the original deadline.
+  if(masterEnabled&&!translationEnabled&&captureRole==='browser'&&
+     m.source!=='native'&&!item.final&&shouldTranslate&&!items.length){
+   if(m.final){item.final=true;markBrowserFinal(item,m);}
+   if(!fresh(item))return;
+   item.translated='';item.pending=false;item.error='';
+   items.push(item);pushSubtitle(item);return;
+  }
   if(m.source!=='native'&&m.final&&!item.final){
    item.final=true;
    markBrowserFinal(item,m);
    // Confirming a pair already shown is not new speech. Only its first
    // translation or a different cue should bring it back after silence.
-   if(item.translated)settleBrowserFinal(item,'translated');
+   if(item.translated){cueCursor.confirm(item);settleBrowserFinal(item,'translated');}
    else {item.pending=true;item.error='';}
    if(items[0]===item&&fresh(item))pushSubtitle(item);
+  }
+  if(restoring){
+   if(fresh(item))items.push(item);
+   pushSubtitle(items[0]??null);
   }
   schedule(item);
   return;
@@ -1575,6 +1586,13 @@ function syncTranslationPower(saved){
  desktopSegments.clear();pendingSharedEvents=[];
  retireRecordingView();
  recording.setEnabled?.(canTranslate());
+ // After reset the next ASR reading is compared as a whole. A repeated
+ // suffix must not lend its newer deadline to the original sentence.
+ const draft=gate.latest;
+ if(masterEnabled&&!translationEnabled&&captureRole==='browser'&&draft&&!draft.final&&draft.source!=='native'){
+  const {confirmed}=cueCursor.resolve(draft.original,draft.speechId,true);
+  if(confirmed?.original===draft.original)gate.latest=confirmed;
+ }
  items.length=0;nativeText='';cueCursor.reset();
  // A power change is not a new cue. Keep committed CC through unchanged
  // heartbeats. Empty snapshots, stop and timeline reset still allow repeats.

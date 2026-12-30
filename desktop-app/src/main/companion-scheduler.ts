@@ -71,13 +71,13 @@ export class CompanionScheduler {
   // Count borrowed work against the same burst as standalone requests.
   // When a paragraph is due, wait for a vacancy before admitting more guests.
   private takeText(key?: string, full = false): LocalTask | undefined {
-    const selection = this.interactive[0]
+    const selection = this.interactive.at(0)
     if (key !== undefined && selection && this.pageKeys.get(selection) !== key) return
     if (selection && (this.interactiveStreak < 3 || !this.normal.length)) {
       this.interactiveStreak++
       return this.interactive.shift()
     }
-    const next = this.normal[0]
+    const next = this.normal.at(0)
     if (full || !next || (key !== undefined && this.pageKeys.get(next) !== key)) return
     this.interactiveStreak = 0
     return this.normal.shift()
