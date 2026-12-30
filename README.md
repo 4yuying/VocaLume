@@ -129,7 +129,6 @@ In local mode, audio, captions and drafts are processed on your computer. Browse
 
 ### Contributions merged into `main`
 
-- [**4yuying**](https://github.com/4yuying) builds and maintains VocaLume, including support for speech recognition and translation models. Their fix in [#78](https://github.com/4yuying/VocaLume/pull/78) makes the extension drop queued audio from the previous YouTube player as soon as the player changes.
 - [**humanNoC3**](https://github.com/humanNoC3) contributed the test setup and cases for player changes and ads in [#74](https://github.com/4yuying/VocaLume/pull/74). Only the [adapted tests](https://github.com/4yuying/VocaLume/commit/1a97bdfaf33b80790a18d0e0a5487ee6c33452b9) from that PR were merged through [#78](https://github.com/4yuying/VocaLume/pull/78).
 - [**skytale-bot**](https://github.com/skytale-bot) submitted the automated dependency update in [#77](https://github.com/4yuying/VocaLume/pull/77). [Commit `088db0e`](https://github.com/4yuying/VocaLume/commit/088db0e184c5eda3c0c8e5dae77ee5e564c6553d) updated `ws` from 8.23.1 to 8.23.4 in the desktop app’s lockfile.
 

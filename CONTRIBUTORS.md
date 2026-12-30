@@ -6,7 +6,6 @@
 
 ### Development and tests
 
-- [4yuying](https://github.com/4yuying) maintains VocaLume. They develop the desktop app and browser extension, integrate speech and translation models, and test and ship releases.
 - [humanNoC3](https://github.com/humanNoC3) proposed capturing audio directly from the YouTube player in [#74](https://github.com/4yuying/VocaLume/pull/74). Their [test setup](https://github.com/4yuying/VocaLume/commit/1a97bdfaf33b80790a18d0e0a5487ee6c33452b9) let us reproduce a bug where the previous player could send audio after a switch. We adapted those tests and fixed the bug in [#78](https://github.com/4yuying/VocaLume/pull/78).
 
 ### Reports and questions
@@ -27,7 +26,6 @@ Parts of the desktop app come from [rioX432’s LiveTranslate](https://github.co
 
 ### 開發與測試
 
-- [4yuying](https://github.com/4yuying) 維護 VocaLume，負責桌面 App 與瀏覽器擴充功能的開發、語音辨識與翻譯模型整合、測試及發行。
 - [humanNoC3](https://github.com/humanNoC3) 在 [#74](https://github.com/4yuying/VocaLume/pull/74) 提出直接擷取 YouTube 播放器聲音的做法。我們沿用這套[測試方法](https://github.com/4yuying/VocaLume/commit/1a97bdfaf33b80790a18d0e0a5487ee6c33452b9)，重現切換播放器後舊播放器仍會送出聲音的問題，並在 [#78](https://github.com/4yuying/VocaLume/pull/78) 加入測試與修正。
 
 ### 問題回報與提問
