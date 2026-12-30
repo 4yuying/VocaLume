@@ -88,6 +88,45 @@ module.exports = function verifyRuntimeFiles(resources, entries, platform, arch)
 
 module.exports.regularFile = regularFile
 
+// Compare the packaged runtime with the dependency installed by npm ci.
+// Do not load or evaluate JS from the archive during this check.
+function verifyPackagedWs(archive, project) {
+  const asar = require('@electron/asar')
+  const root = 'node_modules/ws'
+  const packages = JSON.parse(fs.readFileSync(regularFile(project, 'package-lock.json'), 'utf8')).packages
+  const locked = packages[root]
+  assert(locked && packages[''].dependencies?.ws && !locked.dev && !locked.link, 'Missing production ws lock')
+  const runtime = /(?:^|\/)node_modules\/ws\/(?:package\.json|.*\.[cm]?js)$/i
+  const names = asar.listPackage(archive).map(p => p.replaceAll('\\', '/').replace(/^\//, '')).filter(p => runtime.test(p))
+  const files = fs.readdirSync(path.join(project, root), { recursive: true })
+    .map(p => root + '/' + p.replaceAll('\\', '/')).filter(p => runtime.test(p))
+  assert.deepEqual(names.sort(), files.sort(), 'Missing, extra or duplicate packaged ws files')
+  assert(files.includes(root + '/package.json') && files.includes(root + '/index.js'), 'Missing ws entry point')
+  for (const file of files) {
+    const meta = asar.statFile(archive, path.normalize(file), false)
+    assert(meta && !meta.link && Number.isSafeInteger(meta.size) && meta.size > 0 && meta.size <= 128 * 1024, 'Unexpected ws entry')
+    const side = regularFile(path.dirname(archive), 'app.asar.unpacked/' + file, true)
+    assert.equal(!!side, !!meta.unpacked, 'Missing or duplicate runtime file: ' + file)
+    const data = asar.extractFile(archive, path.normalize(file))
+    assert.equal(data.length, meta.size, 'Truncated ws file: ' + file)
+    const source = fs.readFileSync(regularFile(project, file))
+    if (file === root + '/package.json') {
+      const manifest = JSON.parse(data)
+      assert.equal(manifest.name, 'ws')
+      assert.equal(manifest.version, locked.version, 'Packaged ws version differs from lock')
+      // electron-builder removes dev metadata. Check the runtime fields only.
+      const current = JSON.parse(source)
+      assert.equal(current.version, locked.version, 'Installed ws version differs from lock')
+      for (const name of ['main', 'type', 'exports', 'browser']) assert.deepEqual(manifest[name], current[name])
+    } else {
+      assert(data.equals(source), 'Packaged ws code differs from npm ci: ' + file)
+    }
+  }
+  console.log('Verified packaged ws', locked.version, files.length - 1, 'JS files')
+}
+
+module.exports.verifyPackagedWs = verifyPackagedWs
+
 module.exports.verifyCompiled = function verifyCompiled(archive, project) {
   const { verifyBuild, manifestName } = require('./build-provenance.cjs')
   const { createHash } = require('node:crypto')
@@ -103,5 +142,6 @@ module.exports.verifyCompiled = function verifyCompiled(archive, project) {
     assert.equal(packagedHash, file.sha256, 'Packaged file mismatch: ' + file.path)
   }
   assert.equal(JSON.parse(extract('package.json')).version, provenance.version, 'Packaged version mismatch')
+  verifyPackagedWs(archive, project)
   return provenance
 }

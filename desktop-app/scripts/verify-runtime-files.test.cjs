@@ -163,3 +163,38 @@ test('Linux Whisper resolves transitive dependencies beside the packaged module'
   assert.throws(() => linux.prepare(root, 'x64', run), /shared Linux runtime/)
   assert.equal(rpaths.size, 0)
 })
+
+test('check the packaged ws runtime against the production lock and the installed JS', async t => {
+  const asar = require('@electron/asar')
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'vl-ws-check-'))
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }))
+  const lock = { packages: { '': { dependencies: { ws: '^8.23.1' } }, 'node_modules/ws': { version: '8.23.4' } } }
+  const manifest = { name: 'ws', version: '8.23.4', main: 'index.js' }
+  const files = {
+    'node_modules/ws/package.json': JSON.stringify(manifest),
+    'node_modules/ws/index.js': 'throw Error("archive code must never run")',
+    'node_modules/ws/lib/receiver.js': 'module.exports = 1'
+  }
+  function write(root, entries) {
+    for (const [file, data] of Object.entries(entries)) {
+      if (data === null) continue
+      const dest = path.join(root, file)
+      fs.mkdirSync(path.dirname(dest), { recursive: true })
+      fs.writeFileSync(dest, data)
+    }
+  }
+  write(temp, { ...files, 'package-lock.json': JSON.stringify(lock) })
+  async function check(name, changes, expectedError) {
+    const src = path.join(temp, name, 'src')
+    const archive = path.join(temp, name, 'app.asar')
+    write(src, { ...files, ...changes })
+    await asar.createPackage(src, archive)
+    if (expectedError) assert.throws(() => verify.verifyPackagedWs(archive, temp), expectedError)
+    else verify.verifyPackagedWs(archive, temp)
+  }
+  await check('same', {})
+  await check('stale', { 'node_modules/ws/package.json': JSON.stringify({ ...manifest, version: '8.23.1' }) }, /version differs/)
+  await check('changed', { 'node_modules/ws/lib/receiver.js': 'module.exports = 2' }, /code differs/)
+  await check('missing', { 'node_modules/ws/lib/receiver.js': null }, /Missing, extra/)
+  await check('nested', { 'node_modules/other/node_modules/ws/index.js': 'module.exports = 3' }, /duplicate/)
+})
