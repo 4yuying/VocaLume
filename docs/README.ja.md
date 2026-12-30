@@ -127,7 +127,13 @@ VocaLume はデスクトップアプリとブラウザ拡張機能で構成さ�
 
 [不具合の報告や機能の提案はこちら](https://github.com/4yuying/VocaLume/issues/new/choose)。OS、VocaLume のバージョン、選んだ言語、何が起きたかを添えてください。
 
-[貢献者とその取り組み](../CONTRIBUTORS.md)
+### `main` に取り込んだ貢献
+
+- [**4yuying**](https://github.com/4yuying)は VocaLume の開発・保守と音声認識・翻訳モデルの統合を担当しています。[#78](https://github.com/4yuying/VocaLume/pull/78) で、YouTube のプレーヤーが切り替わると、拡張機能が前のプレーヤーの未送信音声をすぐに破棄するよう修正しました。
+- [**humanNoC3**](https://github.com/humanNoC3)は [#74](https://github.com/4yuying/VocaLume/pull/74) で、プレーヤーの切り替えや広告などのテスト方法とテストケースを提案しました。[#78](https://github.com/4yuying/VocaLume/pull/78) では、この提案のうち[調整したテスト](https://github.com/4yuying/VocaLume/commit/1a97bdfaf33b80790a18d0e0a5487ee6c33452b9)だけを取り込みました。
+- [**skytale-bot**](https://github.com/skytale-bot)は自動メンテナンスの一環として [#77](https://github.com/4yuying/VocaLume/pull/77) を提出し、[コミット `088db0e`](https://github.com/4yuying/VocaLume/commit/088db0e184c5eda3c0c8e5dae77ee5e564c6553d) でデスクトップアプリのロックファイルにある `ws` を 8.23.1 から 8.23.4 に更新しました。
+
+[貢献者とその取り組み](../CONTRIBUTORS.md)には、不具合報告や質問、元になったプロジェクトも掲載しています。
 
 <details>
 <summary><strong>開発者向け：</strong>リポジトリ構成、ビルド、テスト</summary>

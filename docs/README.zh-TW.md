@@ -127,7 +127,13 @@ VocaLume 由桌面 App 與瀏覽器擴充功能組成。App 會聽電腦播放�
 
 [回報問題或提出功能建議](https://github.com/4yuying/VocaLume/issues/new/choose)。請附上作業系統、VocaLume 版本、選擇的語言，以及發生了什麼事。
 
-[貢獻者與參與內容](../CONTRIBUTORS.md#繁體中文)
+### 已合併至 `main` 的貢獻
+
+- [**4yuying**](https://github.com/4yuying) 負責開發與維護 VocaLume，整合語音辨識及翻譯模型。[#78](https://github.com/4yuying/VocaLume/pull/78) 讓擴充功能在 YouTube 切換播放器時立即丟棄前一個播放器尚未送出的音訊。
+- [**humanNoC3**](https://github.com/humanNoC3) 在 [#74](https://github.com/4yuying/VocaLume/pull/74) 提供測試方法與案例，涵蓋播放器切換、廣告等情境。我們只採用其中的測試，[改寫後](https://github.com/4yuying/VocaLume/commit/1a97bdfaf33b80790a18d0e0a5487ee6c33452b9)透過 [#78](https://github.com/4yuying/VocaLume/pull/78) 合併。
+- [**skytale-bot**](https://github.com/skytale-bot) 在 [#77](https://github.com/4yuying/VocaLume/pull/77) 提交自動化維護更新。[原始提交 `088db0e`](https://github.com/4yuying/VocaLume/commit/088db0e184c5eda3c0c8e5dae77ee5e564c6553d) 將桌面版鎖定檔中的 `ws` 從 8.23.1 更新至 8.23.4。
+
+[貢獻者與參與內容](../CONTRIBUTORS.md#繁體中文)也列出其他問題回報、提問與上游專案。
 
 <details>
 <summary><strong>給開發者：</strong>專案結構、建置與測試</summary>
