@@ -1,3 +1,5 @@
+// Frame and player mocks, video replacement, ad, disconnect and protected-video
+// cases adapted from humanNoC3, PR #74 (1f37408), for the current PCM port.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -7,9 +9,50 @@ import {Agreement,DecodeQueue,Measurements} from '../streaming.mjs';
 import {PreviewBudget} from '../preview-budget.mjs';
 const read=f=>fs.readFileSync(new URL('../'+f,import.meta.url),'utf8');
 const flush=()=>new Promise(r=>setImmediate(r));
-function page(){
- const ctx={document:{querySelector:()=>null},btoa,addEventListener(){},setTimeout,chrome:{runtime:{id:'vl',onMessage:{addListener(){}}}}};
+function loadPage(extra={}){
+ const ctx={document:{querySelector:()=>null},btoa,addEventListener(){},setTimeout,chrome:{runtime:{id:'vl',onMessage:{addListener(){}}}},...extra};
  ctx.window=ctx;ctx.top=ctx;vm.runInNewContext(read('player-audio.js'),ctx);return ctx.VocaLumePlayerAudio;
+}
+/** Sound frames the way MediaStreamTrackProcessor gives them. */
+function frame(channels, rate = 48000) {
+ return {numberOfFrames: channels[0].length, numberOfChannels: channels.length, sampleRate: rate, closed: false,
+  copyTo(target, {planeIndex}) { target.set(channels[planeIndex]); }, close() { this.closed = true; }};
+}
+function fakePage() {
+ const page = {captured: 0, cancelled: 0, posted: [], disconnected: 0, framesSeen: [], trackStopped: 0};
+ const video = {captureStream() {
+  page.captured++;
+  const track = {readyState: 'live', stop() { page.trackStopped++; }};
+  return {getAudioTracks: () => [track]};
+ }};
+ page.video = video;
+ video.closest = selector => selector === '.ad-showing' && page.ad;
+ const frames = [];
+ let wake = null;
+ class Processor {
+  constructor() {
+   let cancelled = false;
+   this.readable = {getReader: () => ({
+    read: () => cancelled ? Promise.resolve({done: true})
+     : frames.length ? Promise.resolve({value: frames.shift(), done: false})
+     : new Promise(resolve => { wake = () => { wake = null; resolve(frames.length ? {value: frames.shift(), done: false} : {done: true}); }; }),
+    cancel: () => { cancelled = true; page.cancelled++; wake?.(); return Promise.resolve(); }
+   })};
+  }
+ }
+ const port = {postMessage: message => page.posted.push(message), disconnect: () => { page.disconnected++; },
+  onMessage: {addListener() {}},
+  onDisconnect: {addListener: listener => { page.dropPort = listener; }}};
+ page.lookups = 0;
+ page.player = loadPage({document: {querySelector: () => { page.lookups++; return page.video; }}, MediaStreamTrackProcessor: Processor,
+  chrome: {runtime: {connect: () => port, onMessage: {addListener() {}}}},
+  setInterval: task => { page.check = task; }, clearInterval: () => { page.check = null; },
+  setTimeout: task => { page.retry = task; }});
+ page.push = async (sample, size = 2048) => {
+  const item = frame([new Float32Array(size * 3).fill(sample)]);
+  frames.push(item); page.framesSeen.push(item); wake?.(); await flush();
+ };
+ return page;
 }
 function host(){
  let listen,connect,captured=0;const sent=[],vad=[],timers=[];
@@ -25,7 +68,7 @@ function host(){
   ready(){const [w]=vad[0];w.onmessage({data:{type:'ready'}});}};
 }
 test('resamples stereo to 16 kHz mono without drift and encodes 16-bit frames',()=>{
- const P=page();
+ const P=loadPage();
  for(const rate of [16000,44100,48000]){
   const out=[];const feed=P.mixer(f=>out.push(f));
   for(let n=0;n<rate*4;n+=480){const a=new Float32Array(480).fill(.5),b=new Float32Array(480).fill(-.1);feed([a,b],rate);}
@@ -33,6 +76,67 @@ test('resamples stereo to 16 kHz mono without drift and encodes 16-bit frames',(
   assert.ok(out.every(f=>f.every(v=>Math.abs(v-.2)<1e-6)));
  }
  assert.equal(P.encode(new Float32Array(2048)).length,5464);
+});
+test('follows YouTube to a new video element', async () => {
+ const page = fakePage();
+ page.player.start('A');
+ assert.equal(page.captured, 1);
+ const lookups = page.lookups;
+ await page.push(0.25, 1024);
+ assert.equal(page.lookups, lookups, 'a partial packet needs no player lookup');
+ page.video = {...page.video};
+ // Complete one old packet before the poll and leave half of another buffered.
+ await page.push(0.25);
+ assert.equal(page.posted.length, 0, 'a late frame from the old player must not pass before the next check');
+ assert.ok(page.framesSeen[1].closed);
+ page.check?.(); await flush();
+ assert.equal(page.trackStopped, 1);
+ page.retry(); await flush();
+ assert.equal(page.captured, 2);
+ await page.push(0.5, 1024);
+ assert.equal(page.posted.length, 0, 'the new player must not complete the old half-packet');
+ await page.push(0.5, 1024);
+ assert.equal(page.posted.length, 1);
+ const pcm = Buffer.from(page.posted[0].pcm, 'base64');
+ for (let i = 0; i < 2048; i++) assert.equal(pcm.readInt16LE(i * 2), 16384);
+ page.player.stop();
+});
+test('skips a YouTube ad between two parts of one PCM frame', async () => {
+ const page = fakePage();
+ page.player.start('A');
+ await page.push(0.25, 1024);
+ page.ad = true;
+ await page.push(0.75);
+ assert.equal(page.posted.length, 0, 'not during an ad');
+ page.ad = false;
+ await page.push(0.5, 1024);
+ assert.equal(page.posted.length, 1);
+ const pcm = Buffer.from(page.posted[0].pcm, 'base64');
+ for (let i = 0; i < 2048; i++) assert.equal(pcm.readInt16LE(i * 2), i < 1024 ? 8192 : 16384);
+ assert.ok(page.framesSeen.every(item => item.closed), 'held-back frames are released too');
+ page.player.stop();
+});
+test('stops when the extension goes away', async () => {
+ const page = fakePage();
+ page.player.start('A');
+ await page.push(0.25);
+ assert.equal(page.posted.length, 1);
+ // Disconnect after read() resolves, before the player can forward the frame.
+ const pending = page.push(0.5);
+ page.dropPort();
+ await pending;
+ assert.ok(page.framesSeen[1].closed);
+ assert.equal(page.posted.length, 1);
+ assert.equal(page.cancelled, 1);
+ assert.equal(page.trackStopped, 1, 'the copy ends; the video itself is untouched');
+});
+test('a protected player reports only the error and closes the port', async () => {
+ const page = fakePage();
+ page.video = {captureStream() { const error = new Error('Stream capture not supported with EME'); error.name = 'NotSupportedError'; throw error; }};
+ page.player.start('A');
+ await flush();
+ assert.equal(JSON.stringify(page.posted), '[{"error":"protected"}]');
+ assert.equal(page.disconnected, 1);
 });
 test('only the owning page may supply sound; no tab capture is opened',async()=>{
  const h=host();assert.equal((await h.start()).ok,true);h.ready();
@@ -50,6 +154,7 @@ test('protected video, reload and missing page each end with a clear message',as
  for(const [act,text] of [[(h,p)=>p.data({error:'protected'}),/版權保護/],[(h,p)=>p.data({error:'x'}),/語音辨識/],[(h,p)=>p.gone(),/重新載入/]]){
   const h=host();await h.start();h.ready();act(h,h.port());await flush();
   assert.match(h.sent.find(m=>m.type==='speech-error').error,text);
+  assert.equal(h.captured(),0);
  }
  const h=host();await h.start();h.timers.find(t=>t[1]===8000)[0]();await flush();
  assert.match(h.sent.find(m=>m.type==='speech-error').error,/未連線/);

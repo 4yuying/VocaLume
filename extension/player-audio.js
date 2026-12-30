@@ -69,7 +69,8 @@
     catch(error){fail(error?.name==='NotSupportedError'?'protected':'unsupported');return;}
     if(!track){await pause();continue;}
     const current=reader=new MediaStreamTrackProcessor({track}).readable.getReader();
-    const feed=mixer(samples=>{if(alive())own.postMessage({pcm:encode(samples)});});
+    // The player can change before the next poll. Check once per complete packet.
+    const feed=mixer(samples=>{if(alive()&&findVideo()===video)own.postMessage({pcm:encode(samples)});});
     // YouTube can swap the element, the source or the track without a reload.
     const watch=setInterval(()=>{if(!alive()||findVideo()!==video||track.readyState==='ended')current.cancel().catch(()=>{});},RETRY_MS);
     try{
