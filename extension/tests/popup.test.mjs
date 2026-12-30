@@ -288,6 +288,20 @@ test('diagnostics distinguish missing timing data from a real zero and label the
  assert.match(text,/片段結束至開始處理 P50\/P95：20 \/ 40 ms/);
 });
 
+test('#75 diagnostics retain the CPU label without inventing a preview interval',async()=>{
+ const h=await harness({health:{running:true,modelStatus:'已辨識語音',diagnostics:{
+  ready:true,model:'whisper-base',dtype:'fp32',cpu:true,cadenceMs:null,probability:.9
+ }}});
+ assert.match(h.get('#status').textContent,/偵測到人聲/);
+ assert.match(h.get('#diagnostics').textContent,/whisper-base fp32 \(CPU\)/);
+ assert.match(h.get('#diagnostics').textContent,/暫停草稿/);
+ assert.doesNotMatch(h.get('#diagnostics').textContent,/草稿間隔/);
+ h.state.health={running:true,diagnostics:{ready:true,model:'whisper-small',dtype:'fp32',cadenceMs:600}};
+ await h.poll();
+ assert.doesNotMatch(h.get('#diagnostics').textContent,/CPU/);
+ assert.match(h.get('#diagnostics').textContent,/草稿間隔 600 ms/);
+});
+
 test('task navigation remembers the page without enabling translation or capture', async () => {
   const h = await harness();
   await h.click('#tab-speech');

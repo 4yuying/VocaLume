@@ -313,7 +313,12 @@ function initializeVad(s){
  s.vad.onerror=()=>{if(active===s){send(s,'speech-error',{error:'人聲模型載入失敗'});stop();}};
  s.vad.onmessage=({data:m})=>{
   if(active!==s)return;
-  if(m.type==='ready'){clearTimeout(s.vadTimeout);s.vadReady=true;if(s.epoch)syncVad(s);if(s.ready||!s.desktop)send(s,'model-status',{text:'人聲偵測已就緒'});drainVad(s);return;}
+  if(m.type==='ready'){
+   clearTimeout(s.vadTimeout);s.vadReady=true;if(s.epoch)syncVad(s);
+   // A late detector must not replace the CPU download or ready notice.
+   if(!s.cpu&&(s.ready||!s.desktop))send(s,'model-status',{text:'人聲偵測已就緒'});
+   drainVad(s);return;
+  }
   if(m.type==='flushed'&&m.epoch===s.epoch){clearTimeout(s.vadTimeout);s.vadFlushed=true;s.queue.jobs=s.queue.jobs.filter(job=>job.final);finishDrain(s);return;}
   if(m.type==='error'){send(s,'speech-error',{error:'人聲偵測失敗：'+m.error});stop();return;}
   if(m.type==='processed'){clearTimeout(s.vadTimeout);s.vadBusy=false;s.probability=m.probability;s.metrics.add('vadMs',m.vadMs);drainVad(s);}
@@ -375,7 +380,7 @@ async function start(m){
  }catch(error){if(active===s){send(s,'speech-error',{error:error.message});stop();}throw error;}
 }
 function monitor(s){
-  s.monitor=setInterval(()=>send(s,'audio-health',{frames:s.frames,level:s.level,ready:s.ready&&s.vadReady,model:s.model,dtype:s.dtype,probability:s.probability||0,busy:Boolean(s.busy),decodeMs:Math.round(s.decodeMs),metrics:s.metrics.summary(),dropped:s.queue.dropped,expired:s.expired,rejected:s.rejected,overruns:s.overruns,cadenceMs:s.performance?.previewsPaused?null:Math.round(s.previewBudget.intervalMs(s.performance)),previewsSkipped:s.previewsSkipped,finalRecognition:s.finalRecognition,performance:s.performance,queueDepth:s.queue.jobs.length}),1000);
+  s.monitor=setInterval(()=>send(s,'audio-health',{frames:s.frames,level:s.level,ready:s.ready&&s.vadReady,model:s.model,dtype:s.dtype,cpu:!!s.cpu,probability:s.probability||0,busy:Boolean(s.busy),decodeMs:Math.round(s.decodeMs),metrics:s.metrics.summary(),dropped:s.queue.dropped,expired:s.expired,rejected:s.rejected,overruns:s.overruns,cadenceMs:s.cpu||s.performance?.previewsPaused?null:Math.round(s.previewBudget.intervalMs(s.performance)),previewsSkipped:s.previewsSkipped,finalRecognition:s.finalRecognition,performance:s.performance,queueDepth:s.queue.jobs.length}),1000);
 }
 // Sound of one player, sent by the page itself. The page cannot choose the
 // tab, the session or any setting. A paused or skipped stretch becomes silence

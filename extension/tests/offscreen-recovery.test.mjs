@@ -514,6 +514,45 @@ test('#75 falls back during initialization, including missing adapters and a bro
  assert.equal(current().posts[0].device,'wasm');
 });
 
+test('#75 late voice detection does not replace the CPU download notice',async()=>{
+ const h=harness();
+ await h.call({type:'offscreen-start',session:'late-vad',mode:'browser',sourceLanguage:'ja',streamId:'fake'});
+ const [vad,gpu]=h.workers;
+ await gpu.onmessage({data:{type:'error',error:invalidGpu}});
+ h.fire(250);
+ vad.onmessage({data:{type:'ready'}});
+ assert.match(h.messages.findLast(m=>m.type==='model-status').text,/CPU.*294 MB/);
+ await h.call({type:'offscreen-stop'});
+});
+
+test('#75 CPU recovery clears old precision, reports paused previews and resets on restart',async()=>{
+ let pulse;
+ const h=harness(undefined,undefined,undefined,undefined,fn=>{pulse=fn;return 1;});
+ const start=async()=>{
+  await h.call({type:'offscreen-start',session:'gpu',mode:'browser',sourceLanguage:'ja',streamId:'fake'});
+  h.workers.at(-2).onmessage({data:{type:'ready'}});
+  await h.workers.at(-1).onmessage({data:{type:'ready',model:'whisper-small',dtype:'fp16'}});
+ };
+ const state=()=>{
+  pulse();
+  const m=h.messages.at(-1);
+  return [m.ready,m.model,m.dtype,Boolean(m.cpu),m.cadenceMs];
+ };
+ await start();
+ assert.deepEqual(state(),[true,'whisper-small','fp16',false,500]);
+ await h.workers.at(-1).onmessage({data:{type:'error',error:invalidGpu}});
+ assert.deepEqual(state(),[false,null,null,true,null]);
+ h.fire(250);
+ const cpu=h.workers.at(-1);
+ assert.equal(cpu.posts[0].device,'wasm');
+ await cpu.onmessage({data:{type:'ready',model:'whisper-base',dtype:'fp32'}});
+ assert.deepEqual(state(),[true,'whisper-base','fp32',true,null]);
+ await h.call({type:'offscreen-stop'});
+ await start();
+ assert.deepEqual(state(),[true,'whisper-small','fp16',false,500]);
+ await h.call({type:'offscreen-stop'});
+});
+
 test('#75 recording retries interrupted finals in order without the live freshness cutoff',async()=>{
  const {h,current,ready,fail,job,message}=await browserSession({recording:true});
  await ready();job(10,true,8000);job(11,true,7000);await fail();job(12);
