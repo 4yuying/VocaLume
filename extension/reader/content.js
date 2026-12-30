@@ -205,7 +205,10 @@
     const {heading, direction, run} = first.pack;
     const reference = direction === 'en-zh' && heading &&
       T.articleHeading(first.owner, page.blocks, direction, run, check => { first.pack.referenceCurrent = check; }) === heading ? heading : '';
-    return {jobs, text: plan.text, reference};
+    // Independent navigation labels have no prose reference. A replaced
+    // sibling must not discard results for the remaining, unchanged owners.
+    const labels = !reference && jobs.every(job => job.owner.matches('nav li, nav a, aside li'));
+    return {jobs, text: plan.text, reference, labels};
   }
   // A short visible navigation list can leave the viewport while the
   // first few long paragraphs are decoding. Only use existing free slots.
@@ -243,7 +246,7 @@
     return null;
   }
   async function sendLines(batch) {
-    const {jobs, text, reference} = batch;
+    const {jobs, text, reference, labels} = batch;
     const {direction, run, referenceCurrent} = jobs[0].pack;
     const parent = jobs[0].owner.parentElement;
     let results;
@@ -254,10 +257,9 @@
     } catch (error) {
       if (/context invalidated/iu.test(error?.message || '')) contextLost = true;
     }
-    // Without an extra reference, the ordered rows are the whole model input.
-    // Keep only their identities for navigation, including any discarded row.
-    // All rows used the same input, even when one row's own heading was empty.
-    if (results && ((reference && referenceCurrent && !referenceCurrent()) ||
+    // A heading or another paragraph can affect the entire prose group.
+    // Never display such a group against a partially changed source.
+    if (results && !labels && ((reference && referenceCurrent && !referenceCurrent()) ||
         !jobs.every((job, i) => job.owner.parentElement === parent &&
           (!i || adjacentLines(jobs[i-1].owner, job.owner)) && lineCurrent(job)))) {
       for (const job of jobs) job.reject(Object.assign(new Error('cancelled'), {staleBlock: job.pack.entry}));
@@ -268,7 +270,10 @@
     const retry = [];
     for (let i = 0; i < jobs.length; i++) {
       const job = jobs[i];
-      if (!results && !lineCurrent(job)) job.reject(new Error('cancelled'));
+      if (results && labels && (job.owner.parentElement !== parent || !lineCurrent(job) ||
+          !job.owner.matches('nav li, nav a, aside li') || !T.safeLabel(job.owner, job.pack.text))) {
+        job.reject(Object.assign(new Error('cancelled'), {staleBlock: job.pack.entry}));
+      } else if (!results && !lineCurrent(job)) job.reject(new Error('cancelled'));
       else if (results) {
         job.pack.entry.contextual = !group;
         if (group) job.pack.entry.lineGroup = group;
@@ -1162,6 +1167,12 @@
   }
   function automaticPageAllowed(node, text) {
     if (!node?.isConnected || deniedPageRoot(node) || privateText(text)) return false;
+    // A queued replacement or a port retry carries one fragment. A label
+    // in a different BR group can make the whole paragraph private.
+    if (page.mode === 'replace' && page.blocks.get(node)?.state === 'busy') {
+      const live = blockSource(node);
+      if (!live || privateText(live)) return false;
+    }
     const readable = el => {
       const css = getComputedStyle(el);
       if (concealedText(el, css) || css.display === 'none' || css.visibility !== 'visible' || css.contentVisibility === 'hidden' ||
@@ -1265,7 +1276,14 @@
     const entry = page.blocks.get(element);
     let output = entry.output;
     // A site may keep the span and reuse it for its own content.
-    if (output?.parentNode === element && (!output.hasAttribute('data-vlr') || output.textContent !== entry.outputText)) return;
+    if (output?.parentNode === element && (!output.hasAttribute('data-vlr') ||
+        output.textContent !== entry.outputText || entry.outputChanged?.())) return;
+    // A site can keep the same words inside a link or add a control with no text.
+    function rememberText(target) {
+      const leaf = target.firstChild;
+      entry.outputChanged = () => target.firstChild !== leaf || target.lastChild !== leaf ||
+        (target !== output && (output.firstChild !== target || output.lastChild !== target));
+    }
     entry.outputText = text;
     if (!output || output.parentNode !== element) {
       output = entry.output = document.createElement('span');
@@ -1305,16 +1323,19 @@
         fresh.setAttribute('data-vlr-phrase', '');
         fresh.textContent = text;
         output.replaceChildren(fresh);
+        rememberText(fresh);
         return;
       }
       target = phrase;
     }
-    // Preserve the text node while streaming. A changed label shape,
-    // foreign child or missing output still goes through a full rebuild.
+    // Preserve the text node while streaming. A label change can rebuild it.
     const child = target.firstChild;
     if (child?.nodeType === 3 && child === target.lastChild && text) {
       if (child.data !== text) child.data = text;
-    } else target.textContent = text;
+    } else {
+      target.textContent = text;
+      rememberText(target);
+    }
   }
   async function recoverVisibleLead() {
     const lead = page.coldLead;
@@ -1703,7 +1724,7 @@
   function resetGaps() {
     clearTimeout(gapTimer); gapTimer = 0;
     page.gaps = []; page.sortedGaps = false; page.endCursor = null;
-    page.reorderAt = Infinity; page.tailGrew = false;
+    page.reorderAt = Infinity; page.tailGrew = false; page.repeatEnd = false;
   }
   function canFill() {
     return page.active && page.manual && !settings.autoSites[host] && top && extensionOn && !contextLost &&
@@ -1799,6 +1820,11 @@
       budget--;
       void translateBlock(el);
     }
+    // Finish the unread prefix before revisiting rows displaced by a reflow.
+    if (page.endCursor === 0 && page.repeatEnd) {
+      page.endCursor = null;
+      page.repeatEnd = false;
+    }
     queueGaps();
   }
   let pageIntent = 0;
@@ -1893,7 +1919,8 @@
     // A later jump may reach the end below the stale ticket keys.
     // Only rearm if the prior sweep actually found rows beyond the viewport.
     if (atEnd && page.tailGrew) {
-      page.endCursor = null;
+      if (page.endCursor > 0) page.repeatEnd = true;
+      else page.endCursor = null;
       page.tailGrew = false;
     }
     lastScrollTop = scrollY;
@@ -1975,8 +2002,9 @@
   }
   function discardOutput(element, entry) {
     const output = entry.output;
-    if (output?.parentNode === element && output.hasAttribute('data-vlr') && output.textContent === entry.outputText) output.remove();
-    entry.output = null; entry.outputText = undefined;
+    if (output?.parentNode === element && output.hasAttribute('data-vlr') &&
+        output.textContent === entry.outputText && !entry.outputChanged?.()) output.remove();
+    entry.output = null; entry.outputText = undefined; entry.outputChanged = undefined;
   }
   function updateBlocks(records) {
     if (!page.active) return;
@@ -2024,7 +2052,11 @@
       if (entry?.lineGroup && entry.run !== page.run && !currentLineGroup(entry.lineGroup)) {
         for (const row of entry.lineGroup.rows) {
           const member = row.deref(), block = page.blocks.get(member);
-          if (block?.lineGroup === entry.lineGroup) detachBlock(member, block, true);
+          if (block?.lineGroup !== entry.lineGroup) continue;
+          // A recycled member may now own rows that need independent entries.
+          const split = dirty.has(member) && member.isConnected && member.childElementCount && hasOnlyRows(member);
+          detachBlock(member, block, !split);
+          if (split) scan = true;
         }
         continue;
       }
@@ -2046,12 +2078,12 @@
         // A redraw can drop just our finished line while keeping the source.
         // Reuse it once. A site that repeatedly removes it must not start a loop.
         if (entry.state === 'done' && entry.output && entry.output.parentNode !== el) {
-          if (!entry.reattached && !entry.output.parentNode && entry.output.hasAttribute('data-vlr') &&
+          if (!entry.reattached && !entry.outputChanged?.() && !entry.output.parentNode && entry.output.hasAttribute('data-vlr') &&
               entry.output.textContent && entry.output.textContent === entry.outputText && page.route === location.href && automaticPageAllowed(el, entry.source)) {
             entry.reattached = true;
             el.append(entry.output);
           } else {
-            entry.output = null; entry.outputText = undefined;
+            entry.output = null; entry.outputText = undefined; entry.outputChanged = undefined;
             entry.state = 'failed';
             page.done--; page.failed++;
             throttledPill();

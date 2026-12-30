@@ -26,7 +26,7 @@ function progress() {
     progressFrame = 0;
     if (!powered || pausedDocument || document.body.dataset.mode === 'original') return;
     const {done, total, failed} = state;
-    if (failed && done >= total) setStatus(t('部分文字未能翻譯，已保留原文。'));
+    if ((failed || (total && deferredScans.size)) && done >= total) setStatus(t('部分文字未能翻譯，已保留原文。'));
     else if (total) setStatus(done < total ? t('翻譯中 {done}/{total}', {done, total}) : t('已翻譯 {done} 段', {done}));
   });
 }
@@ -246,16 +246,22 @@ async function scanPage(page, documentVersion) {
   // intersection record must not requeue it while the reader is paused.
   if (!canScan()) { deferredScans.add(page); return; }
   state.ocr ??= import('./ocr-engine.mjs').catch(error => { state.ocr = null; throw error; });
-  const {recognize} = await state.ocr;
+  const {loadOcr} = await state.ocr;
+  if (documentVersion !== state.documentVersion) return;
+  if (!canScan()) { deferredScans.add(page); return; }
+  // Loading the model can outlive a mode change or even the document.
+  // Recheck before reading pixels or starting inference.
+  setStatus(t('正在辨識畫面上的文字…'));
+  let loading = true;
+  const pipeline = await loadOcr((loaded, total) => {
+    if (loading && canScan() && documentVersion === state.documentVersion) setStatus(t('第一次使用要下載文字辨識模型（23 MB）… {percent}%', {percent: Math.round(100 * loaded / total)}));
+  }).finally(() => { loading = false; });
   if (documentVersion !== state.documentVersion) return;
   if (!canScan()) { deferredScans.add(page); return; }
   const {canvas, cssScale} = page.scan;
   const context = canvas.getContext('2d', {willReadFrequently: true});
   const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-  setStatus(t('正在辨識畫面上的文字…'));
-  const result = await recognize({width: canvas.width, height: canvas.height, data: pixels.data}, (loaded, total) => {
-    if (canScan() && documentVersion === state.documentVersion) setStatus(t('第一次使用要下載文字辨識模型（23 MB）… {percent}%', {percent: Math.round(100 * loaded / total)}));
-  });
+  const result = await pipeline.run({width: canvas.width, height: canvas.height, data: pixels.data});
   if (documentVersion !== state.documentVersion) return;
   const blocks = T.groupOcrRegions(result.regions, {minConfidence: 0.6}).map(block => ({
     text: block.text, lineHeight: block.glyph / cssScale,
@@ -279,9 +285,12 @@ function preparePages() {
     preparing++;
     renderPage(page, version).catch(() => {
       if (version !== state.documentVersion) return;
-      // A model load or recognition can reject after the reader paused.
-      // Retain the original canvas and retry only on an explicit resume.
-      if (page.scan && !canScan()) { deferredScans.add(page); return; }
+      // Retain failed scans even if the error arrives after the reader resumed.
+      // Only another explicit translation request can retry the canvas.
+      if (page.scan) {
+        deferredScans.add(page);
+        if (!canScan()) return;
+      }
       page.failed = true;
       if (powered && !pausedDocument) setStatus(t('翻譯失敗，請再試一次。'));
     }).finally(() => {
@@ -462,6 +471,7 @@ function setMode(mode) {
   if (canScan() && deferredScans.size) {
     // Reuse the original canvases and the two preparation slots, nearest pages first.
     for (const page of deferredScans) {
+      page.failed = false;
       page.rendering = false;
       state.observer.observe(page.row);
     }

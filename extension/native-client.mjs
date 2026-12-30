@@ -112,7 +112,9 @@ export class NativeClient {
   const backgroundText=op==='translate'&&fields.liveCaption!==true;
   // An App that reports its lanes counts page texts separately from everything else.
   const page=isPageText(op,fields),reviews=this.reviews,others=this.pending.size-reviews-(this.lanes>2?this.pageTexts:0);
-  if(op==='review'?reviews>=REVIEW_PLACES:page?!this.pageRoom:others>=(backgroundText?TEXT_PLACES:16))return Promise.reject(new Error('Desktop queue is full'));
+  // The companion handles cancellation before its work queue. Keep one control slot on an open port.
+  const stopping=op==='cancel-translation'&&fields.launch===false&&this.port;
+  if(op==='review'?reviews>=REVIEW_PLACES:page?!this.pageRoom:others>=(backgroundText?TEXT_PLACES:stopping?17:16))return Promise.reject(new Error('Desktop queue is full'));
   this.connect();const port=this.port,id=++this.sequence;
   const result=new Promise((resolve,reject)=>{
    // A slow recognition request must not tear down the shared native port:
@@ -138,7 +140,8 @@ export class NativeClient {
  cancelTranslations(){
   this.generation++;
   for(const [id,job] of this.pending){
-   if(!['translate','prepare-text','review'].includes(job.op))continue;
+   // Stop again after a rapid off/on/off. Only the latest acknowledgement is still needed.
+   if(!['translate','prepare-text','review','cancel-translation'].includes(job.op))continue;
    clearTimeout(job.timer);this.pending.delete(id);job.reject(new Error('TRANSLATION_DISABLED'));
   }
   for(const go of this.turns.splice(0))go(new Error('TRANSLATION_DISABLED'));

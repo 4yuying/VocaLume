@@ -324,6 +324,43 @@ for (const layout of ['reverse','mixed','shrink']) test('tail tickets after anot
   assert.equal(page.gaps.length,0);
 });
 
+for (const growsAgain of [true,false]) test('a shrinking tail finishes the pending sweep, grows again='+growsAgain, () => {
+  const f=fixture(), {env,page}=f;
+  Object.assign(env,{queue:[],lastScrollTop:env.scrollY,jumped:false});
+  env.document.documentElement={scrollHeight:18000};
+  const reorder=vm.runInContext(section('function reorderPending()', 'let scrollFrame')+'reorderPending',env);
+  const rows=Array.from({length:80},(_,i)=>f.add(13200+20*i));
+  const last=f.add(16000);
+  page.scanned=true;
+  last.y=2100;
+  function visit(y, grow) {
+    env.scrollY=y;
+    env.document.documentElement.scrollHeight=y+env.innerHeight;
+    rows.forEach((el,i)=>{el.y=2300+20*i;});
+    reorder();
+    f.api.queueGaps();
+    if (grow) {
+      // Between the scroll frame and the timer the list moves below the reader.
+      env.document.documentElement.scrollHeight=11000;
+      rows.forEach((el,i)=>{el.y=9400-20*i;});
+    }
+    f.step();
+  }
+  visit(5000,true);
+  assert.deepEqual(f.calls,[]);
+  assert.equal(f.timers.length,1);
+  visit(5100,growsAgain);
+  if (growsAgain) {
+    visit(5000,true);
+    visit(5100,true);
+    assert.deepEqual(f.calls,[last.y]);
+  }
+  for (let i=0;i<22 && f.timers.length;i++) f.step();
+  assert.equal(f.timers.length,0);
+  const expected=growsAgain?[last.y]:[last.y,...rows.map(el=>el.y)];
+  assert.deepEqual(f.calls.slice().sort((a,b)=>a-b),expected);
+});
+
 test('a busy jump survives tail reflow and returning to the rows does not translate them twice', async () => {
   const f = fixture(), {env,page} = f;
   const rows = [8000,8200,8400].map(y=>f.add(y));

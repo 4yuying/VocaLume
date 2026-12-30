@@ -60,6 +60,62 @@ function fixture(mode='bilingual',max=true) {
     dispatch:()=>queue.shift().dispatch()};
 }
 
+for (const phase of ['queued','retry','public']) test('replace checks the live paragraph across BR groups — '+phase,async()=>{
+  const f=fixture('replace'), el=f.add();
+  el.parts=['Public heading:', 'Silver leaves on the path.'];
+  el.source=el.parts.join('\n');
+  el.querySelectorAll=()=>[];
+  f.env.getComputedStyle=()=>({visibility:'visible',opacity:'1'});
+  vm.runInContext(part('const restrictedBlock =','function collectBlocks('),f.env);
+  const task=f.start(el), first=f.dispatch();
+  f.calls[0].resolve('公開標題');
+  await first;
+  await settle();
+  const change=()=>{
+    el.parts[0]=phase==='public'?'公開標題':'Recovery phrase:';
+    el.source=el.parts.join('\n');
+  };
+  if(phase!=='retry') change();
+  const second=f.dispatch();
+  if(phase==='queued') assert.equal(f.calls.length,1);
+  else {
+    if(phase==='retry') change();
+    assert.equal(f.calls[1].retryAllowed(),phase==='public');
+    if(phase==='public') f.calls[1].resolve('小徑上的銀葉。');
+    else f.calls[1].reject(Error('cancelled'));
+  }
+  await Promise.all([second,task]);
+  assert.deepEqual([f.queue.length,f.page.pending,f.observed.length],[0,0,0]);
+});
+
+for (const label of [false,true]) test('a site link with the same translation survives late writes and cleanup, label='+label,()=>{
+  const f=fixture(), el=f.add(), entry=f.page.blocks.get(el);
+  entry.source=el.source;
+  el.hasAttribute=()=>false;
+  el.matches=selector=>label && selector.startsWith('header a,');
+  el.append=node=>{node.parentNode=el;};
+  f.env.getComputedStyle=()=>({display:'block',webkitLineClamp:'none'});
+  f.env.document={createElement:()=>({
+    tagName:'SPAN',style:{setProperty(){}},attributes:[],setAttribute(k){this.attributes.push(k);},
+    hasAttribute(k){return this.attributes.includes(k);},getAttribute(k){return this.hasAttribute(k)?'':null;},
+    toggleAttribute(_k,on){return on;},replaceChildren(n){this.firstChild=this.lastChild=n;},
+    get textContent(){return this.firstChild?.textContent??this.firstChild?.data??'';},
+    set textContent(data){this.replaceChildren({nodeType:3,data});},
+    remove(){this.parentNode=null;}
+  })};
+  const render=vm.runInContext(part('function renderBlock(', 'async function recoverVisibleLead(')+'renderBlock',f.env);
+  render(el,'顯示中…');
+  const line=entry.output, target=label?line.firstChild:line;
+  render(el,'完整譯文');
+  assert.equal(line.textContent,'完整譯文');
+  const link={nodeType:1,tagName:'A',textContent:line.textContent};
+  target.replaceChildren(link);
+  render(el,'晚到的譯文');
+  assert.equal(target.firstChild,link);
+  f.detach(el);
+  assert.equal(line.parentNode,el);
+});
+
 test('a reopened reader does not inherit cancellation of an old port retry',async()=>{
   const f=fixture(), el=f.add(), old=f.start(el), pending=f.dispatch();
   f.env.document={querySelectorAll:()=>[]};
@@ -387,6 +443,41 @@ test('SPA anchor jumps retain an intact pair until one card changes after naviga
   update([{type:'childList',target:f.b,addedNodes:[{nodeType:3}],removedNodes:[]}]);
   assert.deepEqual(f.observed,[f.a,f.b]);
   assert.deepEqual([f.page.done,f.page.pending,f.queue.length],[0,0,0]);
+});
+
+test('a card split after an anchor jump releases its children when the pair is retired',async()=>{
+  const f=await pairedCards(), {b,page,env}=f, timers=[];
+  f.go('first#tickets','hashchange');
+  const marked=new Set(['data-vlr-block']);
+  const rows=['Monthly passes.','Opening times.'].map(nodeValue=>{
+    const firstChild={nodeType:3,nodeValue};
+    return {nodeType:1,tagName:'P',parentElement:b,isConnected:true,firstChild,childNodes:[firstChild],
+      children:[],childElementCount:0,hasAttribute:()=>false,matches:()=>false,querySelector:()=>null,
+      closest:q=>q==='[data-vlr-block]' && marked.size?b:null,setAttribute(){},
+      getClientRects:()=>[{}],getBoundingClientRect:()=>({top:0,bottom:60})};
+  });
+  Object.assign(b,{nodeType:1,tagName:'LI',childElementCount:2,children:rows,childNodes:rows,firstChild:rows[0],
+    hasAttribute:key=>marked.has(key),removeAttribute:key=>marked.delete(key),
+    closest:q=>q==='[data-vlr-block]' && marked.size?b:null});
+  env.T.elementText=globalThis.VocaLumeReaderText.elementText;
+  env.T.isTranslatable=globalThis.VocaLumeReaderText.isTranslatable;
+  b.source=env.T.elementText(b);
+  page.scanned=true;
+  Object.assign(env,{splitMoves:null,deniedPageArea:'[hidden]',deniedPageRoot:()=>false,innerHeight:600,
+    NodeFilter:{SHOW_ELEMENT:1,FILTER_REJECT:2,FILTER_ACCEPT:1},
+    setTimeout(fn){timers.push(fn);return 1;},scanPage:()=>env.registerBlocks(env.collectBlocks(b)),
+    document:{createTreeWalker(root,mask,filter){
+      const nodes=rows.filter(row=>filter.acceptNode(row)===1);
+      return {currentNode:root,nextNode:()=>nodes.shift()};
+    }}});
+  const update=vm.runInContext(part('const BLOCK_TAGS =','let splitMoves =')+
+    part('function collectBlocks(','function scanPage(')+part('function updateBlocks(','function clearPage(')+'updateBlocks',env);
+  update([{type:'childList',target:b,removedNodes:[{nodeType:3,nodeValue:'Tickets.'}],addedNodes:rows}]);
+  assert.equal(timers.length,1);
+  timers.shift()();
+  assert.equal(page.blocks.has(b),false);
+  assert.deepEqual(f.observed,[f.a,...rows]);
+  assert.deepEqual([page.done,page.pending,page.failed],[0,0,0]);
 });
 
 for (const action of ['reference','private','separated','restore']) test('SPA paired cards — '+action,async()=>{

@@ -104,6 +104,30 @@ test('busy retry remains bounded and respects a request budget too short for bac
  client.close();
 });
 
+test('power off reaches a saturated port and a later stop still covers new page work',async()=>{
+ const sent=[];
+ const port={onMessage:{addListener:f=>port.receive=f},onDisconnect:{addListener(){}},postMessage:m=>sent.push(m),disconnect(){}};
+ const client=new NativeClient({connectNative:()=>port});
+ client.lanes=8;
+ const controls=Array.from({length:16},()=>client.requestOnce('settings'));
+ const jobs=Array.from({length:21},(_,i)=>assert.rejects(client.request('translate',
+  {pagePrompt:true,pageRun:'doc'+(i%3)+':1',text:'p'+i}),/TRANSLATION_DISABLED/));
+ assert.equal(client.turns.length,1);
+ const first=client.cancelTranslations();
+ assert.equal(client.turns.length,0);
+ const fresh=assert.rejects(client.request('translate',{pagePrompt:true,pageRun:'doc1:2',text:'fresh'}),/TRANSLATION_DISABLED/);
+ const second=client.cancelTranslations();
+ const controlsLeft=client.pending.size;
+ const full=assert.rejects(client.requestOnce('settings'),/queue is full/);
+ for(const message of sent)port.receive({id:message.id,ok:true,result:'ok'});
+ await Promise.all([...controls,...jobs,first,fresh,second,full]);
+ assert.equal(controlsLeft,17);
+ assert.deepEqual(sent.slice(-3).map(m=>m.op),['cancel-translation','translate','cancel-translation']);
+ assert.equal(sent.filter(m=>m.op==='translate').length,21);
+ assert.equal(client.pending.size,0);
+ client.close();
+});
+
 test('power off cancels only on the open port, drops late results and tolerates an older companion',async()=>{
  let connects=0;const sent=[];
  const port={onMessage:{addListener:f=>port.receive=f},onDisconnect:{addListener(){}},postMessage:m=>sent.push(m),disconnect(){}};

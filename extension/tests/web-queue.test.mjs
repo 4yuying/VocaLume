@@ -96,6 +96,26 @@ test('successful lines are attached only to the still-current elements',async()=
  await p;
  assert.deepEqual(m.one.map(j=>j.received||j.cancelled),['視窗 0','cancelled','cancelled','cancelled','視窗 4']);
 });
+test('only still-public navigation labels in the original section can finish',async()=>{
+ const m=sandbox(),p=m.sendLines(m.takeVisibleLabels());
+ m.one[1].owner.parentElement={};
+ m.one[2].owner.allowed=false;
+ m.one[3].owner.matches=()=>false;
+ m.submit[0].done({ok:true,text:'視窗 0\n視窗 1\n視窗 2\n視窗 3\n視窗 4'});
+ await p;
+ assert.deepEqual(m.one.map(j=>j.received||j.cancelled),['視窗 0','cancelled','cancelled','cancelled','視窗 4']);
+});
+for(const kind of ['P','TD'])test('adjacent '+kind+' rows still invalidate as a group when their source changes',async()=>{
+ const m=sandbox();
+ m.queue.splice(0);
+ const group=m.group({},3,kind),batch=m.takeLines(m.queue.shift());
+ assert.ok(batch&&batch.jobs.length>=2);
+ const p=m.sendLines(batch);
+ group[1].owner.text='A different paragraph.';
+ m.submit[0].done({ok:true,text:batch.jobs.map((_,i)=>'視窗 '+i).join('\n')});
+ await p;
+ assert.ok(batch.jobs.every(j=>j.cancelled==='cancelled'&&!j.received));
+});
 test('swapped row IDs must not be silently relocated or painted',async()=>{
  const m=sandbox(),p=m.sendLines(m.takeVisibleLabels());
  m.submit[0].done({ok:true,text:'視窗 1\n視窗 0\n視窗 2\n視窗 3\n視窗 4'});

@@ -184,15 +184,19 @@ function fakePdf(numPages) {
   }};
 }
 
+function fakeOcr(run) {
+  return {async loadOcr() { return {run}; }};
+}
+
 test('scanned originals wait for explicit translation and reuse their canvases', async () => {
   for (const pause of ['original', 'power', 'provider', 'during-import']) {
     const r = await fixture(), pdf = fakePdf(1);
     r.state.pdf = pdf;
     let scans = 0, loaded;
-    const engine = {async recognize() {
+    const engine = fakeOcr(async () => {
       scans++;
       return {regions:[{text:'scan', glyph:14, box:{x:1,y:1,w:40,h:12}}]};
-    }};
+    });
     r.state.ocr = pause === 'during-import' ? new Promise(resolve => { loaded = resolve; }) : engine;
     await r.layoutPages(pdf, 600, 0);
     const observer = r.observers[0];
@@ -227,10 +231,10 @@ test('a scan rejected while disabled resumes at the new page without redrawing e
   const r = await fixture(), pdf = fakePdf(6);
   r.state.pdf = pdf;
   let rejectScan, attempts = 0;
-  r.state.ocr = {async recognize() {
+  r.state.ocr = fakeOcr(async () => {
     if (++attempts === 1) return new Promise((_, reject) => { rejectScan = reject; });
     return {regions:[{text:'scan'+attempts, glyph:14, box:{x:1,y:1,w:40,h:12}}]};
-  }};
+  });
   await r.layoutPages(pdf, 600, 0);
   const observer = r.observers[0];
   observer.send(1);
@@ -269,6 +273,82 @@ test('a scan rejected while disabled resumes at the new page without redrawing e
   assert.equal(r.state.done,2);
 });
 
+for (const outcome of ['original','power','replacement','offline','recognition','late failure']) {
+  test('model readiness and explicit PDF retry — '+outcome, async () => {
+    const r=await fixture(), pdf=fakePdf(1);
+    r.state.pdf=pdf;
+    let loads=0, runs=0, ready, rejectLoad, report;
+    const pipeline={async run() {
+      if (++runs===1 && outcome==='recognition') throw Error('recognition');
+      return {regions:[{text:'scan',glyph:14,box:{x:1,y:1,w:40,h:12}}]};
+    }};
+    r.state.ocr={async loadOcr(progress) {
+      if (++loads>1) return pipeline;
+      report=progress;
+      return new Promise((resolve,reject)=>{ready=resolve;rejectLoad=reject;});
+    }};
+    await r.layoutPages(pdf,600,0);
+    const observer=r.observers[0], page=r.state.pages[0];
+    r.setMode('original');
+    observer.send(1);
+    await settled();
+    pdf.draws[0].resolve();
+    await settled();
+    assert.equal(loads,0);
+    r.setMode('overlay');
+    observer.send(1);
+    await settled();
+    assert.equal(loads,1);
+    if (outcome==='original') r.setMode('original');
+    if (outcome==='power' || outcome==='late failure') { r.power(false); r.power(true); }
+    if (outcome==='late failure') r.setMode('side');
+    if (outcome==='replacement') {
+      r.setPdfjs({GlobalWorkerOptions:{},getDocument:()=>({promise:Promise.resolve(fakePdf(1))})});
+      await r.openPdf(new Uint8Array(1),'next.pdf');
+    }
+    if (outcome==='offline' || outcome==='late failure') rejectLoad(Error('offline'));
+    else ready(pipeline);
+    await settled();
+    assert.equal(runs,outcome==='recognition'?1:0);
+    assert.equal(page.blocks,null);
+    assert.equal(r.calls.length,0);
+    if (outcome==='replacement') {
+      observer.send(1);
+      await settled();
+      assert.equal(r.observers[1].rows.length,1);
+      assert.equal(r.state.total,0);
+      assert.equal(loads,1);
+      return;
+    }
+    const failed=['offline','late failure','recognition'].includes(outcome);
+    assert.equal(!!page.failed,failed);
+    if (outcome==='offline') {
+      const status=r.querySelector('#status');
+      const failure=status.textContent;
+      report(2,9);
+      assert.equal(status.textContent,failure);
+      r.queuePages([r.add('other page')]);
+      await r.finish(0);
+      r.paint();
+      assert.equal(status.textContent,'部分文字未能翻譯，已保留原文。');
+    }
+    observer.send(1); // A late event alone cannot retry.
+    await settled();
+    assert.equal(loads,1);
+    r.setMode('original'); r.setMode('side'); r.setMode('original'); r.setMode('overlay');
+    assert.equal(observer.rows.length,3);
+    observer.send(1,1);
+    await settled();
+    assert.equal(loads,2);
+    assert.equal(runs,outcome==='recognition'?2:1);
+    assert.equal(!!page.failed,false);
+    assert.equal(pdf.draws.length,1);
+    assert.equal(r.calls.filter(call=>call.text==='scan').length,1);
+    await r.finish(r.calls.length-1);
+    assert.equal(r.state.done,r.state.total);
+  });
+}
+
 test('opening a PDF while disabled does not replace the paused status with translation progress', async () => {
   const r = await fixture(), pdf = fakePdf(1);
   r.power(false);
@@ -282,10 +362,10 @@ test('rows exist in order before fetching skipped pages; OCR preparation prefers
   const r = await fixture(), pdf = fakePdf(6);
   r.state.pdf=pdf;
   let scans=0;
-  r.state.ocr = {async recognize() {
+  r.state.ocr = fakeOcr(async () => {
     scans++;
     return {regions:[{text:'scan',glyph:14,box:{x:1,y:1,w:40,h:12}}]};
-  }};
+  });
   await r.layoutPages(pdf,600,0);
   const observer = r.observers[0];
   assert.deepEqual(observer.rows.map(row=>row.page.number),[1,2,3,4,5,6]);

@@ -140,6 +140,31 @@ test('another model or other terms, a paused translation and an App that is not 
   assert.deepEqual(changing.calls, ['The clip.']);
 });
 
+test('a disconnect during delivery cannot save the old reply under the next glossary', async () => {
+  const {area} = store(), b = browser(area);
+  const request = b.box.desktop.request;
+  b.box.desktop.texts = 'one';
+  b.box.desktop.request = async (op, fields) => {
+    const reply = await request(op, fields);
+    if (op === 'translate') {
+      // Sending the next queued text can disconnect the port before this reply settles.
+      b.api.resetDesktopTranslations();
+      b.box.desktop.texts = '';
+      b.app.texts = 'two';
+      b.app.reply = '新的影片。';
+      b.box.desktop.request = request;
+    }
+    return reply;
+  };
+  assert.equal(await b.page('The clip.', 'first:1'), '原來的影片。');
+  await b.save();
+  assert.deepEqual(b.calls, ['The clip.']);
+  assert.equal(await b.page('The clip.', 'second:1'), '新的影片。');
+  await b.save();
+  assert.equal(b.calls.filter(call => call === 'The clip.').length, 2);
+  assert.equal(await browser(area, {texts: 'two', reply: '未使用。'}).page('The clip.'), '新的影片。');
+});
+
 test('the better text is the one that is kept, and a private window leaves nothing behind', async () => {
   const {area} = store(), b = browser(area, {texts: 'one', reply: '原來的視頻。', better: '更好的視頻。'});
   await b.page('The clip.');

@@ -295,9 +295,12 @@ const pageTranslator=async()=>desktop.texts||(textsAsked??=desktop.request('prep
 const forgetPages=()=>{textsVersion++;pageMemory?.clear();};
 function rememberedPage(key,run){
  if(!pageMemory||!run)return undefined;
- const version=textsVersion;
+ const version=textsVersion,memo=localTranslationMemo;
+ // A disconnect replaces the memo but preserves completed session entries.
+ // Never ask the next connection to claim an answer from the previous one.
+ const owner=()=>memo===localTranslationMemo?pageTranslator():'';
  return {find:()=>pageMemory.find(key,pageTranslator),
-  keep:text=>{if(version===textsVersion)void pageMemory.keep(key,text,pageTranslator);}};
+  keep:text=>{if(version===textsVersion)void pageMemory.keep(key,text,owner);}};
 }
 // A page run groups requests. It is not input: the same paragraph after the same reference reads the
 // same after a reload or in another tab, so only the reference and the page rules belong to the key.
