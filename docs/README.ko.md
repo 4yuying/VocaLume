@@ -127,6 +127,8 @@ VocaLume은 데스크톱 앱과 브라우저 확장 프로그램으로 구성됩
 
 [문제 신고 또는 기능 제안](https://github.com/4yuying/VocaLume/issues/new/choose). 운영체제, VocaLume 버전, 선택한 언어, 무슨 일이 있었는지 함께 적어 주세요.
 
+[기여자와 기여 내용](../CONTRIBUTORS.md)
+
 <details>
 <summary><strong>개발자용:</strong> 저장소 구조, 빌드, 테스트</summary>
 

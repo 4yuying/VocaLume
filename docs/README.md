@@ -7,5 +7,6 @@
 - [Release notes](releases/4.9.0.md) and [updates / rollback](releases/README.md)
 - [Quality evaluation and remaining checks](quality/README.md)
 - [Development and repository layout](development.md)
+- [Contributors and their work](../CONTRIBUTORS.md)
 - [Privacy](legal/privacy.md) and [third-party notices](legal/third-party-notices.md)
 - [Past verification](retests/README.md) and [historical documents](archive/README.md)
