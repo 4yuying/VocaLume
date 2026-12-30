@@ -76,7 +76,7 @@ import { VirtualMicManager } from './virtual-mic-manager'
 import { getMdmConfig, loadMdmConfig } from './mdm-config'
 import { trackTranslatedCharacters } from './ipc/pipeline-ipc'
 import type { STTEngine, TranslatorEngine, E2ETranslationEngine, TranslationResult } from '../engines/types'
-import { getModelsDir, type WhisperVariant } from '../engines/model-downloader'
+import { modelsDirectoryPath, type WhisperVariant } from '../engines/model-downloader'
 import { join as modelJoin } from 'node:path'
 import Store from 'electron-store'
 import { configureSpeechReceipts } from '../engines/speech-files'
@@ -475,7 +475,7 @@ app.whenReady().then(async () => {
     const cache = new Store<Record<string, { stamp: string; valid: boolean }>>({ name: 'speech-file-checks' })
     configureSpeechReceipts({ read: key => cache.get(key), write: (key, value) => cache.set(key, value) })
   } catch { /* An unavailable cache must not prevent startup. */ }
-  configureHaas(modelJoin(getModelsDir(),'haas-ja'),()=>profileFor(store.get('speechSelections'),'ja'))
+  configureHaas(modelJoin(modelsDirectoryPath(),'haas-ja'),()=>profileFor(store.get('speechSelections'),'ja'))
   if (process.platform === 'darwin') updatePerformanceState({ thermalState: powerMonitor.getCurrentThermalState() })
   app.once('will-quit', startMacLowPowerMonitor())
   powerMonitor.on('thermal-state-change', details => updatePerformanceState({ thermalState: details.state }))

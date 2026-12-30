@@ -248,6 +248,33 @@ for (const outcome of ['success', 'offline', 'cancelled', 'closed']) {
   });
 }
 
+test('only the latest recycled sender waits, and explicit re-observation retires its registration',async()=>{
+  const f=batch('LI');
+  await f.finish();
+  const el=f.row('Opening times'), copy=f.row('Opening times');
+  el.matches=copy.matches=()=>false;
+  const old=f.api.translateBlock(el), sent=dispatch(f), other=f.api.translateBlock(copy);
+  const waiting=[];
+  let settled=0;
+  for(let i=0;i<3;i++) {
+    f.api.detachBlock(el,f.page.blocks.get(el));
+    f.page.blocks.set(el,{state:'waiting'});
+    waiting.push(f.api.translateBlock(el).then(()=>{ settled++; }));
+  }
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual([settled,f.calls.length,f.queue.length,f.page.pending,f.page.failed],[2,1,0,2,0]);
+  const current=renew(f,el);
+  assert.equal(f.queue.length,1);
+  const next=dispatch(f);
+  f.calls[0].resolve({ok:true,text:'開放時間'});
+  await Promise.all([sent,old,other,...waiting]);
+  assert.deepEqual([f.paints.has(el),f.paints.get(copy),f.page.pending],[false,'開放時間',1]);
+  f.calls[1].resolve({ok:true,text:'營業時間'});
+  await Promise.all([next,current]);
+  assert.equal(f.paints.get(el),'營業時間');
+  assert.deepEqual([f.calls.length,f.queue.length,f.page.pending,f.page.failed],[2,0,0,0]);
+});
+
 test('ordinary copies still share a request and a provider cancellation never promotes a copy',async()=>{
   const f=batch('LI');
   await f.finish();

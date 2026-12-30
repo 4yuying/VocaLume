@@ -84,8 +84,13 @@ export function getModelPath(variant?: WhisperVariant): string {
   return speechPath(join(getModelsDir(), filename), spec.bytes, spec.sha256)
 }
 
+/** Resolving the library at startup must not require a writable profile. */
+export function modelsDirectoryPath(): string {
+  return join(app.getPath('userData'), 'models')
+}
+
 export function getModelsDir(): string {
-  const dir = join(app.getPath('userData'), 'models')
+  const dir = modelsDirectoryPath()
   if (!existsSync(dir)) {
     mkdirSync(dir, { recursive: true })
   }

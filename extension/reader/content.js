@@ -553,7 +553,7 @@
       const pending = page.pendingRuns?.get(memo.get(key));
       if (pending && pending.run !== run) memo.delete(key);
       else if (pending?.owner === owner && pending.entry && pending.entry !== block) {
-        if (pending.share && !pending.entry.superseded) recycled = pending;
+        if (pending.share && !pending.entry.superseded && !pending.waiter?.entry.superseded) recycled = pending;
         else memo.delete(key);
       }
       block.key = key;
@@ -722,11 +722,19 @@
     // Apply only after the engine has validated every part. Keep the memo
     // and interactive/selection requests independent of the display style.
     let task = reviewed ? Promise.resolve(reviewed.value) : memo.get(key);
-    if (recycled) task = task.catch(error => {
-      // Do not attach the promotion marker to the shared rejection.
-      if (recycled.blockedRetry) throw Object.assign(new Error('cancelled'), {lostOwner: recycled.entry});
-      throw error;
-    });
+    if (recycled) {
+      // A virtual list can recycle the same sender many times before a reply.
+      // Keep one listener on the shared task and retire only its former waiter.
+      if (recycled.waiter) recycled.waiter.reject(new Error('cancelled'));
+      else task.then(
+        value => recycled.waiter.resolve(value),
+        error => recycled.waiter.reject(recycled.blockedRetry
+          ? Object.assign(new Error('cancelled'), {lostOwner: recycled.entry})
+          : error));
+      task = new Promise((resolve, reject) => {
+        recycled.waiter = {entry: block, resolve, reject};
+      });
+    }
     if (inputCurrent) {
       const check = () => {
         if (!inputCurrent(true)) throw Object.assign(new Error('cancelled'), {staleBlock: block});
