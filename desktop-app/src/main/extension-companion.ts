@@ -259,6 +259,8 @@ export async function startExtensionCompanion(
     // The serial companion has at most one ordinary page waiting for global admission.
     type PageWait = { local: AbortSignal; leave: AbortController; processed?: boolean }
     let waitingPage: PageWait | undefined
+    type OpeningRead = { local: AbortSignal; signal: AbortSignal; current: () => boolean; processed?: boolean }
+    let translatingOpening: OpeningRead | undefined
     const pages = new PagePair()
     const pageHelper = pageSupported(process.platform, process.arch, totalmem(), true, process.env.VL_PAGE_PAIR) &&
       !!process.resourcesPath && existsSync(join(process.resourcesPath, 'bridge-scripts/bin/plamo-page'))
@@ -269,7 +271,8 @@ export async function startExtensionCompanion(
     const preparing = () => ({ accepted: true, lanes: canShareDecoder() ? workerPool.room : 1, texts: textFingerprint() })
     // Equivalent reads can share both a queue slot and a model result. Keep
     // written drafts separate because their fallback and repair are per request.
-    const pendingReads = new Map<string, { ids: Array<number | undefined>; promote: AbortController }>()
+    type PendingRead = { ids: Array<number | undefined>; promote: AbortController; current?: () => boolean }
+    const pendingReads = new Map<string, PendingRead>()
     type LocalTranslator = HunyuanMT2Translator | HunyuanMT3Translator | PLaMo3Translator
     let translator: LocalTranslator | undefined
     let translatorMode: string | undefined
@@ -746,7 +749,10 @@ export async function startExtensionCompanion(
         // Captions need the hardware now. A review is never worth a late caption.
         if (audioPriority) cancelReviews()
         if (!lane && (audioPriority || m.op === 'translate')) pages.stop()
-        const existing = key === undefined ? undefined : pendingReads.get(key)
+        // A displaced opening may still owe replies after a session change.
+        // Let those waiters settle on their own without attaching fresh ids.
+        const pendingRead = key === undefined ? undefined : pendingReads.get(key)
+        const existing = pendingRead?.current && !pendingRead.current() ? undefined : pendingRead
         if (existing && existing.ids.length < 16) {
           existing.ids.push(m.id)
           if (liveCaption) existing.promote.abort()
@@ -756,7 +762,7 @@ export async function startExtensionCompanion(
         if (existing || (pageText ? pendingPages >= PAGE_BACKLOG : pending - pendingPages >= (audioPriority ? 16 : 12))) {
           send({ id: m.id, ok: false, error: 'Desktop queue is full; please retry' }); continue
         }
-        const read = key === undefined ? undefined : { ids: [m.id], promote: new AbortController() }
+        const read: PendingRead | undefined = key === undefined ? undefined : { ids: [m.id], promote: new AbortController() }
         if (key !== undefined && read) pendingReads.set(key, read)
         const reply = (value: { ok: boolean; result?: unknown; error?: string }): void => {
           // The lead can reply while its PagePair lease still waits for other lanes.
@@ -782,18 +788,30 @@ export async function startExtensionCompanion(
         if (m.op === 'translate') beginTextRequest()
         const priority = m.op === 'translate' && !liveCaption ? 'background'
           : m.op === 'decode' && !m.final && !!m.segment ? 'preview' : 'final'
-        const owner = pageRead && !lane && !watched && m.pageRun && ownsSession ? ctx.pipeline : undefined
+        const opening = m.opening === true && m.pagePrompt === true && !youtubeTerms.length
+        const owner = pageRead && !lane && (!watched || opening) && m.pageRun && ownsSession ? ctx.pipeline : undefined
         const generation = owner?.audioSessionGeneration
-        const canYield = (): boolean => !!owner && owner === ctx.pipeline && ownsSession && owner.running &&
+        const sameSession = (): boolean => !!owner && owner === ctx.pipeline && ownsSession && owner.running &&
           generation !== undefined && owner.audioSessionGeneration === generation &&
           browserTranslation && !owner.transcriptionOnly && !recognizerFailure && !translatorFailure &&
           owner.currentConfig?.translatorEngineId === 'plamo-3' && !needsTranslatorCheck &&
-          !closed && !turn?.aborted && !read?.promote.signal.aborted && !work.hasDetachedFinals &&
+          !closed && !turn?.aborted && !read?.promote.signal.aborted &&
           owner.getTranslatorForBackgroundText?.()?.id === 'plamo-3'
-        let yielded: PageWait | undefined, displaced: PageWait | undefined
+        const canYield = (): boolean => !watched && !work.hasDetachedFinals && sameSession()
+        let yielded: PageWait | undefined, displaced: PageWait | OpeningRead | undefined
+        let firstOpening: OpeningRead | undefined, handedOff = false
+        const checkOpening = (): void => {
+          if (firstOpening?.processed && !firstOpening.current()) throw firstOpening.local.reason
+        }
         let retried = false, serialOnly = false
-        const run = async (localPreempt: AbortSignal, joined = false): Promise<boolean | 'yield'> => {
+        const run = async (localPreempt: AbortSignal, joined = false): Promise<boolean | 'yield' | 'handoff'> => {
           startedWork = true
+          // Only when this retry reaches the front. Release the local slot
+          // before asking for global admission, without starting another model call.
+          if (retried && !handedOff && firstOpening?.processed && firstOpening.current() && !work.hasDetachedFinals) {
+            handedOff = true
+            return 'handoff'
+          }
           const wait: PageWait | undefined = !yielded && canYield()
             ? { local: localPreempt, leave: new AbortController() } : undefined
           if (wait) waitingPage = wait
@@ -1105,6 +1123,7 @@ export async function startExtensionCompanion(
                 } else {
                   // A preempted read can rejoin once. Do not start a cold load ahead of the waiting caption.
                   const admission = read && !liveCaption ? preempt : turn!
+                  checkOpening()
                   const active = await translatorForText(displacesCaptions ? captionMode : requestedMode, admission)
                   turn?.throwIfAborted()
                   if (isDraft) {
@@ -1114,6 +1133,13 @@ export async function startExtensionCompanion(
                     const onPartial = (value: string): void => {
                       if (preempt.aborted || closed) return
                       for (const id of read?.ids ?? [m.id]) send({ id, event: 'text-preview', text: value })
+                    }
+                    checkOpening()
+                    if (handedOff) preempt.throwIfAborted()
+                    if (!retried && opening && owner) {
+                      firstOpening = translatingOpening = { local: localPreempt, signal: preempt,
+                        current: () => sameSession() && owner.getTranslatorForBackgroundText?.() === active }
+                      if (read) read.current = firstOpening.current
                     }
                     result = { text: await active.translate(m.text, from, to, {
                       signal: preempt, previousSegments: [], ...(pageNames && { pageNames }), ...(pagePrompt && { pagePrompt }), ...(webGroup && { webGroup, pageHeading }), ...(youtubeGlossary.length && { glossary: youtubeGlossary }),
@@ -1134,6 +1160,7 @@ export async function startExtensionCompanion(
               if (!retryRead && !early) reply({ ok: false, error: error instanceof Error ? error.message : String(error) })
             }
             finally {
+              if (translatingOpening?.local === localPreempt) translatingOpening = undefined
               // A read that will retry keeps its slot and its text-request count.
               if (!retryRead) settle()
             }
@@ -1144,6 +1171,7 @@ export async function startExtensionCompanion(
             await operate(localPreempt)
           } else {
             try {
+              checkOpening()
               // Invalid audio or a changed owner cannot grant an extra retry.
               if (yielded && (!yielded.processed || !canYield())) {
                 if (retried) throw yielded.local.reason
@@ -1177,15 +1205,41 @@ export async function startExtensionCompanion(
         const schedule = (): void => {
           const admission = lane && !serialOnly && !retried ? LANES : undefined
           // Only this accepted preview may claim the synchronous preemption it caused.
-          const candidate = waitingPage && !waitingPage.local.aborted && priority === 'preview' && !sourceOnly &&
-            !m.glance && typeof m.audio === 'string' && m.audio && typeof m.segment === 'string' ? waitingPage : undefined
+          const preview = priority === 'preview' && !sourceOnly && !m.glance &&
+            typeof m.audio === 'string' && !!m.audio && typeof m.segment === 'string'
+          const candidate = preview && waitingPage && !waitingPage.local.aborted ? waitingPage : undefined
+          // Changing segments may implicitly finalize the previous one.
+          const lead = preview && (!lastAudio || current.segment === m.segment) && !work.hasDetachedFinals &&
+            translatingOpening && !translatingOpening.signal.aborted && translatingOpening.current() ? translatingOpening : undefined
           const queued = queue.run(audioPriority, run, read?.promote.signal, interactive, turn, admission)
+          if (lead?.local.aborted) displaced = lead
           if (candidate?.local.aborted) {
             displaced = candidate
             candidate.leave.abort(candidate.local.reason)
           }
           if (admission) pages.pull(admission)
           void queued.then(retryRead => {
+            if (retryRead === 'handoff') {
+              // One event-loop opportunity outside both queues, even if the
+              // browser never sends another packet. Keep the original turn.
+              const cancel = (): void => {
+                clearImmediate(ticket)
+                settle()
+                reply(disabledReply)
+              }
+              const ticket = setImmediate(() => {
+                turn!.removeEventListener('abort', cancel)
+                if (!firstOpening?.current()) {
+                  settle()
+                  reply({ ok: false, error: firstOpening?.local.reason?.message ?? 'cancelled' })
+                  return
+                }
+                schedule()
+              })
+              if (turn!.aborted) cancel()
+              else turn!.addEventListener('abort', cancel, { once: true })
+              return
+            }
             // A caption may interrupt an unrelated read. Give its waiters one
             // chance to finish after the caption, without reserving a second slot.
             if (retryRead) {

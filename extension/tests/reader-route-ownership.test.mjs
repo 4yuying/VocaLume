@@ -993,6 +993,72 @@ for (const started of [false,true]) test('a failed joined request is spent for a
   assert.deepEqual(f.paints,[]);
 });
 
+// A and D both disappear before sending. Only B joins D, so C still waits
+// on the first registration's mark when B later joins E.
+for (const phase of ['queued','started','independent','lost','success','evicted']) {
+  test('a second unsent handoff keeps late siblings on one dispatch — '+phase,async()=>{
+    const f=returning(false), {b,c}=f;
+    await f.remove();
+    const card=()=>Object.assign(f.add(b.source),{rank:0});
+    const retire=async owner=>{
+      owner.isConnected=false;
+      f.detach(owner);
+      f.doc.visibilityState='hidden';
+      await f.dispatch(); await settle();
+      f.show();
+      assert.deepEqual([f.calls.length,f.queue.length,f.page.pending,f.page.failed],[0,0,0,0]);
+    };
+    const d=card();
+    f.deliver(d,b);
+    await retire(d);
+    const e=card();
+    if(phase==='independent') {
+      // E already has its own parked group before the two groups meet.
+      const owner=card();
+      f.deliver(owner,e);
+      await retire(owner);
+    }
+    f.deliver(e);
+    const started=phase==='started' && f.dispatch();
+    f.deliver(b);
+    if(phase==='lost') {
+      await retire(e);
+      f.deliver(c,b);
+      assert.equal(f.queue.length,1);
+    }
+    const sent=started || f.dispatch();
+    const ok=phase==='lost'||phase==='success'||phase==='evicted';
+    assert.equal(f.calls.length,1);
+    if(ok) f.calls[0].resolve('庭園');
+    else f.calls[0].reject(Error('Preempted by live audio'));
+    await sent; await settle();
+    if(phase==='evicted') {
+      // Evict the successful value through the normal size limit. The mark
+      // only blocks resending a failed or partially dispatched request.
+      const memo=f.env.memo, original=[...memo.keys()][0];
+      assert.equal(memo.size,1);
+      for(let i=1;i<3000;i++) memo.set('unrelated-'+i,Promise.resolve('已譯'));
+      f.deliver(Object.assign(f.add('The gates close at sunset.'),{rank:0}));
+      assert.equal(memo.has(original),false);
+      const other=f.dispatch();
+      f.calls[1].resolve('日落時關門。');
+      await other; await settle();
+      f.deliver(c); await settle();
+      assert.deepEqual([f.queue.length,f.page.pending,f.page.failed],[1,1,0]);
+      const read=f.dispatch();
+      f.calls[2].resolve('庭園');
+      await read; await settle();
+      assert.deepEqual([f.calls.length,f.page.done,f.page.failed],[3,4,0]);
+      assert.deepEqual(f.paints.at(-1),[c,'庭園']);
+      return;
+    }
+    f.deliver(c); await settle();
+    assert.deepEqual([f.calls.length,f.queue.length,f.page.pending],[1,0,0]);
+    const n=phase==='lost'?2:3;
+    assert.deepEqual([f.page.done,f.page.failed,f.paints.length],ok?[n,0,n]:[0,n,0]);
+  });
+}
+
 // No childList or characterData mutation. Use the actual source normalizer
 // and automatic privacy filter on b instead of editing its fixture source.
 for (const privateNow of [false,true]) test('a parked element changes by style or privacy attribute only, private='+privateNow,async()=>{

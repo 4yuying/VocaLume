@@ -622,6 +622,16 @@ const pageYieldCases: Array<[string, string, number, number, boolean]> = [
   ['waiting', 'GM', 2, 3, true],
   ['retry waiting', 'MG', 2, 3, true],
   ['two translations', 'MM', 2, 2, false],
+  ['lead preview', 'M', 2, 3, true],
+  ['lead final', 'M', 2, 3, true],
+  ['lead quiet', 'M', 2, 3, true],
+  ['lead text', 'M', 3, 4, true],
+  ['lead abort', 'M', 1, 2, false],
+  ['lead change', 'M', 1, 2, false],
+  ['lead new session', 'M', 2, 3, false],
+  ['lead same session', 'M', 2, 3, true],
+  ['lead preempt again', 'MM', 2, 3, false],
+  ['lead direct final', 'M', 2, 2, true],
   ['continuous previews', 'GGG', 0, 3, false],
   ['opening', 'TM', 1, 2, false],
   ['final', 'TM', 1, 2, false],
@@ -699,7 +709,9 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (kind, ste
     await until(() => expect(replies(0)[0]?.ok).toBe(true))
     pipeline.active = true
     const audio = Buffer.from(new Float32Array([.1]).buffer).toString('base64')
-    const page = { op: 'translate', text: 'A paragraph.', direction: 'en-zh', opening: kind === 'opening',
+    const lead = kind.startsWith('lead ')
+    const page = { op: 'translate', text: 'A paragraph.', direction: 'en-zh', opening: lead || kind === 'opening',
+      ...(lead && { pagePrompt: true }),
       pageRun: 'f3d00ca4-4804-4109-8deb-8b89c45bd6ae:1' }
     const pair = [{ ...page, id: 1 }, { ...page, id: 2 }]
     if (steps[0] === 'G') holdGlobal()
@@ -715,9 +727,30 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (kind, ste
       const id = 10 + step
       const unblock = release
       burst(...(point === 'T' ? pair : []), {
-        id, op: 'decode', segment: 's:1', final: point === 'T' && kind === 'final',
+        id, op: 'decode', segment: 's:1', final: (point === 'T' && kind === 'final') || kind === 'lead direct final',
         audio: point === 'T' && kind === 'bad audio' ? 'AA==' : audio
       })
+      if (lead && steps === 'M' && kind !== 'lead direct final') {
+        // The real queue must drain before the check phase. No timed sleep
+        // or mock result stands in for the browser's next packet.
+        const serial = queued.mock.contexts[0] as CompanionScheduler
+        await serial.idle()
+        expect(translate).toHaveBeenCalledOnce()
+        expect(count('background')).toBe(1)
+        expect(pipeline.processStreaming).toHaveBeenCalledOnce()
+        if (kind === 'lead preview' || kind === 'lead final') {
+          burst({ id: 20, op: 'decode', segment: 's:1', final: kind === 'lead final', audio })
+        }
+        if (kind === 'lead text') burst({ id: 20, op: 'translate', text: 'Another item.', direction: 'en-zh' })
+        if (kind === 'lead abort') burst({ id: 20, op: 'cancel-translation' })
+        if (kind === 'lead change' || kind === 'lead new session') pipeline.audioSessionGeneration++
+        if (kind === 'lead new session' || kind === 'lead same session') {
+          // A new page must not join an expired turn. Two equivalent new
+          // requests in the same session can still share one model call.
+          const pageRun = kind === 'lead new session' ? page.pageRun.slice(0, -1) + '2' : page.pageRun
+          burst({ ...page, id: 21, pageRun }, { ...page, id: 22, pageRun })
+        }
+      }
       if (point === 'G') {
         // The first queued preview must reach the shared queue while the owner is still held.
         if (!steps.slice(0, step).includes('G')) await until(() => expect(count('preview')).toBe(step + 1))
@@ -748,9 +781,27 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (kind, ste
         if (kind === 'cancel' || kind === 'off-on') expect(replies(id)[0]).toMatchObject({ error: 'TRANSLATION_DISABLED' })
       }
     }
+    if (lead) {
+      if (kind === 'lead new session' || kind === 'lead same session') for (const id of [21, 22]) {
+        await until(() => expect(replies(id)).toEqual([expect.objectContaining({ ok: true })]))
+        expect(replies(id)[0].result?.text).toBe('段落')
+      }
+      expect(count('background')).toBe(calls)
+      if (kind === 'lead preview' || kind === 'lead final' || kind === 'lead text' || kind === 'lead abort')
+        await until(() => expect(replies(20)[0]?.ok).toBe(true))
+      if (kind === 'lead preview' || kind === 'lead final') {
+        expect(admitted.mock.calls.slice(-2).map(([p]) => p)).toEqual([kind === 'lead preview' ? 'preview' : 'final', 'background'])
+        expect(pipeline.finalizeStreaming).toHaveBeenCalledTimes(kind === 'lead preview' ? 0 : 1)
+      }
+      if (kind === 'lead text') expect(translate.mock.calls.map(([text]) => text))
+        .toEqual(['A paragraph.', 'Another item.', 'A paragraph.'])
+      if (kind === 'lead abort') for (const id of [1, 2])
+        expect(replies(id)[0]).toMatchObject({ error: 'TRANSLATION_DISABLED' })
+    }
     expect(queued.mock.calls.filter(([high]) => !high)).toHaveLength(passes)
     expect(translate).toHaveBeenCalledTimes(calls)
-    expect(read).toHaveBeenCalledTimes(2)
+    // Each translate message reads the preferences once, even when coalesced.
+    expect(read).toHaveBeenCalledTimes(kind === 'lead new session' || kind === 'lead same session' ? 4 : 2)
   } finally {
     release()
     power.set(enabled)

@@ -52,6 +52,14 @@ jobs:
         run: python3 scripts/package-firefox-extension.py beta/vocalume-extension.zip beta/vocalume-extension-firefox.zip
       - name: Check browser archives and packaged caption scripts
         run: python3 scripts/check-candidate.py extension beta
+      - name: Keep the verified Chromium ZIP for one day
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-500-chromium
+          path: beta/vocalume-extension.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
 
   desktop:
     if: github.ref == 'refs/heads/ci/5.0.0-check-1229'
@@ -203,3 +211,12 @@ jobs:
           else
             python3 ../scripts/verify-installer-payload.py
           fi
+      - name: Keep the verified Apple Silicon ZIP for one day
+        if: matrix.artifact == 'macOS-Apple-Silicon'
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-500-apple-silicon
+          path: desktop-app/dist/*-mac.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1

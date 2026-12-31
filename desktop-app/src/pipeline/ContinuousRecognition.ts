@@ -507,9 +507,12 @@ export class ContinuousRecognition {
   private steady(words: TimedWord[], { segment, captureStartSample: start, captureEndSample: end }: CaptureWindow, rate: number): string {
     const before = this.heardFrom(start, rate)
     this.look = { segment, end, words }
+    if (!before?.length) return ''
     const text = wordsText(words).trim()
     const now = letters(text)
-    const same = before ? alike(now, letters(wordsText(before))) : 0
+    const same = alike(now, letters(wordsText(before)))
+    // Settled words can only extend the prefix. Keep this reading's punctuation.
+    if (same >= GLANCE_LETTERS && same === now.length) return text
     const count = Math.max(same, same && letters(wordsText(settledWords(words, end / rate))).length)
     return count < GLANCE_LETTERS ? '' : count >= now.length ? text : beginning(text, count)
   }

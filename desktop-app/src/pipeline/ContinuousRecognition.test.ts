@@ -76,6 +76,30 @@ describe('ContinuousRecognition', () => {
     return steady
   }
 
+  it('keeps the latest display reading when agreement already covers the whole prefix', () => {
+    const flow = new ContinuousRecognition()
+    const steady = flow['steady'].bind(flow)
+    const cue = caption(1, 0, 1.1).evidence
+    const first = [said('東京から', .1, .7)]
+    const join = vi.spyOn(first, 'map')
+    expect(steady(first, cue, RATE)).toBe('')
+    expect(join).not.toHaveBeenCalled()
+    join.mockRestore()
+
+    const shorter = [said('東京。', .1, .4)]
+    const search = vi.spyOn(shorter, 'findLastIndex')
+    expect(steady(shorter, cue, RATE)).toBe('東京。')
+    expect(search).not.toHaveBeenCalled()
+    search.mockRestore()
+
+    // The shorter reading replaced the first one. Only the first word has settled.
+    expect(steady([said('東京', .1, .4), said('から', .8, 1)], cue, RATE)).toBe('東京')
+    const reply = caption(2, 1.3, 2.1).evidence
+    const repeated = [said('東京', 1.4, 1.9)]
+    expect(steady(repeated, reply, RATE)).toBe('')
+    expect(steady(repeated, reply, RATE)).toBe('東京')
+  })
+
   it('skips the display prefix at a cut but still remembers the words after it', async () => {
     const flow = new ContinuousRecognition()
     const steady = watchDisplayPrefix(flow)

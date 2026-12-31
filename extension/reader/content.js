@@ -251,7 +251,7 @@
     // A line reply can only complete for the registration that sent it.
     for (const job of jobs) if (job.group) {
       job.group.entry = job.pack.entry;
-      if (job.group.dispatchState) job.group.dispatchState.sent = true;
+      if (job.group.dispatchState) dispatchMark(job.group).sent = true;
     }
     const parent = jobs[0].owner.parentElement;
     let results;
@@ -568,8 +568,17 @@
         else memo.delete(key);
       }
       // Only link a surviving memo hit. Share a dispatch bit, never the task or sender.
-      if (copy && !copy.dispatchState?.sent && pending && memo.get(key) === pending.task) {
-        copy.dispatchState = (pending.dispatchState ??= {sent: !!pending.entry});
+      if (copy) {
+        const previous = dispatchMark(copy);
+        if (!previous.sent && pending && memo.get(key) === pending.task) {
+          // A second lost owner can leave parked siblings with different copy
+          // records. Link the marks, so an old sibling sees the eventual send.
+          pending.dispatchState ??= previous;
+          const joined = dispatchMark(pending);
+          if (pending.entry) joined.sent = true;
+          if (previous !== joined) previous.next = joined;
+          copy.dispatchState = joined;
+        }
       }
       block.key = key;
       // A replacement can contain several groups. Any one may use its neighbour.
@@ -612,7 +621,7 @@
         settings.target === 'zh' && ['en-zh','ja-zh'].includes(direction) && page.mode === 'bilingual' && !owner.closest(CHATTER)
         ? {direction, run, joined, parts: parts.map(text => ({text}))} : undefined;
       const group = {run, owner, portHandoff, copy};
-      if (copy) group.dispatchState = (copy.dispatchState ??= {sent: false});
+      if (copy) group.dispatchState = copy.dispatchState;
       const jobs = parts.map((part, index) => schedule(async opener => {
         if (failed || generation !== epoch || !extensionOn || (!priority && owner && (page.run !== run || location.href !== page.route))) {
           throw new Error('cancelled');
@@ -682,7 +691,7 @@
         // Never reuse a dispatched prefix, context or private recovery job.
         if (block) {
           group.entry = block;
-          if (group.dispatchState) group.dispatchState.sent = true;
+          if (group.dispatchState) dispatchMark(group).sent = true;
           group.share = parts.length === 1 && page.mode === 'bilingual' && !priority && !local &&
             !inputCurrent && !fill && !pack && !glossary.length && !settings.glossary.length;
         }
@@ -727,7 +736,13 @@
             look.parts.forEach((part, index) => { part.value = values[index]; });
             rememberLook(key, look);
           }
-          return joined(values);
+          const result = joined(values);
+          // Only a fully resolved request can be reissued after cache eviction.
+          // Keep no copy of the source, translation or node in this weak index.
+          if (group.dispatchState && !lostHint && memo.get(key) === task) {
+            (page.completedMarks ??= new WeakMap()).set(task, dispatchMark(group));
+          }
+          return result;
         });
       if (block) (page.pendingRuns ??= new WeakMap()).set(task, group);
       task.catch(() => { if (memo.get(key) === task) memo.delete(key); });
@@ -735,7 +750,12 @@
         if (lostHint && memo.get(key) === task) memo.delete(key);
       }, () => {});
       memo.set(key, task);
-      if (memo.size > 3000) memo.delete(memo.keys().next().value);
+      if (memo.size > 3000) {
+        const oldest = memo.keys().next().value;
+        const completed = page.completedMarks?.get(memo.get(oldest));
+        if (completed) completed.sent = false;
+        memo.delete(oldest);
+      }
     } else if (!reviewed && owner && !priority && queue.length) {
       const task = memo.get(key);
       if (page.copies) {
@@ -785,6 +805,17 @@
       if (report && block) block.contextual = true;
       return T.fluentProse(value, source, direction, report);
     });
+  }
+
+  // Marks contain no request or DOM references. Only unsent roots can link.
+  function dispatchMark(holder) {
+    let mark = holder.dispatchState || {sent: false};
+    while (mark.next) {
+      if (mark.next.next) mark.next = mark.next.next;
+      mark = mark.next;
+    }
+    holder.dispatchState = mark;
+    return mark;
   }
 
   // ---------- shared floating UI (shadow DOM so site styles do not leak in) ----------
