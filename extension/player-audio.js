@@ -30,7 +30,12 @@
  // captureStream() copies sound before the element's volume is applied, but
  // Chromium stops feeding the copy at volume 0. "Mute" is therefore -80 dB.
  const QUIET=.0001;
- const changed=()=>{clearTimeout(timer);timer=setTimeout(adjust,50);};
+ const changed=()=>{
+  // A drag can return to the last scaled value before the timer fires.
+  // Once the player moves, that value no longer belongs to us.
+  if(held&&held.video.volume!==held.wrote)held.wrote=null;
+  clearTimeout(timer);timer=setTimeout(adjust,50);
+ };
  function release(){
   if(!held)return;
   const {video,base,wrote}=held;held=null;clearTimeout(timer);
