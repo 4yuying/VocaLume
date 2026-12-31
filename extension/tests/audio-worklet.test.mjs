@@ -78,3 +78,38 @@ test('channel gaps preserve partial speech, block boundaries and the flushed zer
  out.slice(0,4).forEach((block,i)=>actual.set(block,i*2048));
  assert.deepEqual(actual,expected);
 });
+
+test('continuous mono and stereo use the same PCM bytes without a channel iterator per sample',()=>{
+ let Processor;
+ const packets=[],expected=[];
+ vm.runInNewContext(fs.readFileSync(new URL('../audio-worklet.js',import.meta.url),'utf8'),{
+  AudioWorkletProcessor:class{constructor(){this.port={postMessage:(m,transfer=[])=>packets.push(structuredClone(m,{transfer}))};}},
+  Float32Array,registerProcessor:(_,implementation)=>Processor=implementation
+ });
+ const capture=new Processor();
+ const values=Float32Array.of(-0,0,.1,-.3,1,-1,2**-149,-(2**-149),1+2**-23,2**-24);
+ let walks=0;
+ function feed(count,frames,fits){
+  const planes=Array.from({length:count},(_,c)=>Float32Array.from({length:frames},
+   (_,i)=>i===0?-0:values[(i+c*3)%values.length]));
+  for(let i=0;i<frames;i++){
+   let value=0;
+   for(const channel of planes)value+=channel[i];
+   expected.push(value/count);
+  }
+  if(fits)planes[Symbol.iterator]=function(){walks++;return Array.prototype[Symbol.iterator].call(this);};
+  capture.process([planes]);
+ }
+ for(let n=0;n<16;n++)feed(1+n%2,128,true);
+ feed(1,2046,true);
+ feed(2,5,false); // crosses into the next block
+ feed(3,35,false);
+ feed(2,128,true);
+ capture.port.onmessage({data:{type:'flush'}});
+ assert.equal(packets.pop().type,'flushed');
+ assert.deepEqual(packets.map(p=>p.length),[2048,2048,166]);
+ const actual=new Float32Array(expected.length);
+ packets.forEach((p,i)=>actual.set(p,i*2048));
+ assert.deepEqual(new Uint8Array(actual.buffer),new Uint8Array(Float32Array.from(expected).buffer));
+ assert.equal(walks,0);
+});

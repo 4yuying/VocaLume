@@ -34,6 +34,20 @@ class CaptureProcessor extends AudioWorkletProcessor {
       }
       return true;
     }
+    // Most render quanta fit in the current block. Keep the initial +0
+    // of the channel sum: copying mono PCM directly would preserve -0.
+    if (channels.length <= 2 && this.offset + frames <= this.buffer.length) {
+      const out = this.buffer, start = this.offset, left = channels[0];
+      if (channels.length === 1) {
+        for (let i=0; i<frames; i++) out[start+i] = 0 + left[i];
+      } else {
+        const right = channels[1];
+        for (let i=0; i<frames; i++) out[start+i] = (0 + left[i] + right[i])/2;
+      }
+      this.offset += frames;
+      if (this.offset === out.length) this.emitBlock();
+      return true;
+    }
     for (let i=0; i<frames; i++) {
       let value=0;
       for (const channel of channels) value += channel[i];
