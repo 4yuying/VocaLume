@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/4yuying/VocaLume/releases/tag/4.9.0"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="最新リリース"></a>
+  <a href="https://github.com/4yuying/VocaLume/releases/tag/4.9.1"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="最新リリース"></a>
   <a href="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml"><img src="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml/badge.svg" alt="互換性・安定性チェック"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-informational" alt="対応プラットフォーム：Windows と macOS">
   <img src="https://img.shields.io/badge/status-stable-brightgreen" alt="ステータス：安定版">
@@ -36,6 +36,7 @@ VocaLume はデスクトップアプリとブラウザ拡張機能で構成さ�
 
 **最近の更新**
 
+- **[4.9.1](./releases/4.9.1.md)** · 対訳表示で同じ短い段落が複数ある場合、最初の段落が消えても、スクロールして戻ると残りの段落に訳文が表示されます。YouTube のプレーヤーが切り替わると、古いプレーヤーから遅れて届く音声を破棄します。音声の取り込みを止めても、手動で設定した音量を維持します。デスクトップ版の依存パッケージの脆弱性も修正しました。
 - **[4.9.0](./releases/4.9.0.md)** · 日本語字幕を間のある箇所でより安定して区切り、音声が途切れると字幕を自動で隠します。原文と訳文のフォント、チャットの訳文の色を選べます。ページ翻訳は表示中の段落と選択したテキストを優先し、対応する Apple シリコン Mac では複数の段落を同時に翻訳できます。
 - **[4.8.0](./releases/4.8.0.md)** · 翻訳をオフにして原文だけを表示できます。YouTube では動画の音声だけを字幕にでき、タブ内のほかの音は入りません。ドラッグできるフローティング字幕に対応するサイトも増えました。
 - **[4.7.0](./releases/4.7.0.md)～[4.7.2](./releases/4.7.2.md)** · 配信 URL の字幕、音声返信、ページ・漫画・PDF の翻訳、選択式の Hy-MT3 1.8B モデル、原文 SRT の書き出し。
@@ -44,17 +45,17 @@ VocaLume はデスクトップアプリとブラウザ拡張機能で構成さ�
 
 ## ダウンロード
 
-**最新版：[VocaLume 4.9.0](https://github.com/4yuying/VocaLume/releases/tag/4.9.0)**。お使いのパソコンに合うファイルを選んでください。*Source code* のアーカイブは不要です。
+**最新版：[VocaLume 4.9.1](https://github.com/4yuying/VocaLume/releases/tag/4.9.1)**。お使いのパソコンに合うファイルを選んでください。*Source code* のアーカイブは不要です。
 
 | お使いのパソコン | インストーラー |
 | --- | --- |
-| Windows x64 | [VocaLume.Setup.4.9.0.exe](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume.Setup.4.9.0.exe) |
-| Mac · Apple シリコン（M1–M5） | [VocaLume-4.9.0-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0-arm64.dmg) |
-| Mac · Intel | [VocaLume-4.9.0.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0.dmg) |
-| ブラウザ拡張機能 · Windows（Chrome／Edge） | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension-windows.zip) |
-| ブラウザ拡張機能 · 共通版（Chrome／Edge／Opera GX、Windows 接続ツール同梱） | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension.zip) |
-| ブラウザ拡張機能 · Firefox 140 以降（ページとチャットの翻訳。タブ音声の字幕は非対応。[一時的な読み込み](./firefox-extension-install.md)） | [vocalume-extension-firefox.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension-firefox.zip) |
-| Linux x64 · 実験的 | [VocaLume-4.9.0.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0.AppImage) |
+| Windows x64 | [VocaLume.Setup.4.9.1.exe](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume.Setup.4.9.1.exe) |
+| Mac · Apple シリコン（M1–M5） | [VocaLume-4.9.1-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1-arm64.dmg) |
+| Mac · Intel | [VocaLume-4.9.1.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1.dmg) |
+| ブラウザ拡張機能 · Windows（Chrome／Edge） | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension-windows.zip) |
+| ブラウザ拡張機能 · 共通版（Chrome／Edge／Opera GX、Windows 接続ツール同梱） | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension.zip) |
+| ブラウザ拡張機能 · Firefox 140 以降（ページとチャットの翻訳。タブ音声の字幕は非対応。[一時的な読み込み](./firefox-extension-install.md)） | [vocalume-extension-firefox.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension-firefox.zip) |
+| Linux x64 · 実験的 | [VocaLume-4.9.1.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1.AppImage) |
 
 どの Mac か分からない場合は、** → この Mac について** で「チップ」または「プロセッサ」を確認してください。インストーラーはまだコード署名されていないため、Windows や macOS でセキュリティ警告が出ることがあります。リリースページの `SHA256SUMS.txt` でダウンロードしたファイルを確認できます（[手順・英語](./installation.md#verify-downloads)）。
 

@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/4yuying/VocaLume/releases/tag/4.9.0"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="Latest release"></a>
+  <a href="https://github.com/4yuying/VocaLume/releases/tag/4.9.1"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="Latest release"></a>
   <a href="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml"><img src="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml/badge.svg" alt="Compatibility and stability gates"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-informational" alt="Platforms: Windows and macOS">
   <img src="https://img.shields.io/badge/status-stable-brightgreen" alt="Status: stable">
@@ -36,6 +36,7 @@ VocaLume is a desktop app and browser extension. The app listens to your compute
 
 **Recent updates**
 
+- **[4.9.1](./docs/releases/4.9.1.md)** · In bilingual view, scroll back to a repeated short paragraph to finish translating it even if the first copy is gone. When YouTube replaces its player, VocaLume drops late audio from the old one. Stopping capture keeps your last manual volume setting. The desktop app also includes security fixes.
 - **[4.9.0](./docs/releases/4.9.0.md)** · Japanese captions split more reliably at pauses, and captions hide after a silence. Pick separate fonts for the original and the translation, and a color for translated live chat. Page translation starts with visible text and selections; supported Apple Silicon Macs can translate several paragraphs at once.
 - **[4.8.0](./docs/releases/4.8.0.md)** · Turn translation off to show the original only. Caption just the sound of a YouTube video, without other sounds in the tab. Drag the floating captions on more sites.
 - **[4.7.0](./docs/releases/4.7.0.md) – [4.7.2](./docs/releases/4.7.2.md)** · Livestream links, voice reply, page, manga and PDF translation, the optional Hy-MT3 1.8B model, and SRT export of the original text.
@@ -44,17 +45,17 @@ Update the desktop app and the extension together. Full list: [CHANGELOG](./CHAN
 
 ## Download
 
-**Latest: [VocaLume 4.9.0](https://github.com/4yuying/VocaLume/releases/tag/4.9.0)**. Pick the file for your computer; you do not need the *Source code* archives.
+**Latest: [VocaLume 4.9.1](https://github.com/4yuying/VocaLume/releases/tag/4.9.1)**. Pick the file for your computer; you do not need the *Source code* archives.
 
 | Your computer | Installer |
 | --- | --- |
-| Windows x64 | [VocaLume.Setup.4.9.0.exe](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume.Setup.4.9.0.exe) |
-| Mac · Apple Silicon (M1–M5) | [VocaLume-4.9.0-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0-arm64.dmg) |
-| Mac · Intel | [VocaLume-4.9.0.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0.dmg) |
-| Browser extension · Windows (Chrome / Edge) | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension-windows.zip) |
-| Browser extension · universal (Chrome / Edge / Opera GX; includes Windows setup) | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension.zip) |
-| Browser extension · Firefox 140+ (page and chat translation, no tab-audio captions; [temporary install](./docs/firefox-extension-install.md)) | [vocalume-extension-firefox.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension-firefox.zip) |
-| Linux x64 · experimental | [VocaLume-4.9.0.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0.AppImage) |
+| Windows x64 | [VocaLume.Setup.4.9.1.exe](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume.Setup.4.9.1.exe) |
+| Mac · Apple Silicon (M1–M5) | [VocaLume-4.9.1-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1-arm64.dmg) |
+| Mac · Intel | [VocaLume-4.9.1.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1.dmg) |
+| Browser extension · Windows (Chrome / Edge) | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension-windows.zip) |
+| Browser extension · universal (Chrome / Edge / Opera GX; includes Windows setup) | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension.zip) |
+| Browser extension · Firefox 140+ (page and chat translation, no tab-audio captions; [temporary install](./docs/firefox-extension-install.md)) | [vocalume-extension-firefox.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension-firefox.zip) |
+| Linux x64 · experimental | [VocaLume-4.9.1.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1.AppImage) |
 
 Not sure which Mac you have? Open ** → About This Mac** and check *Chip* or *Processor*. Installers are not code-signed yet, so Windows or macOS may show a security prompt; check your download against `SHA256SUMS.txt` on the release page ([how](./docs/installation.md#verify-downloads)).
 

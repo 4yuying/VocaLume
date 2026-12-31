@@ -1,8 +1,8 @@
 # Release and rollback guide
 
-The latest release is [4.9.0](https://github.com/4yuying/VocaLume/releases/tag/4.9.0). See the [4.9.0 release notes](4.9.0.md), [installation guide](../installation.md) and [changelog](../../CHANGELOG.md).
+The latest release is [4.9.1](https://github.com/4yuying/VocaLume/releases/tag/4.9.1). See the [4.9.1 release notes](4.9.1.md), [installation guide](../installation.md) and [changelog](../../CHANGELOG.md).
 
-For the unsigned 4.9.0 release, run the public build from main, then stage the successful run with the unsigned draft workflow. Verify the target commit, all twelve assets and the published checksums before marking it as latest. Use the numeric tag `4.9.0` for this flow. The signed workflow below uses a different tag format.
+For the unsigned 4.9.1 release, run the public build from main, then stage the successful run with the unsigned draft workflow. Verify the target commit, all twelve assets and the published checksums before marking it as latest. Use the numeric tag `4.9.1` for this flow. The signed workflow below uses a different tag format.
 
 VocaLume uses two release channels:
 

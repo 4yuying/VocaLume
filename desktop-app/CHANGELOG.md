@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.9.1] - 2026-12-31
+
+- Update the desktop WebSocket library to ws 8.23.4. Refresh tar, minimatch, glob and js-yaml in the dependency lockfile.
+
 ## [4.9.0] - 2026-12-28
 
 - Respect pauses in Japanese speech and retain repeated short phrases. Improve the handling of spoken requests.

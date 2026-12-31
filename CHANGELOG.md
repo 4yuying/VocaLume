@@ -2,6 +2,13 @@
 
 This file records user-facing changes. Public previews use `beta-vX.Y.Z` tags. Stable releases use `X.Y.Z` or `vX.Y.Z` tags.
 
+## 4.9.1 - 2026-12-31
+
+- Resume translation of repeated short paragraphs in bilingual view when scrolling back after the page removes the first queued copy. Share a single request across the remaining copies.
+- Drop late audio packets when YouTube replaces the video element in Video sound only mode.
+- Keep the last volume set in the player when capture stops, even after a quick drag back to the scaled level.
+- Update the desktop WebSocket library to ws 8.23.4. Refresh tar, minimatch, glob and js-yaml in the dependency lockfile.
+
 ## 4.9.0 - 2026-12-28
 
 - Keep short Japanese phrases on either side of a pause separate, including repeated words. Hide idle captions after the selected delay in both display modes.

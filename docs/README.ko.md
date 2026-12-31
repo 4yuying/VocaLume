@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/4yuying/VocaLume/releases/tag/4.9.0"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="최신 릴리스"></a>
+  <a href="https://github.com/4yuying/VocaLume/releases/tag/4.9.1"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="최신 릴리스"></a>
   <a href="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml"><img src="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml/badge.svg" alt="호환성 및 안정성 검사"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-informational" alt="플랫폼: Windows, macOS">
   <img src="https://img.shields.io/badge/status-stable-brightgreen" alt="상태: 안정 버전">
@@ -36,6 +36,7 @@ VocaLume은 데스크톱 앱과 브라우저 확장 프로그램으로 구성됩
 
 **최근 업데이트**
 
+- **[4.9.1](./releases/4.9.1.md)** · 원문과 번역을 함께 볼 때 같은 짧은 문단이 여러 번 나오면 첫 문단이 사라져도 다시 스크롤해 돌아왔을 때 나머지 문단에 번역이 표시됩니다. YouTube 플레이어가 바뀌면 이전 플레이어에서 늦게 도착한 소리를 버립니다. 녹음을 멈춰도 직접 조절한 음량이 유지됩니다. 데스크톱 앱의 의존 패키지 보안 문제도 수정했습니다.
 - **[4.9.0](./releases/4.9.0.md)** · 일본어 자막을 쉬는 지점에서 더 안정적으로 나누고, 음성이 없으면 자막을 자동으로 숨깁니다. 원문과 번역문의 글꼴, 채팅 번역문의 색상을 고를 수 있습니다. 웹페이지는 화면에 보이는 문단과 선택한 텍스트를 먼저 번역하며, 지원되는 Apple Silicon Mac에서는 여러 문단을 동시에 번역할 수 있습니다.
 - **[4.8.0](./releases/4.8.0.md)** · 번역을 끄고 원문만 볼 수 있습니다. YouTube에서는 탭의 다른 소리 없이 영상 소리만 자막으로 만들 수 있습니다. 끌어서 옮기는 플로팅 자막을 더 많은 사이트에서 지원합니다.
 - **[4.7.0](./releases/4.7.0.md)~[4.7.2](./releases/4.7.2.md)** · 라이브 방송 URL 자막, 음성 답장, 페이지·만화·PDF 번역, 선택형 Hy-MT3 1.8B 모델, 원문 SRT 내보내기.
@@ -44,17 +45,17 @@ VocaLume은 데스크톱 앱과 브라우저 확장 프로그램으로 구성됩
 
 ## 다운로드
 
-**최신 버전: [VocaLume 4.9.0](https://github.com/4yuying/VocaLume/releases/tag/4.9.0)**. 내 컴퓨터에 맞는 파일을 고르세요. *Source code* 압축 파일은 필요 없습니다.
+**최신 버전: [VocaLume 4.9.1](https://github.com/4yuying/VocaLume/releases/tag/4.9.1)**. 내 컴퓨터에 맞는 파일을 고르세요. *Source code* 압축 파일은 필요 없습니다.
 
 | 내 컴퓨터 | 설치 파일 |
 | --- | --- |
-| Windows x64 | [VocaLume.Setup.4.9.0.exe](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume.Setup.4.9.0.exe) |
-| Mac · Apple Silicon (M1–M5) | [VocaLume-4.9.0-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0-arm64.dmg) |
-| Mac · Intel | [VocaLume-4.9.0.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0.dmg) |
-| 브라우저 확장 프로그램 · Windows (Chrome／Edge) | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension-windows.zip) |
-| 브라우저 확장 프로그램 · 공용 (Chrome／Edge／Opera GX, Windows 연결 도구 포함) | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension.zip) |
-| 브라우저 확장 프로그램 · Firefox 140 이상(페이지·채팅 번역, 탭 음성 자막 미지원, [임시 설치](./firefox-extension-install.md)) | [vocalume-extension-firefox.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension-firefox.zip) |
-| Linux x64 · 실험적 | [VocaLume-4.9.0.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume-4.9.0.AppImage) |
+| Windows x64 | [VocaLume.Setup.4.9.1.exe](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume.Setup.4.9.1.exe) |
+| Mac · Apple Silicon (M1–M5) | [VocaLume-4.9.1-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1-arm64.dmg) |
+| Mac · Intel | [VocaLume-4.9.1.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1.dmg) |
+| 브라우저 확장 프로그램 · Windows (Chrome／Edge) | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension-windows.zip) |
+| 브라우저 확장 프로그램 · 공용 (Chrome／Edge／Opera GX, Windows 연결 도구 포함) | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension.zip) |
+| 브라우저 확장 프로그램 · Firefox 140 이상(페이지·채팅 번역, 탭 음성 자막 미지원, [임시 설치](./firefox-extension-install.md)) | [vocalume-extension-firefox.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension-firefox.zip) |
+| Linux x64 · 실험적 | [VocaLume-4.9.1.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1.AppImage) |
 
 어떤 Mac인지 모르겠다면 ** → 이 Mac에 관하여**에서 「칩」 또는 「프로세서」를 확인하세요. 설치 파일은 아직 코드 서명이 되어 있지 않아 Windows나 macOS에서 보안 경고가 나타날 수 있습니다. 릴리스 페이지의 `SHA256SUMS.txt`로 다운로드한 파일을 확인할 수 있습니다([방법, 영어](./installation.md#verify-downloads)).
 

@@ -1,6 +1,6 @@
 # VocaLume browser extension for Windows
 
-1. Download [the Windows x64 App](https://github.com/4yuying/VocaLume/releases/download/4.9.0/VocaLume.Setup.4.9.0.exe) and [the Windows extension](https://github.com/4yuying/VocaLume/releases/download/4.9.0/vocalume-extension-windows.zip) from the [4.9.0 release](https://github.com/4yuying/VocaLume/releases/tag/4.9.0). Run the App installer and complete **Quick Start** to download the models.
+1. Download [the Windows x64 App](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume.Setup.4.9.1.exe) and [the Windows extension](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension-windows.zip) from the [4.9.1 release](https://github.com/4yuying/VocaLume/releases/tag/4.9.1). Run the App installer and complete **Quick Start** to download the models.
 2. Extract `vocalume-extension-windows.zip` to a permanent folder. Open `chrome://extensions` in Chrome, `edge://extensions` in Edge or `opera://extensions` in Opera GX. Enable **Developer mode**, select **Load unpacked**, and choose the folder containing `manifest.json`.
 3. Copy the 32-character extension ID shown by your browser. Open PowerShell in the extracted extension folder and replace `YOUR_EXTENSION_ID` with the copied ID.
 
