@@ -70,6 +70,52 @@ describe('ContinuousRecognition', () => {
     expect(recognizeWords).toHaveBeenCalledTimes(1)
   })
 
+  function watchDisplayPrefix(flow: ContinuousRecognition) {
+    const steady = vi.fn(flow['steady'].bind(flow))
+    flow['steady'] = steady
+    return steady
+  }
+
+  it('skips the display prefix at a cut but still remembers the words after it', async () => {
+    const flow = new ContinuousRecognition()
+    const steady = watchDisplayPrefix(flow)
+    const { engine, recognizeWords } = listener(conversation)
+    const first = caption(1, 0, 2)
+    expect((await flow.preview(engine, first.audio, RATE, first.evidence))?.shown).toBe('今日は買い物に行きました')
+    expect(steady).toHaveBeenCalledOnce()
+
+    const open = caption(1, 0, 3.9)
+    const preview = await flow.preview(engine, open.audio, RATE, open.evidence)
+    expect(preview?.text).toBe('今日は買い物に行きました')
+    expect(preview).not.toHaveProperty('shown')
+    expect(steady).toHaveBeenCalledOnce()
+    const end = preview!.guide!.endSample! / RATE
+    const closed = caption(1, 0, end)
+    expect(await flow.final(engine, closed.audio, RATE, closed.evidence))
+      .toMatchObject({ text: '今日は買い物に行きました', isFinal: true })
+    expect(flow.recall(RATE, caption(2, end, 4).evidence)).toBe('それから映画も')
+    expect(recognizeWords).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps an uncertain reading for the next look without building a hidden prefix', async () => {
+    const flow = new ContinuousRecognition()
+    const steady = watchDisplayPrefix(flow)
+    const { engine, recognizeWords } = listener([said('東京', .064, .352)])
+    const weak = caption(2, 0, 1.216)
+    const preview = await flow.preview(engine, weak.audio, RATE,
+      { ...weak.evidence, speechSeconds: .224, fragmentedOnset: true })
+    expect(preview?.text).toBe('')
+    expect(preview?.guide?.endSample).toBeUndefined()
+    expect(preview).not.toHaveProperty('shown')
+    expect(steady).not.toHaveBeenCalled()
+
+    const next = caption(2, 0, 1.536)
+    expect(await flow.glance(engine, next.audio, RATE, { ...next.evidence, glance: true }))
+      .toMatchObject({ text: '', shown: '東京' })
+    expect(steady).toHaveBeenCalledOnce()
+    expect(recognizeWords).toHaveBeenCalledTimes(2)
+  })
+
   it.each([
     { settled: false, from: 0, finalFrom: 1 },
     { settled: false, from: 1, finalFrom: 0 },

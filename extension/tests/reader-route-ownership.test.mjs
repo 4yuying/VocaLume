@@ -20,6 +20,7 @@ function fixture(mode='bilingual',max=true) {
     pending:0,done:0,failed:0,skipped:0, observer:{unobserve(){},observe:el=>observed.push(el)}};
   const env=vm.createContext({
     page,queue,memo:new Map(),looks:new Map(),unread:new Set(),location:{href:'first'},scrollY:0,
+    document:{visibilityState:'visible'},innerWidth:960,innerHeight:600,
     extensionOn:true,contextLost:false,epoch:1,settings:{desktop:true,target:'zh',glossary:[]},
     T:{directionFor:()=> 'en-zh', isTranslatable:()=>true, matchingTerms:()=>[],readingTerms:()=>[],readerParts:t=>[t],articlePieces:t=>[t]},
     pageLang:()=> 'en',parallel:()=>max,automaticPageAllowed:el=>el.isConnected && !el.denied,blockSource:el=>el.source,
@@ -578,6 +579,153 @@ for (const max of [false,true]) test('two live duplicates recover one unsent req
   assert.deepEqual([f.page.pending,f.page.done,f.page.failed],[0,2,0]);
 });
 
+// The observer supplies intersections, not permission to bypass the page queue.
+function returning(max=true) {
+  const f=fixture('bilingual',max), listeners=new Set();
+  const {queueReadingRange}=batch(f);
+  const doc=f.env.document;
+  Object.assign(doc,{visibilityState:'visible',querySelectorAll:()=>[],
+    addEventListener:(event,fn)=>{assert.equal(event,'visibilitychange'); listeners.add(fn);},
+    removeEventListener:(event,fn)=>{assert.equal(event,'visibilitychange'); listeners.delete(fn);}});
+  let top=-2400;
+  const text='They opened the garden to visitors.';
+  const owner=f.add(text), b=f.add(text), c=f.add(text);
+  for(const el of [owner,b,c]) {
+    el.rank=0;
+    el.getBoundingClientRect=()=>({top,bottom:top+20,left:8,right:300});
+  }
+  const deliver=(...elements)=>{top=30; queueReadingRange(elements,true);};
+  async function remove({early=false,hidden=false,pieces=1}={}) {
+    deliver(owner,b,c);
+    assert.equal(f.queue.length,pieces);
+    top=-2400;
+    owner.isConnected=false;
+    f.detach(owner);
+    if(early) deliver(b,c);
+    if(hidden) doc.visibilityState='hidden';
+    for(let i=0;i<pieces;i++) await f.dispatch();
+    await settle();
+    assert.equal(f.calls.length,0);
+  }
+  const show=()=>{
+    doc.visibilityState='visible';
+    for(const fn of [...listeners]) fn();
+    assert.equal(listeners.size,0);
+  };
+  return {...f,b,c,deliver,remove,doc,listeners,show};
+}
+
+for(const max of [false,true]) for(const early of [false,true])
+  test('removed queued owner, return before release='+early+', parallel='+max,async()=>{
+    const f=returning(max), {b,c}=f;
+    const terms=[{source:'garden',target:'庭園'}];
+    f.env.settings.glossary=terms;
+    f.env.T.matchingTerms=(_text,list)=>list;
+    f.env.T.readingTerms=(_text,_direction,_context,list)=>list;
+    await f.remove({early});
+    if(!early) {
+      assert.deepEqual([f.queue.length,f.page.pending,f.page.failed],[0,0,0]);
+      assert.deepEqual(f.observed,[b,c]);
+      f.deliver(b,c);
+    }
+    f.deliver(c,b);
+    assert.deepEqual([f.queue.length,f.page.pending],[1,2]);
+    const sent=f.dispatch();
+    assert.deepEqual(f.calls[0].terms,terms);
+    f.calls[0].resolve('庭園');
+    await sent; await settle();
+    f.deliver(b,c);
+    assert.deepEqual(f.paints,[[b,'庭園'],[c,'庭園']]);
+    assert.deepEqual([f.calls.length,f.queue.length,f.page.pending,f.page.done,f.page.failed],[1,0,0,2,0]);
+  });
+
+for(const phase of ['lost','intersection','queued','restore']) test('hidden returned copies wait for visibility — '+phase,async()=>{
+  const f=returning(), {b,c}=f;
+  await f.remove({hidden:phase==='lost'||phase==='restore'});
+  if(phase==='intersection') {
+    f.doc.visibilityState='hidden';
+    f.deliver(b,c);
+  } else if(phase==='queued') {
+    assert.equal(f.queue.length,0);
+    f.deliver(b,c);
+    f.doc.visibilityState='hidden';
+    const blocked=f.dispatch();
+    assert.equal(f.calls.length,0);
+    await blocked; await settle();
+  }
+  assert.deepEqual([f.listeners.size,f.queue.length,f.page.pending,f.page.failed],[1,0,0,0]);
+  f.observed.length=0;
+  if(phase==='restore') {
+    f.page.active=false;
+    vm.runInContext(part('function clearPage(', 'function stopPage(')+'clearPage()',f.env);
+    assert.equal(f.listeners.size,0);
+  }
+  f.show();
+  assert.deepEqual(f.observed,phase==='restore'?[]:[b,c]);
+  assert.equal(f.queue.length,0);
+  f.deliver(...f.observed);
+  if(phase==='restore') return assert.equal(f.queue.length,0);
+  assert.equal(f.queue.length,1);
+  const sent=f.dispatch();
+  f.calls[0].resolve('庭園');
+  await sent; await settle();
+  assert.deepEqual([f.calls.length,f.page.done,f.page.pending],[1,2,0]);
+});
+
+for(const change of ['private','edited','reference','settings','disabled','route']) test('parked copy rechecks '+change,async()=>{
+  const f=returning(), {b,c}=f;
+  await f.remove();
+  assert.equal(f.queue.length,0);
+  if(change!=='route') f.detach(c);
+  if(change==='private') b.denied=true;
+  if(change==='edited') b.source='Different sentence.';
+  if(change==='reference') {
+    b.matches=q=>q.startsWith(':is(main > article,');
+    f.env.T.articleHeading=()=> 'Different article.';
+  }
+  if(change==='settings') { f.env.settings.glossary=[{source:'garden',target:'園'}]; f.env.epoch++; }
+  if(change==='disabled') f.env.extensionOn=false;
+  if(change==='route') f.env.location.href='second';
+  if(change==='route') f.deliver(b,c);
+  else f.deliver(b);
+  await settle();
+  assert.deepEqual([f.queue.length,f.calls.length,f.page.pending,f.paints.length],[0,0,0,0]);
+});
+
+for(const ok of [true,false]) test('a separately returning copy shares the first outcome, success='+ok,async()=>{
+  const f=returning(), {b,c}=f;
+  await f.remove();
+  assert.equal(f.queue.length,0);
+  f.deliver(b);
+  const sent=f.dispatch();
+  if(ok) f.calls[0].resolve('庭園');
+  else f.calls[0].reject(Error('cancelled'));
+  await sent; await settle();
+  f.deliver(c);
+  await settle();
+  assert.deepEqual([f.calls.length,f.queue.length,f.page.pending],[1,0,0]);
+  assert.deepEqual([f.page.done,f.page.failed],ok?[2,0]:[0,2]);
+  assert.deepEqual(f.paints,ok?[[b,'庭園'],[c,'庭園']]:[]);
+});
+
+test('a late returning sibling cannot replay an already dispatched prefix',async()=>{
+  const f=returning(), {b,c}=f;
+  f.env.T.articlePieces=()=>['First.','Second.'];
+  await f.remove({pieces:2});
+  assert.equal(f.queue.length,0);
+  f.deliver(b);
+  assert.equal(f.queue.length,2);
+  const sent=f.dispatch();
+  f.detach(b);
+  const blocked=f.dispatch();
+  assert.equal(f.calls.length,1);
+  f.calls[0].resolve('前段');
+  await Promise.all([sent,blocked]); await settle();
+  f.deliver(c);
+  await settle();
+  assert.deepEqual([f.calls.length,f.queue.length,f.page.pending,f.page.failed,f.paints.length],[1,0,0,1,0]);
+});
+
 test('a shared provider failure never promotes a duplicate or repeats inference', async()=>{
   const f=fixture(), a=f.add(), b=f.add();
   const first=[f.start(a),f.start(b)], pending=f.dispatch();
@@ -822,4 +970,254 @@ test('cancelling an obsolete piece preserves the newer memo for the same key',as
   await old;
   assert.equal(f.env.memo.get(key),fresh);
   assert.equal(f.calls.length,0);
+});
+
+// A parked sibling can join work started by a different, newly visible card.
+// The actual sender can already be in flight or merely waiting for a lane.
+for (const started of [false,true]) test('a failed joined request is spent for a late parked sibling, started='+started,async()=>{
+  const f=returning(), {b,c}=f;
+  await f.remove();
+  const d=f.add(b.source);
+  d.rank=0;
+  f.deliver(d);
+  const inFlight=started && f.dispatch();
+  f.deliver(b);
+  const sent=inFlight || f.dispatch();
+  assert.deepEqual([f.calls.length,f.queue.length,f.page.pending],[1,0,2]);
+  f.calls[0].reject(Error('offline'));
+  await sent; await settle();
+  assert.deepEqual([f.page.pending,f.page.failed,f.env.memo.size],[0,2,0]);
+  f.deliver(c);
+  await settle();
+  assert.deepEqual([f.calls.length,f.queue.length,f.page.pending,f.page.failed],[1,0,0,3]);
+  assert.deepEqual(f.paints,[]);
+});
+
+// No childList or characterData mutation. Use the actual source normalizer
+// and automatic privacy filter on b instead of editing its fixture source.
+for (const privateNow of [false,true]) test('a parked element changes by style or privacy attribute only, private='+privateNow,async()=>{
+  const f=returning(), {b,c}=f;
+  const leaf={nodeType:3,nodeValue:b.source.replace(' to ','\nto ')};
+  let pre=false, denied=false, marked=true;
+  Object.assign(b,{nodeType:1,tagName:'DIV',firstChild:leaf,lastChild:leaf,childNodes:[leaf],
+    querySelectorAll:()=>[],closest:s=>denied && s.includes('[data-private]') ? b : null,
+    removeAttribute:name=>{if(name==='data-vlr-block') marked=false;}});
+  f.env.T.elementText=globalThis.VocaLumeReaderText.elementText;
+  f.env.getComputedStyle=()=>({whiteSpace:pre?'pre-line':'normal',visibility:'visible',opacity:'1'});
+  const real=vm.runInContext('(()=>{'+part('const blockSource =','function renderBlock(')+
+    part('const restrictedBlock =','function collectBlocks(')+'return {blockSource,automaticPageAllowed};})()',f.env);
+  const {blockSource,automaticPageAllowed}=f.env;
+  f.env.blockSource=el=>el===b?real.blockSource(el):blockSource(el);
+  f.env.automaticPageAllowed=(el,s)=>el===b?real.automaticPageAllowed(el,s):automaticPageAllowed(el,s);
+  assert.equal(real.blockSource(b),b.source);
+  await f.remove();
+  f.detach(c);
+  f.observed.length=0;
+  denied=privateNow;
+  pre=!privateNow;
+  assert.equal(real.blockSource(b),privateNow?'':leaf.nodeValue);
+  f.deliver(b);
+  await settle();
+  if(privateNow) {
+    assert.deepEqual([f.calls.length,f.queue.length,f.page.pending],[0,0,0]);
+    assert.deepEqual([f.page.blocks.has(b),marked],[false,false]);
+    return;
+  }
+  // A clean re-registration may wait for a fresh intersection.
+  if(!f.queue.length && f.observed.includes(b)) f.deliver(b);
+  assert.equal(f.queue.length,1);
+  const sent=f.dispatch();
+  assert.equal(f.calls[0].text,leaf.nodeValue);
+  f.calls[0].resolve('花園對外開放。');
+  await sent; await settle();
+  assert.deepEqual([f.calls.length,f.page.pending,f.page.done,f.page.failed],[1,0,1,0]);
+  assert.deepEqual(f.paints,[[b,'花園對外開放。']]);
+});
+
+// Request admission succeeded while both identical blocks were public.
+// Observe commits, including transient writes that cleanup might later undo.
+function pendingVisibility(mode) {
+  const f=fixture(mode), writes=[], reads=new Map(), observers=new Set();
+  f.env.document.defaultView={MutationObserver:class {
+    constructor(fn){this.notify=fn;this.pending=[];this.targets=new Map();}
+    observe(target,options){this.targets.set(target,options);observers.add(this);}
+    takeRecords(){return this.pending.splice(0);}
+    disconnect(){this.takeRecords();this.targets.clear();observers.delete(this);}
+  }};
+  const change=(target,attributeName,deliver=false)=>{
+    for(const o of observers) for(let n=target;n;n=n.parentElement){
+      const options=o.targets.get(n);
+      if(!options || (n!==target && !options.subtree)) continue;
+      if(attributeName ? !options.attributeFilter.includes(attributeName) : !options.childList) continue;
+      o.pending.push({type:attributeName?'attributes':'childList',target,attributeName,addedNodes:[],removedNodes:[]});
+      if(deliver) o.notify(o.takeRecords());
+      break;
+    }
+  };
+  const paint=f.env.renderBlock;
+  f.env.renderBlock=(el,value)=>{
+    paint(el,value);
+    f.page.blocks.get(el).output.contains=()=>false;
+  };
+  const add=()=>{
+    const el=f.add(), leaf={nodeType:3,nodeValue:el.source};
+    el.ownerDocument=f.env.document;
+    Object.assign(el,{nodeType:1,tagName:'DIV',firstChild:leaf,lastChild:leaf,childNodes:[leaf],
+      childElementCount:0,parts:[el.source],querySelectorAll:()=>[],attrs:{},css:{},
+      getAttribute:k=>el.attrs[k]??null,closest:q=>el.private && q.includes('[data-private]')?el:null});
+    return el;
+  };
+  const a=add(), b=add();
+  f.env.document.querySelectorAll=()=>[];
+  f.env.T.elementText=globalThis.VocaLumeReaderText.elementText;
+  f.env.getComputedStyle=el=>{
+    reads.set(el,(reads.get(el)||0)+1);
+    return {whiteSpace:'normal',display:'block',visibility:'visible',opacity:'1',clip:'auto',...el.css};
+  };
+  const real=vm.runInContext('(()=>{'+part('const blockSource =','function renderBlock(')+
+    part('const restrictedBlock =','function collectBlocks(')+'return {blockSource,automaticPageAllowed};})()',f.env);
+  Object.assign(f.env,real);
+  const swap=f.env.applySwap;
+  f.env.applySwap=(layout,value)=>{writes.push(layout.base);return swap(layout,value);};
+  return {...f,a,b,reads,targets:writes,change,observers};
+}
+
+const lateChanges={
+  private:el=>{el.private=true;},
+  visibility:el=>{el.attrs.class='concealed';el.css.visibility='hidden';},
+  display:el=>{el.attrs.style='display:none';el.css.display='none';},
+  opacity:el=>{el.attrs.style='opacity:0';el.css.opacity='0';},
+  clip:el=>{el.attrs.style='clip:rect(0,0,0,0)';el.css.clip='rect(0px, 0px, 0px, 0px)';},
+  clipPath:el=>{el.attrs.class='clipped';el.css.clipPath='inset(100%)';}
+};
+for(const mode of ['bilingual','replace']) for(const [name,hide] of Object.entries(lateChanges))
+  test('late page visibility: '+mode+' / '+name,async()=>{
+    const f=pendingVisibility(mode), {a,b}=f;
+    const work=[f.start(a),f.start(b)], sent=f.dispatch();
+    assert.equal(f.calls.length,1);
+    const call=f.calls[0], reads=f.reads.get(b);
+    if(mode==='bilingual') call.preview('舊');
+    hide(a);
+    f.change(a,name==='private'?'data-private':a.attrs.class?'class':'style');
+    if(mode==='bilingual' && name!=='clipPath') {
+      call.preview('晚');
+      assert.equal(f.page.blocks.has(a),false,'revoke before the final arrives');
+    }
+    call.resolve('花園');
+    await Promise.all([...work,sent]); await settle();
+    assert.deepEqual([f.calls.length,f.queue.length,f.page.pending,f.page.done,f.page.failed],[1,0,0,1,0]);
+    assert.equal(f.reads.get(b),reads,'unchanged public copy needs no extra style read');
+    assert.equal(f.observers.size,0);
+    assert.equal(f.page.blocks.has(a),false);
+    if(mode==='replace') assert.deepEqual(f.targets,[b]);
+    else {
+      assert.deepEqual(f.paints.filter(([el])=>el===a).map(([,value])=>value),['舊…',null]);
+      assert.deepEqual(f.paints.filter(([el])=>el===b).map(([,value])=>value),['花園']);
+    }
+    vm.runInContext(part('function clearPage(', 'function stopPage(')+'clearPage()',f.env);
+    assert.equal(f.page.blocks.size,0);
+    if(mode==='replace') assert.deepEqual(f.restored,['花園']);
+    else assert.deepEqual(f.paints.at(-1),[b,null]);
+  });
+
+test('late page visibility: private descendant on a waiting copy leaves the sender public',async()=>{
+  const f=pendingVisibility('bilingual'), {a,b}=f;
+  let denied=false;
+  b.childElementCount=1;
+  const child={nodeType:1,tagName:'SPAN',childNodes:[],hasAttribute:name=>denied && name==='data-private',matches:s=>denied && s.includes('[data-private]'),closest:()=>null};
+  b.childNodes.push(child);
+  b.firstChild.nextSibling=b.lastChild=child;
+  b.querySelectorAll=()=>[child];
+  b.querySelector=s=>denied && s==='[data-private]'?child:null;
+  const work=[f.start(a),f.start(b)], sent=f.dispatch();
+  denied=true;
+  child.parentElement=b;
+  f.change(child,'data-private',true);
+  f.calls[0].resolve('花園');
+  await Promise.all([...work,sent]);
+  assert.deepEqual(f.paints,[[a,'花園']]);
+  assert.deepEqual([f.calls.length,f.page.pending,f.page.done,f.page.failed],[1,0,1,0]);
+});
+
+test('late page visibility: restore an earlier BR write and decline the next one',async()=>{
+  const f=pendingVisibility('replace'), {a}=f;
+  a.parts=['The garden is open.','The gate is green.'];
+  a.firstChild.nodeValue=a.parts.join(' ');
+  const work=f.start(a), first=f.dispatch(), second=f.dispatch();
+  f.calls[0].resolve('花園開放。');
+  await first; await settle();
+  assert.deepEqual(f.writes,['花園開放。']);
+  a.private=true;
+  f.change(a,'data-private');
+  f.calls[1].resolve('綠色的門。');
+  await Promise.all([work,second]);
+  assert.deepEqual(f.writes,['花園開放。']);
+  assert.deepEqual(f.restored,['花園開放。']);
+  assert.deepEqual([f.page.pending,f.page.done,f.page.failed],[0,0,0]);
+});
+
+for(const mode of ['bilingual','replace']) for(const attr of ['data-sensitive','data-personal','data-secret','insert'])
+  test('late page visibility: '+mode+' / empty child / '+attr,async()=>{
+    const f=pendingVisibility(mode), {a,b}=f;
+    let denied=false;
+    const child={parentElement:b,nodeType:1,tagName:'SPAN',childNodes:[],closest:()=>null,
+      hasAttribute:name=>denied && name===(attr==='insert'?'data-no-translate':attr),
+      matches:s=>denied && s.includes('['+(attr==='insert'?'data-no-translate':attr)+']')};
+    function append(){
+      b.childElementCount=1;
+      b.childNodes.push(child);
+      b.firstChild.nextSibling=b.lastChild=child;
+      b.querySelectorAll=()=>[child];
+    }
+    if(attr!=='insert') append();
+    const work=[f.start(a),f.start(b)], sent=f.dispatch();
+    denied=true;
+    if(attr==='insert'){append();f.change(b,null);}
+    else f.change(child,attr,true);
+    f.calls[0].resolve('花園');
+    await Promise.all([...work,sent]);
+    if(mode==='replace') assert.deepEqual(f.targets,[a]);
+    else assert.deepEqual(f.paints,[[a,'花園']]);
+    assert.deepEqual([f.calls.length,f.page.pending,f.page.done,f.page.failed,f.observers.size],[1,0,1,0,0]);
+  });
+
+test('late page visibility: edited text fails admission without leaking a busy slot',async()=>{
+  const f=pendingVisibility('bilingual'), {a,b}=f;
+  f.detach(b); // This case only starts the first block.
+  const work=f.start(a), sent=f.dispatch();
+  a.firstChild.nodeValue='Recovery phrase:';
+  f.calls[0].resolve('花園');
+  await Promise.all([work,sent]);
+  assert.deepEqual(f.paints,[]);
+  assert.deepEqual([f.calls.length,f.queue.length,f.page.blocks.size,f.page.pending,f.observers.size],[1,0,0,0,0]);
+});
+
+for(const mode of ['bilingual','replace']) for(const display of ['none','contents'])
+  test('late page visibility: '+mode+' / data-state changes to '+display,async()=>{
+    const f=pendingVisibility(mode), {a,b}=f;
+    b.attrs['data-state']='open';
+    // checkVisibility is false both for a hidden box and an allowed display:contents root.
+    b.checkVisibility=()=>!['none','contents'].includes(b.css.display);
+    const work=[f.start(a),f.start(b)], sent=f.dispatch();
+    b.attrs['data-state']='closed';
+    b.css.display=display;
+    f.change(b,'data-state');
+    assert.equal(f.env.automaticPageAllowed(b,b.source),display==='contents');
+    f.calls[0].resolve('花園');
+    await Promise.all([...work,sent]); await settle();
+    const targets=mode==='replace' ? f.targets : f.paints.map(([el])=>el);
+    assert.ok(targets.includes(a));
+    assert.deepEqual([f.calls.length,f.page.pending,f.page.done,f.page.failed,targets.includes(b)],
+      [1,0,display==='contents'?2:1,0,display==='contents']);
+  });
+
+test('late page visibility: an explicit selection keeps its own cancellation rules',async()=>{
+  const f=pendingVisibility('replace'), {a}=f;
+  const manual=vm.runInContext('swapGroup',f.env);
+  const task=manual({el:a,text:a.source,index:0},{priority:true,local:true,cancelled:()=>false});
+  const sent=f.dispatch();
+  a.private=true;
+  f.calls[0].resolve('手動選取');
+  await Promise.all([task,sent]);
+  assert.deepEqual(f.writes,['手動選取']);
 });

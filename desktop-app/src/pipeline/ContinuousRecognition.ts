@@ -732,6 +732,11 @@ export class ContinuousRecognition {
     if (heardPrefix && (!spoken || (opening && /[はがを]$/u.test(heardPrefix) &&
         letters(preview).startsWith(heardPrefix)))) preview = heardPrefix
     const result: STTResult = { text: !uncertain && (spoken || heardPrefix) ? preview : '', language: 'ja', isFinal: false, timestamp: Date.now(), guide }
+    if (found || uncertain) {
+      // Keep the full reading for the next preview, including words beyond a cut.
+      this.look = { segment, end, words }
+      return result
+    }
     // Until the caption is sure to be speech, show only what two readings agree on.
     // While the speaker goes on, leave out the newest words, which still change,
     // except when they complete a statement.
@@ -739,7 +744,7 @@ export class ContinuousRecognition {
     const ending = captionEnding(result.text)
     const open = end - source.speechEnd < WORD_DONE_SECONDS * rate && ending !== 'sentence' && ending !== 'statement'
     const early = !result.text || (open && steady && letters(result.text).startsWith(letters(steady)))
-    if (!found && !uncertain) result.shown = this.show(early ? steady : result.text, evidence)
+    result.shown = this.show(early ? steady : result.text, evidence)
     return result
   }
 

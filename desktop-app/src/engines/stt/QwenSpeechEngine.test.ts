@@ -234,6 +234,47 @@ it('rejects invalid input and skips empty or pre-aborted audio', async () => {
   expect(h.launch).not.toHaveBeenCalled()
 })
 
+it('skips an all-zero second before checking the model or launching a worker', async () => {
+  const h = trial()
+  const silent = h.engine.processAudio(new Float32Array(16000), 16000)
+  expect(verifySpeechFile).not.toHaveBeenCalled()
+  expect(h.engine.warming).toBe(false)
+  await expect(silent).resolves.toBeNull()
+  expect(h.launch).not.toHaveBeenCalled()
+})
+
+it('checks the actual PCM, including sub-quantum values, and still validates every sample', async () => {
+  const h = trial(), w = await h.boot()
+  const silent = h.engine.processAudio(new Float32Array([0, -0, 1e-6, -1e-6]), 16000)
+  expect(w.writes).toHaveLength(0)
+  await expect(silent).resolves.toBeNull()
+  await expect(h.engine.processAudio(new Float32Array([0, Infinity]), 16000)).rejects.toThrow('Invalid speech sample')
+  await expect(h.engine.processAudio(new Float32Array([0.2, NaN]), 16000)).rejects.toThrow('Invalid speech sample')
+  await expect(h.engine.processAudio(new Float32Array(32), 0)).rejects.toThrow('Invalid speech rate')
+  expect(w.writes).toHaveLength(0)
+})
+
+it('preserves the smallest signed PCM values after silence and leaves an active job alone', async () => {
+  const h = trial(), w = await h.boot()
+  const samples = new Float32Array(16002)
+  samples.set([1 / 32767, -1 / 32767], 16000)
+  const first = h.engine.processAudio(samples, 16000)
+  await vi.waitFor(() => expect(w.writes).toHaveLength(3))
+  expect(Buffer.from(String(w.writes[0]!.pcm), 'base64')).toEqual(Buffer.alloc(32000))
+  expect(w.writes[1]).toMatchObject({ type: 'chunk', id: '1', seq: 1, pcm: 'AQD//w==' })
+  const ctl = new AbortController()
+  const silent = h.engine.processAudio(new Float32Array(16000), 16000, undefined, ctl.signal)
+  ctl.abort()
+  await expect(silent).resolves.toBeNull()
+  expect(w.writes).toHaveLength(3)
+  w.emit(end('1'))
+  expect((await first)?.text).toBe('音声')
+  const next = h.engine.processAudio(audio, 16000)
+  await vi.waitFor(() => expect(w.writes.at(-1)).toMatchObject({ type: 'transcribe', id: '2' }))
+  w.emit(end('2'))
+  expect((await next)?.text).toBe('音声')
+})
+
 it('serializes requests, sends cancel, ignores late terminals and preserves repeated speech', async () => {
   const h = trial(), w = await h.boot()
   const controller = new AbortController()
@@ -313,7 +354,7 @@ it('bounds a silent startup and reaps a child ignoring EOF', async () => {
 it('cancels between chunks without submitting the discarded transcription', async () => {
   const h = trial(), w = await h.boot()
   const controller = new AbortController()
-  const task = h.engine.processAudio(new Float32Array(32000), 16000, undefined, controller.signal)
+  const task = h.engine.processAudio(new Float32Array(32000).fill(0.5, 0, 1), 16000, undefined, controller.signal)
   controller.abort()
   expect(await task).toBeNull()
   expect(w.writes.map(m => m.type)).toEqual(['chunk', 'cancel'])
@@ -382,7 +423,7 @@ for (const stage of ['chunk', 'transcribe']) it('recovers unsent work after miss
   const h = trial(), w = await h.boot()
   vi.useFakeTimers()
   const ctl = new AbortController(), queued = new AbortController()
-  const first = h.engine.processAudio(new Float32Array(32001), 16000, undefined, ctl.signal)
+  const first = h.engine.processAudio(new Float32Array(32001).fill(0.5, 0, 1), 16000, undefined, ctl.signal)
   if (stage === 'transcribe') {
     await vi.waitFor(() => expect(w.writes.at(-1)?.type).toBe('transcribe'))
   }
@@ -615,6 +656,39 @@ it('stops a cancelled explicit startup immediately without cancelling a later se
   await loading
   next.abort()
   expect(h.workers[1]!.child.stdin.writableEnded).toBe(false)
+})
+
+it('keeps repeated streaming finals across a silent second on Windows', async () => {
+  host('win32', 'x64', {})
+  const h = trial(), w = await h.boot()
+  const recognition = new StreamingRecognition(() => 'ja')
+  const rate = 16000
+  const spoken = Float32Array.from({ length: rate }, (_, i) => i % 32 < 16 ? .25 : -.25)
+  const phrase = 'また明日。'
+  // Even a silent request would get a plausible, repeated sentence from this worker.
+  w.child.stdin.on('data', () => {
+    const message = w.writes.at(-1)!
+    if (message.type === 'transcribe') queueMicrotask(() => w.emit(end(String(message.id), phrase)))
+  })
+  const final = (pcm: Float32Array, index: number, speechSeconds: number) =>
+    recognition.process(h.engine, pcm, rate, {
+      segment: 'win:' + index, captureStartSample: index * rate, captureEndSample: (index + 1) * rate,
+      speechSeconds, speechEndSample: speechSeconds * rate
+    }, true)
+
+  const expected = { text: phrase, language: 'ja', isFinal: true }
+  const first = await final(spoken, 0, 1)
+  expect(first).toMatchObject(expected)
+  expect(await final(new Float32Array(rate), 1, 0)).toBeNull()
+  expect(w.writes.length).toBe(2)
+  const repeated = await final(spoken, 2, 1)
+  expect(repeated).toMatchObject(expected)
+  expect(repeated).not.toBe(first)
+  expect(first).toMatchObject(expected)
+  expect(w.writes.map(({ type, id }) => [type, id])).toEqual([
+    ['chunk', '1'], ['transcribe', '1'], ['chunk', '2'], ['transcribe', '2']
+  ])
+  expect(h.launch).toHaveBeenCalledOnce()
 })
 
 it('retires a streaming final on context reset without restarting or replaying it', async () => {

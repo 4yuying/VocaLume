@@ -41,12 +41,20 @@ const sha = '416e10c15b4a3d9002bd337d18fc450233fdf68502b6e10d1379d2789838afd0'
 const supported = (x: unknown): x is 'ja' | 'zh' | 'yue' | 'en' | 'ko' =>
   x === 'ja' || x === 'zh' || x === 'yue' || x === 'en' || x === 'ko'
 
-function encode(samples: Float32Array): Buffer {
-  const pcm = Buffer.allocUnsafe(samples.length * 2)
+function encode(samples: Float32Array): Buffer | null {
+  // An all-zero PCM request can still produce text. Skip only digital silence,
+  // keeping the original length, quiet samples and leading pauses for speech.
+  let pcm: Buffer | null = null
   for (let i = 0; i < samples.length; i++) {
     const x = samples[i]!
     if (!Number.isFinite(x)) throw new Error('Invalid speech sample')
-    pcm.writeInt16LE(Math.round(Math.max(-1, Math.min(1, x)) * 32767), 2 * i)
+    const value = Math.round(Math.max(-1, Math.min(1, x)) * 32767)
+    if (!pcm) {
+      if (value === 0) continue
+      pcm = Buffer.allocUnsafe(samples.length * 2)
+      if (i) pcm.fill(0, 0, 2 * i)
+    }
+    pcm.writeInt16LE(value, 2 * i)
   }
   return pcm
 }
@@ -196,6 +204,7 @@ export class QwenSpeechEngine implements STTEngine {
     if (this.retired || !samples.length || signal?.aborted) return null
     if (!Number.isSafeInteger(rate) || rate <= 0) throw new Error('Invalid speech rate')
     const pcm = encode(samples)
+    if (!pcm) return null
     const generation = this.generation
     const s = this.ensure(false)
     void s.ready.promise.catch(() => {})

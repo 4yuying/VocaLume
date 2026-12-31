@@ -192,7 +192,7 @@
     // the remaining work for just a pair of labels.
     if (start && (jobs.length < 3 || jobs.some(job => !job.initial || !job.visible))) return null;
     for (const job of jobs) {
-      if (!lineCurrent(job)) return null;
+      if (!lineCurrent(job) || (job.group?.copy && document.visibilityState !== 'visible')) return null;
       const p = job.pack;
       if (!(job.owner.matches('p')
         ? T.safeShortBody(job.owner, p.text)
@@ -249,7 +249,10 @@
     const {jobs, text, reference, labels} = batch;
     const {direction, run, referenceCurrent} = jobs[0].pack;
     // A line reply can only complete for the registration that sent it.
-    for (const job of jobs) if (job.group) job.group.entry = job.pack.entry;
+    for (const job of jobs) if (job.group) {
+      job.group.entry = job.pack.entry;
+      if (job.group.dispatchState) job.group.dispatchState.sent = true;
+    }
     const parent = jobs[0].owner.parentElement;
     let results;
     try {
@@ -461,9 +464,11 @@
           // Only the first locally blocked fallback may release live copies.
           // A provider failure (even "cancelled") never grants a handoff.
           const error = new Error('cancelled');
-          if (share && !share.portHandoff && !message.pageHeading) {
+          if (share && !share.portHandoff && !message.pageHeading &&
+              (!share.copy || document.visibilityState === 'visible')) {
             error.lostOwner = share.entry;
             error.portHandoff = true;
+            error.copy = {epoch: generation, portHandoff: true};
           }
           throw error;
         }
@@ -480,7 +485,7 @@
     } finally { previews.delete(previewId); }
   }
   /** Translates one block of text into the reading language. Resolves '' when nothing to do. */
-  function translate(text, {priority = false, local = false, lang = pageLang(), plain = text, onPreview, owner, reviewed, sourceCurrent, portHandoff = false} = {}) {
+  function translate(text, {priority = false, local = false, lang = pageLang(), plain = text, onPreview, owner, reviewed, sourceCurrent, copy, portHandoff = false} = {}) {
     const source = String(text || '').trim();
     const direction = T.directionFor(plain, settings.target, lang);
     if (!direction || !T.isTranslatable(plain)) return Promise.resolve('');
@@ -552,6 +557,8 @@
     if (reviewed && (reviewed.key !== key || !reviewed.task || memo.get(key) !== reviewed.task)) return Promise.resolve('');
     let recycled;
     if (block && !reviewed) {
+      // A parked copy may have gained a different heading, language or line group.
+      if (copy && block.key !== key) throw Object.assign(new Error('cancelled'), {staleBlock: block});
       // Explicit re-observation and line batches invalidate the registration.
       // Simple recycled cards can share the actual outcome, including failure.
       const pending = page.pendingRuns?.get(memo.get(key));
@@ -559,6 +566,10 @@
       else if (pending?.owner === owner && pending.entry && pending.entry !== block) {
         if (pending.share && !pending.entry.superseded && !pending.waiter?.entry.superseded) recycled = pending;
         else memo.delete(key);
+      }
+      // Only link a surviving memo hit. Share a dispatch bit, never the task or sender.
+      if (copy && !copy.dispatchState?.sent && pending && memo.get(key) === pending.task) {
+        copy.dispatchState = (pending.dispatchState ??= {sent: !!pending.entry});
       }
       block.key = key;
       // A replacement can contain several groups. Any one may use its neighbour.
@@ -572,6 +583,8 @@
       (!sourceCurrent || sourceCurrent()) && (!usedHint || termContext() === context) &&
       (!usedHeading || (headingCurrent ? headingCurrent() : final && T.articleHeading(owner, page.blocks, direction, run) === heading)));
     if (!memo.has(key)) {
+      // A later intersection must not replay a sibling's failed request or prefix.
+      if (copy?.dispatchState?.sent) throw new Error('cancelled');
       let lostHint = false;
       const article = owner && !priority && !local && !glossary.length && !settings.glossary.length &&
         settings.desktop && page.mode === 'bilingual' && ['en-zh','ja-zh'].includes(direction) &&
@@ -598,10 +611,16 @@
       const look = !fill && block && parallel() && !priority && !local && !prose && !glossary.length && !settings.glossary.length &&
         settings.target === 'zh' && ['en-zh','ja-zh'].includes(direction) && page.mode === 'bilingual' && !owner.closest(CHATTER)
         ? {direction, run, joined, parts: parts.map(text => ({text}))} : undefined;
-      const group = {run, owner, portHandoff};
+      const group = {run, owner, portHandoff, copy};
+      if (copy) group.dispatchState = (copy.dispatchState ??= {sent: false});
       const jobs = parts.map((part, index) => schedule(async opener => {
         if (failed || generation !== epoch || !extensionOn || (!priority && owner && (page.run !== run || location.href !== page.route))) {
           throw new Error('cancelled');
+        }
+        if (copy && document.visibilityState !== 'visible') {
+          const error = new Error('cancelled');
+          if (!group.entry) error.parkCopy = copy;
+          throw error;
         }
         if ((sourceCurrent && !sourceCurrent()) || owner?.isConnected === false || (!priority && owner && ((block && page.blocks.get(owner) !== block) ||
             !automaticPageAllowed(owner, source) || (page.mode === 'bilingual' && blockSource(owner) !== source)))) {
@@ -614,6 +633,9 @@
             error.lostOwner = block;
             // Moving an unsent job must not reset a spent port handoff.
             error.portHandoff = portHandoff;
+            if (page.mode === 'bilingual') {
+              error.copy = copy || {epoch: generation, portHandoff, dispatchState: group.dispatchState};
+            }
           }
           if (fill && block && !priority && !local && parts.length === 1 && page.mode === 'bilingual') {
             error.lostFillOwner = block;
@@ -660,6 +682,7 @@
         // Never reuse a dispatched prefix, context or private recovery job.
         if (block) {
           group.entry = block;
+          if (group.dispatchState) group.dispatchState.sent = true;
           group.share = parts.length === 1 && page.mode === 'bilingual' && !priority && !local &&
             !inputCurrent && !fill && !pack && !glossary.length && !settings.glossary.length;
         }
@@ -678,6 +701,7 @@
             part.length >= 10 && part.length <= 230 && owner?.matches(':is(article,article > section) > :is(h1,h2,h3)') && !owner.querySelector('a,button,input,textarea'))) &&
           !owner.closest('[role="log"],[role="feed"],[aria-live],[contenteditable],aside,nav,footer,blockquote,[class*="chat" i],[class*="comment" i],[itemprop="comment"]'))) ? run : undefined, excerpt, !priority && !index && !!page.opening?.has(owner),
           owner && (() => !failed && page.active && page.run === run && location.href === page.route &&
+            (!copy || document.visibilityState === 'visible') &&
             page.blocks.get(owner) === block && block?.state === 'busy' && automaticPageAllowed(owner, source) &&
             (page.mode !== 'bilingual' || blockSource(owner) === source) && (!inputCurrent || inputCurrent())),
           group.share ? group : undefined);
@@ -1207,7 +1231,7 @@
   function deniedPageRoot(node) {
     return !node || node.ownerDocument?.designMode === 'on' || node.isContentEditable || !!node.closest(deniedPageArea);
   }
-  function automaticPageAllowed(node, text) {
+  function automaticPageAllowed(node, text, stableLeaf = false) {
     if (!node?.isConnected || deniedPageRoot(node) || privateText(text)) return false;
     // A queued replacement or a port retry carries one fragment. A label
     // in a different BR group can make the whole paragraph private.
@@ -1215,6 +1239,13 @@
       const live = blockSource(node);
       if (!live || privateText(live)) return false;
     }
+    // A plain block was checked on admission. Its translated span is ours.
+    // Always check the current opt-outs above and any site-owned descendants below.
+    if (stableLeaf === true && (!node.childElementCount ||
+        (node.childElementCount === 1 && node.firstElementChild === page.blocks.get(node)?.output &&
+         node.firstElementChild?.hasAttribute('data-vlr'))) &&
+        node.checkVisibility?.({opacityProperty:true, visibilityProperty:true}) !== false) return true;
+    // A stylesheet can react to another attribute. A boxless root can still be display:contents.
     const readable = el => {
       const css = getComputedStyle(el);
       if (concealedText(el, css) || css.display === 'none' || css.visibility !== 'visible' || css.contentVisibility === 'hidden' ||
@@ -1412,11 +1443,28 @@
     const entry = page.blocks.get(element);
     if (!entry || entry.state === 'busy' || entry.state === 'failed') return;
     if (entry.swaps?.length && entry.swaps.every(swapAlive)) return;
+    const copy = entry.copy;
+    if (copy) {
+      if (copy.epoch !== epoch || !extensionOn || contextLost || page.mode !== 'bilingual' || !element.isConnected) return;
+      if (document.visibilityState !== 'visible') return parkCopy(element);
+      // Retire each stale intersection separately, even within the same observer delivery.
+      if (entry.run !== page.run) return detachBlock(element, entry, true);
+    }
     if (entry.fill && entry.state === 'waiting' && (!canFill() || !gapAllowed(element))) {
       entry.fill = false;
       return;
     }
     const source = blockSource(element);
+    if (copy) {
+      if (source !== entry.source) {
+        // Style and privacy attributes can change without a text mutation.
+        const fresh = !!source && T.isTranslatable(source) && automaticPageAllowed(element, source) &&
+          !(element.childElementCount && hasBlockChild(element));
+        return detachBlock(element, entry, fresh);
+      }
+      entry.copy = null;
+      portHandoff = copy.portHandoff;
+    }
     if (entry.state === 'done' && entry.source === source) return;
     if (!automaticPageAllowed(element, source)) {
       detachBlock(element, entry);
@@ -1429,8 +1477,30 @@
     entry.state = 'busy'; entry.source = source; entry.run = page.run; page.pending++;
     throttledPill();
     try {
+      // Another block can own the request. Only revoke this consumer's writes.
+      // For plain text, avoid one observer per row and a layout read on every preview.
+      // Only the ancestry of this pending request lives until the reply.
+      const styles = [];
+      for (let n = element; n; n = n.parentElement) {
+        styles.push(n, n.id, n.getAttribute?.('class'), n.getAttribute?.('style'));
+      }
+      const unchanged = () => {
+        let i = 0;
+        for (let n = element; n; n = n.parentElement) {
+          if (n !== styles[i++] || n.id !== styles[i++] || n.getAttribute?.('class') !== styles[i++] ||
+              n.getAttribute?.('style') !== styles[i++]) return false;
+        }
+        return i === styles.length;
+      };
+      const mayWrite = () => {
+        if (automaticPageAllowed(element, source, unchanged())) return true;
+        detachBlock(element, entry);
+        throttledPill();
+        queueGaps();
+        return false;
+      };
       if (page.mode === 'replace') {
-        const cancelled = () => page.blocks.get(element) !== entry || page.mode !== 'replace' || moved() || staleFill();
+        const cancelled = () => page.blocks.get(element) !== entry || page.mode !== 'replace' || moved() || staleFill() || !mayWrite();
         // Register each write synchronously. Restore/mode changes can happen
         // while another BR group in the same paragraph is still in flight.
         const applied = entry.swaps = [];
@@ -1449,17 +1519,19 @@
         }
         entry.rendered = blockSource(element);
       } else {
-        const current = () => page.blocks.get(element) === entry && page.mode !== 'replace' &&
-          element.isConnected && !moved() && !staleFill() && blockSource(element) === source;
-        const translated = await translate(source, {owner: element, portHandoff, local: recovering === true ? 'recover-lead' : false, lang: element.closest('[lang]')?.lang || pageLang(), onPreview: value => {
-          if (current()) renderBlock(element, value + '…');
+        const owned = () => page.blocks.get(element) === entry && entry.state === 'busy' &&
+          page.mode !== 'replace' && !moved() && mayWrite();
+        const current = () => element.isConnected && !staleFill() && blockSource(element) === source;
+        const translated = await translate(source, {owner: element, copy, portHandoff, local: recovering === true ? 'recover-lead' : false, lang: element.closest('[lang]')?.lang || pageLang(), onPreview: value => {
+          if (owned() && current()) renderBlock(element, value + '…');
         }});
-        if (page.blocks.get(element) !== entry || page.mode === 'replace' || moved()) return;
+        if (!owned()) return;
         if (!current()) {
           if (entry.fill) throw new Error('cancelled');
           discardOutput(element, entry);
           entry.state = 'waiting';
-          if (element.isConnected) void translateBlock(element);
+          // Retire this attempt before rechecking a changed source that may now be private.
+          if (element.isConnected) promotion = {portHandoff:false};
           return;
         }
         if (translated && translated !== source) renderBlock(element, translated);
@@ -1487,11 +1559,23 @@
         return;
       }
       // A recycled card can be the same element with a new registration.
-      if (error?.lostOwner && error.lostOwner !== entry && page.blocks.get(element) === entry &&
-          page.active && extensionOn && !contextLost && !recovering && !entry.fill &&
-          (page.mode === 'bilingual' || (page.mode === 'replace' && !entry.retriedOwner)) &&
-          element.isConnected && blockSource(element) === source && automaticPageAllowed(element, source)) {
+      const nextCopy = error?.parkCopy || error?.copy;
+      const hiddenCopy = nextCopy && document.visibilityState !== 'visible';
+      if ((error?.parkCopy || (error?.lostOwner && error.lostOwner !== entry)) &&
+          page.blocks.get(element) === entry && page.active && extensionOn && !contextLost &&
+          !recovering && !entry.fill && element.isConnected &&
+          (page.mode === 'bilingual' ? nextCopy?.epoch === epoch : page.mode === 'replace' && !entry.retriedOwner) &&
+          (hiddenCopy || (blockSource(element) === source && automaticPageAllowed(element, source)))) {
         if (page.mode === 'replace') entry.retriedOwner = true;
+        else {
+          entry.copy = nextCopy;
+          // Park outside the manual gap queue. Keep visible first-screen copies immediate.
+          entry.state = 'parked';
+          if (hiddenCopy || error.parkCopy) return parkCopy(element);
+          const rect = element.getBoundingClientRect();
+          if (rect && (rect.bottom <= 0 || rect.top >= innerHeight ||
+              rect.right <= 0 || rect.left >= innerWidth)) return parkCopy(element);
+        }
         entry.state = 'waiting';
         promotion = error;
         return;
@@ -1563,6 +1647,21 @@
       }
       pumpReviews();
     }
+  }
+
+  // An intersection while hidden need not fire again on return. Reuse the
+  // reader's observer and ordering, never a timer or the manual fill channel.
+  function parkCopy(element) {
+    page.observer.unobserve(element);
+    if (document.visibilityState === 'visible') return page.observer.observe(element);
+    (page.hiddenCopies ??= new Set()).add(element);
+    document.addEventListener('visibilitychange', resumeCopies);
+  }
+  function resumeCopies() {
+    if (document.visibilityState !== 'visible') return;
+    document.removeEventListener('visibilitychange', resumeCopies);
+    for (const element of page.hiddenCopies) page.observer.observe(element);
+    page.hiddenCopies.clear();
   }
 
   // A same-document navigation can reuse both a node and its words while
@@ -2042,6 +2141,8 @@
   function detachBlock(element, entry, reobserve = false) {
     unread.delete(element);
     if (entry.gap) entry.gap.element = null;
+    if (page.hiddenCopies?.delete(element) && !page.hiddenCopies.size)
+      document.removeEventListener('visibilitychange', resumeCopies);
     if (entry.skipped) page.skipped--;
     if (page.coldLead?.entry === entry) page.coldLead = null;
     page.observer?.unobserve(element);
