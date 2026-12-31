@@ -1,4 +1,5 @@
-import { isAbsolute, join } from 'node:path'
+import { isAbsolute, join, win32 } from 'node:path'
+import { windowsBundle, windowsWorker } from './windows-speech'
 import { homedir } from 'node:os'
 import { accessSync, constants, realpathSync, statSync } from 'node:fs'
 import { speechPath, usable } from '../speech-files'
@@ -23,11 +24,11 @@ function isRuntime(path:string):boolean {
     return true
   } catch { return false }
 }
-export const haasBinaryAvailable = ():boolean => isRuntime(runtime().binary)
 
 // Qwen uses the existing packaged worker only. Do not follow a legacy
 // installation or a link from the bundle to a user-writable binary.
 export function bundledSpeechBinary(): string | undefined {
+  if (process.platform === 'win32' && process.arch === 'x64') return windowsBundle()
   if (process.platform !== 'darwin' || process.arch !== 'arm64') return
   const root = process.resourcesPath
   if (!root || !isAbsolute(root)) return
@@ -39,12 +40,23 @@ export function bundledSpeechBinary(): string | undefined {
 function runtime() {
   const windows=process.platform==='win32'
   const root=windows ? process.env.LOCALAPPDATA || join(homedir(),'AppData','Local') : join(homedir(),'Library','Application Support')
-  const legacy=join(root,'VocaLume','haas-ja')
+  const legacy=(windows ? win32.join : join)(root,'VocaLume','haas-ja')
   const resource=process.platform==='darwin' && process.arch==='arm64' && process.resourcesPath
     ? join(process.resourcesPath,'haas-ja') : undefined
   const directory=resource && isRuntime(join(resource,'speech')) ? resource : legacy
-  return {directory,resource,legacy,binary:join(directory,windows?'speech.exe':'speech')}
+  return {directory,resource,legacy}
 }
+function haasRuntime() {
+  // The weight search order is independent of which executable is available.
+  const {directory} = runtime()
+  if (process.platform === 'win32' && process.arch === 'x64') {
+    const worker = bundledSpeechBinary() ?? windowsWorker(directory)
+    return {directory, binary: worker ?? '', available: !!worker}
+  }
+  const binary = join(directory, process.platform === 'win32' ? 'speech.exe' : 'speech')
+  return {directory, binary, available: isRuntime(binary)}
+}
+export const haasBinaryAvailable = ():boolean => haasRuntime().available
 export function haasFile(id:Key):string|undefined {
   const {directory,resource,legacy}=runtime()
   const spec=haasModels[id]
@@ -59,9 +71,10 @@ export function haasFile(id:Key):string|undefined {
   return undefined
 }
 export function haasPaths(compact=false) {
-  const {directory,binary}=runtime()
   const pref=readPreference()
   const key=pref==='haas5'||pref==='haas8'?pref:undefined
   const model=key ? haasFile(key) : compact ? haasFile('haas5')??haasFile('haas8') : haasFile('haas8')??haasFile('haas5')
-  return {directory,binary,ready:Boolean(model && isRuntime(binary)),model:model??join(library??directory,haasModels[key??'haas8'].name)}
+  const {directory:weights,binary,available}=haasRuntime()
+  const directory=process.platform==='win32' && available ? win32.dirname(binary) : weights
+  return {directory,binary,ready:Boolean(model && available),model:model??join(library??weights,haasModels[key??'haas8'].name)}
 }

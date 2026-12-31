@@ -15,6 +15,7 @@ import { TranslationSwitch, inspectorLabel } from './TranslationSwitch'
 import { CaptionStage } from './CaptionStage'
 import { EXTENSION_CAPTION_DEFAULTS } from '../caption-style'
 import { ModelLibrary, useModelLibrary, downloadLabel } from './settings/ModelLibrary'
+import { assignedHaasHints } from './settings/haas-hints'
 import { liveAudioNotice } from './settings/ConfigSummary'
 import { word } from './settings/model-words'
 import { persistSetup, readSetup, type SetupDraft } from './settings/setup-preferences'
@@ -104,6 +105,7 @@ function SettingsPanel(): React.JSX.Element {
   const library = useModelLibrary(showOnboarding || selectedTab === 'models')
   const profile = profileFor(library.status?.active, s.sourceLanguage)
   const spoken = modelLanguage(s.sourceLanguage)
+  const haasHints = assignedHaasHints(spoken, library, disabled)
   const invalidProfile = spoken && library.status?.invalidSelections?.includes(spoken)
   const transfer = (library.status && downloadLabel(library.status)) || (library.issue === 'error' && word('error'))
   const [onboardingChecked, setOnboardingChecked] = useState(false)
@@ -500,7 +502,7 @@ function SettingsPanel(): React.JSX.Element {
             draftSttEnabled={s.draftSttEnabled}
             onDraftSttEnabledChange={s.setDraftSttEnabled}
           />
-          {!library.status?.speechLocked && profile?.startsWith('haas') && <label><input type="checkbox" disabled={disabled} checked={s.sttEngine==='haas-ja-recommended'}
+          {haasHints !== 'hidden' && <label><input type="checkbox" disabled={haasHints === 'disabled'} checked={s.sttEngine==='haas-ja-recommended'}
             onChange={e=>s.setSttEngine(e.target.checked?'haas-ja-recommended':'haas-ja-fast')} /> {t("Use limited phrase hints")}</label>}
           <TranslatorSettings
             routingPaused={!enabled || s.targetLanguage === 'yue'}

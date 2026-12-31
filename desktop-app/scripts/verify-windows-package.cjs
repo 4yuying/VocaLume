@@ -10,11 +10,10 @@ const project = path.resolve(__dirname, '..')
 const app = path.resolve(process.argv[2] || 'dist/win-unpacked')
 const resources = path.join(app, 'resources')
 const archive = path.join(resources, 'app.asar')
-const executable = path.join(app, 'VocaLume.exe')
+const executable = require('./verify-windows-haas.cjs')(app, project)
 const entries = new Set(asar.listPackage(archive).map(entry => entry.replaceAll('\\', '/')))
 verifyRuntimeFiles(resources, entries, 'win32', 'x64')
 require('./windows-whisper.cjs').verify(app)
-assert(fs.lstatSync(executable).isFile(), 'Expected a regular Windows executable')
 
 const webOnly = /^(?:@protobufjs\/[^/]+|flatbuffers|guid-typescript|long|platform|protobufjs)$/u
 const lock = JSON.parse(fs.readFileSync(path.join(project, 'package-lock.json'), 'utf8'))
@@ -30,6 +29,7 @@ for (const [location, metadata] of Object.entries(lock.packages)) {
 const provenance = verifyRuntimeFiles.verifyCompiled(archive, project)
 
 const excluded = [
+  /\/(?:haas-ja(?:-win-x64)?(?:\/|$)|speech\.(?:exe|dll)$)|\.gguf$/i,
   /\/node_modules\/(?:onnxruntime-web|naudiodon|segfault-handler|deepfilternet3-noise-filter|@ricky0123\/vad-web)(?:\/|$)/,
   /\/node_modules\/(?:@protobufjs\/[^/]+|flatbuffers|guid-typescript|long|platform|protobufjs)(?:\/|$)/,
   /\/node_modules\/node-llama-cpp\/llama\/(?:gitRelease\.bundle|CMakeLists\.txt|(?:addon|cmake|toolchains|xpack)(?:\/|$))/,

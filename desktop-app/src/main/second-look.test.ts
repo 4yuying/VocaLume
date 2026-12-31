@@ -15,6 +15,28 @@ const reader = (sums: Record<string, number>) => vi.fn(async (parts: PlamoPart[]
 })
 const source = 'No stalls were damaged. We closed early.', written = '沒有任何車輛受損。我們提前收工。'
 
+it('shares identical pending scores only within one review and keeps each edit’s own gain', async () => {
+  const sentence = 'Check the doors and windows before leaving.', repeated = sentence + ' ' + sentence
+  const line = '先確認門窗都關好了。', improved = '請確認門窗都關好了。'
+  const first = swap(line, '先確認門窗', '請確認門窗'), offset = Buffer.byteLength(line)
+  const edits = [first, { ...first, from: offset + first.from, to: offset + first.to, gain: -3 }]
+  const sums = { [line]: -32, [improved]: -18 }
+  const score = reader(sums)
+  const cancelled = vi.fn(async () => { throw new Error('cancelled') })
+  const aborted = secondLook(repeated, 'en', line + line, edits, cancelled)
+  const other = secondLook(repeated, 'en', line + line, edits, score)
+  await expect(aborted).rejects.toThrow('cancelled')
+  expect(cancelled).toHaveBeenCalledTimes(1)
+  expect(await other).toBe(improved + line)
+  expect(score).toHaveBeenCalledTimes(2)
+
+  // Equal Chinese alone cannot share a score, even with another repeated source in the paragraph.
+  const distinct = reader(sums)
+  const asked = sentence + ' Check the doors and windows before bed. ' + sentence
+  expect(await secondLook(asked, 'en', line.repeat(3), edits, distinct)).toBe(improved + line + line)
+  expect(distinct).toHaveBeenCalledTimes(4)
+})
+
 it('replaces a sentence whose source reads back clearly better, and reads back only that sentence', async () => {
   const score = reader({ '沒有任何車輛受損。': -40, '沒有任何攤位受損。': -12 })
   expect(await secondLook(source, 'en', written, [swap(written, '車輛', '攤位')], score)).toBe('沒有任何攤位受損。我們提前收工。')
@@ -39,6 +61,19 @@ it('takes the best version of each sentence, never two for one', async () => {
   const score = reader({ '沒有任何車輛受損。': -40, '沒有任何攤位受損。': -12, '沒有任何商品受損。': -30, '我們提前收工。': -30, '我們提早打烊。': -10 })
   const all = [swap(written, '車輛', '商品'), swap(written, '車輛', '攤位'), swap(written, '提前收工', '提早打烊')]
   expect(await secondLook(source, 'en', written, all, score)).toBe('沒有任何攤位受損。我們提早打烊。')
+})
+
+it('keeps the scored sentence boundaries when a suffix fork meets an append at EOS', async () => {
+  const asked = 'Is there just one left? Only one?!', said = '只剩一個!1?'
+  const end = Buffer.byteLength(said)
+  const append = { from: end, to: end, bytes: Buffer.from('!'), ratio: 0.6, gain: -0.6 }
+  const score = reader({ '只剩一個!': -32, '只剩一個?': -20, '1?': -32, '1?!': -20 })
+  // Both forks can end before a three-token match. Only the combined text has a third sentence.
+  const edits = [swap(said, '!1?', '?1?\n', -0.6), append]
+  expect(versions(asked, 'en', said, edits).map(v => v.sentence)).toEqual([0, 1])
+  expect(await secondLook(asked, 'en', said, edits, score)).toBeUndefined()
+  expect(score).toHaveBeenCalledTimes(4)
+  expect(await secondLook(asked, 'en', said, [swap(said, '!1?', '?1?', -0.6), append], score)).toBe('只剩一個?1?!')
 })
 
 it('reads the whole text back when a version changes how the sentences are cut', async () => {

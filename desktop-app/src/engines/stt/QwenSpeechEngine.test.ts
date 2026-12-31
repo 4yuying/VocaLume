@@ -3,13 +3,32 @@ import { PassThrough } from 'node:stream'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { QwenSpeechEngine } from './QwenSpeechEngine'
+import { windowsSpeechLaunchOptions } from './windows-speech'
 import { StreamingRecognition } from '../../pipeline/StreamingRecognition'
 import { verifySpeechFile } from '../speech-files'
+import { lowerInferencePriority } from '../inference-resources'
 
 vi.mock('../speech-files', () => ({ verifySpeechFile: vi.fn() }))
-vi.mock('../inference-resources', () => ({ macInferenceThreads: () => ({ speech: 2 }) }))
+const files = vi.hoisted(() => ({ lstatSync: vi.fn(), realpathSync: vi.fn() }))
+vi.mock('node:fs', () => ({
+  constants: { R_OK: 4 }, accessSync: vi.fn(),
+  lstatSync: (name: string) => ({ nlink: 1, size: 1, ...files.lstatSync(name) }),
+  realpathSync: { native: files.realpathSync }
+}))
+vi.mock('../inference-resources', () => ({
+  macInferenceThreads: () => ({ speech: 2 }), windowsInferenceThreads: () => ({ whisper: 4, llama: 6 }),
+  lowerInferencePriority: vi.fn()
+}))
 
 const options = { binary: '/mock/speech', model: '/mock/q.gguf', language: 'ja' as const, validate: () => {} }
+const app = 'C:\\Mock App'
+const windows = { ...options, binary: app + '\\resources\\haas-ja\\speech.exe', model: 'D:\\語音 & test\\q.gguf' }
+function host(platform: string, arch: string, env: NodeJS.ProcessEnv, root = app, exe = root + '\\VocaLume.exe') {
+  vi.stubGlobal('process', Object.create(process, {
+    platform: { value: platform }, arch: { value: arch }, env: { value: env },
+    resourcesPath: { value: root + '\\resources' }, execPath: { value: exe }
+  }))
+}
 const audio = new Float32Array([0.5])
 const ready = { type: 'ready', protocol: 4, version: '0.10.1' }
 const end = (id: string, text = '音声') => ({ type: 'end', id, text, stop: 'complete' })
@@ -32,7 +51,7 @@ function trial(validate = options.validate) {
     workers.push(w)
     return w.child as unknown as ChildProcessWithoutNullStreams
   })
-  const engine = new QwenSpeechEngine({ ...options, validate }, launch)
+  const engine = new QwenSpeechEngine({ ...(process.platform === 'win32' ? windows : options), validate }, launch)
   engines.push(engine)
   async function boot() {
     const previous = workers.length
@@ -50,9 +69,14 @@ beforeEach(() => { vi.mocked(verifySpeechFile).mockReset().mockResolvedValue(und
 afterEach(async () => {
   for (const e of engines.splice(0)) await e.dispose()
   vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.mocked(lowerInferencePriority).mockClear()
+  files.lstatSync.mockReset()
+  files.realpathSync.mockReset()
 })
 
 it('requires local absolute paths and verifies the pinned artifact before spawning', async () => {
+  host('darwin', 'arm64', { HOME: '/mock', TMPDIR: '/tmp', LANG: 'ja', LC_ALL: 'C', PATH: '/ignored' })
   expect(() => new QwenSpeechEngine({ ...options, binary: 'speech' })).toThrow()
   expect(() => new QwenSpeechEngine({ ...options, model: 'q.gguf' })).toThrow()
   const h = trial()
@@ -64,7 +88,94 @@ it('requires local absolute paths and verifies the pinned artifact before spawni
     '416e10c15b4a3d9002bd337d18fc450233fdf68502b6e10d1379d2789838afd0', expect.any(AbortSignal))
   expect(h.launch).toHaveBeenCalledWith(options.binary,
     ['worker', options.model, '--device', 'auto', '--threads', '2'],
-    { env: expect.objectContaining({ SPEECH_NO_UPDATE_CHECK: '1' }) })
+    { env: { HOME: '/mock', TMPDIR: '/tmp', LANG: 'ja', LC_ALL: 'C', SPEECH_NO_UPDATE_CHECK: '1' } })
+})
+
+it('uses only the Windows speech budget, pinned paths and a minimal worker environment', async () => {
+  host('win32', 'x64', {
+    sYsTeMrOoT: 'C:\\Windows', Windir: 'Z:\\Other', TeMp: 'D:\\Temp', tmp: 'D:\\Tmp',
+    Path: 'Z:\\Tools', LOCALAPPDATA: 'Z:\\Legacy', NODE_OPTIONS: '--inspect', TEST_SECRET: 'fake',
+    SPEECH_NO_UPDATE_CHECK: '0'
+  })
+  files.lstatSync.mockReturnValue({ isFile: () => true })
+  files.realpathSync.mockImplementation(path => path)
+  const h = trial(), loading = h.engine.initialize()
+  await vi.waitFor(() => expect(h.launch).toHaveBeenCalledOnce())
+  expect(h.launch).toHaveBeenCalledWith(windows.binary,
+    ['worker', windows.model, '--device', 'auto', '--threads', '4'],
+    { cwd: app + '\\resources\\haas-ja', windowsHide: true, shell: false, env: {
+      SystemRoot: 'C:\\Windows', WINDIR: 'C:\\Windows', TEMP: 'D:\\Temp', TMP: 'D:\\Tmp', SPEECH_NO_UPDATE_CHECK: '1'
+    } })
+  expect(files.lstatSync).toHaveBeenCalledExactlyOnceWith('C:\\Windows\\System32\\vulkan-1.dll')
+  const w = h.workers[0]!, pid = process.pid + 1
+  expect(lowerInferencePriority).not.toHaveBeenCalled()
+  Object.assign(w.child, { pid })
+  w.child.emit('spawn')
+  expect(lowerInferencePriority).toHaveBeenCalledExactlyOnceWith(pid)
+  w.child.stdout.write(JSON.stringify(ready) + '\r\n')
+  await loading
+  const failed = vi.fn()
+  h.engine.watchRuntimeFailure(failed)
+  vi.useFakeTimers()
+  await h.engine.dispose()
+  expect(w.child.stdin.writableEnded).toBe(true)
+  w.child.emit('exit', 0)
+  await vi.advanceTimersByTimeAsync(1500)
+  expect(w.child.kill).not.toHaveBeenCalled()
+  expect(failed).not.toHaveBeenCalled()
+})
+
+it('does not inherit the parent environment without a Windows root or adjust an unknown PID', async () => {
+  host('win32', 'x64', { PATH: 'D:\\Ignored', HOME: '/ignored' })
+  const h = trial(), w = await h.boot()
+  expect(h.launch).toHaveBeenCalledWith(windows.binary, expect.any(Array),
+    expect.objectContaining({ env: { SPEECH_NO_UPDATE_CHECK: '1' } }))
+  w.child.emit('spawn')
+  expect(lowerInferencePriority).not.toHaveBeenCalled()
+  vi.useFakeTimers()
+  await h.engine.dispose()
+  await vi.advanceTimersByTimeAsync(1500)
+  expect(w.child.kill).toHaveBeenCalledExactlyOnceWith('SIGKILL')
+})
+
+it('uses only a verified sibling Vulkan loader when the system loader is absent', () => {
+  const env = { windir: 'C:\\Windows', Path: 'D:\\Ignored' }
+  host('win32', 'x64', env)
+  const system = 'C:\\Windows\\System32\\vulkan-1.dll'
+  const loader = app + '\\vulkan-1.dll'
+  files.lstatSync.mockImplementation(path => ({ isFile: () => path !== system }))
+  files.realpathSync.mockImplementation(path => path)
+  const launch = (binary = windows.binary) => windowsSpeechLaunchOptions(binary).env
+  expect(launch()).toEqual({ SystemRoot: env.windir, WINDIR: env.windir, PATH: app, SPEECH_NO_UPDATE_CHECK: '1' })
+  expect(launch('C:\\Mock App\\resources2\\speech.exe').PATH).toBeUndefined()
+  expect(launch('D:\\other\\speech.exe').PATH).toBeUndefined()
+  expect(launch('speech.exe').PATH).toBeUndefined()
+  expect(launch(app + '\\resources\\other\\speech.exe').PATH).toBeUndefined()
+  expect(launch(app + '\\resources\\..\\resources\\speech.exe').PATH).toBeUndefined()
+  files.realpathSync.mockImplementation(path => path === loader ? 'D:\\outside.dll' : path)
+  expect(launch().PATH).toBeUndefined()
+  files.realpathSync.mockImplementation(path => path)
+  files.lstatSync.mockImplementation(path => ({ isFile: () => path !== system && path !== loader }))
+  expect(launch().PATH).toBeUndefined()
+  files.lstatSync.mockImplementation(path => ({ isFile: () => path !== system && !path.endsWith('VocaLume.exe') }))
+  expect(launch().PATH).toBeUndefined()
+  files.lstatSync.mockImplementation(path => ({ isFile: () => path !== system }))
+  host('win32', 'x64', env, app, 'D:\\Other\\VocaLume.exe')
+  expect(launch().PATH).toBeUndefined()
+  for (const root of ['relative', 'C:\\App;Injected']) {
+    host('win32', 'x64', env, root)
+    expect(launch(root + '\\resources\\haas-ja\\speech.exe').PATH).toBeUndefined()
+  }
+})
+
+it('rejects drive-relative, network or shell paths and unsupported Windows architectures', () => {
+  host('win32', 'x64', {})
+  for (const binary of ['C:speech.exe', '\\speech.exe', '\\\\server\\share\\speech.exe', 'C:\\speech.cmd']) {
+    expect(() => new QwenSpeechEngine({ ...windows, binary })).toThrow()
+  }
+  expect(() => new QwenSpeechEngine({ ...windows, model: 'q.gguf' })).toThrow()
+  host('win32', 'arm64', {})
+  expect(() => new QwenSpeechEngine(windows)).toThrow()
 })
 
 it('shares a cold start, removes cancelled audio and snapshots queued language and PCM', async () => {
@@ -414,6 +525,78 @@ it('reports a lost ready worker once, never for disposal and ignores stale audio
   await expect(h.engine.processAudio(audio, 16000)).resolves.toBeNull()
   expect(h.launch).toHaveBeenCalledTimes(2)
   expect(failed).toHaveBeenCalledOnce()
+})
+
+for (const owner of ['new', 'same']) it.each([
+  { platform: 'win32', terminal: 'exit' },
+  { platform: 'darwin', terminal: 'close' },
+  { platform: 'win32', terminal: 'timeout' },
+  { platform: 'darwin', terminal: 'timeout' }
+])('isolates a quick restart on the ' + owner + ' engine from $platform worker $terminal', async ({ platform, terminal }) => {
+  host(platform, platform === 'win32' ? 'x64' : 'arm64', {})
+  vi.useFakeTimers()
+  const failed = vi.fn()
+  async function open(h: ReturnType<typeof trial>) {
+    const loading = h.engine.initialize()
+    await vi.advanceTimersByTimeAsync(0)
+    const w = h.workers.at(-1)!
+    w.emit(ready)
+    await loading
+    h.engine.watchRuntimeFailure(failed)
+    return w
+  }
+
+  const first = trial(), old = await open(first)
+  const eof = vi.spyOn(old.child.stdin, 'end')
+  const pending = first.engine.processAudio(audio, 16000)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(old.writes[1]).toMatchObject({ type: 'transcribe', id: '1' })
+  await first.engine.dispose()
+  await first.engine.dispose()
+  expect(await pending).toBeNull()
+  expect(old.child.stdin.writableEnded).toBe(true)
+
+  // The pipeline factory creates a new engine (request 1 again). Reopening
+  // the same instance also exercises its session guard against the old child.
+  const next = owner === 'new' ? trial() : first
+  next.engine.setLanguage('ko')
+  const fresh = await open(next), id = owner === 'new' ? '1' : '2'
+  expect(fresh.child).not.toBe(old.child)
+  const result = next.engine.processAudio(audio, 16000)
+  const settled = vi.fn()
+  void result.then(settled, settled)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(fresh.writes[1]).toMatchObject({ type: 'transcribe', id, language: 'ko' })
+  old.emit(end('1', 'stale'))
+
+  await vi.advanceTimersByTimeAsync(1499)
+  expect(old.child.kill).not.toHaveBeenCalled()
+  if (terminal !== 'timeout') old.child.emit('exit', 0)
+  if (terminal === 'close') old.child.emit('close', 0)
+  await vi.advanceTimersByTimeAsync(1)
+  if (terminal === 'timeout') {
+    expect(old.child.kill).toHaveBeenCalledExactlyOnceWith('SIGKILL')
+    old.child.emit('exit', null, 'SIGKILL')
+    old.child.emit('close', null, 'SIGKILL')
+  } else if (terminal === 'exit') {
+    old.child.emit('close', 0)
+  }
+  await vi.advanceTimersByTimeAsync(1500)
+  expect(old.child.kill).toHaveBeenCalledTimes(terminal === 'timeout' ? 1 : 0)
+  expect(eof).toHaveBeenCalledOnce()
+  expect(fresh.child.kill).not.toHaveBeenCalled()
+  expect(fresh.child.stdin.writableEnded).toBe(false)
+  expect(settled).not.toHaveBeenCalled()
+  fresh.emit(end(id, 'fresh'))
+  expect(await result).toMatchObject({ text: 'fresh', language: 'ko', isFinal: true })
+  expect(first.launch).toHaveBeenCalledTimes(first === next ? 2 : 1)
+  if (next !== first) expect(next.launch).toHaveBeenCalledOnce()
+  expect(fresh.writes).toHaveLength(2)
+
+  await next.engine.dispose()
+  fresh.child.emit('exit', 0)
+  fresh.child.emit('close', 0)
+  expect(failed).not.toHaveBeenCalled()
 })
 
 it('stops a cancelled explicit startup immediately without cancelling a later session', async () => {

@@ -125,24 +125,42 @@ export function readBackParts(version: string, source: string, from: LookSource)
     { special: `${tag}output${key}lang${val}` }, from, { special: msg }, source]
 }
 
+// One review owns every score here, including its cancellation and deadline.
+// Share only identical outstanding requests. A settled score never serves a later request.
+function sharePendingScores(run: Score): Score {
+  const pending = new Map<string, Promise<ReadBack>>()
+  return (parts, scored) => {
+    const key = JSON.stringify([scored, parts])
+    const current = pending.get(key)
+    if (current) return current
+    const result = run(parts, scored)
+    pending.set(key, result)
+    const release = (): void => { pending.delete(key) }
+    void result.then(release, release)
+    return result
+  }
+}
+
 /** The better text, or undefined when what was written should stay. */
-export async function secondLook(source: string, from: LookSource, written: string, alternatives: Alternative[], score: Score): Promise<string | undefined> {
+export async function secondLook(source: string, from: LookSource, written: string, alternatives: Alternative[], runScore: Score): Promise<string | undefined> {
   if (written.includes('\uFFFD')) return undefined
   const asked = sentences(source, from), said = sentences(written, 'zh'), groups = new Map<number, Version[]>()
   for (const version of versions(source, from, written, alternatives)) {
     if (version.sentence < 0 && source.length > LONGEST_WHOLE) continue
     groups.set(version.sentence, [...groups.get(version.sentence) ?? [], version])
   }
+  // Only repeated source sentences can ask different groups the same question.
+  const score = groups.size > 1 && new Set(asked).size < asked.length ? sharePendingScores(runScore) : runScore
   const chosen = await Promise.all([...groups].map(async ([index, list]) => {
     const origin = index < 0 ? source : asked[index]
     const before = await score(readBackParts(index < 0 ? written : said[index], origin, from), 1)
     if (before.sum / Math.max(1, before.tokens) > SOUND) return undefined
-    let best = CLEAR_GAIN, pick: Alternative | undefined
+    let best = CLEAR_GAIN, pick: Version | undefined
     const after = await Promise.all(list.map(version => score(readBackParts(index < 0 ? version.text : sentences(version.text, 'zh')[index], origin, from), 1)))
     list.forEach((version, i) => {
       const closer = after[i].sum - before.sum
       const gain = Math.min(version.at.gain, LIKELIER_AT_MOST) + READ_BACK_WEIGHT * closer
-      if (closer > 0 && gain > best) { best = gain; pick = version.at }
+      if (closer > 0 && gain > best) { best = gain; pick = version }
     })
     return pick && { index, best, pick }
   }))
@@ -151,8 +169,14 @@ export async function secondLook(source: string, from: LookSource, written: stri
   // A whole-text version and one of a single sentence may overlap. The clearer one wins.
   const whole = picks.find(choice => choice.index < 0), parts = picks.filter(choice => choice.index >= 0)
   const use = !whole ? parts : !parts.length || whole.best > parts.reduce((sum, choice) => sum + choice.best, 0) ? [whole] : parts
-  const text = apply(Buffer.from(written), use.map(choice => choice.pick))
-  // Independent byte edits can interact at a token boundary.
-  if (use.length > 1 && !preservesAnchors(source, written)(text)) return undefined
+  const text = apply(Buffer.from(written), use.map(choice => choice.pick.at))
+  if (use.length > 1) {
+    // An edit through the end and an append there can turn trimmed whitespace into a sentence break.
+    // Keep exactly the sentences read back, in order, including untouched sentences.
+    const merged = sentences(text, 'zh'), expected = [...said]
+    if (merged.length !== expected.length || !preservesAnchors(source, written)(text)) return undefined
+    for (const { index, pick } of use) expected[index] = sentences(pick.text, 'zh')[index]
+    if (merged.some((sentence, index) => sentence !== expected[index])) return undefined
+  }
   return text && !text.includes('\uFFFD') && text.trim() !== written.trim() ? text : undefined
 }

@@ -1,6 +1,7 @@
 import { performanceState } from '../../main/performance-state'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { haasPaths } from './haas-library'
+import { windowsSpeechLaunchOptions } from './windows-speech'
 export { haasPaths } from './haas-library'
 import { access } from 'node:fs/promises'
 import { endianness } from 'node:os'
@@ -163,21 +164,31 @@ export class HaasJaEngine implements STTEngine {
     if(windows)args.push('--threads',String(windowsInferenceThreads().whisper))
     else if (process.platform === 'darwin') args.push('--threads', String(macInferenceThreads().speech))
     if (process.platform === 'darwin' && this.device === 'cpu' && !this.usePhrases) args.push('--no-warmup')
-    const child=spawn(binary,args,{windowsHide:true})
+    const child=spawn(binary,args,windows ? windowsSpeechLaunchOptions(binary) : { windowsHide: true })
     this.process=child
     if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Live startup: speech weights', /haas-q5(?:\.recovered)?\.gguf$/.test(model) ? 'Q5_K' : 'Q8_0')
     child.once('spawn',()=>{if(windows&&child.pid)lowerInferencePriority(child.pid)})
     try {
       const endpoint=await new Promise<string>((resolve,reject)=>{
-        let output=''
+        // A partial port number can only be completed by the same pipe.
+        let output: [string, string] | undefined = ['', '']
         const timer=setTimeout(()=>reject(new Error('Haas-ja startup timed out.')),60_000)
-        this.cancelStartup=()=>{clearTimeout(timer);reject(new Error('Haas-ja initialization cancelled'))}
-        const read=(chunk:Buffer):void=>{
-          output=(output+chunk.toString()).slice(-4096)
-          const url=output.match(/Ready at (http:\/\/127\.0\.0\.1:\d+)\//)?.[1]
-          if(url){clearTimeout(timer);resolve(url)}
+        this.cancelStartup=()=>{output=undefined;clearTimeout(timer);reject(new Error('Haas-ja initialization cancelled'))}
+        const read=(pipe: 0 | 1)=>(chunk:Buffer):void=>{
+          // Keep both pipes flowing after startup without decoding more output.
+          if(output===undefined)return
+          // A complete banner can be followed by a long log in this same read.
+          // Search the current chunk first, then retain only a bounded suffix.
+          const text=output[pipe]+chunk.toString()
+          const match=text.match(/Ready at http:\/\/127\.0\.0\.1:(\d+)\//)
+          if(!match){output[pipe]=text.slice(-4096);return}
+          output=undefined
+          clearTimeout(timer)
+          const port=Number(match[1])
+          if(!Number.isInteger(port)||port<1||port>65535){reject(new Error('Haas-ja returned an invalid port.'));return}
+          resolve('http://127.0.0.1:'+port)
         }
-        child.stdout.on('data',read);child.stderr.on('data',read)
+        child.stdout.on('data',read(0));child.stderr.on('data',read(1))
         child.once('error',error=>{clearTimeout(timer);reject(error)})
         child.once('exit',code=>{
           clearTimeout(timer)

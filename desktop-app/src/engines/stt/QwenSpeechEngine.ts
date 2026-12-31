@@ -1,7 +1,8 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { isAbsolute } from 'node:path'
+import { localDrivePath, windowsSpeechLaunchOptions } from './windows-speech'
 import { TextDecoder } from 'node:util'
-import { macInferenceThreads } from '../inference-resources'
+import { lowerInferencePriority, macInferenceThreads, windowsInferenceThreads } from '../inference-resources'
 import { verifySpeechFile } from '../speech-files'
 import type { SourceLanguage, SpeechEvidence, STTEngine, STTResult } from '../types'
 
@@ -11,7 +12,8 @@ type Options = {
   language: SourceLanguage
   validate(language: SourceLanguage): void
 }
-type Launch = (file: string, args: string[], options: { env: NodeJS.ProcessEnv }) => ChildProcessWithoutNullStreams
+type LaunchOptions = { env: NodeJS.ProcessEnv; cwd?: string; windowsHide?: boolean; shell?: false }
+type Launch = (file: string, args: string[], options: LaunchOptions) => ChildProcessWithoutNullStreams
 type Job = {
   id: string
   pcm: Buffer
@@ -61,7 +63,11 @@ export class QwenSpeechEngine implements STTEngine {
   private language: SourceLanguage
 
   constructor(private readonly options: Options, private readonly launch: Launch = spawn) {
-    if (!isAbsolute(options.binary) || !isAbsolute(options.model)) throw new Error('Absolute speech paths required')
+    if (process.platform === 'win32') {
+      if (process.arch !== 'x64' || !localDrivePath(options.binary) || !/\.exe$/i.test(options.binary) || !localDrivePath(options.model)) {
+        throw new Error('Windows x64 speech executable and local model paths required')
+      }
+    } else if (!isAbsolute(options.binary) || !isAbsolute(options.model)) throw new Error('Absolute speech paths required')
     this.options = { ...options }
     this.language = options.language
     this.setLanguage(options.language)
@@ -109,10 +115,23 @@ export class QwenSpeechEngine implements STTEngine {
     this.options.validate(this.language)
     clearTimeout(s.timer)
     // Do not pass the application's entire environment to a speech subprocess.
-    const { HOME, TMPDIR, LANG, LC_ALL } = process.env
-    const child = s.child = this.launch(binary,
-      ['worker', model, '--device', 'auto', '--threads', String(macInferenceThreads().speech)],
-      { env: { HOME, TMPDIR, LANG, LC_ALL, SPEECH_NO_UPDATE_CHECK: '1' } })
+    const windows = process.platform === 'win32'
+    const threads = windows ? windowsInferenceThreads().whisper : macInferenceThreads().speech
+    const args = ['worker', model, '--device', 'auto', '--threads', String(threads)]
+    if (windows) {
+      s.child = this.launch(binary, args, windowsSpeechLaunchOptions(binary))
+      const worker = s.child
+      worker.once('spawn', () => {
+        if (this.session === s && worker.pid && worker.pid > 0 && worker.pid !== process.pid &&
+            worker.exitCode === null && worker.signalCode === null) {
+          lowerInferencePriority(worker.pid)
+        }
+      })
+    } else {
+      const { HOME, TMPDIR, LANG, LC_ALL } = process.env
+      s.child = this.launch(binary, args, { env: { HOME, TMPDIR, LANG, LC_ALL, SPEECH_NO_UPDATE_CHECK: '1' } })
+    }
+    const child = s.child
     const fail = () => this.close(s)
     child.on('error', fail)
     child.once('exit', fail)
@@ -266,6 +285,7 @@ export class QwenSpeechEngine implements STTEngine {
     if (child && child.exitCode === null && child.signalCode === null) {
       const reap = setTimeout(() => { try { child.kill('SIGKILL') } catch { /* exited */ } }, 1500)
       reap.unref()
+      if (process.platform === 'win32') child.once('exit', () => clearTimeout(reap))
       child.once('close', () => clearTimeout(reap))
       try { child.stdin.end() } catch { /* reap still armed */ }
     }

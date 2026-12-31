@@ -187,14 +187,15 @@ it('preserves other preferences when the user pauses an explicit install and ret
   expect(f.saved).toEqual({ zh: 'base' })
 })
 
-it('checks only the selected runtime on reopen and still enumerates both in the library', async () => {
+it.each([['darwin', 'arm64'], ['win32', 'x64']])('reopens only the selected runtime and lists both on %s/%s', async (os, cpu) => {
   const library = await import('../engines/stt/haas-library')
   const haas = vi.spyOn(library, 'haasBinaryAvailable')
   const bundled = vi.spyOn(library, 'bundledSpeechBinary')
   const platform = process.platform, arch = process.arch
   try {
-    Object.defineProperty(process, 'platform', { value: 'darwin' })
-    Object.defineProperty(process, 'arch', { value: 'arm64' })
+    Object.defineProperty(process, 'platform', { value: os })
+    Object.defineProperty(process, 'arch', { value: cpu })
+    f.binary = join(root, 'haas-ja', os === 'win32' ? 'speech.exe' : 'speech')
     f.available = true
     expect(requireSpeechChoice({ ja: 'qasr' }, 'ja', null)).toBe('qasr')
     expect(haas).not.toHaveBeenCalled()

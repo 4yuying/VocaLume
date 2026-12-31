@@ -25,7 +25,7 @@ export class PcmRing {
 
 // PCM sample positions, rather than timer cadence, define every audio boundary.
 export class Resampler {
- constructor(rate){this.ratio=rate/16000;this.reset();}
+ constructor(rate){this.ratio=rate/16000;this.whole=this.ratio>0&&Number.isSafeInteger(this.ratio);this.reset();}
  reset(){this.sum=0;this.weight=0;this.remaining=this.ratio;this.scratch=null;}
  // Borrowed output is valid only until the next push. Other callers own their PCM.
  push(input,borrow=false){
@@ -35,15 +35,27 @@ export class Resampler {
    out=new Float32Array(size);
    if(borrow)this.scratch=out;
   }
-  let offset=0;
-  for(const value of input){
-   let left=1;
-   while(left>1e-8){
-    const take=Math.min(left,this.remaining);
-    this.sum+=value*take;this.weight+=take;this.remaining-=take;left-=take;
-    if(this.remaining<1e-8){out[offset++]=this.sum/this.weight;this.sum=0;this.weight=0;this.remaining=this.ratio;}
+  const ratio=this.ratio;
+  let offset=0,sum=this.sum,weight=this.weight,remaining=this.remaining;
+  if(this.whole){
+   // Integer ratios consume whole samples, including across packets.
+   for(let i=0;i<input.length;i++){
+    sum+=input[i];
+    if(++weight===ratio){out[offset++]=sum/ratio;sum=0;weight=0;}
+   }
+   remaining=ratio-weight;
+  }else{
+   for(let i=0;i<input.length;i++){
+    const value=input[i];
+    let left=1;
+    while(left>1e-8){
+     const take=Math.min(left,remaining);
+     sum+=value*take;weight+=take;remaining-=take;left-=take;
+     if(remaining<1e-8){out[offset++]=sum/weight;sum=0;weight=0;remaining=ratio;}
+    }
    }
   }
+  this.sum=sum;this.weight=weight;this.remaining=remaining;
   return out.subarray(0,offset);
  }
 }

@@ -431,11 +431,20 @@ function taiwanCaption(value: string): string {
   return isGeneralHyMt3('zh') ? normalized.replace(/(?<=\p{Script=Han}) (?=直播)/gu, '') : normalized
 }
 
-function finishTranslationResult(source: string, from: string, to: string, response: string, page = false): string {
+// One record per streaming decode, including each independent page attempt.
+// Only a final can reuse the conversion. Previews keep their original cadence.
+type PlamoPreview = { page: boolean; input?: string; converted?: string }
+function plamoPreview(to: string, page: boolean, streamOutput?: boolean): PlamoPreview | undefined {
+  return streamOutput && to === 'zh' ? { page } : undefined
+}
+
+function finishTranslationResult(source: string, from: string, to: string, response: string, page = false, preview?: PlamoPreview): string {
   if (isGeneralHyMt3(to) && hyMt3PromptEcho(response)) throw new Error('翻譯服務回傳格式不正確')
   if (to === 'yue') return normalizeHongKongChinese(response).trim()
   if (to === 'zh') {
-    const output = page ? normalizePageChinese(response) : taiwanCaption(response)
+    const output = preview && preview.page === page && preview.input === response &&
+      preview.converted !== undefined && activeModelType === 'plamo-3'
+      ? preview.converted : page ? normalizePageChinese(response) : taiwanCaption(response)
     if (from === 'ja') return finishJaZhTranslation(source, applyTaiwanLivestreamTerminology(source, output))
     if (from === 'yue') {
       const fallback = output.includes('\uFFFD') ? normalizeTaiwanChinese(source) : output
@@ -555,7 +564,7 @@ async function warmPrefixCache(): Promise<void> {
   }
 }
 
-function createPartialEmitter(target?: string, sourceSize = 0, request = activeRequest, page = false): ((chunk: string) => void) | undefined {
+function createPartialEmitter(target?: string, sourceSize = 0, request = activeRequest, page = false, preview?: PlamoPreview): ((chunk: string) => void) | undefined {
   if (!request?.streamOutput) return undefined
   let partial = '', lastPartialAt = -Infinity
   return (chunk: string) => {
@@ -568,6 +577,10 @@ function createPartialEmitter(target?: string, sourceSize = 0, request = activeR
       lastPartialAt = performance.now()
       const text = target === 'zh' ? page ? normalizePageChinese(value) : taiwanCaption(value) : value
       process.parentPort!.postMessage({ type: 'partial', id: request.id, text })
+      if (preview && activeModelType === 'plamo-3') {
+        preview.input = value
+        preview.converted = text
+      }
     }
   }
 }
@@ -629,9 +642,10 @@ async function runPlamo3Inference(text: string, from: string, to: string, transl
   if (direct && standardOptions) {
     const parts = buildPlamo3Parts(text, from, to, translateContext?.glossary, { history: translateContext?.previousSegments, pagePrompt })
     const signal = activeRequest?.controller.signal
+    const preview = plamoPreview(to, pagePrompt, activeRequest?.streamOutput)
     let response: string | undefined
     try {
-      response = await (pagePrompt ? decodePage : decode)(direct, parts, text, signal, createPartialEmitter(to, text.length, activeRequest, pagePrompt))
+      response = await (pagePrompt ? decodePage : decode)(direct, parts, text, signal, createPartialEmitter(to, text.length, activeRequest, pagePrompt, preview))
     } catch (error) {
       if (error instanceof TranslationCancelledError || error instanceof GenerationLimitReached) throw outputError(error, pagePrompt)
       if (direct instanceof PageMetal && direct.unavailable) {
@@ -651,7 +665,7 @@ async function runPlamo3Inference(text: string, from: string, to: string, transl
       if (signal?.aborted) throw new TranslationCancelledError()
     }
     // An output that fails its checks is that text's problem. The decoder stays loaded.
-    if (response !== undefined) return finishTranslationResult(text, from, to, pagePrompt ? pageOutput(text, response) : response, pagePrompt)
+    if (response !== undefined) return finishTranslationResult(text, from, to, pagePrompt ? pageOutput(text, response) : response, pagePrompt, preview)
   }
   if (!context || !model) throw new Error('Model not initialized')
   if (!plamo3Completion) {
@@ -664,13 +678,14 @@ async function runPlamo3Inference(text: string, from: string, to: string, transl
   const stop = plamoStops ??= [model.tokenize('<|plamo:tag|>', true), model.tokenize('<|plamo:bos|>', true)]
 
   try {
+    const preview = plamoPreview(to, pagePrompt, activeRequest?.streamOutput)
     const response = await boundedTranslation({
       async promptWithMeta(input, options) {
         const result = await completion.generateCompletionWithMeta(input, { ...options, customStopTriggers: stop })
         return { responseText: result.response, stopReason: result.metadata.stopReason }
       }
-    }, prompt, { temperature: 0, maxTokens: 512, onTextChunk: createPartialEmitter(to, text.length, activeRequest, pagePrompt) }, text.length, 15_000, activeRequest?.controller.signal)
-    return finishTranslationResult(text, from, to, pagePrompt ? pageOutput(text, response) : response, pagePrompt)
+    }, prompt, { temperature: 0, maxTokens: 512, onTextChunk: createPartialEmitter(to, text.length, activeRequest, pagePrompt, preview) }, text.length, 15_000, activeRequest?.controller.signal)
+    return finishTranslationResult(text, from, to, pagePrompt ? pageOutput(text, response) : response, pagePrompt, preview)
   } catch (err) {
     if (!(err instanceof TranslationCancelledError)) {
       completion.dispose()
@@ -1365,10 +1380,12 @@ async function pageJob(engine: PageMetal, msg: Extract<WorkerInboundMessage, {ty
     const attempt = async (source: string, pageHeading?: string): Promise<string> => {
       const parts = buildPlamo3Parts(source, msg.from, msg.to, msg.context?.glossary, { history: msg.context?.previousSegments, pageHeading, pagePrompt })
       referenced = usesPageHeading(parts, pageHeading)
-      const emit = createPartialEmitter(msg.to, source.length, { id: msg.id, controller, streamOutput: 'streamOutput' in msg && Boolean(msg.streamOutput) }, pagePrompt)
+      const request = { id: msg.id, controller, streamOutput: 'streamOutput' in msg && Boolean(msg.streamOutput) }
+      const preview = plamoPreview(msg.to, pagePrompt, request.streamOutput)
+      const emit = createPartialEmitter(msg.to, source.length, request, pagePrompt, preview)
       const result = await (pagePrompt ? decodePage : decode)(engine, parts, source, controller.signal, emit, msg.rank)
       controller.signal.throwIfAborted()
-      const text = finishTranslationResult(source, msg.from, msg.to, pagePrompt ? pageOutput(source, result) : result, pagePrompt)
+      const text = finishTranslationResult(source, msg.from, msg.to, pagePrompt ? pageOutput(source, result) : result, pagePrompt, preview)
       if (pagePrompt && source === msg.text && engine.lanes > 2 && !msg.context?.glossary?.length) {
         drafts.delete(draftKey(msg))
         drafts.set(draftKey(msg), { raw: result, pageHeading })

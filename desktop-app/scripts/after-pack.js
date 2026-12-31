@@ -49,6 +49,7 @@ exports.default = async function afterPack(context) {
     fixMacOS(resources, arm64 ? 'arm64' : 'x64')
   } else if (platform === 'windows') {
     require('./windows-whisper.cjs').verify(context.appOutDir, context.packager.projectDir)
+    require('./verify-windows-haas.cjs')(context.appOutDir, context.packager.projectDir)
   } else if (platform === 'linux') {
     // sharp's native loader uses $ORIGIN to find the matching version in @img.
     verifyRuntimeFiles.regularFile(resources, 'app.asar.unpacked/node_modules/@img/sharp-libvips-linux-x64/lib/libvips-cpp.so.8.18.7')

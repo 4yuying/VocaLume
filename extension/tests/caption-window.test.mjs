@@ -152,8 +152,8 @@ test('subtitle typography follows the audio languages on row reuse, without edit
  panel.dispose();
 });
 
-test('live preset and local font changes keep the same rows, content and scroll position', async () => {
- const node=()=>({
+function captionNode(){
+ return ({
   children:[],dataset:{},style:{setProperty(k,v){this[k]=v;},removeProperty(k){delete this[k];}},classList:{add(){},toggle(){}},addEventListener(){},
   append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];},scrollHeight:300,clientHeight:50,scrollTop:0,
   insertBefore(child,reference){
@@ -171,6 +171,51 @@ test('live preset and local font changes keep the same rows, content and scroll 
   },
   removeAttribute(key){delete this[key];}
  });
+}
+
+test('single and grouped captions compare display fields without serializing repeated rows', async () => {
+ let serialized=0;
+ const window={},chrome={storage:{local:{get:async()=>({})}}};
+ vm.runInNewContext(fs.readFileSync(new URL('../caption-window.js',import.meta.url),'utf8'),{
+  window,chrome,document:{createElement:captionNode},
+  JSON:{stringify(...args){serialized++;return JSON.stringify(...args);}}
+ });
+ const panel=new window.JtlCaptionWindow(captionNode(),'rect');
+ await Promise.resolve();
+ const first={original:'同じ',translated:'相同',sourceLanguage:'ja',targetLanguage:'zh'};
+ panel.render([first]);
+ const initial=panel.rows[0];
+ assert.equal(initial.translated.children[0].textContent,'相同');
+ const rows=[first,{...first},{original:'未完',pending:true},{original:'最後',translated:'末句'}];
+ panel.render(rows);
+ const before=[...panel.rows];
+ assert.equal(before[0],initial);
+ assert.notEqual(before[0],before[1]);
+ let reads=0;
+ Object.defineProperty(panel.lines,'scrollHeight',{get(){reads++;return 300;}});
+ serialized=0;
+ panel.render(rows.map((row,i)=>({...row,id:i+10,updatedAt:10,expiresAt:13})));
+ assert.equal(serialized,0);
+ assert.equal(reads,0);
+ for(const [i,row] of before.entries())assert.equal(panel.rows[i],row);
+ const status=before[2].status;
+ panel.render([rows[3],rows[1],{...rows[2],failed:true},rows[0]]);
+ assert.equal(panel.rows[0],before[3]);
+ assert.equal(panel.rows[1],before[1]);
+ assert.equal(panel.rows[3],before[0]);
+ assert.notEqual(panel.rows[2].status,status);
+ assert.match(panel.rows[2].status.textContent,/重試/);
+ panel.render([{...first,translated:'更新'}]);
+ assert.equal(panel.rows[0].translated.children[0].textContent,'更新');
+ panel.render([]);
+ assert.equal(panel.lines.children.length,0);
+ panel.render([first]);
+ assert.equal(panel.rows[0].original.children[0].textContent,'同じ');
+ panel.dispose();
+});
+
+test('live preset and local font changes keep the same rows, content and scroll position', async () => {
+ const node=captionNode;
  const window={},chrome={storage:{local:{get:async()=>({captionStyleV34:true})}}};
  const faces=new Set();
  class FontFace{constructor(name,source){this.name=name;this.source=source;}}

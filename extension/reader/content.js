@@ -1620,11 +1620,11 @@
     if (!unread.size || running || page.pending || selectionBusy() || reviewing >= REVIEWS || !settings.review || !parallel() || !extensionOn || contextLost ||
         !page.active || page.route !== location.href || page.mode !== 'bilingual' || document.visibilityState !== 'visible') return;
     const near = [...unread].map(element => [element, readingRank(element)]).filter(([, rank]) => rank < 11 || rank === Infinity);
-    for (const [element] of near.sort((a, b) => a[1] - b[1])) {
+    for (const [element, rank] of near.sort((a, b) => a[1] - b[1])) {
       if (reviewing >= REVIEWS) return;
       unread.delete(element);
       const entry = page.blocks.get(element), look = entry?.state === 'done' ? looks.get(entry.key) : undefined;
-      if (!look || look.asked || !memo.has(entry.key) || !reviewCurrent(element, entry, look)) continue;
+      if (!look || look.asked || !memo.has(entry.key) || !reviewCurrent(element, entry, look, rank)) continue;
       const output = element.querySelector(':scope > .vlr-tr[data-vlr]');
       if (!output || selectedBlock(element)) continue;
       look.asked = true;
@@ -1635,13 +1635,15 @@
     const selection = getSelection();
     return selection && !selection.isCollapsed && selection.containsNode(element, true);
   }
-  function reviewCurrent(element, entry, look) {
+  // Only the synchronous pass over near can reuse its ranks. After either await,
+  // read live geometry again: a preceding copy may already have changed the layout.
+  function reviewCurrent(element, entry, look, rank) {
     return extensionOn && !contextLost && settings.review && parallel() && !settings.glossary.length &&
       page.active && page.mode === 'bilingual' && page.route === location.href && document.visibilityState === 'visible' &&
       page.run === look.run && entry.run === look.run && page.blocks.get(element) === entry &&
       entry.state === 'done' && !entry.fill && looks.get(entry.key) === look &&
       element.isConnected && !element.closest(CHATTER) && automaticPageAllowed(element, entry.source) &&
-      blockSource(element) === entry.source && readingRank(element) < 11 &&
+      blockSource(element) === entry.source && (rank ?? readingRank(element)) < 11 &&
       T.directionFor(entry.source, settings.target, element.closest('[lang]')?.lang || pageLang()) === look.direction &&
       look.parts.every(part => !part.heading || T.articleHeading(element, page.blocks, look.direction, look.run) === part.heading);
   }
@@ -1650,10 +1652,10 @@
     // One answer for equal visible blocks. Capture each output before waiting,
     // then recheck its own source, permissions, context and selection twice.
     const targets = [[element, entry, output]];
-    for (const [other] of near) {
+    for (const [other, rank] of near) {
       if (other === element || !unread.has(other)) continue;
       const sibling = page.blocks.get(other);
-      if (sibling?.key !== key || sibling.source !== source || !reviewCurrent(other, sibling, look) || selectedBlock(other)) continue;
+      if (sibling?.key !== key || sibling.source !== source || !reviewCurrent(other, sibling, look, rank) || selectedBlock(other)) continue;
       const node = other.querySelector(':scope > .vlr-tr[data-vlr]');
       if (node && node.textContent === original) targets.push([other, sibling, node]);
     }

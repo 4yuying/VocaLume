@@ -115,6 +115,12 @@ win:
   extraResources:
     - from: vendor/7zip/windows-x64
       to: 7zip
+    - from: 'vendor/haas-ja-win-${arch}/'
+      to: 'haas-ja/'
+      filter:
+        - 'speech.exe'
+        - 'speech.cpp-LICENSE.txt'
+        - 'Haas-ja-LICENSE.txt'
   files:
     - *compiledApp
     - *appManifest

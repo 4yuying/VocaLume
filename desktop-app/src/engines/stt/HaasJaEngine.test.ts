@@ -27,6 +27,33 @@ it('shares initialization and limits the Windows runtime while permitting CPU fa
  child.stdout.emit('data',Buffer.from('Ready at http://127.0.0.1:34567/\n'));await Promise.all([a,b])
  expect(mocks.spawn.mock.calls[0][1]).toEqual(expect.arrayContaining(['--device','auto','--threads','4']))
 })
+it('launches the Windows recognizer from its own folder without passing the app environment', async () => {
+ const binary = 'C:\\Example App\\resources\\haas-ja\\speech.exe'
+ mocks.paths.mockReturnValue({ ...installed(), binary })
+ vi.stubEnv('VOCALUME_TEST_ONLY', 'private')
+ try {
+  await ready()
+  const options = mocks.spawn.mock.calls[0][2]
+  expect(options).toMatchObject({ cwd:'C:\\Example App\\resources\\haas-ja', shell:false, windowsHide:true })
+  expect(options.env.SPEECH_NO_UPDATE_CHECK).toBe('1')
+  expect(options.env.VOCALUME_TEST_ONLY).toBeUndefined()
+ } finally { vi.unstubAllEnvs() }
+})
+it('does not splice Windows stdout progress into a split stderr ready port', async () => {
+  vi.stubGlobal('process', Object.create(process, { arch: { value: 'x64' }, env: { value: {} } }))
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const request = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ text: '' }) })
+  vi.stubGlobal('fetch', request)
+  const pending = engine.initialize()
+  await vi.advanceTimersByTimeAsync(0)
+  child.stderr.emit('data', Buffer.from('Ready at http://127.0.0.1:345'))
+  child.stdout.emit('data', Buffer.from('2/3\r\n'))
+  child.stderr.emit('data', Buffer.from('67/\r\n'))
+  await pending
+  await engine.processAudio(new Float32Array(1), 16000)
+  expect(request).toHaveBeenCalledOnce()
+  expect(request).toHaveBeenCalledWith('http://127.0.0.1:34567/v1/audio/transcriptions', expect.anything())
+})
 it('keeps Mac GPU recognition and caps its CPU threads', async () => {
  Object.defineProperty(process, 'platform', { value: 'darwin' })
  await ready()
@@ -215,6 +242,47 @@ function macCapture() {
   return request
 }
 
+it('recognizes a split port before a long progress burst in the same chunk', async () => {
+  const request = macCapture()
+  const pending = engine.initialize()
+  await vi.advanceTimersByTimeAsync(0)
+  child.stderr.emit('data', Buffer.from('Ready at http://127.0.0.1:345'))
+  child.stderr.emit('data', Buffer.from('67/\n' + 'x'.repeat(8192)))
+  const later = Buffer.from('Ready at http://127.0.0.1:34568/\n')
+  child.stdout.emit('data', later)
+  await pending
+  await engine.processAudio(new Float32Array(16000), 16000)
+  expect(request).toHaveBeenCalledWith('http://127.0.0.1:34567/v1/audio/transcriptions', expect.anything())
+})
+
+it.each(['0', '65536'])('rejects an invalid Windows speech port %s before sending audio', async port => {
+  const request = vi.fn()
+  vi.stubGlobal('fetch', request)
+  const pending = engine.initialize()
+  await vi.waitFor(() => expect(mocks.spawn).toHaveBeenCalledOnce())
+  child.stderr.emit('data', Buffer.from('Ready at http://127.0.0.1:' + port + '/\n'))
+  await expect(pending).rejects.toThrow(/invalid port/)
+  expect(request).not.toHaveBeenCalled()
+  expect(child.kill).toHaveBeenCalledOnce()
+})
+
+it('drains both pipes without decoding after the first complete ready endpoint', async () => {
+  const request = macCapture()
+  const pending = engine.initialize()
+  await vi.advanceTimersByTimeAsync(0)
+  child.stdout.emit('data', Buffer.from('Ready at http://127.0.0.2:34000/\n'))
+  child.stderr.emit('data', Buffer.from('Ready at http://127.0.0.1:345'))
+  child.stderr.emit('data', Buffer.from('67/\n'))
+  const later = Buffer.from('Ready at http://127.0.0.1:34568/\n')
+  const decode = vi.spyOn(later, 'toString')
+  expect(child.stdout.emit('data', later)).toBe(true)
+  await pending
+  expect(child.stderr.emit('data', later)).toBe(true)
+  expect(decode).not.toHaveBeenCalled()
+  await engine.processAudio(new Float32Array(16000), 16000)
+  expect(request).toHaveBeenCalledWith('http://127.0.0.1:34567/v1/audio/transcriptions', expect.anything())
+})
+
 it('reports missing assets once and retries with the normal weights', async () => {
   macCapture()
   const failed = vi.fn()
@@ -266,7 +334,7 @@ it.each(['startup','ready','error','timeout'])('reports a failed capture once an
 })
 
 it('ignores a disposed startup and late exit across sessions', async () => {
-  macCapture()
+  const request = macCapture()
   const failed = vi.fn()
   engine.startDuringCapture(failed)
   await vi.advanceTimersByTimeAsync(0)
@@ -275,9 +343,15 @@ it('ignores a disposed startup and late exit across sessions', async () => {
   mocks.spawn.mockReturnValue(next)
   engine.startDuringCapture(failed, true)
   await vi.advanceTimersByTimeAsync(0)
+  const stale = Buffer.from('Ready at http://127.0.0.1:34567/\n')
+  const decode = vi.spyOn(stale, 'toString')
+  expect(child.stderr.emit('data', stale)).toBe(true)
+  expect(decode).not.toHaveBeenCalled()
   child.emit('exit', 1)
   next.stdout.emit('data', Buffer.from('Ready at http://127.0.0.1:34568/'))
   await engine.initialize()
+  await engine.processAudio(new Float32Array(16000), 16000)
+  expect(request).toHaveBeenCalledWith('http://127.0.0.1:34568/v1/audio/transcriptions', expect.anything())
   expect(failed).not.toHaveBeenCalled()
 })
 

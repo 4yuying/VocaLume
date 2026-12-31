@@ -120,7 +120,7 @@ jobs:
       - run: npm run lint
         if: runner.os == 'Linux'
       - name: Check packager regressions
-        run: node --test scripts/mac-portaudio.test.cjs scripts/windows-whisper.test.cjs scripts/verify-runtime-files.test.cjs scripts/verify-media.test.cjs
+        run: node --test scripts/mac-portaudio.test.cjs scripts/windows-whisper.test.cjs scripts/verify-runtime-files.test.cjs scripts/verify-media.test.cjs scripts/stage-speech-win.test.cjs scripts/smoke-speech-win.test.cjs
       - run: npm test -- --run --maxWorkers=2
       - name: Verify exclusive browser capture on Windows
         if: runner.os == 'Windows'
@@ -160,8 +160,17 @@ jobs:
           CXXFLAGS: ${{ runner.os == 'Linux' && '-include string' || '' }}
         run: ${{ matrix.command }}
       - name: Verify packaged Windows runtime
+        id: win_runtime
         if: runner.os == 'Windows'
         run: node scripts/verify-windows-package.cjs dist/win-unpacked
+      - name: Verify Windows Qwen speech worker and reuse one local model
+        if: runner.os == 'Windows'
+        timeout-minutes: 12
+        run: node scripts/smoke-speech-win.cjs dist/win-unpacked --download
+      - name: Verify Windows Haas-ja Q5 on loopback
+        if: runner.os == 'Windows' && !cancelled() && steps.win_runtime.outcome == 'success'
+        timeout-minutes: 8
+        run: node scripts/smoke-speech-win.cjs dist/win-unpacked --download --haas
       - name: Verify packaged Linux native speech runtime
         if: runner.os == 'Linux'
         run: node scripts/verify-linux-package.cjs dist/linux-unpacked

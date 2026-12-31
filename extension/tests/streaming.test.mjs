@@ -30,6 +30,40 @@ test('in-place silence decays gain and preserves signed zeros before the next vo
   assert.equal(live.gain,copy.gain);
  }
 });
+test('48 kHz whole samples retain silent boundaries and carry without fractional splits',t=>{
+ const r=new Resampler(48000),pcm=Float32Array.of(77,-0,0,0,1,-1,2**-120,.5,-.25,.125,-.625,77);
+ const packets=[pcm.subarray(1,3),pcm.subarray(3,6),pcm.subarray(6,11)];
+ const samples=[],state=[];
+ const min=t.mock.method(Math,'min');
+ try{
+  for(const packet of packets){
+   samples.push(...r.push(packet,true));
+   state.push([samples.length,r.sum,r.weight,r.remaining]);
+  }
+ }finally{min.mock.restore();}
+ assert.equal(min.mock.callCount(),0);
+ assert.deepEqual(state,[[0,0,2,1],[1,0,2,1],[3,-.625,1,2]]);
+ assert.deepEqual(new Uint32Array(Float32Array.from(samples).buffer),new Uint32Array(Float32Array.of(0,2**-120/3,.125).buffer));
+});
+test('fractional splits preserve weight across tiny packets and reset clears the tail',()=>{
+ const r=new Resampler(24000);
+ const out=[];
+ for(const x of [1,0,-1,.5,.25,-.75])out.push(...r.push(Float32Array.of(x),true));
+ assert.deepEqual(Float32Array.from(out),Float32Array.of(2/3,-2/3,5/12,-5/12));
+ assert.deepEqual(r.push(Float32Array.of(1),true),new Float32Array(0));
+ r.reset();
+ assert.deepEqual(r.push(Float32Array.of(.25,.25),true),Float32Array.of(.25));
+});
+test('borrowed samples can be sent straight back without overwriting the input',()=>{
+ const r=new Resampler(48000);
+ const a=r.push(Float32Array.from({length:128},(_,i)=>i%2?1:-1),true);
+ const saved=a.slice(),b=r.push(a,true);
+ assert.notEqual(a.buffer,b.buffer);
+ assert.deepEqual(a,saved);
+ assert.equal(a.length,42);
+ assert.equal(b.length,14);
+ assert.equal(r.weight,2);
+});
 test('resampling across arbitrary block boundaries preserves clock and amplitude',()=>{
  for(const rate of [44100,48000]){
   const r=new Resampler(rate);let out=[];

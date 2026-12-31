@@ -86,6 +86,91 @@ it('releases sibling PLaMo scores when one review candidate loses its seat', asy
   }
 })
 
+it('converts an unchanged PLaMo preview once per decode and keeps a newer final', async () => {
+  const { PageMetal } = await import('./page-metal')
+  const chinese = await import('../../../extension/taiwan-chinese.mjs')
+  const { GenerationLimitReached, PlamoMetal } = await import('./plamo-metal')
+  const shown = '商店提早關門'
+  let raw = '商店提早关门', suffix = '', limit = false
+  let now = 0, gap = 0
+  const engine = Object.assign(Object.create(PageMetal.prototype), {
+    lanes: 4, close: async () => {},
+    exchange: async (_parts: unknown, _limit: number, _signal?: AbortSignal, emit?: (value: string) => void) => {
+      emit?.(raw)
+      if (suffix) {
+        now += gap
+        emit?.(suffix)
+      }
+      if (limit) throw new GenerationLimitReached('synthetic')
+      return raw + suffix
+    }
+  })
+  const open = vi.spyOn(PageMetal, 'open').mockResolvedValue(engine)
+  const direct = vi.spyOn(PlamoMetal, 'open').mockResolvedValue(null)
+  const caption = vi.spyOn(chinese, 'normalizeTaiwanChinese')
+  const page = vi.spyOn(chinese, 'normalizePageChinese')
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => now)
+  try {
+    await start('plamo-3')
+    const request = { type: 'translate', text: 'The shop closed early.', from: 'en', to: 'zh', streamOutput: true }
+    expect(await send({ ...request, id: 'a' })).toEqual({ type: 'result', id: 'a', text: shown })
+    suffix = '。' // Same tick: the punctuation misses the preview but belongs to the final.
+    expect(await send({ ...request, id: 'b' })).toEqual({ type: 'result', id: 'b', text: shown + suffix })
+    expect(caption.mock.calls.filter(([value]) => value.startsWith(raw))).toEqual([[raw], [raw], [raw + suffix]])
+    suffix = ''
+    expect(await send({ ...request, id: 'c', lane: true, pagePrompt: true })).toEqual({ type: 'result', id: 'c', text: shown })
+    expect(page.mock.calls).toEqual([[raw]])
+    expect(previews).toEqual([shown, shown, shown])
+
+    // Two admitted previews: reuse only the last one and never trim the final to match.
+    gap = 100
+    suffix = '。'
+    caption.mockClear()
+    expect(await send({ ...request, id: 'last' })).toEqual({ type: 'result', id: 'last', text: shown + suffix })
+    expect(previews.slice(-2)).toEqual([shown, shown + suffix])
+    expect(caption.mock.calls.filter(([v]) => v.startsWith(raw))).toEqual([[raw], [raw + suffix]])
+    suffix = ' '
+    caption.mockClear()
+    expect(await send({ ...request, id: 'space' })).toEqual({ type: 'result', id: 'space', text: shown })
+    expect(previews.slice(-2)).toEqual([shown, shown])
+    expect(caption.mock.calls.filter(([v]) => v.startsWith(raw))).toEqual([[raw], [raw], [raw + suffix]])
+
+    gap = 0
+    suffix = ''
+    raw = '今天的廣播開始。'
+    expect(await send({ ...request, id: 'term', from: 'ja', text: '今日の配信を始めます。' }))
+      .toEqual({ type: 'result', id: 'term', text: '今天的直播開始。' })
+    expect(previews.at(-1)).toBe(raw)
+    expect(caption.mock.calls.filter(([v]) => v === raw)).toEqual([[raw]])
+
+    raw = shown
+    suffix = '。<|plamo:tag|>ignored'
+    page.mockClear()
+    const web = { ...request, lane: true, pagePrompt: true }
+    expect(await send({ ...web, id: 'clean' })).toEqual({ type: 'result', id: 'clean', text: shown + '。' })
+    expect(page.mock.calls).toEqual([[shown], [shown + '。']])
+
+    raw = '這句是暫譯'
+    suffix = '\uFFFD'
+    expect(await send({ ...request, id: 'fallback', from: 'yue', text: '現場共有五人' }))
+      .toEqual({ type: 'result', id: 'fallback', text: '現場共有五人' })
+
+    suffix = ''
+    limit = true
+    const before = previews.length
+    expect(await send({ ...web, id: 'limit' }))
+      .toEqual({ type: 'error', id: 'limit', message: '翻譯服務回傳格式不正確' })
+    expect(previews.slice(before)).toEqual([raw])
+    expect(direct).not.toHaveBeenCalled()
+  } finally {
+    clock.mockRestore()
+    page.mockRestore()
+    caption.mockRestore()
+    direct.mockRestore()
+    open.mockRestore()
+  }
+})
+
 describe('Hy-MT3 worker protocol', () => {
   it('decodes each changed hypothesis as a fresh user turn and streams Taiwanese text', async () => {
     await start()

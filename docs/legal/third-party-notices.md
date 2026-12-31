@@ -62,9 +62,19 @@ Python environment. These are evaluation dependencies, not a bundled or enabled
 production recognition path. See the 3.8 test report for the rejected results.
 
 
-## Apple Silicon Japanese speech recognition
+## Speech recognition on Apple Silicon and Windows x64
 
-The Apple Silicon installer bundles [speech.cpp v0.10.1](https://github.com/nyosegawa/speech.cpp/releases/tag/v0.10.1) under the MIT License and Third Intelligence's [Haas-ja v1.0](https://huggingface.co/third-intelligence/Haas-ja-v1.0), in the [Q8_0 GGUF conversion](https://huggingface.co/sakasegawa/Haas-ja-v1.0-GGUF), under Apache-2.0. Both license texts are included in the app's Haas-ja resources.
+The VocaLume 5.0 installers for Apple Silicon and Windows x64 include
+[speech.cpp v0.10.1](https://github.com/nyosegawa/speech.cpp/releases/tag/v0.10.1)
+under the MIT License. The app's `haas-ja` resource folder contains
+`speech.cpp-LICENSE.txt` and `Haas-ja-LICENSE.txt`.
+
+Model weights are separate downloads in **Models**. For Japanese, choose a
+[Q5_K or Q8_0 GGUF conversion](https://huggingface.co/sakasegawa/Haas-ja-v1.0-GGUF)
+of Third Intelligence's [Haas-ja v1.0](https://huggingface.co/third-intelligence/Haas-ja-v1.0)
+under Apache-2.0. The same engine also supports
+[Qwen3-ASR 0.6B Q8_0](https://huggingface.co/sakasegawa/Qwen3-ASR-0.6B-GGUF).
+One Qwen3-ASR download covers Mandarin, Cantonese, English, Japanese and Korean.
 
 ## Optional Windows acoustic models
 

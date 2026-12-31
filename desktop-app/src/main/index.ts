@@ -135,9 +135,7 @@ async function initPipeline(): Promise<void> {
       (process.platform === 'win32' && process.arch === 'x64')) {
     ctx.pipeline.registerSTT('haas-ja-recommended', () => new HaasJaEngine(true))
     ctx.pipeline.registerSTT('haas-ja-fast', takeRecognizer)
-  }
-  // mlx-whisper is Apple Silicon only — skip registration on other platforms
-  if (process.platform === 'darwin' && process.arch === 'arm64') {
+    // Model library and session checks bind Qwen to the bundled speech worker.
     const owner = ctx.pipeline
     owner.registerSTT('speech-qwen3', selected => new QwenSpeechEngine(bindQasr(() => {
       if (ctx.pipeline !== owner || owner.currentConfig?.selectedSpeech !== selected) {
@@ -146,6 +144,9 @@ async function initPipeline(): Promise<void> {
       return qasrOptions(selected, store.get('sourceLanguage'), owner.captionPair.source,
         store.get('speechSelections'), getMdmConfig().lockedSttEngine)
     })))
+  }
+  // mlx-whisper is Apple Silicon only — skip registration on other platforms
+  if (process.platform === 'darwin' && process.arch === 'arm64') {
     ctx.pipeline.registerSTT('mlx-whisper', () => new MlxWhisperEngine({
       language: store.get('sourceLanguage') === 'auto' ? undefined : store.get('sourceLanguage') as Language,
       onProgress: (msg) => ctx.mainWindow?.webContents.send('status-update', msg)

@@ -31,6 +31,18 @@ function fixture(t) {
   return { root, write, worklet, entries }
 }
 
+test('the shared speech notice names both platforms and the staged license files', t => {
+  const { root } = fixture(t)
+  const { release, notices } = require('./stage-speech-win.cjs')
+  const tag = release.slice(0, release.lastIndexOf('/')).replace('/releases/download/', '/releases/tag/')
+  const index = fs.readFileSync(path.join(root, 'legal/THIRD_PARTY_NOTICES.md'), 'utf8')
+  const entry = index.split(/^## /m).find(section => section.includes(tag))
+  assert.ok(entry, 'Missing speech.cpp release in third-party notices')
+  for (const name of ['Windows x64', 'Apple Silicon', ...Object.keys(notices)]) {
+    assert.ok(entry.includes(name), 'Missing speech notice entry: ' + name)
+  }
+})
+
 test('require both the ASAR entry and physical worklet on every desktop target', t => {
   const { root, entries, worklet, write } = fixture(t)
   for (const platform of ['linux', 'win32', 'darwin']) {
@@ -60,6 +72,41 @@ test('non-Mac packages reject leftover Apple helpers and GGUF in compiled output
     assert.throws(() => verify(root, entries, platform, 'x64'), /Unexpected native bridge/)
     assert.throws(() => verify(root, [...entries, '/out/other.GGUF'], platform, 'x64'), /model weight/)
   }
+})
+
+test('Windows Haas requires the x64 loader, exact payload, notices and pinned speech.exe', t => {
+  const { root, write } = fixture(t)
+  const verifyHaas = require('./verify-windows-haas.cjs')
+  const check = () => verifyHaas(path.join(root, 'app'), path.join(root, 'stage'))
+  const pe = Buffer.alloc(256)
+  pe.write('MZ')
+  pe.writeUInt32LE(64, 60)
+  pe.write('PE', 64)
+  pe.writeUInt16LE(0x8664, 68)
+  pe.writeUInt16LE(1, 70)
+  pe.writeUInt16LE(112, 84)
+  pe.writeUInt16LE(0x20b, 88)
+  write('app/VocaLume.exe', pe)
+  const dir = 'app/resources/haas-ja/'
+  for (const base of [dir, 'stage/vendor/haas-ja-win-x64/']) {
+    for (const name of ['Haas-ja-LICENSE.txt', 'speech.cpp-LICENSE.txt', 'speech.exe']) write(base + name, name)
+  }
+  assert.throws(check, /ENOENT.*vulkan-1\.dll/)
+  write('app/vulkan-1.dll', '')
+  assert.throws(check, /Empty or invalid runtime file/)
+  write('app/vulkan-1.dll', pe)
+  assert.throws(check, /Invalid Windows x64 PE/)
+  pe.writeUInt16LE(0x2000, 86)
+  pe.writeUInt16LE(0xaa64, 68)
+  write('app/vulkan-1.dll', pe)
+  assert.throws(check, /Invalid Windows x64 PE/)
+  pe.writeUInt16LE(0x8664, 68)
+  write('app/vulkan-1.dll', pe)
+  assert.throws(check, /Unexpected speech\.exe SHA-256/)
+  write(dir + 'Haas-ja-LICENSE.txt', 'other')
+  assert.throws(check, /Changed Windows Haas notice/)
+  write(dir + 'model.GGUF', 'placeholder')
+  assert.throws(check, /Unexpected Windows Haas payload/)
 })
 
 test('keep the renderer noise filter assets without duplicating the builder module or shipping Apple bridges elsewhere', t => {

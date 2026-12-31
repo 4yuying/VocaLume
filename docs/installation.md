@@ -33,7 +33,9 @@ Choose the App and extension from the same [release](https://github.com/4yuying/
 3. For local translation, also download and select a translator such as PLaMo 3. If you only need transcription, turn translation off. Choose **Save and continue** during setup. **Set up later** keeps downloads and recognition choices but discards language and translator edits.
 4. In **Live translation**, select the audio source and press **Start**. Allow microphone or system audio access only for the source you use. If a download fails, check connectivity and disk space, then use **Retry**.
 
-For Japanese on Linux x64, Intel Mac or Windows x64, the model library offers Kotoba Whisper v2 and SenseVoice. The Windows installer does not include the Haas-ja engine. The library offers Haas-ja only with a compatible runtime. Zipformer KO is available on Windows and Linux. The standalone Linux App does not require browser registration.
+**Model choices by platform.** The 5.0 test builds for Apple Silicon and Windows x64 include the speech engine for Haas-ja and Qwen3-ASR. Download only the weights you want in **Models**. Qwen3-ASR uses one file for Mandarin, Cantonese, English, Japanese and Korean. Select **Use** for each spoken language separately. Haas-ja offers two Japanese models. Choose either Q5 or Q8.
+
+Kotoba Whisper v2 and SenseVoice are also available for Japanese, including on Intel Mac and Linux x64. Zipformer KO is available on Windows and Linux. MLX requires Apple Silicon. The standalone Linux App does not require browser registration.
 
 ### Optional local Hy-MT3 translation (4.7.2 or later)
 
