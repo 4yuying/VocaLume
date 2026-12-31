@@ -214,9 +214,11 @@ it('answers a review beside a full page, and gives it up for captions', async ()
   for (let id = 1; id <= 20; id++) page(id)
   await until(() => expect(running).toHaveLength(8))
   for (let id = 101; id <= 113; id++) review(id)
-  await until(() => expect(waiting).toHaveLength(12))
-  // One more than the App holds keeps its text. No page text lost its place.
-  expect(reply(113)).toMatchObject({ ok: true, result: { text: '' } })
+  // Wait for both review admission and delivery of the overflow reply to the socket client.
+  await until(() => {
+    expect(waiting).toHaveLength(12)
+    expect(reply(113)).toMatchObject({ ok: true, result: { text: '' } })
+  })
   expect(running).toHaveLength(8)
   waiting[0].finish('更好的譯文')
   await until(() => expect(reply(101)).toMatchObject({ ok: true, result: { text: '更好的譯文' } }))
