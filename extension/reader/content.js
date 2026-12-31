@@ -462,11 +462,19 @@
         settings.desktop && page.mode === 'bilingual' && ['en-zh','ja-zh'].includes(direction) &&
         owner.matches('article > p, article > section > p') && !prose && !source.includes('<i');
       const parts = article ? T.articlePieces(source, direction) : owner || priority ? T.readerParts(source, owner && /^(?:en|fr|es|it|pt|de)-/u.test(direction) ? 420 : 230) : T.splitLongText(source, 1500);
+      const block = owner && !priority && !local && page.mode === 'bilingual' && page.blocks.get(owner);
       const task = Promise.all(parts.map((part, index) => schedule(opener => {
-        if (generation !== epoch || !extensionOn || owner?.isConnected === false ||
-            (!priority && owner && (page.run !== run || location.href !== page.route ||
-              !automaticPageAllowed(owner, source) || (page.mode === 'bilingual' && blockSource(owner) !== source)))) {
+        if (generation !== epoch || !extensionOn || (block?.retryEpoch != null && document.visibilityState !== 'visible') ||
+            (!priority && owner && (page.run !== run || location.href !== page.route))) {
           return Promise.reject(new Error('cancelled'));
+        }
+        if (owner?.isConnected === false || (!priority && owner && ((block && page.blocks.get(owner) !== block) ||
+            !automaticPageAllowed(owner, source) || (page.mode === 'bilingual' && blockSource(owner) !== source)))) {
+          // Only a single, unsent request may pass to another copy. A provider
+          // cancellation or a partially sent paragraph must never be replayed.
+          const error = new Error('cancelled');
+          if (block && !pack && parts.length === 1) error.lostOwner = block;
+          return Promise.reject(error);
         }
         // The engine and native port can avoid emitting every partial token
         // for offscreen prefetch. The final answer always comes through.
@@ -990,11 +998,33 @@
     entry.state = 'waiting';
     void translateBlock(element, true);
   }
+  // A background intersection need not fire again when the tab is shown.
+  // Only reobserve copies that entered the reading range while hidden.
+  const hiddenCopies = new Set();
+  function resumeCopies() {
+    if (document.visibilityState !== 'visible') return;
+    document.removeEventListener('visibilitychange', resumeCopies);
+    for (const element of hiddenCopies) page.observer.observe(element);
+    hiddenCopies.clear();
+  }
+  function staleCopy(entry) {
+    return entry.retryEpoch != null && (entry.retryEpoch !== epoch || !extensionOn || contextLost ||
+      page.mode !== 'bilingual' || page.run !== entry.run || location.href !== page.route);
+  }
   async function translateBlock(element, recovering = false) {
     const entry = page.blocks.get(element);
     if (!entry || !page.active || entry.state === 'busy' || entry.state === 'failed') return;
     if (entry.swaps?.length && entry.swaps.every(swapAlive)) return;
+    const retry = entry.retryEpoch != null;
+    if (staleCopy(entry)) return;
+    if (retry && entry.state === 'waiting' && document.visibilityState !== 'visible') {
+      page.observer.unobserve(element);
+      hiddenCopies.add(element);
+      document.addEventListener('visibilitychange', resumeCopies);
+      return;
+    }
     const source = blockSource(element);
+    if (retry && entry.source !== source) return;
     if (entry.state === 'done' && entry.source === source) return;
     if (!automaticPageAllowed(element, source)) {
       detachBlock(element, entry);
@@ -1022,7 +1052,7 @@
         entry.swaps = applied;
         entry.rendered = blockSource(element);
       } else {
-        const current = () => page.blocks.get(element) === entry && page.mode !== 'replace' &&
+        const current = () => page.blocks.get(element) === entry && page.mode !== 'replace' && !staleCopy(entry) &&
           element.isConnected && blockSource(element) === source;
         const translated = await translate(source, {owner: element, local: recovering === true ? 'recover-lead' : false, lang: element.closest('[lang]')?.lang || pageLang(), onPreview: value => {
           if (current()) renderBlock(element, value + '…');
@@ -1053,6 +1083,17 @@
     } catch (error) {
       if (page.blocks.get(element) === entry) {
         element.querySelector(':scope > .vlr-tr')?.remove();
+        if (error?.lostOwner && error.lostOwner !== entry && !retry && !recovering &&
+            page.active && extensionOn && !contextLost && page.mode === 'bilingual' &&
+            entry.run === page.run && location.href === page.route && element.isConnected) {
+          // The copy may already have returned while its shared job was busy.
+          // Ask for one fresh intersection, even if the margin never changed.
+          entry.retryEpoch = epoch;
+          entry.state = 'waiting';
+          page.observer.unobserve(element);
+          page.observer.observe(element);
+          return;
+        }
         entry.state = 'failed'; page.failed++; page.error = String(error?.message || error || '');
         if (page.coldLead?.entry === entry) {
           if (/^translate timed out$/iu.test(page.error)) {
@@ -1209,6 +1250,7 @@
   }
   function detachBlock(element, entry) {
     if (page.coldLead?.entry === entry) page.coldLead = null;
+    if (hiddenCopies.delete(element) && !hiddenCopies.size) document.removeEventListener('visibilitychange', resumeCopies);
     page.observer?.unobserve(element);
     page.blocks.delete(element);
     if (entry.state === 'busy') page.pending--;
@@ -1239,7 +1281,7 @@
     }
     for (const el of dirty) {
       const entry = page.blocks.get(el);
-      if (!entry || entry.state === 'waiting') {
+      if (!entry || (entry.state === 'waiting' && entry.retryEpoch == null)) {
         if (entry && !el.isConnected) detachBlock(el,entry);
         continue;
       }
