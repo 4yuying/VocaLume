@@ -85,7 +85,12 @@
   };
   async function askLanes() {
     if (!settings.desktop || parallel()) return;
-    await Promise.race([requestLanes(), new Promise(resolve => setTimeout(resolve, 40))]);
+    let timer;
+    try {
+      await Promise.race([requestLanes(), new Promise(resolve => { timer = setTimeout(resolve, 40); })]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
   function pumpLanes() {
     while (urgent.length || (queue.length && running - urgentRunning < lanes + LOOKAHEAD)) {
@@ -1341,13 +1346,14 @@
       element.setAttribute('data-vlr-block', '');
     }
     for (const element of fresh) {
-      const rect = element.getBoundingClientRect();
-      const initial = !page.scanned && rect.top < innerHeight && rect.bottom > 0;
+      // Later insertions use the observer. Only the first scan snapshots the viewport.
+      const rect = page.scanned ? null : element.getBoundingClientRect();
+      const initial = rect !== null && rect.top < innerHeight && rect.bottom > 0;
       const entry = {state: 'waiting', source: '', initial};
       page.blocks.set(element, entry);
       // Snapshot the start of the requested reading range, before any
       // translation changes layout. Never backfill newly inserted content.
-      if (page.manual && !page.scanned && rect.bottom > 0 && rect.right > 0 && rect.left < innerWidth) {
+      if (rect && page.manual && top && rect.bottom > 0 && rect.right > 0 && rect.left < innerWidth) {
         entry.gap = {element, y: scrollY + rect.bottom};
         page.gaps.push(entry.gap);
       }
@@ -1924,14 +1930,17 @@
       document.visibilityState === 'visible' && page.generation === epoch;
   }
   const gapExcluded = 'form,dialog,nav,footer,aside,[aria-live],[role="log"],[role="feed"],[role="dialog"],[role="navigation"],[contenteditable],[class*="chat" i],[class*="comment" i],[id*="chat" i],[id*="comment" i],[itemprop="comment"]';
-  function gapAllowed(el) {
+  function gapBounds(el) {
     if (!el?.isConnected || (!el.matches('p,li,td,th,h1,h2,h3,h4,h5,h6,figcaption,div,[role="paragraph"]') &&
         !(splitSegments.has(el) && el.hasAttribute('data-vlr-seg'))) ||
         el.closest(gapExcluded) || el.querySelector(gapExcluded) || !el.closest('main,article,[role="main"],[role="article"]') ||
-        !el.checkVisibility?.({opacityProperty:true,visibilityProperty:true})) return false;
+        !el.checkVisibility?.({opacityProperty:true,visibilityProperty:true})) return null;
     const rect = el.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.left < innerWidth &&
-      automaticPageAllowed(el, blockSource(el));
+      automaticPageAllowed(el, blockSource(el)) ? rect : null;
+  }
+  function gapAllowed(el) {
+    return !!gapBounds(el);
   }
   function queueGaps() {
     if (gapTimer || !canFill() || !page.gaps.length || scrollY <= page.entryY || page.pending > 3 ||
@@ -1996,9 +2005,11 @@
       }
       const el = gap.element;
       const entry = page.blocks.get(el);
-      if (!entry || entry.gap !== gap || entry.state !== 'waiting' || !gapAllowed(el)) continue;
+      if (!entry || entry.gap !== gap || entry.state !== 'waiting') continue;
+      const bounds = gapBounds(el);
+      if (!bounds) continue;
       if ((gap.resumed || gap.requeued) && blockSource(el) !== entry.source) continue;
-      const bottom = el.getBoundingClientRect().bottom;
+      const bottom = bounds.bottom;
       if (bottom > 0) {
         // Earlier translations pushed this paragraph down. Revisit it
         // when the reader actually crosses its updated position.
@@ -2062,7 +2073,8 @@
       queueReadingRange(visible.sort((a,b) => ranks.get(a)-ranks.get(b)), true);
       queueGaps();
     }, {rootMargin: '800px 0px 1200px 0px'});
-    document.addEventListener('visibilitychange', queueGaps);
+    // Only this frame can backfill crossed rows. Returning copies use their own listener.
+    if (top && page.manual) document.addEventListener('visibilitychange', queueGaps);
     page.mutations = new MutationObserver(updateBlocks);
     page.mutations.observe(document.body, {childList: true, characterData: true, subtree: true});
     addEventListener('scroll', onPageScroll, {capture: true, passive: true});
@@ -2092,13 +2104,15 @@
       }
     }
   }
-  function readingRank(element) {
+  function readingRank(element, atEnd = false) {
     if (!element?.isConnected) return Infinity;
     const r = element.getBoundingClientRect();
     const distance = Math.max(0, -r.bottom, r.top - innerHeight);
     const peripheral = element.closest('nav,aside,footer,[role="navigation"]') || element.closest('body > header') && !element.matches('h1,h2');
     const prose = element.matches('p,blockquote,[role="paragraph"]') && !peripheral;
-    return (distance ? 10 + distance / innerHeight : 0) + (peripheral ? 3 : prose ? 0 : 1);
+    const rank = (distance ? 10 + distance / innerHeight : 0) + (peripheral ? 3 : prose ? 0 : 1);
+    // A jump to the end exposes many items at once. Prefer the newly exposed edge.
+    return atEnd && rank < 10 ? rank - r.bottom / innerHeight : rank;
   }
   function reorderPending() {
     const ranks = new Map();
@@ -2118,13 +2132,7 @@
     lastScrollTop = scrollY;
     for (const job of queue) {
       const {owner} = job;
-      if (!ranks.has(owner)) {
-        let rank = readingRank(owner);
-        // A jump to the end reveals an entire set of list items at once.
-        // Keep the newly exposed edge ahead of older prefetches.
-        if (atEnd && rank < 10) rank -= owner.getBoundingClientRect().bottom / innerHeight;
-        ranks.set(owner, rank);
-      }
+      if (!ranks.has(owner)) ranks.set(owner, readingRank(owner, atEnd));
       let rank = ranks.get(owner);
       if (job.shared) for (const other of job.shared) {
         const block = page.blocks.get(other);

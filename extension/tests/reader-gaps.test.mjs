@@ -41,6 +41,48 @@ function fixture() {
   return {env,page,api,add,calls,timers,step() { api.queueGaps(); timers.shift()?.(); }};
 }
 
+test('a gap decision reads the live bounds once, then checks them again on a later pass', () => {
+  const f=fixture(), el=f.add(1300);
+  const read=el.getBoundingClientRect.bind(el);
+  let reads=0;
+  el.getBoundingClientRect=()=>{reads++;return read();};
+  f.env.scrollY=1400;
+  el.y=1600; // Pushed down after registration.
+  f.step();
+  assert.equal(reads,1);
+  assert.deepEqual(f.calls,[]);
+  f.env.scrollY=1700;
+  f.step();
+  assert.equal(reads,2);
+  assert.deepEqual(f.calls,[1600]);
+});
+
+test('an end-of-page ranking reads each visible owner once and follows subsequent movement', () => {
+  const {env,page} = fixture();
+  let reads = 0;
+  const row = y => ({
+    isConnected:true, y, closest:()=>null, matches:()=>true,
+    getBoundingClientRect(){reads++;return {top:this.y-20,bottom:this.y};}
+  });
+  const low=row(570), high=row(120), outside=row(900), gone=row(320);
+  gone.isConnected=false;
+  page.mode='bilingual';
+  Object.assign(env,{queue:[high,outside,low,gone,low].map(owner=>({owner})),scrollY:1200,
+    lastScrollTop:1200,jumped:false,parallel:()=>true,single:0});
+  env.document.documentElement={scrollHeight:1800};
+  vm.runInContext(section('function readingRank(', 'let scrollFrame'),env);
+  env.reorderPending();
+  assert.equal(reads,3);
+  assert.deepEqual(env.queue.map(j=>j.owner),[low,low,high,outside,gone]);
+  assert.equal(env.queue[0].rank,-570/600);
+  assert.equal(env.queue[3].rank,10+280/600);
+  assert.equal(env.readingRank(low),0);
+  low.y=50;
+  env.reorderPending();
+  assert.equal(reads,7);
+  assert.deepEqual(env.queue.map(j=>j.owner),[high,low,low,outside,gone]);
+});
+
 test('three jumps without observer notifications recover the crossed middle once, in visual order', () => {
   const f = fixture();
   f.add(400);
@@ -95,6 +137,24 @@ for (const [name,change] of Object.entries({
   change(f.env);
   f.step();
   assert.deepEqual(f.calls,[]);
+});
+
+test('only a manual top-level page listens for crossed gaps when visibility returns', () => {
+  const setup = section('page.observer = new IntersectionObserver(', 'page.mutations = new MutationObserver(');
+  for (const top of [false,true]) for (const manual of [false,true]) {
+    const {env, page, add} = fixture();
+    env.top = top;
+    page.manual = manual;
+    const row = add(600);
+    assert.equal(page.gaps.length,top && manual ? 1 : 0);
+    assert.equal(page.blocks.get(row).initial,true);
+    assert.equal(!!page.blocks.get(row).gap,top && manual);
+    env.IntersectionObserver = class {};
+    const listeners = [];
+    env.document.addEventListener = (type,fn) => listeners.push([type,fn]);
+    vm.runInContext(setup,env);
+    assert.deepEqual(listeners,top && manual ? [['visibilitychange',env.queueGaps]] : []);
+  }
 });
 
 test('restore during lane discovery cancels the pending start', async () => {
@@ -873,10 +933,14 @@ for (const gapFirst of [false,true]) {
       constructor(callback){this.callback=callback;}
       observe(){} unobserve(){}
     };
+    env.document.addEventListener=(type,fn)=>{
+      assert.equal(type,'visibilitychange');
+      assert.equal(fn,env.queueGaps);
+    };
     vm.runInContext(section('function readingRank(', 'function reorderPending()')+
       section('function queueReadingRange(', '// IntersectionObserver can miss')+
       section('function enterReadingRange(', 'async function startPage(')+
-      section('page.observer = new IntersectionObserver(', "document.addEventListener('visibilitychange', queueGaps)"),env);
+      section('page.observer = new IntersectionObserver(', 'page.mutations = new MutationObserver('),env);
     jump(5000);
     jump(500);
     for (const reply of replies.splice(0)) reply({ok:false,error:'cancelled'});

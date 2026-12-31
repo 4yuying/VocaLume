@@ -852,7 +852,7 @@ for (const moved of [true,false]) test('a stopped reader restarts with the right
   f.page.active=false;
   if (moved) f.env.location.href='another';
   Object.assign(f.env,{
-    ready:Promise.resolve(),askLanes(){},restoreSelections(){},host:'fixture',burst:0,jumped:false,lastScrollTop:0,
+    top:true,ready:Promise.resolve(),askLanes(){},restoreSelections(){},host:'fixture',burst:0,jumped:false,lastScrollTop:0,
     clearTimeout(){},setTimeout(){return 1;},setPageMode(){},startVisible(){},scanPage(){},addEventListener(){},
     IntersectionObserver:class {},MutationObserver:class {observe(){}},updateBlocks(){},onPageScroll(){},
     document:{visibilityState:'visible',documentElement:{classList:{add(){}}},addEventListener(){}}

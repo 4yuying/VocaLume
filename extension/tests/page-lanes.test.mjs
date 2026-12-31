@@ -213,3 +213,38 @@ test('a fresh zero still resets capacity and a previous translator cannot restor
   box.api.noteLanes(1);
   assert.equal(vm.runInContext('lanes', box), 1);
 });
+
+test('lane discovery drops its timeout on a fast reply or a disconnected host', async () => {
+  for (const failed of [false, true]) {
+    const {box} = scheduler({lanes: 0});
+    const timers = new Set();
+    box.epoch = 1;
+    box.setTimeout = (fn, ms) => { assert.equal(ms, 40); timers.add(fn); return fn; };
+    box.clearTimeout = id => timers.delete(id);
+    box.chrome.runtime.sendMessage = async () => {
+      if (failed) throw new Error('host disconnected');
+      return {lanes: 4};
+    };
+    await vm.runInContext('askLanes()', box);
+    assert.equal(vm.runInContext('lanes', box), failed ? 0 : 4);
+    assert.equal(timers.size, 0);
+  }
+});
+
+test('lane discovery still releases the page on timeout and accepts a late capacity reply', async () => {
+  const {box} = scheduler({lanes: 0});
+  box.epoch = 1;
+  let expire, reply, started = false;
+  box.setTimeout = (fn, ms) => { assert.equal(ms, 40); expire = fn; return fn; };
+  box.clearTimeout = id => assert.equal(id, expire);
+  box.chrome.runtime.sendMessage = () => new Promise(resolve => { reply = resolve; });
+  const start = vm.runInContext('askLanes()', box).then(() => { started = true; });
+  await flush();
+  assert.equal(started, false);
+  expire();
+  await start;
+  assert.equal(vm.runInContext('lanes', box), 0);
+  reply({lanes: 4});
+  await flush();
+  assert.equal(vm.runInContext('lanes', box), 4);
+});

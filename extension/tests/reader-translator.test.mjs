@@ -134,7 +134,7 @@ for (const interruption of ['none','restore','profile','navigation','power']) {
         if ('translationEnabled' in values) env.extensionOn=values.translationEnabled;
       },
       invalidateTranslations(){env.epoch++;},applySubtitleSettings:noop,
-      ready:Promise.resolve(),askLanes:()=>new Promise(resolve=>probes.push(resolve)),
+      top:true,ready:Promise.resolve(),askLanes:()=>new Promise(resolve=>probes.push(resolve)),
       restoreSelections:noop,removeSelectionUi:noop,closeBubble:noop,hidePill:noop,clearPage:noop,
       clearTimeout:noop,removeEventListener:noop,addEventListener:noop,queueGaps:noop,onPageScroll:noop,
       resetGaps:noop,setTimeout:()=>1,throttledPill:noop,T:{SLOW_ENGINE_MS:1000},
