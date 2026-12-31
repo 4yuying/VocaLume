@@ -166,7 +166,7 @@ jobs:
           xvfb-run -a npx playwright test ui-language --grep "extension switches live UI"
       - name: Install Linux packaging tools
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y patchelf
+        run: sudo apt-get update && sudo apt-get install -y patchelf squashfs-tools
       - name: Build unsigned beta package
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
