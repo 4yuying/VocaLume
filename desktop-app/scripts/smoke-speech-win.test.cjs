@@ -17,6 +17,19 @@ test('only an explicit download and public HTTPS destinations', () => {
   }
 })
 
+test('exact Hugging Face delivery hosts can serve the pinned weights over HTTPS', () => {
+  for (const host of ['us.aws.cdn.hf.co', 'us.gcp.cdn.hf.co']) {
+    assert(allowed(new URL('https://' + host + '/objects/model?signature=example')))
+    for (const link of ['http://' + host, 'https://' + host + '.invalid',
+      'https://other.' + host, 'https://user@' + host, 'https://' + host + ':8443/',
+      'https://' + host + '/#part', 'https://' + host + '@untrusted.invalid']) {
+      assert(!allowed(new URL(link)))
+    }
+  }
+  assert(!allowed(new URL('https://cdn.hf.co/')))
+  assert(!allowed(new URL('https://other.cdn.hf.co/')))
+})
+
 test('no ambient PATH or credentials; only the package can be fallback', () => {
   const root = 'D:\\Test App', temp = 'D:\\Temp\\VL 模型 1', system = 'C:\\Windows'
   const env = { SystemRoot: system, WINDIR: system, TEMP: temp, TMP: temp, SPEECH_NO_UPDATE_CHECK: '1' }

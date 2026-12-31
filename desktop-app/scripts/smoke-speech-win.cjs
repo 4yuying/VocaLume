@@ -19,7 +19,9 @@ const haas5 = {
 }
 const worker = { bytes: 46981632, sha: '46f264e26fcaa60f433455c6c6092137c123af67fad956d67f250daf5ebaa893' }
 const hosts = new Set(['huggingface.co', 'cas-bridge.xethub.hf.co', 'cdn-lfs.huggingface.co',
-  'cdn-lfs.hf.co', 'cdn-lfs-us-1.hf.co', 'cdn-lfs-eu-1.hf.co'])
+  'cdn-lfs.hf.co', 'cdn-lfs-us-1.hf.co', 'cdn-lfs-eu-1.hf.co',
+  // Exact CDN hosts from https://huggingface.co/docs/hub/en/models-downloading
+  'us.aws.cdn.hf.co', 'us.gcp.cdn.hf.co'])
 
 class Check extends Error {}
 function need(ok, reason) { if (!ok) throw new Check(reason) }
