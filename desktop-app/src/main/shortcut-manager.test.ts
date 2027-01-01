@@ -90,6 +90,9 @@ describe('shortcut-manager', () => {
       })
 
     it.each([
+      { active: true, engine: 'whisper-local', selected: undefined, en: undefined, allow: false },
+      { active: true, engine: 'sensevoice-sherpa', selected: undefined, en: undefined, allow: true },
+      { active: true, engine: 'whisper-local', selected: 'turbo', en: 'turbo', allow: true },
       { active: true, engine: 'whisper-local', selected: 'kotoba', en: 'turbo', allow: false },
       { active: true, engine: 'speech-qwen3', selected: 'qasr', en: 'qasr', allow: false },
       { active: true, engine: 'haas-ja-fast', selected: undefined, en: undefined, allow: false },
@@ -117,6 +120,47 @@ describe('shortcut-manager', () => {
           expect(send).toHaveBeenCalledWith('status-update', 'Stop captions before switching languages.')
         }
       } finally { dispose() }
+    })
+
+    it.each([
+      // The last pair cycles from Auto -> Japanese to Japanese -> English.
+      { platform: 'darwin', arch: 'arm64', source: 'auto', target: 'ja', engine: 'mlx-whisper', selected: undefined, connected: false, allow: false },
+      { platform: 'darwin', arch: 'arm64', source: 'auto', target: 'en', engine: 'mlx-whisper', selected: undefined, connected: false, allow: true },
+      { platform: 'darwin', arch: 'arm64', source: 'auto', target: 'en', engine: 'mlx-whisper', selected: undefined, connected: true, allow: false },
+      { platform: 'darwin', arch: 'arm64', source: 'ja', target: 'en', engine: 'mlx-whisper', selected: undefined, connected: false, allow: false },
+      { platform: 'darwin', arch: 'arm64', source: 'en', target: 'zh', engine: 'whisper-local', selected: 'turbo', connected: false, allow: true },
+      { platform: 'linux', arch: 'arm64', source: 'auto', target: 'ja', engine: 'whisper-local', selected: undefined, connected: false, allow: true },
+      { platform: 'darwin', arch: 'x64', source: 'auto', target: 'ja', engine: 'whisper-local', selected: undefined, connected: false, allow: true }
+    ])('keeps the running decoder on a compatible shortcut route %j', ({ platform, arch, source, target, engine, selected, connected, allow }) => {
+      const ctx = createAppContext()
+      const setLanguageConfig = vi.fn()
+      const stop = vi.fn()
+      const send = vi.fn()
+      ctx.extensionConnected = connected
+      ctx.pipeline = { active: true, captionPair: { source, target }, setLanguageConfig, stop,
+        currentConfig: { mode: 'cascade', sttEngineId: engine, selectedSpeech: selected } } as never
+      ctx.mainWindow = { webContents: { send } } as never
+      vi.mocked(store.get).mockReturnValueOnce({ 'switch-languages': 'Alt+F8' } as never)
+      const dispose = registerGlobalShortcuts(ctx)
+      try {
+        vi.stubGlobal('process', Object.create(process, { platform: { value: platform }, arch: { value: arch } }))
+        if (selected) vi.mocked(store.get).mockReturnValueOnce({ ja: selected, en: selected } as never)
+        vi.mocked(globalShortcut.register).mock.calls[0]![1]()
+        expect(stop).not.toHaveBeenCalled()
+        if (allow) {
+          const [from, to] = target === 'en' ? ['auto', 'ja'] : ['ja', 'en']
+          expect(setLanguageConfig).toHaveBeenCalledExactlyOnceWith(from, to)
+          expect(store.set).toHaveBeenCalledWith('sourceLanguage', from)
+          expect(store.set).toHaveBeenCalledWith('targetLanguage', to)
+        } else {
+          expect(store.set).not.toHaveBeenCalled()
+          expect(setLanguageConfig).not.toHaveBeenCalled()
+          expect(send).toHaveBeenCalledExactlyOnceWith('status-update', 'Stop captions before switching languages.')
+        }
+      } finally {
+        vi.unstubAllGlobals()
+        dispose()
+      }
     })
 
     it('displays only a saved shortcut and releases it exactly once', () => {

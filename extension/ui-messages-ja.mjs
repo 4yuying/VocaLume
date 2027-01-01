@@ -223,6 +223,8 @@ export const UI_JA = {
   "The desktop app is taking longer to start. Retry after captions start in the app.": "デスクトップアプリの起動に時間がかかっています。アプリで字幕が開始されたら再試行してください。",
   "Translation settings changed. Restart audio capture.": "翻訳設定が変更されました。音声の取り込みを再開してください。",
   "Audio or translation settings changed. Reload the speech model.": "音声入力または翻訳設定が変更されました。音声認識モデルを再読み込みしてください。",
+  "{0} Use the desktop app on its own or switch to browser mode. Text translation in browser mode needs internet access.": "{0} デスクトップアプリを単独で使うか、ブラウザーモードに切り替えてください。ブラウザーモードでのテキスト翻訳にはインターネット接続が必要です。",
+  "{0} Use the desktop app on its own.": "{0} デスクトップアプリを単独でお使いください。",
   "Cannot connect to the desktop app": "デスクトップアプリに接続できません",
   "Loading desktop models…": "デスクトップのモデルを読み込み中…",
   "Capturing tab audio": "タブの音声を収音中",

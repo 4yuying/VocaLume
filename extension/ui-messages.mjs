@@ -707,6 +707,8 @@ Object.assign(UI_EN, {
   "桌面 App 啟動較久，請等字幕開始後再重試": "The desktop app is taking longer to start. Retry after captions start in the app.",
   "翻譯設定已變更，請重新開始收音": "Translation settings changed. Restart audio capture.",
   "收音或翻譯設定已變更，請重新載入辨識模型": "Audio or translation settings changed. Reload the speech model.",
+  "{0} 可單獨使用桌面 App，或切到瀏覽器模式。瀏覽器模式的文字翻譯需要網路。": "{0} Use the desktop app on its own or switch to browser mode. Text translation in browser mode needs internet access.",
+  "{0} 請單獨使用桌面 App。": "{0} Use the desktop app on its own.",
   "桌面程式無法連線": "Cannot connect to the desktop app",
   "正在載入桌面模型": "Loading desktop models…",
   "正在擷取分頁聲音": "Capturing tab audio",

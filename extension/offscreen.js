@@ -310,7 +310,10 @@ function prepare(owner){
   vad.onerror=()=>failedPreloads.add(vad);
   const opened=context.audioWorklet.addModule('audio-worklet.js');
   // A browser may refuse to start the output until a tab is captured. Never wait for it here.
-  opened.catch(()=>{});context.resume().catch(()=>{});vad.postMessage({type:'load'});
+  // A failed speculative module must not poison the next authorized start.
+  // Once taken by openTab, the capture owns its own error and cleanup path.
+  opened.catch(()=>{failedPreloads.add(context);if(prepared?.context===context)discardPrepared();});
+  context.resume().catch(()=>{});vad.postMessage({type:'load'});
   prepared={owner,context,vad,opened,timer:setTimeout(discardPrepared,PREPARED_MS)};
  }catch{
   // No owner or expiry timer yet. Release a partial warmup and allow a cold start.
@@ -343,7 +346,7 @@ function initializeVad(s){
  s.vad.postMessage({type:'init',epoch:s.epoch,origin:Date.now(),rate:s.context.sampleRate,desktop:s.desktop,playerAudio:!!s.player});
 }
 async function openTab(s,m){
-  const early=takePrepared();
+  let early=takePrepared();
   if(early){s.context=early.context;s.vad=early.vad;}
   s.stream=await navigator.mediaDevices.getUserMedia({audio:{mandatory:{chromeMediaSource:'tab',chromeMediaSourceId:m.streamId}},video:false});
   if(active!==s){s.stream.getTracks().forEach(t=>t.stop());return;}
@@ -355,14 +358,38 @@ async function openTab(s,m){
    void stopCapture(true,workletFailed);
   };
   track.onended=()=>interrupted(false);
-  s.context??=new AudioContext();await s.context.resume();if(active!==s)return;
-  s.source=s.context.createMediaStreamSource(s.stream);
-  // Only the listening branch changes level. VAD and ASR always get the original stream.
-  if(s.context.createGain){
-   s.playback=s.context.createGain();s.playbackLevel=100;s.lastAudible=100;s.tabId=m.tabId;
-   s.source.connect(s.playback);s.playback.connect(s.context.destination);
-  }else s.source.connect(s.context.destination);
-  await (early?early.opened:s.context.audioWorklet.addModule('audio-worklet.js'));if(active!==s)return;
+  const connect=async()=>{
+   if(track.readyState==='ended')throw new Error('分頁音訊已中斷，請重新開始');
+   s.context??=new AudioContext();await s.context.resume();if(active!==s)return;
+   s.source=s.context.createMediaStreamSource(s.stream);
+   // Only the listening branch changes level. Keep a mute set during startup.
+   if(s.context.createGain){
+    s.playback=s.context.createGain();s.playbackLevel??=100;s.lastAudible??=100;s.tabId=m.tabId;
+    if(s.playbackLevel!==100)s.playback.gain.value=s.playbackLevel/100;
+    s.source.connect(s.playback);s.playback.connect(s.context.destination);
+   }else s.source.connect(s.context.destination);
+  };
+  if(early){
+   // A rejection can also arrive after permission or while resume() is pending.
+   if(!failedPreloads.has(early.context))await connect();
+   if(active!==s)return;
+   try{await early.opened;}
+   catch(error){
+    if(active!==s)return;
+    if(s.stopping||track.readyState==='ended'||!['AbortError','NetworkError','Error'].includes(error?.name))throw error;
+    // Only the speculative module gets a fallback. Reuse the authorized
+    // stream and VAD, but retire the failed graph before allocating another.
+    s.source?.disconnect();s.playback?.disconnect();s.source=s.playback=s.context=null;
+    await early.context.close();early=null;
+    if(active!==s)return;
+   }
+  }
+  if(!early){
+   await connect();if(active!==s)return;
+   await s.context.audioWorklet.addModule('audio-worklet.js');
+  }
+  if(active!==s)return;
+  if(track.readyState==='ended')throw new Error('分頁音訊已中斷，請重新開始');
   s.node=new AudioWorkletNode(s.context,'subtitle-capture');
   s.node.onprocessorerror=()=>interrupted(true);
   s.node.port.onmessage=({data})=>{

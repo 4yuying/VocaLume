@@ -101,3 +101,46 @@ it('cuts both languages into the same sentences', () => {
   expect(sentences('沒有句號', 'zh')).toEqual(['沒有句號'])
   expect([alternativesFor('a'.repeat(200), 'en'), alternativesFor('a'.repeat(201), 'en'), alternativesFor('あ'.repeat(91), 'ja')]).toEqual([4, 6, 6])
 })
+
+it.each([
+  ['商店八時十五分開門。', '商店八時十五時開門。'],
+  ['下午兩點半出發。', '上午兩點半出發。'],
+  ['週五下午兩點半報到。', '週五上午兩點半報到。'],
+  ['星期二八時十分確認。', '星期二九時十分確認。'],
+  ['九時十五分之後集合。', '九時十五時之後集合。'],
+  ['八點半點名。', '九點半點名。'],
+  ['晚间八点半开门。', '八点半开门。'],
+  ['五點三刻進場，七點半散場。', '七點半進場，五點三刻散場。'],
+  ['北門九點半開，南門九點半開。', '北門九點半開，南門照常開。'],
+  ['九时零五分抵达。', '九时零五分之一抵达。'],
+  ['８時２５分截止。', '8點25點截止。'],
+  ['晚上十一點四十分有一班。', '晚上十一點十四分有一班。'],
+  ['八時五分送達。', '八時五十分送達。']
+])('keeps the time in a finished translation before scoring %s', async (a, b) => {
+  const score = vi.fn(async () => ({ sum: -40, tokens: 10 }))
+  expect(await secondLook('Check the schedule.', 'en', a, [swap(a, a, b)], score)).toBeUndefined()
+  expect(score).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['下午兩點半開館。', '下午二時三十分開館。'],
+  ['七点一刻起飛。', '七時十五分起飛。'],
+  ['晚上九時〇五分集合。', '晚上九點零五分集合。'],
+  ['２時３０分下課。', '2點30分放學。'],
+  ['差一點就碰到了。', '險些撞上。'],
+  ['等兩小時十五分鐘。', '等候兩個小時又一刻鐘。'],
+  ['得三點五分。', '拿到三分半。'],
+  ['這題得八點五零分。', '此題得八點五分。'],
+  ['晚間八點半入場。', '晚间八点半入场。'],
+  ['週三上午九點半辦理。', '週三 上午九時三十分辦理。'],
+  ['占比為七點十五分之二。', '只占很小比例。'],
+  ['每份為八點五分之一。', '每份都是總量的一部分。']
+])('allows equivalent clock phrases and does not treat ambiguous points as clocks: %s', (a, b) => {
+  expect(versions('時刻を確認します。', 'ja', a, [swap(a, a, b)])).toHaveLength(1)
+})
+
+it('still checks other numbers even if the time is equivalent', () => {
+  const a = '兩人共 90 元，下午三點半出車。'
+  const b = '兩人共 95 元，下午三時三十分出車。'
+  expect(versions('The fare is 90.', 'en', a, [swap(a, a, b)])).toHaveLength(0)
+})

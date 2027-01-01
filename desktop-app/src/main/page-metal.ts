@@ -153,11 +153,11 @@ export class PageMetal {
     const id = ++this.next, data = JSON.stringify({ id, limit: 0, ...job })
     if (Buffer.byteLength(data) > 65536) return Promise.reject(new StandardContextRequired())
     return new Promise((resolve, reject) => {
-      const settle = (answer?: T, error: Error = new StandardContextRequired()): void => {
+      const settle = (answer?: T, error?: Error): void => {
         if (!this.jobs.delete(id)) return
         this.reviewing--
         signal.removeEventListener('abort', cancel)
-        if (answer === undefined) reject(error)
+        if (answer === undefined) reject(error ?? new StandardContextRequired())
         else resolve(answer)
       }
       const cancel = (): void => {

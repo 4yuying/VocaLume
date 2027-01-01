@@ -140,7 +140,7 @@ async function boot(pipeline: unknown = null) {
     downloader,
     install: () => invoke('install', 'turbo'),
     importLocal: () => invoke('import', 'haas5'),
-    pause: () => invoke('pause', 'turbo'),
+    pause: (id: 'turbo' | 'plamo' | 'hymt' = 'turbo') => invoke('pause', id),
     select: (lang: ModelLanguage, id: 'auto' | 'turbo' | 'haas5' | 'sense' = 'turbo') => invoke('select', lang, id),
     resolved: (lang: ModelLanguage) => {
       const choice = requireSpeechChoice(JSON.parse(fixture.saved), lang, null)
@@ -164,14 +164,18 @@ it('lets Auto clear only the incompatible Cantonese preference after an upgrade'
   expect(request).not.toHaveBeenCalled()
 })
 
-it('pauses after real bytes arrive, resumes after reload and shares one completed weight across five language choices', async () => {
-  let api = await boot()
+function serveFirstHalf() {
   request.mockImplementationOnce(async (_url, init) => new Response(new ReadableStream<Uint8Array>({
     start(controller) {
       controller.enqueue(new TextEncoder().encode('012'))
       init!.signal!.addEventListener('abort', () => controller.error(new Error('paused')), { once: true })
     }
   }), { headers: { 'content-length': '6' } }))
+}
+
+it('pauses after real bytes arrive, resumes after reload and shares one completed weight across five language choices', async () => {
+  let api = await boot()
+  serveFirstHalf()
   const pending = api.install()
   try {
     await vi.waitFor(() => expect(readFileSync(file() + '.partial', 'utf8')).toBe('012'), { timeout: 2000 })
@@ -407,6 +411,81 @@ async function bootText(id: 'plamo' | 'hymt') {
   const { filename } = Object.assign(variants.Q4_K_M, { bytes: payload.length, sha256, url })
   return { ...api, filename }
 }
+
+it.each(['plamo', 'hymt'] as const)('resumes the first %s install and refetches only a missing weight after reload', async id => {
+  // Separate URLs and digests make a fetch for the wrong half of the pair observable.
+  const speechUrl = url + '/speech'
+  const open = async () => {
+    const api = await bootText(id)
+    Object.assign(api.downloader.WHISPER_VARIANTS['large-v3-turbo'], {
+      url: speechUrl, sha256: createHash('sha256').update(local).digest('hex')
+    })
+    return api
+  }
+  request.mockImplementation(async () => new Response(null, { status: 404 }))
+  expect(existsSync(join(fixture.root, 'models'))).toBe(false)
+  let api = await open()
+  const text = join(fixture.root, 'models', 'gguf', api.filename)
+  const part = text + '.partial'
+  request.mockResolvedValueOnce(new Response(local))
+  await api.install()
+  await api.select('en')
+  serveFirstHalf()
+  const pending = api.installText(id)
+  try {
+    await vi.waitFor(() => expect(readFileSync(part, 'utf8')).toBe('012'), { timeout: 2000 })
+    expect((await api.status()).busy).toBe(id)
+  } finally {
+    await api.pause(id)
+    await pending
+  }
+  expect((await api.status()).failure).toBeUndefined()
+  api = await open()
+  expect((await api.status()).installed).not.toContain(id)
+  expect(api.downloader.installedGGUFPath(api.filename)).toBeUndefined()
+  expect(existsSync(text)).toBe(false)
+  expect(readFileSync(part, 'utf8')).toBe('012')
+  expect(request).toHaveBeenCalledTimes(2)
+  request.mockResolvedValueOnce(suffix())
+  expect((await api.installText(id)).installed).toContain(id)
+  expect(existsSync(part)).toBe(false)
+  expect(readFileSync(text, 'utf8')).toBe(payload)
+
+  // No warm module or receipt may be necessary to use the completed pair.
+  receipts.clear()
+  api = await open()
+  expect(api.resolved('en')).toBe(file())
+  await api.install()
+  await api.installText(id)
+  expect(Array.from(receipts.values(), r => r.valid)).toEqual([true, true])
+  expect(await api.downloader.downloadGGUF(api.filename, url)).toBe(text)
+  expect(request).toHaveBeenCalledTimes(3)
+
+  for (const [lost, path, bytes] of [[id, text, payload], ['turbo', file(), local]] as const) {
+    const count = request.mock.calls.length
+    renameSync(path, path + '.moved')
+    api = await open()
+    const status = await api.status()
+    expect(status.active).toEqual({ en: 'turbo' })
+    expect(status.installed).not.toContain(lost)
+    expect(status.installed).toContain(lost === id ? 'turbo' : id)
+    if (lost === 'turbo') expect(() => api.resolved('en')).toThrow(/模型庫/)
+    else expect(api.downloader.installedGGUFPath(api.filename)).toBeUndefined()
+    expect(request).toHaveBeenCalledTimes(count)
+    request.mockResolvedValueOnce(new Response(bytes))
+    const restored = lost === 'turbo' ? await api.install() : await api.installText(id)
+    expect(restored.installed).toContain(lost)
+    expect(readFileSync(path, 'utf8')).toBe(bytes)
+    expect(readFileSync(path + '.moved', 'utf8')).toBe(bytes)
+    expect(existsSync(path + '.partial')).toBe(false)
+  }
+  api = await open()
+  expect(api.resolved('en')).toBe(file())
+  expect(await api.downloader.downloadModel(undefined, 'large-v3-turbo')).toBe(file())
+  expect(await api.downloader.downloadGGUF(api.filename, url)).toBe(text)
+  expect(request.mock.calls.map(([address, init]) => [address, new Headers(init?.headers).get('range')]))
+    .toEqual([[speechUrl, null], [url, null], [url, 'bytes=3-'], [url, null], [speechUrl, null]])
+})
 
 it.each(['plamo', 'hymt'] as const)('redacts a denied full %s checkpoint, prioritizes abort, and reuses it on recovery', async id => {
   const api = await bootText(id)

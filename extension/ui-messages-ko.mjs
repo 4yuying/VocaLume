@@ -223,6 +223,8 @@ export const UI_KO = {
   "The desktop app is taking longer to start. Retry after captions start in the app.": "데스크톱 앱이 시작되는 데 시간이 걸립니다. 앱에서 자막이 시작되면 다시 시도하세요.",
   "Translation settings changed. Restart audio capture.": "번역 설정이 변경되었습니다. 오디오 캡처를 다시 시작하세요.",
   "Audio or translation settings changed. Reload the speech model.": "오디오 캡처 또는 번역 설정이 변경되었습니다. 음성 인식 모델을 다시 불러오세요.",
+  "{0} Use the desktop app on its own or switch to browser mode. Text translation in browser mode needs internet access.": "{0} 데스크톱 앱을 단독으로 사용하거나 브라우저 모드로 전환하세요. 브라우저 모드에서 텍스트를 번역하려면 인터넷 연결이 필요합니다.",
+  "{0} Use the desktop app on its own.": "{0} 데스크톱 앱을 단독으로 사용하세요.",
   "Cannot connect to the desktop app": "데스크톱 앱에 연결할 수 없습니다",
   "Loading desktop models…": "데스크톱 모델을 불러오는 중…",
   "Capturing tab audio": "탭 오디오 캡처 중",

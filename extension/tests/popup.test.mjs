@@ -124,6 +124,7 @@ async function harness({saved = {}, url = 'https://www.youtube.com/watch?v=examp
   await settle();
   return {
     get, state, writes, requests, reads, notify,
+    navigator: context.navigator, chrome: context.chrome,
     click: async selector => { get(selector).click(); await settle(); },
     change: async (id, value, event = 'change') => {
       const el = get('#' + id);
@@ -655,6 +656,64 @@ test('active speech controls stay reachable when navigating to text or appearanc
   await h.click('#tab-speech');
   assert.equal(h.get('#speechDock').hidden, false);
   assert.equal(h.get('#start').disabled, false);
+});
+
+test('a missing Linux desktop host keeps the original error and offers only usable alternatives', async () => {
+  const h = await harness({saved: {speechMode: 'desktop', extensionEnabled: true}});
+  h.navigator.userAgentData = {platform: 'Linux'};
+  const missing = 'Specified native messaging host not found.';
+  h.state.handler = (_, reply) => reply({ok: false, error: missing});
+  const before = h.requests.length;
+  await h.click('#desktopSettings');
+  assert.deepEqual(h.requests.slice(before), [{type: 'desktop-settings'}]);
+  const standalone = h.get('#status').textContent;
+  assert.equal(standalone, '提示：' + missing + ' 請單獨使用桌面 App。');
+  h.chrome.offscreen = {hasDocument: assert.fail};
+  h.chrome.tabCapture = {getMediaStreamId: assert.fail};
+  await h.click('#start');
+  const both = h.get('#status').textContent;
+  assert.ok(both.startsWith('提示：' + missing));
+  assert.match(both, /單獨使用桌面 App.*瀏覽器模式.*文字翻譯需要網路/);
+  for (const message of [standalone, both]) {
+    const translations = ['zh-TW','zh-CN','en','ja','ko'].map(locale => translateUiText(message.slice(3), locale));
+    assert.equal(new Set(translations).size, 5);
+    assert.ok(translations.every(value => value.startsWith(missing)));
+  }
+  h.get('#speechSource').value = 'yue';
+  await h.poll();
+  assert.equal(h.get('#status').textContent, standalone);
+  h.state.handler = (_, reply) => reply({ok: true, text: {opened: true}});
+  await h.click('#desktopSettings');
+  assert.doesNotMatch(h.get('#status').textContent, /單獨使用/);
+  assert.equal(h.get('#engineMode').value, 'desktop');
+  assert.equal(h.writes.length, 0);
+  assert.equal(h.state.permissions.length, 0);
+});
+
+test('only an explicit missing companion on desktop Linux gets guidance', async () => {
+  const missing = 'No such native application org.jtl.companion';
+  const h = await harness({saved: {speechMode: 'desktop'}, health: {running: false, lastError: missing}});
+  h.navigator.platform = 'Linux x86_64';
+  await h.poll();
+  assert.equal(h.get('#status').textContent, '提示：' + missing);
+  for (const error of ['Native host has exited.', 'Access to specified native messaging host is forbidden.',
+    'No such native application org.jtl.ui_language', 'settings timed out', 'Desktop companion disconnected']) {
+    h.state.handler = (_, reply) => reply({ok: false, error});
+    await h.click('#desktopSettings');
+    assert.equal(h.get('#status').textContent, '提示：' + error);
+  }
+  h.state.handler = (_, reply) => reply({ok: false, error: missing});
+  await h.click('#desktopSettings');
+  assert.match(h.get('#status').textContent, /單獨使用/);
+  for (const [platform, userAgent] of [['MacIntel',''], ['Win32',''], ['Linux x86_64','CrOS'], ['Linux armv8l','Android']]) {
+    Object.assign(h.navigator, {platform, userAgent});
+    await h.click('#desktopSettings');
+    assert.equal(h.get('#status').textContent, '提示：' + missing);
+  }
+  Object.assign(h.navigator, {platform: 'Linux x86_64', userAgent: ''});
+  h.get('#engineMode').value = 'browser';
+  await h.poll();
+  assert.equal(h.get('#status').textContent, '提示：' + missing);
 });
 
 test('desktop model help is visible before advanced controls and only opens settings', async () => {

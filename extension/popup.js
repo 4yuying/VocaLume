@@ -550,6 +550,18 @@ async function playback(action, level) {
 listen('#playbackLevel', 'input', e => playback('set', Number(e.target.value)));
 listen('#playbackToggle', 'click', () => playback('toggle'));
 
+function desktopHostHint(message) {
+  // Only an explicit action can surface this hint. A failed health check cannot identify a missing host.
+  if (!/^(?:(?:Specified )?native messaging host not found|No such native application(?::? org\.jtl\.companion)?)\.?$/i.test(message)) return message;
+  const nav = globalThis.navigator;
+  const platform = nav?.userAgentData?.platform || nav?.platform || '';
+  if (!/^Linux(?:\s|$)/i.test(platform) || /\b(?:Android|CrOS)\b/i.test(nav?.userAgent || '')) return message;
+  const {desktop, yue} = speechRoute();
+  if (!desktop) return message;
+  return !yue && chrome.offscreen?.hasDocument && chrome.tabCapture?.getMediaStreamId
+    ? `${message} 可單獨使用桌面 App，或切到瀏覽器模式。瀏覽器模式的文字翻譯需要網路。`
+    : `${message} 請單獨使用桌面 App。`;
+}
 function speechError(message) {
   // A start request can fail before the offscreen worker exists.
   if (/\\|(?:^|[\s'":：=(])\/\S/.test(message)) return '語音模型發生錯誤';
@@ -574,7 +586,7 @@ function renderSpeech() {
   const starting = pendingAction === 'start' && d.controlBusy && d.controlAction === 'start'
     ? captureStatus(d).replace(/^●\s*/, '') : '正在啟動字幕…';
   const message = pendingAction ? (pendingAction === 'start' ? starting : '正在停止收音…')
-    : error ? `提示：${error}`
+    : error ? `提示：${actionError && !d.running ? desktopHostHint(error) : error}`
     : !masterOn && !d.running && !busy ? '已停止'
     : !supportedTab && !d.running && !d.draining ? '請回到影片或直播分頁，再開啟 VocaLume。'
     : !healthReady ? '正在確認字幕狀態…'

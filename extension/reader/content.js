@@ -1761,7 +1761,11 @@
   function pumpReviews() {
     if (!unread.size || running || page.pending || selectionBusy() || reviewing >= REVIEWS || !settings.review || !parallel() || !extensionOn || contextLost ||
         !page.active || page.route !== location.href || page.mode !== 'bilingual' || document.visibilityState !== 'visible') return;
-    const near = [...unread].map(element => [element, readingRank(element)]).filter(([, rank]) => rank < 11 || rank === Infinity);
+    const near = [], cutoff = 11;
+    for (const element of [...unread]) {
+      const rank = readingRank(element, false, cutoff);
+      if (rank < cutoff || rank === Infinity) near.push([element, rank]);
+    }
     for (const [element, rank] of near.sort((a, b) => a[1] - b[1])) {
       if (reviewing >= REVIEWS) return;
       unread.delete(element);
@@ -1901,9 +1905,15 @@
   function openingBlocks(visible) {
     const body = visible.find(([el, rank]) => rank < 2 && !el.matches('h1,h2,h3,h4,h5,h6,[role="heading"]') &&
       (rank < 1 || T.elementText(el).length >= 40))?.[0];
-    const heading = visible.filter(([el, rank]) => rank < 2 && el.matches('h1,h2,[role="heading"]') &&
-      (!body || el.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING)).map(([el]) => el);
-    return [body, heading.find(el => el.matches('h1')) || heading.at(-1)].filter(Boolean);
+    let heading;
+    for (const [el, rank] of visible) {
+      if (rank < 2 && el.matches('h1,h2,[role="heading"]') &&
+          (!body || el.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+        heading = el;
+        if (el.matches('h1')) break;
+      }
+    }
+    return [body, heading].filter(Boolean);
   }
   // Start with what is on screen. The observer needs another frame to report the same blocks.
   function startVisible() {
@@ -2122,13 +2132,16 @@
       }
     }
   }
-  function readingRank(element, atEnd = false) {
+  function readingRank(element, atEnd = false, cutoff = Infinity) {
     if (!element?.isConnected) return Infinity;
     const r = element.getBoundingClientRect();
     const distance = Math.max(0, -r.bottom, r.top - innerHeight);
+    const base = distance ? 10 + distance / innerHeight : 0;
+    // Offscreen role adjustments can only increase the rank. Recheck geometry on every pass.
+    if (base >= cutoff) return base;
     const peripheral = element.closest('nav,aside,footer,[role="navigation"]') || element.closest('body > header') && !element.matches('h1,h2');
     const prose = element.matches('p,blockquote,[role="paragraph"]') && !peripheral;
-    const rank = (distance ? 10 + distance / innerHeight : 0) + (peripheral ? 3 : prose ? 0 : 1);
+    const rank = base + (peripheral ? 3 : prose ? 0 : 1);
     // A jump to the end exposes many items at once. Prefer the newly exposed edge.
     return atEnd && rank < 10 ? rank - r.bottom / innerHeight : rank;
   }

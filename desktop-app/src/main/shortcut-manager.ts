@@ -165,11 +165,18 @@ export function registerGlobalShortcuts(ctx: AppContext): () => void {
     const config = live?.currentConfig
     const changesSource = next.source !== currentSource
     const fixedLanguage = /^(haas-ja-|kotoba-whisper$|korean-zipformer$|speech-qwen3$)/.test(config?.sttEngineId ?? '')
-    const nextChoice = live && changesSource && !getMdmConfig().lockedSttEngine
-      ? profileFor(store.get('speechSelections'), next.source) : undefined
+    const personalSwitch = live && changesSource && !getMdmConfig().lockedSttEngine
+    const nextChoice = personalSwitch ? profileFor(store.get('speechSelections'), next.source) : undefined
+    // English Auto uses SenseVoice. Two unset choices can still require different decoders.
+    const changesEnglishEngine = personalSwitch && next.source === 'en' && !nextChoice &&
+      config?.sttEngineId !== 'sensevoice-sherpa'
+    // Japanese Auto on Apple Silicon needs Haas or Kotoba when coming from MLX Whisper.
+    const changesJapaneseEngine = personalSwitch && currentSource === 'auto' && next.source === 'ja' && !nextChoice &&
+      process.platform === 'darwin' && process.arch === 'arm64' && config?.sttEngineId === 'mlx-whisper'
     const restartingQasr = !live && (ctx.pipeline?.state === 'initializing' || ctx.pipeline?.sessionStartTime != null) &&
       ctx.pipeline?.currentConfig?.selectedSpeech === 'qasr'
-    if (ctx.pipelineStarting || restartingQasr || ctx.extensionConnected || (live && (
+    if (ctx.pipelineStarting || restartingQasr || changesEnglishEngine || ctx.extensionConnected || (live && (
+      changesJapaneseEngine ||
       ctx.pipelineInputOwner === 'file' || ctx.pipelineInputOwner === 'extension' ||
       currentSource === 'yue' || currentTarget === 'yue' || config?.mode === 'e2e' ||
       (changesSource && (fixedLanguage || config?.selectedSpeech !== nextChoice))

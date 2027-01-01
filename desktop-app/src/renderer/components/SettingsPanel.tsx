@@ -15,7 +15,7 @@ import { TranslationSwitch, inspectorLabel } from './TranslationSwitch'
 import { CaptionStage } from './CaptionStage'
 import { EXTENSION_CAPTION_DEFAULTS } from '../caption-style'
 import { ModelLibrary, useModelLibrary, downloadLabel } from './settings/ModelLibrary'
-import { assignedHaasHints } from './settings/haas-hints'
+import { assignedHaasHints, macSpeechAvailability } from './settings/haas-hints'
 import { liveAudioNotice } from './settings/ConfigSummary'
 import { word } from './settings/model-words'
 import { persistSetup, readSetup, type SetupDraft } from './settings/setup-preferences'
@@ -106,6 +106,7 @@ function SettingsPanel(): React.JSX.Element {
   const profile = profileFor(library.status?.active, s.sourceLanguage)
   const spoken = modelLanguage(s.sourceLanguage)
   const haasHints = assignedHaasHints(spoken, library, disabled)
+  const speechMac = macSpeechAvailability(s.macEngines, library.status)
   const invalidProfile = spoken && library.status?.invalidSelections?.includes(spoken)
   const transfer = (library.status && downloadLabel(library.status)) || (library.issue === 'error' && word('error'))
   const [onboardingChecked, setOnboardingChecked] = useState(false)
@@ -478,7 +479,7 @@ function SettingsPanel(): React.JSX.Element {
       <ConfigSummary
         speechChoice={library.status?.speechLocked ? word('managed') : invalidProfile ? word('invalidChoice') : profile ? modelNames[profile] + (!library.status?.supported.includes(profile)
           ? ' · ' + word('unsupported') : library.status?.installed.includes(profile) ? '' : ' · ' + word('missing')) : undefined}
-        sttEngine={resolveSettingsSpeechEngine(s.sourceLanguage, s.sttEngine, s.platform, s.macEngines, library.status?.windowsJapanese)}
+        sttEngine={resolveSettingsSpeechEngine(s.sourceLanguage, s.sttEngine, s.platform, speechMac, library.status?.windowsJapanese)}
         whisperVariant={s.whisperVariant}
         engineMode={s.engineMode}
         sourceLanguage={s.sourceLanguage}
@@ -496,7 +497,7 @@ function SettingsPanel(): React.JSX.Element {
             whisperVariant={s.whisperVariant}
             onWhisperVariantChange={s.setWhisperVariant}
             platform={s.platform}
-            macEngines={s.macEngines}
+            macEngines={speechMac}
             disabled={disabled}
             sourceLanguage={s.sourceLanguage}
             draftSttEnabled={s.draftSttEnabled}

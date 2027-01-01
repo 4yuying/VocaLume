@@ -56,11 +56,43 @@ const amounts = (text: string): string[] => text.normalize('NFKC').replace(/−/
   .replace(/([±+-])\s+(?=\d)/gu, '$1').replace(/(\d)\s+(?=[%‰])/gu, '$1')
   .match(/[±+-]?\d+(?:[.,:/]\d+)*[%‰]?/gu) ?? []
 
+// The draft is raw Chinese. A higher model score must not turn a clock reading
+// into another hour or lose the minutes. Only the comparison uses normalized text.
+// Weekdays may end in a numeral right next to a period or hour. The boundary
+// check applies only to bare hours. "分之後" is temporal, "分之一" is a fraction.
+const CLOCK = /(?:(凌晨|清晨|上午|早上|中午|下午|傍晚|晚上|晚間|半夜)\s*|(?<![0-9零〇一二兩两三四五六七八九十百千萬万])|(?:週|周|星期|禮拜|礼拜)[一二三四五六])([0-9零〇一二兩两三四五六七八九十]{1,3})\s*([點点時时])\s*(?:(半|[一三]刻)|([0-9零〇一二兩两三四五六七八九十]{1,3})\s*分(?!之\s*[0-9零〇一二兩两三四五六七八九十百千萬万]|[數数割點点配解析別别]))/gu
+function clockNumber(token: string): number {
+  const digits = token.replace(/[〇兩两]/gu, s => s === '〇' ? '零' : '二')
+    .replace(/[零一二三四五六七八九]/gu, s => String('零一二三四五六七八九'.indexOf(s)))
+  if (/^\d{1,2}$/u.test(digits)) return Number(digits)
+  const parts = /^([1-5]?)十([1-9]?)$/u.exec(digits)
+  return parts ? Number(parts[1] || 1) * 10 + Number(parts[2]) : NaN
+}
+function clockReadings(text: string): string {
+  if (!/[點点時时]/u.test(text)) return ''
+  const times: string[] = []
+  const normalized = text.normalize('NFKC').replace(/晚间/gu, '晚間')
+  for (const match of normalized.matchAll(CLOCK)) {
+    const [, period, hour, unit, part, minutes] = match
+    // Without a period or an explicit hour marker, a decimal score is ambiguous.
+    if (!period && /[點点]/u.test(unit) && minutes) {
+      if (minutes.length === 1 && minutes !== '十') continue
+      const prefix = normalized.slice(Math.max(0, match.index - 6), match.index)
+      if (!minutes.includes('十') && /(?:得|得了|拿到|評分|评分|滿分|满分|總分|总分)\s*$/u.test(prefix)) continue
+    }
+    const h = clockNumber(hour)
+    const m = part ? (part === '半' ? 30 : part === '一刻' ? 15 : 45) : clockNumber(minutes)
+    if (h < 24 && m < 60) times.push((period || '') + h + ':' + m)
+  }
+  return times.join('|')
+}
+
 // A lone amount may recover a missing sign or percent symbol directly from the source.
 // Never infer a correction from reordered rows, multiple values or a different magnitude.
 const preservesAnchors = (source: string, written: string): ((text: string) => boolean) => {
   const names = new Set(latinWords(source))
   const shared = (text: string): string => JSON.stringify(latinWords(text).filter(word => names.has(word)))
+  const clocks = clockReadings(written)
   const initial = shared(written), before = amounts(written), original = amounts(source)
   const restore = original.length === 1 && before.length === 1 &&
     original[0].replace(/^[±+-]|[%‰]$/gu, '') === before[0] &&
@@ -69,7 +101,7 @@ const preservesAnchors = (source: string, written: string): ((text: string) => b
     const after = amounts(text)
     return after.length === before.length &&
       after.every((value, i) => value === before[i] || (restore && value === original[i])) &&
-      shared(text) === initial
+      (!clocks || clocks === clockReadings(text)) && shared(text) === initial
   }
 }
 
@@ -97,6 +129,11 @@ const apply = (written: Buffer, changes: Alternative[]): string => {
 
 /** Alternatives that may be read back, each with the one sentence it changes (-1: the whole text). */
 export function versions(source: string, from: LookSource, written: string, alternatives: Alternative[]): Version[] {
+  return prepareReview(source, from, written, alternatives).found
+}
+
+// Keep the original splits and anchor checks local to this review.
+function prepareReview(source: string, from: LookSource, written: string, alternatives: Alternative[]) {
   const bytes = Buffer.from(written), asked = sentences(source, from), said = sentences(written, 'zh'), found: Version[] = []
   const preserves = preservesAnchors(source, written)
   const seen = new Set([JSON.stringify(said)])
@@ -115,7 +152,7 @@ export function versions(source: string, from: LookSource, written: string, alte
         (!changed.length && negative.test(written) && !negative.test(text))) continue
     found.push({ at, sentence: changed.length === 1 ? changed[0] : -1, text })
   }
-  return found
+  return { bytes, asked, said, preserves, found }
 }
 
 /** The prompt that reads a Chinese version back. Its last part, the source, is what gets scored. */
@@ -144,8 +181,9 @@ function sharePendingScores(run: Score): Score {
 /** The better text, or undefined when what was written should stay. */
 export async function secondLook(source: string, from: LookSource, written: string, alternatives: Alternative[], runScore: Score): Promise<string | undefined> {
   if (written.includes('\uFFFD')) return undefined
-  const asked = sentences(source, from), said = sentences(written, 'zh'), groups = new Map<number, Version[]>()
-  for (const version of versions(source, from, written, alternatives)) {
+  const { bytes, asked, said, preserves, found } = prepareReview(source, from, written, alternatives)
+  const groups = new Map<number, Version[]>()
+  for (const version of found) {
     if (version.sentence < 0 && source.length > LONGEST_WHOLE) continue
     groups.set(version.sentence, [...groups.get(version.sentence) ?? [], version])
   }
@@ -169,12 +207,12 @@ export async function secondLook(source: string, from: LookSource, written: stri
   // A whole-text version and one of a single sentence may overlap. The clearer one wins.
   const whole = picks.find(choice => choice.index < 0), parts = picks.filter(choice => choice.index >= 0)
   const use = !whole ? parts : !parts.length || whole.best > parts.reduce((sum, choice) => sum + choice.best, 0) ? [whole] : parts
-  const text = apply(Buffer.from(written), use.map(choice => choice.pick.at))
+  const text = apply(bytes, use.map(choice => choice.pick.at))
   if (use.length > 1) {
     // An edit through the end and an append there can turn trimmed whitespace into a sentence break.
     // Keep exactly the sentences read back, in order, including untouched sentences.
     const merged = sentences(text, 'zh'), expected = [...said]
-    if (merged.length !== expected.length || !preservesAnchors(source, written)(text)) return undefined
+    if (merged.length !== expected.length || !preserves(text)) return undefined
     for (const { index, pick } of use) expected[index] = sentences(pick.text, 'zh')[index]
     if (merged.some((sentence, index) => sentence !== expected[index])) return undefined
   }
