@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { CompanionScheduler } from './companion-scheduler'
+import { GuidedPageRetry } from './guided-page-retry'
 import { liveWork } from './live-work'
 import { companionEndpoint, startExtensionCompanion } from './extension-companion'
 import type { AppContext } from './app-context'
@@ -823,6 +824,9 @@ const pageYieldCases: Array<[string, string, number, number, boolean]> = [
   // Same page and session unless specified. P is a guided ordinary preview, X a supplementary glance.
   // In these extra rows passes is a ceiling: a refused yield may be settled before requeue.
   ['glance PX', 'MM', 3, 3, true],
+  ['glance PX window', 'MM', 3, 4, true],
+  ['lease body glance PX window', 'MM', 3, 4, true],
+  ['glance PX shared', 'MM', 3, 3, true],
   ['glance PX japanese', 'MM', 3, 3, true],
   ['glance XP', 'MM', 3, 3, true],
   ['glance XX', 'MM', 3, 3, true],
@@ -967,6 +971,23 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (name, ste
   })
   const replies = (id: number) => messages.filter(m => m.id === id)
   const until = (check: () => void) => vi.waitFor(check, { interval: 3, timeout: 2000 })
+  const singleRead = kind === 'glance PX window'
+  const observe = singleRead || kind === 'glance PX shared'
+  const delayed = vi.spyOn(GuidedPageRetry.prototype, 'outsideQueue')
+  // Inject only the two clock readings. Keep the actual socket, deadlines,
+  // preview validation, inference admission, cancellation and wake path.
+  const preview = GuidedPageRetry.prototype.preview
+  const duration = GuidedPageRetry.prototype.waitMs
+  const clock = vi.spyOn(GuidedPageRetry.prototype, 'preview')
+  const budget = vi.spyOn(GuidedPageRetry.prototype, 'waitMs')
+  if (observe) {
+    clock.mockImplementation(function (this: GuidedPageRetry, _at, generation, extra) {
+      preview.call(this, extra ? 256 : 0, generation, extra)
+    })
+    budget.mockImplementation(function (this: GuidedPageRetry, _at, generation, left) {
+      return duration.call(this, 510, generation, left)
+    })
+  }
   const queued = vi.spyOn(CompanionScheduler.prototype, 'run')
   const admitted = vi.spyOn(work, 'run')
   const count = (priority: string) => admitted.mock.calls.filter(([p]) => p === priority).length
@@ -1004,7 +1025,9 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (name, ste
     if (mask === 'no prompt') Object.assign(page, { pagePrompt: false })
     if (mask === 'heading') Object.assign(page, { pageHeading: 'A garden in the afternoon.' })
     if (mask === 'body') page.opening = false
-    const pair = [{ ...page, id: 1 }, { ...page, id: 2 }]
+    if (observe) Object.assign(page, { quality: 'fast' })
+    const ids = singleRead ? [1] : [1, 2]
+    const pair = ids.map(id => ({ ...page, id }))
     if (steps[0] === 'G') holdGlobal()
     if (steps[0] !== 'T') burst(...pair)
     let started = 0
@@ -1118,7 +1141,7 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (name, ste
     }
     if (kind === 'burst') expect(admitted.mock.calls.filter(([p]) => p !== 'final')[0][0]).toBe('preview')
     if (kind === 'cancel') await until(() => expect(replies(4)[0]?.ok).toBe(true))
-    for (const id of [1, 2]) {
+    for (const id of ids) {
       if (kind === 'disconnect') expect(replies(id)).toHaveLength(0)
       else {
         await until(() => expect(replies(id)).toEqual([expect.objectContaining({ ok })]))
@@ -1157,7 +1180,14 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (name, ste
       await (queued.mock.contexts[0] as CompanionScheduler).idle()
       burst({ id: 99, op: 'status' })
       await until(() => expect(replies(99)[0]?.ok).toBe(true))
-      for (const id of [1, 2]) {
+      if (observe) {
+        expect(clock.mock.calls.map(args => args[2])).toEqual([false, true])
+        expect(delayed).toHaveBeenCalledTimes(singleRead ? 1 : 0)
+        expect(queued.mock.calls.filter(([high]) => !high)).toHaveLength(passes)
+        expect(count('background')).toBe(calls)
+        if (singleRead) expect(delayed.mock.calls[0][0]).toBe(14)
+      }
+      for (const id of ids) {
         expect(replies(id)).toHaveLength(1)
         if (ungrouped && !ok) expect(replies(id)[0]).toMatchObject({ error: 'Preempted by live audio' })
         if (kind === 'glance PX cancel') expect(replies(id)[0]).toMatchObject({ error: 'TRANSLATION_DISABLED' })
@@ -1206,6 +1236,9 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (name, ste
     restoreTime()
     if (kind === 'glance PX settings' || kind === 'lead settings') Reflect.deleteProperty(store, 'onDidChange')
     power.set(enabled)
+    delayed.mockRestore()
+    clock.mockRestore()
+    budget.mockRestore()
     admitted.mockRestore()
     queued.mockRestore()
     socket.destroy()
@@ -1322,6 +1355,160 @@ it.each(pageResumeCases)('resumes a short page read after a final: %s', async (m
     await new Promise<void>(resolve => server.close(() => resolve()))
     Reflect.deleteProperty(store, 'store')
     vi.mocked(store.get).mockReset()
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+// A real serial PLaMo session waits for its local final. The test clock drives
+// the retry window only. Parser, socket writes and both schedulers stay real.
+it.each(['pending local final', 'cancel'])('settles a guided page retry once: %s', async mode => {
+  const { GuidedPageRetry: N17Window } = await import('./guided-page-retry')
+  const directory = mkdtempSync(join(tmpdir(), 'jtl-guided-retry-'))
+  const settings = { sourceLanguage: 'ja', targetLanguage: 'zh', sttEngine: 'haas-ja-fast',
+    translationEngine: 'offline-plamo3', glossaryTerms: [], orgGlossaryTerms: [] }
+  const previousStore = Object.getOwnPropertyDescriptor(store, 'store')
+  const previousGet = vi.mocked(store.get).getMockImplementation()
+  Object.defineProperty(store, 'store', { get: () => settings, configurable: true })
+  vi.mocked(store.get).mockImplementation(key => settings[key as keyof typeof settings] as never)
+
+  const preview = Promise.withResolvers<void>()
+  const final = Promise.withResolvers<void>()
+  const translate = vi.fn(async (_text: string, _from: string, _to: string, { signal }: { signal: AbortSignal }) => {
+    signal.throwIfAborted()
+    return '雲層散開了。'
+  })
+  translate.mockImplementationOnce((_text, _from, _to, { signal }) => new Promise<string>((_, reject) => {
+    signal.throwIfAborted()
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+  }))
+  const shared = { id: 'plamo-3', translate }
+  const pipeline = Object.assign(new EventEmitter(), {
+    active: false, running: true, audioSessionGeneration: 1, guidesCaptions: true,
+    currentConfig: { mode: 'cascade', translatorEngineId: shared.id, sttEngineId: settings.sttEngine },
+    captionPair: { source: 'ja', target: 'zh' }, getTranslatorForBackgroundText: () => shared,
+    canOverlapFinalTranslation: false, prepareFinalStreaming: vi.fn(async () => null),
+    processStreaming: vi.fn(async (_audio: Float32Array, _rate: number, evidence?: { glance?: boolean }) => {
+      if (!evidence?.glance) await preview.promise
+      return { sourceText: '音', translatedText: '', isInterim: true }
+    }),
+    finalizeStreaming: vi.fn(async () => {
+      await final.promise
+      return { sourceText: '音', translatedText: '聲音', isInterim: false, timestamp: 4 }
+    }),
+    setTranslationSuspended: vi.fn(), stop: vi.fn(async () => {})
+  })
+  const ctx = { pipeline } as unknown as AppContext
+  const server = await startExtensionCompanion(ctx, directory)
+  const accepted = new Promise<import('net').Socket>(resolve => server.once('connection', peer => resolve(peer)))
+  const socket = connect(companionEndpoint(directory))
+  const peer = await accepted
+  socket.resume()
+  const writes = vi.spyOn(peer, 'write')
+  type Message = { id?: number; event?: string; ok?: boolean; error?: string; result?: unknown }
+  const messages = () => writes.mock.calls.map(([chunk]) => JSON.parse(String(chunk)) as Message)
+  const replies = (id: number) => messages().filter(m => m.id === id && !m.event)
+  const burst = (m: object) => peer.emit('data', Buffer.from(JSON.stringify(m) + '\n'))
+  const cue = (id: number, n: number) => burst({
+    id, op: 'decode', segment: 'c7f6062a-a6df-4637-b899-4007d9a407ce:0:1',
+    final: id === 4, guided: true, ...(id === 1 && { glance: true }), continuationExpected: false,
+    audio: Buffer.from(new Float32Array(n).fill(.1).buffer).toString('base64'),
+    speechSeconds: n / 16000, speechEndSample: n, captureStartSample: 0, captureEndSample: n
+  })
+  const flush = () => new Promise<void>(resolve => setImmediate(resolve))
+  const outside = vi.spyOn(N17Window.prototype, 'outsideQueue')
+  const work = liveWork(ctx)
+  const admitted = vi.spyOn(work, 'run')
+  const background = () => admitted.mock.calls.filter(([priority]) => priority === 'background').length
+  try {
+    burst({ id: 0, op: 'init' })
+    await flush()
+    expect(replies(0)).toMatchObject([{ ok: true, result: { glances: true, translationEnabled: true } }])
+    pipeline.active = true
+    ctx.pipelineInputOwner = 'extension'
+    vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] })
+    cue(1, 5632)
+    await flush()
+    expect(replies(1)).toMatchObject([{ ok: true }])
+    expect(pipeline.processStreaming.mock.calls[0]?.[2]).toMatchObject({ glance: true, guided: true })
+
+    await vi.advanceTimersByTimeAsync(32)
+    burst({ id: 2, op: 'translate', text: 'The clouds cleared.', direction: 'en-zh', quality: 'fast',
+      writingStyle: 'general', pagePrompt: true, pageUntil: Date.now() + 10_000,
+      pageRun: 'f3d00ca4-4804-4109-8deb-8b89c45bd6ae:1' })
+    await flush()
+    expect(translate).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(224)
+    cue(3, 9728)
+    await flush()
+    expect(translate.mock.calls[0]![3].signal.aborted).toBe(true)
+    expect(pipeline.processStreaming).toHaveBeenCalledTimes(2)
+    expect(replies(3)).toHaveLength(0)
+    await vi.advanceTimersByTimeAsync(160)
+    preview.resolve()
+    await flush()
+    expect(replies(3)).toMatchObject([{ ok: true }])
+    expect(outside).toHaveBeenCalledOnce()
+    const [delay, turn] = outside.mock.calls[0]!
+    expect(delay).toBeGreaterThan(32)
+    expect(delay).toBeLessThanOrEqual(122)
+    expect(turn.aborted).toBe(false)
+    expect(background()).toBe(1)
+    expect(replies(2)).toHaveLength(0)
+
+    // The last preview arrived at 256 ms and completed at 416 ms. Interrupt
+    // the outside wait at 448 ms, then cross its original timer deadline.
+    await vi.advanceTimersByTimeAsync(32)
+    if (mode === 'cancel') burst({ id: 4, op: 'cancel-translation' })
+    else cue(4, 12800)
+    await flush()
+    if (mode === 'cancel') {
+      expect(turn.aborted).toBe(true)
+      expect(replies(4)).toMatchObject([{ ok: true, result: { cancelled: true } }])
+      expect(replies(2)).toEqual([{ id: 2, ok: false, error: 'TRANSLATION_DISABLED', code: 'TRANSLATION_DISABLED' }])
+      expect(pipeline.setTranslationSuspended).toHaveBeenLastCalledWith(true)
+    } else {
+      expect(pipeline.finalizeStreaming).toHaveBeenCalledOnce()
+      expect(work.hasDetachedFinals).toBe(false)
+      expect(replies(4)).toHaveLength(0)
+      expect(replies(2)).toHaveLength(0)
+    }
+    await vi.advanceTimersByTimeAsync(180)
+    await flush()
+    expect(background()).toBe(1)
+    expect(translate).toHaveBeenCalledOnce()
+    if (mode !== 'cancel') expect(replies(2)).toHaveLength(0)
+    final.resolve()
+    await flush()
+    if (mode !== 'cancel') {
+      expect(replies(4)).toMatchObject([{ ok: true, result: { translated: '聲音' } }])
+      expect(replies(2)).toMatchObject([{ ok: true, result: { text: '雲層散開了。' } }])
+      const ids = messages().filter(m => !m.event).map(m => m.id)
+      expect(ids.indexOf(4)).toBeLessThan(ids.indexOf(2))
+    }
+    burst({ id: 5, op: 'stop' })
+    await flush()
+    expect(replies(5)).toMatchObject([{ ok: true, result: { stopped: true } }])
+    expect(pipeline.stop).toHaveBeenCalledOnce()
+    expect(pipeline.prepareFinalStreaming).not.toHaveBeenCalled()
+    expect(pipeline.finalizeStreaming).toHaveBeenCalledTimes(mode === 'cancel' ? 0 : 1)
+    expect(outside).toHaveBeenCalledOnce()
+    expect(background()).toBe(mode === 'cancel' ? 1 : 2)
+    expect(translate).toHaveBeenCalledTimes(mode === 'cancel' ? 1 : 2)
+    expect(messages().filter(m => m.id === 2 && m.event)).toHaveLength(0)
+    expect(messages().filter(m => m.id !== undefined && !m.event).map(m => m.id).sort()).toEqual([0, 1, 2, 3, 4, 5])
+  } finally {
+    preview.resolve()
+    final.resolve()
+    vi.useRealTimers()
+    writes.mockRestore()
+    outside.mockRestore()
+    admitted.mockRestore()
+    socket.destroy()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    if (previousStore) Object.defineProperty(store, 'store', previousStore)
+    else Reflect.deleteProperty(store, 'store')
+    vi.mocked(store.get).mockReset()
+    if (previousGet) vi.mocked(store.get).mockImplementation(previousGet)
     rmSync(directory, { recursive: true, force: true })
   }
 })

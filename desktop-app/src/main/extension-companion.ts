@@ -39,6 +39,7 @@ import { mergeGlossaries } from '../engines/translator/glossary-manager'
 import { cleanYoutubeGlossary } from '../../../extension/youtube-glossary.mjs'
 import type { GlossaryEntry } from '../engines/types'
 import { CompanionScheduler, shareTranslatorSelection, type PageTurn } from './companion-scheduler'
+import { GuidedPageRetry } from './guided-page-retry'
 import { claimLiveCapture } from './live-capture-claim'
 import { resolveBridgeScript } from '../engines/SubprocessBridge'
 import { speechEvidenceFor } from '../engines/stt/transcript-guard'
@@ -266,6 +267,7 @@ export async function startExtensionCompanion(
     // Page texts are counted within `pending`, but limited on their own.
     let buffer = '', pending = 0, pendingPages = 0, closed = false
     const queue = new CompanionScheduler()
+    const retryWindow = new GuidedPageRetry()
     // Only one ordinary read can occupy the serial companion. Its single yield
     // covers either global admission or one interruption by a guided extra look.
     type PageWait = {
@@ -845,6 +847,7 @@ export async function startExtensionCompanion(
         if (m.op === 'translate') beginTextRequest()
         const priority = m.op === 'translate' && !liveCaption ? 'background'
           : m.op === 'decode' && !m.final && !!m.segment ? 'preview' : 'final'
+        const packetAt = priority === 'preview' ? performance.now() : undefined
         const opening = m.opening === true && m.pagePrompt === true && !youtubeTerms.length
         // A serial short opening can carry the page prompt without a group.
         // Yield only its existing retry. Keep the original spelling, context and key.
@@ -876,7 +879,8 @@ export async function startExtensionCompanion(
               current: currentRead, retry: false, restored: false } : undefined
         let yielded: PageWait | undefined, displaced: PageWait | OpeningRead | undefined
         let interruptedBody: PageTurn | undefined
-        const expired = (): boolean => leased || body?.restored ? !currentRead?.()
+        let postponed = false, delay = 0
+        const expired = (): boolean => leased || body?.restored || postponed ? !currentRead?.()
           : !!yielded?.supplement && !yielded.current?.()
         const checkRead = (): void => { if (expired()) throw (yielded?.local.reason ?? new Error('Page read expired')) }
         let firstOpening: OpeningRead | undefined, handedOff = false
@@ -884,13 +888,26 @@ export async function startExtensionCompanion(
           if (firstOpening?.processed && !firstOpening.current()) throw firstOpening.local.reason
         }
         let retried = false, serialOnly = false
-        const run = async (localPreempt: AbortSignal, joined = false): Promise<boolean | 'yield' | 'handoff'> => {
+        const run = async (localPreempt: AbortSignal, joined = false): Promise<boolean | 'yield' | 'handoff' | 'window'> => {
           startedWork = true
           // Only when this retry reaches the front. Release the local slot
           // before asking for global admission, without starting another model call.
           if (retried && !handedOff && firstOpening?.processed && firstOpening.current() && !work.hasDetachedFinals) {
             handedOff = true
             return 'handoff'
+          }
+          // The last existing attempt may land just before a guided preview.
+          // Release this socket and wait outside both queues, at most once.
+          // Never change the attempt count or the original browser deadline.
+          if (retried && !postponed && !joined && !localPreempt.aborted && (body || leased) &&
+              generation !== undefined && read?.ids.length === 1 && m.quality === 'fast' &&
+              typeof m.text === 'string' && !/[\r\n<>]/u.test(m.text) &&
+              currentRead?.() && !work.hasDetachedFinals && !performanceState().speculativeTranslationPaused) {
+            delay = retryWindow.waitMs(performance.now(), generation, until - Date.now())
+            if (delay) {
+              postponed = true
+              return 'window'
+            }
           }
           const wait: PageWait | undefined = !yielded && canYield()
             ? { local: localPreempt, leave: new AbortController() } : undefined
@@ -1170,6 +1187,10 @@ export async function startExtensionCompanion(
                       readyBody = interruptedBody
                     if (displaced) displaced.processed = !('leave' in displaced && displaced.supplement) ||
                       (decoded && !translated?.busy)
+                    if (packetAt !== undefined && evidence?.guided && pipeline.guidesCaptions &&
+                        !translated?.busy && pipeline.audioSessionGeneration !== undefined) {
+                      retryWindow.preview(packetAt, pipeline.audioSessionGeneration, evidence.glance === true)
+                    }
                     if (translated && m.final && m.segment) {
                       revisions.set(translated.timestamp, m.segment)
                       if (revisions.size > 100) revisions.delete(revisions.keys().next().value!)
@@ -1266,7 +1287,7 @@ export async function startExtensionCompanion(
                       if (read && !leased) read.current = firstOpening.current
                     }
                     checkRead()
-                    if ((leased || body?.restored) && active !== original) throw new Error('Page translator changed')
+                    if ((leased || body?.restored || postponed) && active !== original) throw new Error('Page translator changed')
                     if (wait?.current && active === original && !preempt.aborted && wait.current()) {
                       wait.translating = preempt
                       if (!retried && body) wait.body = body
@@ -1322,7 +1343,7 @@ export async function startExtensionCompanion(
                 retried = true
               }
               checkRead()
-              const deadline = leaseTimeout ?? (body?.restored || yielded?.supplement ? AbortSignal.timeout(Math.max(0, until - Date.now())) : undefined)
+              const deadline = leaseTimeout ?? (body?.restored || postponed || yielded?.supplement ? AbortSignal.timeout(Math.max(0, until - Date.now())) : undefined)
               wait?.leave.signal.throwIfAborted()
               await work.run(priority, globalPreempt => {
                 if (wait) waitingPage = undefined
@@ -1330,7 +1351,7 @@ export async function startExtensionCompanion(
                 return lane && !serialOnly && !retried && !signal.aborted ? pages.own(LANES, signal, operate,
                   () => workerPool.room, full => queue.takePage(LANES, full)) : operate(signal)
               },
-                deadline && (leased || body?.restored) ? AbortSignal.any([deadline, localPreempt, turn!])
+                deadline && (leased || body?.restored || postponed) ? AbortSignal.any([deadline, localPreempt, turn!])
                   : deadline ? AbortSignal.any([deadline, turn!])
                   : wait ? AbortSignal.any([wait.leave.signal, turn!])
                   : priority === 'background' && work.hasDetachedFinals && turn ? AbortSignal.any([localPreempt, turn]) : turn, read?.promote.signal)
@@ -1375,6 +1396,8 @@ export async function startExtensionCompanion(
           if (audioPriority) lastCompletedBody = undefined
           const queued = queue.run(audioPriority, run, read?.promote.signal, interactive, turn, admission,
             body && ((!retried && !yielded) || body.retry) ? body : undefined)
+          // Enqueue the audio first. Waking never takes priority over it.
+          if (audioPriority) retryWindow.arrive(!interim)
           if (prose?.local.aborted) interruptedBody = prose.body
           if (lead?.local.aborted) displaced = lead
           if (candidate?.local.aborted) {
@@ -1384,6 +1407,17 @@ export async function startExtensionCompanion(
           }
           if (admission) pages.pull(admission)
           void queued.then(retryRead => {
+            if (retryRead === 'window') {
+              retryWindow.outsideQueue(delay, turn!, () => {
+                if (turn?.aborted || !currentRead?.()) {
+                  settle()
+                  reply(turn?.aborted ? disabledReply : { ok: false, error: 'Page read expired' })
+                  return
+                }
+                schedule()
+              })
+              return
+            }
             if (retryRead === 'handoff') {
               // One event-loop opportunity outside both queues, even if the
               // browser never sends another packet. Keep the original turn.
