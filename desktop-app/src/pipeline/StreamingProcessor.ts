@@ -644,7 +644,8 @@ export class StreamingProcessor {
   async processStreaming(
     audioBuffer: Float32Array,
     sampleRate: number,
-    evidence?: SpeechEvidence
+    evidence?: SpeechEvidence,
+    onGlanceDecoded?: () => void
   ): Promise<TranslationResult | null> {
     const sttEngine = this.deps.getSTTEngine()
     if (!sttEngine) return null
@@ -716,6 +717,8 @@ export class StreamingProcessor {
       if (session === this.lockSession) this.previewRecognition = undefined
       if (controller.signal.aborted || !this.isCurrentGeneration(gen, utterance, contextRevision)) return null
       const sttMs = (performance.now() - t0).toFixed(0)
+      // A display-only result still ran recognition. A skipped or cancelled look did not.
+      if (glance && sttResult) onGlanceDecoded?.()
       if (glance && !sttResult?.guide) {
         // Nothing to prepare or compare: the regular previews do that.
         this.showWords(sttResult?.shown, 'ja', evidence)

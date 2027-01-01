@@ -658,7 +658,31 @@ const pageYieldCases: Array<[string, string, number, number, boolean]> = [
   ['changed model', 'TM', 1, 2, false],
   ['cancel', 'G', 0, 2, false],
   ['off-on', 'G', 0, 2, false],
-  ['disconnect', 'G', 0, 2, false]
+  ['disconnect', 'G', 0, 2, false],
+  // Same page and session unless specified. P is a guided ordinary preview, X a supplementary glance.
+  // In these extra rows passes is a ceiling: a refused yield may be settled before requeue.
+  ['glance PX', 'MM', 3, 3, true],
+  ['glance PX japanese', 'MM', 3, 3, true],
+  ['glance XP', 'MM', 3, 3, true],
+  ['glance XX', 'MM', 3, 3, true],
+  ['glance XP waiting', 'GM', 2, 3, true],
+  // One shared yield across G and M, even under an adversarial packet sequence.
+  ['glance XXP waiting first', 'GMM', 2, 3, false],
+  ['glance XPP translating first', 'MGG', 1, 3, false],
+  ['glance XXX', 'MMM', 3, 3, false],
+  ['glance PP', 'MM', 2, 2, false],
+  ['glance PPP', 'GGG', 0, 3, false],
+  ['glance PX legacy', 'MM', 2, 2, false],
+  ['glance PX session', 'MM', 2, 3, false],
+  ['glance PX owner', 'MM', 2, 3, false],
+  ['glance PX settings', 'MM', 2, 3, false],
+  ['glance PX expired', 'MM', 2, 3, false],
+  ['glance PX cancel', 'MM', 2, 3, false],
+  ['glance PX busy', 'MM', 2, 3, false],
+  ['glance PX null decoded', 'MM', 3, 3, true],
+  ['glance PX null skipped', 'MM', 2, 3, false],
+  ['glance PX boundary', 'MM', 2, 3, false],
+  ['glance PX fake', 'MM', 2, 3, false]
 ]
 it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (kind, steps, calls, passes, ok) => {
   const { power } = await import('./translation-power')
@@ -678,12 +702,21 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (kind, ste
         signal.addEventListener('abort', () => reject(signal.reason), { once: true })
       }))
   }
+  const packets = kind.startsWith('glance ') ? kind.split(' ')[1] : ''
+  const stream = 'c7f6062a-a6df-4637-b899-4007d9a407ce:0:'
+  if (packets) Object.assign(settings, { sttEngine: 'haas-ja-fast' })
+  const changes = new Map<string, () => void>()
+  if (kind === 'glance PX settings') Object.assign(store, {
+    onDidChange: (key: string, notify: () => void) => { changes.set(key, notify); return () => changes.delete(key) }
+  })
+  let pageUntil = 0, restoreTime: () => void = () => {}
   const shared = { id: 'plamo-3', translate }
   let step = 0, release: () => void = () => {}
   const pipeline = Object.assign(new EventEmitter(), {
     active: false, running: true, audioSessionGeneration: 1, currentConfig: { translatorEngineId: shared.id },
+    ...(packets && { guidesCaptions: true, captionPair: { source: 'ja', target: 'zh' } }),
     getTranslatorForBackgroundText: () => shared, stop: vi.fn(async () => {}), finalizeStreaming: vi.fn(async () => null),
-    processStreaming: vi.fn(async () => {
+    processStreaming: vi.fn(async (_audio: Float32Array, _rate: number, evidence?: { glance?: boolean }, onGlanceDecoded?: () => void) => {
       if (kind === 'changed session' || (kind === 'expired retry' && step === 1)) pipeline.audioSessionGeneration++
       if (kind === 'changed model') {
         settings.translationEngine = 'offline-hymt3'
@@ -691,9 +724,35 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (kind, ste
         pipeline.currentConfig.translatorEngineId = shared.id
       }
       if (steps[step + 1] === 'G') holdGlobal()
+      if (packets) {
+        if (step === 1 && kind === 'glance PX session') pipeline.audioSessionGeneration++
+        if (step === 1 && kind === 'glance PX owner') {
+          const other = { ...shared }
+          pipeline.getTranslatorForBackgroundText = () => other
+        }
+        if (step === 1 && kind === 'glance PX settings') {
+          Object.assign(settings, { glossaryTerms: [{ source: 'paragraph', target: '段落' }] })
+          changes.get('glossaryTerms')?.()
+        }
+        if (step === 1 && kind === 'glance PX expired') {
+          const clock = vi.spyOn(Date, 'now').mockReturnValue(pageUntil + 1)
+          restoreTime = () => clock.mockRestore()
+        }
+        if (step === 1 && kind === 'glance PX cancel') burst({ id: 20, op: 'cancel-translation' })
+        if (step === 1 && kind === 'glance PX busy') return { busy: true }
+        if (evidence?.glance) {
+          if (kind === 'glance PX null skipped') return null
+          onGlanceDecoded?.()
+          if (kind === 'glance PX null decoded') return null
+        }
+        if (packets[step] === 'X' && kind !== 'glance PX fake')
+          return { sourceText: '', translatedText: '', isInterim: true, guide: { pauseSamples: 3072 } }
+        return { sourceText: '音', translatedText: '', isInterim: true }
+      }
       return null
     })
   })
+  if (packets) Object.assign(pipeline.currentConfig, { mode: 'cascade', sttEngineId: 'haas-ja-fast' })
   const ctx = { pipeline } as unknown as AppContext
   const work = liveWork(ctx)
   function holdGlobal(): void {
@@ -725,10 +784,18 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (kind, ste
     burst({ id: 0, op: 'init' })
     await until(() => expect(replies(0)[0]?.ok).toBe(true))
     pipeline.active = true
+    if (packets) {
+      expect(replies(0)[0]).toMatchObject({ result: { role: 'desktop', translationEnabled: true, glances: true } })
+      expect(ctx.extensionConnected).toBe(true)
+      ctx.pipelineInputOwner = 'extension'
+      pageUntil = Date.now() + 10_000
+    }
     const audio = Buffer.from(new Float32Array([.1]).buffer).toString('base64')
     const lead = kind.startsWith('lead ')
     const page = { op: 'translate', text: 'A paragraph.', direction: 'en-zh', opening: lead || kind === 'opening',
       ...(lead && { pagePrompt: true }),
+      ...(packets && { pagePrompt: true, ...(kind !== 'glance PX legacy' && { pageUntil }) }),
+      ...(kind === 'glance PX japanese' && { direction: 'ja-zh', text: 'この文章は次の段落に続きます。' }),
       pageRun: 'f3d00ca4-4804-4109-8deb-8b89c45bd6ae:1' }
     const pair = [{ ...page, id: 1 }, { ...page, id: 2 }]
     if (steps[0] === 'G') holdGlobal()
@@ -743,6 +810,46 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (kind, ste
       }
       const id = 10 + step
       const unblock = release
+      if (packets) {
+        const glance = packets[step] === 'X', fake = glance && kind === 'glance PX fake'
+        const boundary = glance && kind === 'glance PX boundary'
+        const segment = stream + (boundary ? 2 : 1)
+        // Cumulative 16 kHz windows. Weak onset can allow X before the first ordinary preview.
+        const start = boundary ? 8192 : 0
+        const n = boundary ? 5632 : packets[0] === 'X' ? 5632 + 4096 * step : 8192 + (glance ? 4096 : 8192) * step
+        const speechSeconds = (packets.startsWith('XX') ? n - 2560 : n) / 16000
+        if (point === 'G') expect(translate).toHaveBeenCalledTimes(started)
+        burst({
+          id, op: 'decode', segment, final: false, guided: true, continuationExpected: false, ...(glance && { glance: true }),
+          audio: Buffer.from(new Float32Array(n).fill(.1).buffer).toString('base64'),
+          speechSeconds, speechEndSample: n, captureStartSample: start, captureEndSample: start + n + Number(fake)
+        })
+        // A first G must surrender admission to the preview while the global owner is held.
+        if (point === 'G' && !step) await until(() => expect(count('preview')).toBe(1))
+        unblock()
+        const cancelled = glance && kind === 'glance PX cancel'
+        await until(() => expect(replies(id)[0]?.ok).toBe(!cancelled))
+        const args = pipeline.processStreaming.mock.lastCall
+        expect(args?.slice(0, 3)).toMatchObject([expect.any(Float32Array), 16000, {
+          segment, speechSeconds, speechEndSample: n,
+          ...(!fake && { guided: true, captureStartSample: start, captureEndSample: start + n })
+        }])
+        if (glance && !fake) expect(args).toHaveProperty('2.glance', true)
+        else expect(args).not.toHaveProperty('2.glance')
+        if (glance && kind === 'glance PX busy') expect(replies(id)[0]).toMatchObject({ result: { busy: true } })
+        if (glance && kind.startsWith('glance PX null ')) {
+          expect(args?.[3]).toEqual(expect.any(Function))
+          expect(replies(id)[0]).toMatchObject({ ok: true, result: { text: '', translated: '' } })
+          expect(replies(id)[0].result).not.toHaveProperty('guide')
+          expect(replies(id)[0].result).not.toHaveProperty('busy')
+        } else if (glance && !cancelled && !fake && kind !== 'glance PX busy')
+          expect(replies(id)[0]).toMatchObject({ result: { guide: { pauseSamples: 3072 } } })
+        if (cancelled) expect(replies(20)[0]).toMatchObject({ ok: true, result: { cancelled: true } })
+        if (boundary) expect(pipeline.finalizeStreaming.mock.lastCall).toMatchObject([
+          expect.any(Float32Array), 16000, { segment: stream + 1, captureStartSample: 0, captureEndSample: 8192 }
+        ])
+        continue
+      }
       burst(...(point === 'T' ? pair : []), {
         id, op: 'decode', segment: 's:1', final: (point === 'T' && kind === 'final') || kind === 'lead direct final',
         audio: point === 'T' && kind === 'bad audio' ? 'AA==' : audio
@@ -815,12 +922,30 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (kind, ste
       if (kind === 'lead abort') for (const id of [1, 2])
         expect(replies(id)[0]).toMatchObject({ error: 'TRANSLATION_DISABLED' })
     }
+    if (packets) {
+      await (queued.mock.contexts[0] as CompanionScheduler).idle()
+      burst({ id: 99, op: 'status' })
+      await until(() => expect(replies(99)[0]?.ok).toBe(true))
+      for (const id of [1, 2]) {
+        expect(replies(id)).toHaveLength(1)
+        if (kind === 'glance PX cancel') expect(replies(id)[0]).toMatchObject({ error: 'TRANSLATION_DISABLED' })
+      }
+      for (let i = 0; i < packets.length; i++) expect(replies(10 + i)).toHaveLength(1)
+      expect(count('preview')).toBe(packets.length)
+      expect(pipeline.finalizeStreaming).toHaveBeenCalledTimes(kind === 'glance PX boundary' ? 1 : 0)
+      expect(pipeline.processStreaming).toHaveBeenCalledTimes(packets.length)
+      expect(queued.mock.calls.filter(([high]) => !high).length).toBeLessThanOrEqual(passes)
+      expect(translate).toHaveBeenCalledTimes(calls)
+      return
+    }
     expect(queued.mock.calls.filter(([high]) => !high)).toHaveLength(passes)
     expect(translate).toHaveBeenCalledTimes(calls)
     // Each translate message reads the preferences once, even when coalesced.
     expect(read).toHaveBeenCalledTimes(kind === 'lead new session' || kind === 'lead same session' ? 4 : 2)
   } finally {
     release()
+    restoreTime()
+    if (kind === 'glance PX settings') Reflect.deleteProperty(store, 'onDidChange')
     power.set(enabled)
     admitted.mockRestore()
     queued.mockRestore()

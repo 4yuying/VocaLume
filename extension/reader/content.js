@@ -262,11 +262,14 @@
       if (job.group.dispatchState) dispatchMark(job.group).sent = true;
     }
     const parent = jobs[0].owner.parentElement;
-    let results;
+    let results, disabled = false;
     try {
       // Dedicated local-only route, no generic reader/cloud fallback.
       const reply = await chrome.runtime.sendMessage({type: 'reader-local-lines', pageRun: run, text, direction, ...(reference && {pageHeading: reference})});
       if (reply?.ok) results = T.acceptLines(reply.text, jobs.map(job => job.pack.text));
+      // A declined batch ('cancelled') may still need ordinary provider routing.
+      // An explicit power-off must not fan out into a request for each line.
+      else disabled = reply?.ok === false && reply.error === 'TRANSLATION_DISABLED';
     } catch (error) {
       if (/context invalidated/iu.test(error?.message || '')) contextLost = true;
     }
@@ -287,6 +290,7 @@
           !job.owner.matches('nav li, nav a, aside li') || !T.safeLabel(job.owner, job.pack.text))) {
         job.reject(Object.assign(new Error('cancelled'), {staleBlock: job.pack.entry}));
       } else if (!results && !lineCurrent(job)) job.reject(new Error('cancelled'));
+      else if (disabled) job.reject(new Error('TRANSLATION_DISABLED'));
       else if (results) {
         job.pack.entry.contextual = !group;
         if (group) job.pack.entry.lineGroup = group;

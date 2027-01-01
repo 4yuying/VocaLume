@@ -224,6 +224,33 @@ describe('looks in the streaming pipeline', () => {
     expect(f.processor.previewDelayMs()).toBe(0)
   })
 
+  it('distinguishes a decoded look without a guide from a skipped or busy look', async () => {
+    const ack = vi.fn()
+    const audio = new Float32Array(RATE / 2), look = { ...evidence(1, 0, .5), glance: true as const }
+    const plain = fixture(false)
+    try {
+      expect(await plain.processor.processStreaming(audio, RATE, look, ack)).toBeNull()
+      expect(ack).not.toHaveBeenCalled()
+    } finally { plain.processor.reset() }
+    const decoding = f.processor.processStreaming(audio, RATE, look, ack)
+    const skipped = f.processor.processStreaming(audio, RATE, look, ack)
+    expect(await skipped).toBeNull()
+    expect(await decoding).toBeNull()
+    expect(f.recognizeWords).toHaveBeenCalledTimes(1)
+    expect(ack).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not credit an abandoned look or a normal preview', async () => {
+    const ack = vi.fn()
+    const audio = new Float32Array(RATE / 2), window = evidence(1, 0, .5)
+    const abandoned = f.processor.processStreaming(audio, RATE, { ...window, glance: true }, ack)
+    f.processor.reset()
+    await abandoned
+    expect(ack).not.toHaveBeenCalled()
+    await f.processor.processStreaming(audio, RATE, window, ack)
+    expect(ack).not.toHaveBeenCalled()
+  })
+
   it('does nothing on a recognizer without word times', async () => {
     const plain = fixture(false)
     expect(await plain.listen(1, 0, .6, { glance: true })).toBeNull()

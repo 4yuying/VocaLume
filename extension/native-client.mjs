@@ -100,7 +100,7 @@ export class NativeClient {
   // non-launching question together. Share only an in-flight metadata request
   // on this port and translator, never the text, terms or a completed result.
   const probe=op==='prepare-text'&&!progress&&fields.launch===false&&Object.keys(fields).length===1&&timeout>=1000;
-  const start=probe?Date.now():0;
+  const start=probe||isPageText(op,fields)?Date.now():0;
   if(probe)for(const [key,job] of this.pending){
    if(key<=this.lanesAfter||!job.probe)continue;
    const remaining=job.probe.expires-start;
@@ -120,13 +120,21 @@ export class NativeClient {
    // A slow recognition request must not tear down the shared native port:
    // page translation and later audio use the same connection.  Forget only
    // this request; a late host reply is safely ignored by the pending lookup.
+   // Give an interrupted body read only the time already left on this request.
+   // Queue wait and transport recovery have already been charged by the caller.
+   const message={id,op,...fields};
+   delete message.pageUntil;
+   if(page&&!fields.opening&&!fields.interactive&&!fields.liveCaption&&!fields.pageRetryRun&&
+      (fields.direction==='en-zh'||fields.direction==='ja-zh')&&fields.quality!=='quality'&&
+      typeof fields.pageRun==='string'&&fields.pageRun&&!fields.youtubeGlossary?.length&&
+      Number.isSafeInteger(timeout)&&timeout>0&&timeout<=120000)message.pageUntil=start+timeout;
    const timer=setTimeout(()=>{
     if(!this.pending.delete(id))return;
     this.nextTurn();
     reject(new Error(`${op} timed out`));
    },timeout);
    this.pending.set(id,{resolve,reject,timer,progress,op,page});
-   try{port.postMessage({id,op,...fields});}catch(error){
+   try{port.postMessage(message);}catch(error){
     clearTimeout(timer);this.pending.delete(id);reject(error);
     if(this.port!==port)return;
     // A local disconnect can suppress onDisconnect. Invalidate capabilities before reconnecting.

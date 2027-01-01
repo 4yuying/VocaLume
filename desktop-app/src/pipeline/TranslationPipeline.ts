@@ -851,11 +851,13 @@ export class TranslationPipeline extends EventEmitter {
 
   // --- Streaming (delegated to StreamingProcessor) ---
 
-  async processStreaming(audioBuffer: Float32Array, sampleRate: number, evidence?: SpeechEvidence): Promise<TranslationResult | null> {
+  async processStreaming(audioBuffer: Float32Array, sampleRate: number, evidence?: SpeechEvidence,
+    onGlanceDecoded?: () => void): Promise<TranslationResult | null> {
     if (this._state !== PipelineState.RUNNING || !this.engineManager.config) return null
     if (this.engineManager.config.mode !== 'cascade') return null
     if (this.transcriptionOnly) return evidence?.glance ? null : this.transcribe(audioBuffer, sampleRate, true, evidence)
-    return this.streaming.processStreaming(audioBuffer, sampleRate, evidence)
+    return onGlanceDecoded ? this.streaming.processStreaming(audioBuffer, sampleRate, evidence, onGlanceDecoded)
+      : this.streaming.processStreaming(audioBuffer, sampleRate, evidence)
   }
 
   get audioPreviewDelayMs(): number {

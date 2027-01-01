@@ -98,7 +98,77 @@ function batch(tag, withReference=false) {
     assert.deepEqual([page.failed,page.pending],[0,0]);
     return rows.map(el=>paints.get(el));
   }
-  return {rows,prior,page,replace,finish,settleBatch,paints,observed,api,row,queue,calls};
+  const bridge={sent,reply,pending,tasks,runtime:env.chrome.runtime};
+  return {rows,prior,page,replace,finish,settleBatch,paints,observed,api,row,queue,calls,bridge};
+}
+
+// Exercise the browser reply and the actual single-line routing, not just queue length.
+for (const scenario of ['disabled','wrong count','configured provider','became private']) {
+  test('local line fallback / '+scenario,async()=>{
+    const {installReaderTools}=await import('../reader-background.mjs');
+    const {NativeClient}=await import('../native-client.mjs');
+    const {selectedApi,apiCacheScope}=await import('../cloud-api.mjs');
+    const {matchingYoutubeGlossary}=await import('../youtube-glossary.mjs');
+    const {TranslationMemo,protectNames,phraseTranslation,translateFormatted,validateTranslation}=await import('../translation-policy.mjs');
+    const bg=readFileSync(new URL('../background.js',import.meta.url),'utf8');
+    const slice=(a,b)=>{
+      const i=bg.indexOf(a),j=bg.indexOf(b,i+1);
+      assert.ok(i>=0 && j>i,a);
+      return bg.slice(i,j);
+    };
+    const local=[],provider=[],single=[];
+    const port={onMessage:{addListener(fn){port.receive=fn;}},onDisconnect:{addListener(){}},
+      postMessage(m){
+        assert.equal(m.op,'translate');
+        local.push(m.text);
+        const reply=scenario==='disabled' ? {ok:false,error:'TRANSLATION_DISABLED',code:'TRANSLATION_DISABLED'}
+          : {ok:true,result:{text:'大門打開了，天黑以前又關上了。'}};
+        queueMicrotask(()=>port.receive({id:m.id,...reply}));
+      }};
+    const cloud=scenario==='configured provider';
+    const translate=vm.runInNewContext(
+      slice('const glossaryNames=', 'import {protectDraftText')+
+      slice('let translationEnabled=true','const publicTranslations=new Map')+
+      slice('const fixedGlossaryTranslation =','const deadline=')+
+      slice('async function localTranslation(','async function makeDraft(')+
+      slice('async function translateSingle(','// A browser caption can spend')+
+      slice('const readerTranslation=', '// How many page texts')+';readerTranslation',
+      {TranslationMemo,matchingYoutubeGlossary,protectNames,phraseTranslation,translateFormatted,validateTranslation,
+       selectedApi,apiCacheScope,LANGUAGE_CODES:new Set(['en','zh']),engineMode:'desktop',powerReady:Promise.resolve(),
+       desktop:new NativeClient({connectNative:()=>port}),localTranslationMemo:new TranslationMemo(),textMemo:new TranslationMemo(),
+       settings:async()=>({speechMode:'desktop',cloudTranslation:{provider:cloud?'openai':'auto'}}),
+       taiwanProviderOutput:(_text,_direction,value)=>value,
+       styledTranslation:async text=>{provider.push(text);return '這是單段譯文。';}});
+    let receive;
+    const inert={addListener(){}};
+    installReaderTools({translate,chrome:{runtime:{id:'local',onMessage:{addListener:fn=>receive=fn}},
+      storage:{onChanged:inert},contextMenus:{onClicked:inert}}});
+    const sender={id:'local',documentId:'doc',frameId:0,tab:{id:1,active:true}};
+    const route=m=>new Promise(resolve=>receive(m,sender,resolve));
+    const f=batch('P'), {sent,reply,pending,tasks,runtime}=f.bridge;
+    const texts=f.rows.map(el=>el.firstChild.nodeValue);
+    runtime.sendMessage=m=>{single.push(m.text);return route(m);};
+    const result=await route(sent[0]);
+    assert.equal(result.error,cloud?'cancelled':scenario==='disabled'?'TRANSLATION_DISABLED':'Invalid packed line count');
+    reply(result);
+    await pending;
+    if(scenario==='became private'){
+      const el=f.rows[1],closest=el.closest;
+      el.closest=q=>q.includes('[data-private]')?el:closest(q);
+    }
+    while(f.queue.length) await dispatch(f);
+    await Promise.all(tasks);
+    const wanted=scenario==='disabled'?[]:scenario==='became private'?texts.slice(0,1):texts;
+    assert.deepEqual(single,wanted);
+    assert.deepEqual(local,cloud?[]:[texts.join('\n'),...wanted]);
+    assert.deepEqual(provider,cloud?wanted:[]);
+    assert.equal(f.page.pending,0);
+    if(scenario==='disabled'){
+      assert.equal(f.page.failed,2);
+      assert.equal(f.page.error,'TRANSLATION_DISABLED');
+      assert.equal(f.paints.size,0);
+    }
+  });
 }
 
 for (const change of ['edit','new row','new registration']) {

@@ -147,3 +147,56 @@ test('power off cancels only on the open port, drops late results and tolerates 
  assert.equal((await next).text,'fresh');assert.equal(connects,1);
  client.close();
 });
+
+test('body reads keep their original deadline across the native page queue',async t=>{
+ const sent=[];
+ const port={onMessage:{addListener:f=>port.receive=f},onDisconnect:{addListener(){}},postMessage:m=>sent.push(m)};
+ const client=new NativeClient({connectNative:()=>port});
+ let now=100000;
+ t.mock.method(Date,'now',()=>now);
+ const fields=Object.freeze({direction:'en-zh',pageRun:'f3d00ca4-4804-4109-8deb-8b89c45bd6ae:1',pagePrompt:true,text:'A sentence.'});
+ const jobs=Array.from({length:13},()=>client.request('translate',fields,5000));
+ assert.equal(sent.length,12);
+ now+=900;
+ port.receive({id:sent[0].id,ok:true,result:{text:'一句話。'}});
+ assert.equal(sent.length,13);
+ for(const {id} of sent.slice(1))port.receive({id,ok:true,result:{text:'一句話。'}});
+ assert.equal((await Promise.all(jobs)).length,13);
+ assert.equal(sent[0].pageUntil,105000);
+ assert.equal(sent[12].pageUntil,105000);
+ assert.equal('pageUntil' in fields,false);
+ assert.equal(client.pending.size,0);
+});
+test('the live yield budget is local to an eligible page body request',async t=>{
+ const sent=[];
+ const port={onMessage:{addListener:f=>port.receive=f},onDisconnect:{addListener(){}},postMessage:m=>sent.push(m)};
+ const client=new NativeClient({connectNative:()=>port});
+ t.mock.method(Date,'now',()=>600000);
+ const fields={direction:'ja-zh',pageRun:'f3d00ca4-4804-4109-8deb-8b89c45bd6ae:1',pagePrompt:true,text:'本日はお休みです。'};
+ for(const [op,changes,ms,until] of [
+  ['translate',{},120000,720000],['translate',{direction:'en-zh'},900,600900],
+  ['translate',{liveCaption:true}],['translate',{opening:true}],['translate',{interactive:true}],
+  ['translate',{pageRun:undefined}],['translate',{pageRetryRun:fields.pageRun}],['translate',{quality:'quality'}],
+  ['translate',{pagePrompt:false,pageUntil:700000}],['translate',{direction:'ja-en'}],
+  ['translate',{youtubeGlossary:[{source:'本日',target:'今天'}]}],['translate',{},120001],
+  ['review',{}],['decode',{}],['settings',{}]
+ ]){
+  const request=client.requestOnce(op,{...fields,...changes},ms);
+  const m=sent.at(-1);
+  port.receive({id:m.id,ok:true,result:{text:'本日休息。'}});
+  await request;
+  assert.equal(m.pageUntil,until);
+  if(until===undefined)assert.equal('pageUntil' in m,false);
+ }
+});
+
+test('connecting the port cannot move a page deadline',async t=>{
+ let now=401000,out;
+ t.mock.method(Date,'now',()=>now);
+ const port={onMessage:{addListener:f=>port.receive=f},onDisconnect:{addListener(){}},postMessage:m=>{out=m;}};
+ const client=new NativeClient({connectNative(){now+=900;return port;}});
+ const request=client.request('translate',{pagePrompt:true,pageRun:'f3d00ca4-4804-4109-8deb-8b89c45bd6ae:1',direction:'en-zh',text:'This page.'},4000);
+ port.receive({id:out.id,ok:true,result:{text:'本頁。'}});
+ await request;
+ assert.equal(out.pageUntil,405000);
+});

@@ -71,3 +71,38 @@ test('the browser supplies the document and selection requests are never tagged'
  }
  assert.deepEqual(calls.map(row=>row[6]),['a:1','b:1','a:2',undefined,undefined,undefined]);
 });
+
+test('the body deadline follows native validation, never the single fallback',async t=>{
+ const {NativeClient}=await import('../native-client.mjs');
+ let now=100000;
+ t.mock.method(Date,'now',()=>now);
+ const run='f3d00ca4-4804-4109-8deb-8b89c45bd6ae:4';
+ for(const [direction,firstError] of [['ja-zh','PAGE_RETRY_SINGLE'],['en-zh','PAGE_RETRY_SINGLE'],
+                                      ['en-zh','翻譯服務回傳格式不正確'],['en-zh','cancelled']]){
+  const sent=[],start=now;
+  const port={onMessage:{addListener:f=>port.receive=f},onDisconnect:{addListener(){}},postMessage:m=>{
+   sent.push({...m});now+=40;
+   const error=sent.length===1?firstError:'cancelled';
+   queueMicrotask(()=>port.receive({id:m.id,ok:false,error}));
+  }};
+  const desktop=new NativeClient({connectNative:()=>port});
+  const local=vm.runInNewContext(body+';localTranslation',{Date,desktop,matchingYoutubeGlossary,
+   settings:async()=>({writingQuality:'fast'}),localTranslationMemo:new TranslationMemo(),protectNames});
+  const ja=direction==='ja-zh',heading=ja?'運行予定':'Service schedule';
+  await assert.rejects(local(ja?'今日は電車が遅れます。':'The train is running late.',direction,
+   60000,[],false,false,undefined,run,heading,true,false),/cancelled/);
+  assert.equal(sent.length,firstError==='cancelled'?1:2);
+  assert.equal(sent[0].pageUntil,start+60000);
+  assert.equal(sent[0].pageRun,run);
+  assert.equal(sent[0].pageHeading,heading);
+  assert.ok(sent.every(m=>m.op==='translate'&&m.pagePrompt===true));
+  if(firstError==='PAGE_RETRY_SINGLE'){
+   assert.ok(!('pageUntil' in sent[1])&&!('pageRun' in sent[1])&&!('pageHeading' in sent[1]));
+   assert.equal(sent[1].pageRetryRun,ja?run:undefined);
+  }else if(sent[1]){
+   assert.equal(sent[1].pageUntil,start+60000);
+   assert.equal(sent[1].pageRun,run);
+  }
+  assert.equal(desktop.pending.size,0);
+ }
+});
