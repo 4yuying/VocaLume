@@ -68,3 +68,39 @@ it('reserves audio, promotes selected text, and gives documents a turn after thr
   await Promise.all([active, batch, audio, ...selections, queue.idle()])
   expect(order).toEqual(['audio', 'selection1', 'selection2', 'selection3', 'page', 'selection4'])
 })
+
+it.each(['same page', 'other page', 'older retry', 'first stale', 'retry stale', 'retired', 'more ahead', 'unmarked', 'selection', 'audio', 'cancel'])(
+  'restores a short read only across its fresh neighbour after a final (%s)', async mode => {
+    const queue = new CompanionScheduler()
+    const order: string[] = []
+    const gate = Promise.withResolvers<void>()
+    const fresh = { scope: 'page', retry: mode === 'older retry', restored: false, current: () => {
+      if (mode === 'retired') throw new Error('retired')
+      return mode !== 'first stale'
+    } }
+    const retry = { scope: mode === 'other page' ? 'other' : 'page', retry: true, restored: false, current: () => mode !== 'retry stale' }
+    const complete = queue.run(true, async () => {
+      await gate.promise
+      order.push('final')
+      queue.restorePage(retry)
+      queue.restorePage(retry)
+    })
+    const jobs = [complete]
+    const append = (label: string) => async (): Promise<void> => { order.push(label) }
+    if (mode === 'more ahead') jobs.push(queue.run(false, append('extra'), undefined, false, undefined, undefined, fresh))
+    jobs.push(queue.run(false, append('fresh'), undefined, false, undefined, undefined, mode === 'unmarked' ? undefined : fresh))
+    const cancel = new AbortController()
+    const resumed = queue.run(false, append('retry'), undefined, false, cancel.signal, undefined, retry)
+    if (mode === 'cancel') {
+      cancel.abort(new Error('cancel'))
+      await expect(resumed).rejects.toBe(cancel.signal.reason)
+    } else jobs.push(resumed)
+    if (mode === 'selection' || mode === 'audio') jobs.push(queue.run(mode === 'audio', append(mode), undefined, mode === 'selection'))
+    gate.resolve()
+    await Promise.all([...jobs, queue.idle()])
+    const first = mode === 'selection' || mode === 'audio' ? [mode] : mode === 'more ahead' ? ['extra'] : []
+    const rest = mode === 'same page' ? ['retry', 'fresh'] : mode === 'cancel' ? ['fresh'] : ['fresh', 'retry']
+    expect(order).toEqual(['final', ...first, ...rest])
+    expect(retry.restored).toBe(mode === 'same page')
+  }
+)

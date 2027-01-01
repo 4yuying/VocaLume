@@ -84,6 +84,13 @@ function releaseCaptureClaim(ctx: AppContext): void {
   release?.()
 }
 
+// Read each pair atomically. Never share a snapshot across an await: a
+// language or model edit during setup still has to cancel a stale start.
+function configuredPair(): CaptionPair {
+  const { sourceLanguage: source, targetLanguage: target } = store.store
+  return { source, target }
+}
+
 /** Claim the source before a model can start loading in either client. */
 export async function startPipeline(ctx: AppContext, config: PipelineStartConfig, owner: NonNullable<AppContext['pipelineInputOwner']> = 'app', request?: AbortSignal) {
   const turn = request ? AbortSignal.any([power.signal, request]) : power.signal
@@ -98,9 +105,7 @@ export async function startPipeline(ctx: AppContext, config: PipelineStartConfig
     const inputSource = owner === 'app' ? store.get('audioSource') : undefined
     // The tab's pair is fixed before admission. A desktop edit can arrive
     // while claiming capture or stopping the previous recognizer.
-    const tabPair = owner === 'extension'
-      ? { source: store.get('sourceLanguage'), target: store.get('targetLanguage') }
-      : undefined
+    const tabPair = owner === 'extension' ? configuredPair() : undefined
     if (owner !== 'file' && ctx.liveCaptureClaimPath && !captureClaims.has(ctx)) {
       const release = await claimLiveCapture(ctx.liveCaptureClaimPath)
       if (!release) return { error: 'Chrome already owns live audio. Stop its browser capture before starting desktop capture.' }
@@ -155,14 +160,13 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
     try {
       // #519: Apply MDM admin locks — override user-selected engine if locked
       const mdm = getMdmConfig()
-      const source = store.get('sourceLanguage')
-      const target = store.get('targetLanguage')
+      const { sourceLanguage: source, targetLanguage: target, speechSelections, sttEngine } = store.store
       if (tabPair && (tabPair.source !== source || tabPair.target !== target)) {
         return { error: '啟動期間語言已變更，請重新開始。' }
       }
-      const qasr = !mdm.lockedSttEngine && profileFor(store.get('speechSelections'), source) === 'qasr'
+      const qasr = !mdm.lockedSttEngine && profileFor(speechSelections, source) === 'qasr'
       if ((!qasr && isPrivateSpeechId(config.sttEngineId)) ||
-          isPrivateSpeechId(mdm.lockedSttEngine) || isPrivateSpeechId(store.get('sttEngine'))) {
+          isPrivateSpeechId(mdm.lockedSttEngine) || isPrivateSpeechId(sttEngine)) {
         return { error: '請從模型庫按語言選擇 Qwen 語音模型。' }
       }
       const macEngines = await getMacEngineAvailability(qasr)
@@ -200,10 +204,11 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
       if (config.selectedSpeech) {
         await verifySelection(config.selectedSpeech, turn)
         turn.throwIfAborted()
-        if (requireSpeechChoice(store.get('speechSelections'), source, getMdmConfig().lockedSttEngine, store.get('whisperVariant')) !== config.selectedSpeech) {
+        const { speechSelections: currentProfiles, whisperVariant, sttEngine: currentEngine } = store.store
+        if (requireSpeechChoice(currentProfiles, source, getMdmConfig().lockedSttEngine, whisperVariant) !== config.selectedSpeech) {
           return { error: '語音模型選擇已變更，請重新開始。' }
         }
-        config.sttEngineId = engineOf(config.selectedSpeech, String(store.get('sttEngine')))
+        config.sttEngineId = engineOf(config.selectedSpeech, String(currentEngine))
         if (config.selectedSpeech.startsWith('haas') && !(await isHaasAvailable())) {
           return { error: '所選 Haas-ja 無法讀取。請在 App 模型庫重新安裝或重選語音模型。' }
         }
@@ -365,13 +370,12 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
       }
 
       // Load merged glossary (personal + org) from store (#517)
-      const personal = store.get('glossaryTerms') || []
-      const org = store.get('orgGlossaryTerms') || []
+      const { glossaryTerms: personal, orgGlossaryTerms: org } = store.store
       const { mergeGlossaries } = await import('../../engines/translator/glossary-manager')
-      const glossary = mergeGlossaries(personal, org)
+      const glossary = mergeGlossaries(personal || [], org || [])
       // Match switchEngine: selecting the primary twice never starts a second translator.
-      const qualityEngine = store.get('adaptiveRoutingQualityEngine')
-      const routeQuality = !only && !cantoneseTarget && store.get('adaptiveRoutingEnabled') &&
+      const { adaptiveRoutingQualityEngine: qualityEngine, adaptiveRoutingEnabled } = store.store
+      const routeQuality = !only && !cantoneseTarget && adaptiveRoutingEnabled &&
         !!qualityEngine && qualityEngine !== config.translatorEngineId
       if (owner === 'app' && !config.mediaFileSession && store.get('audioSource') === 'stream' &&
           isLocalCaptionTranslator(config.translatorEngineId) && config.sttEngineId === 'haas-ja-fast' &&
@@ -382,33 +386,38 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
       if (qasr && ctx.pipeline !== startingPipeline) return { error: '字幕工作階段已變更，請重新開始。' }
       ctx.pipeline!.setGlossary(glossary)
 
-      // Configure language settings (#263)
-      if (store.get('sourceLanguage') !== source || store.get('targetLanguage') !== target) {
+      // Each Store.get decrypts the same file. Take only the values used
+      // to configure this pipeline, after the asynchronous setup above.
+      const {
+        sourceLanguage, targetLanguage, speechToneMode, gerEnabled, simulMtEnabled, simulMtWaitK,
+        adaptiveRoutingShortThreshold, adaptiveRoutingLongThreshold, draftSttEnabled, speakerDiarizationEnabled
+      } = store.store
+      if (sourceLanguage !== source || targetLanguage !== target) {
         return { error: '啟動期間語言已變更，請重新開始。' }
       }
       ctx.pipeline!.setLanguageConfig(source, target)
-      ctx.pipeline!.setSpeechToneMode(store.get('speechToneMode'))
+      ctx.pipeline!.setSpeechToneMode(speechToneMode)
 
-      ctx.pipeline!.setGEREnabled(!only && !cantoneseTarget && !!store.get('gerEnabled'))
+      ctx.pipeline!.setGEREnabled(!only && !cantoneseTarget && !!gerEnabled)
 
       // Configure SimulMT (#239)
-      ctx.pipeline!.setSimulMt(!only && !cantoneseTarget && store.get('simulMtEnabled'), store.get('simulMtWaitK'))
+      ctx.pipeline!.setSimulMt(!only && !cantoneseTarget && simulMtEnabled, simulMtWaitK)
 
       // Configure adaptive quality routing (#547)
       ctx.pipeline!.setAdaptiveRouting(
         {
           enabled: routeQuality,
-          shortThreshold: store.get('adaptiveRoutingShortThreshold'),
-          longThreshold: store.get('adaptiveRoutingLongThreshold')
+          shortThreshold: adaptiveRoutingShortThreshold,
+          longThreshold: adaptiveRoutingLongThreshold
         },
         qualityEngine
       )
 
       // Configure draft STT (#536)
-      ctx.pipeline!.setDraftSttEnabled(store.get('draftSttEnabled'))
+      ctx.pipeline!.setDraftSttEnabled(draftSttEnabled)
 
       // Configure speaker diarization (#549)
-      ctx.pipeline!.setDiarizationEnabled((macEngines?.speakerIdentification ?? true) && store.get('speakerDiarizationEnabled'))
+      ctx.pipeline!.setDiarizationEnabled((macEngines?.speakerIdentification ?? true) && speakerDiarizationEnabled)
 
 
       try {
@@ -470,20 +479,21 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
       ctx.pipeline.start()
 
       // #519: Initialize live session metrics for usage analytics
+      const startedPair = configuredPair()
       liveMetrics = {
         sessionId: String(Date.now()),
         startedAt: Date.now(),
         characterCount: 0,
         engineMode: String(config.translatorEngineId || config.e2eEngineId || 'unknown'),
-        sourceLanguage: String(store.get('sourceLanguage') || 'auto'),
-        targetLanguage: String(store.get('targetLanguage') || 'en')
+        sourceLanguage: String(startedPair.source || 'auto'),
+        targetLanguage: String(startedPair.target || 'en')
       }
 
       return {
         success: true,
         guidedCaptions: ctx.pipeline.guidesCaptions,
         prepareTranslation: config.mode !== 'e2e' && isLocalCaptionTranslator(config.translatorEngineId) &&
-          store.get('sourceLanguage') === 'ja' && store.get('targetLanguage') === 'zh'
+          startedPair.source === 'ja' && startedPair.target === 'zh'
       }
     } catch (err) {
       return { error: sanitizeErrorMessage(String(err)) }

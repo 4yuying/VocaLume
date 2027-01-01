@@ -263,3 +263,40 @@ test('live preset and local font changes keep the same rows, content and scroll 
  panel.dispose();
  assert.equal(faces.size,0);
 });
+
+test('rolling edits preserve duplicate pairs and order without rebuilding a row Set', () => {
+ let rowSets=0;
+ class ObservedSet extends Set {
+  constructor(values){super(values);if(Array.isArray(values))rowSets++;}
+ }
+ const window={},chrome={storage:{local:{get:async()=>({})}}};
+ vm.runInNewContext(fs.readFileSync(new URL('../caption-window.js',import.meta.url),'utf8'),{
+  window,chrome,Set:ObservedSet,document:{createElement:captionNode}
+ });
+ const view=new window.JtlCaptionWindow(captionNode(),'rect');
+ const a={original:'本日',translated:'今天'},b={original:'明日',translated:'明天'};
+ const draft={original:'予定',pending:true},done={original:'予定',translated:'行程'};
+ view.render([a,b,a,draft]);
+ const [first,second,third,last]=view.rows;
+ rowSets=0;
+ view.lines.scrollTop=18;
+ view.render([a,b,a,done]);
+ assert.equal(view.rows[3],last);
+ assert.equal(last.translated.children[0].textContent,'行程');
+ assert.equal(last.status,null);
+ assert.equal(view.lines.scrollTop,18);
+ view.render([b,a,a,done]);
+ for(const [i,item] of [second,first,third,last].entries())assert.equal(view.lines.children[i],item.pair);
+ view.lines.scrollTop=250;
+ view.render([done,a,a,draft]);
+ assert.equal(view.lines.children.length,4);
+ assert.equal(view.lines.children[0],last.pair);
+ assert.equal(view.lines.children[1],first.pair);
+ assert.equal(view.lines.children[2],third.pair);
+ assert.ok(!view.lines.children.includes(second.pair));
+ assert.notEqual(view.rows[3],last);
+ assert.equal(view.rows[3].status.textContent,'正在聆聽／翻譯…');
+ assert.equal(view.lines.scrollTop,300);
+ assert.equal(rowSets,0);
+ view.dispose();
+});

@@ -282,8 +282,18 @@ export function installReaderTools({translate: normalTranslate, review: normalRe
       const progress = Number.isSafeInteger(message.previewId) && sender.documentId && Number.isInteger(sender.tab?.id)
         ? [value => api.tabs.sendMessage(sender.tab.id, {type: 'reader-preview', id: message.previewId, value: present(value)},
           {documentId: sender.documentId}).catch(() => {})] : [];
+      // Derive identity from the browser, never the payload. A lease may
+      // accompany an ungrouped read without turning it into a page group.
+      const lease = sender.frameId === 0 && sender.tab?.active === true && Number.isInteger(sender.tab.id) &&
+        !sender.tab.incognito && !api.extension?.inIncognitoContext && /^[0-9a-f-]{32,36}$/iu.test(sender.documentId) &&
+        Number.isSafeInteger(message.leaseRun) && message.leaseRun > 0 && message.leaseRun < 1e12 &&
+        (message.pageRun === undefined || (message.opening === true && message.leaseRun === message.pageRun)) &&
+        !message.priority && !message.local && !message.prose && !message.glossary?.length &&
+        ['en-zh','ja-zh'].includes(direction) && text.trim() && text.length < 150 && !/[\r\n<>]/u.test(text)
+          ? sender.documentId + ':' + message.leaseRun : undefined;
       Promise.resolve()
-        .then(() => translate(text, direction, glossary, message.priority === true, message.local === true, ...(message.opening === true && !message.priority ? [progress[0], run, heading, true]
+        .then(() => lease ? translate(text, direction, [], false, false, progress[0], run, heading, message.opening === true, undefined, lease)
+          : translate(text, direction, glossary, message.priority === true, message.local === true, ...(message.opening === true && !message.priority ? [progress[0], run, heading, true]
           : run ? [progress[0], run, ...(heading ? [heading] : [])] : progress)))
         .then(result => reply({ok: true, text: present(result), ...(lanes && {lanes: lanes.known()})}), error => reply({ok: false, error: error?.message || String(error)}));
       return true;

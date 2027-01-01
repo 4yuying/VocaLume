@@ -450,7 +450,7 @@
     }
     pump();
   });
-  async function request(text, direction, priority, local, glossary, onPreview, prose, pageRun, pageHeading, opening, retryAllowed, share) {
+  async function request(text, direction, priority, local, glossary, onPreview, prose, pageRun, pageHeading, opening, retryAllowed, share, leaseRun) {
     if (!extensionOn) throw new Error('cancelled');
     if (contextLost) throw new Error('reload');
     if (local === 'recover-lead') {
@@ -486,7 +486,10 @@
         }
         return chrome.runtime.sendMessage(message);
       }};
-      const response = await T.requestTranslation(runtime, {text, direction, priority, local, ...(pageRun && {pageRun}), ...(pageRun && pageHeading && {pageHeading}), ...(prose && {prose}), ...(opening && {opening}), ...(previewId && {previewId}), glossary: T.matchingTerms(text, glossary)});
+      // This run is scheduling metadata only. Keep the original grouping,
+      // prompt and legacy fallback independent of it.
+      const lease = leaseRun && (!pageRun || opening) && retryAllowed?.();
+      const response = await T.requestTranslation(runtime, {text, direction, priority, local, ...(lease && {leaseRun}), ...(pageRun && {pageRun}), ...(pageRun && pageHeading && {pageHeading}), ...(prose && {prose}), ...(opening && {opening}), ...(previewId && {previewId}), glossary: T.matchingTerms(text, glossary)});
       if (generation !== epoch) throw new Error('cancelled');
       noteLanes(response?.lanes);
       if (!response?.ok) throw new Error(response?.error || 'failed');
@@ -725,7 +728,15 @@
             (!copy || document.visibilityState === 'visible') &&
             page.blocks.get(owner) === block && block?.state === 'busy' && automaticPageAllowed(owner, source) &&
             (page.mode !== 'bilingual' || blockSource(owner) === source) && (!inputCurrent || inputCurrent())),
-          group.share ? group : undefined);
+          group.share ? group : undefined,
+          page.manual && block?.gap && block.gap.element === owner && page.generation === generation && top &&
+          !priority && !local && !copy && !portHandoff &&
+          !prose && !glossary.length && !settings.glossary.length && settings.desktop && settings.target === 'zh' &&
+          page.mode === 'bilingual' && document.visibilityState === 'visible' && parts.length === 1 &&
+          part === source && part.length < 150 && ['en-zh','ja-zh'].includes(direction) &&
+          owner.matches(':is(article,article > section) > :is(p,h1,h2,h3)') && !owner.closest(CHATTER) &&
+          !owner.closest('form,[role],nav,aside,footer,blockquote') && owner.childNodes?.length === 1 && owner.firstChild.nodeType === 3 &&
+          T.directionFor(source, settings.target, owner.closest('[lang]')?.lang || pageLang()) === direction ? run : undefined);
         return preview && parts.length > 1 ? response.then(value => {
           if (generation === epoch && extensionOn && (!inputCurrent || inputCurrent())) show(index, value, true);
           return value;

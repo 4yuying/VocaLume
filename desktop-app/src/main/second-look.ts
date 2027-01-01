@@ -60,7 +60,7 @@ const amounts = (text: string): string[] => text.normalize('NFKC').replace(/−/
 // into another hour or lose the minutes. Only the comparison uses normalized text.
 // Weekdays may end in a numeral right next to a period or hour. The boundary
 // check applies only to bare hours. "分之後" is temporal, "分之一" is a fraction.
-const CLOCK = /(?:(凌晨|清晨|上午|早上|中午|下午|傍晚|晚上|晚間|半夜)\s*|(?<![0-9零〇一二兩两三四五六七八九十百千萬万])|(?:週|周|星期|禮拜|礼拜)[一二三四五六])([0-9零〇一二兩两三四五六七八九十]{1,3})\s*([點点時时])\s*(?:(半|[一三]刻)|([0-9零〇一二兩两三四五六七八九十]{1,3})\s*分(?!之\s*[0-9零〇一二兩两三四五六七八九十百千萬万]|[數数割點点配解析別别]))/gu
+const CLOCK = /(?:(凌晨|清晨|上午|早上|中午|下午|傍晚|晚上|晚間|半夜)\s*|(?<![0-9零〇一二兩两三四五六七八九十百千萬万])|(?:週|周|星期|禮拜|礼拜)[一二三四五六])([0-9零〇一二兩两三四五六七八九十]{1,3})\s*([點点時时])\s*(?:(半|[一三]刻)|([0-9零〇一二兩两三四五六七八九十]{1,3})\s*分(?!之\s*[0-9零〇一二兩两三四五六七八九十百千萬万]|[數数割點点配解析別别])|(?![\s0-9零〇一二兩两三四五六七八九十百千萬万]))/gu
 function clockNumber(token: string): number {
   const digits = token.replace(/[〇兩两]/gu, s => s === '〇' ? '零' : '二')
     .replace(/[零一二三四五六七八九]/gu, s => String('零一二三四五六七八九'.indexOf(s)))
@@ -74,6 +74,9 @@ function clockReadings(text: string): string {
   const normalized = text.normalize('NFKC').replace(/晚间/gu, '晚間')
   for (const match of normalized.matchAll(CLOCK)) {
     const [, period, hour, unit, part, minutes] = match
+    // A whole hour needs an explicit period. Bare 點 also occurs in
+    // summaries, decimal numbers, scores and quantities.
+    if (!period && !part && !minutes) continue
     // Without a period or an explicit hour marker, a decimal score is ambiguous.
     if (!period && /[點点]/u.test(unit) && minutes) {
       if (minutes.length === 1 && minutes !== '十') continue
@@ -81,10 +84,22 @@ function clockReadings(text: string): string {
       if (!minutes.includes('十') && /(?:得|得了|拿到|評分|评分|滿分|满分|總分|总分)\s*$/u.test(prefix)) continue
     }
     const h = clockNumber(hour)
-    const m = part ? (part === '半' ? 30 : part === '一刻' ? 15 : 45) : clockNumber(minutes)
+    const m = part ? (part === '半' ? 30 : part === '一刻' ? 15 : 45) : minutes ? clockNumber(minutes) : 0
     if (h < 24 && m < 60) times.push((period || '') + h + ':' + m)
   }
   return times.join('|')
+}
+
+// Preserve an ordered set of verified days, treating regional synonyms
+// alike. A missing or mismatched day in the draft may still be corrected.
+function verifiedWeekdays(source: string, written: string): (text: string) => boolean {
+  if (!/曜|days?\b/iu.test(source)) return () => true
+  const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+  const original = Array.from(source.matchAll(/([月火水木金土日])曜|\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)s?\b/giu),
+    ([, jp, en]) => jp ? '月火水木金土日'.indexOf(jp) : days.indexOf(en.toLowerCase())).join(',')
+  const read = (s: string): string => Array.from(s.matchAll(/(?:週|周|星期|禮拜|礼拜)\s*([一二三四五六日天])/gu),
+    ([, day]) => day === '天' ? 6 : '一二三四五六日'.indexOf(day)).join(',')
+  return original && original === read(written) ? text => read(text) === original : () => true
 }
 
 // A lone amount may recover a missing sign or percent symbol directly from the source.
@@ -92,7 +107,7 @@ function clockReadings(text: string): string {
 const preservesAnchors = (source: string, written: string): ((text: string) => boolean) => {
   const names = new Set(latinWords(source))
   const shared = (text: string): string => JSON.stringify(latinWords(text).filter(word => names.has(word)))
-  const clocks = clockReadings(written)
+  const clocks = clockReadings(written), days = verifiedWeekdays(source, written)
   const initial = shared(written), before = amounts(written), original = amounts(source)
   const restore = original.length === 1 && before.length === 1 &&
     original[0].replace(/^[±+-]|[%‰]$/gu, '') === before[0] &&
@@ -101,7 +116,7 @@ const preservesAnchors = (source: string, written: string): ((text: string) => b
     const after = amounts(text)
     return after.length === before.length &&
       after.every((value, i) => value === before[i] || (restore && value === original[i])) &&
-      (!clocks || clocks === clockReadings(text)) && shared(text) === initial
+      (!clocks || clocks === clockReadings(text)) && days(text) && shared(text) === initial
   }
 }
 

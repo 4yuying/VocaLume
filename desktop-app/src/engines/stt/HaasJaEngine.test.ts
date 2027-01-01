@@ -98,6 +98,27 @@ it('keeps the WAV header and clipped PCM samples byte-for-byte equivalent', asyn
   -32768, -32768, -16384, -3277, 0, 3277, 16384, 32767, 32767, 0
  ])
 })
+it('matches signed PCM rounding at every transition and its Float32 neighbours', async () => {
+ await ready()
+ const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ text: '' }) })
+ vi.stubGlobal('fetch', fetch)
+ const input = new Float32Array(3 * 65535)
+ const bits = new Uint32Array(input.buffer)
+ for (let n = -32768, i = 0; n < 32767; n++, i += 3) {
+  input[i + 1] = (n + .5) / (n < 0 ? 32768 : 32767)
+  bits[i] = bits[i + 1]! - 1
+  bits[i + 2] = bits[i + 1]! + 1
+ }
+ await engine.processAudio(input, 16000)
+ const file = (fetch.mock.calls[0][1].body as FormData).get('file') as File
+ const wave = Buffer.from(await file.arrayBuffer())
+ const expected = Buffer.alloc(input.length * 2)
+ for (let i = 0; i < input.length; i++) {
+  const v = input[i]!
+  expected.writeInt16LE(Math.round(v * (v < 0 ? 32768 : 32767)), i * 2)
+ }
+ expect(wave.subarray(44).equals(expected)).toBe(true)
+})
 it('encodes a fixed lead once and sends the same WAV and word times as a fresh join', async () => {
  Object.defineProperty(process, 'platform', { value: 'darwin' })
  engine = new HaasJaEngine(false)

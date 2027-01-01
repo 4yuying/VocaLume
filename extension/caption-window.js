@@ -105,23 +105,27 @@
    if(desired.length===this.rows.length&&desired.every((row,i)=>sameCaption(this.rows[i],row)))return;
    // Follow new lines only while the reader is at the bottom; a scrolled-up view stays put.
    const lines=this.lines,follow=lines.scrollHeight-lines.scrollTop-lines.clientHeight<=BOTTOM_SLACK,keep=lines.scrollTop;
-   const unused=new Set(this.rows);
-   const next=desired.map((row,i)=>{
-    const same=this.rows[i];
-    const match=same&&unused.has(same)&&sameCaption(same,row)?same:[...unused].find(item=>sameCaption(item,row));
-    if(match)unused.delete(match);
-    return match;
-   });
-   for(const [i,row] of desired.entries()){
-    if(next[i])continue;
-    const previous=this.rows[i];
-    if(unused.delete(previous))next[i]=previous;
-    else next[i]=this.createRow();
-    this.updateRow(next[i],row);
+   // Reserve unchanged rows first. Prefer the same position, then
+   // the earliest free match. Search the same slots on each edit.
+   const unused=this.rows.slice(),next=new Array(desired.length);
+   for(let i=0;i<desired.length;i++){
+    let at=i;
+    if(!unused[at]||!sameCaption(unused[at],desired[i])){
+     at=0;
+     while(at<unused.length&&(!unused[at]||!sameCaption(unused[at],desired[i])))at++;
+     if(at===unused.length)continue;
+    }
+    next[i]=unused[at];unused[at]=undefined;
    }
-   for(const row of unused)this.lines.removeChild(row.pair);
-   for(const [i,row] of next.entries()){
-    const existing=this.lines.children[i];
+   for(let i=0;i<desired.length;i++){
+    if(next[i])continue;
+    next[i]=unused[i]||this.createRow();
+    if(unused[i])unused[i]=undefined;
+    this.updateRow(next[i],desired[i]);
+   }
+   for(const row of unused)if(row)this.lines.removeChild(row.pair);
+   for(let i=0;i<next.length;i++){
+    const row=next[i],existing=this.lines.children[i];
     if(existing!==row.pair)this.lines.insertBefore(row.pair,existing||null);
    }
    this.rows=next;

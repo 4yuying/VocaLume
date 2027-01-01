@@ -1,5 +1,7 @@
 type LocalTask = (preempt: AbortSignal, joined?: boolean) => Promise<void>
 
+export type PageTurn = { scope: string; current: () => boolean; retry: boolean; restored: boolean }
+
 /** Serial model access, with bounded preference for live audio over page text.
  *
  * Priority alone cannot protect live captions: a page-text operation that has
@@ -16,6 +18,7 @@ export class CompanionScheduler {
   private static readonly MAX_AUDIO_STREAK = 12
   private high: Array<(preempt: AbortSignal) => Promise<void>> = []
   private normal: LocalTask[] = []
+  private readonly pageTurns = new WeakMap<LocalTask, PageTurn>()
   private readonly pageKeys = new WeakMap<LocalTask, string>()
   private interactive: Array<(preempt: AbortSignal) => Promise<void>> = []
   private interactiveStreak = 0
@@ -26,7 +29,7 @@ export class CompanionScheduler {
   private highStreak = 0
   private idleWaiters: Array<() => void> = []
 
-  run<T>(audioPriority: boolean, operation: (preempt: AbortSignal, joined?: boolean) => Promise<T>, promoteSignal?: AbortSignal, interactive = false, cancelSignal?: AbortSignal, pageKey?: string): Promise<T> {
+  run<T>(audioPriority: boolean, operation: (preempt: AbortSignal, joined?: boolean) => Promise<T>, promoteSignal?: AbortSignal, interactive = false, cancelSignal?: AbortSignal, pageKey?: string, pageTurn?: PageTurn): Promise<T> {
     if (cancelSignal?.aborted) return Promise.reject(cancelSignal.reason)
     audioPriority ||= !!promoteSignal?.aborted
     const result = new Promise<T>((resolve, reject) => {
@@ -60,12 +63,28 @@ export class CompanionScheduler {
       }
       cancelSignal?.addEventListener('abort', cancel, { once: true })
       if (!audioPriority) promoteSignal?.addEventListener('abort', promote, { once: true })
+      if (pageTurn && !pageKey && !audioPriority && !interactive) this.pageTurns.set(task, pageTurn)
       if (pageKey && !audioPriority) this.pageKeys.set(task, pageKey)
       ;(audioPriority ? this.high : interactive ? this.interactive : this.normal).push(task)
     })
     if (audioPriority) this.activePreemption?.abort(new Error('Preempted by live audio'))
     void this.pump()
     return result
+  }
+
+  // Move the one existing retry over just one fresh short read of
+  // the same page. Never bypass audio, selection, or an older retry.
+  restorePage(turn: PageTurn): void {
+    const [first, second] = this.normal
+    if (!second || !this.activeTask || this.activePreemption || this.high.length || this.interactive.length ||
+        !turn.retry || turn.restored || this.pageTurns.get(second) !== turn) return
+    const next = this.pageTurns.get(first)
+    if (!next || next.retry || next.scope !== turn.scope) return
+    // A retiring translator cannot make its queue hint fatal to capture.
+    try { if (!next.current() || !turn.current()) return } catch { return }
+    turn.restored = true
+    this.normal[0] = second
+    this.normal[1] = first
   }
 
   // Count borrowed work against the same burst as standalone requests.

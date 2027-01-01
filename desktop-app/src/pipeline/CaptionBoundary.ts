@@ -61,7 +61,7 @@ const PREDICATE = new RegExp(`(?:${VERB}|[らりかがさまなばわへせれ�
 
 export function captionEnding(text: string): CaptionEnding {
   const value = text.trim()
-  const words = value.replace(/[\p{P}\s]+$/u, '')
+  const words = /[\p{P}\s]$/u.test(value) ? value.replace(/[\p{P}\s]+$/u, '') : value
   if (SENTENCE.test(value) && !PARTICLE.test(words)) return 'sentence'
   if (STATEMENT.test(words) && !NOT_STATEMENT.test(words)) return 'statement'
   if (CLAUSE.test(words)) return 'clause'
@@ -92,6 +92,8 @@ export function pauseAfter(text: string, dialogue = false): number {
   return PAUSE[captionEnding(text)]
 }
 
+// The same Unicode classes as letters(), for checks that only need a yes or no.
+const SPOKEN = /[^\p{P}\p{S}\s]/u
 const segmenter = new Intl.Segmenter('ja', { granularity: 'word' })
 /** Word segments that continue the one before them: particles, verb endings, counters and bound nouns. */
 const LEANING = new RegExp('^(?:[をがはにへともやのでかなねよわぞぜさばんっーれらたてだいくきしりま]|せん|しい|しく|した|から|より|まで|って|とか|[ただ]り|ながら|ので|のに|なの.*|なん[でだ].*|けれ?ど.*|' +
@@ -113,10 +115,10 @@ export function wordBreaks(text: string): Map<number, boolean> {
   const breaks = new Map<number, boolean>()
   for (const { segment, index } of segmenter.segment(text)) {
     if (index === 0 || /^[\p{P}\s]+$/u.test(segment)) continue
-    const before = text.slice(0, index).replace(/[\p{P}\s]+$/u, '')
+    const before = text.slice(0, index)
     const after = text.slice(index)
     breaks.set(index, !(LEANING.test(segment) || SMALL_KANA.test(segment) || DRAWN_OUT_PARTICLE.test(after) || COMPLETING.test(after) ||
-      (/[てで]$/u.test(before) && AUXILIARY.test(segment)) || (NOUN_END.test(text.slice(0, index)) && NOUN_START.test(segment))))
+      (AUXILIARY.test(segment) && /[てで][\p{P}\s]*$/u.test(before)) || (NOUN_START.test(segment) && NOUN_END.test(before))))
   }
   return breaks
 }
@@ -168,7 +170,7 @@ export interface CaptionEnd {
  * before this one agree on.
  */
 export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpeech: number, dialogue = false, clear = false, earlier?: Agreement): CaptionEnd | null {
-  const spoken = words.filter(word => letters(word.text))
+  const spoken = words.filter(word => SPOKEN.test(word.text))
   if (!spoken.length) return null
   const text = wordsText(words)
   const lastWord = spoken[spoken.length - 1].end
@@ -183,7 +185,7 @@ export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpe
       const repeat = letters(head)
       if (repeat.length > 8) break
       const next = words[i + 1]
-      if (repeat.length < 2 || !letters(next.text) || next.start - words[i].end < .36 ||
+      if (repeat.length < 2 || !SPOKEN.test(next.text) || next.start - words[i].end < .36 ||
           words[i].end - spoken[0].start < .22 || !/^[ぁ-んァ-ヶー一-龯々]+$/u.test(repeat) ||
           PARTICLE.test(repeat) || /^(?:あの|えっ|その|この|でも|だから)$/u.test(repeat)) continue
       if (letters(text.slice(head.length)).startsWith(repeat)) {
@@ -199,9 +201,9 @@ export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpe
     for (let i = 1; i < words.length; i++) {
       offset += words[i - 1].text.length
       const next = words[i]
-      if (!letters(next.text) || lastWord - next.start < .24) continue
+      if (!SPOKEN.test(next.text) || lastWord - next.start < .24) continue
       let j = i - 1
-      while (j >= 0 && !letters(words[j].text)) j--
+      while (j >= 0 && !SPOKEN.test(words[j].text)) j--
       if (j < 0 || next.start - words[j].end < .32) continue
       const before = text.slice(0, offset).trim()
       const after = text.slice(offset).trim()
@@ -238,18 +240,19 @@ export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpe
 
   const accepted = Math.min(acceptedCost(now - spoken[0].start), clear ? CLEAR_COST : Infinity)
   if (accepted < 0) return null
-  const breaks = wordBreaks(text)
+  // A single word or an unsettled tail has no candidate to segment.
+  let breaks: Map<number, boolean> | undefined
   let best: CaptionEnd | null = null
   let bestCost = Infinity
   let previousEnd = spoken[0].start
   let offset = 0
+  let enoughLetters = false
   for (let i = 0; i < words.length - 1; i++) {
     offset += words[i].text.length
-    if (letters(words[i].text)) previousEnd = words[i].end
+    if (SPOKEN.test(words[i].text)) previousEnd = words[i].end
     const next = words[i + 1]
-    const free = breaks.get(offset)
     // Punctuation stays with the words before it.
-    if (!letters(next.text)) continue
+    if (!SPOKEN.test(next.text)) continue
     if (lastWord - next.start < UNSETTLED_SECONDS && words.length - i < 3) continue
     const before = text.slice(0, offset)
     // Parallel Japanese objects often share the final (possibly
@@ -259,6 +262,7 @@ export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpe
     if (protectPredicate && (openPredicate.test(before) ||
         /^(?:こと[もがは]|わけ(?:では|じゃ)|しか|なかった|ません|ない)/u.test(text.slice(offset)) ||
         /ことも[、,]?[^。！？!?]{0,24}$/u.test(before) && /^(?:[^。！？!?]{0,16})こと[がもは]/u.test(text.slice(offset)))) continue
+    const free = (breaks ??= wordBreaks(text)).get(offset)
     const gap = next.start - previousEnd
     const ending = free && gap >= STOP_GAP && !dialogue ? endingOf(before, previousEnd, earlier) : captionEnding(before)
     if (dialogue && gap >= .20 && letters(before).length >= 12 &&
@@ -274,22 +278,25 @@ export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpe
     // can stand alone even when the first speaker used very few words.
     // A segmenter given the joined text can read 分かった + いやでも
     // as the single inflection たい. Trust the timed reply in that case.
-    if (gap >= 0.22 && letters(before).length >= 3 &&
+    if (gap >= 0.22 &&
         (ending === 'sentence' || ending === 'statement' || ending === 'predicate') &&
-        /^(?:いや[、，]|いやでも|そっか|なるほど|はい[、。]|でも(?:俺|僕|私)|えっ[？?])/u.test(text.slice(offset))) {
+        /^(?:いや[、，]|いやでも|そっか|なるほど|はい[、。]|でも(?:俺|僕|私)|えっ[？?])/u.test(text.slice(offset)) && letters(before).length >= 3) {
       return { at: (previousEnd + next.start) / 2, count: i + 1 }
     }
     // A completed opinion followed by a new, demonstrative topic can
     // stand alone. The following words must already be heard, not inferred
     // from a pause or from a possible けど at the end of a rolling decode.
-    if (!dialogue && free && letters(before).length >= 10 && !/[「『“"]/u.test(before) &&
+    if (!dialogue && free && lastWord - next.start >= .30 &&
         /(?:と思う|と思った|と思います|でした|ません|ました|んだ|んです)(?:けど|けれども?)[、,]?$/u.test(before) &&
         /^(?:[こそ]ういう|ああいう|[こそあ]んな|それ[はがも]|次[はに]|一方[で、]|実は)/u.test(text.slice(offset)) &&
-        lastWord - next.start >= .30) {
+        !/[「『“"]/u.test(before) && letters(before).length >= 10) {
       return { at: (previousEnd + next.start) / 2, count: i + 1 }
     }
     if (free === undefined || (clear && TOPIC.test(before))) continue
-    const short = previousEnd - spoken[0].start < SHORT_SECONDS || letters(before).length < SHORT_LETTERS
+    // Once a complete prefix contains enough letters, extending it cannot
+    // make it shorter. Do not latch an unmatched high surrogate at a token seam.
+    const short = previousEnd - spoken[0].start < SHORT_SECONDS || (!enoughLetters && letters(before).length < SHORT_LETTERS)
+    if (!enoughLetters && !short && !/[\uD800-\uDBFF]$/.test(before)) enoughLetters = true
     const cost = (TOPIC.test(before) ? TOPIC_COST : BREAK_COST[ending]) - (COMMA.test(before) ? COMMA_VALUE : 0) -
       GAP_VALUE * Math.min(MAX_GAP, Math.max(0, gap)) + (free || ending === 'sentence' ? 0 : LEANING_COST) + (short ? SHORT_COST : 0)
     if (cost > accepted || cost > bestCost + SIMILAR_COST) continue

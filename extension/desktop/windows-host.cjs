@@ -11,15 +11,57 @@ function endpoint(directory, platform = 'win32', languageOnly = false) {
   return '\\\\.\\pipe\\japanese-live-caption-' + createHash('sha256').update(directory).digest('hex').slice(0, 20) + (languageOnly ? '-ui-language' : '');
 }
 function decoder(onMessage, limit = 2000000) {
-  let buffer = Buffer.alloc(0);
+  const header = Buffer.alloc(4);
+  let head = 0, length = 0, body, used = 0, failed = false;
   return chunk => {
-    buffer = Buffer.concat([buffer, chunk]);
-    while (buffer.length >= 4) {
-      const length = buffer.readUInt32LE(0);
-      if (!length || length > limit) throw new Error('Invalid native message length');
-      if (buffer.length < length + 4) break;
-      onMessage(JSON.parse(buffer.subarray(4, length + 4).toString('utf8')));
-      buffer = buffer.subarray(length + 4);
+    if (failed) throw new Error('Native decoder closed');
+    try {
+      if (!Buffer.isBuffer(chunk)) {
+        if (!(chunk instanceof Uint8Array)) throw new TypeError('Invalid native message bytes');
+        chunk = Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength);
+      }
+      let offset = 0;
+      while (offset < chunk.length) {
+        if (!length) {
+          const n = Math.min(4 - head, chunk.length - offset);
+          chunk.copy(header, head, offset, offset + n);
+          head += n;
+          offset += n;
+          if (head < 4) return;
+          length = header.readUInt32LE(0);
+          head = 0;
+          if (!length || length > limit) throw new Error('Invalid native message length');
+          if (offset === chunk.length) return;
+        }
+        // A complete message needs no staging buffer. Decode before returning.
+        if (!used && chunk.length - offset >= length) {
+          const text = chunk.toString('utf8', offset, offset + length);
+          offset += length;
+          length = 0;
+          onMessage(JSON.parse(text));
+          continue;
+        }
+        const n = Math.min(length - used, chunk.length - offset);
+        const needed = used + n;
+        if (!body || needed > body.length) {
+          // Grow with bytes received, never with the declared size alone.
+          const next = Buffer.alloc(Math.min(length, Math.max(256, 2 * needed)));
+          if (body) body.copy(next, 0, 0, used);
+          body = next;
+        }
+        chunk.copy(body, used, offset, offset + n);
+        used = needed;
+        offset += n;
+        if (used < length) return;
+        const text = body.toString('utf8', 0, length);
+        body = undefined;
+        used = length = 0;
+        onMessage(JSON.parse(text));
+      }
+    } catch (error) {
+      failed = true;
+      body = undefined;
+      throw error;
     }
   };
 }

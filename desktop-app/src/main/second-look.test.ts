@@ -7,6 +7,35 @@ const swap = (written: string, before: string, after: string, gain = 0): Alterna
   const from = Buffer.byteLength(written.slice(0, written.indexOf(before)))
   return { from, to: from + Buffer.byteLength(before), gain, ratio: 0.6, bytes: Buffer.from(after) }
 }
+it.each([
+  ['Doors open on Monday.', '週一開門。', '週四開門。'],
+  ['Ship on Thursdays and Sundays.', '每星期四和週日出貨。', '每週日和禮拜四出貨。'],
+  ['火曜日に会いましょう。', '星期二見。', '到時見。'],
+  ['Start at three in the afternoon.', '下午三點開始。', '上午三點開始。'],
+  ['Gates open at nine this evening.', '晚上九時開門。', '晚上十時開門。'],
+  ['午前九時に集合です。', '上午九點集合。', '集合。'],
+  ['It ends at five this afternoon.', '下午五點結束。', '下午五點半結束。']
+])('does not score a fork that changes an explicit day or hour: %s', async (src, first, next) => {
+  const score = vi.fn(async () => ({ sum: -40, tokens: 10 }))
+  const from = /[ぁ-ん]/u.test(src) ? 'ja' : 'en'
+  expect(await secondLook(src, from, first, [swap(first, first, next)], score)).toBeUndefined()
+  expect(score).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['Saturday and Sunday', '週六和週日', '星期六和禮拜天'],
+  ['水曜の午後二時', '週三下午兩點', '星期三下午二時整'],
+  ['金曜日に届けます。', '周五送到。', '星期五送達。'],
+  ['Tuesday.', '週三。', '週二。'],
+  ['I sat here.', '在這裡坐了。', '我坐在這。'],
+  ['Look at the highlights.', '以下三點。', '以下幾項。'],
+  ['A little snack.', '一點點心。', '一點零食。'],
+  ['The total this week.', '本週一共。', '本週總計。']
+])('lets equivalent readings, possible repairs and ordinary prose through: %s', (src, first, next) => {
+  const from = /[ぁ-ん]/u.test(src) ? 'ja' : 'en'
+  expect(versions(src, from, first, [swap(first, first, next)])).toHaveLength(1)
+})
+
 /** Read back with a fixed sum for each Chinese text, ten source tokens long. */
 const reader = (sums: Record<string, number>) => vi.fn(async (parts: PlamoPart[]) => {
   const text = parts[2] as string

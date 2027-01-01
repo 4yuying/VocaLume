@@ -12,7 +12,7 @@ vi.mock('electron', () => ({ ipcMain: {} }))
 vi.mock('../mdm-config', () => ({ getMdmConfig: policy }))
 vi.mock('../store', () => {
   const settings: Record<string, unknown> = { sourceLanguage: 'en', targetLanguage: 'ko', sttEngine: 'whisper-local' }
-  return { store: { store: settings, get: (key: string) => settings[key], set: save } }
+  return { store: { get store() { return { ...settings } }, get: (key: string) => settings[key], set: save } }
 })
 vi.mock('../mac-engine-availability', async importOriginal => ({
   ...await importOriginal<typeof import('../mac-engine-availability')>(),
@@ -44,6 +44,12 @@ beforeEach(() => {
   power.set(true)
 })
 
+function useSettings(settings: Record<string, unknown>) {
+  const get = vi.spyOn(store, 'get').mockImplementation(key => settings[key] as never)
+  const snapshot = vi.spyOn(store, 'store', 'get').mockImplementation(() => ({ ...settings }) as never)
+  return { get, snapshot, restore() { snapshot.mockRestore(); get.mockRestore() } }
+}
+
 function session(lockedEngine: string | null = null) {
   policy.mockReturnValue({ lockedEngine, managedApiKey: 'test-only' })
   // Registration is lazy. Count construction when the pipeline actually switches.
@@ -74,7 +80,7 @@ it.each([
     const settings: Record<string, unknown> = {
       sourceLanguage: source, targetLanguage: target, sttEngine: 'whisper-local'
     }
-    const get = vi.spyOn(store, 'get').mockImplementation(key => settings[key] as never)
+    const prefs = useSettings(settings)
     try {
       const { pipeline, start } = session()
       const stop = vi.fn(async () => { Object.assign(pipeline, { active: false }) })
@@ -95,9 +101,52 @@ it.each([
         expect(pipeline.start).not.toHaveBeenCalled()
       }
     } finally {
-      get.mockRestore()
+      prefs.restore()
     }
   })
+
+it('uses the current options after model lookup, without rereading each field', async () => {
+  const settings = {
+    sourceLanguage: 'ja', targetLanguage: 'zh', speechToneMode: 'auto', sttEngine: 'whisper-local',
+    gerEnabled: true, simulMtEnabled: true, simulMtWaitK: 4, draftSttEnabled: false,
+    speakerDiarizationEnabled: true, adaptiveRoutingEnabled: true, adaptiveRoutingQualityEngine: 'hunyuan-mt-3',
+    adaptiveRoutingShortThreshold: 8, adaptiveRoutingLongThreshold: 42
+  }
+  const prefs = useSettings(settings)
+  try {
+    const { pipeline, start } = session()
+    vi.mocked(getMacEngineAvailability).mockImplementationOnce(async () => {
+      settings.simulMtWaitK = 6
+      settings.draftSttEnabled = true
+      return null
+    })
+    await expect(start('plamo-3', 'extension')).resolves.toMatchObject({ success: true, prepareTranslation: true })
+    expect(pipeline.setSimulMt).toHaveBeenCalledWith(true, 6)
+    expect(pipeline.setDraftSttEnabled).toHaveBeenCalledWith(true)
+    expect(pipeline.setGEREnabled).toHaveBeenCalledWith(true)
+    expect(pipeline.setDiarizationEnabled).toHaveBeenCalledWith(true)
+    expect(pipeline.setAdaptiveRouting).toHaveBeenCalledWith({ enabled: true, shortThreshold: 8, longThreshold: 42 }, 'hunyuan-mt-3')
+    expect(prefs.get.mock.calls.map(([key]) => key)).not.toContain('simulMtWaitK')
+    expect(prefs.get.mock.calls.map(([key]) => key)).not.toContain('adaptiveRoutingShortThreshold')
+    // Snapshot count includes the before/after language and model checks.
+    expect(prefs.snapshot).toHaveBeenCalledTimes(6)
+  } finally { prefs.restore() }
+})
+
+it('rejects a language edit during engine discovery before switching the engine', async () => {
+  const settings = { sourceLanguage: 'ja', targetLanguage: 'zh', sttEngine: 'whisper-local' }
+  const prefs = useSettings(settings)
+  try {
+    const { pipeline, start } = session()
+    vi.mocked(getMacEngineAvailability).mockImplementationOnce(async () => {
+      settings.targetLanguage = 'yue'
+      return null
+    })
+    await expect(start('plamo-3', 'extension')).resolves.toMatchObject({ error: expect.stringContaining('語言已變更') })
+    expect(pipeline.switchEngine).not.toHaveBeenCalled()
+    expect(pipeline.start).not.toHaveBeenCalled()
+  } finally { prefs.restore() }
+})
 
 const mac = {
   appleSilicon: true, haasJa: true, qwenAsr: false, appleSpeech: false, appleTranslate: false, speakerIdentification: true
@@ -113,7 +162,7 @@ it.each([
     sourceLanguage: 'ja', targetLanguage: 'zh', audioSource: 'stream', liveStreamUrl: 'https://www.twitch.tv/zerost_s',
     speakerDiarizationEnabled: true, adaptiveRoutingEnabled: enabled, adaptiveRoutingQualityEngine: quality
   }
-  const get = vi.spyOn(store, 'get').mockImplementation(key => settings[key] as never)
+  const prefs = useSettings(settings)
   try {
     for (const owner of ['app', 'extension'] as const) {
       vi.mocked(getMacEngineAvailability).mockResolvedValueOnce(mac)
@@ -126,7 +175,7 @@ it.each([
         sttEngineId: 'haas-ja-fast', translatorEngineId: 'hunyuan-mt-3', overlapLocalStream: !routed, separateLiveVoices: live
       })
     }
-  } finally { get.mockRestore() }
+  } finally { prefs.restore() }
 })
 
 it.each([

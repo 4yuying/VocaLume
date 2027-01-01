@@ -634,6 +634,68 @@ it('promotes a matching queued read, shares its result, and separates channel te
 // T: same data event, before previousTeardown resumes. G: waiting for liveWork.
 // M: translate already entered. Only T/G may yield, once per shared page read.
 const pageYieldCases: Array<[string, string, number, number, boolean]> = [
+  // An independent document identity never changes model grouping. After
+  // two actual interruptions only one verified extra look can earn a yield.
+  ['lease opening glance PX', 'MM', 3, 4, true],
+  ['lease opening glance XP', 'MM', 3, 4, true],
+  ['lease opening glance XX', 'MM', 3, 4, true],
+  ['lease opening glance PX japanese', 'MM', 3, 4, true],
+  ['lease grouped glance PX', 'MM', 3, 4, true],
+  ['lease grouped glance XP', 'MM', 3, 4, true],
+  ['lease grouped glance PX japanese', 'MM', 3, 4, true],
+  ['lease body glance PX', 'MM', 3, 3, true],
+  ['lease body glance PX japanese', 'MM', 3, 3, true],
+  ['lease body glance PP', 'MM', 2, 2, false],
+  ['lease opening glance PP', 'MM', 2, 3, false],
+  ['lease opening glance XXX', 'MMM', 3, 4, false],
+  ['lease opening glance PX session', 'MM', 2, 4, false],
+  ['lease opening glance PX owner', 'MM', 2, 4, false],
+  ['lease opening glance PX settings', 'MM', 2, 4, false],
+  ['lease opening glance PX expired', 'MM', 2, 4, false],
+  ['lease opening glance PX cancel', 'MM', 2, 4, false],
+  ['lease opening glance PX busy', 'MM', 2, 4, false],
+  ['lease opening glance PX null skipped', 'MM', 2, 4, false],
+  ['lease opening glance PX boundary', 'MM', 2, 4, false],
+  ['lease opening glance PX fake', 'MM', 2, 4, false],
+  ['lease mismatch glance PX', 'MM', 2, 3, false],
+  // Short, non-batched opening observed at the reader boundary.
+  ['glance P ungrouped en', 'M', 2, 2, true],
+  ['glance X ungrouped en', 'M', 2, 2, true],
+  ['glance PP ungrouped en', 'MM', 2, 2, false],
+  ['glance PX ungrouped en', 'MM', 2, 2, false],
+  ['glance XP ungrouped en', 'MM', 2, 2, false],
+  ['glance XX ungrouped en', 'MM', 2, 2, false],
+  ['glance P ungrouped ja', 'M', 2, 2, true],
+  ['glance X ungrouped ja', 'M', 2, 2, true],
+  ['glance PP ungrouped ja', 'MM', 2, 2, false],
+  ['glance PX ungrouped ja', 'MM', 2, 2, false],
+  ['glance XP ungrouped ja', 'MM', 2, 2, false],
+  ['glance XX ungrouped ja', 'MM', 2, 2, false],
+  ['short en lead quiet', 'M', 2, 3, true],
+  ['short en lead preview', 'M', 2, 3, true],
+  ['short en lead final', 'M', 2, 3, true],
+  ['short en lead abort', 'M', 1, 2, false],
+  ['short en lead change', 'M', 1, 2, false],
+  ['short en lead settings', 'M', 1, 2, false],
+  ['short ja lead quiet', 'M', 2, 3, true],
+  ['short ja lead preview', 'M', 2, 3, true],
+  ['short ja lead final', 'M', 2, 3, true],
+  ['short ja lead abort', 'M', 1, 2, false],
+  ['short ja lead change', 'M', 1, 2, false],
+  ['short ja lead settings', 'M', 1, 2, false],
+  ['nextP glance P ungrouped en', 'M', 2, 3, true],
+  ['nextX glance P ungrouped en', 'M', 2, 3, true],
+  ['nextP glance P ungrouped ja', 'M', 2, 3, true],
+  ['nextX glance P ungrouped ja', 'M', 2, 3, true],
+  ['exclude personal', 'M', 2, 2, true],
+  ['exclude organisation', 'M', 2, 2, true],
+  ['exclude 150', 'M', 2, 2, true],
+  ['exclude 149', 'M', 2, 3, true],
+  ['exclude heading', 'M', 2, 2, true],
+  ['exclude body', 'M', 2, 2, true],
+  ['exclude no prompt', 'M', 2, 2, true],
+  ['exclude selection', 'M', 2, 2, true],
+  ['exclude custom term', 'M', 2, 2, true],
   ['idle', '', 1, 1, true],
   ['burst', 'TM', 2, 3, true],
   ['waiting', 'GM', 2, 3, true],
@@ -684,10 +746,20 @@ const pageYieldCases: Array<[string, string, number, number, boolean]> = [
   ['glance PX boundary', 'MM', 2, 3, false],
   ['glance PX fake', 'MM', 2, 3, false]
 ]
-it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (kind, steps, calls, passes, ok) => {
+it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (name, steps, calls, passes, ok) => {
+  const short = name.startsWith('short ')
+  const next = name.startsWith('next') ? name[4] : ''
+  const mask = name.startsWith('exclude ') ? name.slice(8) : ''
+  const lease = /^lease (opening|grouped|body|mismatch) /.exec(name)
+  const kind = lease ? name.slice(lease[0].length) : mask ? 'glance P ungrouped en' : short ? name.slice(9) : next ? name.slice(6) : name
   const { power } = await import('./translation-power')
   const directory = mkdtempSync(join(tmpdir(), 'jtl-page-wait-'))
   const settings = { sourceLanguage: 'ja', targetLanguage: 'zh', translationEngine: 'offline-plamo3', glossaryTerms: [] }
+  if (mask === 'personal' || mask === 'organisation' || mask === 'custom term') Object.assign(settings, {
+    [mask === 'organisation' ? 'orgGlossaryTerms' : 'glossaryTerms']: [
+      { source: mask === 'custom term' ? 'paragraph' : 'other', target: '詞條' }
+    ]
+  })
   const read = vi.fn(() => settings)
   Object.defineProperty(store, 'store', { get: read, configurable: true })
   vi.mocked(store.get).mockImplementation(key => settings[key as keyof typeof settings] as never)
@@ -702,11 +774,18 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (kind, ste
         signal.addEventListener('abort', () => reject(signal.reason), { once: true })
       }))
   }
+  if (next) translate.mockImplementationOnce((_text, _from, _to, { signal }) =>
+    new Promise<string>((resolve, reject) => {
+      signal.throwIfAborted()
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+      setImmediate(() => resolve('段落'))
+    }))
+  let sentNext = false
   const packets = kind.startsWith('glance ') ? kind.split(' ')[1] : ''
   const stream = 'c7f6062a-a6df-4637-b899-4007d9a407ce:0:'
   if (packets) Object.assign(settings, { sttEngine: 'haas-ja-fast' })
   const changes = new Map<string, () => void>()
-  if (kind === 'glance PX settings') Object.assign(store, {
+  if (kind === 'glance PX settings' || kind === 'lead settings') Object.assign(store, {
     onDidChange: (key: string, notify: () => void) => { changes.set(key, notify); return () => changes.delete(key) }
   })
   let pageUntil = 0, restoreTime: () => void = () => {}
@@ -717,6 +796,19 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (kind, ste
     ...(packets && { guidesCaptions: true, captionPair: { source: 'ja', target: 'zh' } }),
     getTranslatorForBackgroundText: () => shared, stop: vi.fn(async () => {}), finalizeStreaming: vi.fn(async () => null),
     processStreaming: vi.fn(async (_audio: Float32Array, _rate: number, evidence?: { glance?: boolean }, onGlanceDecoded?: () => void) => {
+      // A separate socket burst, already due when the first preview returns.
+      // No sleep or model timing assumption: the next native event is queued first.
+      if (next && !sentNext) {
+        sentNext = true
+        setImmediate(() => {
+          const n = next === 'X' ? 12288 : 16384
+          burst({
+            id: 30, op: 'decode', segment: stream + 1, final: false, guided: true, continuationExpected: false,
+            ...(next === 'X' && { glance: true }), audio: Buffer.from(new Float32Array(n).fill(.1).buffer).toString('base64'),
+            speechSeconds: n / 16000, speechEndSample: n, captureStartSample: 0, captureEndSample: n
+          })
+        })
+      }
       if (kind === 'changed session' || (kind === 'expired retry' && step === 1)) pipeline.audioSessionGeneration++
       if (kind === 'changed model') {
         settings.translationEngine = 'offline-hymt3'
@@ -791,12 +883,24 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (kind, ste
       pageUntil = Date.now() + 10_000
     }
     const audio = Buffer.from(new Float32Array([.1]).buffer).toString('base64')
+    const ungrouped = short || kind.includes(' ungrouped ')
     const lead = kind.startsWith('lead ')
-    const page = { op: 'translate', text: 'A paragraph.', direction: 'en-zh', opening: lead || kind === 'opening',
+    const page = { op: 'translate', text: 'A paragraph.', direction: 'en-zh', opening: ungrouped || lead || kind === 'opening',
       ...(lead && { pagePrompt: true }),
-      ...(packets && { pagePrompt: true, ...(kind !== 'glance PX legacy' && { pageUntil }) }),
-      ...(kind === 'glance PX japanese' && { direction: 'ja-zh', text: 'この文章は次の段落に続きます。' }),
-      pageRun: 'f3d00ca4-4804-4109-8deb-8b89c45bd6ae:1' }
+      ...(packets && { pagePrompt: true, ...(!ungrouped && kind !== 'glance PX legacy' && { pageUntil }) }),
+      ...((kind === 'glance PX japanese' || kind.endsWith(' ungrouped ja') || name.startsWith('short ja ')) && { direction: 'ja-zh', text: 'この文章は次の段落に続きます。' }),
+      ...(!ungrouped && { pageRun: 'f3d00ca4-4804-4109-8deb-8b89c45bd6ae:1' }) }
+    if (lease) {
+      const scope = page.pageRun!
+      page.opening = lease[1] !== 'body'
+      if (lease[1] === 'opening' || lease[1] === 'body') delete page.pageRun
+      Object.assign(page, { pageLease: lease[1] === 'mismatch' ? scope.slice(0, -1) + '2' : scope })
+    }
+    if (mask === '149' || mask === '150') page.text = 'A'.repeat(Number(mask))
+    if (mask === 'selection') Object.assign(page, { interactive: true })
+    if (mask === 'no prompt') Object.assign(page, { pagePrompt: false })
+    if (mask === 'heading') Object.assign(page, { pageHeading: 'A garden in the afternoon.' })
+    if (mask === 'body') page.opening = false
     const pair = [{ ...page, id: 1 }, { ...page, id: 2 }]
     if (steps[0] === 'G') holdGlobal()
     if (steps[0] !== 'T') burst(...pair)
@@ -829,7 +933,7 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (kind, ste
         unblock()
         const cancelled = glance && kind === 'glance PX cancel'
         await until(() => expect(replies(id)[0]?.ok).toBe(!cancelled))
-        const args = pipeline.processStreaming.mock.lastCall
+        const args = next ? pipeline.processStreaming.mock.calls[0] : pipeline.processStreaming.mock.lastCall
         expect(args?.slice(0, 3)).toMatchObject([expect.any(Float32Array), 16000, {
           segment, speechSeconds, speechEndSample: n,
           ...(!fake && { guided: true, captureStartSample: start, captureEndSample: start + n })
@@ -866,11 +970,13 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (kind, ste
           burst({ id: 20, op: 'decode', segment: 's:1', final: kind === 'lead final', audio })
         }
         if (kind === 'lead text') burst({ id: 20, op: 'translate', text: 'Another item.', direction: 'en-zh' })
+        if (kind === 'lead settings') changes.get('glossaryTerms')?.()
         if (kind === 'lead abort') burst({ id: 20, op: 'cancel-translation' })
         if (kind === 'lead change' || kind === 'lead new session') pipeline.audioSessionGeneration++
         if (kind === 'lead new session' || kind === 'lead same session') {
           // A new page must not join an expired turn. Two equivalent new
           // requests in the same session can still share one model call.
+          if (!page.pageRun) throw new Error('missing page run')
           const pageRun = kind === 'lead new session' ? page.pageRun.slice(0, -1) + '2' : page.pageRun
           burst({ ...page, id: 21, pageRun }, { ...page, id: 22, pageRun })
         }
@@ -895,6 +1001,18 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (kind, ste
         await until(() => expect(replies(id)[0]?.ok).toBe(acceptedAudio))
       }
     }
+    if (next) {
+      await until(() => expect(replies(30)[0]?.ok).toBe(true))
+      await until(() => expect(replies(1).length + replies(2).length).toBe(2))
+      expect(replies(30)).toHaveLength(1)
+      expect(!!pipeline.processStreaming.mock.calls[1]?.[2]?.glance).toBe(next === 'X')
+      expect(count('background')).toBe(2)
+      expect(translate).toHaveBeenCalledTimes(2)
+      for (const id of [1, 2]) expect(replies(id)).toHaveLength(1)
+      console.log(name, JSON.stringify({ replies: [1, 2].map(id => replies(id)[0].ok),
+        audio: count('preview'), admitted: count('background'), local: queued.mock.calls.filter(([high]) => !high).length }))
+      expect(replies(1)[0]).toMatchObject({ ok: true })
+    }
     if (kind === 'burst') expect(admitted.mock.calls.filter(([p]) => p !== 'final')[0][0]).toBe('preview')
     if (kind === 'cancel') await until(() => expect(replies(4)[0]?.ok).toBe(true))
     for (const id of [1, 2]) {
@@ -909,6 +1027,16 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (kind, ste
       if (kind === 'lead new session' || kind === 'lead same session') for (const id of [21, 22]) {
         await until(() => expect(replies(id)).toEqual([expect.objectContaining({ ok: true })]))
         expect(replies(id)[0].result?.text).toBe('段落')
+      }
+      if (short) {
+        expect(page).not.toHaveProperty('pageRun')
+        expect(page).not.toHaveProperty('pageUntil')
+        for (const [, , , context] of translate.mock.calls) {
+          expect(context).toMatchObject({ pagePrompt: true })
+          expect(context).not.toHaveProperty('pageNames')
+          expect(context).not.toHaveProperty('webGroup')
+        }
+        for (const id of [1, 2]) expect(replies(id)).toHaveLength(1)
       }
       expect(count('background')).toBe(calls)
       if (kind === 'lead preview' || kind === 'lead final' || kind === 'lead text' || kind === 'lead abort')
@@ -928,27 +1056,165 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (kind, ste
       await until(() => expect(replies(99)[0]?.ok).toBe(true))
       for (const id of [1, 2]) {
         expect(replies(id)).toHaveLength(1)
+        if (ungrouped && !ok) expect(replies(id)[0]).toMatchObject({ error: 'Preempted by live audio' })
         if (kind === 'glance PX cancel') expect(replies(id)[0]).toMatchObject({ error: 'TRANSLATION_DISABLED' })
       }
       for (let i = 0; i < packets.length; i++) expect(replies(10 + i)).toHaveLength(1)
-      expect(count('preview')).toBe(packets.length)
+      if (ungrouped) {
+        expect(page).not.toHaveProperty('pageRun')
+        expect(page).not.toHaveProperty('pageUntil')
+        for (const [, , , options] of translate.mock.calls) {
+          if (mask === 'no prompt' || mask === 'selection') expect(options).not.toHaveProperty('pagePrompt')
+          else expect(options).toMatchObject({ pagePrompt: true })
+          expect(options).not.toHaveProperty('pageNames')
+          expect(options).not.toHaveProperty('webGroup')
+        }
+      }
+      if (lease) {
+        for (const [, , , options] of translate.mock.calls) {
+          expect(options).toMatchObject({ pagePrompt: true, previousSegments: [] })
+          expect(options).not.toHaveProperty('webGroup')
+          expect(options).not.toHaveProperty('pageLease')
+          expect(options).not.toHaveProperty('pageUntil')
+          expect('pageNames' in options).toBe(!!page.pageRun && page.direction === 'ja-zh')
+        }
+      }
+      const audios = packets.length + Number(!!next)
+      expect(count('preview')).toBe(audios)
       expect(pipeline.finalizeStreaming).toHaveBeenCalledTimes(kind === 'glance PX boundary' ? 1 : 0)
-      expect(pipeline.processStreaming).toHaveBeenCalledTimes(packets.length)
-      expect(queued.mock.calls.filter(([high]) => !high).length).toBeLessThanOrEqual(passes)
+      expect(pipeline.processStreaming).toHaveBeenCalledTimes(audios)
+      if (ungrouped) {
+        // A handoff stops before global admission. Even if it uses a third
+        // local ticket, a text may enter the engine at most twice.
+        expect(queued.mock.calls.filter(([high]) => !high)).toHaveLength(mask ? passes : packets.startsWith('P') ? 3 : 2)
+        expect(count('background')).toBe(2)
+      } else expect(queued.mock.calls.filter(([high]) => !high).length).toBeLessThanOrEqual(passes)
       expect(translate).toHaveBeenCalledTimes(calls)
       return
     }
     expect(queued.mock.calls.filter(([high]) => !high)).toHaveLength(passes)
     expect(translate).toHaveBeenCalledTimes(calls)
-    // Each translate message reads the preferences once, even when coalesced.
+    // Ungrouped requests read individual keys instead of the grouped snapshot.
+    // A short pagePrompt without a pageRun still reads one fresh snapshot per
+    // request. It never acquires the run, glossary or context of another page.
     expect(read).toHaveBeenCalledTimes(kind === 'lead new session' || kind === 'lead same session' ? 4 : 2)
   } finally {
     release()
     restoreTime()
-    if (kind === 'glance PX settings') Reflect.deleteProperty(store, 'onDidChange')
+    if (kind === 'glance PX settings' || kind === 'lead settings') Reflect.deleteProperty(store, 'onDidChange')
     power.set(enabled)
     admitted.mockRestore()
     queued.mockRestore()
+    socket.destroy()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    Reflect.deleteProperty(store, 'store')
+    vi.mocked(store.get).mockReset()
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+// A succeeds before the interruption. B has two waiting IDs. C has not started.
+const pageResumeCases: Array<[string, string[]]> = [
+  ['complete', ['B', 'C', 'final', 'C']],
+  ['other run', ['C', 'B']],
+  ['continuation', ['C', 'B']],
+  ['stop live', ['B', 'C']],
+  ['cancel', ['B']],
+  ['retired session', ['B', 'C']]
+]
+it.each(pageResumeCases)('resumes a short page read after a final: %s', async (mode, after) => {
+  const directory = mkdtempSync(join(tmpdir(), 'jtl-page-resume-'))
+  const settings = { sourceLanguage: 'ja', targetLanguage: 'zh', sttEngine: 'haas-ja-fast',
+    translationEngine: 'offline-plamo3', glossaryTerms: [], orgGlossaryTerms: [] }
+  Object.defineProperty(store, 'store', { get: () => settings, configurable: true })
+  vi.mocked(store.get).mockImplementation(key => settings[key as keyof typeof settings] as never)
+  const a = 'April is warm.', b = 'Birds are singing.', c = 'Clouds cover the hills.'
+  const translations: Record<string, string> = { [a]: '四月溫暖。', [b]: '鳥兒在唱歌。', [c]: '山丘籠罩在雲下。' }
+  const order: string[] = []
+  const samples = 8192
+  const audio = Buffer.from(new Float32Array(samples).fill(.1).buffer).toString('base64')
+  let reads = 0
+  async function translate(text: string, _from: string, _to: string, { signal }: { signal: AbortSignal }): Promise<string> {
+    order.push(text.charAt(0))
+    const pass = ++reads
+    // Interrupt fixed slots, regardless of which paragraph is running. FIFO
+    // would spend B's final opportunity in slot four and lose both B replies.
+    await Promise.resolve()
+    if (pass === 2 || (mode === 'complete' && pass === 4)) {
+      const start = pass === 2 ? 0 : samples
+      burst({ id: 10 + pass, op: 'decode', audio, final: true, guided: true, continuationExpected: mode === 'continuation',
+        segment: 'c7f6062a-a6df-4637-b899-4007d9a407ce:0:' + pass, speechSeconds: samples / 16000,
+        speechEndSample: samples, captureStartSample: start, captureEndSample: start + samples })
+      signal.throwIfAborted()
+    }
+    if (pass === 3 && mode === 'stop live') {
+      burst({ id: 30, op: 'stop' })
+      signal.throwIfAborted()
+    }
+    // Return a stale success even after cancellation. The companion must discard it.
+    if (pass === 3 && mode === 'cancel') burst({ id: 20, op: 'cancel-translation' })
+    if (pass === 3 && mode === 'retired session') pipeline.audioSessionGeneration++
+    return translations[text]!
+  }
+  const shared = { id: 'plamo-3', translate }
+  const pipeline = Object.assign(new EventEmitter(), {
+    active: false, running: true, audioSessionGeneration: 1, guidesCaptions: true,
+    currentConfig: { mode: 'cascade', translatorEngineId: shared.id, sttEngineId: settings.sttEngine },
+    captionPair: { source: 'ja', target: 'zh' }, getTranslatorForBackgroundText: () => shared,
+    stop: vi.fn(async () => {}), finalizeStreaming: async () => {
+      order.push('final')
+      return { sourceText: '音', translatedText: '聲音', isInterim: false, timestamp: reads }
+    }
+  })
+  const ctx = { pipeline } as unknown as AppContext
+  const server = await startExtensionCompanion(ctx, directory)
+  const accepted = new Promise<import('net').Socket>(resolve => server.once('connection', socket => resolve(socket)))
+  const socket = connect(companionEndpoint(directory))
+  const peer = await accepted
+  const burst = (...requests: object[]) => peer.emit('data', Buffer.from(requests.map(m => JSON.stringify(m) + '\n').join('')))
+  const replies: Array<{ id: number; ok: boolean; result?: unknown; error?: string }> = []
+  let buffer = ''
+  socket.setEncoding('utf8')
+  socket.on('data', chunk => {
+    const lines = (buffer + chunk).split('\n')
+    buffer = lines.pop()!
+    for (const line of lines) {
+      const m = JSON.parse(line)
+      if (m.id !== undefined && !m.event) replies.push(m)
+    }
+  })
+  const reply = (id: number) => replies.find(m => m.id === id)
+  const until = (check: () => void) => vi.waitFor(check, { interval: 3, timeout: 2000 })
+  try {
+    burst({ id: 0, op: 'init' })
+    await until(() => expect(reply(0)).toMatchObject({ ok: true, result: { glances: true } }))
+    pipeline.active = true
+    ctx.pipelineInputOwner = 'extension'
+    const page = { op: 'translate', direction: 'en-zh', quality: 'fast', writingStyle: 'general',
+      pagePrompt: true, pageUntil: Date.now() + 10_000, pageRun: 'f3d00ca4-4804-4109-8deb-8b89c45bd6ae:1' }
+    const neighbour = mode === 'other run' ? page.pageRun.slice(0, -1) + '2' : page.pageRun
+    burst({ ...page, id: 1, text: a }, { ...page, id: 2, text: b },
+      { ...page, id: 3, text: c, pageRun: neighbour }, { ...page, id: 4, text: b })
+    await until(() => expect([1, 2, 3, 4].every(id => reply(id))).toBe(true))
+    if (mode !== 'stop live') burst({ id: 30, op: 'stop' })
+    await until(() => expect(reply(30)).toMatchObject({ ok: true, result: { stopped: true } }))
+    expect(pipeline.stop).toHaveBeenCalledOnce()
+    expect(order).toEqual(['A', 'B', 'final', ...after])
+    expect(reply(1)).toMatchObject({ ok: true, result: { text: translations[a] } })
+    const extra = mode === 'complete' ? [14] : mode === 'cancel' ? [20] : []
+    expect(replies.map(m => m.id).sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 12, ...extra, 30])
+    for (const id of mode === 'complete' ? [12, 14] : [12])
+      expect(reply(id)).toMatchObject({ ok: true, result: { translated: '聲音' } })
+    if (mode === 'cancel') expect(reply(20)).toMatchObject({ ok: true, result: { cancelled: true } })
+    for (const id of [2, 3, 4]) {
+      if (mode === 'cancel' || (id !== 3 && (mode === 'stop live' || mode === 'retired session'))) {
+        expect(reply(id)).toMatchObject({ ok: false })
+        expect(reply(id)).not.toHaveProperty('result')
+        if (mode === 'cancel') expect(reply(id)?.error).toBe('TRANSLATION_DISABLED')
+        if (mode === 'retired session') expect(reply(id)?.error).toBe('Page read expired')
+      } else expect(reply(id)).toMatchObject({ ok: true, result: { text: translations[id === 3 ? c : b] } })
+    }
+  } finally {
     socket.destroy()
     await new Promise<void>(resolve => server.close(() => resolve()))
     Reflect.deleteProperty(store, 'store')
@@ -1805,6 +2071,8 @@ it('tells one App, model and set of terms from another without naming them, and 
   const directory = mkdtempSync(join(tmpdir(), 'jtl-companion-'))
   const settings: Record<string, unknown> = { translationEngine: 'offline-plamo3', glossaryTerms: [] }
   const listeners = new Map<string, () => void>()
+  const read = vi.fn(() => ({ ...settings }))
+  Object.defineProperty(store, 'store', { get: read, configurable: true })
   vi.mocked(store.get).mockImplementation(key => settings[key] as never)
   Object.assign(store, { onDidChange: (key: string, changed: () => void) => { listeners.set(key, changed); return () => listeners.delete(key) } })
   const pipeline = Object.assign(new EventEmitter(), { active: false, running: true, stop: vi.fn(async () => {}) })
@@ -1824,8 +2092,13 @@ it('tells one App, model and set of terms from another without naming them, and 
   let id = 0
   const texts = async (socket: ReturnType<typeof open>): Promise<string | undefined> => {
     const mine = ++id
+    read.mockClear()
+    vi.mocked(store.get).mockClear()
     socket.write(JSON.stringify({ id: mine, op: 'prepare-text', launch: false }) + '\n')
     await vi.waitFor(() => expect(messages.some(m => m.id === mine)).toBe(true))
+    expect(read).toHaveBeenCalledOnce()
+    expect(vi.mocked(store.get).mock.calls.filter(([key]) => ['translationEngine', 'slmKvCacheQuant',
+      'draftTranslationEngine', 'glossaryTerms', 'orgGlossaryTerms'].includes(String(key)))).toHaveLength(0)
     return messages.find(m => m.id === mine)?.result?.texts
   }
   let socket = open()
@@ -1845,7 +2118,16 @@ it('tells one App, model and set of terms from another without naming them, and 
     expect(await texts(socket)).toBe(second)
     settings.glossaryTerms = []
     expect(await texts(socket)).toBe(first)
+    for (const [key, value] of Object.entries({ slmKvCacheQuant: false, draftTranslationEngine: 'offline-hymt3',
+      orgGlossaryTerms: [{ source: 'audio', target: '聲音' }], translationEngine: 'offline-hymt2' })) {
+      const saved = settings[key]
+      settings[key] = value
+      expect(await texts(socket)).not.toBe(first)
+      settings[key] = saved
+      expect(await texts(socket)).toBe(first)
+    }
   } finally {
+    Reflect.deleteProperty(store, 'store')
     socket.destroy()
     await new Promise<void>(resolve => server.close(() => resolve()))
     vi.mocked(store.get).mockReset()

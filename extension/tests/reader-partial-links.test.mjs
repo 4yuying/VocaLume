@@ -414,3 +414,35 @@ test('undo leaves a reparented block intact, including translator-created gap no
   f.restore(swap);
   assert.equal(other.block.textContent,'北門與南門');
 });
+
+test('an orphan zero closer cannot push text beyond the last slot', () => {
+  for (const zero of ['</i0>', '</i00>', '< / I0 >']) {
+    const plain = T.parseTagged('請先登記'+zero+'再入場。', 0);
+    assert.deepEqual([...plain.gaps], ['請先登記再入場。']);
+    const mixed = T.parseTagged(zero+'請看<i2>乙</i2>及'+zero+'<i1>甲</i1>'+zero+'兩項。', 2);
+    assert.deepEqual([...mixed.gaps], ['請看','及','兩項。']);
+    assert.deepEqual(Array.from(mixed.tags,tag=>tag.id), [2,1]);
+    assert.equal(T.parseTagged('<i1>甲'+zero+'</i1>', 1), null);
+    assert.equal(T.parseTagged('<i0>甲'+zero, 0), null);
+    assert.equal(T.parseTagged('</i2>'+zero+'<i1>甲</i1>', 1), null);
+    assert.equal(T.parseTagged('<i1><i2>乙</i2>'+zero+'</i1>', 2), null);
+  }
+});
+
+for (const linked of [false,true]) test('keep the tail and restore the original text after a zero closer, link='+linked, async()=>{
+  const f=fixture(()=>linked?'請閱讀<i1>說明</i1></i0>並簽名。':'請閱讀說明</i0>並簽名。');
+  const a=f.text('Read '), b=linked?f.link('notes','#note'):f.text('notes'), c=f.text(' and sign.');
+  const ref=b.parentNode;
+  const swap=await f.swap(f.groups(a,c,0,0)[0]);
+  assert.ok(swap);
+  assert.equal(f.block.textContent,'請閱讀說明並簽名。');
+  assert.equal(f.calls.length,1);
+  if(linked){
+    assert.equal(b.nodeValue,'說明');
+    assert.equal(b.parentNode,ref);
+    assert.equal(ref.href,'#note');
+  }
+  f.restore(swap);
+  assert.deepEqual([a,b,c].map(n=>n.nodeValue),['Read ','notes',' and sign.']);
+  assert.equal(b.parentNode,ref);
+});

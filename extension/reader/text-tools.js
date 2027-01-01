@@ -92,7 +92,14 @@
       const match = /^<\s*(\/?)\s*i(\d+)\s*>$/iu.exec(token);
       if (!match) { if (open) tags[tags.length - 1].text += token; else gaps[gaps.length - 1] += token; continue; }
       const id = Number(match[2]);
-      if (match[1]) { if (open !== id) return null; open = 0; gaps.push(''); continue; }
+      if (match[1]) {
+        if (open !== id) return null;
+        // Zero means no span is open. A stray closing zero is already stripped
+        // from the text, but must not shift the remaining gaps past the last slot.
+        if (open) gaps.push('');
+        open = 0;
+        continue;
+      }
       if (open || id < 1 || id > count || tags.some(tag => tag.id === id)) return null;
       open = id; tags.push({id, text: ''});
     }
@@ -322,6 +329,42 @@
     return value;
   }
 
+  // The model may round a scheduled time to the hour. Restore only
+  // explicit minutes for one unambiguous, matching clock. Never change
+  // the hour, infer a time of day, or choose between multiple readings.
+  function preserveMinutes(value, source, direction) {
+    if (!/[點時]/u.test(value) || !/(?:半|刻|時|[:：]|\bpast\b)/iu.test(source)) return value;
+    const han = ['','一','二','三','四','五','六','七','八','九','十','十一','十二'];
+    const hours = ['','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
+    const number = s => /^\d+$/u.test(s) ? Number(s) : Math.max(han.indexOf(s.replace('兩','二')), hours.indexOf(s.toLowerCase()));
+    const s = source.normalize('NFKC');
+    // Only one clause. Relative offsets can name the same hour for
+    // a different event (e.g. check-in instead of departure).
+    if (/[,，;；!?！？、]|[.。]\s*\S/u.test(s.replace(/\b([ap])\.m\./giu,'$1m'))) return value;
+    let hour, minute, period;
+    if (direction === 'en-zh') {
+      const m = /\b(?:(half|quarter) past (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|(?:at|by) (0?[1-9]|1[012]):(15|30|45)(?=\s*(?:[ap]\.?m\b|in the (?:morning|afternoon|evening)\b|at night\b)))\b/iu.exec(s);
+      if (!m || /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|half|quarter|min(?:ute)?s?|h(?:ou)?rs?|earlier|later|before|after|ahead|until|since|or|and|but|not|about|around|almost|approx\w*)\b/iu.test(s.replace(m[0],''))) return value;
+      hour = number(m[2] || m[3]);
+      minute = m[1] ? (/half/iu.test(m[1]) ? 30 : 15) : Number(m[4]);
+      const tail = s.slice(m.index + m[0].length).trim();
+      period = /^(?:p\.?m|in the (?:afternoon|evening)|at night|tonight)\b/iu.test(tail) ? 'pm'
+        : /^(?:a\.?m|in the morning|this morning)\b/iu.test(tail) ? 'am' : '';
+    } else {
+      const m = /([0-9一二三四五六七八九十]{1,3})時(半|15分|30分|45分)(?=$|[。、！？!?\sにをのはでが]|から|まで)/u.exec(s);
+      if (!m || /[0-9一二三四五六七八九十時分半頃約〜~]|前後|正午|深夜|以外|以前|以降|遅れ|早め/u.test(s.replace(m[0],''))) return value;
+      hour = number(m[1]);
+      minute = m[2] === '半' ? 30 : Number(m[2].slice(0,-1));
+      period = /午後|夕方|夜/u.test(s) ? 'pm' : /午前|朝/u.test(s) ? 'am' : '';
+    }
+    if (hour < 1 || hour > 12 || /\b(?:odds|ratio|score|clip|footage|playback|timestamp|recording|video|times? zones?)\b/iu.test(s)) return value;
+    const match = /(凌晨|清晨|早上|上午|下午|傍晚|晚上|晚間)\s*([0-9一二兩三四五六七八九十]{1,3})\s*([時點])(?:鐘(?=$|[。，、！？!?,.]))?(?!\s*[鐘半刻多餘前後左右許整幾上下分秒數心子零〇一二兩三四五六七八九十廿卅卌壹貳參肆伍陸柒捌玖拾0-9０-９])/u.exec(value);
+    if (!match || number(match[2]) !== hour ||
+        (period && period !== (/(?:下午|傍晚|晚上|晚間)/u.test(match[1]) ? 'pm' : 'am')) ||
+        /[點時刻半分秒:：0-9０-９]|[，,；;。]\s*\S|(?:早上|上午|下午|晚上|晚間|大約|大概|接近|差不多|將近|快到)/u.test(value.replace(match[0],''))) return value;
+    return value.replace(match[0], match[0].replace(/鐘$/u,'') + (minute === 30 ? '半' : minute === 15 ? '一刻' : '四十五分'));
+  }
+
   // Only polish an eligible final paragraph. Preserve speech and glossaries.
   function fluentProse(value, source, direction, report = false) {
     if (!['en-zh', 'ja-zh'].includes(direction) ||
@@ -331,6 +374,7 @@
     if (direction === 'ja-zh') value = omitAddedSpeaker(value, source, report);
     if (direction === 'en-zh') value = englishProse(value, source);
     value = preserveAge(value, source, direction);
+    value = preserveMinutes(value, source, direction);
     value = physicalTerms(value, source, direction);
     value = proseStructure(value, source, direction);
     // Taiwan phrase conversion also uses technical translations in prose.
@@ -1215,6 +1259,22 @@
       if (!from && to) gained = true;
     }
     if (lost && gained) return null;
+    // Only a weekday lost by one row AND gained by another is evidence
+    // of crossing. Do not guess abbreviations (Sat, Sun) or infer a day.
+    if (sources.some(s => /曜|days?\b/iu.test(s))) {
+      const days = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
+      let missing = 0, extra = 0;
+      for (let i = 0; i < sources.length; i++) {
+        let from = 0, to = 0;
+        for (const [, jp, en] of sources[i].matchAll(/([月火水木金土日])曜|\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)s?\b/giu))
+          from |= 1 << (jp ? '月火水木金土日'.indexOf(jp) : days.indexOf(en.toLowerCase()));
+        for (const [, day] of lines[i].matchAll(/(?:週|周|星期|禮拜|礼拜)\s*([一二三四五六日天])/gu))
+          to |= 1 << (day === '天' ? 6 : '一二三四五六日'.indexOf(day));
+        missing |= from & ~to;
+        extra |= to & ~from;
+      }
+      if (missing & extra) return null;
+    }
     // A retained abbreviation or model code is evidence of row placement.
     // Its absence alone proves nothing: it may have been translated. Never
     // inject spellings or shuffle lines, even if the swap looks obvious.

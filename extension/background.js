@@ -205,7 +205,7 @@ async function freeTranslate(text,direction,signal,protectedText=protectNames(te
 }
 let textMemo=new TranslationMemo();
 let localTranslationMemo=new TranslationMemo(600);
-async function localTranslation(text,direction,timeout=60000,glossary=[],liveCaption=false,interactive=false,onPreview,pageRun,pageHeading,pagePrompt=false,opening=false,scope){
+async function localTranslation(text,direction,timeout=60000,glossary=[],liveCaption=false,interactive=false,onPreview,pageRun,pageHeading,pagePrompt=false,opening=false,scope,pageLease){
  const epoch=translationEpoch;
  const configured=await settings();checkTranslation(epoch);
  const style=configured.writingStyle||'general';
@@ -223,6 +223,11 @@ async function localTranslation(text,direction,timeout=60000,glossary=[],liveCap
   let protectedText=protectNames(text,terms,[],japanesePage);
   let checkAsPage=japanesePage;
   const fields={text:protectedText.text,direction,writingStyle:style,quality,liveCaption,...(pagePrompt&&!liveCaption&&!interactive&&{pagePrompt:true,...(opening&&{opening:true})}),...(pageRun&&{pageRun}),...(pageRun&&pageHeading&&!terms.length&&!interactive&&!liveCaption&&{pageHeading}),...(interactive&&{interactive:true}),...(onPreview&&{streamOutput:true}),...(terms.length&&{youtubeGlossary:terms})};
+  // The reader lease is neither text nor a memo key. Give it to the
+  // original local request only, never a validation retry or a review.
+  if(pageLease&&!scope&&running&&captureRole==='desktop'&&!drainingSession&&!desktopPaused&&
+     configured.speechMode==='desktop'&&selectedApi(configured)==='auto'&&
+     pagePrompt&&!liveCaption&&!interactive&&!terms.length&&quality==='fast')fields.pageLease=pageLease;
   const started=Date.now();
   let received=false;
   const request=async budget=>{
@@ -238,7 +243,7 @@ async function localTranslation(text,direction,timeout=60000,glossary=[],liveCap
     if(fields.pageRun&&error.message==='PAGE_RETRY_SINGLE'){
      checkTranslation(epoch);
      if(japanesePage && typeof fields.pageRun==='string')fields.pageRetryRun=fields.pageRun;
-     delete fields.pageRun; delete fields.pageHeading;
+     delete fields.pageRun; delete fields.pageHeading; delete fields.pageLease;
      const remaining=timeout-(Date.now()-started);
      if(remaining<250)throw error;
      return request(remaining);
@@ -257,7 +262,7 @@ async function localTranslation(text,direction,timeout=60000,glossary=[],liveCap
    };
    const validated=finish(result?.text);
    if(fields.pageRun&&fields.pagePrompt&&!terms.length&&desktop.lanes>2){
-    const {opening:_opening,...asked}=fields;
+    const {opening:_opening,pageLease:_lease,...asked}=fields;
     memo.reviewable(key,async()=>{
      const output=await desktop.review(asked);
      if(!output||epoch!==translationEpoch||!canTranslate())return '';
@@ -271,6 +276,7 @@ async function localTranslation(text,direction,timeout=60000,glossary=[],liveCap
    // already handles transport recovery, so do not replay transport errors.
    const invalidNativeResult=/^翻譯(?:服務(?:回傳格式不正確|未回傳(?:繁體中文|日文|目標語言))|(?:重複了人名|遺漏人名|人名標記不完整|回應過長)，請重試)$/u.test(error?.message);
    if(!received&&!invalidNativeResult)throw error;
+   delete fields.pageLease;
    // A desktop predating the page guard may have inferred the old span.
    // Keep the existing one-retry budget. Do not relax output checks.
    if(checkAsPage){
@@ -413,14 +419,14 @@ async function styledTranslation(text,direction,signal,configured,glossary=[],re
  for(const run of providers){try{const d=await run();if(d.choices?.[0]?.finish_reason==='length')throw new Error('翻譯被截斷');const value=checkedTranslation(protectedText.restore(d.choices?.[0]?.message?.content),direction,text,glossary);if(value)return value;}catch(error){if(signal?.aborted)throw error;}}
  throw new Error('情境翻譯目前無法使用');
 }
-async function translateSingle(text,direction,priority=false,configured,glossary=[],onPreview,pageRun,pageHeading,pagePrompt=false,opening=false,scope){
+async function translateSingle(text,direction,priority=false,configured,glossary=[],onPreview,pageRun,pageHeading,pagePrompt=false,opening=false,scope,pageLease){
  const terms=matchingYoutubeGlossary(text,glossary);
  const phrase=(fixedGlossaryTranslation(text,terms)??(!greetingTerm(terms)&&phraseTranslation(text,direction,glossaryNames(glossary),terms.length>0)));if(phrase)return phrase;
  if(direction.startsWith('ja-')&&!greetingTerm(terms))text=normalizeGreetingSource(text,glossaryNames(glossary));
  configured ||= await settings();
  if(selectedApi(configured)!=='auto')return styledTranslation(text,direction,undefined,configured,terms);
  if(direction==='zh-ja')return (await makeDraft(text,direction,configured,terms,scope)).draft;
- if(configured.speechMode==='desktop')return localTranslation(text,direction,LOCAL_LOAD_MS,terms,false,priority,onPreview,pageRun,pageHeading,pagePrompt,opening,scope);
+ if(configured.speechMode==='desktop')return localTranslation(text,direction,LOCAL_LOAD_MS,terms,false,priority,onPreview,pageRun,pageHeading,pagePrompt,opening,scope,pageLease);
  // Chat, titles, posts and pages all go to the on-device model, also beside live captions: the
  // desktop app answers captions first and fits text in between. Page text may wait longer.
  let asked=false;
@@ -447,7 +453,7 @@ async function translateSingle(text,direction,priority=false,configured,glossary
 // read 配信 as 交付 or スパチャ as 水療. Personal glossary entries come first.
 // typeof keeps the source runnable by tests that inject only older policy helpers.
 const protectChatTerms=(text,direction,terms)=>protectNames(text,terms,[...terms,...(typeof chatTerminology==='function'?chatTerminology(text,direction,terms):[])]);
-async function translate(text,direction,priority=false,livestreamChat=false,glossary=[],onPreview,reading=false,pageHeading,opening=false,deviceOnly=false,scope){
+async function translate(text,direction,priority=false,livestreamChat=false,glossary=[],onPreview,reading=false,pageHeading,opening=false,deviceOnly=false,scope,pageLease){
  parseDirection(direction);if(typeof text!=='string'||!text.trim()||text.length>3000)throw new Error('請輸入 1–3000 字');
  text=text.trim();
  if(livestreamChat){
@@ -464,9 +470,9 @@ async function translate(text,direction,priority=false,livestreamChat=false,glos
  if(slang.phrase)return slang.phrase;
  if(!slang.text)return text;
  text=slang.text;
- return slang.finish(await translateText(text,direction,priority,glossary,onPreview,reading,pageHeading,opening,deviceOnly,scope));
+ return slang.finish(await translateText(text,direction,priority,glossary,onPreview,reading,pageHeading,opening,deviceOnly,scope,pageLease));
 }
-async function translateText(text,direction,priority,glossary,onPreview,reading,pageHeading,opening=false,deviceOnly=false,scope){
+async function translateText(text,direction,priority,glossary,onPreview,reading,pageHeading,opening=false,deviceOnly=false,scope,pageLease){
  const epoch=translationEpoch;
  const configured=await settings();checkTranslation(epoch);
  // Check the same preference snapshot that chooses the provider below.
@@ -487,7 +493,7 @@ async function translateText(text,direction,priority,glossary,onPreview,reading,
    checkTranslation(epoch);
    const show=first?onPreview:undefined;
    first=false;
-   return translateSingle(part,direction,priority,configured,glossary,show,typeof reading==="string"?reading:undefined,pageHeading,!!reading&&!priority,opening,scope);
+   return translateSingle(part,direction,priority,configured,glossary,show,typeof reading==="string"?reading:undefined,pageHeading,!!reading&&!priority,opening,scope,part===text?pageLease:undefined);
   });
  });
 }
@@ -804,6 +810,10 @@ function desktopEvent(event){
  // Only an explicit source-only reply can excuse a missing translation.
  const sourceOnly=!canTranslate()||(result.transcriptionOnly===true&&result.translationEnabled===false&&
   !result.correction&&!error&&!translated);
+ // A manual retry changes the journal, not this segment's last desktop result.
+ // A duplicate failure must not undo a retry or consume a correction number.
+ if(meta.mode==='record'&&final&&!result.correction&&!translated&&!sourceOnly&&
+    previous?.error&&previous.original===original)return;
  meta.caption={original,translated,final,preview,sourceOnly,error:!sourceOnly&&final&&!translated?(error||'翻譯未完成'):''};
  if(final)meta.correction=!!result.correction;
  if(revision!==null&&final)meta.revision=revision;
@@ -1750,7 +1760,7 @@ if(chrome.offscreen?.closeDocument)chrome.offscreen.hasDocument().then(exists=>{
 // Reading tools (page and novel, selection, subtitles, manga OCR, PDF) use the same translator:
 // the selected desktop model first unless the user chose an API. Page text may wait longer for it.
 // typeof keeps the source runnable by tests that strip imports.
-const readerTranslation=(text,direction,glossary,priority,local,onPreview,pageRun,pageHeading,opening=false,scope)=>permitted(async check=>{
+const readerTranslation=(text,direction,glossary,priority,local,onPreview,pageRun,pageHeading,opening=false,scope,pageLease)=>permitted(async check=>{
  if(local==='local-region'){
   if(!await regionReady())throw new Error('cancelled');
   check();
@@ -1780,7 +1790,7 @@ const readerTranslation=(text,direction,glossary,priority,local,onPreview,pageRu
   // A later final established readiness. Reuse the shorter warm budget.
   return localTranslation(text,direction,LOCAL_RETRY_MS,[],false,false,undefined,pageRun,undefined,false,false,scope);
  }
- return translate(text,direction,priority,false,glossary,onPreview,pageRun||true,pageHeading,opening,false,scope);
+ return translate(text,direction,priority,false,glossary,onPreview,pageRun||true,pageHeading,opening,false,scope,pageLease);
 });
 // How many page texts the desktop App decodes at once. Asking also starts loading its model, which
 // the page about to be translated needs anyway. Zero: another engine, an older App, or captions on.

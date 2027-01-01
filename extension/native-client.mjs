@@ -79,6 +79,7 @@ export class NativeClient {
   const generation=this.generation,started=Date.now();
   for(let attempt=0;;attempt++){
    try{
+    if(attempt&&fields.pageLease){fields={...fields};delete fields.pageLease;}
     const left=Math.max(1,timeout-(Date.now()-started));
     if(attempt&&op==='translate'&&Date.now()-started>=timeout)throw new Error(`${op} timed out`);
     return await (isPageText(op,fields)?this.pageRequest(op,fields,left,progress):this.requestOnce(op,fields,left,progress));
@@ -124,10 +125,18 @@ export class NativeClient {
    // Queue wait and transport recovery have already been charged by the caller.
    const message={id,op,...fields};
    delete message.pageUntil;
-   if(page&&!fields.opening&&!fields.interactive&&!fields.liveCaption&&!fields.pageRetryRun&&
+   delete message.pageLease;
+   if(page&&!fields.interactive&&!fields.liveCaption&&!fields.pageRetryRun&&
       (fields.direction==='en-zh'||fields.direction==='ja-zh')&&fields.quality!=='quality'&&
-      typeof fields.pageRun==='string'&&fields.pageRun&&!fields.youtubeGlossary?.length&&
-      Number.isSafeInteger(timeout)&&timeout>0&&timeout<=120000)message.pageUntil=start+timeout;
+      !fields.youtubeGlossary?.length&&Number.isSafeInteger(timeout)&&timeout>0&&timeout<=120000){
+    const lease=fields.pageLease;
+    if(typeof lease==='string'&&/^[0-9a-f-]{32,36}:[1-9][0-9]{0,11}$/iu.test(lease)&&
+       (fields.pageRun===undefined?!fields.pageHeading:fields.opening===true&&fields.pageRun===lease)&&
+       typeof fields.text==='string'&&fields.text.length<150&&fields.text.trim()&&!/[\r\n<>]/u.test(fields.text)){
+     message.pageLease=lease;
+     message.pageUntil=start+timeout;
+    }else if(!fields.opening&&typeof fields.pageRun==='string'&&fields.pageRun)message.pageUntil=start+timeout;
+   }
    const timer=setTimeout(()=>{
     if(!this.pending.delete(id))return;
     this.nextTurn();

@@ -30,7 +30,10 @@ function writePcm16(samples: Float32Array, bytes: Uint8Array<ArrayBuffer>, offse
   const buffer = pcm ? undefined : Buffer.from(bytes.buffer, start, samples.length * 2)
   for (let i = 0; i < samples.length; i++) {
     const value = Math.max(-1, Math.min(1, samples[i]!))
-    const sample = Math.round(value * (value < 0 ? 32768 : 32767))
+    // The smaller product picks 32768 below zero and 32767 above.
+    // Clipped Float32 input keeps both products and the half-step exact
+    // near every rounding boundary. Int16 stores either sign of zero as 0.
+    const sample = Math.floor(Math.min(value * 32768, value * 32767) + 0.5)
     if (pcm) pcm[i] = sample
     else buffer!.writeInt16LE(sample, i * 2)
   }

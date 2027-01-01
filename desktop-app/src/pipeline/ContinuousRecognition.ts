@@ -53,7 +53,7 @@ type CaptureWindow = SpeechEvidence & Required<Pick<SpeechEvidence, 'segment' | 
 interface Heard { words: TimedWord[]; before: string }
 
 /** What the recognizer heard in an open caption, with sample positions of the capture. */
-interface Reading extends Heard { segment: string; start: number; speechEnd: number; end: number; periodAtStart?: number }
+interface Reading extends Heard { segment: string; start: number; speechEnd: number; end: number; periodAtStart?: number; replyEngine?: STTEngine }
 
 /** The newest words heard in the open caption, whether or not they were shown. */
 interface Look { segment: string; end: number; words: TimedWord[] }
@@ -665,6 +665,8 @@ export class ContinuousRecognition {
       if (words[0].start - start / rate >= .35 && end / rate - last.end <= 1.35 &&
           Math.abs((prior.words[0]?.start ?? -2) - words[0].start) <= .20) {
         guide.replyEndSample = Math.round(last.end * rate)
+        if (evidence.guided && !evidence.glance && prior.start === start &&
+            !engine.correctsNames && !engine.warming && evidence.speakerRegion == null) source.replyEngine = engine
       }
     }
     const report = found && evidence.guided && !evidence.liveDialogue && !engine.correctsNames &&
@@ -758,6 +760,48 @@ export class ContinuousRecognition {
     return result
   }
 
+  // A reply can be closed retroactively once the next voice arrives. The
+  // paired readings only authorize another listen. Never submit their text.
+  private async readCutReply(engine: STTEngine, audio: Float32Array, rate: number,
+    evidence: CaptureWindow, hint: Reading, signal?: AbortSignal): Promise<Heard | null> {
+    const { captureStartSample: start, captureEndSample: end, speechEndSample: voice } = evidence
+    if (signal?.aborted || hint.replyEngine !== engine || !engine.recognizeWords || engine.correctsNames ||
+        engine.warming || !evidence.guided || evidence.liveDialogue || evidence.speakerRegion != null ||
+        evidence.faintTail || evidence.fragmentedOnset || !evidence.continuationExpected ||
+        hint.segment !== evidence.segment || hint.start !== start || hint.speechEnd <= end ||
+        !Number.isSafeInteger(voice) || voice <= 0 || !Number.isFinite(evidence.speechSeconds) ||
+        evidence.speechSeconds < .24 || evidence.speechSeconds > .8 || audio.length > 2.8 * rate ||
+        end - start !== audio.length || audio.length - voice !== Math.round(.128 * rate) ||
+        performanceState().auxiliaryWorkPaused) return null
+    const first = hint.words[0], last = hint.words.at(-1)!
+    // Use the capture's sample-domain bounds. A hinted token in the next
+    // window cannot confirm this one, even when their written words match.
+    const afterVoice = Math.round(last.end * rate) - start - voice
+    if (!Number.isSafeInteger(afterVoice) || afterVoice < -Math.round(.544 * rate) ||
+        afterVoice > Math.round(.16 * rate) || !hint.words.every(word => {
+          const middle = (word.start + word.end) / 2
+          return middle >= start / rate && middle < end / rate && word.end >= word.start
+        })) return null
+    // The same 240 ms ceiling used by the other bounded word checks.
+    const deadline = AbortSignal.timeout(240)
+    const stop = signal ? AbortSignal.any([signal, deadline]) : deadline
+    let own: TimedWord[] | null
+    try { own = await engine.recognizeWords(audio, rate, stop) }
+    catch { return null }
+    if (stop.aborted || !own?.length || letters(wordsText(own)) !== letters(wordsText(hint.words)) ||
+        !/^[一-龯々]{2,5}[、。！!]?$/u.test(wordsText(own).trim())) return null
+    let cursor = 0
+    for (const w of own) {
+      if (!Number.isFinite(w.start + w.end) || w.start < cursor || w.start >= w.end ||
+          Math.round(w.end * rate) > audio.length) return null
+      cursor = w.end
+    }
+    if (cursor - own[0].start < .28 || own[0].start * rate >= voice ||
+        Math.abs(own[0].start + start / rate - first.start) > .2 ||
+        Math.abs(cursor + start / rate - last.end) > .2) return null
+    return { before: '', words: own.map(w => ({ text: w.text, start: w.start + start / rate, end: w.end + start / rate })) }
+  }
+
   /** Recognize a finished caption. Returns null when nobody spoke in it. */
   async final(engine: STTEngine, audio: Float32Array, rate: number, evidence: CaptureWindow, signal?: AbortSignal): Promise<STTResult | null> {
     if (signal?.aborted) return null
@@ -770,13 +814,14 @@ export class ContinuousRecognition {
       this.settled.source.start === start ? this.settled : undefined
     const complete = latest?.segment === segment && latest.start === start &&
       latest.speechEnd === start + evidence.speechEndSample ? latest : undefined
+    const lead = this.previous
     const source = settled?.source ?? complete
     let heard = source ?? await this.read(engine, audio, rate, evidence, signal)
     if (signal?.aborted) return null
     let text = wordsText(settled?.words ?? heard?.words ?? []).trim()
     // A short reply can disappear behind a much longer preceding caption.
     // Retry only its own samples after a real pause, without the previous lead.
-    const detached = !settled && !letters(text) && !!heard?.before && this.previous?.end === start &&
+    let detached = !settled && !letters(text) && !!heard?.before && this.previous?.end === start &&
         evidence.speechSeconds >= .16 && evidence.speechSeconds <= .8 && audio.length <= rate * 2.8 &&
         audio.length - evidence.speechEndSample >= rate * .65 && !evidence.liveDialogue
     if (detached) {
@@ -784,6 +829,20 @@ export class ContinuousRecognition {
       heard = await this.read(engine, audio, rate, evidence, signal)
       if (signal?.aborted) return null
       text = wordsText(heard?.words ?? []).trim()
+    }
+    // A successful lead-only final can mask a short utterance. A failed
+    // recognition, a changed window or a different stream cannot revive it.
+    if (!source && heard?.before && !heard.words.length && latest?.replyEngine === engine &&
+        lead?.end === start && this.previous === lead && this.readings.at(-1) === latest &&
+        letters(lead.text) && letters(heard.before).endsWith(letters(lead.text))) {
+      const own = await this.readCutReply(engine, audio, rate, evidence, latest, signal)
+      if (signal?.aborted || this.previous !== lead || this.readings.at(-1) !== latest) return null
+      if (own) {
+        this.previous = undefined
+        detached = true
+        heard = own
+        text = wordsText(own.words).trim()
+      }
     }
     if (heard && !engine.correctsNames && !evidence.liveDialogue) {
       const words = settled?.words ?? heard.words
