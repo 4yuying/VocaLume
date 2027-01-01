@@ -225,3 +225,35 @@ it('cancels the selected Qwen worker during blocking startup without waiting for
   expect(dispose).toHaveBeenCalledOnce()
   expect(manager.sttEngine).toBeNull()
 })
+
+it.each([
+  ['ja', true, 'haas-ja-fast', true],
+  ['ja', false, 'haas-ja-fast', false],
+  ['ja', true, 'haas-ja-recommended', false],
+  ['en', true, 'haas-ja-fast', false]
+] as const)('keeps serial initialization for %s tab=%s engine=%s', async (lang, tab, id, tabInit) => {
+  const manager = new EngineManager()
+  const turn = Promise.withResolvers<void>()
+  const entered = Promise.withResolvers<void>()
+  const initialize = vi.fn(async () => { entered.resolve(); await turn.promise })
+  const initializeForTab = vi.fn(async () => { entered.resolve(); await turn.promise })
+  const watch = vi.fn()
+  const overlap = vi.fn(() => true)
+  manager.registerSTT(id, () => ({
+    id, name: 'tab', isOffline: true, initialize, initializeForTab, watchRuntimeFailure: watch,
+    startDuringCapture: overlap, processAudio: async () => null, dispose: async () => {}
+  }))
+  const job = manager.initializeEngines({
+    mode: 'cascade', sttEngineId: id, translatorEngineId: 'transcription-only',
+    tabCapture: tab, browserHaasStartup: false, overlapLocalStream: false
+  }, new EventEmitter(), lang)
+  await entered.promise
+  expect(overlap).not.toHaveBeenCalled()
+  expect(watch).not.toHaveBeenCalled()
+  expect(initialize).toHaveBeenCalledTimes(tabInit ? 0 : 1)
+  expect(initializeForTab).toHaveBeenCalledTimes(tabInit ? 1 : 0)
+  turn.resolve()
+  await job
+  expect(watch).toHaveBeenCalledOnce()
+  await manager.disposeEngines()
+})

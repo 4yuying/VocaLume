@@ -12,6 +12,7 @@ import { HunyuanMT2Translator } from '../engines/translator/HunyuanMT2Translator
 import { PLaMo3Translator } from '../engines/translator/PLaMo3Translator'
 import { store } from './store'
 import { startPipeline } from './ipc/pipeline-ipc'
+import * as speechModels from './local-models'
 import * as models from '../engines/model-downloader'
 import * as haas from '../engines/stt/haas-library'
 import * as transcriptGuard from '../engines/stt/transcript-guard'
@@ -30,8 +31,17 @@ function observeWireAudio() {
 
 const policy = vi.hoisted(() => ({ lockedSttEngine: null, lockedEngine: null as string | null }))
 vi.mock('./mdm-config', () => ({ getMdmConfig: () => policy }))
-vi.mock('./store', () => ({ store: { get: vi.fn((key: string) =>
-  key === 'sourceLanguage' ? 'ja' : key === 'targetLanguage' ? 'zh' : undefined), set: vi.fn() } }))
+vi.mock('./store', () => {
+  // Per-test own properties can override this getter and remove them on cleanup.
+  class StubStore {
+    get = vi.fn((key: string) => key === 'sourceLanguage' ? 'ja' : key === 'targetLanguage' ? 'zh' : undefined)
+    set = vi.fn()
+    get store() {
+      return new Proxy({}, { get: (_, key) => this.get(String(key)) })
+    }
+  }
+  return { store: new StubStore() }
+})
 vi.mock('./ipc/pipeline-ipc', () => ({ startPipeline: vi.fn(async () => ({ success: true })) }))
 const textInference = vi.hoisted(() => vi.fn(async () => 'こんにちは'))
 const clearTextHistory = vi.hoisted(() => vi.fn((_model: object) => {}))
@@ -101,6 +111,21 @@ it('reads a fresh, consistent set of page preferences for each admission only', 
     await request(4, true)
     expect(read).toHaveBeenCalledTimes(4)
     expect(calls[3][3]).not.toHaveProperty('glossary')
+    // Ordinary text and live text still re-read the active engine when admitted.
+    for (const [id, liveCaption] of [[5, false], [6, true]] as const) {
+      params.glossaryTerms = [{ source: 'stone', target: liveCaption ? '石頭' : '石塊' }]
+      vi.mocked(store.get).mockClear()
+      socket.write(JSON.stringify({ id, op: 'translate', direction: 'en-zh', text: 'A stone.', liveCaption }) + '\n')
+      await vi.waitFor(() => expect(messages[id - 1]).toMatchObject({ id, ok: true }), { interval: 5 })
+      expect(read).toHaveBeenCalledTimes(id)
+      expect(vi.mocked(store.get).mock.calls.map(([key]) => key)).toEqual(['translationEngine'])
+      expect(calls[id - 1][3]).toMatchObject({ glossary: params.glossaryTerms })
+    }
+    for (const [id, fields] of [[7, { direction: 'ja-ja', text: 'test' }], [8, { direction: 'en-zh' }]] as const) {
+      socket.write(JSON.stringify({ id, op: 'translate', ...fields }) + '\n')
+      await vi.waitFor(() => expect(messages[id - 1]).toMatchObject({ id, ok: false }), { interval: 5 })
+    }
+    expect(calls).toHaveLength(6)
   } finally {
     Reflect.deleteProperty(store, 'store')
     vi.mocked(store.get).mockReset()
@@ -109,6 +134,80 @@ it('reads a fresh, consistent set of page preferences for each admission only', 
     for (const [model] of loadTextModel.mock.calls) {
       await vi.waitFor(() => expect(disposeTextModel).toHaveBeenCalledWith(model), { interval: 5 })
     }
+    rmSync(directory, { recursive: true, force: true })
+  }
+})
+
+it('refreshes the speech choice across verification and keeps credentials out of transcription', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'jtl-init-snapshot-'))
+  const settings = { sourceLanguage: 'ja', targetLanguage: 'zh', sttEngine: 'haas-ja-fast',
+    speechSelections: { ja: 'haas5' }, speechToneMode: 'off', translationEngine: 'offline-plamo3' }
+  const credentials = vi.fn(() => 'synthetic-only')
+  const read = vi.fn(() => ({ ...settings, get googleApiKey() { return credentials() } }))
+  Object.defineProperty(store, 'store', { get: read, configurable: true })
+  vi.mocked(store.get).mockImplementation(key => read()[key as keyof ReturnType<typeof read>] as never)
+  const choose = vi.spyOn(speechModels, 'requireSpeechChoice').mockImplementation(saved => saved?.ja)
+  const verify = vi.spyOn(speechModels, 'verifySelection').mockResolvedValue(undefined)
+  verify.mockImplementationOnce(async () => {
+    await Promise.resolve()
+    settings.speechSelections = { ja: 'haas8' }
+  })
+  const paths = vi.spyOn(haas, 'haasPaths').mockReturnValue({ ready: true, binary: 'speech', model: 'q8', directory })
+  const start = vi.mocked(startPipeline).mockClear()
+  const pipeline = Object.assign(new EventEmitter(), { active: false, running: false, stop: vi.fn(async () => {}) })
+  const server = await startExtensionCompanion({ pipeline } as unknown as AppContext, directory)
+  const socket = connect(companionEndpoint(directory))
+  const replies: Array<{ id: number; ok: boolean; error?: string }> = []
+  let buffer = ''
+  socket.setEncoding('utf8')
+  socket.on('data', chunk => {
+    const lines = (buffer + chunk).split('\n')
+    buffer = lines.pop()!
+    for (const line of lines) replies.push(JSON.parse(line))
+  })
+  const request = async (id: number, fields: object = {}) => {
+    read.mockClear()
+    socket.write(JSON.stringify({ id, op: 'init', sourceLanguage: 'ja', targetLanguage: 'zh', ...fields }) + '\n')
+    await vi.waitFor(() => expect(replies[id - 1]?.id).toBe(id), { interval: 5 })
+    return replies[id - 1]
+  }
+  try {
+    expect(await request(1, { targetLanguage: 'ja' })).toMatchObject({ ok: false, error: 'Invalid language pair' })
+    expect(await request(2, { speechToneMode: 'invalid' })).toMatchObject({ ok: false, error: 'Invalid speech tone setting' })
+    expect(choose).not.toHaveBeenCalled()
+    expect(await request(3)).toMatchObject({ ok: false, error: 'Speech selection changed' })
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(start).not.toHaveBeenCalled()
+    expect(credentials).not.toHaveBeenCalled()
+
+    // Route changes during the native availability lookup must prevent an early reply.
+    paths.mockImplementationOnce(() => {
+      settings.translationEngine = 'online-public'
+      return { ready: true, binary: 'speech', model: 'q8', directory }
+    })
+    start.mockResolvedValueOnce({ error: 'test startup failed' })
+    expect(await request(4, { early: true })).toMatchObject({ ok: false, error: 'test startup failed' })
+    expect(start.mock.calls[0][1]).toMatchObject({ translatorEngineId: 'google-public-translate' })
+    settings.translationEngine = 'offline-plamo3'
+    credentials.mockClear()
+    expect(await request(5, { early: true, translationEnabled: false })).toMatchObject({ ok: true, result: { loading: true } })
+    expect(read).toHaveBeenCalledTimes(6)
+    expect(credentials).not.toHaveBeenCalled()
+    expect(start.mock.calls[1][1]).toMatchObject({ translatorEngineId: 'transcription-only' })
+    expect(await request(6)).toMatchObject({ ok: true })
+    expect(read).toHaveBeenCalledTimes(4)
+    expect(credentials).toHaveBeenCalledOnce()
+    expect(start.mock.calls[2][1]).toMatchObject({ translatorEngineId: 'plamo-3' })
+    expect(start.mock.calls[2][1]).not.toHaveProperty('apiKey')
+    expect(JSON.stringify(replies)).not.toContain('synthetic-only')
+  } finally {
+    paths.mockRestore()
+    verify.mockRestore()
+    choose.mockRestore()
+    Reflect.deleteProperty(store, 'store')
+    vi.mocked(store.get).mockReset()
+    socket.destroy()
+    await new Promise<void>(resolve => server.close(() => resolve()))
     rmSync(directory, { recursive: true, force: true })
   }
 })
@@ -875,6 +974,10 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (name, ste
   try {
     burst({ id: 0, op: 'init' })
     await until(() => expect(replies(0)[0]?.ok).toBe(true))
+    // Session selection, rollback fields and engine configuration are
+    // separate snapshots. Nothing here represents a text request.
+    const readsAtStart = read.mock.calls.length
+    expect(readsAtStart).toBe(3)
     pipeline.active = true
     if (packets) {
       expect(replies(0)[0]).toMatchObject({ result: { role: 'desktop', translationEnabled: true, glances: true } })
@@ -1094,10 +1197,10 @@ it.each(pageYieldCases)('bounds pre-admission page yields: %s', async (name, ste
     }
     expect(queued.mock.calls.filter(([high]) => !high)).toHaveLength(passes)
     expect(translate).toHaveBeenCalledTimes(calls)
-    // Ungrouped requests read individual keys instead of the grouped snapshot.
-    // A short pagePrompt without a pageRun still reads one fresh snapshot per
-    // request. It never acquires the run, glossary or context of another page.
-    expect(read).toHaveBeenCalledTimes(kind === 'lead new session' || kind === 'lead same session' ? 4 : 2)
+    // Count one fresh snapshot per text request, including the independent
+    // lead text. Its admission never reuses a page's glossary or document.
+    const additional = kind === 'lead new session' || kind === 'lead same session' ? 2 : kind === 'lead text' ? 1 : 0
+    expect(read).toHaveBeenCalledTimes(readsAtStart + 2 + additional)
   } finally {
     release()
     restoreTime()

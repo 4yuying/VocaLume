@@ -161,6 +161,8 @@ export interface STTEngine {
   readonly warming?: boolean
   /** Start loading while capturing. The engine must hold early audio until ready. */
   startDuringCapture?(failed: (error: unknown) => void, preserveWeights?: boolean): boolean
+  /** Blocking tab startup. Keep the selected weights and serial readiness contract. */
+  initializeForTab?(): Promise<void>
   /** Observe loss of a ready process after ordinary blocking initialization. */
   watchRuntimeFailure?(failed: (error: unknown) => void): void
   /** Apply a known source language, or restore automatic detection. */
@@ -498,6 +500,8 @@ export interface EngineConfig {
   parallelHaasStartup?: boolean
   /** Browser-owned session. Keep the same weights on CPU and Metal, including while loading. */
   browserHaasStartup?: boolean
+  /** Set by the main process, independent of whether parallel startup is safe. */
+  tabCapture?: boolean
   /** cascade: STT + Translator separately. e2e: single engine does both */
   mode: PipelineMode
   /** STT engine ID (cascade mode only) */

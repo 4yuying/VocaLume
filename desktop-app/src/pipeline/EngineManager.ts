@@ -172,7 +172,13 @@ export class EngineManager {
         const capturing = startWithCapture && stt.id === 'haas-ja-fast' && stt.isOffline &&
           stt.startDuringCapture?.(speechFailed, config.browserHaasStartup === true)
         if (!capturing) {
-          const startup = config.selectedSpeech === 'qasr' ? stt.initialize(signal) : stt.initialize()
+          // Adaptive routing can require serial startup even on a live browser tab.
+          // Preserve the normal wait, cancellation and failure handler in that case.
+          let startup: Promise<void>
+          if (config.selectedSpeech === 'qasr') startup = stt.initialize(signal)
+          else if (config.tabCapture && sttId === 'haas-ja-fast' && sourceLanguage === 'ja' && stt.initializeForTab) {
+            startup = stt.initializeForTab()
+          } else startup = stt.initialize()
           await this.withTimeout(startup, ENGINE_INIT_TIMEOUT_MS, 'STT initialization')
           requireOwner()
           stt.watchRuntimeFailure?.(speechFailed)

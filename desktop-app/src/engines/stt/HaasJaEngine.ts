@@ -146,7 +146,8 @@ export class HaasJaEngine implements STTEngine {
       failed(error)
     }
     this.captureFailure = report
-    const loading = preserveWeights ? this.initialize() : this.prepareLive()
+    if (!preserveWeights && !this.initPromise) this.compact = true
+    const loading = this.ensureReady(true)
     void loading.then(() => {
       if (this.captureFailure !== report) return
       if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Live startup: Haas ready ms', Math.round(performance.now() - started))
@@ -159,10 +160,18 @@ export class HaasJaEngine implements STTEngine {
     this.captureFailure = failed
   }
 
-  async initialize(): Promise<void> {
+  initialize(): Promise<void> {
+    return this.ensureReady(false)
+  }
+
+  initializeForTab(): Promise<void> {
+    return this.ensureReady(!this.usePhrases)
+  }
+
+  private async ensureReady(live: boolean): Promise<void> {
     if (this.endpoint) return
     if (!this.initPromise) {
-      const loading = this.start()
+      const loading = this.start(live)
       this.initPromise = loading
       void loading.catch(() => {
         if (this.initPromise === loading) this.initPromise = undefined
@@ -171,7 +180,7 @@ export class HaasJaEngine implements STTEngine {
     return this.initPromise
   }
 
-  private async start(): Promise<void> {
+  private async start(live: boolean): Promise<void> {
     const generation=this.generation
     const {binary,model,ready}=haasPaths(this.compact)
     const weight = startupWeight(model)
@@ -187,9 +196,16 @@ export class HaasJaEngine implements STTEngine {
         ![...this.startupWaiters].some(waiter => !waiter.signal?.aborted) ||
         tightStartupBudget(this.primaryWeightBytes, weight))) throw new TemporaryStartupSkipped()
     const windows=process.platform==='win32'
-    const args=['serve',model,'--host','127.0.0.1','--port','0','--device',this.device || (windows?'auto':'gpu')]
+    const device = this.device ?? (windows ? 'auto' : 'gpu')
+    const args=['serve',model,'--host','127.0.0.1','--port','0','--device',device]
     if(windows)args.push('--threads',String(windowsInferenceThreads().whisper))
-    else if (process.platform === 'darwin') args.push('--threads', String(macInferenceThreads().speech))
+    else if (process.platform === 'darwin') {
+      // Q8 Metal does the heavy work on the GPU. A second CPU worker adds
+      // synchronization on short, overlapping windows. Keep CPU fallback intact.
+      const liveMetalQ8 = live && device === 'gpu' &&
+        process.arch === 'arm64' && weight === haasModels.haas8.bytes
+      args.push('--threads', String(liveMetalQ8 ? 1 : macInferenceThreads().speech))
+    }
     if (process.platform === 'darwin' && this.device === 'cpu' && !this.usePhrases) args.push('--no-warmup')
     const child=spawn(binary,args,windows ? windowsSpeechLaunchOptions(binary) : { windowsHide: true })
     this.process=child

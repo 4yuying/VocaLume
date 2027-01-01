@@ -60,6 +60,35 @@ it('keeps Mac GPU recognition and caps its CPU threads', async () => {
  await ready()
  expect(mocks.spawn.mock.calls[0][1]).toEqual(expect.arrayContaining(['--device', 'gpu', '--threads', '2']))
 })
+it.each([
+  ['arm64', 'gpu', 'haas-q8.gguf', '1'],
+  ['arm64', 'gpu', '/models/haas-q8.recovered.gguf', '1'],
+  ['arm64', 'gpu', 'haas-q5.gguf', '2'],
+  ['arm64', 'gpu', 'unknown.gguf', '2'],
+  ['arm64', 'auto', 'haas-q8.gguf', '2'],
+  ['arm64', 'cpu', 'haas-q8.gguf', '2'],
+  ['x64', 'gpu', 'haas-q8.gguf', '2'],
+] as const)('uses one CPU worker only for live Q8 Metal on Apple Silicon (%s, %s, %s)', async (arch, device, model, threads) => {
+  Object.defineProperty(process, 'platform', { value: 'darwin' })
+  Object.defineProperty(process, 'arch', { value: arch })
+  engine = new HaasJaEngine(false, device)
+  mocks.paths.mockReturnValue({ ...installed(), model })
+  expect(engine.startDuringCapture(vi.fn(), true)).toBe(true)
+  await ready()
+  const args = mocks.spawn.mock.calls[0][1]
+  expect(args.slice(args.indexOf('--device'), args.indexOf('--device') + 4))
+    .toEqual(['--device', device, '--threads', threads])
+})
+it('uses the GPU default for a live Q8 tab and restores the regular budget after disposal', async () => {
+  Object.defineProperty(process, 'platform', { value: 'darwin' })
+  Object.defineProperty(process, 'arch', { value: 'arm64' })
+  expect(engine.startDuringCapture(vi.fn(), true)).toBe(true)
+  await ready()
+  expect(mocks.spawn.mock.calls[0][1].slice(-4)).toEqual(['--device', 'gpu', '--threads', '1'])
+  await engine.dispose()
+  await ready()
+  expect(mocks.spawn.mock.calls[1][1].slice(-4)).toEqual(['--device', 'gpu', '--threads', '2'])
+})
 it('rejects a stopped startup promptly and permits another initialization',async()=>{
  const a=engine.initialize();const rejected=expect(a).rejects.toThrow('cancelled')
  await vi.waitFor(()=>expect(mocks.spawn).toHaveBeenCalledOnce());await engine.dispose();await rejected
@@ -602,4 +631,37 @@ it('does not post stale audio when a single pending primary is disposed and repl
   expect(request).toHaveBeenCalledOnce()
   expect(request).toHaveBeenCalledWith('http://127.0.0.1:35001/v1/audio/transcriptions', expect.anything())
   expect(failed).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['arm64', 'gpu', 'haas-q8.gguf', false, '1'],
+  ['arm64', 'gpu', 'haas-q5.gguf', false, '2'],
+  ['arm64', 'cpu', 'haas-q8.gguf', false, '2'],
+  ['arm64', 'auto', 'haas-q8.gguf', false, '2'],
+  ['x64', 'gpu', 'haas-q8.gguf', false, '2'],
+  ['arm64', 'gpu', 'haas-q8.gguf', true, '2']
+] as const)('keeps tab weights during serial startup (%s %s %s, phrases=%s)', async (arch, device, model, phrases, threads) => {
+  Object.defineProperty(process, 'platform', { value: 'darwin' })
+  Object.defineProperty(process, 'arch', { value: arch })
+  engine = new HaasJaEngine(phrases, device)
+  mocks.paths.mockReturnValue({ ...installed(), model })
+  const job = engine.initializeForTab()
+  await ready()
+  await job
+  expect(mocks.paths).toHaveBeenCalledWith(false)
+  expect(mocks.spawn).toHaveBeenCalledOnce()
+  const args = mocks.spawn.mock.calls[0][1]
+  expect(args.slice(0, 2)).toEqual(['serve', model])
+  expect(args.slice(args.indexOf('--device'), args.indexOf('--device') + 4))
+    .toEqual(['--device', device, '--threads', threads])
+})
+
+it('does not carry the tab budget into a retry after a failed serial load', async () => {
+  Object.defineProperty(process, 'platform', { value: 'darwin' })
+  Object.defineProperty(process, 'arch', { value: 'arm64' })
+  engine = new HaasJaEngine(false)
+  mocks.access.mockRejectedValueOnce(new Error('unavailable'))
+  await expect(engine.initializeForTab()).rejects.toThrow('needs the speech runtime')
+  await ready()
+  expect(mocks.spawn.mock.calls[0][1].slice(-4)).toEqual(['--device', 'gpu', '--threads', '2'])
 })

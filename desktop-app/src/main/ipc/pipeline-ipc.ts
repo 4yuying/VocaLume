@@ -441,7 +441,10 @@ async function configurePipeline(ctx: AppContext, config: PipelineStartConfig, o
             speechReady: haasPaths().ready,
             textReady: isGGUFDownloaded(PLAMO_3_VARIANTS.Q4_K_M.filename)
           })
-        await ctx.pipeline.switchEngine({ ...config, overlapLocalStream, separateLiveVoices, parallelHaasStartup, browserHaasStartup }, turn)
+        await ctx.pipeline.switchEngine({
+          ...config, overlapLocalStream, separateLiveVoices, parallelHaasStartup, browserHaasStartup,
+          tabCapture: tab && !config.mediaFileSession
+        }, turn)
       } catch (err) {
         // Dispose leaked rotation provider instances on switchEngine failure
         if (rotationProviders) {

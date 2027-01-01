@@ -260,7 +260,7 @@ it('keeps page tasks separate and ignores a late review after cancellation or a 
   expect(look).toHaveBeenCalledOnce()
 })
 
-it('keeps a retried paragraph when a retired subscription releases capture', async () => {
+it.each(['release-capture', 'stop'])('keeps a retried paragraph when an unowned %s arrives', async op => {
   // Stay on the serial text path, even on a device with a page helper.
   const text = 'A'.repeat(1001)
   page(1, { text })
@@ -272,7 +272,7 @@ it('keeps a retried paragraph when a retired subscription releases capture', asy
   await until(() => expect(texts()).toEqual([text, '字幕', text]))
   await until(() => expect(reply(2)?.ok).toBe(true))
 
-  send({ id: 3, op: 'release-capture', subscription: 'retired' })
+  send({ id: 3, op, ...(op === 'release-capture' && { subscription: 'retired' }) })
   // Status bypasses the queue, so the reader can still hold the model here.
   send({ id: 4, op: 'status' })
   await until(() => expect(reply(4)?.ok).toBe(true))

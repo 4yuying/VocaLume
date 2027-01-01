@@ -10,8 +10,11 @@ import { updateUiLanguageChoice } from './interface-language'
 import type { AppContext } from './app-context'
 
 vi.mock('./mdm-config', () => ({ getMdmConfig: () => ({ lockedSttEngine: null }) }))
-vi.mock('./store', () => ({ store: { get: vi.fn((key: string) =>
-  key === 'sourceLanguage' ? 'ja' : key === 'targetLanguage' ? 'zh' : undefined) } }))
+vi.mock('./store', () => {
+  const settings: Record<string, string> = { sourceLanguage: 'ja', targetLanguage: 'zh' }
+  const get = vi.fn((key: string) => settings[key])
+  return { store: { get, get store() { return { ...settings } } } }
+})
 vi.mock('./interface-language', () => {
   let choice = { preference: 'auto', changedAt: 0 }
   const listeners = new Set<(next: typeof choice) => void>()
@@ -209,6 +212,12 @@ it('keeps the previous connection results away from the new client, then caption
     const settled = after.messages.length
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(after.messages.length).toBe(settled)
+    // A pending legacy init has no subscription. Its stop must still run after it.
+    const stops = c.pipeline.stop.mock.calls.length
+    after.socket.write('{"id":91,"op":"init"}\n{"id":92,"op":"stop"}\n')
+    await vi.waitFor(() => expect(after.messages.filter(m => m.id === 91 || m.id === 92))
+      .toEqual([expect.objectContaining({ id: 91, ok: true }), { id: 92, ok: true, result: { stopped: true } }]))
+    expect(c.pipeline.stop).toHaveBeenCalledTimes(stops + 1)
     after.socket.destroy()
   } finally { c.release(); await new Promise<void>(r => server.close(() => r())); rmSync(c.directory, { recursive: true, force: true }) }
 })

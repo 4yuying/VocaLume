@@ -172,7 +172,8 @@ it.each([
       expect(pipeline.setGlossary).toHaveBeenCalledWith(live ? [{ source: 'ゼロスト', target: 'Zerost' }] : [])
       expect(pipeline.setAdaptiveRouting).toHaveBeenCalledWith(expect.objectContaining({ enabled: routed }), quality)
       expect(pipeline.switchEngine.mock.calls[0][0]).toMatchObject({
-        sttEngineId: 'haas-ja-fast', translatorEngineId: 'hunyuan-mt-3', overlapLocalStream: !routed, separateLiveVoices: live
+        sttEngineId: 'haas-ja-fast', translatorEngineId: 'hunyuan-mt-3', overlapLocalStream: !routed, separateLiveVoices: live,
+        tabCapture: owner === 'extension'
       })
     }
   } finally { prefs.restore() }

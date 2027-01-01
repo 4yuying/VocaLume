@@ -99,7 +99,37 @@ function verifiedWeekdays(source: string, written: string): (text: string) => bo
     ([, jp, en]) => jp ? '月火水木金土日'.indexOf(jp) : days.indexOf(en.toLowerCase())).join(',')
   const read = (s: string): string => Array.from(s.matchAll(/(?:週|周|星期|禮拜|礼拜)\s*([一二三四五六日天])/gu),
     ([, day]) => day === '天' ? 6 : '一二三四五六日'.indexOf(day)).join(',')
-  return original && original === read(written) ? text => read(text) === original : () => true
+  const verified = original !== '' && original === read(written)
+  const keep = (text: string): boolean => !verified || read(text) === original
+  // A clause-final weekly rate can look like a day. Require one explicit
+  // source day. Lists can legitimately abbreviate subsequent weekdays.
+  if (!original || original.includes(',')) return keep
+  const rate = /每(?:一?[個个]|一)?\s*(?:週|周|星期|禮拜|礼拜)\s*[一二三四五六](?:次|[十百千萬万億亿](?:次|元|人|件|份)?)(?=$|[，、。！？,.!?;；)）])/gu
+  if (read(written.replace(rate, ' ')) !== original) return keep
+  // Keep the previous check. If all day markers vanish after removing
+  // rates, the verified day was replaced by a quantity.
+  if (verified) {
+    // A clause-final duration and a rate modifying a noun are not days.
+    // Do not consume the beginning of 天氣 or 次日. If the draft itself
+    // is ambiguous, keep the previous check.
+    const countOnly = /每(?:一?[個个]|一)?[ \t\u3000]*(?:週|周|星期|禮拜|礼拜)[ \t\u3000]*[一二三四五六](?:天(?=$|[，、。！？,.!?;；)）])|次(?=的\p{Script=Han}))/u
+    const trusted = !countOnly.test(written)
+    return text => {
+      if (!keep(text)) return false
+      const rest = text.replace(rate, ' ')
+      if (!trusted) return /週|周|星期|禮拜|礼拜/u.test(rest)
+      // A separate weekend or a bare week label cannot stand in for the day.
+      return /(?:週|周|星期|禮拜|礼拜)(?!末|[ \t\u3000]*(?:$|[，、。！？,.!?;；)）]))/u.test(rest.replace(countOnly, ' '))
+    }
+  }
+  // Mixed day and rate: reject only a different explicit day alongside
+  // the same rate. Leave abbreviations and changes of notation alone.
+  const rates = JSON.stringify(written.match(rate))
+  return text => {
+    if (JSON.stringify(text.match(rate)) !== rates) return true
+    const day = read(text.replace(rate, ' '))
+    return !day || day.includes(',') || day === original
+  }
 }
 
 // A lone amount may recover a missing sign or percent symbol directly from the source.

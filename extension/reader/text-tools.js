@@ -329,6 +329,24 @@
     return value;
   }
 
+  // A plain paragraph may contain a visible URL. Undo edits only inside
+  // addresses already present in both source and draft, in draft order.
+  // No link is taken from the source or from the page's link attributes.
+  function polishLinkedProse(value, source, direction, report = false) {
+    const result = fluentProse(value, source, direction, report);
+    if (result === value || !/\b(?:https?:\/\/|www\.)/iu.test(value)) return result;
+    const link = /\b(?:https?:\/\/|www\.)[^\s<>"'“”‘’「」『』，。；！？、）)]+/giu;
+    const key = text => text.replace(/[.!?,;:]$/u, '');
+    const seen = new Set((source.match(link) || []).map(key));
+    const before = value.match(link) || [];
+    let index = 0;
+    const kept = result.replace(link, current => {
+      const original = before[index++];
+      return original && seen.has(key(original)) ? original : current;
+    });
+    return index === before.length ? kept : value;
+  }
+
   // The model may round a scheduled time to the hour. Restore only
   // explicit minutes for one unambiguous, matching clock. Never change
   // the hour, infer a time of day, or choose between multiple readings.
@@ -359,10 +377,48 @@
     }
     if (hour < 1 || hour > 12 || /\b(?:odds|ratio|score|clip|footage|playback|timestamp|recording|video|times? zones?)\b/iu.test(s)) return value;
     const match = /(凌晨|清晨|早上|上午|下午|傍晚|晚上|晚間)\s*([0-9一二兩三四五六七八九十]{1,3})\s*([時點])(?:鐘(?=$|[。，、！？!?,.]))?(?!\s*[鐘半刻多餘前後左右許整幾上下分秒數心子零〇一二兩三四五六七八九十廿卅卌壹貳參肆伍陸柒捌玖拾0-9０-９])/u.exec(value);
+    // A title can itself be a clock reading. A separate event in the
+    // same sentence cannot supply missing minutes for a verbatim title.
+    if (match) {
+      // Sometimes the minute follows 過 without 分. Only a standalone
+      // number counts here, not the quantity in the following phrase.
+      if (/^\s*[過过]\s*[一二兩三四五六七八九十廿卅〇零]{1,3}\s*(?:$|[。，、！？!?,.])/u.test(value.slice(match.index + match[0].length))) return value;
+      const literal = text => ["''", '‘’', '《》', '〈〉'].some(([a,b]) => text.includes(a + match[0] + b));
+      if (literal(source) && literal(value)) return value;
+      // Minutes from the surrounding event do not belong to a longer,
+      // verbatim title either. Each side must have its own single intact pair.
+      if (source.includes(match[0]) && /['‘《〈]/u.test(value)) {
+        const title = /^([^'‘’《》〈〉]*)('\p{Script=Han}+'|‘\p{Script=Han}+’|《\p{Script=Han}+》|〈\p{Script=Han}+〉)([^'‘’《》〈〉]*)$/u;
+        const a = title.exec(source), b = title.exec(value);
+        if (a && b && match.index > b[1].length && match.index + match[0].length < b[1].length + b[2].length &&
+            a[2].slice(1,-1) === b[2].slice(1,-1) &&
+            ![a,b].some(m => /\p{Script=Latin}$/u.test(m[1]) || /^\p{Script=Latin}/u.test(m[3]))) return value;
+      }
+    }
     if (!match || number(match[2]) !== hour ||
         (period && period !== (/(?:下午|傍晚|晚上|晚間)/u.test(match[1]) ? 'pm' : 'am')) ||
         /[點時刻半分秒:：0-9０-９]|[，,；;。]\s*\S|(?:早上|上午|下午|晚上|晚間|大約|大概|接近|差不多|將近|快到)/u.test(value.replace(match[0],''))) return value;
     return value.replace(match[0], match[0].replace(/鐘$/u,'') + (minute === 30 ? '半' : minute === 15 ? '一刻' : '四十五分'));
+  }
+
+  // Preserve a single, verbatim Han name or title. A lone apostrophe,
+  // two possessives, mixed scripts and non-prose labels prove nothing.
+  function preserveQuotedLiteral(initial, value, source) {
+    // The only explicitly marked Han title is reproduced verbatim.
+    if (initial !== value && /[《〈]/u.test(initial)) {
+      const title = /^[^《》〈〉]*(《\p{Script=Han}+》|〈\p{Script=Han}+〉)[^《》〈〉]*$/u;
+      const quoted = title.exec(initial)?.[1];
+      if (quoted && quoted === title.exec(source)?.[1])
+        value = value.replace(/《[^《》〈〉]*》|〈[^《》〈〉]*〉/u, () => quoted);
+    }
+    if (initial === value || !/['‘]/u.test(initial) || !/[.!?。！？]$/u.test(source) ||
+        /[\p{N}\p{Cc}()[\]{}|_:;=\\/]/u.test(source + initial)) return value;
+    const pair = /^([^'‘’]*)('\p{Script=Han}+'|‘\p{Script=Han}+’)([^'‘’]*)$/u;
+    const a = pair.exec(source), b = pair.exec(initial);
+    if (!a || !b || a[2].slice(1,-1) !== b[2].slice(1,-1) ||
+        [a, b].some(m => /\p{Script=Latin}$/u.test(m[1]) || /^\p{Script=Latin}/u.test(m[3]))) return value;
+    // Restore only the quoted span. Retain corrections to the surrounding prose.
+    return value.replace(/'[^'‘’]*'|‘[^'‘’]*’/u, () => b[2]);
   }
 
   // Only polish an eligible final paragraph. Preserve speech and glossaries.
@@ -371,6 +427,7 @@
         /[「」『』“”"<>@#\x60]/u.test(source + value) ||
         /(?:さん|ちゃん|さま|くん|様)/u.test(source) ||
         /(?:\b([a-z]{2,})\s+\1\b|([ぁ-んァ-ン一-龥]{2,6})\2)/iu.test(source)) return value;
+    const initial = value;
     if (direction === 'ja-zh') value = omitAddedSpeaker(value, source, report);
     if (direction === 'en-zh') value = englishProse(value, source);
     value = preserveAge(value, source, direction);
@@ -389,10 +446,11 @@
         !/(?:麺|めん|パン|小麦|ラーメン|\b(?:noodles?|bread|flour|pasta|dough)\b)/iu.test(source)) {
       value = value.replace(/對麵(?![包粉食線糰條館湯團])/gu, '對面');
     }
-    return value.replace(/(仍然|已經|同時|其實|依然|原本|必須|只能|應該|可以|因此|於是|但是|如果|由於|後來|然後)\1(?=[\p{Script=Han}])/gu, '$1')
+    value = value.replace(/(仍然|已經|同時|其實|依然|原本|必須|只能|應該|可以|因此|於是|但是|如果|由於|後來|然後)\1(?=[\p{Script=Han}])/gu, '$1')
       .replace(/(?:可以能夠|能夠可以)(?=[\p{Script=Han}])/gu, '可以')
       .replace(/(?:依然仍然|仍然依然)(?=[\p{Script=Han}])/gu, '仍然')
       .replace(/(?:因為由於|由於因為)(?=[\p{Script=Han}])/gu, '因為');
+    return preserveQuotedLiteral(initial, value, source);
   }
 
   // Only a literal, current, visible first-party article paragraph may supply context.
@@ -1685,7 +1743,7 @@
   }
 
   root.VocaLumeReaderText = Object.freeze({
-    cleanSubtitle, SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText, previousExcerpt, articleHeading, eligibleLead, articleAllowed, articleSense, refersBack, reportedAction, fluentProse, articlePieces, joinArticle, lineBatch, acceptLines, safeLabel, safeShortBody, readerParts, readingTerms,
+    cleanSubtitle, SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText, previousExcerpt, articleHeading, eligibleLead, articleAllowed, articleSense, refersBack, reportedAction, fluentProse: polishLinkedProse, articlePieces, joinArticle, lineBatch, acceptLines, safeLabel, safeShortBody, readerParts, readingTerms,
     matchingTerms, requestTranslation, pageStatus, SLOW_ENGINE_MS, parseTagged, stripTags, parseGlossary, formatGlossary, quadBox, groupOcrRegions, groupPdfItems, findBubble
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

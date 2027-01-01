@@ -64,11 +64,14 @@ const PAGE_BACKLOG = MAX_PAGE_LANES + 12
 /** Whether starting captions only reads models from this disk. A download keeps
  * the browser waiting for its answer, with the deadline and progress it needs. */
 const captionModelsInstalled = (sourceOnly: boolean): boolean => {
-  const source = store.get('sourceLanguage')
-  const pref = profileFor(store.get('speechSelections'), source)
+  const speech = store.store
+  const source = speech.sourceLanguage
+  const pref = profileFor(speech.speechSelections, source)
   if (source !== 'ja' || (pref && pref !== 'haas5' && pref !== 'haas8') ||
-      (!pref && store.get('sttEngine') !== 'haas-ja-fast') || !haasPaths().ready) return false
-  const engine = store.get('targetLanguage') === 'yue' ? 'offline-hymt3' : store.get('translationEngine')
+      (!pref && speech.sttEngine !== 'haas-ja-fast') || !haasPaths().ready) return false
+  // The model lookup above does its own file reads. Check the current route afterwards.
+  const route = store.store
+  const engine = route.targetLanguage === 'yue' ? 'offline-hymt3' : route.translationEngine
   return sourceOnly || (isLocalCaptionMode(engine) &&
     isGGUFDownloaded((engine === 'offline-hymt3' ? HY_MT3_VARIANTS : PLAMO_3_VARIANTS).Q4_K_M.filename))
 }
@@ -77,13 +80,14 @@ const MAX_REVIEWS = 12
 /** One reading of one document: its id and how often that document was started. */
 const DOCUMENT_RUN = /^[0-9a-f-]{32,36}:[0-9]{1,12}$/i
 
-// Electron Store reads the preferences file on every get(). Read it once
-// while admitting a page or selection. Never retain the full settings object
-// or reuse this projection on another request, even in the same page.
-function pagePreferences() {
+// Electron Store reads the preferences file on every get(). Project only
+// the four admission fields. Never reuse them for the next request or
+// the post-queue engine check.
+function textPreferences() {
   const { translationEngine, slmKvCacheQuant, glossaryTerms, orgGlossaryTerms } = store.store
   return { translationEngine, slmKvCacheQuant, glossaryTerms, orgGlossaryTerms }
 }
+
 /** Settings that change what a page text is translated to. */
 const TEXT_SETTINGS = ['translationEngine', 'draftTranslationEngine', 'slmKvCacheQuant', 'glossaryTerms', 'orgGlossaryTerms'] as const
 /** Which App, model and terms translate page texts now, without telling what they are.
@@ -242,6 +246,7 @@ export async function startExtensionCompanion(
   function serve(socket: Socket): void {
     owned = true
     const previousTeardown = teardown
+    let priorReleased = false
     let startedWork = false
     let ownsSession = false
     let ownerSubscription: string | undefined
@@ -515,17 +520,19 @@ export async function startExtensionCompanion(
       if (segment) send({ event: 'caption', segment, result: { text: r.sourceText, translated: r.translatedText, correction: true, timestamp: r.timestamp, revision: r.captionRevision ?? 1 } })
       sharedCaption(r, true)
     }
-    const browserConfig = (sourceOnly: boolean, source = store.get('sourceLanguage')): PipelineStartConfig => {
-      const sttEngineId = store.get('sttEngine') as SttEngineType
+    const browserConfig = (sourceOnly: boolean, suppliedSource?: AppSettings['sourceLanguage']): PipelineStartConfig => {
+      const values = store.store
+      const source = suppliedSource === undefined ? values.sourceLanguage : suppliedSource
+      const sttEngineId = values.sttEngine as SttEngineType
       let config: PipelineStartConfig = { mode: 'cascade', sttEngineId, translatorEngineId: 'transcription-only' }
       if (!sourceOnly) {
-        if (source === 'yue' && !isLocalCaptionMode(store.get('translationEngine'))) {
+        if (source === 'yue' && !isLocalCaptionMode(values.translationEngine)) {
           throw new Error('請在本機 App 選擇 PLaMo 3 或 Hy-MT3 再開始廣東話字幕。')
         }
-        const keys = { apiKey: store.get('googleApiKey'), deeplApiKey: store.get('deeplApiKey'),
-          geminiApiKey: store.get('geminiApiKey'), microsoftApiKey: store.get('microsoftApiKey'),
-          microsoftRegion: store.get('microsoftRegion') }
-        const mode = resolveEngineMode(store.get('translationEngine') as EngineMode, keys, null, process.platform)
+        const keys = { apiKey: values.googleApiKey, deeplApiKey: values.deeplApiKey,
+          geminiApiKey: values.geminiApiKey, microsoftApiKey: values.microsoftApiKey,
+          microsoftRegion: values.microsoftRegion }
+        const mode = resolveEngineMode(values.translationEngine as EngineMode, keys, null, process.platform)
         config = buildEngineConfig(mode, sttEngineId, keys) as unknown as PipelineStartConfig
       }
       return config
@@ -705,8 +712,11 @@ export async function startExtensionCompanion(
           ? m.subscription : undefined
         // A retired subscription must not cancel reviews or preempt a read in either scheduler.
         // An earlier init or browser-claim can still acquire it before this release runs.
-        if (m.op === 'release-capture' && !holdsCapture(subscription) &&
-            ![...pendingCaptures].some(request => request.subscription === subscription)) {
+        // A legacy stop has no subscription. Only init can give this connection
+        // a session to stop. Keep the previous owner's teardown barrier intact.
+        if ((m.op === 'stop' && priorReleased && !ownsSession && !pendingCaptures.size) ||
+            (m.op === 'release-capture' && !holdsCapture(subscription) &&
+             (!subscription || ![...pendingCaptures].some(request => request.subscription === subscription)))) {
           send(ctx.pipeline ? { id: m.id, ok: true, result: { stopped: true } }
             : { id: m.id, ok: false, error: 'Desktop pipeline not ready' })
           continue
@@ -719,13 +729,11 @@ export async function startExtensionCompanion(
         const writtenRequest = !liveCaption && ((from === 'zh' && to === 'ja') || (from === 'ja' && to === 'zh' && m.quality === 'quality'))
         const youtubeTerms = m.op === 'translate' ? cleanYoutubeGlossary(m.youtubeGlossary) : []
         const documentRun = m.pageRun ?? m.pageRetryRun
-        // A selection gets a fresh snapshot too. It never joins the page
-        // batch and still rechecks the active engine after leaving the queue.
-        const reading = m.op === 'translate' && !liveCaption && !writtenRequest &&
-          (m.interactive === true || m.pagePrompt === true || typeof documentRun === 'string') &&
-          typeof m.text === 'string' && m.text.length <= 3000
-          ? pagePreferences() : undefined
-        const preference = <K extends keyof ReturnType<typeof pagePreferences>>(field: K) =>
+        // Share a snapshot only within admission. This does not put selections
+        // or captions in a page batch, or skip checks after the queue.
+        const reading = m.op === 'translate' && typeof m.text === 'string' && m.text.length <= 3000
+          ? textPreferences() : undefined
+        const preference = <K extends keyof ReturnType<typeof textPreferences>>(field: K) =>
           reading ? reading[field] : store.get(field)
         // Snapshot only terms that affect this request, before coalescing.
         const requestTerms = m.op === 'translate' && typeof m.text === 'string' && m.text.length <= 3000
@@ -819,7 +827,7 @@ export async function startExtensionCompanion(
         }
         pending++
         if (pageText) pendingPages++
-        if (subscription && (m.op === 'init' || m.op === 'browser-claim')) pendingCaptures.add(m)
+        if (m.op === 'init' || (subscription && m.op === 'browser-claim')) pendingCaptures.add(m)
         const settle = (): void => {
           pendingCaptures.delete(m)
           pending--
@@ -887,6 +895,7 @@ export async function startExtensionCompanion(
           // Wait before reserving the shared slot: prior teardown may still
           // need that slot to finish draining its accepted messages.
           await previousTeardown
+          priorReleased = true
           let retryRead = false
           let readyBody: PageTurn | undefined
           const canRetry = (signal: AbortSignal): boolean => !!read && !retried && !closed && !turn?.aborted && signal.aborted && !expired()
@@ -973,25 +982,32 @@ export async function startExtensionCompanion(
                 const supported = new Set(['ja','en','zh','ko','yue','fr','de','es','pt','ru','it','nl','pl','ar','th','vi','id'])
                 // Legacy clients send init without a pair. Resolve the same defaults as the desktop
                 // and do not change the profile while validating a new request.
-                const previous = { source: store.get('sourceLanguage') ?? 'auto', target: store.get('targetLanguage') ?? 'en' }
-                const explicit = m.sourceLanguage !== undefined || m.targetLanguage !== undefined
-                const source = explicit ? m.sourceLanguage : previous.source
-                const target = explicit ? m.targetLanguage : previous.target
-                if (typeof source !== 'string' || !source || (explicit && !supported.has(source))) throw new Error('Invalid source language')
-                if (typeof target !== 'string' || !target || (explicit && (!supported.has(target) || source === target))) throw new Error('Invalid language pair')
-                // The worker or a translation resume may be first after rollback.
-                // Do not overwrite live desktop edits on an already owned capture.
-                const retry = !alreadyOwned && explicit && m.early !== true
-                const retryOwner = retry && m.subscription === undefined && typeof m.failureOwner === 'string' &&
-                  /^[a-z0-9_-]{1,64}$/iu.test(m.failureOwner) ? m.failureOwner : undefined
-                const tone = retry && (retryOwner || subscription) && m.speechToneMode === undefined
-                  ? m.retrySpeechToneMode : m.speechToneMode
-                if (tone !== undefined && !isSpeechToneMode(tone)) throw new Error('Invalid speech tone setting')
-                const selected = requireSpeechChoice(store.get('speechSelections'), source, getMdmConfig().lockedSttEngine, store.get('whisperVariant'))
+                // Project only control fields before awaiting model verification.
+                const selectionFor = (values: AppSettings, language: string) =>
+                  requireSpeechChoice(values.speechSelections, language, getMdmConfig().lockedSttEngine, values.whisperVariant)
+                const readInit = () => {
+                  const values = store.store
+                  const previous = { source: values.sourceLanguage ?? 'auto', target: values.targetLanguage ?? 'en' }
+                  const explicit = m.sourceLanguage !== undefined || m.targetLanguage !== undefined
+                  const source = explicit ? m.sourceLanguage : previous.source
+                  const target = explicit ? m.targetLanguage : previous.target
+                  if (typeof source !== 'string' || !source || (explicit && !supported.has(source))) throw new Error('Invalid source language')
+                  if (typeof target !== 'string' || !target || (explicit && (!supported.has(target) || source === target))) throw new Error('Invalid language pair')
+                  // The worker or a translation resume may be first after rollback.
+                  // Do not overwrite live desktop edits on an already owned capture.
+                  const retry = !alreadyOwned && explicit && m.early !== true
+                  const retryOwner = retry && m.subscription === undefined && typeof m.failureOwner === 'string' &&
+                    /^[a-z0-9_-]{1,64}$/iu.test(m.failureOwner) ? m.failureOwner : undefined
+                  const tone = retry && (retryOwner || subscription) && m.speechToneMode === undefined
+                    ? m.retrySpeechToneMode : m.speechToneMode
+                  if (tone !== undefined && !isSpeechToneMode(tone)) throw new Error('Invalid speech tone setting')
+                  return { previous, explicit, source, target, retryOwner, tone, selected: selectionFor(values, source) }
+                }
+                const { previous, explicit, source, target, retryOwner, tone, selected } = readInit()
                 if (selected) {
                   await verifySelection(selected, turn)
                   turn?.throwIfAborted()
-                  if (requireSpeechChoice(store.get('speechSelections'), source, getMdmConfig().lockedSttEngine, store.get('whisperVariant')) !== selected) throw new Error('Speech selection changed')
+                  if (selectionFor(store.store, source) !== selected) throw new Error('Speech selection changed')
                 }
                 const restartSpeech = changedCaptionRoute(pipeline.captionPair ?? previous, { source, target }, pipeline.currentConfig?.selectedSpeech, selected)
                 if (source === 'yue' && !sourceOnly && !isLocalCaptionMode(store.get('translationEngine'))) {
@@ -1003,11 +1019,9 @@ export async function startExtensionCompanion(
 
                 // startPipeline reads these preferences. Undo only this attempt's
                 // writes on failure, leaving concurrent desktop edits alone.
-                const beforeTone = store.get('speechToneMode')
-                const beforeStt = store.get('sttEngine')
+                const { speechToneMode: beforeTone, sttEngine: beforeStt,
+                  sourceLanguage: beforeSource, targetLanguage: beforeTarget } = store.store
                 const replaceMlx = !(process.platform === 'darwin' && process.arch === 'arm64') && beforeStt === 'mlx-whisper'
-                const beforeSource = store.get('sourceLanguage')
-                const beforeTarget = store.get('targetLanguage')
                 // Reusing the live pair must not undo a later desktop language edit.
                 const writePair = explicit && !!restart
                 rollbackInit = () => {
@@ -1277,7 +1291,7 @@ export async function startExtensionCompanion(
             }
           }
           // A preceding claim may have failed or been withdrawn while this release waited.
-          const retired = m.op === 'release-capture' && !holdsCapture(subscription)
+          const retired = (m.op === 'release-capture' && !holdsCapture(subscription)) || (m.op === 'stop' && !ownsSession)
           if (joined || retired || m.op === 'settings' || !['translate', 'decode', 'init', 'stop', 'release-capture'].includes(m.op || '')) {
             await operate(localPreempt)
           } else {

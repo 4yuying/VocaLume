@@ -13,6 +13,19 @@ it('keeps brief repeated reactions and normal fast speech', () => {
  expect(isImplausibleTranscript('ご視聴ありがとうございました', 2)).toBe(false)
 })
 
+it('preserves duration, punctuation and UTF-16 loop limits even for very short replies', () => {
+  for (const seconds of [0, -1, Infinity, NaN]) expect(isImplausibleTranscript('OK', seconds)).toBe(true)
+  for (const unit of ['ab', '行、く ', '📻']) {
+    expect(isImplausibleTranscript(unit.repeat(12), 1)).toBe(false)
+    expect(isImplausibleTranscript(unit.repeat(14), 1)).toBe(true)
+    expect(isImplausibleTranscript(unit.repeat(14), 2)).toBe(false)
+    expect(isImplausibleTranscript(unit.repeat(16), 2)).toBe(true)
+  }
+  const unique = Array.from({ length: 49 }, (_, i) => String.fromCharCode(0x4e00 + i)).join('')
+  expect(isImplausibleTranscript(unique.slice(1), .25)).toBe(false)
+  expect(isImplausibleTranscript(unique, .25)).toBe(true)
+})
+
 it('rejects a whole-transcript outro artifact but keeps genuine speech', () => {
   expect(isOutroArtifact('ご視聴ありがとうございました')).toBe(true)
   expect(isOutroArtifact('ご視聴ありがとうございました。')).toBe(true)
