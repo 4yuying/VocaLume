@@ -9,8 +9,10 @@ import { companionEndpoint, startExtensionCompanion } from './extension-companio
 import type { AppContext } from './app-context'
 
 vi.mock('./mdm-config', () => ({ getMdmConfig: () => ({ lockedSttEngine: null }) }))
-vi.mock('./store', () => ({ store: { get: vi.fn((key: string) =>
-  key === 'sourceLanguage' ? 'ja' : key === 'targetLanguage' ? 'zh' : undefined) } }))
+vi.mock('./store', () => {
+  const values: Record<string, string> = { sourceLanguage: 'ja', targetLanguage: 'zh' }
+  return { store: { get: vi.fn((key: string) => values[key]), get store() { return { ...values } } } }
+})
 vi.mock('./ipc/pipeline-ipc', () => ({ startPipeline: vi.fn(async () => ({ success: true })) }))
 vi.mock('../engines/translator/HunyuanMT15Translator', () => ({ HunyuanMT15Translator: class {
   async initialize() {} async dispose() {} async translate() { return '' }

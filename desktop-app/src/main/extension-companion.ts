@@ -247,6 +247,10 @@ export async function startExtensionCompanion(
     owned = true
     const previousTeardown = teardown
     let priorReleased = false
+    // An idle Stop can interrupt this connection's 7B draft. Leave ordinary
+    // reads, smaller drafts, and work on other connections alone.
+    let switchingDraft: AbortSignal | undefined
+    let stopGeneration = 0
     let startedWork = false
     let ownsSession = false
     let ownerSubscription: string | undefined
@@ -714,9 +718,10 @@ export async function startExtensionCompanion(
         // An earlier init or browser-claim can still acquire it before this release runs.
         // A legacy stop has no subscription. Only init can give this connection
         // a session to stop. Keep the previous owner's teardown barrier intact.
-        if ((m.op === 'stop' && priorReleased && !ownsSession && !pendingCaptures.size) ||
+        if ((m.op === 'stop' && priorReleased && !ownsSession && !pendingCaptures.size && !switchingDraft) ||
             (m.op === 'release-capture' && !holdsCapture(subscription) &&
              (!subscription || ![...pendingCaptures].some(request => request.subscription === subscription)))) {
+          if (ctx.pipeline && m.op === 'stop') stopGeneration++
           send(ctx.pipeline ? { id: m.id, ok: true, result: { stopped: true } }
             : { id: m.id, ok: false, error: 'Desktop pipeline not ready' })
           continue
@@ -811,6 +816,9 @@ export async function startExtensionCompanion(
         if (existing || (pageText ? pendingPages >= PAGE_BACKLOG : pending - pendingPages >= (audioPriority ? 16 : 12))) {
           send({ id: m.id, ok: false, error: 'Desktop queue is full; please retry' }); continue
         }
+        // A rejected Stop must not change the model for queued drafts.
+        if (ctx.pipeline && m.op === 'stop') stopGeneration++
+        const beforeStop = stopGeneration
         const read: PendingRead | undefined = key === undefined ? undefined : { ids: [m.id], promote: new AbortController() }
         if (key !== undefined && read) pendingReads.set(key, read)
         const reply = (value: { ok: boolean; result?: unknown; error?: string }): void => {
@@ -1200,7 +1208,17 @@ export async function startExtensionCompanion(
                 // A draft on a model the captions do not use will occupy the shared
                 // worker with a load that captions would otherwise have to wait for.
                 const displacesCaptions = isDraft && requestedMode !== captionMode
-                if (displacesCaptions && !preempt.aborted) {
+                // Users may also have picked 7B for captions and a smaller model
+                // for drafts. Never promote a queued draft to 7B on an idle Stop.
+                const largeDraft = writtenRequest && displacesCaptions && requestedMode === 'offline-hymt2'
+                // Stop can reach the socket before this request reaches the queue head.
+                // Keep the answer without starting a large load after the acknowledgement.
+                if (largeDraft && beforeStop !== stopGeneration) {
+                  turn?.throwIfAborted()
+                  deferDraft(m.id, m.text, captionMode, writingStyle, japaneseQualityDraft, youtubeGlossary)
+                  deferred = true
+                } else if (displacesCaptions && !preempt.aborted) {
+                  if (largeDraft) switchingDraft = preempt
                   const large = await translatorFor(requestedMode)
                   turn?.throwIfAborted()
                   const signal = japaneseQualityDraft ? AbortSignal.any([preempt, AbortSignal.timeout(4_700)]) : preempt
@@ -1285,6 +1303,7 @@ export async function startExtensionCompanion(
               if (!retryRead && !early) reply({ ok: false, error: error instanceof Error ? error.message : String(error) })
             }
             finally {
+              if (switchingDraft === preempt) switchingDraft = undefined
               if (translatingOpening?.local === localPreempt) translatingOpening = undefined
               // A read that will retry keeps its slot and its text-request count.
               if (!retryRead) settle()
