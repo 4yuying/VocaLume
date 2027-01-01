@@ -5,6 +5,7 @@ vi.mock('electron',()=>({app:{getPath:()=>'/test'}}))
 vi.mock('node:fs', async importOriginal => ({
   ...await importOriginal<typeof import('node:fs')>(),
   existsSync: () => true, mkdirSync: vi.fn(), accessSync: vi.fn(),
+  openSync: () => 42, closeSync: vi.fn(),
   statSync: (path: string) => ({ isFile: () => true, size: path.endsWith('tokens.txt') ? 300000 : 230000000 })
 }))
 vi.mock('sherpa-onnx-node',()=>({default:{OfflineRecognizer:{createAsync:native.createAsync}}}))

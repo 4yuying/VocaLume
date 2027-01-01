@@ -1,6 +1,6 @@
 import { performanceState } from '../../main/performance-state'
 import { spawn, type ChildProcess } from 'node:child_process'
-import { haasPaths } from './haas-library'
+import { haasModels, haasPaths } from './haas-library'
 import { windowsSpeechLaunchOptions } from './windows-speech'
 export { haasPaths } from './haas-library'
 import { access } from 'node:fs/promises'
@@ -70,6 +70,26 @@ async function waitForStartup(ready: Promise<void>, signal?: AbortSignal): Promi
 
 class TemporaryStartupSkipped extends Error {}
 
+function startupWeight(model: string): number {
+  if (process.platform !== 'darwin' || process.arch !== 'arm64') return 0
+  const q = /(?:^|\/)haas-q([58])(?:\.recovered)?\.gguf$/.exec(model)?.[1]
+  return q === '5' ? haasModels.haas5.bytes : q === '8' ? haasModels.haas8.bytes : 0
+}
+
+// The extra CPU recognizer is speculative. Do not budget inactive pages that
+// macOS may reclaim from other apps as immediate space for two model copies.
+// Keep the existing race if we cannot read the darwin memory snapshot.
+function tightStartupBudget(primary: number, extra: number): boolean {
+  if (!primary || !extra || process.platform !== 'darwin' || process.arch !== 'arm64') return false
+  try {
+    if (typeof process.getSystemMemoryInfo !== 'function') return false
+    const { total, free, purgeable } = process.getSystemMemoryInfo() // KiB
+    if (![total, free, purgeable].every(Number.isSafeInteger) || total <= 0 ||
+        free < 0 || purgeable < 0 || free + purgeable > total) return false
+    return (free + purgeable) * 1024 < primary + extra
+  } catch { return false }
+}
+
 function canStartTemporary(): boolean {
   const state = performanceState()
   return !(state.lowPowerMode || state.thermalState === 'critical' || state.thermalState === 'serious' ||
@@ -91,6 +111,7 @@ export class HaasJaEngine implements STTEngine {
   private temporaryUsers = 0
   private startupWaiters?: Set<{ signal?: AbortSignal }>
   private triedCpu = false
+  private primaryWeightBytes = 0
 
   get warming(): boolean { return !this.endpoint && !!this.initPromise }
   private requests = new Set<AbortController>()
@@ -150,6 +171,8 @@ export class HaasJaEngine implements STTEngine {
   private async start(): Promise<void> {
     const generation=this.generation
     const {binary,model,ready}=haasPaths(this.compact)
+    const weight = startupWeight(model)
+    if (!this.startupWaiters) this.primaryWeightBytes = weight
     if(!ready)throw new Error('Haas-ja is unavailable. Open Models to select a Japanese recognizer.')
     await Promise.all([access(binary),access(model)]).catch(()=>{
       throw new Error(`Haas-ja needs the speech runtime and Japanese weights. Open Models and download Q8 or Q5.`)
@@ -158,7 +181,8 @@ export class HaasJaEngine implements STTEngine {
     // Access on a slow volume can outlive every caller or a memory warning.
     // Only the optional CPU helper has waiters. Never interrupt the main load.
     if (this.startupWaiters && (!canStartTemporary() ||
-        ![...this.startupWaiters].some(waiter => !waiter.signal?.aborted))) throw new TemporaryStartupSkipped()
+        ![...this.startupWaiters].some(waiter => !waiter.signal?.aborted) ||
+        tightStartupBudget(this.primaryWeightBytes, weight))) throw new TemporaryStartupSkipped()
     const windows=process.platform==='win32'
     const args=['serve',model,'--host','127.0.0.1','--port','0','--device',this.device || (windows?'auto':'gpu')]
     if(windows)args.push('--threads',String(windowsInferenceThreads().whisper))
@@ -285,9 +309,13 @@ export class HaasJaEngine implements STTEngine {
     if (this.initPromise !== pending || this.endpoint || signal?.aborted) return this
     if (!canStartTemporary()) return this
     if (!this.triedCpu) {
+      // Both devices request the same weights. Check before creating a helper
+      // or resolving its files, then recheck its actual selection after access.
+      if (tightStartupBudget(this.primaryWeightBytes, this.primaryWeightBytes)) return this
       this.triedCpu = true
       this.temporary = new HaasJaEngine(false, 'cpu')
       this.temporary.compact = this.compact
+      this.temporary.primaryWeightBytes = this.primaryWeightBytes
       this.temporary.startupWaiters = new Set()
       if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Live startup: waiting for Metal, local CPU requested')
     }
@@ -353,6 +381,7 @@ export class HaasJaEngine implements STTEngine {
   private clearRuntime(): void {
     this.generation++
     this.captureStart = undefined
+    this.primaryWeightBytes = 0
     this.triedCpu = false
     this.temporaryUsers = 0
     void this.temporary?.dispose()

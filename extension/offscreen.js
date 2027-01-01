@@ -85,7 +85,10 @@ function decode(s,job){
  const covered=s.nativeCoverage&&Date.now()-s.nativeCoverage.end<650&&
   job.speechAt>=s.nativeCoverage.start&&job.audioEndAt<=s.nativeCoverage.end;
  const stalePreview=s.desktop&&Date.now()-job.audioEndAt>LIVE_WAIT_MS;
- if(!job.final&&(s.stopping||stalePreview||covered||s.queue.jobs.some(x=>x.final)||s.previewBudget.remainingMs(performance.now(),s.performance)>0)){
+ // A VAD batch or a retried read may outlive the permission, worker or power budget that admitted it.
+ if(!job.final&&(s.stopping||stalePreview||covered||s.queue.jobs.some(x=>x.final)||
+  (job.glance&&(!s.glances||!s.previewBudget.glanceIntervalMs(s.performance)))||
+  s.previewBudget.remainingMs(performance.now(),s.performance)>0)){
   s.previewsSkipped++;const next=s.queue.takeFresh(Date.now(),s.epoch);if(next)decode(s,next);else finishDrain(s);return;
  }
  if(!s.recording&&!s.desktop&&Date.now()-job.audioEndAt>4000){s.expired++;return;}
@@ -118,7 +121,7 @@ function sample(s,data,syntheticSilence=false){
  if(active!==s||s.inputFlushed)return;
  s.frames++;
  if(syntheticSilence)s.level=0;
- else{let energy=0;for(const v of data)energy+=v*v;s.level=Math.sqrt(energy/data.length);}
+ else{let energy=0;for(let i=0;i<data.length;i++){const v=data[i];energy+=v*v;}s.level=Math.sqrt(energy/data.length);}
  // The detector and its sample clock outlive a decoder restart. Keep the
  // onset during warmup. Browser live finals still use the two-job, four-second queue.
  if(!s.receiving){s.receiving=true;resetAudio(s,Date.now()-1000*data.length/s.context.sampleRate);}
@@ -230,7 +233,9 @@ function initializeWorker(s){
   }
   if(data.type==='ready'){
    if(s.ready)return;
-   clearTimeout(s.timeout);s.ready=true;s.glances=s.desktop&&data.glances===true;s.model=data.model;s.dtype=data.dtype;
+   clearTimeout(s.timeout);s.ready=true;s.model=data.model;s.dtype=data.dtype;
+   // A power change may already have superseded this worker's ready reply.
+   if(worker.glanceRevision===undefined)s.glances=s.desktop&&data.glances===true&&data.translationEnabled!==false;
    const text=!s.cpu&&(s.profileFallback||data.fallback)
     ?data.model+' 已回到 FP32，等待人聲'
     :data.model+(data.dtype?' '+data.dtype:'')+(s.cpu?' (CPU)':'')+' 已就緒，等待人聲';
@@ -239,6 +244,11 @@ function initializeWorker(s){
    expireStartupJobs(s);
    s.everReady=true;
    const next=s.queue.takeFresh(Date.now(),s.epoch);if(next)decode(s,next);return;
+  }
+  if(data.type==='error'&&s.workerUsesZipformer&&!s.ready&&data.code==='KO_CACHE_BODY'){
+   // Restarting here could download Whisper while memory is already tight.
+   send(s,'speech-error',{error:'韓文語音模型快取讀取中斷，請稍後重新開始字幕。'});
+   stop();return;
   }
   if(data.type==='error'){restartWorker(s,data.error);return;}
   if(data.type==='partial'){
@@ -262,8 +272,11 @@ function initializeWorker(s){
   if(job?.final)s.metrics.add('finalDecodeMs',s.decodeMs);
   // Guided captions end where the words do, so a repeated hypothesis still matters.
   if(job&&!job.glance)s.previewBudget.observeSource(data.guide?'':data.text||'',job.final);
-  // The App was finishing the caption before and did not hear this one yet.
-  if(job&&data.busy)s.vad?.postMessage({type:'refused',epoch:job.epoch,id:job.id,utteranceId:job.utteranceId});
+  if(job&&data.busy){
+   // Only an ordinary preview advanced the detector's retry position. A
+   // refused extra look must not rewind a successful ordinary reading.
+   if(!job.glance)s.vad?.postMessage({type:'refused',epoch:job.epoch,id:job.id,utteranceId:job.utteranceId});
+  }
   else if(job&&(data.text||data.guide))s.vad?.postMessage({type:'transcript',epoch:job.epoch,id:job.id,utteranceId:job.utteranceId,sampleCount:job.sampleCount,text:data.text,guide:data.guide});
   if(job&&(s.recording||Date.now()-job.audioEndAt<5000)){
    if(s.desktop&&data.text&&s.lastId!==job.id){s.lastId=job.id;s.metrics.add('firstJapaneseMs',Date.now()-job.speechAt);s.metrics.add('audioLagMs',Date.now()-job.audioEndAt);}
@@ -386,6 +399,26 @@ function monitor(s){
 // tab, the session or any setting. A paused or skipped stretch becomes silence
 // so an unfinished sentence still ends.
 const PLAYER_RATE=16000,PLAYER_FRAME=2048;
+// A padded packet carries exactly 2048 signed little-endian samples.
+// A damaged packet must not start the silence timer or enter the detector.
+function decodePlayerFrame(pcm){
+ if(typeof pcm!=='string'||pcm.length!==5464||!pcm.endsWith('=='))return;
+ let raw;
+ try{raw=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(pcm):atob(pcm);}
+ catch(error){
+  if(error?.name==='InvalidCharacterError'||error?.name==='SyntaxError')return;
+  throw error;
+ }
+ if(raw.length!==PLAYER_FRAME*2)return;
+ const data=new Float32Array(PLAYER_FRAME);
+ if(typeof raw==='string'){
+  for(let i=0;i<PLAYER_FRAME;i++){const v=raw.charCodeAt(i*2)|raw.charCodeAt(i*2+1)<<8;data[i]=(v>32767?v-65536:v)/32768;}
+ }else{
+  const view=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);
+  for(let i=0;i<PLAYER_FRAME;i++)data[i]=view.getInt16(i*2,true)/32768;
+ }
+ return data;
+}
 const PLAYER_ERRORS={protected:'這部影片受版權保護，無法使用「僅影片聲音」',unsupported:'這個瀏覽器無法只擷取影片聲音，請改用「語音辨識」'};
 function startPlayer(s,m){
  s.context={sampleRate:PLAYER_RATE,close:async()=>{}};s.tabId=m.tabId;
@@ -408,9 +441,8 @@ function startPlayer(s,m){
     if(d?.error){send(s,'speech-error',{error:PLAYER_ERRORS[d.error]||PLAYER_ERRORS.unsupported});void stopCapture(true);return;}
     // Unversioned packets are from a page running the previous player script.
     if(d?.timeline!==undefined&&d.timeline!==timeline)return;
-    if(typeof d?.pcm!=='string'||d.pcm.length!==5464)return;
-    const raw=atob(d.pcm),data=new Float32Array(PLAYER_FRAME);
-    for(let i=0;i<PLAYER_FRAME;i++){const v=raw.charCodeAt(i*2)|raw.charCodeAt(i*2+1)<<8;data[i]=(v>32767?v-65536:v)/32768;}
+    const data=decodePlayerFrame(d?.pcm);
+    if(!data)return;
     // Until the first PCM packet there is no timeline or sentence to finish.
     heard=Date.now();idle??=setInterval(fillGap,frameMs);sample(s,data);
    });
@@ -448,6 +480,15 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
    a.playbackLevel=level;
   }
   reply({ok:true,text:{session:a.session,level:a.playbackLevel}});return;
+ }
+ if(m.type==='offscreen-glances'){
+  const a=active,worker=a?.worker;
+  if(s.id===chrome.runtime.id&&a?.desktop&&!a.stopping&&a.owner&&a.owner===m.owner&&
+   worker?.token&&worker.token===m.workerToken&&typeof m.enabled==='boolean'&&
+   Number.isSafeInteger(m.revision)&&m.revision>(worker.glanceRevision??0)){
+   worker.glanceRevision=m.revision;a.glances=m.enabled;
+  }
+  return;
  }
  if(m.type==='offscreen-performance'){
   if(s.id===chrome.runtime.id&&active?.desktop&&m.session===active.session){

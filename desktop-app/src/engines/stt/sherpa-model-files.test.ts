@@ -13,7 +13,7 @@ vi.mock('./whisper-worker-client', () => ({
   }
 }))
 const digest = vi.hoisted(() => vi.fn())
-const unreadable = vi.hoisted(() => new Set<string>())
+const unreadable = vi.hoisted(() => new Map<string, 'stat' | 'access' | 'open'>())
 vi.mock('electron', () => ({ app: { getPath: () => '/test' } }))
 vi.mock('../model-transfer', async importOriginal => ({
   ...await importOriginal<typeof import('../model-transfer')>(), downloadModelAsset: transfer, matches: digest
@@ -32,15 +32,21 @@ vi.mock('node:fs', async importOriginal => ({
   mkdirSync: vi.fn(),
   existsSync: (path: string) => disk.has(path),
   accessSync(path: string) {
-    if (unreadable.has(path)) throw new Error('EACCES')
+    if (unreadable.get(path) === 'access') throw Object.assign(new Error(path), { code: 'EACCES' })
   },
+  openSync(path: string) {
+    if (unreadable.get(path) === 'open') throw Object.assign(new Error(path), { code: 'EBUSY' })
+    return 42
+  },
+  closeSync: vi.fn(),
   lstatSync(path: string) {
     if (!disk.has(path)) throw Object.assign(new Error('missing'), { code: 'ENOENT' })
     return {}
   },
   statSync(path: string, options?: { bigint?: boolean }) {
+    if (unreadable.get(path) === 'stat') throw Object.assign(new Error(path), { code: 'EPERM' })
     const size = disk.get(path)
-    if (size === undefined) throw new Error('missing')
+    if (size === undefined) throw Object.assign(new Error('missing'), { code: 'ENOENT' })
     return { isFile: () => size >= 0, size: options?.bigint ? BigInt(Math.abs(size)) : Math.abs(size) }
   }
 }))
@@ -122,7 +128,7 @@ it.each(['ENOSPC', 'EDQUOT', 'EEXIST', 'notify'])('protects the SenseVoice check
   }
 })
 
-it.each(['before-copy', 'after-copy', 'fresh', 'interrupted'])('does not extract or remove a replacement SenseVoice archive (%s)', async when => {
+it.each(['before-copy', 'after-copy', 'fresh', 'interrupted', 'checkpoint', 'checkpoint-changed'])('does not extract or remove a replacement SenseVoice archive (%s)', async when => {
   const platform = vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
   const saved = current + '.tar.bz2'
   const snapshot = join('/test/staging', basename(saved))
@@ -133,6 +139,11 @@ it.each(['before-copy', 'after-copy', 'fresh', 'interrupted'])('does not extract
     if (when === 'fresh' || when === 'interrupted') {
       disk.set(snapshot, 60)
       return snapshot
+    }
+    if (when === 'checkpoint' || when === 'checkpoint-changed') {
+      disk.set(path, 61)
+      disk.set(path + '.partial', when === 'checkpoint' ? 60 : 61)
+      return path + '.partial'
     }
     disk.set(path, 60)
     if (when === 'before-copy') disk.set(path, 61)
@@ -157,7 +168,7 @@ it.each(['before-copy', 'after-copy', 'fresh', 'interrupted'])('does not extract
   vi.mocked(rm).mockClear()
   try {
     const install = new SenseVoiceSherpaEngine({ modelsRoot: root }).installWeights()
-    if (when === 'before-copy') {
+    if (when === 'before-copy' || when === 'checkpoint-changed') {
       await expect(install).rejects.toThrow('archive changed')
       expect(unpack).not.toHaveBeenCalled()
       expect(rename).not.toHaveBeenCalled()
@@ -172,6 +183,12 @@ it.each(['before-copy', 'after-copy', 'fresh', 'interrupted'])('does not extract
       expect(unpack.mock.calls[0][1][1]).toBe(snapshot)
     }
     expect(transfer).toHaveBeenCalledOnce()
+    if (when === 'checkpoint' || when === 'checkpoint-changed') {
+      expect(copyFile).toHaveBeenCalledTimes(1)
+      expect(copyFile).toHaveBeenCalledWith(saved + '.partial', snapshot, expect.any(Number))
+      expect(disk.get(saved)).toBe(61)
+      expect(disk.get(saved + '.partial')).toBe(when === 'checkpoint' ? 60 : 61)
+    }
     expect(transfer.mock.calls[0][5]).toMatchObject({ verifyExisting: true, archiveSink: snapshot })
     expect(digest).toHaveBeenCalledWith(snapshot, transfer.mock.calls[0][4], undefined)
     expect(vi.mocked(rm).mock.calls.map(([path]) => path)).toEqual(['/test/staging'])
@@ -207,6 +224,47 @@ it('prefers a complete current pair and preserves legacy-only installs', async (
   pair(current + '.recovered')
   expect(await engine.installWeights()).toBe(current + '.recovered')
   expect(transfer).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['darwin', 'model.int8.onnx', 'access'],
+  ['darwin', 'tokens.txt', 'stat'],
+  ['win32', 'tokens.txt', 'open']
+] as const)('blocks automatic SenseVoice download on %s when %s fails %s', async (os, file, probe) => {
+  const platform = vi.spyOn(process, 'platform', 'get').mockReturnValue(os)
+  const engine = new SenseVoiceSherpaEngine({ modelsRoot: root })
+  try {
+    disk.set(current, -1)
+    pair(current)
+    unreadable.set(join(current, file), probe)
+    transfer.mockRejectedValue(new Error('unexpected download'))
+    expect(isSenseVoiceModelInstalled(root)).toBe(false)
+    await expect(engine.initialize()).rejects.toMatchObject({
+      code: 'EACCES', message: expect.stringMatching(/權限.*重試/)
+    })
+    await expect(installModel('sense')).rejects.toMatchObject({ code: 'EACCES' })
+    expect(worker).not.toHaveBeenCalled()
+    pair(legacy)
+    expect(await engine.installWeights()).toBe(legacy)
+    pair(current + '.recovered')
+    expect(await engine.installWeights()).toBe(current + '.recovered')
+    unreadable.clear()
+    expect(await engine.installWeights()).toBe(current)
+    expect(transfer).not.toHaveBeenCalled()
+  } finally {
+    platform.mockRestore()
+    await engine.dispose()
+  }
+})
+
+it.each(['missing', 'short'])('allows SenseVoice repair for a %s vocabulary', async state => {
+  disk.set(current, -1)
+  disk.set(join(current, 'model.int8.onnx'), 230000000)
+  if (state === 'short') disk.set(join(current, 'tokens.txt'), 1)
+  const stop = new Error('fixture stop')
+  transfer.mockRejectedValueOnce(stop)
+  await expect(new SenseVoiceSherpaEngine({ modelsRoot: root }).installWeights()).rejects.toBe(stop)
+  expect(transfer).toHaveBeenCalledOnce()
 })
 
 it('preserves occupied incomplete locations without a transfer', async () => {
@@ -271,10 +329,10 @@ it('passes the exact size and SHA for each missing component', async () => {
 it('preserves a readable legacy pair when the current vocabulary cannot be read', async () => {
   pair(current)
   pair(legacy)
-  unreadable.add(join(current, 'tokens.txt'))
+  unreadable.set(join(current, 'tokens.txt'), 'access')
   const engine = new SenseVoiceSherpaEngine({ installedOnly: true, modelsRoot: root })
   expect(await engine.installWeights()).toBe(legacy)
-  unreadable.add(join(legacy, 'model.int8.onnx'))
+  unreadable.set(join(legacy, 'model.int8.onnx'), 'access')
   await expect(engine.installWeights()).rejects.toThrow(/模型庫/)
   expect(transfer).not.toHaveBeenCalled()
 })

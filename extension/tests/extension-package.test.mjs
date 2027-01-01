@@ -12,7 +12,7 @@ const command=workflow.match(/zip -r \.\.\/beta\/vocalume-extension.zip ([\s\S]*
 assert.ok(command,'extension archive command exists');
 const packagePaths=[...new Set(command.replace(/\\\n/g,' ').trim().split(/\s+/))];
 
-test('beta archive includes local dependencies and only the ONNX runtime used by both browser workers',()=>{
+test('beta archive includes local dependencies for Whisper and the shared Reader/VAD runtime',()=>{
  const files=new Set(packagePaths);
  const directories=[...files].filter(file=>statSync(new URL(file,root)).isDirectory());
  const checkFile=(file,owner)=>{
@@ -20,8 +20,14 @@ test('beta archive includes local dependencies and only the ONNX runtime used by
    `${file} referenced by ${owner} is missing from the beta archive`);
   assert.ok(statSync(new URL(file,root)).isFile(),`${file} must be a file`);
  };
- // whisper-runtime.js is the WebGPU bundle. It loads this same pair when
- // the workers run WebGPU speech recognition or CPU-based Silero VAD.
+ // Reader and Silero share the CPU build. The speech worker still needs asyncify.
+ const vad=readFileSync(new URL('vad-worker.js',root),'utf8');
+ assert.ok(vad.includes("import * as ort from './reader/vendor/ort/ort.wasm.min.mjs';"));
+ for(const name of ['ort.wasm.min.mjs','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm']){
+  const file='reader/vendor/ort/'+name;
+  checkFile(file,'Silero and OCR');
+  assert.ok(statSync(new URL(file,root)).size>0,file);
+ }
  assert.ok(files.has('ort'),'the archive includes the runtime directory');
  assert.deepEqual(readdirSync(new URL('ort/',root)).sort(),[
   'ort-wasm-simd-threaded.asyncify.mjs',

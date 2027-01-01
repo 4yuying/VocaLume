@@ -1,8 +1,8 @@
 import { app } from 'electron'
 import { join } from 'path'
-import { existsSync, lstatSync, mkdirSync, statSync } from 'node:fs'
+import { accessSync, closeSync, constants, existsSync, lstatSync, mkdirSync, openSync, statSync } from 'node:fs'
 import { downloadModelAsset, type TransferOptions } from './model-transfer'
-import { knownDamaged, speechPath, usable } from './speech-files'
+import { pinnedReadiness, speechPath, usable } from './speech-files'
 export { downloadModelAsset } from './model-transfer'
 
 export const MODEL_FILENAME = 'ggml-kotoba-whisper-v2.0-q5_0.bin'
@@ -77,11 +77,25 @@ export function getWhisperVariants(): Record<WhisperVariant, WhisperVariantConfi
   return WHISPER_VARIANTS
 }
 
-export function getModelPath(variant?: WhisperVariant): string {
+function whisperLocation(variant?: WhisperVariant) {
   const config = variant ? WHISPER_VARIANTS[variant] : null
   const filename = config ? config.filename : MODEL_FILENAME
   const spec = config ?? WHISPER_VARIANTS['kotoba-v2.0']
-  return speechPath(join(getModelsDir(), filename), spec.bytes, spec.sha256)
+  const original = join(getModelsDir(), filename)
+  const recovered = original.replace(/\.bin$/, '.recovered.bin')
+  // Prefer the repaired file. Windows may deny opening a file even when R_OK succeeds.
+  const backup = pinnedFile(recovered, spec.bytes, spec.sha256)
+  if (backup === 'ready') return { path: recovered, existingOnly: true }
+  const primary = pinnedFile(original, spec.bytes, spec.sha256)
+  if (primary === 'ready') return { path: original, existingOnly: true }
+  if (primary === 'unreadable' || backup === 'unreadable') {
+    throw Object.assign(new Error('暫時無法讀取 Whisper 模型，請確認檔案存取權限後重試。'), { code: 'EACCES' })
+  }
+  return { path: speechPath(original, spec.bytes, spec.sha256), existingOnly: false }
+}
+
+export function getModelPath(variant?: WhisperVariant): string {
+  return whisperLocation(variant).path
 }
 
 /** Resolving the library at startup must not require a writable profile. */
@@ -294,12 +308,28 @@ export function expectedGGUFBytes(filename: string): number | undefined {
 }
 
 /** Keep existing external model libraries readable. Never publish over a dangling or invalid link. */
-function pinnedFile(path: string, bytes: number, sha?: string): 'missing' | 'ready' | 'invalid' | 'mismatch' {
-  const file = lstatSync(path, { throwIfNoEntry: false })
-  if (!file) return 'missing'
-  const target = file.isSymbolicLink?.() ? statSync(path, { throwIfNoEntry: false }) : file
-  if (target?.isFile() && target.size === bytes && (!sha || !knownDamaged(path, bytes, sha))) return 'ready'
-  return !file.isSymbolicLink?.() && file.isFile() ? 'mismatch' : 'invalid'
+function pinnedFile(path: string, bytes: number, sha: string, recovery = false) {
+  try {
+    const file = lstatSync(path, { throwIfNoEntry: false })
+    if (!file) return 'missing'
+    const linked = file.isSymbolicLink?.()
+    if (linked && recovery) return 'invalid'
+    const target = linked ? statSync(path, { throwIfNoEntry: false }) : file
+    if (!target?.isFile()) return 'invalid'
+    const state = target.size === bytes ? pinnedReadiness(path, bytes, sha) : 'mismatch'
+    if (linked && state === 'mismatch') return 'invalid'
+    if (state === 'unreadable') return state
+    // A short regular file must also be readable before offering a repair.
+    // Windows R_OK can succeed even if the account cannot obtain a read handle.
+    // Probe only at model lookup, never read payload bytes or keep the handle.
+    if (target.size !== bytes) accessSync(path, constants.R_OK)
+    if (process.platform === 'win32') closeSync(openSync(path, 'r'))
+    return state
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === 'EACCES' || code === 'EPERM' || code === 'EBUSY') return 'unreadable'
+    throw error
+  }
 }
 
 // Preserve an older or truncated file. Keep the exact basename for the Metal loaders.
@@ -307,6 +337,7 @@ function pinnedFile(path: string, bytes: number, sha?: string): 'missing' | 'rea
 function pinnedLocation(root: string, filename: string, bytes: number, repair = false) {
   const path = join(root, filename)
   const sha = pinnedGGUF(filename)?.sha256
+  if (!sha) throw new Error('Missing pinned GGUF digest')
   const state = pinnedFile(path, bytes, sha)
   if (state === 'ready' || state === 'invalid') return { path, state }
 
@@ -316,12 +347,13 @@ function pinnedLocation(root: string, filename: string, bytes: number, repair = 
   else if (!dir?.isDirectory()) return { path, state }
 
   const other = join(folder, filename)
-  const candidate = lstatSync(other, { throwIfNoEntry: false })
-  if (candidate?.isFile() && candidate.size === bytes && (!sha || !knownDamaged(other, bytes, sha))) {
-    return { path: other, state: 'ready' as const }
-  }
-  if (candidate && state === 'missing' && !repair) return { path, state: 'pending' as const }
-  if (!candidate && (state === 'mismatch' || lstatSync(other + '.partial', { throwIfNoEntry: false }))) {
+  const candidate = pinnedFile(other, bytes, sha, true)
+  if (candidate === 'ready') return { path: other, state: candidate, existingOnly: state === 'unreadable' }
+  // An unreadable file can become available again. Never start a transfer
+  // or resume a checkpoint merely because access was denied.
+  if (state === 'unreadable' || candidate === 'unreadable') return { path, state: 'unreadable' as const }
+  if (candidate !== 'missing' && state === 'missing' && !repair) return { path, state: 'pending' as const }
+  if (candidate === 'missing' && (state === 'mismatch' || lstatSync(other + '.partial', { throwIfNoEntry: false }))) {
     if (repair) return { path: other, state: 'missing' as const }
     // Moving the damaged original must not restart a paused repair at byte zero.
     if (state === 'missing') return { path: other, state: 'pending' as const }
@@ -346,6 +378,20 @@ export function isGGUFDownloaded(filename: string): boolean {
   return installedGGUFPath(filename) !== undefined
 }
 
+// Direct loader callers do not all pass through the library's IPC error filter.
+function rejectPinnedError(error: unknown): never {
+  const e = error as NodeJS.ErrnoException & { dest?: string }
+  const message = String(e?.message ?? error)
+  const statusLine = /^HTTP\/\d(?:\.\d)? [45]\d\d(?: [A-Za-z ]+)?$/.test(message)
+  if (!e?.path && !e?.dest && (statusLine || message === 'I/O error' || !/[\\/]/.test(message))) throw error
+  const code = typeof e?.code === 'string' && /^E[A-Z0-9_]+$/.test(e.code) ? e.code : undefined
+  throw Object.assign(new Error('暫時無法存取翻譯模型，請稍後重試。'), { code })
+}
+
+function pinnedLookup<T>(lookup: () => T): T {
+  try { return lookup() } catch (error) { return rejectPinnedError(error) }
+}
+
 /**
  * Download a GGUF model with resume support, download lock, and optional SHA256 verification.
  */
@@ -357,9 +403,10 @@ export async function downloadGGUF(
   options?: TransferOptions,
   repair = false
 ): Promise<string> {
-  const root = getGGUFDir()
-  let path = join(root, filename)
   const spec = pinnedGGUF(filename)
+  if (spec) options?.signal?.throwIfAborted()
+  const root = spec ? pinnedLookup(getGGUFDir) : getGGUFDir()
+  const path = join(root, filename)
   const bytes = spec?.bytes
   if (spec && bytes !== undefined) {
     // Some legacy callers pass only a name and URL. Always verify a new pinned weight.
@@ -367,14 +414,23 @@ export async function downloadGGUF(
     sha256 = spec.sha256
     if (options?.bytes !== undefined && options.bytes !== bytes) throw new Error('Conflicting GGUF size')
     options?.signal?.throwIfAborted()
-    const file = pinnedLocation(root, filename, bytes, repair)
+    const file = pinnedLookup(() => pinnedLocation(root, filename, bytes, repair))
+    if (file.state === 'unreadable') {
+      throw Object.assign(new Error('暫時無法讀取翻譯模型，請確認檔案存取權限後重試。'), { code: 'EACCES' })
+    }
     if (file.state === 'pending') throw new Error('翻譯模型修復尚未完成，請在 App 模型庫繼續安裝。')
     if (file.state === 'invalid' || file.state === 'mismatch') {
       throw new Error('Existing GGUF is not a regular file of the expected size. The original was left unchanged.')
     }
     options = { ...options, bytes }
-    if (repair && file.path !== path) options.repairFrom = path
-    path = file.path
+    if ('existingOnly' in file && file.existingOnly) options.existingOnly = true
+    else if (repair && file.path !== path) options.repairFrom = path
+    try {
+      return await downloadModelAsset(file.path, url, filename, onProgress, sha256, options)
+    } catch (error) {
+      options.signal?.throwIfAborted()
+      return rejectPinnedError(error)
+    }
   }
   return downloadModelAsset(path, url, filename, onProgress, sha256, options)
 }
@@ -386,7 +442,7 @@ export async function downloadModel(
   repair = false
 ): Promise<string> {
   const variantConfig = variant ? WHISPER_VARIANTS[variant] : null
-  const modelPath = getModelPath(variant)
+  const { path: modelPath, existingOnly } = whisperLocation(variant)
   const filename = variantConfig ? variantConfig.filename : MODEL_FILENAME
   const url = variantConfig ? variantConfig.url : MODEL_URL
   const label = variantConfig
@@ -395,10 +451,11 @@ export async function downloadModel(
 
   const spec = variantConfig ?? WHISPER_VARIANTS['kotoba-v2.0']
   const original = join(getModelsDir(), filename)
-  if (!repair && modelPath !== original && !usable(modelPath, spec.bytes, spec.sha256)) {
+  if (!repair && modelPath !== original && !existingOnly) {
     throw new Error('請在模型庫確認重新安裝 Whisper。')
   }
   const options: TransferOptions = { bytes: spec.bytes, signal, verifyExisting: true }
-  if (repair && modelPath !== original) options.repairFrom = original
+  if (existingOnly) options.existingOnly = true
+  else if (repair && modelPath !== original) options.repairFrom = original
   return downloadModelAsset(modelPath, url, label, onProgress, spec.sha256, options)
 }

@@ -62,7 +62,8 @@ export class Resampler {
 export class SpeechGain {
  constructor(){this.gain=1;}
  push(frame,out=new Float32Array(frame.length)){
-  let energy=0;for(const x of frame)energy+=x*x;
+  let energy=0;
+  for(let i=0;i<frame.length;i++){const x=frame[i];energy+=x*x;}
   const rms=Math.sqrt(energy/frame.length);
   const target=rms>1e-5?Math.max(1,Math.min(12,.06/rms)):1;
   this.gain+=.2*(target-this.gain);

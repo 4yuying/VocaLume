@@ -78,11 +78,14 @@ test('the voice detector loads its model once, and an init reports a model that 
   class Tensor{constructor(_type,data){this.data=data;}dispose(){}}
   const ort={env:{wasm:{}},Tensor,InferenceSession:{create:async url=>{asked.push(url);if(asked.length<=failures)throw Error('no model');return {run:async()=>({output:new Tensor('',[0]),stateN:new Tensor('',[])})};}}};
   vm.runInNewContext(read('vad-worker.js').replaceAll('import.meta.url','"https://test/"'),{ort,self:worker,postMessage:m=>posted.push(m),URL,Float32Array,BigInt64Array,performance,Resampler,SpeechWindows,SpeechGain});
-  return {posted,asked,say:async m=>{worker.onmessage({data:m});for(let i=0;i<5;i++)await flush();}};
+  return {posted,asked,wasm:ort.env.wasm,say:async m=>{worker.onmessage({data:m});for(let i=0;i<5;i++)await flush();}};
  };
  const init={type:'init',epoch:0,origin:0,rate:48000,desktop:true};
  const fine=run(0);await fine.say({type:'load'});assert.deepEqual(fine.posted,[]);await fine.say(init);
  assert.equal(fine.asked.length,1);assert.equal(fine.posted.at(-1).type,'ready');
+ assert.equal(fine.wasm.wasmPaths,'https://test/reader/vendor/ort/');
+ assert.equal(fine.wasm.numThreads,1);
+ assert.equal(fine.wasm.wasmBinary,undefined);
  const second=run(1);await second.say({type:'load'});await second.say(init);
  assert.equal(second.asked.length,2);assert.equal(second.posted.at(-1).type,'ready');
  const broken=run(2);await broken.say({type:'load'});assert.deepEqual(broken.posted,[]);await broken.say(init);

@@ -255,6 +255,41 @@ it('requires a separate foreground and an unchanged full lexical reply', () => {
 
 import { OverlappingSpeech } from './OverlappingSpeech'
 import { WhisperWorkerClient } from '../engines/stt/whisper-worker-client'
+it.each(['complete', 'reset'])('keeps the hinted third reading within the active overlap check (%s)', async mode => {
+  vi.useFakeTimers()
+  const pcm = new Float32Array(64000)
+  const worker = vi.spyOn(WhisperWorkerClient.prototype, 'transcribe').mockResolvedValue({ tracks:[pcm,pcm], cuts:[], original:[] })
+  const processor = new OverlappingSpeech()
+  const cue = { guided:true as const, segment:'live:1', speechSeconds:3, captureStartSample:0, captureEndSample:64000 }
+  const heard = [main, '風ルーンと星ルームをクラフトしてるんで選んでください']
+  const check = Promise.withResolvers<{ text:string }>()
+  const stt = {
+    recognizeWords: async () => [{ text:heard.shift(), start:.4, end:3 }],
+    processAudio: vi.fn().mockResolvedValue({ text:'風ローンと星ルーンを選択するんで' }),
+    recognizeWithHints: vi.fn().mockReturnValue(check.promise)
+  }
+  const translator = { translate:vi.fn().mockResolvedValue('製作風符文和星符文') }
+  const publish = vi.fn()
+  try {
+    processor.push(pcm, cue, { stt, translator, glossary:[], publish,
+      current:()=>true } as unknown as Parameters<OverlappingSpeech['push']>[2], true)
+    processor.remember(main, cue)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(stt.recognizeWithHints).toHaveBeenCalledOnce()
+    const signal = stt.recognizeWithHints.mock.calls[0][3] as AbortSignal
+    expect(signal).toBe(stt.processAudio.mock.calls[0][3])
+    expect(signal.aborted).toBe(false)
+    if (mode === 'reset') processor.reset()
+    expect(signal.aborted).toBe(mode === 'reset')
+    // Even an engine that ignores cancellation can return the old result.
+    check.resolve({ text:'風ルーンと星ルーンをクラフトするんで' })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(translator.translate).toHaveBeenCalledTimes(mode === 'reset' ? 0 : 1)
+    expect(publish).toHaveBeenCalledTimes(mode === 'reset' ? 0 : 1)
+    if (mode === 'complete') expect(publish).toHaveBeenCalledWith('風ルーンと星ルーンをクラフト','製作風符文和星符文')
+  } finally { processor.reset(); worker.mockRestore(); vi.useRealTimers() }
+})
+
 it.each(['late', 'reset', 'duplicate'])('matches a delayed real caption only in its own session (%s)', async mode => {
   vi.useFakeTimers()
   const pcm = new Float32Array(64000)

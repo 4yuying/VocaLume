@@ -213,3 +213,108 @@ test('a single guided first read is gated by language, desktop budget and power 
   await call({type:'offscreen-stop'});
  }
 });
+
+async function extraReadSession(){
+ let listener,capture,restart;const workers=[];
+ class Worker{constructor(url){this.url=url;this.posts=[];workers.push(this);}postMessage(m){this.posts.push(m);}terminate(){}}
+ class AudioContext{constructor(){this.sampleRate=48000;this.audioWorklet={addModule:async()=>{}};}resume(){}createMediaStreamSource(){return {connect(){},disconnect(){}};}close(){return Promise.resolve();}}
+ class AudioWorkletNode{constructor(){this.port={};capture=this;}connect(){}disconnect(){}}
+ const track={stop(){}};
+ const chrome={runtime:{id:'test',sendMessage:async()=>({ok:true}),onMessage:{addListener:f=>listener=f}}};
+ const src=fs.readFileSync(new URL('../offscreen.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'');
+ let now=0;
+ const timeout=(fn,ms)=>{if(ms===250)restart=fn;return fn;};
+ class DesktopWorker extends Worker{constructor(){super('speech-desktop');this.token=workers.length===2?'worker-A':'worker-B';}}
+ vm.runInNewContext(src,{chrome,Worker,DesktopWorker,AudioContext,AudioWorkletNode,navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[track],getAudioTracks:()=>[track]})}},SpeechResultFilter,cleanText,Agreement,DecodeQueue,Measurements,PreviewBudget,Date,performance:{now:()=>now},setTimeout:timeout,clearTimeout(fn){if(fn===restart)restart=null;},setInterval:()=>1,clearInterval(){}});
+ const call=m=>new Promise(r=>listener(m,{},r));
+ const nominal={memoryPressure:'nominal',thermalState:'nominal',speedLimit:100,lowPowerMode:false,previewsPaused:false,previewFloorMs:0,previewDutyCycle:.85};
+ await call({type:'offscreen-start',session:'one',streamId:'test',mode:'desktop',sourceLanguage:'ja',performance:nominal});
+ const [vad]=workers;
+ vad.onmessage({data:{type:'ready'}});
+ const sample=beforeProcessed=>{
+  now+=1000;
+  capture.port.onmessage({data:new Float32Array(2048)});
+  const x=vad.posts.at(-1);
+  assert.equal(x.type,'audio');
+  beforeProcessed?.();
+  vad.onmessage({data:{type:'processed',epoch:x.epoch,probability:.9,vadMs:1}});
+  return {ordinary:x.allowPreview,extra:x.glance>0};
+ };
+ return {sample,call,ready:(glances,translationEnabled)=>workers.at(-1).onmessage({data:{type:'ready',glances,translationEnabled,model:'test'}}),
+  segment:(id,flags={})=>vad.onmessage({data:{type:'segment',job:{epoch:1,id,utteranceId:id,final:false,
+   audio:new Float32Array(16000),audioEndAt:Date.now(),speechAt:Date.now()-1000,sampleCount:16000,...flags}}}),
+  decoded:()=>workers.at(-1).posts.filter(m=>m.type==='decode').map(m=>m.id),
+  complete:id=>workers.at(-1).onmessage({data:{type:'result',id,text:'こんにちは'}}),
+  replace:()=>{workers.at(-1).onerror();assert.ok(restart);restart();assert.equal(workers.at(-1).token,'worker-B');},
+  pressure:state=>listener({type:'offscreen-performance',session:'one',performance:{...nominal,...state}},{id:'test'},()=>{}),
+  signal:(revision,enabled,extra={},sender={id:'test'})=>listener({type:'offscreen-glances',owner:'one',workerToken:'worker-A',revision,enabled,...extra},sender,()=>{})};
+}
+
+test('desktop extra reads track permission, reject stale controls and keep regular recognition',async()=>{
+ const x=await extraReadSession();
+ await x.ready(true);
+ assert.deepEqual(x.sample(),{ordinary:true,extra:true});
+ x.signal(2,false);
+ assert.deepEqual(x.sample(),{ordinary:true,extra:false});
+ x.signal(1,true);
+ x.signal(2,true);
+ x.signal(3,true,{owner:'different'});
+ x.signal(3,true,{workerToken:'different'});
+ x.signal(3,true,{}, {id:'other'});
+ x.signal(3,true,{}, {id:'test',tab:{id:5}});
+ x.signal(3,true,{}, {});
+ x.signal(3,1);
+ x.signal(-1,true);
+ x.signal(Infinity,true);
+ assert.deepEqual(x.sample(),{ordinary:true,extra:false});
+ x.signal(3,true);
+ assert.deepEqual(x.sample(),{ordinary:true,extra:true});
+ await x.call({type:'offscreen-stop'});
+});
+test('older worker-ready does not override a newer power control',async()=>{
+ for(const enabled of [true,false]){
+  const x=await extraReadSession();
+  x.signal(2,enabled);
+  await x.ready(!enabled);
+  assert.deepEqual(x.sample(),{ordinary:true,extra:enabled});
+  await x.call({type:'offscreen-stop'});
+ }
+});
+
+test('a delayed extra segment rechecks permission and pressure without blocking ordinary or final reads',async()=>{
+ for(const change of [x=>x.signal(1,false),x=>x.pressure({thermalState:'fair'}),x=>x.pressure({lowPowerMode:true})]){
+  const x=await extraReadSession();
+  await x.ready(true);
+  const sent=x.sample(()=>{change(x);x.segment(1,{glance:true});});
+  assert.equal(sent.extra,true);
+  assert.deepEqual(x.decoded(),[]);
+  x.segment(2);await x.complete(2);
+  x.segment(3,{final:true});
+  assert.deepEqual(x.decoded(),[2,3]);
+  await x.call({type:'offscreen-stop'});
+ }
+});
+
+test('a replacement worker without extra reads must not retry a failed glance',async()=>{
+ const x=await extraReadSession();
+ await x.ready(true);
+ assert.equal(x.sample().extra,true);
+ x.segment(1,{glance:true});
+ assert.deepEqual(x.decoded(),[1]);
+ x.replace();
+ await x.ready(undefined);
+ assert.deepEqual(x.decoded(),[]);
+ x.segment(2);await x.complete(2);
+ x.segment(3,{final:true});
+ assert.deepEqual(x.decoded(),[2,3]);
+ await x.call({type:'offscreen-stop'});
+});
+
+test('explicit source-only readiness overrides an extra-read flag, omitted power stays compatible',async()=>{
+ for(const enabled of [undefined,true,false]){
+  const x=await extraReadSession();
+  await x.ready(true,enabled);
+  assert.deepEqual(x.sample(),{ordinary:true,extra:enabled!==false});
+  await x.call({type:'offscreen-stop'});
+ }
+});

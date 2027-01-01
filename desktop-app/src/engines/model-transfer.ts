@@ -10,6 +10,8 @@ export type TransferOptions = {
   bytes?: number
   signal?: AbortSignal
   verifyExisting?: boolean
+  /** A readable fallback for a denied original must never promote a partial or start a download. */
+  existingOnly?: boolean
   /** Fresh archives are for a single private extractor. Keep the original resume path. */
   archiveSink?: string
   /** Original catalog path when an explicit repair targets a different file. */
@@ -91,17 +93,30 @@ export async function importWeight(
 
 async function transfer(
   path: string, url: string, label: string, progress: Progress | undefined, sha: string | undefined,
-  { signal, bytes, verifyExisting, repairFrom, reuseOriginal, archiveSink }: TransferOptions
+  { signal, bytes, verifyExisting, repairFrom, reuseOriginal, archiveSink, existingOnly }: TransferOptions
 ): Promise<string> {
   signal?.throwIfAborted()
+  const part = path + '.partial'
   const size = readSize(path)
   if (size !== undefined) {
     if (!size || (bytes && size !== bytes) || (sha && verifyExisting && !(await matches(path, sha, signal)))) {
+      // A damaged shared archive may coexist with a complete checkpoint. Leave
+      // both in place. The extractor copies and rechecks this source privately.
+      if (archiveSink && archiveSink !== part && verifyExisting && sha) {
+        const saved = readSize(part, true)
+        if (saved && (bytes === undefined || saved === bytes) && await matches(part, sha, signal)) {
+          signal?.throwIfAborted()
+          return part
+        }
+      }
       throw new InvalidAsset('The installed file is incomplete or damaged. Original file preserved.')
     }
     return path
   }
-  const part = path + '.partial'
+  if (existingOnly) {
+    signal?.throwIfAborted()
+    throw Object.assign(new InvalidAsset('The local fallback is no longer available.'), { code: 'EACCES' })
+  }
   const finish = async (source = part): Promise<string> => {
     signal?.throwIfAborted()
     // An existing catalog archive is read-only. A new one can go straight to
@@ -259,7 +274,7 @@ export async function downloadModelAsset(
   if (options.archiveSink !== undefined && (!options.archiveSink || !sha || !options.verifyExisting || options.repairFrom)) {
     throw new InvalidAsset('Invalid archive request')
   }
-  const signature = JSON.stringify([url, sha, options.bytes, options.archiveSink])
+  const signature = JSON.stringify([url, sha, options.bytes, options.archiveSink, !!options.existingOnly])
   const existing = inFlight.get(path)
   if (existing) {
     if (existing.signature !== signature) throw new InvalidAsset('Conflicting download')

@@ -103,6 +103,9 @@
         if (now) urgentRunning--;
         if (job.selection) activeSelections.delete(job);
         pump();
+        // A selection can finish after the review batch that yielded to it.
+        // Resume only after foreground requests drain. Recheck the live page.
+        if (now && !running && page.active && settings.review) pumpReviews();
       });
     }
   }
@@ -1597,7 +1600,10 @@
       }
       // A recycled card can be the same element with a new registration.
       const nextCopy = error?.parkCopy || error?.copy;
-      const hiddenCopy = nextCopy && document.visibilityState !== 'visible';
+      // A temporarily hidden card may wait for re-entry, never dispatch from here.
+      const hiddenCopy = nextCopy && (document.visibilityState !== 'visible' ||
+        (element.isConnected && element.checkVisibility?.({opacityProperty:true, visibilityProperty:true}) === false &&
+          !deniedPageRoot(element) && !element.querySelector(deniedPageArea) && blockSource(element) === source));
       if ((error?.parkCopy || (error?.lostOwner && error.lostOwner !== entry)) &&
           page.blocks.get(element) === entry && page.active && extensionOn && !contextLost &&
           !recovering && !entry.fill && element.isConnected &&
@@ -1747,7 +1753,7 @@
   // and near the view again with the same model, and sends a new text where one is clearly better.
   const REVIEWS = 6;
   const looks = new Map(), unread = new Set();
-  let reviewing = 0;
+  let reviewing = 0, reviewScheduled = false;
   function rememberLook(key, look) {
     looks.set(key, look);
     if (looks.size > 600) looks.delete(looks.keys().next().value);
@@ -1803,7 +1809,8 @@
     try {
       const values = await Promise.all(look.parts.map(async ({text, heading}) => String((await chrome.runtime.sendMessage({
         type: 'reader-review', text, direction: look.direction, pageRun: look.run, ...(heading && {pageHeading: heading})}))?.text || '')));
-      if (!values.some(Boolean)) return;
+      // The initial pass already joined and formatted these exact parts.
+      if (!values.some((value, i) => value && value !== look.parts[i].value)) return;
       const value = look.joined(look.parts.map((part, index) => values[index] || part.value));
       if (!value || value === source) return;
       for (const [owner, block, node] of targets) {
@@ -1813,7 +1820,18 @@
         if (translated && translated !== original && translated !== source && current(owner, block, node)) renderBlock(owner, translated);
       }
     } catch (error) { if (/context invalidated/iu.test(error?.message || '')) contextLost = true; }
-    finally { reviewing--; pumpReviews(); }
+    finally {
+      reviewing--;
+      // Several replies can settle together. Share one fresh layout pass,
+      // without keeping a node or a rank across a scroll or page change.
+      if (unread.size && !reviewScheduled) {
+        reviewScheduled = true;
+        void Promise.resolve().then(() => {
+          reviewScheduled = false;
+          pumpReviews();
+        });
+      }
+    }
   }
   function updatePagePill() {
     if (!top || !page.active || page.dismissed) return;

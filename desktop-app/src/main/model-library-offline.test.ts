@@ -10,7 +10,8 @@ import type { AppContext } from './app-context'
 // The real library IPC, model catalog, downloader, transfer and SHA checks run.
 type Handler = (event: unknown, ...args: unknown[]) => ModelStatus | Promise<ModelStatus>
 const fixture = vi.hoisted(() => ({
-  root: '', saved: '{}', writeError: '', picked: '', sense: false, handlers: new Map<string, Handler>()
+  deniedRead: '', moveAtTransfer: '', onDeniedRead: undefined as (() => void) | undefined,
+  root: '', saved: '{}', writeError: '', unreadable: '', deniedOpen: '', picked: '', sense: false, handlers: new Map<string, Handler>()
 }))
 vi.mock('electron', () => ({
   app: { getPath(key: string) {
@@ -44,7 +45,31 @@ vi.mock('../engines/stt/SenseVoiceSherpaEngine', () => ({ isSenseVoiceModelInsta
 vi.mock('../engines/stt/KoreanZipformerEngine', () => ({ isKoreanZipformerModelInstalled: () => false }))
 vi.mock('node:fs', async importOriginal => {
   const actual = await importOriginal<typeof import('node:fs')>()
-  return { ...actual, createWriteStream(...args: Parameters<typeof actual.createWriteStream>) {
+  return { ...actual, accessSync(...args: Parameters<typeof actual.accessSync>) {
+    if (fixture.unreadable && args[0] === fixture.unreadable) {
+      throw Object.assign(new Error('simulated permission change'), { code: 'EACCES' })
+    }
+    return actual.accessSync(...args)
+  }, openSync(...args: Parameters<typeof actual.openSync>) {
+    if (fixture.deniedOpen && args[0] === fixture.deniedOpen) {
+      throw Object.assign(new Error('open denied ' + fixture.deniedOpen), { code: 'EACCES', path: fixture.deniedOpen })
+    }
+    return actual.openSync(...args)
+  }, createReadStream(...args: Parameters<typeof actual.createReadStream>) {
+    if (fixture.deniedRead && args[0] === fixture.deniedRead) {
+      fixture.onDeniedRead?.()
+      throw Object.assign(new Error('read denied ' + fixture.deniedRead), { code: 'EACCES', path: fixture.deniedRead })
+    }
+    return actual.createReadStream(...args)
+  }, statSync(...args: Parameters<typeof actual.statSync>) {
+    // The initial receipt checks bigint metadata. Move the six-byte fixture
+    // only at the later bare stat used by the real transfer.
+    if (fixture.moveAtTransfer && args[0] === fixture.moveAtTransfer && args.length === 1) {
+      actual.renameSync(fixture.moveAtTransfer, fixture.moveAtTransfer + '.moved')
+      fixture.moveAtTransfer = ''
+    }
+    return actual.statSync(...args)
+  }, createWriteStream(...args: Parameters<typeof actual.createWriteStream>) {
     if (fixture.writeError && args[0] === join(fixture.root, 'models', 'fixture.bin.partial')) {
       throw Object.assign(new Error('simulated write failure'), { code: fixture.writeError })
     }
@@ -67,6 +92,11 @@ beforeEach(() => {
   fixture.root = mkdtempSync(join(tmpdir(), 'vl-library-ipc-'))
   fixture.saved = '{}'
   fixture.writeError = ''
+  fixture.unreadable = ''
+  fixture.deniedOpen = ''
+  fixture.deniedRead = ''
+  fixture.moveAtTransfer = ''
+  fixture.onDeniedRead = undefined
   fixture.picked = ''
   fixture.sense = false
   receipts.clear()
@@ -229,6 +259,52 @@ it('switches models independently in all five languages after a local import and
   expect(request).toHaveBeenCalledTimes(2)
 })
 
+it('does not redownload a shared Whisper file on install after a temporary read denial', async () => {
+  let api = await boot()
+  api.downloader.getModelsDir()
+  writeFileSync(file(), payload)
+  await api.select('zh')
+  await api.select('en')
+  fixture.unreadable = file()
+  api = await boot()
+  expect(() => api.resolved('zh')).toThrow(/模型庫/)
+  expect(request).not.toHaveBeenCalled()
+
+  request.mockResolvedValueOnce(new Response(payload))
+  const result = await api.install().catch((error: unknown) => error)
+  expect(request).not.toHaveBeenCalled()
+  expect(result).toMatchObject({ code: 'EACCES' })
+  expect((await api.status()).failureReason).toBe('fileAccess')
+  fixture.unreadable = ''
+  expect(api.resolved('zh')).toBe(file())
+  expect(api.resolved('en')).toBe(file())
+})
+
+it.each(['fixture.bin', 'fixture.recovered.bin'])('does not redownload an inaccessible %s on Windows', async name => {
+  vi.stubGlobal('process', Object.create(process, { platform: { value: 'win32' }, arch: { value: 'x64' } }))
+  const api = await boot()
+  const path = join(api.downloader.getModelsDir(), name)
+  for (const data of [payload, '01']) {
+    writeFileSync(path, data)
+    fixture.deniedOpen = path
+    await expect(api.install()).rejects.toMatchObject({ code: 'EACCES' })
+    expect(request).not.toHaveBeenCalled()
+    expect(readFileSync(path, 'utf8')).toBe(data)
+  }
+})
+
+it('uses a readable repaired Whisper file if the original is temporarily inaccessible', async () => {
+  const api = await boot()
+  const path = join(api.downloader.getModelsDir(), 'fixture.recovered.bin')
+  writeFileSync(file(), payload)
+  writeFileSync(path, payload)
+  fixture.unreadable = file()
+  await api.install()
+  expect(request).not.toHaveBeenCalled()
+  await api.select('en')
+  expect(api.resolved('en')).toBe(path)
+})
+
 it('rejects an equal-size replacement at selection, preserves old choices and repairs only after explicit install', async () => {
   let api = await boot()
   request.mockResolvedValueOnce(new Response(payload))
@@ -331,6 +407,153 @@ async function bootText(id: 'plamo' | 'hymt') {
   const { filename } = Object.assign(variants.Q4_K_M, { bytes: payload.length, sha256, url })
   return { ...api, filename }
 }
+
+it.each(['plamo', 'hymt'] as const)('redacts a denied full %s checkpoint, prioritizes abort, and reuses it on recovery', async id => {
+  const api = await bootText(id)
+  const root = api.downloader.getGGUFDir()
+  const original = join(root, api.filename)
+  const part = original + '.partial'
+  writeFileSync(part, payload)
+  fixture.deniedRead = part
+  const failure = await api.downloader.downloadGGUF(api.filename, url).then(() => null, error => error)
+  expect(failure).toMatchObject({ code: 'EACCES' })
+  expect(failure.message).not.toContain(root)
+  for (const key of ['path', 'dest', 'cause']) expect(failure).not.toHaveProperty(key)
+  await expect(api.installText(id)).rejects.toMatchObject({ code: 'EACCES' })
+  expect((await api.status()).failureReason).toBe('fileAccess')
+  const controller = new AbortController()
+  const reason = new Error('cancel during verification')
+  fixture.onDeniedRead = () => controller.abort(reason)
+  await expect(api.downloader.downloadGGUF(api.filename, url, undefined, sha256, { signal: controller.signal }))
+    .rejects.toBe(reason)
+  expect(existsSync(original)).toBe(false)
+  expect(readFileSync(part, 'utf8')).toBe(payload)
+  expect(receipts.size).toBe(0)
+  fixture.deniedRead = ''
+  await expect(api.downloader.downloadGGUF(api.filename, url)).resolves.toBe(original)
+  expect((await api.status()).installed).toContain(id)
+  expect(readFileSync(original, 'utf8')).toBe(payload)
+  expect(request).not.toHaveBeenCalled()
+})
+
+it.each(['plamo', 'hymt'] as const)('never fetches %s if a permission fallback disappears before the transfer', async id => {
+  const api = await bootText(id)
+  const root = api.downloader.getGGUFDir()
+  const original = join(root, api.filename)
+  const folder = join(root, '.recovered')
+  const other = join(folder, api.filename)
+  mkdirSync(folder)
+  writeFileSync(original, payload)
+  writeFileSync(other, payload)
+  writeFileSync(other + '.partial', '012')
+  fixture.unreadable = original
+  request.mockImplementation(async () => suffix())
+  for (const repair of [false, true]) {
+    expect((await api.status()).installed).toContain(id)
+    expect(api.downloader.installedGGUFPath(api.filename)).toBe(other)
+    fixture.moveAtTransfer = other
+    await expect(api.downloader.downloadGGUF(api.filename, url, undefined, sha256,
+      { verifyExisting: repair }, repair)).rejects.toMatchObject({ code: 'EACCES' })
+    expect(fixture.moveAtTransfer).toBe('')
+    expect(request).not.toHaveBeenCalled()
+    expect((await api.status()).installed).not.toContain(id)
+    expect(readFileSync(original, 'utf8')).toBe(payload)
+    expect(readFileSync(other + '.partial', 'utf8')).toBe('012')
+    expect(readFileSync(other + '.moved', 'utf8')).toBe(payload)
+    renameSync(other + '.moved', other)
+  }
+  expect((await api.status()).installed).toContain(id)
+  fixture.unreadable = ''
+  expect(api.downloader.installedGGUFPath(api.filename)).toBe(original)
+  expect(receipts.size).toBe(0)
+  expect(request).not.toHaveBeenCalled()
+})
+
+it.each(['plamo', 'hymt'] as const)('rechecks %s access after restart without discarding receipts or redownloading', async id => {
+  let api = await bootText(id)
+  const root = api.downloader.getGGUFDir()
+  const path = join(root, api.filename)
+  const other = join(root, '.recovered', api.filename)
+  writeFileSync(path, payload)
+  await api.installText(id)
+  expect(receipts.size).toBe(1)
+  fixture.unreadable = path
+  api = await bootText(id)
+  expect((await api.status()).installed).not.toContain(id)
+  await expect(api.installText(id)).rejects.toMatchObject({ code: 'EACCES' })
+  expect((await api.status()).failureReason).toBe('fileAccess')
+  expect(existsSync(join(root, '.recovered'))).toBe(false)
+  mkdirSync(join(root, '.recovered'))
+  writeFileSync(other, payload)
+  expect(api.downloader.installedGGUFPath(api.filename)).toBe(other)
+  expect(await api.downloader.downloadGGUF(api.filename, url)).toBe(other)
+  expect((await api.installText(id)).installed).toContain(id)
+  fixture.unreadable = ''
+  expect(api.downloader.installedGGUFPath(api.filename)).toBe(path)
+  expect(Array.from(receipts.values(), r => r.valid)).toEqual([true, true])
+  expect(readFileSync(path, 'utf8')).toBe(payload)
+  expect(readFileSync(other, 'utf8')).toBe(payload)
+  expect(request).not.toHaveBeenCalled()
+})
+
+it.each(['plamo', 'hymt'] as const)('respects Windows open denial for %s despite access success, including a short file', async id => {
+  vi.stubGlobal('process', Object.create(process, { platform: { value: 'win32' }, arch: { value: 'x64' } }))
+  let api = await bootText(id)
+  const root = api.downloader.getGGUFDir()
+  const original = join(root, api.filename)
+  const folder = join(root, '.recovered')
+  const other = join(folder, api.filename)
+  writeFileSync(original, payload)
+  await api.installText(id)
+  expect(receipts.size).toBe(1)
+  fixture.deniedOpen = original
+  api = await bootText(id)
+  for (const contents of [payload, '01']) {
+    if (contents !== payload) writeFileSync(original, contents)
+    expect((await api.status()).installed).not.toContain(id)
+    const error = await api.installText(id).then(() => null, failure => failure)
+    expect(error).toMatchObject({ code: 'EACCES' })
+    expect(error.message).not.toContain(root)
+    expect(error).not.toHaveProperty('path')
+    expect((await api.status()).failureReason).toBe('fileAccess')
+    expect(existsSync(folder)).toBe(false)
+    expect(readFileSync(original, 'utf8')).toBe(contents)
+    expect(request).not.toHaveBeenCalled()
+  }
+  mkdirSync(folder)
+  writeFileSync(other, payload)
+  expect((await api.installText(id)).installed).toContain(id)
+  expect(api.downloader.installedGGUFPath(api.filename)).toBe(other)
+  expect(receipts.size).toBe(2)
+  fixture.deniedOpen = other
+  writeFileSync(other + '.partial', '012')
+  await expect(api.installText(id)).rejects.toMatchObject({ code: 'EACCES' })
+  expect(readFileSync(other + '.partial', 'utf8')).toBe('012')
+  expect(readFileSync(original, 'utf8')).toBe('01')
+  expect(readFileSync(other, 'utf8')).toBe(payload)
+  expect(request).not.toHaveBeenCalled()
+})
+
+it.each(['plamo', 'hymt'] as const)('preserves an unreadable %s recovery and its checkpoint when the original is absent', async id => {
+  const api = await bootText(id)
+  const root = api.downloader.getGGUFDir()
+  const other = join(root, '.recovered', api.filename)
+  mkdirSync(join(root, '.recovered'))
+  writeFileSync(other, payload)
+  writeFileSync(other + '.partial', '012')
+  fixture.unreadable = other
+  expect((await api.status()).installed).not.toContain(id)
+  await expect(api.downloader.downloadGGUF(api.filename, url)).rejects.toMatchObject({ code: 'EACCES' })
+  await expect(api.installText(id)).rejects.toMatchObject({ code: 'EACCES' })
+  expect((await api.status()).failureReason).toBe('fileAccess')
+  expect(existsSync(join(root, api.filename))).toBe(false)
+  expect(receipts.size).toBe(0)
+  fixture.unreadable = ''
+  expect(api.downloader.installedGGUFPath(api.filename)).toBe(other)
+  expect(readFileSync(other, 'utf8')).toBe(payload)
+  expect(readFileSync(other + '.partial', 'utf8')).toBe('012')
+  expect(request).not.toHaveBeenCalled()
+})
 
 it.each(['plamo', 'hymt'] as const)('checks the good original checkpoint for %s even with a bad full repair', async id => {
   const api = await bootText(id)

@@ -20,6 +20,21 @@ test('gain preserves digital silence and bounds low-volume amplification',()=>{
  assert.ok(out[0]>.01&&out[0]<=.012001);
  assert.ok(gain.push(new Float32Array(512).fill(.9)).every(x=>Math.abs(x)<=1));
 });
+test('rolling gain keeps the exact waveform through short frames, zeros and clipping',()=>{
+ const actual=new SpeechGain();
+ let gain=1;
+ for(let n=0;n<160;n++){
+  const length=[1,128,511,512,513][n%5];
+  const input=Float32Array.from({length},(_,i)=>n%7===0?-0:Math.sin(i*n+1)*[.00000001,.01,.1,1.4][n%4]);
+  let energy=0;for(const value of input)energy+=value*value;
+  const rms=Math.sqrt(energy/length);
+  gain+=.2*((rms>1e-5?Math.max(1,Math.min(12,.06/rms)):1)-gain);
+  const expected=input.map(x=>Math.max(-1,Math.min(1,x*gain)));
+  const output=actual.push(input,n%2?input:new Float32Array(length));
+  assert.equal(actual.gain,gain);
+  assert.deepEqual(new Uint32Array(output.buffer),new Uint32Array(expected.buffer));
+ }
+});
 test('in-place silence decays gain and preserves signed zeros before the next voice',()=>{
  const live=new SpeechGain(),copy=new SpeechGain();
  for(const value of [.001,0,-0,2**-149,.003,.9]){

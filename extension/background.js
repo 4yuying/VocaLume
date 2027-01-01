@@ -1500,7 +1500,17 @@ chrome.runtime.onMessage.addListener(function receiveMessage(m,s,send){
   // A power change starts a new stream, but adjacent cues still share it.
   const segment=gate.session+(epoch?':t'+epoch:'')+':'+m.segment;
   if(!canTranslate()&&!sourceOnlyCapable){send({ok:false,error:'請更新桌面 App 或改用瀏覽器語音辨識。'});return;}
+  const captureWindow=Number.isSafeInteger(m.captureStartSample)&&Number.isSafeInteger(m.captureEndSample)&&{
+   captureStartSample:m.captureStartSample,captureEndSample:m.captureEndSample,continuationExpected:m.continuationExpected===true,
+   ...(m.guided===true&&{guided:true,...(m.glance===true&&!m.final&&{glance:true}),
+    ...(m.fragmentedOnset===true&&{fragmentedOnset:true}),...(m.final===true&&m.faintTail===true&&{faintTail:true})})
+  };
   if(m.op==='decode'){
+   // Extra reads can still be queued after switching to transcription only.
+   // Mirror the desktop's empty reply without sending audio it will discard.
+   if(!canTranslate()&&captureWindow&&captureWindow.glance){
+    send({ok:true,text:{text:'',translated:'',translationEnabled:false,transcriptionOnly:true}});return;
+   }
    diagnostics.captionPhase='recognizing';diagnostics.captionPhaseAt=m.speechAt;
    const previous=desktopSegments.get(segment);
    desktopSegments.set(segment,{...previous,epoch,session:gate.session,mode:captionMode,group:segment,createdAt:m.speechAt,audioEndAt:m.audioEndAt,speechEndAt:m.speechEndAt,final:m.final,
@@ -1520,7 +1530,7 @@ chrome.runtime.onMessage.addListener(function receiveMessage(m,s,send){
     }
    }
   }
-  const request=m.op==='init'?initDesktopWorker(owner??drainingOwner,epoch):desktop.request('decode',{...(!canTranslate()&&{translationEnabled:false}),audio:m.audio,segment,final:!!m.final,...(Number.isFinite(m.speechSeconds)&&m.speechSeconds>=0&&{speechSeconds:m.speechSeconds}),...(Number.isSafeInteger(m.speechEndSample)&&m.speechEndSample>0&&{speechEndSample:m.speechEndSample}),...(Number.isSafeInteger(m.captureStartSample)&&Number.isSafeInteger(m.captureEndSample)&&{captureStartSample:m.captureStartSample,captureEndSample:m.captureEndSample,continuationExpected:m.continuationExpected===true,...(m.guided===true&&{guided:true,...(m.glance===true&&!m.final&&{glance:true}),...(m.fragmentedOnset===true&&{fragmentedOnset:true}),...(m.final===true&&m.faintTail===true&&{faintTail:true})})})},60000);
+  const request=m.op==='init'?initDesktopWorker(owner??drainingOwner,epoch):desktop.request('decode',{...(!canTranslate()&&{translationEnabled:false}),audio:m.audio,segment,final:!!m.final,...(Number.isFinite(m.speechSeconds)&&m.speechSeconds>=0&&{speechSeconds:m.speechSeconds}),...(Number.isSafeInteger(m.speechEndSample)&&m.speechEndSample>0&&{speechEndSample:m.speechEndSample}),...captureWindow},60000);
   request.then(text=>{
    if(staleInit())return rejectInit();
    if(epoch!==translationEpoch){send({ok:true,text:{text:'',translated:''}});return;}
@@ -1636,6 +1646,13 @@ function resumeSharedTranslation(){
   .then(result=>{if(!result?.resumed)throw new Error('桌面字幕工作已結束，請重新開始');},
    error=>{throw /Unsupported operation/i.test(error.message)?new Error('請更新桌面 App 後重新開始共用字幕'):error;}));
 }
+// Extra reads are an optional capability of one desktop worker, not the
+// whole tab. A seek changes caption IDs but keeps the same audio graph.
+function updateDesktopGlances(enabled){
+ if(!running||captureRole!=='desktop'||!audioOwner||!desktopWorkerToken)return;
+ chrome.runtime.sendMessage({type:'offscreen-glances',owner:audioOwner,workerToken:desktopWorkerToken,
+  revision:translationEpoch,enabled:enabled===true}).catch(()=>{});
+}
 function syncTranslationPower(saved){
  const previous=canTranslate();
  if('translationEnabled' in saved)translationEnabled=saved.translationEnabled!==false;
@@ -1672,7 +1689,11 @@ function syncTranslationPower(saved){
     const supported=sourceOnlyCapable||await supportsSourceOnly();
     if(epoch!==translationEpoch||!canTranslate()||owner!==audioOwner||!running||captureRole!=='desktop')return;
     if(!supported||!sourceOnlyCapable)throw new Error(updateApp);
-    return desktop.request('init',{subscription:owner,sourceLanguage:speechFrom,targetLanguage:speechTo,retrySpeechToneMode:desktopSpeechTone,translationEnabled:true},DESKTOP_INIT_MS);
+    const worker=desktopWorkerToken;
+    const ready=await desktop.request('init',{subscription:owner,sourceLanguage:speechFrom,targetLanguage:speechTo,retrySpeechToneMode:desktopSpeechTone,translationEnabled:true},DESKTOP_INIT_MS);
+    if(epoch===translationEpoch&&canTranslate()&&owner===audioOwner&&worker===desktopWorkerToken)
+     updateDesktopGlances(ready?.glances===true&&ready.translationEnabled!==false);
+    return ready;
    })());
   }
   return;
@@ -1683,6 +1704,7 @@ function syncTranslationPower(saved){
   if(epoch===translationEpoch&&!canTranslate()&&!running&&!captureRole&&!drainingSession){invalidateSourceOnly();client?.close();}
  });
  if(masterEnabled&&captureRole==='desktop'){
+  updateDesktopGlances(false);
   transitionCapture(supportsSourceOnly().then(supported=>{if(!supported)throw new Error(updateApp);}));
  }
 }

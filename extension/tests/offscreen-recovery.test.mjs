@@ -210,6 +210,41 @@ for(const queued of [false,true])test(`stop after a seek and a stale decode fail
  assert.equal((await stopping).ok,true);
 });
 
+test('stopping a Korean load retires late events without starting fallback',async()=>{
+ const h=harness();
+ await h.call({type:'offscreen-start',session:'ko',streamId:'test',mode:'browser',sourceLanguage:'ko'});
+ const zip=h.workers.find(w=>w.url==='korean-zipformer-worker.js');
+ await zip.onmessage({data:{type:'progress',progress:42,fromCache:true}});
+ assert.equal((await h.call({type:'offscreen-stop',owner:'ko'})).ok,true);
+ assert.equal(zip.terminated,true);
+ const count=h.messages.length;
+ for(const type of ['error','ready','progress'])await zip.onmessage({data:{type,error:'late'}});
+ assert.equal(h.messages.length,count);
+ assert.throws(()=>h.fire(250),/missing 250 ms timer/);
+ assert.equal(h.workers.some(w=>w.url.startsWith('speech-worker.js')),false);
+});
+
+test('changing language cancels a Korean fallback and a new Korean session tries Zipformer again',async()=>{
+ const h=harness();
+ const start=(session,sourceLanguage)=>h.call({type:'offscreen-start',session,sourceLanguage,streamId:'test',mode:'browser'});
+ await start('first','ko');
+ const zip=h.workers.at(-1);
+ assert.equal(zip.url,'korean-zipformer-worker.js');
+ await zip.onmessage({data:{type:'error',error:'storage busy'}});
+ assert.equal(zip.terminated,true);
+ await start('second','ja');
+ const japanese=h.workers.at(-1);
+ assert.ok(japanese.url.startsWith('speech-worker.js'));
+ assert.equal(japanese.posts[0].sourceLanguage,'ja');
+ assert.throws(()=>h.fire(250),/missing 250 ms timer/);
+ await zip.onmessage({data:{type:'ready'}});
+ await start('third','ko');
+ assert.equal(japanese.terminated,true);
+ assert.equal(h.workers.at(-1).url,'korean-zipformer-worker.js');
+ assert.equal(h.workers.at(-1).posts[0].sourceLanguage,'ko');
+ await h.call({type:'offscreen-stop',owner:'third'});
+});
+
 test('Korean model progress distinguishes cached files from downloads',async()=>{
  for(const [fromCache,label] of [[true,'載入辨識模型 '],[false,'下載辨識模型 ']]){
   const h=harness();
@@ -245,6 +280,33 @@ test('Korean recovery clears the retired model in health until Whisper is ready'
  await whisper.onmessage({data:{type:'ready',model:'whisper-small',dtype:'fp32'}});
  assert.deepEqual(health(),[true,'whisper-small','fp32']);
  await h.call({type:'offscreen-stop'});
+});
+
+test('local Korean cache body failures stop without scheduling a Whisper download',async()=>{
+ const h=harness();
+ const start=session=>h.call({type:'offscreen-start',session,mode:'browser',sourceLanguage:'ko',streamId:'test'});
+ await start('old');
+ const [vad,zip]=h.workers;
+ assert.equal(zip.url,'korean-zipformer-worker.js');
+ await zip.onmessage({data:{type:'error',code:'KO_CACHE_BODY',error:'private failure text'}});
+ assert.ok(zip.terminated&&vad.terminated);
+ const errors=h.messages.filter(m=>m.type==='speech-error');
+ assert.equal(errors.length,1);
+ assert.equal(errors[0].session,'old');
+ assert.match(errors[0].error,/韓文.*快取/);
+ assert.doesNotMatch(errors[0].error,/private|Whisper/);
+ assert.throws(()=>h.fire(250),/missing 250 ms timer/);
+ assert.throws(()=>h.fire(120000),/missing 120000 ms timer/);
+ await start('new');
+ const next=h.workers.at(-1);
+ assert.equal(next.url,'korean-zipformer-worker.js');
+ await zip.onmessage({data:{type:'error',code:'KO_CACHE_BODY'}});
+ assert.ok(!next.terminated);
+ // An ordinary transport error must still take the normal fallback.
+ await next.onmessage({data:{type:'error',error:'Korean model download failed'}});
+ h.fire(250);
+ assert.ok(h.workers.at(-1).url.startsWith('speech-worker.js'));
+ await h.call({type:'offscreen-stop',owner:'new'});
 });
 
 test('Korean browser recognition falls back to Whisper once when Zipformer is unavailable',async()=>{
@@ -1084,4 +1146,25 @@ for(const failure of ['none','before','opening'])test('prepared VAD worker error
  detector.onerror({});
  assert.equal(h.messages.filter(m=>m.type==='speech-error').length,1);
  assert.equal(detector.terminated,true);
+});
+test('native base64 encoders that ignore offsets cannot include audio outside a view',()=>{
+ const sent=[],owners=[];
+ const chrome={runtime:{onMessage:{addListener(){},removeListener(){}},sendMessage:async m=>{sent.push(m);return {ok:true,text:{text:''}};}}};
+ class Encoder extends Uint8Array {
+  toBase64(){
+   owners.push(this.buffer);
+   return Buffer.from(this.buffer,0,this.byteLength).toString('base64');
+  }
+ }
+ const source=fs.readFileSync(new URL('../desktop-worker.js',import.meta.url),'utf8').replace('export class DesktopWorker','class DesktopWorker');
+ const Adapter=vm.runInNewContext(source+'\nDesktopWorker',{chrome,crypto:{randomUUID:()=> 'test'},Uint8Array:Encoder,btoa});
+ const adapter=new Adapter();
+ const block=Float32Array.of(100,.25,-.5,.75,-100);
+ for(const audio of [block,block.subarray(1,4),block.subarray(0,3)]){
+  adapter.postMessage({type:'decode',id:1,audio,final:true});
+  assert.equal(sent.at(-1).audio,Buffer.from(block.buffer,audio.byteOffset,audio.byteLength).toString('base64'));
+ }
+ assert.equal(owners[0],block.buffer);
+ assert.deepEqual([...block],[100,.25,-.5,.75,-100]);
+ adapter.terminate();
 });

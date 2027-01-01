@@ -816,6 +816,60 @@ function returnFixture() {
   return {f,env,page,rows,sends,paints,replies,jump};
 }
 
+test('return after declined fills skips newly private rows and restore retires a late reply',async()=>{
+  const {env,page,rows,sends,paints,replies,jump}=returnFixture();
+  const [visible,ancestor,child,late]=rows;
+  const source=rows.map(el=>el.text), ordinary=[], mounted=new Set();
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));
+  let finish;
+  env.unread=new Set();
+  env.document.querySelectorAll=()=>[];
+  for(const el of rows)el.removeAttribute=()=>{};
+  env.request=async text=>{
+    ordinary.push(text);
+    if(text===late.text)return new Promise(resolve=>{finish=resolve;});
+    return '花園';
+  };
+  // Give discardOutput a reader-owned node, keeping the original text separate.
+  env.renderBlock=(el,text)=>{
+    paints.push(el);
+    const output={parentNode:el,textContent:text,hasAttribute:name=>name==='data-vlr',
+      remove(){mounted.delete(this);this.parentNode=null;}};
+    mounted.add(output);
+    Object.assign(page.blocks.get(el),{output,outputText:text});
+  };
+  const {enterReadingRange,clearPage}=vm.runInContext(
+    section('function enterReadingRange(', 'async function startPage(')+
+    section('function detachBlock(', 'function updateBlocks(')+
+    section('function clearPage(', 'function stopPage(')+'({enterReadingRange,clearPage})',env);
+
+  jump(5000);
+  for(const reply of replies.splice(0))reply({ok:false,error:'cancelled'});
+  await settle();
+  assert.deepEqual([page.failed,page.pending,paints.length],[4,0,0]);
+
+  // Only privacy changes between the refusal and re-entry, not the source.
+  const closest=ancestor.closest.bind(ancestor);
+  ancestor.closest=q=>q.includes('[data-private]')?{}:closest(q);
+  child.querySelectorAll=()=>[{closest:()=>null,matches:q=>q.includes('[data-private]')}];
+  env.scrollY=2500;
+  for(const el of rows)enterReadingRange(el);
+  await settle();
+  assert.deepEqual(ordinary.slice().sort(),[visible.text,late.text].sort());
+  assert.deepEqual([page.failed,page.done,page.pending,mounted.size],[0,1,1,1]);
+  assert.deepEqual(paints,[visible]);
+
+  clearPage();
+  assert.equal(mounted.size,0);
+  finish('遲到的譯文');
+  await settle();
+  assert.deepEqual(sends,Array(4).fill('reader-local-fill'));
+  assert.equal(ordinary.length,2);
+  assert.deepEqual(paints,[visible]);
+  assert.deepEqual(rows.map(el=>el.text),source);
+  assert.deepEqual([page.blocks.size,page.gaps.length,page.pending,page.done,page.failed,mounted.size],[0,0,0,0,0,0]);
+});
+
 test('four crossed rows survive a worker cancellation after scrolling back beyond the observer',async()=>{
   const {f,page,sends,paints,replies,jump}=returnFixture();
   jump(5000);

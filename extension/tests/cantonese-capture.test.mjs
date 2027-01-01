@@ -15,7 +15,7 @@ import {NativeCueTimeline} from '../youtube-cue.mjs';
 function setup({speechMode='desktop',captionInput='auto',speechSource='yue',speechTarget='zh',speechToneMode,
  translationEnabled=true,capable=true,firstStarting=false,respond}={}){
  const saved={speechMode,translationEnabled,languageSettings:{speechSource,speechTarget},subtitleSettings:{captionMode:'realtime',captionInput,speechToneMode}};
- const operations=[],starts=[],changes=[];
+ const operations=[],starts=[],changes=[],controls=[];
  let listener,client,streams=0;
  const toggle=on=>{
   saved.translationEnabled=on;
@@ -27,7 +27,7 @@ function setup({speechMode='desktop',captionInput='auto',speechSource='yue',spee
   offscreen:{hasDocument:async()=>true},
   tabCapture:{getMediaStreamId:async()=>{streams++;return 'fake';}},
   runtime:{getURL:p=>'chrome-extension://test/'+p,onMessage:{addListener:f=>listener=f},
-   sendMessage:async m=>{if(m.type==='offscreen-start')starts.push(m);return {ok:true};}}
+   sendMessage:async m=>{if(m.type==='offscreen-start')starts.push(m);if(m.type==='offscreen-glances')controls.push(m);return {ok:true};}}
  };
  class NativeClient{
   constructor(){client=this;}
@@ -46,7 +46,7 @@ function setup({speechMode='desktop',captionInput='auto',speechSource='yue',spee
  vm.runInNewContext(source,{...cloud,...policy,...taiwan,...glossary,NativeClient,RecordingQueue,ResultGate,CueCursor,NativeCueTimeline,
   chrome,AbortSignal,AbortController,URLSearchParams,Date,setTimeout:(f,ms)=>{if(ms===750)queueMicrotask(f);},clearTimeout(){}});
  const call=(m,s={})=>new Promise(resolve=>listener(m,s,resolve));
- return {operations,starts,event:value=>client.onEvent(value),get streams(){return streams;},call,toggle,
+ return {operations,starts,controls,event:value=>client.onEvent(value),get streams(){return streams;},call,toggle,
   disconnect(){client.close();client.onDisconnect();},
   worker:(op='init')=>call({type:'desktop-request',op,segment:'1:1',final:true},{url:chrome.runtime.getURL('offscreen.html')}),
   disable(){saved.extensionEnabled=false;for(const change of changes)change({extensionEnabled:{newValue:false}},'local');},
@@ -386,4 +386,84 @@ test('a late desktop message cannot claim the current timeline or replacement ow
  assert.equal(h.operations.length,count);
  assert.equal(h.operations.some(m=>m.op==='decode'),false);
  await h.stop();
+});
+
+test('pausing translations drops only optional guided reads after checking the capture owner',async()=>{
+ const h=setup({speechSource:'ja',captionInput:'audio',respond(op,fields){
+  if(op==='decode')return fields.glance&&fields.translationEnabled===false
+   ?{text:'',translated:'',translationEnabled:false,transcriptionOnly:true}
+   :{text:'声',translated:fields.translationEnabled===false?'':'聲音'};
+ }});
+ assert.equal((await h.start()).ok,true);
+ const owner=h.starts[0].session;
+ const read=extra=>h.call({type:'desktop-request',op:'decode',owner,session:owner,segment:'1:2',
+  audio:'AAAAAA==',glance:true,guided:true,captureStartSample:0,captureEndSample:1,final:false,...extra},
+  {url:'chrome-extension://test/offscreen.html'});
+ const requests=()=>h.operations.filter(m=>m.op==='decode').map(m=>m.fields);
+ try{
+  assert.equal((await read()).text.text,'声');
+  assert.equal(requests()[0].glance,true);
+  h.toggle(false);
+  const skipped=await read();
+  assert.equal(skipped.ok,true);
+  assert.deepEqual({...skipped.text},{text:'',translated:'',translationEnabled:false,transcriptionOnly:true});
+  assert.equal(requests().length,1);
+  assert.equal((await read({owner:'wrong'})).ok,false);
+  assert.equal((await read({session:'stale'})).text.transcriptionOnly,undefined);
+  assert.equal(requests().length,1);
+  for(const extra of [{glance:false},{guided:false},{captureEndSample:undefined},{final:true}]){
+   const result=await read(extra);
+   assert.equal(result.text.text,'声');
+   assert.equal(result.text.translated,'');
+   assert.equal(requests().at(-1).glance,undefined);
+   assert.equal(requests().at(-1).translationEnabled,false);
+  }
+  assert.equal(requests().length,5);
+  h.toggle(true);
+  assert.equal((await read({segment:'1:3'})).text.translated,'聲音');
+  assert.equal(requests().length,6);
+  assert.equal(requests().at(-1).glance,true);
+ }finally{await h.stop();}
+});
+
+for(const capable of [false,true])test('resuming a source-only session uses the current desktop extra-read capability '+capable,async()=>{
+ const h=setup({speechSource:'ja',captionInput:'audio',translationEnabled:false,respond(op,fields){
+  if(op==='init')return {role:'desktop',supportsTranscriptionOnly:true,...(fields.translationEnabled===true&&capable&&{glances:true})};
+ }});
+ assert.equal((await h.start()).ok,true);
+ try{
+  const owner=h.starts[0].session;
+  const ready=await h.call({type:'desktop-request',op:'init',workerToken:'asr',owner},{url:'chrome-extension://test/offscreen.html'});
+  assert.equal(ready.ok,true);
+  assert.equal(ready.text.glances,undefined);
+  h.toggle(true);await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(h.controls.length,1);
+  const m=h.controls[0];
+  assert.deepEqual({...m},{type:'offscreen-glances',owner,workerToken:'asr',revision:m.revision,enabled:capable});
+  assert.ok(Number.isSafeInteger(m.revision)&&m.revision>0);
+  h.toggle(false);
+  assert.equal(h.controls.at(-1).enabled,false);
+  assert.equal(h.controls.at(-1).revision,m.revision+1);
+  assert.equal(h.starts.length,1);
+ }finally{await h.stop();}
+});
+
+test('late desktop resume cannot turn extra reads back on after pausing again',async()=>{
+ let release;
+ const waiting=new Promise(resolve=>{release=resolve;});
+ const h=setup({speechSource:'ja',captionInput:'audio',respond(op,fields){
+  if(op==='init'&&fields.translationEnabled===true)return waiting;
+  if(op==='init')return {role:'desktop',supportsTranscriptionOnly:true,glances:true};
+ }});
+ assert.equal((await h.start()).ok,true);
+ try{
+  const owner=h.starts[0].session;
+  await h.call({type:'desktop-request',op:'init',workerToken:'a',owner},{url:'chrome-extension://test/offscreen.html'});
+  h.toggle(false);await new Promise(resolve=>setImmediate(resolve));
+  h.toggle(true);await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(h.operations.some(m=>m.op==='init'&&m.fields.translationEnabled===true));
+  h.toggle(false);release({glances:true});await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(h.controls.map(m=>m.enabled),[false,false]);
+  assert.equal(h.controls[1].revision,h.controls[0].revision+2);
+ }finally{release({});await h.stop();}
 });

@@ -21,6 +21,8 @@ self.onmessage = async ({ data }) => {
       postMessage({ type: 'result', id: data.id, text });
     }
   } catch (error) {
-    postMessage({ type: 'error', error: String(error?.message || error) });
+    const failure = { type: 'error', error: String(error?.message || error) };
+    if (data.type === 'init' && error?.code === 'KO_CACHE_BODY') failure.code = 'KO_CACHE_BODY';
+    postMessage(failure);
   }
 };

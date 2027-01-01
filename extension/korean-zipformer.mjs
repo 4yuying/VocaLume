@@ -1,5 +1,6 @@
 const revision = 'f0e73b1653c3ea75898c6d949dd71c690c9121da';
 const source = `https://huggingface.co/kangkyu/icefall-asr-ko-streaming-zipformer-174m/resolve/${revision}/`;
+const cacheName = 'vocalume-zipformer-ko-' + revision;
 const modelFiles = [
   ['encoder', 156838446, 'd07cbf5198c8c6d41108cc9c9e057b0a3591846867b6a4d2e283add3bbb84413'],
   ['decoder', 1544210, 'f5dfa6c8609b29da86c739d4904889475c33b62e28e70c619952a0ee6c31416f'],
@@ -19,14 +20,31 @@ async function verified(bytes, size, checksum) {
 // before downloading the whole release or falling back to another model.
 async function readCache(operation) {
   try { return await operation(); }
-  catch { return operation(); }
+  catch (error) {
+    // Do not allocate a second encoder buffer after an allocation failure.
+    if (error?.code === 'KO_CACHE_BODY' && error.name === 'RangeError') throw error;
+    return operation();
+  }
 }
 
 async function loadAsset(url, size, checksum, cache, progress) {
-  const cached = cache && await readCache(async () => {
+  const read = async () => {
     // A failed body read consumes the Response. Retry with a fresh match.
-    const hit = await cache.match(url);
-    return hit?.arrayBuffer();
+    const hit = cache ? await cache.match(url) : await globalThis.caches?.match?.(url, { cacheName });
+    if (!hit) return;
+    try { return await hit.arrayBuffer(); }
+    catch (error) {
+      if (error?.name !== 'AbortError' && error?.name !== 'RangeError') throw error;
+      // Only tag errors from a confirmed local hit, never fetch or a miss.
+      throw Object.assign(new Error('Korean model cache read interrupted'), {
+        name: error.name, code: 'KO_CACHE_BODY'
+      });
+    }
+  };
+  // After open fails, try the same named cache read-only before using the
+  // existing uncached path. Preserve normal Cache.match error handling.
+  const cached = await readCache(read).catch(error => {
+    if (cache || error?.code === 'KO_CACHE_BODY') throw error;
   });
   if (cached) {
     const bytes = new Uint8Array(cached);
@@ -34,7 +52,7 @@ async function loadAsset(url, size, checksum, cache, progress) {
       progress(size, true);
       return bytes;
     }
-    await cache.delete(url);
+    if (cache) await cache.delete(url);
   }
 
   const response = await fetch(url, { credentials: 'omit' });
@@ -62,7 +80,7 @@ async function loadAsset(url, size, checksum, cache, progress) {
 
 export async function createKoreanRecognizer(runtime, createRecognizer, progress) {
   const storage = globalThis.caches;
-  const cache = storage && await readCache(() => storage.open('vocalume-zipformer-ko-' + revision)).catch(() => undefined);
+  const cache = storage && await readCache(() => storage.open(cacheName)).catch(() => undefined);
   const total = modelFiles.reduce((sum, file) => sum + file[1], 0);
   const mounted = [];
   let loaded = 0;

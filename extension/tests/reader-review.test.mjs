@@ -59,6 +59,31 @@ test('a second reading changes only the live output and keeps the first translat
   assert.equal(await f.task,'春季花園');
 });
 
+test('an unchanged review avoids a second formatting pass and layout read', async () => {
+  const f = fixture();
+  let visits = 0, joined = 0;
+  f.env.readingRank = () => { visits++; return 0; };
+  f.look.joined = parts => { joined++; return parts.join(''); };
+  f.api.pumpReviews();
+  assert.equal(f.sent.length,1);
+  const before = visits;
+  await f.reply(f.look.parts[0].value);
+  assert.equal(joined,0);
+  assert.equal(visits,before);
+  assert.deepEqual(f.painted,[]);
+});
+
+test('changed part survives an unchanged sibling and an empty answer', async () => {
+  const f = fixture();
+  f.look.parts = [{text:'A',value:'春季'}, {text:'B',value:'花'}, {text:'C',value:'園'}];
+  const responses = ['春天的','花',''];
+  f.env.chrome.runtime.sendMessage = async () => ({ok:true,text:responses.shift()});
+  f.api.pumpReviews();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(responses,[]);
+  assert.deepEqual(f.painted,[[f.element,'春天的花園']]);
+});
+
 const invalidations = {
   route:f=>f.env.location.href='next',
   restored:f=>f.env.page.active=false,

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { downloadModelAsset, matches, waitForTransfer } from '../model-transfer'
 import { occupied } from '../speech-files'
 import { copyFile, link, mkdtemp, rename, rm } from 'node:fs/promises'
-import { accessSync, constants, existsSync, mkdirSync, statSync } from 'node:fs'
+import { accessSync, closeSync, constants, existsSync, mkdirSync, openSync, statSync } from 'node:fs'
 import { execFile } from 'child_process'
 import { promisify } from 'node:util'
 import { app } from 'electron'
@@ -43,24 +43,41 @@ const SUPPORTED_SOURCE_LANGUAGES = new Set<SourceLanguage>(['ja', 'en', 'zh', 'k
 // Conservative truncation guards for the 2024 INT8 export, not exact sizes.
 // The release checksum covers the archive, not the individual legacy files.
 function hasSenseVoiceFiles(directory: string): boolean {
-  try {
-    const model = statSync(join(directory, SENSEVOICE_MODEL.modelFile))
-    const tokens = statSync(join(directory, SENSEVOICE_MODEL.tokensFile))
-    if (!model.isFile() || model.size < 200_000_000 || !tokens.isFile() || tokens.size < 32_768) return false
-    accessSync(join(directory, SENSEVOICE_MODEL.modelFile), constants.R_OK)
-    accessSync(join(directory, SENSEVOICE_MODEL.tokensFile), constants.R_OK)
-    return true
-  } catch { return false }
+  let complete = true
+  for (const [name, minimum] of [[SENSEVOICE_MODEL.modelFile, 200_000_000], [SENSEVOICE_MODEL.tokensFile, 32_768]] as const) {
+    const path = join(directory, name)
+    try {
+      const file = statSync(path)
+      if (!file.isFile()) { complete = false; continue }
+      accessSync(path, constants.R_OK)
+      // Windows R_OK can succeed even when a read handle is denied.
+      if (process.platform === 'win32') closeSync(openSync(path, 'r'))
+      if (file.size < minimum) complete = false
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (code === 'ENOENT' || code === 'ENOTDIR') { complete = false; continue }
+      throw Object.assign(new Error('暫時無法讀取 SenseVoice 模型或詞表。請確認模型庫檔案的讀取權限，關閉占用檔案的程式後重試。'),
+        { code: code === 'EPERM' || code === 'EBUSY' ? 'EACCES' : code })
+    }
+  }
+  return complete
 }
 
-function installedSenseVoiceDirectory(root: string): string | undefined {
+function installedSenseVoiceDirectory(root: string, statusOnly = false): string | undefined {
   const current = join(root, SENSEVOICE_MODEL.dirName)
   const legacy = join(root, 'sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17')
-  return [current, current + '.recovered', legacy].find(hasSenseVoiceFiles)
+  // A complete fallback wins. Otherwise only a confirmed gap may start a transfer.
+  let failure: unknown
+  for (const directory of [current, current + '.recovered', legacy]) {
+    try {
+      if (hasSenseVoiceFiles(directory)) return directory
+    } catch (error) { failure ??= error }
+  }
+  if (failure && !statusOnly) throw failure
 }
 
 export function isSenseVoiceModelInstalled(modelsRoot = join(app.getPath('userData'), 'models', 'sherpa-onnx')): boolean {
-  return installedSenseVoiceDirectory(modelsRoot) !== undefined
+  return installedSenseVoiceDirectory(modelsRoot, true) !== undefined
 }
 
 interface SenseVoiceRequest {

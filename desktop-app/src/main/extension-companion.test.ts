@@ -14,6 +14,19 @@ import { store } from './store'
 import { startPipeline } from './ipc/pipeline-ipc'
 import * as models from '../engines/model-downloader'
 import * as haas from '../engines/stt/haas-library'
+import * as transcriptGuard from '../engines/stt/transcript-guard'
+
+// Observe the incoming request at the real evidence check, before recognition
+// can suspend. Keep only a boolean in the assertion, never report the payload.
+function observeWireAudio() {
+  const retained: boolean[] = []
+  const original = transcriptGuard.speechEvidenceFor
+  const spy = vi.spyOn(transcriptGuard, 'speechEvidenceFor').mockImplementation((value, duration, packet) => {
+    retained.push(!!packet && 'audio' in packet && typeof packet.audio === 'string')
+    return original(value, duration, packet)
+  })
+  return { retained, restore: () => spy.mockRestore() }
+}
 
 const policy = vi.hoisted(() => ({ lockedSttEngine: null, lockedEngine: null as string | null }))
 vi.mock('./mdm-config', () => ({ getMdmConfig: () => policy }))
@@ -416,6 +429,7 @@ it('emits Japanese before translation, rejects invalid audio, and continues afte
   let buffer = ''
   socket.setEncoding('utf8')
   socket.on('data', data => { buffer += data; let i: number; while ((i = buffer.indexOf('\n')) >= 0) { messages.push(JSON.parse(buffer.slice(0, i))); buffer = buffer.slice(i + 1) } })
+  const wire = observeWireAudio()
   try {
     for (const pair of [{ sourceLanguage: 'ja' }, { sourceLanguage: 'ja', targetLanguage: 'ja' },
       { sourceLanguage: 42, targetLanguage: 'zh' }, { sourceLanguage: 'ja', targetLanguage: 'invalid' }]) {
@@ -507,7 +521,10 @@ it('emits Japanese before translation, rejects invalid audio, and continues afte
     expect(pipeline.finalizeStreaming).toHaveBeenCalledTimes(3)
     expect(pipeline.stop).toHaveBeenCalledTimes(2)
     expect(ctx.extensionConnected).toBe(false)
+    // Valid packets 1, 4, 5, 7 and 13. NaN in packet 2 never reaches the guard.
+    expect(wire.retained).toEqual([false, false, false, false, false])
   } finally {
+    wire.restore()
     socket.destroy()
     await new Promise<void>(resolve => server.close(() => resolve()))
     rmSync(directory, { recursive: true, force: true })
@@ -1131,6 +1148,7 @@ it('asks for extra looks only where captions follow the words, and tells a busy 
   }
   const heard = { audio: Buffer.alloc(64000).toString('base64'), segment: 's:1', final: false, guided: true, speechSeconds: .5,
     speechEndSample: 9000, captureStartSample: 0, captureEndSample: 16000 }
+  const wire = observeWireAudio()
   try {
     expect((await request('init')).result.glances).toBe(true)
     expect((await request('init', { translationEnabled: false })).result).not.toHaveProperty('glances')
@@ -1149,7 +1167,10 @@ it('asks for extra looks only where captions follow the words, and tells a busy 
     expect((await request('decode', { ...heard, translationEnabled: false })).result).toMatchObject({ text: '原文' })
     expect(pipeline.transcribe).toHaveBeenCalledWith(expect.any(Float32Array), 16000, true,
       expect.objectContaining({ segment: 's:1', speechSeconds: .5, speechEndSample: 9000 }), expect.any(AbortSignal))
+    // Extra look, ordinary preview, busy, disabled extra look and transcription only.
+    expect(wire.retained).toEqual([false, false, false, false, false])
   } finally {
+    wire.restore()
     socket.destroy()
     await new Promise<void>(resolve => server.close(() => resolve()))
     rmSync(directory, { recursive: true, force: true })

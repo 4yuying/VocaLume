@@ -156,6 +156,35 @@ test('a look is marked for the App and leaves the pace of regular previews alone
  await c.stop();
 });
 
+test('a refused extra look cannot rewind an accepted preview or change the caption boundary',async()=>{
+ async function read(busy){
+  const c=await capture(),windows=new SpeechWindows({shortCues:true});
+  const regular=[],refused=[];let looks=0;
+  try{
+   c.packet();
+   for(let i=0;i<136;i++){
+    const speech=i<88;
+    const job=windows.push(new Float32Array(FRAME).fill(speech?.2:0),speech?.9:0,.5,true,false,.25);
+    if(!job)continue;
+    if(job.glance)looks++;
+    else regular.push([job.id,job.endSample,job.final]);
+    const start=c.vad.posts.length;
+    c.at(i*32);c.submit(job.id,job);
+    await c.reply(job.id,{busy:busy&&!!job.glance,text:'',performance:cool});
+    for(const msg of c.vad.posts.slice(start))if(msg.type==='refused'){
+     refused.push(job.endSample);
+     windows.refused(msg.utteranceId,msg.id);
+    }
+   }
+   assert.ok(looks>1&&regular.at(-1)[2]);
+   return {regular,refused};
+  }finally{await c.stop();}
+ }
+ const plain=await read(false),busy=await read(true);
+ assert.deepEqual(busy.regular,plain.regular);
+ assert.deepEqual(busy.refused,[]);
+});
+
 test('a busy App is told to the voice detector, an empty reading is not',async()=>{
  const c=await capture();c.packet();
  c.submit(1,{});await c.reply(1,{text:'',performance:cool});

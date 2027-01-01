@@ -16,6 +16,7 @@ manifest = json.loads((root / "manifest.json").read_bytes())
 retain = set("""
 background.js native-client.mjs reader-background.mjs reader/text-tools.js reader/messages.js
 reader/content.js reader/content.css reader/ocr.html reader/ocr-engine.mjs reader/pdf.html
+reader/vendor/ort/ort.wasm.min.mjs
 reader/vendor/ort/ort-wasm-simd-threaded.wasm reader/vendor/ort/ort-wasm-simd-threaded.mjs
 vendor/silero/LICENSE vendor/sherpa-onnx/LICENSE player-audio.js float-caption.js
 LICENSE THIRD_PARTY_NOTICES.md PRIVACY.md

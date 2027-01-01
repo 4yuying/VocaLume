@@ -66,9 +66,12 @@ export function usable(path: string, bytes: number, sha: string): boolean {
   return !!file && file.valid !== false
 }
 
-// Pinned translation weights use the same receipts. Polling must not trigger a digest.
-export function knownDamaged(path: string, bytes: number, sha: string): boolean {
-  return inspect(path, bytes, sha)?.valid === false
+// The caller already saw an exact-size file. A failed inspection is not
+// evidence of damage or absence. Polling must not trigger a digest.
+export function pinnedReadiness(path: string, bytes: number, sha: string): 'ready' | 'unreadable' | 'mismatch' {
+  const file = inspect(path, bytes, sha)
+  if (!file) return 'unreadable'
+  return file.valid === false ? 'mismatch' : 'ready'
 }
 
 export async function verifyModelFile(path: string, bytes: number, sha: string, signal?: AbortSignal): Promise<void> {

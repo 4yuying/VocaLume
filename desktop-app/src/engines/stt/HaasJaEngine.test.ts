@@ -2,7 +2,8 @@ import {EventEmitter} from 'node:events'
 import {beforeEach,afterEach,it,expect,vi} from 'vitest'
 const mocks=vi.hoisted(()=>({spawn:vi.fn(),access:vi.fn(),paths:vi.fn(),pressure:vi.fn(),info:vi.fn()}))
 vi.mock('../../main/logger',()=>({createLogger:()=>({info:mocks.info,warn:vi.fn()})}))
-vi.mock('./haas-library',()=>({haasPaths:mocks.paths}))
+vi.mock('./haas-library',()=>({haasPaths:mocks.paths,
+  haasModels:{haas5:{bytes:428021280},haas8:{bytes:656381472}}}))
 vi.mock('../../main/performance-state',()=>({performanceState:mocks.pressure}))
 vi.mock('node:child_process',()=>({spawn:mocks.spawn}))
 vi.mock('node:fs/promises',()=>({access:mocks.access}))
@@ -451,5 +452,133 @@ it.each(['cancel', 'warning', 'shared'])('rechecks demand and pressure before th
   const port = mode === 'warning' ? '35001' : '35000'
   expect(request).toHaveBeenCalledOnce()
   expect(request).toHaveBeenCalledWith('http://127.0.0.1:' + port + '/v1/audio/transcriptions', expect.anything())
+  expect(failed).not.toHaveBeenCalled()
+})
+
+// Simulate the desktop APIs without consulting the test machine's memory.
+function stubStartupBudget(readFree: (() => number) | undefined, purgeable = 0) {
+  vi.stubGlobal('process', Object.create(process, {
+    // General available memory can count inactive pages that are still in use.
+    availableMemory: { value: () => 4 * 1024 ** 3 },
+    getSystemMemoryInfo: { value: readFree && (() => ({
+      total: 16 * 1024 * 1024, free: readFree() / 1024, purgeable
+    })) }
+  }))
+}
+
+it('keeps the pending Q8 primary, its glossary and surviving audio without repeated CPU probes', async () => {
+  macCapture()
+  // Enough for one copy, not both. The compact preference fell back to Q8.
+  stubStartupBudget(() => 900 * 1024 ** 2)
+  mocks.paths.mockReturnValue({ ...installed(), model: '/weights/haas-q8.recovered.gguf' })
+  const request = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ text:'今日は良い天気ですね。' }) })
+  vi.stubGlobal('fetch', request)
+  const failed = vi.fn(), cancel = new AbortController()
+  engine.setGlossary([{ source: '図書館', target: '圖書館' }])
+  engine.startDuringCapture(failed)
+  const audio = new Float32Array(16000)
+  const stopped = engine.processAudio(audio, 16000, undefined, cancel.signal)
+  await vi.advanceTimersByTimeAsync(1000)
+  const next = engine.processAudio(audio, 16000)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(mocks.paths).toHaveBeenCalledOnce()
+  expect(mocks.access).toHaveBeenCalledTimes(2)
+  expect(mocks.spawn).toHaveBeenCalledOnce()
+  expect(request).not.toHaveBeenCalled()
+  cancel.abort()
+  await expect(stopped).resolves.toBeNull()
+  child.stdout.emit('data', Buffer.from('Ready at http://127.0.0.1:35001/'))
+  await expect(next).resolves.toMatchObject({ language:'ja' })
+  expect(request).toHaveBeenCalledOnce()
+  expect(request.mock.calls[0][0]).toBe('http://127.0.0.1:35001/v1/audio/transcriptions')
+  expect(request.mock.calls[0][1].body.getAll('keywords[]')).toEqual(['図書館'])
+  expect(child.kill).not.toHaveBeenCalled()
+  expect(failed).not.toHaveBeenCalled()
+})
+
+it.each([
+  { name:'actual Q5 fits', model:'haas-q5.recovered.gguf', read:() => 900 * 1024 ** 2 },
+  { name:'immediately free memory fits both weights', read:() => 2 * 1024 ** 3 },
+  { name:'purgeable KiB count', read:() => 64 * 1024 ** 2, purgeable: 1300 * 1024 },
+  { name:'no API', read:undefined },
+  { name:'invalid negative free', read:() => -1024 },
+  { name:'more free than installed', read:() => 18 * 1024 ** 3 },
+  { name:'invalid value', read:() => NaN },
+  { name:'invalid system snapshot', read:() => 64 * 1024 ** 2, purgeable:-1 },
+  { name:'API throws', read:() => { throw new Error('unavailable') } },
+  { name:'unknown file size', model:'future.gguf', read:() => 64 * 1024 ** 2 }
+])('keeps the CPU race and falls back to the primary on helper failure ($name)', async entry => {
+  const request = macCapture()
+  stubStartupBudget(entry.read, 'purgeable' in entry ? entry.purgeable : undefined)
+  if ('model' in entry && entry.model) mocks.paths.mockReturnValue({ ...installed(), model:entry.model })
+  const cpu = Object.assign(new EventEmitter(), { stdout:new EventEmitter(), stderr:new EventEmitter(), kill:vi.fn() })
+  mocks.spawn.mockReturnValueOnce(child).mockReturnValueOnce(cpu)
+  const failed = vi.fn()
+  engine.startDuringCapture(failed, true)
+  const first = engine.processAudio(new Float32Array(16000), 16000)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(mocks.spawn).toHaveBeenCalledTimes(2)
+  cpu.emit('error', new Error('optional helper failed'))
+  await vi.advanceTimersByTimeAsync(0)
+  child.stdout.emit('data', Buffer.from('Ready at http://127.0.0.1:35001/'))
+  await expect(first).resolves.toMatchObject({ language:'ja' })
+  expect(request).toHaveBeenCalledOnce()
+  expect(request).toHaveBeenCalledWith('http://127.0.0.1:35001/v1/audio/transcriptions', expect.anything())
+  expect(failed).not.toHaveBeenCalled()
+})
+
+it('rechecks after access and permits a later helper when room returns', async () => {
+  const request = macCapture()
+  let bytes = 2 * 1024 ** 3
+  stubStartupBudget(() => bytes)
+  const cpu = Object.assign(new EventEmitter(), { stdout:new EventEmitter(), stderr:new EventEmitter(), kill:vi.fn() })
+  mocks.spawn.mockReturnValueOnce(child).mockReturnValueOnce(cpu)
+  const failed = vi.fn()
+  engine.startDuringCapture(failed, true)
+  await vi.advanceTimersByTimeAsync(0)
+  const gate = Promise.withResolvers<void>()
+  mocks.access.mockReturnValueOnce(gate.promise)
+  const audio = new Float32Array(16000)
+  const first = engine.processAudio(audio, 16000)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(mocks.access).toHaveBeenCalledTimes(4)
+  bytes = 128 * 1024 ** 2
+  gate.resolve()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(mocks.spawn).toHaveBeenCalledOnce()
+  bytes = 2 * 1024 ** 3
+  const next = engine.processAudio(audio, 16000)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(mocks.spawn).toHaveBeenCalledTimes(2)
+  cpu.stdout.emit('data', Buffer.from('Ready at http://127.0.0.1:35000/'))
+  await expect(next).resolves.toMatchObject({ language:'ja' })
+  child.stdout.emit('data', Buffer.from('Ready at http://127.0.0.1:35001/'))
+  await expect(first).resolves.toMatchObject({ language:'ja' })
+  expect(request).toHaveBeenCalledTimes(2)
+  expect(cpu.kill).toHaveBeenCalledOnce()
+  expect(failed).not.toHaveBeenCalled()
+})
+
+it('does not post stale audio when a single pending primary is disposed and replaced', async () => {
+  const request = macCapture()
+  stubStartupBudget(() => 64 * 1024 ** 2)
+  const failed = vi.fn()
+  engine.startDuringCapture(failed, true)
+  const old = engine.processAudio(new Float32Array(16000), 16000)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(mocks.spawn).toHaveBeenCalledOnce()
+  await engine.dispose()
+  const next = Object.assign(new EventEmitter(), { stdout:new EventEmitter(), stderr:new EventEmitter(), kill:vi.fn() })
+  mocks.spawn.mockReturnValueOnce(next)
+  engine.startDuringCapture(failed, true)
+  await vi.advanceTimersByTimeAsync(0)
+  child.stdout.emit('data', Buffer.from('Ready at http://127.0.0.1:35000/'))
+  next.stdout.emit('data', Buffer.from('Ready at http://127.0.0.1:35001/'))
+  await engine.initialize()
+  await expect(old).resolves.toBeNull()
+  expect(request).not.toHaveBeenCalled()
+  await expect(engine.processAudio(new Float32Array(16000), 16000)).resolves.toMatchObject({ language:'ja' })
+  expect(request).toHaveBeenCalledOnce()
+  expect(request).toHaveBeenCalledWith('http://127.0.0.1:35001/v1/audio/transcriptions', expect.anything())
   expect(failed).not.toHaveBeenCalled()
 })

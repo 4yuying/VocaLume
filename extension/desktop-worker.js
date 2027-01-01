@@ -6,7 +6,11 @@ export class DesktopWorker {
   const fields={segment:data.segment,utterance:data.utterance,final:data.final,...(data.glance&&{glance:true}),speechSeconds:data.speechSeconds,...(data.fragmentedOnset&&{fragmentedOnset:true}),...(data.final===true&&data.faintTail===true&&{faintTail:true}),speechEndSample:data.speechEndSample,captureStartSample:data.captureStartSample,captureEndSample:data.captureEndSample,continuationExpected:data.continuationExpected,guided:data.guided,speechAt:data.speechAt,speechEndAt:data.speechEndAt,audioEndAt:data.audioEndAt};
   if(data.type==='decode'){
    const bytes=new Uint8Array(data.audio.buffer,data.audio.byteOffset,data.audio.byteLength);
-   if(typeof bytes.toBase64==='function')fields.audio=bytes.toBase64();
+   if(typeof bytes.toBase64==='function'){
+    // Some early native encoders start at byte zero even for a subarray.
+    // Ordinary full packets already own their bytes and need no copy.
+    fields.audio=(bytes.byteOffset===0&&bytes.byteLength===bytes.buffer.byteLength?bytes:bytes.slice()).toBase64();
+   }
    else {
     let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
     fields.audio=btoa(binary);

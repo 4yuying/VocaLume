@@ -14,7 +14,7 @@
    // Measure time in output samples so a partial window survives a rate change.
    const duration=RATE/rate;
    for(let i=0;i<planes[0].length;i++){
-    let v=0;for(const p of planes)v+=p[i];
+    let v=0;for(let c=0;c<planes.length;c++)v+=planes[c][i];
     const mono=v/planes.length;
     let left=duration;
     while(left>1e-8){
@@ -30,8 +30,8 @@
  }
  function encode(samples){
   const bytes=new Uint8Array(samples.length*2),view=new DataView(bytes.buffer);
-  samples.forEach((v,i)=>view.setInt16(i*2,Math.round(Math.max(-1,Math.min(1,v))*32767),true));
-  return btoa(String.fromCharCode(...bytes));
+  for(let i=0;i<samples.length;i++)view.setInt16(i*2,Math.round(Math.max(-1,Math.min(1,samples[i]))*32767),true);
+  return typeof bytes.toBase64==='function'?bytes.toBase64():btoa(String.fromCharCode(...bytes));
  }
  const findVideo=()=>document.querySelector('#movie_player video.html5-main-video')||document.querySelector('#movie_player video');
  let run=0,port=null,reader=null,level=100,held=null,timer,cancelRetry;

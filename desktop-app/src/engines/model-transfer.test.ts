@@ -37,6 +37,44 @@ it('resumes a new archive directly into a private folder without a second perman
   expect(fetch).toHaveBeenCalledTimes(1)
 })
 
+it.each(['', 'broken'])('reuses a verified checkpoint beside a damaged shared archive (%s)', async archive => {
+  const archiveSink = join(folder, 'private')
+  const part = path + '.partial'
+  writeFileSync(path, archive)
+  writeFileSync(part, '012345')
+  await expect(downloadModelAsset(path, url, 'fixture', undefined, sha,
+    { verifyExisting: true, archiveSink })).resolves.toBe(part)
+  expect(readFileSync(path, 'utf8')).toBe(archive)
+  expect(readFileSync(part, 'utf8')).toBe('012345')
+  expect(existsSync(archiveSink)).toBe(false)
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it.each(['', '012', 'abcdef'])('preserves an invalid archive and unusable checkpoint (%s)', async saved => {
+  const archiveSink = join(folder, 'private')
+  writeFileSync(path, 'broken')
+  writeFileSync(path + '.partial', saved)
+  await expect(downloadModelAsset(path, url, 'fixture', undefined, sha,
+    { verifyExisting: true, archiveSink })).rejects.toThrow(/preserved/)
+  expect(readFileSync(path, 'utf8')).toBe('broken')
+  expect(readFileSync(path + '.partial', 'utf8')).toBe(saved)
+  expect(existsSync(archiveSink)).toBe(false)
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it('keeps the installed weight rule and explicit archive size check with a matching checkpoint', async () => {
+  const archiveSink = join(folder, 'private')
+  writeFileSync(path, 'broken')
+  writeFileSync(path + '.partial', '012345')
+  await expect(install()).rejects.toThrow(/preserved/)
+  await expect(downloadModelAsset(path, url, 'fixture', undefined, sha,
+    { verifyExisting: true, archiveSink, bytes: 7 })).rejects.toThrow(/preserved/)
+  expect(readFileSync(path, 'utf8')).toBe('broken')
+  expect(readFileSync(path + '.partial', 'utf8')).toBe('012345')
+  expect(existsSync(archiveSink)).toBe(false)
+  expect(fetch).not.toHaveBeenCalled()
+})
+
 it('hands a completed checkpoint to the extractor before the completion listener can throw', async () => {
   const archiveSink = join(folder, 'private')
   writeFileSync(path + '.partial', '012345')
@@ -80,6 +118,17 @@ it('does not let a concurrent size-only lookup bypass requested SHA verification
   expect(await lookup).toBe(path)
   expect(readFileSync(path, 'utf8')).toBe('broken')
   expect(fetch).not.toHaveBeenCalled()
+})
+
+it('does not join a download when only a local permission fallback is permitted', async () => {
+  vi.mocked(fetch).mockResolvedValueOnce(new Response('012345'))
+  const owner = install()
+  const local = { bytes: 6, verifyExisting: true, existingOnly: true }
+  await expect(downloadModelAsset(path, url, 'fixture', undefined, sha, local)).rejects.toThrow(/conflicting/i)
+  await expect(owner).resolves.toBe(path)
+  expect(fetch).toHaveBeenCalledOnce()
+  await expect(downloadModelAsset(path, url, 'fixture', undefined, sha, local)).resolves.toBe(path)
+  expect(fetch).toHaveBeenCalledOnce()
 })
 
 it('rejects conflicts with an active request without making a second one', async () => {

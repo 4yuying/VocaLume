@@ -377,6 +377,15 @@ test('a paused video becomes silence so the last sentence can end',async()=>{
  health();assert.equal(h.sent.at(-1).level,level);assert.equal(h.sent.at(-1).frames,3);
  await h.call({type:'offscreen-stop',owner:'A'});assert.equal(p.open,false);
 });
+test('a protected player reports only the error and closes its port',async()=>{
+ const page=fakePage();
+ page.player.stop();await flush();
+ const closed=page.disconnected;
+ page.video={captureStream(){throw Object.assign(new Error('EME'),{name:'NotSupportedError'});}};
+ page.player.start('B');await flush();
+ assert.deepEqual(page.posted,[{name:'player-audio:B',error:'protected'}]);
+ assert.equal(page.disconnected,closed+1);
+});
 test('protected video, reload and missing page each end with a clear message',async()=>{
  for(const [act,text] of [[(h,p)=>p.data({error:'protected'}),/版權保護/],[(h,p)=>p.data({error:'x'}),/語音辨識/],[(h,p)=>p.gone(),/重新載入/]]){
   const h=host();await h.start();h.ready();act(h,h.port());await flush();
@@ -458,4 +467,51 @@ for(const exit of ['pagehide','reload'])test('player releases unused capture cop
  assert.equal(closed,2);
  assert.equal(video.volume,.6);
  assert.equal(timers.length,0);
+});
+
+test('player packet encoding matches signed little-endian PCM, including clipped values',()=>{
+ const src=Float32Array.from({length:2048},(_,i)=>Math.sin(i/7)*1.08);
+ src.set([-Infinity,-1,-.5,-0,0,.5,1,Infinity,NaN]);
+ const reference=Buffer.alloc(src.length*2);
+ src.forEach((x,i)=>reference.writeInt16LE(Math.round(Math.max(-1,Math.min(x,1))*32767),i*2));
+ assert.equal(page().encode(src),reference.toString('base64'));
+});
+
+test('all signed input values reach the detector unchanged and keep the same meter reading',async()=>{
+ const h=host();await h.start();h.ready();const port=h.port();
+ const meter=h.timers.find(t=>t[1]===1000)[0];
+ for(let left=-32768;left<32768;left+=2048){
+  const bytes=Buffer.alloc(4096);
+  for(let i=0;i<2048;i++)bytes.writeInt16LE(left+i,2*i);
+  port.data({pcm:bytes.toString('base64')});
+  const [worker,packet]=h.vad.at(-1);
+  assert.equal(packet.type,'audio');
+  assert.equal(packet.batch.length,1);
+  const frame=packet.batch[0];
+  assert.equal(frame.length,2048);
+  let energy=0;
+  for(let i=0;i<2048;i++){
+   const value=(left+i)/32768;
+   assert.equal(frame[i],value);energy+=value*value;
+  }
+  meter();assert.equal(h.sent.at(-1).level,Math.sqrt(energy/frame.length));
+  worker.onmessage({data:{type:'processed',epoch:packet.epoch,probability:.9,vadMs:1}});
+ }
+ assert.equal(h.sent.at(-1).frames,32);
+ await h.call({type:'offscreen-stop',owner:'A'});
+});
+
+test('wrong length or malformed player PCM cannot start the clock, block a later frame, or become silence',async()=>{
+ const h=host();await h.start();h.ready();const port=h.port();
+ const valid=Buffer.alloc(4096,45).toString('base64');
+ for(const pcm of ['!'.repeat(5462)+'==','A'.repeat(5464),'A'.repeat(5463)+'=',valid.slice(0,10)+'    '+valid.slice(14)]){
+  assert.equal(pcm.length,5464);
+  assert.doesNotThrow(()=>port.data({pcm}));
+ }
+ assert.equal(h.timers.some(t=>t[1]===128),false);
+ assert.equal(h.vad.filter(([,m])=>m.type==='audio').length,0);
+ port.data({pcm:valid});
+ assert.equal(h.vad.at(-1)[1].batch[0][0],0x2d2d/32768);
+ assert.equal(h.vad.filter(([,m])=>m.type==='audio').length,1);
+ await h.call({type:'offscreen-stop',owner:'A'});
 });

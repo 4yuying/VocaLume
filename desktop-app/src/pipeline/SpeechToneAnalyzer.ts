@@ -2,6 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'child_process'
 import { existsSync } from 'fs'
 import { resolveBridgeScript } from '../engines/SubprocessBridge'
 import { WindowsAudioAnalysis } from '../engines/diarization/windows-audio-analysis'
+import { finiteSamples } from '../engines/audio-samples'
 
 /** One low-priority local classifier at a time. A slow/missing helper is optional;
  * caption translation never waits for it. No audio or transcript is logged. */
@@ -18,7 +19,7 @@ export class SpeechToneAnalyzer {
     // accepted event across the existing decoration gate.
     if (this.windows) return this.windows.analyze(audio, sampleRate).then(laugh => laugh ? .93 : 0)
     if (process.platform !== 'darwin' || sampleRate !== 16000 || this.pending || Date.now() < this.retryAfter ||
-        audio.length < 4000 || audio.length > 320000 || !audio.every(Number.isFinite)) return Promise.resolve(0)
+        audio.length < 4000 || audio.length > 320000 || !finiteSamples(audio)) return Promise.resolve(0)
     if (!this.child) {
       const path = resolveBridgeScript('bin/voice-tone-helper')
       if (!existsSync(path)) return Promise.resolve(0)

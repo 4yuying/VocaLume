@@ -393,6 +393,13 @@ export function matchingEnd(full: string, before: string, after: string): string
   return source.slice(at).join('').replace(/^[\p{P}\s]+/u, '')
 }
 
+/** Join a range without copying the words for each candidate cut. */
+function wordSpan(words: readonly TimedWord[], from: number, to: number): string {
+  let text = ''
+  for (let i = from; i < to; i++) text += words[i].text
+  return text
+}
+
 /** Index of the first word that the previous caption, which ended at `cut`, did not show. */
 export function firstNewWord(words: readonly TimedWord[], cut: number, shown: string): number {
   const byTime = words.findIndex(word => (word.start + word.end) / 2 >= cut)
@@ -411,7 +418,7 @@ export function firstNewWord(words: readonly TimedWord[], cut: number, shown: st
     const before = i ? words[i - 1].end : cut
     const after = i < words.length ? words[i].start : cut
     if (after < cut - DRIFT_SECONDS || before > cut + DRIFT_SECONDS) continue
-    const heard = letters(wordsText(words.slice(Math.max(0, i - 10), i)))
+    const heard = letters(wordSpan(words, Math.max(0, i - 10), i))
     let same = 0
     while (same < Math.min(tail.length, heard.length) && tail[tail.length - 1 - same] === heard[heard.length - 1 - same]) same++
     const score = (same >= 2 ? same : 0) - Math.abs(i - at) * 0.1
@@ -1121,10 +1128,13 @@ export class ContinuousRecognition {
       : await engine.recognizeWords!(input, rate, signal)
     if (signal?.aborted || !words) return null
     const origin = (evidence.captureEndSample - (combined ?? input.length)) / rate
-    const timed = words.filter(word => word.text.trim())
-      .map(({ text, start, end }) => ({ text, start: start + origin, end: end + origin }))
+    const timed: TimedWord[] = []
+    for (const { text, start, end } of words) {
+      if (text.trim()) timed.push({ text, start: start + origin, end: end + origin })
+    }
     const first = prior ? firstNewWord(timed, evidence.captureStartSample / rate, this.previous?.text ?? '') : 0
-    return { words: timed.slice(first), before: wordsText(timed.slice(0, first)) }
+    if (first === 0) return { words: timed, before: '' }
+    return { words: timed.slice(first), before: wordSpan(timed, 0, first) }
   }
 
   /** Whether the text is long enough to trust, or another reading heard the same between two times. */

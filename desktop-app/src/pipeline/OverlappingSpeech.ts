@@ -657,7 +657,7 @@ export class OverlappingSpeech {
       if (!verified && primary && work.stt.recognizeWithHints && !work.stt.correctsNames) {
         const hints = craftingHints(extra, confirmation.text)
         if (hints.length && !work.glossary.some(term => term.source && extra.includes(term.source))) {
-          const third = await work.stt.recognizeWithHints(channels[index], 16000, hints).catch(() => null)
+          const third = await work.stt.recognizeWithHints(channels[index], 16000, hints, checkSignal).catch(() => null)
           if (!canPublish() || !third) return
           verified = confirmedCraft(extra, confirmation.text, third.text)
         }

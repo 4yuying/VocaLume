@@ -161,6 +161,34 @@ describe('ContinuousRecognition', () => {
     expect(recognizeWords).toHaveBeenCalledTimes(from === finalFrom ? 1 : 2)
   })
 
+  const earlier = [said(' 了解 ', .1, .7), said('。', .98, 1.02)]
+  const replies = [said('　', 1.1, 1.2), said(' 了解', 1.23, 1.48), said('了解 ', 1.55, 1.91)]
+  it.each([
+    { name: 'blank reading', lead: false, words: [said('  ', .1, .2)], first: 0 },
+    { name: 'no lead', lead: false, words: [...earlier, ...replies], first: 0 },
+    { name: 'unheard lead', lead: true, words: [...replies], first: 0 },
+    { name: 'repeated reply after a pause', lead: true, words: [...earlier, ...replies], first: 2 },
+    { name: 'only the lead', lead: true, words: [...earlier], first: 2 }
+  ])('preserves original word spans and capture times for $name', async ({ lead, words, first }) => {
+    const flow = new ContinuousRecognition()
+    const { audio, evidence } = caption(2, 4, 6)
+    if (lead) flow['previous'] = { end: evidence.captureStartSample, audio: sound(3, 4), text: '了解' }
+    words.forEach(word => Object.freeze(word))
+    Object.freeze(words)
+    const { engine, recognizeWords } = listener(() => words)
+    const actual = await flow['read'](engine, audio, RATE, evidence)
+    // Reference the original filter/map/slice logic with the expected cut fixed.
+    const origin = lead ? 3 : 4
+    const timed = words.filter(word => word.text.trim())
+      .map(({ text, start, end }) => ({ text, start: start + origin, end: end + origin }))
+    expect(actual).toEqual({
+      words: timed.slice(first),
+      before: timed.slice(0, first).map(word => word.text).join('')
+    })
+    expect(recognizeWords).toHaveBeenCalledOnce()
+    for (const word of actual!.words) expect(words).not.toContain(word)
+  })
+
   it('hears the previous caption again without repeating its words', async () => {
     const recognition = new ContinuousRecognition()
     const { engine, recognizeWords } = listener(conversation)
@@ -302,6 +330,13 @@ describe('firstNewWord', () => {
 
   it('returns the number of words when all of them were shown', () => {
     expect(firstNewWord(words, 3, 'それから')).toBe(words.length)
+  })
+
+  it('matches the last candidate across a ten-word span and skips only the following punctuation', () => {
+    const tokens = [...'昨日は友達と東京で会いました。今日も'].map((text, i) => said(text, i / 20, (i + 1) / 20))
+    const shown = tokens.slice(4, 14).map(word => word.text).join('')
+    // The midpoint suggests index 8. The matching prefix ends six words later.
+    expect(firstNewWord(Object.freeze(tokens), .4, shown)).toBe(15)
   })
 })
 

@@ -16,6 +16,7 @@ import { endianness, homedir, totalmem } from 'os'
 import { join, posix } from 'path'
 import { createHash } from 'crypto'
 import { ALL_LANGUAGES, type Language, type TranslationResult, type TranslatorEngine } from '../engines/types'
+import { finiteSamples } from '../engines/audio-samples'
 import { changedCaptionRoute } from './caption-route'
 import { store } from './store'
 import { requireSpeechChoice, verifySelection } from './local-models'
@@ -997,11 +998,14 @@ export async function startExtensionCompanion(
                 if (!bytes.length || bytes.length % 4 || bytes.length > 1280000) throw new Error('Invalid audio size')
                 const sampleCount = bytes.length / Float32Array.BYTES_PER_ELEMENT
                 const canView = LITTLE_ENDIAN && bytes.byteOffset % Float32Array.BYTES_PER_ELEMENT === 0
+                // Preview admission has already run. Decode jobs use the PCM below
+                // and never requeue this parsed request. Drop the wire copy before ASR.
+                m.audio = undefined
                 const audio = canView
                   ? new Float32Array(bytes.buffer, bytes.byteOffset, sampleCount)
                   : new Float32Array(sampleCount)
                 if (!canView) for (let i = 0; i < sampleCount; i++) audio[i] = bytes.readFloatLE(i * 4)
-                if (!audio.every(Number.isFinite)) throw new Error('Invalid audio samples')
+                if (!finiteSamples(audio)) throw new Error('Invalid audio samples')
                 // Optional: an older browser sends none, and invalid values count as none.
                 const evidence = speechEvidenceFor(m.speechSeconds, audio.length / 16000, m)
                 if (!sourceOnly && (pipeline.captureTranslatorFailed || pipeline.currentConfig?.translatorEngineId === 'transcription-only')) {

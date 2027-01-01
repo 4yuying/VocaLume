@@ -1,6 +1,6 @@
-import {ort} from './whisper-runtime.js';
+import * as ort from './reader/vendor/ort/ort.wasm.min.mjs';
 import {Resampler,SpeechWindows,SpeechGain} from './streaming.mjs?v=4.6.8';
-ort.env.wasm.wasmPaths=new URL('./ort/',import.meta.url).href;
+ort.env.wasm.wasmPaths=new URL('./reader/vendor/ort/',import.meta.url).href;
 ort.env.wasm.numThreads=1;
 // Assemble the frame directly in Silero's [previous 64 | current 512] input.
 // The message chain serializes writes and every inference is awaited.
