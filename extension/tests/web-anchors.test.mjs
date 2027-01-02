@@ -7,6 +7,25 @@ import vm from 'node:vm';
 const ctx=vm.createContext({});
 vm.runInContext(readFileSync(join(fileURLToPath(new URL('../',import.meta.url)),'reader/text-tools.js'),'utf8'),ctx);
 const {acceptLines}=ctx.VocaLumeReaderText;
+for(const [name,source,output] of [
+ ['two delivery days',['Parcel on Wednesdays.','Mail on Saturday.'],['每週三寄包裹。','星期六寄信。']],
+ ['two Japanese tickets',['金曜日は公演です。','日曜に見学します。'],['禮拜五演出。','禮拜天參觀。']],
+ ['a range carries two days',['Tuesday to Friday','On Sundays'],['從周二到星期五','在星期日']],
+ ['same day and another day',['Open Mondays and Thursdays','Close Mondays'],['週一跟週四開門','星期一關門']],
+ ['one day and no date',['Wait in front.','On Thursday only.'],['在前面等。','限星期四。']]
+])test('retries a misplaced weekday without editing any line: '+name,()=>{
+ assert.deepEqual([...acceptLines(output.join('\n'),source)],output);
+ assert.equal(acceptLines([...output].reverse().join('\n'),source),null);
+});
+test('no crossing evidence from a lost day, a shared day or a translated abbreviation',()=>{
+ for(const [input,output] of [
+  [['On Friday','Keep in mind'],['當天','留意']],
+  [['On Tuesday','Tuesdays only'],['週二','星期二限定']],
+  [['Sat down.','Sun comes out.'],['坐下。','太陽出來了。']],
+  [['Fri. delivery','Wednesday'],['週五送貨','週三']],
+  [['Call Monday.','Book a table.'],['致電星期一。','本週一共訂了一桌。']]
+ ])assert.deepEqual([...acceptLines(output.join('\n'),input)],output);
+});
 for(const [note,src,ok,bad] of [
  ['numbers match but item moved', ['Model A-40','Model B-40'],['型號 A-40','型號 B-40'],['型號 B-40','型號 A-40']],
  ['full width',['ＷＦＭを確認します。','PCMを録音します。'],['檢查WFM','錄製ＰＣＭ'],['檢查PCM','錄製ＷＦＭ']],

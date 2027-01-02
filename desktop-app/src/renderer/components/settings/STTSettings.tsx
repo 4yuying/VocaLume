@@ -1,5 +1,6 @@
 import { FittingSelect } from './FittingSelect'
 import { resolveMacSpeechEngine, resolveSpeechEngine, type MacEngineAvailability } from '../../../engine-selection'
+import type { ModelStatus } from '../../../model-catalog'
 import { t } from '../../ui-language'
 import React from 'react'
 import { Section } from './Section'
@@ -7,6 +8,8 @@ import { selectStyle } from './shared'
 import type { SttEngineType, WhisperVariantType, SourceLanguage } from './shared'
 
 interface STTSettingsProps {
+  modelAssigned?: boolean
+  windowsJapanese?: ModelStatus['windowsJapanese']
   sttEngine: SttEngineType
   onSttEngineChange: (v: SttEngineType) => void
   whisperVariant: WhisperVariantType
@@ -19,7 +22,17 @@ interface STTSettingsProps {
   onDraftSttEnabledChange: (v: boolean) => void
 }
 
+export function resolveSettingsSpeechEngine(source: SourceLanguage, engine: SttEngineType, platform: string,
+  mac: MacEngineAvailability | null, windowsJapanese?: ModelStatus['windowsJapanese']): SttEngineType {
+  if (platform === 'win32' && source === 'ja' && windowsJapanese === 'sensevoice-sherpa') return windowsJapanese
+  return mac ? resolveMacSpeechEngine(source, engine, mac)
+    : resolveSpeechEngine(source, engine, platform === 'win32' && windowsJapanese === 'haas-ja-fast', 'whisper-local',
+      platform === 'win32' || platform === 'linux' ? 'korean-zipformer' : 'sensevoice-sherpa')
+}
+
 export function STTSettings({
+  modelAssigned,
+  windowsJapanese,
   sttEngine,
   onSttEngineChange,
   whisperVariant,
@@ -34,15 +47,13 @@ export function STTSettings({
   // Kotoba-Whisper outputs JA only — show when source is JA or auto, on Apple Silicon
   const showKotobaWhisper = macEngines?.appleSilicon && (sourceLanguage === 'ja' || sourceLanguage === 'auto')
 
-  const effectiveEngine = macEngines
-    ? resolveMacSpeechEngine(sourceLanguage, sttEngine, macEngines)
-    : resolveSpeechEngine(sourceLanguage, sttEngine, platform === 'win32', 'whisper-local',
-      platform === 'win32' || platform === 'linux' ? 'korean-zipformer' : 'sensevoice-sherpa')
+  const route = (engine: SttEngineType) => resolveSettingsSpeechEngine(sourceLanguage, engine, platform, macEngines, windowsJapanese)
+  const effectiveEngine = route(sttEngine)
   const usesHaas = effectiveEngine.startsWith('haas-ja-')
   const hasLanguageDefault = /^(zh|yue|en|ko)(?:-|$)/i.test(sourceLanguage)
   const automaticEngine = (usesHaas && platform !== 'win32') || hasLanguageDefault || (macEngines?.appleSilicon && sourceLanguage === 'ja')
 
-  return (
+  const engineControls = !modelAssigned && (
     <Section label={t("Speech Recognition")} helpText={t("Choose a speech recognition engine. Whisper Local is recommended for most users.")}>
       <FittingSelect
         value={effectiveEngine}
@@ -51,9 +62,9 @@ export function STTSettings({
         disabled={disabled || automaticEngine}
         aria-label={t("STT engine")}
       >
-        {(macEngines?.haasJa || platform === 'win32') && sourceLanguage === 'ja' && <>
-          <option value="haas-ja-recommended">Haas-ja Q8_0 · {t("Recommended")}</option>
-          <option value="haas-ja-fast">Haas-ja Q8_0 · {t("Fastest recognition")}</option>
+        {sourceLanguage === 'ja' && route('haas-ja-fast') === 'haas-ja-fast' && <>
+          <option value="haas-ja-recommended">Haas-ja · {t("Recommended")}</option>
+          <option value="haas-ja-fast">Haas-ja · {t("Fastest recognition")}</option>
         </>}
         {macEngines?.appleSpeech && (
           <option value="apple-speech-transcriber">{t("Apple Speech (Zero Setup, macOS 26+)")}</option>
@@ -61,17 +72,21 @@ export function STTSettings({
         {showKotobaWhisper && (
           <option value="kotoba-whisper">{t("Kotoba-Whisper v2.0 (JA-optimized, Apple Silicon)")}</option>
         )}
-        <option value="sensevoice-sherpa">{t("SenseVoice Small (Offline)")}</option>
-        {(platform === 'win32' || platform === 'linux') && (
+        {route('sensevoice-sherpa') === 'sensevoice-sherpa' && (
+          <option value="sensevoice-sherpa">{t("SenseVoice Small (Offline)")}</option>
+        )}
+        {route('korean-zipformer') === 'korean-zipformer' && (
           <option value="korean-zipformer">{t("Korean Zipformer 174M (Offline)")}</option>
         )}
         {macEngines?.qwenAsr && (
-          <option value="qwen3-asr">{t("Qwen3-ASR 0.6B (Best accuracy, Apple Silicon)")}</option>
+          <option value="qwen3-asr">Qwen3-ASR 0.6B · Apple Silicon</option>
         )}
         {macEngines?.appleSilicon && (
           <option value="mlx-whisper">{t("mlx-whisper (Apple Silicon, recommended)")}</option>
         )}
-        <option value="whisper-local">{t("Whisper (whisper.cpp)")}</option>
+        {route('whisper-local') === 'whisper-local' && (
+          <option value="whisper-local">{t("Whisper (whisper.cpp)")}</option>
+        )}
       </FittingSelect>
       {usesHaas && <label>
         <input type="checkbox" disabled={disabled} checked={effectiveEngine === 'haas-ja-recommended'}
@@ -119,7 +134,11 @@ export function STTSettings({
           ).
         </div>
       )}
-      {(sourceLanguage === 'ja' || sourceLanguage === 'auto') && (
+    </Section>
+  )
+  return <>
+      {engineControls}
+      {(sourceLanguage === 'ja' || sourceLanguage === 'auto' || draftSttEnabled) && (
         <div style={{ marginTop: '12px', borderTop: '1px solid var(--active)', paddingTop: '10px' }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.8125rem', color: 'var(--text)', cursor: 'pointer' }}>
             <input
@@ -127,14 +146,13 @@ export function STTSettings({
               checked={draftSttEnabled}
               onChange={(e) => onDraftSttEnabledChange(e.target.checked)}
               disabled={disabled}
-              style={{ width: '16px', height: '16px' }}
+              style={{ width: '16px', height: '16px', flexShrink: 0 }}
             />{t("Fast interim results (Moonshine Tiny JA)")} </label>
           {draftSttEnabled && <p className="settings-notice">{t("Shows an early Japanese draft while the primary recognizer prepares the result. Experimental: uses extra memory and may revise words.")}</p>}
-          {draftSttEnabled && sourceLanguage === 'auto' && (
+          {draftSttEnabled && sourceLanguage !== 'ja' && (
             <div style={{ marginTop: '2px', fontSize: '0.75rem', color: 'var(--warning)' }}>{t("Warning: draft STT outputs Japanese only. Non-JA audio will produce incorrect interim results.")} </div>
           )}
         </div>
       )}
-    </Section>
-  )
+  </>
 }

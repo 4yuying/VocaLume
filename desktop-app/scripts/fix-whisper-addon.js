@@ -1,21 +1,18 @@
 // Fix whisper-node-addon platform-specific issues:
 // macOS: 1. Directory naming (mac-arm64 → darwin-arm64 symlink)
 //        2. dylib rpath (hardcoded build paths → local rpath)
-// Windows: 3. Directory naming (win-x64 → win32-x64 symlink)
+// Windows: 3. Stage the native runtime under the wrapper name
 // All platforms: 4. Copy vad-web assets to renderer public dir for serving
 const fs = require('fs')
 const path = require('path')
-const { execSync } = require('child_process')
+const { execFileSync } = require('child_process')
 
 // This entry point runs both during postinstall and in Windows CI.
 require('./fix-universal-plist.cjs')
 
 const addonDist = path.join(__dirname, '..', 'node_modules', '@kutalia', 'whisper-node-addon', 'dist')
 
-if (!fs.existsSync(addonDist)) {
-  console.log('[fix-whisper-addon] Addon not installed, skipping')
-  process.exit(0)
-}
+if (!fs.existsSync(addonDist)) throw new Error('Missing required Whisper addon')
 
 // Fix 1: Create symlinks for platform naming (macOS)
 if (process.platform === 'darwin') {
@@ -43,39 +40,18 @@ if (process.platform === 'darwin') {
 
   if (fs.existsSync(whisperNode)) {
     try {
-      execSync(`install_name_tool -add_rpath "${addonDir}" "${whisperNode}" 2>/dev/null || true`)
-      console.log(`[fix-whisper-addon] Added rpath: ${addonDir}`)
+      const commands = execFileSync('/usr/bin/otool', ['-l', whisperNode], { encoding: 'utf8' })
+      if (!/^\s*path @loader_path \(offset /m.test(commands)) {
+        execFileSync('/usr/bin/install_name_tool', ['-add_rpath', '@loader_path', whisperNode])
+      }
     } catch (e) {
       console.warn(`[fix-whisper-addon] Failed to add rpath: ${e.message}`)
     }
   }
 }
 
-// Fix 3: Create symlinks for platform naming (Windows)
-// whisper-node-addon ships 'win-x64' but Node.js resolves 'win32-x64'
-if (process.platform === 'win32') {
-  const symlinkMappings = [
-    { from: 'win-x64', to: 'win32-x64' }
-  ]
-
-  for (const { from, to } of symlinkMappings) {
-    const source = path.join(addonDist, from)
-    const target = path.join(addonDist, to)
-
-    if (fs.existsSync(source) && !fs.existsSync(target)) {
-      try {
-        // Use junction on Windows (doesn't require admin privileges unlike symlinks)
-        fs.symlinkSync(source, target, 'junction')
-        console.log(`[fix-whisper-addon] Created junction: ${to} -> ${from}`)
-      } catch (e) {
-        // Fallback: copy directory if junction fails (e.g. on FAT32)
-        console.warn(`[fix-whisper-addon] Junction failed, copying directory: ${e.message}`)
-        fs.cpSync(source, target, { recursive: true })
-        console.log(`[fix-whisper-addon] Copied directory: ${from} -> ${to}`)
-      }
-    }
-  }
-}
+// Build the real wrapper path before the ASAR index is written.
+if (process.platform === 'win32') require('./windows-whisper.cjs').stage(path.join(__dirname, '..'))
 
 // Fix 4: Copy vad-web assets to renderer public directory
 const vadSrc = path.join(__dirname, '..', 'node_modules', '@ricky0123', 'vad-web', 'dist')
@@ -91,10 +67,9 @@ if (fs.existsSync(vadSrc)) {
   for (const file of assetsToCopy) {
     const src = path.join(vadSrc, file)
     const dest = path.join(vadDest, file)
-    if (fs.existsSync(src)) {
-      fs.copyFileSync(src, dest)
-      console.log(`[fix-whisper-addon] Copied VAD asset: ${file}`)
-    }
+    // A stale public copy must not hide a missing npm input.
+    fs.copyFileSync(src, dest)
+    console.log(`[fix-whisper-addon] Copied VAD asset: ${file}`)
   }
 
   // MicVAD uses onnxruntime-web/wasm. Resolve its own loader and matching WASM,
@@ -112,6 +87,8 @@ if (fs.existsSync(vadSrc)) {
       fs.rmSync(path.join(vadDest, file), { force: true })
     }
   }
+} else if (process.env?.npm_lifecycle_event === 'prebuild') {
+  throw new Error('Missing required build dependency @ricky0123/vad-web')
 } else {
   console.log('[fix-whisper-addon] vad-web not installed, skipping asset copy')
 }

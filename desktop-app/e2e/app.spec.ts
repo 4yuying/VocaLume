@@ -11,10 +11,16 @@ test.beforeAll(async () => {
   const profile = mkdtempSync(resolve(tmpdir(), 'jtl-ui-'))
   if (process.env.JTL_TEST_MODELS) symlinkSync(resolve(process.env.JTL_TEST_MODELS),resolve(profile,'models'),process.platform==='win32'?'junction':'dir')
   app = await electron.launch({
-    args: [resolve(__dirname, 'isolated-bootstrap.cjs'), ...(process.env.JTL_TEST_MIC_FILE ? [
-      '--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',
-      '--use-file-for-fake-audio-capture='+resolve(process.env.JTL_TEST_MIC_FILE)
-    ] : [])],
+    args: [
+      resolve(__dirname, 'isolated-bootstrap.cjs'),
+      // Same isolated Linux runner as desktop-caption-drag. No changes to the packaged app.
+      ...(process.platform === 'linux' && process.env.GITHUB_ACTIONS === 'true'
+        ? ['--no-sandbox', '--disable-dev-shm-usage'] : []),
+      ...(process.env.JTL_TEST_MIC_FILE ? [
+        '--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream',
+        '--use-file-for-fake-audio-capture='+resolve(process.env.JTL_TEST_MIC_FILE)
+      ] : [])
+    ],
     env: {
       ...process.env,
       JTL_UI_PROFILE: profile,
@@ -342,6 +348,8 @@ test.describe('Window management', () => {
     await expect.poll(overlayHeight).toBeLessThan(recordHeight)
     await expect(card.getByText(/^Translation [1-5]$/)).toHaveCount(1)
     await expect(card.getByText('Translation 5', { exact: true })).toBeAttached()
+    // No new speech arrives to restart the silence timer after switching modes.
+    await expect(card).toHaveCSS('opacity', '0', { timeout: 6500 })
 
     await app.evaluate(({ BrowserWindow }) => {
       const overlay = BrowserWindow.getAllWindows().find(window => window.webContents.getURL().endsWith('#/subtitle'))!
@@ -500,4 +508,82 @@ test('transcription mode clears translations and retains the Hy-MT3 choice', asy
   await openSection('Models')
   await expect(hy).toBeChecked()
   await expect.poll(engine).toBe('offline-hymt3')
+})
+
+test('a late manual revision stays with the selected source and leaves the new final visible', async () => {
+  await expect.poll(() => app.windows().filter(page => page.url().endsWith('#/subtitle')).length).toBe(1)
+  const overlay = app.windows().find(page => page.url().endsWith('#/subtitle'))!
+  const card = overlay.locator('[data-caption-box]')
+  await expect(card).toBeAttached()
+  const expectActiveCaption = async () => {
+    await expect(card).toHaveCSS('visibility', 'visible')
+    await expect(card).toHaveCSS('pointer-events', 'auto')
+    await expect.poll(() => card.evaluate(el => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0)
+  }
+  const send = (timestamp: number, translatedText: string, captionRevision = 0, sourceText = 'Cue ' + timestamp) =>
+    app.evaluate(({ BrowserWindow }, cue) => {
+      const win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().endsWith('#/subtitle'))!
+      win.webContents.send('translation-result', cue)
+    }, { timestamp, sourceText, translatedText, captionRevision })
+  await settingsWindow.evaluate(() => window.api.toggleSubtitleEditMode(true))
+  try {
+    await send(101, 'Earlier translation')
+    await card.getByRole('button', { name: 'Earlier translation', exact: true }).press('Enter')
+    const editor = card.getByRole('textbox')
+    await expect(editor).toHaveAccessibleName(/\S/)
+    await expect(editor).toHaveAttribute('aria-description', 'Cue 101')
+    await editor.fill('Manual revision')
+    // Enter and Escape may just confirm or dismiss an IME candidate.
+    for (const key of ['Enter', 'Escape']) {
+      await editor.dispatchEvent('keydown', { key, isComposing: true, bubbles: true })
+      await expect(editor).toHaveValue('Manual revision')
+    }
+    await send(102, 'Newer translation')
+    if (process.platform === 'darwin' || process.platform === 'win32') {
+      await send(101, 'Automatic revision', 1)
+    }
+    await expect(card.locator('[aria-live="assertive"]')).toHaveText('Newer translation')
+    await expectActiveCaption()
+    await expect(editor).toHaveValue('Manual revision')
+    await editor.press('Enter')
+    await expect(editor).toHaveCount(0)
+    await expect(card.getByRole('button', { name: 'Newer translation', exact: true })).toBeAttached()
+    expect(await settingsWindow.evaluate(async () => (await window.api.getCorrectionHistory()).at(-1))).toMatchObject({
+      sourceText: 'Cue 101', originalTranslation: 'Earlier translation', correctedTranslation: 'Manual revision'
+    })
+
+    // A corrected source can still have the same timestamp as the edit.
+    const west = '明日の朝は西口でお待ちください。'
+    const east = '明日の朝は東口でお待ちください。'
+    await send(103, 'West gate', 0, west)
+    await card.getByRole('button', { name: 'West gate', exact: true }).press('Enter')
+    await editor.fill('West entrance')
+    await send(103, 'East gate', 1, east)
+    await expect(card.getByTitle(west)).toBeAttached()
+    await expectActiveCaption()
+    await expect(card.locator('[aria-live="assertive"]')).toHaveText('East gate')
+    await editor.press('Enter')
+    await expect(editor).toHaveCount(0)
+    await expect(card.getByRole('button', { name: 'East gate', exact: true })).toBeAttached()
+    expect(await settingsWindow.evaluate(async () => (await window.api.getCorrectionHistory()).at(-1))).toMatchObject({
+      sourceText: west, originalTranslation: 'West gate', correctedTranslation: 'West entrance'
+    })
+    if (process.platform === 'darwin' || process.platform === 'win32') {
+      await send(104, 'Next translation')
+      await expect(card.locator('[aria-live="assertive"]')).toHaveText('Next translation')
+      await openSection('Subtitles & OBS')
+      const mode = settingsWindow.getByRole('combobox', { name: 'Caption mode' })
+      const previous = await mode.inputValue()
+      try {
+        await mode.selectOption('record')
+        await expect(card.getByText(east, { exact: true })).toBeAttached()
+        await expect(card.getByText('East gate', { exact: true })).toBeAttached()
+        await expect(card.getByText('West entrance', { exact: true })).toHaveCount(0)
+      } finally {
+        await mode.selectOption(previous)
+      }
+    }
+  } finally {
+    await settingsWindow.evaluate(() => window.api.toggleSubtitleEditMode(false))
+  }
 })

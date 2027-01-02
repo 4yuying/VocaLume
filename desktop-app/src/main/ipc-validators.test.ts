@@ -133,6 +133,12 @@ describe('validateSubtitleSettings', () => {
     position: 'bottom'
   }
 
+  it('only accepts an explicit boolean for confidence highlighting', () => {
+    expect(validateSubtitleSettings(validSettings)).toBeNull()
+    expect(validateSubtitleSettings({ ...validSettings, showConfidenceIndicator: false })).toBeNull()
+    expect(validateSubtitleSettings({ ...validSettings, showConfidenceIndicator: 'false' })).toMatch(/showConfidenceIndicator/)
+  })
+
   it('accepts old settings, known styles and local names but rejects arbitrary CSS', () => {
     for (const sourceFont of ['auto', 'sans', 'serif', 'rounded', 'kai', 'mono', 'local:', 'local:標楷體', 'local:Noto Sans TC']) {
       expect(validateSubtitleSettings({ ...validSettings, sourceFont, translatedFont: 'auto' })).toBeNull()

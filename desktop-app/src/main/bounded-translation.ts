@@ -1,3 +1,6 @@
+/** Explicit decoder limit, distinct from a timeout or a rejected translation. */
+export class GenerationLimitReached extends Error {}
+
 /** Expected user/session cancellation, distinct from a damaged inference state. */
 export class TranslationCancelledError extends Error {
  constructor() { super('Translation cancelled'); this.name = 'TranslationCancelledError' }
@@ -18,12 +21,13 @@ export async function boundedTranslation<Prompt>(
  if(externalSignal?.aborted)cancel()
  const timer = setTimeout(() => controller.abort(new Error('Translation timed out')), timeoutMs)
  try {
+  if(controller.signal.aborted)throw controller.signal.reason
   const maxTokens = sourceLength === undefined ? Number(options.maxTokens || 512)
     : Math.min(Number(options.maxTokens || 512), Math.max(64, sourceLength * 4 + 32))
   const result = await session.promptWithMeta(prompt, {...options,maxTokens,signal:controller.signal})
   if(controller.signal.aborted)throw controller.signal.reason
   if(result.stopReason === 'abort')throw new Error('Translation timed out')
-  if(result.stopReason === 'maxTokens')throw new Error('Translation exceeded its output limit')
+  if(result.stopReason === 'maxTokens')throw new GenerationLimitReached('Translation exceeded its output limit')
   return result.responseText
  } finally { clearTimeout(timer); externalSignal?.removeEventListener('abort',cancel) }
 }

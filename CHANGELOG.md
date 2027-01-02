@@ -2,6 +2,14 @@
 
 This file records user-facing changes. Public previews use `beta-vX.Y.Z` tags. Stable releases use `X.Y.Z` or `vX.Y.Z` tags.
 
+## 5.0.0 - 2027-01-02
+
+- Choose a speech model for each of Mandarin, Cantonese, English, Japanese and Korean. Shared models only need one download.
+- Download Qwen3-ASR and Japanese Haas-ja models separately on Apple Silicon and Windows x64. To reuse Haas-ja on Apple Silicon, keep a copy of the older app before upgrading.
+- Improve the timing of Japanese caption previews and keep repeated speech across pauses with Haas-ja on Apple Silicon.
+- Translate text in a selected screen area with a connected local desktop engine. Reuse finished page translations in the same browser session when settings still match.
+- Stop registering the eight default desktop shortcuts automatically. Saved custom shortcuts still work.
+
 ## 4.9.1 - 2026-12-31
 
 - Resume translation of repeated short paragraphs in bilingual view when scrolling back after the page removes the first queued copy. Share a single request across the remaining copies.

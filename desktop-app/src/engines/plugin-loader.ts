@@ -1,3 +1,4 @@
+import { isLocalCaptionTranslator } from '../engine-selection'
 import { app } from 'electron'
 import { join } from 'path'
 import { existsSync, readdirSync, readFileSync } from 'fs'
@@ -106,6 +107,18 @@ export function validateManifest(manifest: unknown): string | null {
   // engineId must be safe (no special chars)
   if (!SAFE_ID_RE.test(m.engineId as string)) {
     return '"engineId" must contain only alphanumeric characters, hyphens, or underscores'
+  }
+
+  // The library verifies these weights before the STT factory is invoked.
+  // A later plugin registration must not replace that factory.
+  if (m.engineType === 'stt' && ['whisper-local', 'sensevoice-sherpa', 'korean-zipformer',
+    'haas-ja-fast', 'haas-ja-recommended', 'speech-qwen3'].includes(m.engineId as string)) {
+    return '"engineId" is reserved for a built-in speech model'
+  }
+
+  // A discovered plugin must not replace a built-in local caption or quality factory.
+  if (m.engineType === 'translator' && (isLocalCaptionTranslator(m.engineId) || m.engineId === 'hunyuan-mt-3-cantonese')) {
+    return '"engineId" is reserved for a built-in local caption translator'
   }
 
   // entryPoint must not contain path traversal

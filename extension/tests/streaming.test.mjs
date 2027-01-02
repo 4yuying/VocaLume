@@ -1,11 +1,95 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {Resampler,SpeechWindows,SpeechGain,Agreement,DecodeQueue,Measurements,trimOverlap} from '../streaming.mjs';
+import {PcmRing,Resampler,SpeechWindows,SpeechGain,Agreement,DecodeQueue,Measurements,trimOverlap} from '../streaming.mjs';
+test('snapshots own exactly their requested prefix across a wrap and after clear',()=>{
+ const ring=new PcmRing(6);
+ ring.push(Float32Array.of(1,2,3,4,5));
+ ring.push(Float32Array.of(6,7,8));
+ const cut=ring.snapshot(5,4);
+ assert.equal(cut.byteLength,cut.buffer.byteLength);
+ assert.deepEqual(ring.snapshot(10),Float32Array.of(3,4,5,6,7,8));
+ assert.deepEqual(ring.snapshot(3,5),Float32Array.of(0,0,6,7,8));
+ ring.clear();
+ ring.push(Float32Array.of(9));
+ assert.deepEqual(ring.snapshot(5,3),Float32Array.of(0,0,9));
+ assert.deepEqual(cut,Float32Array.of(4,5,6,7));
+});
+test('an onset at sample zero remains the first voiced sample when closing a caption',()=>{
+ for(const lead of [0,1,2,4]){
+  const windows=new SpeechWindows({shortCues:true});
+  for(let i=0;i<lead;i++)windows.push(new Float32Array(512),0);
+  for(let i=0;i<15;i++)windows.push(new Float32Array(512).fill(.01),.9);
+  const preview=windows.job(false,false),final=windows.endAt(windows.clock);
+  assert.equal(preview.speechStartSample,lead*512);
+  assert.equal(final.speechStartSample,preview.speechStartSample);
+  assert.equal(final.lastSpeechSample,preview.lastSpeechSample);
+  assert.deepEqual(final.audio,preview.audio);
+ }
+});
 test('gain preserves digital silence and bounds low-volume amplification',()=>{
  const gain=new SpeechGain();assert.ok(gain.push(new Float32Array(512)).every(x=>x===0));
  let out;for(let i=0;i<30;i++)out=gain.push(new Float32Array(512).fill(.001));
  assert.ok(out[0]>.01&&out[0]<=.012001);
  assert.ok(gain.push(new Float32Array(512).fill(.9)).every(x=>Math.abs(x)<=1));
+});
+test('rolling gain keeps the exact waveform through short frames, zeros and clipping',()=>{
+ const actual=new SpeechGain();
+ let gain=1;
+ for(let n=0;n<160;n++){
+  const length=[1,128,511,512,513][n%5];
+  const input=Float32Array.from({length},(_,i)=>n%7===0?-0:Math.sin(i*n+1)*[.00000001,.01,.1,1.4][n%4]);
+  let energy=0;for(const value of input)energy+=value*value;
+  const rms=Math.sqrt(energy/length);
+  gain+=.2*((rms>1e-5?Math.max(1,Math.min(12,.06/rms)):1)-gain);
+  const expected=input.map(x=>Math.max(-1,Math.min(1,x*gain)));
+  const output=actual.push(input,n%2?input:new Float32Array(length));
+  assert.equal(actual.gain,gain);
+  assert.deepEqual(new Uint32Array(output.buffer),new Uint32Array(expected.buffer));
+ }
+});
+test('in-place silence decays gain and preserves signed zeros before the next voice',()=>{
+ const live=new SpeechGain(),copy=new SpeechGain();
+ for(const value of [.001,0,-0,2**-149,.003,.9]){
+  const input=new Float32Array(512).fill(value),actual=input.slice(),expected=new Float32Array(512).fill(1);
+  copy.push(input,expected);
+  assert.equal(live.push(actual,actual),actual);
+  assert.deepEqual(new Uint32Array(actual.buffer),new Uint32Array(expected.buffer));
+  assert.equal(live.gain,copy.gain);
+ }
+});
+test('48 kHz whole samples retain silent boundaries and carry without fractional splits',t=>{
+ const r=new Resampler(48000),pcm=Float32Array.of(77,-0,0,0,1,-1,2**-120,.5,-.25,.125,-.625,77);
+ const packets=[pcm.subarray(1,3),pcm.subarray(3,6),pcm.subarray(6,11)];
+ const samples=[],state=[];
+ const min=t.mock.method(Math,'min');
+ try{
+  for(const packet of packets){
+   samples.push(...r.push(packet,true));
+   state.push([samples.length,r.sum,r.weight,r.remaining]);
+  }
+ }finally{min.mock.restore();}
+ assert.equal(min.mock.callCount(),0);
+ assert.deepEqual(state,[[0,0,2,1],[1,0,2,1],[3,-.625,1,2]]);
+ assert.deepEqual(new Uint32Array(Float32Array.from(samples).buffer),new Uint32Array(Float32Array.of(0,2**-120/3,.125).buffer));
+});
+test('fractional splits preserve weight across tiny packets and reset clears the tail',()=>{
+ const r=new Resampler(24000);
+ const out=[];
+ for(const x of [1,0,-1,.5,.25,-.75])out.push(...r.push(Float32Array.of(x),true));
+ assert.deepEqual(Float32Array.from(out),Float32Array.of(2/3,-2/3,5/12,-5/12));
+ assert.deepEqual(r.push(Float32Array.of(1),true),new Float32Array(0));
+ r.reset();
+ assert.deepEqual(r.push(Float32Array.of(.25,.25),true),Float32Array.of(.25));
+});
+test('borrowed samples can be sent straight back without overwriting the input',()=>{
+ const r=new Resampler(48000);
+ const a=r.push(Float32Array.from({length:128},(_,i)=>i%2?1:-1),true);
+ const saved=a.slice(),b=r.push(a,true);
+ assert.notEqual(a.buffer,b.buffer);
+ assert.deepEqual(a,saved);
+ assert.equal(a.length,42);
+ assert.equal(b.length,14);
+ assert.equal(r.weight,2);
 });
 test('resampling across arbitrary block boundaries preserves clock and amplitude',()=>{
  for(const rate of [44100,48000]){
@@ -55,6 +139,16 @@ test('rolling admission skips busy and unchanged speech windows while final PCM 
  assert.equal(final.audio[(14+25+19)*512],.125);
  assert.equal(preview.audio.at(-1),.25,'an already transferred preview owns its PCM');
 });
+test('an overlap-only segment cannot carry older words into the next cut',()=>{
+ const a=new Agreement();
+ const full='これは大丈夫。';
+ a.accept(full,{id:1,sampleCount:80000,final:true});
+ assert.equal(a.accept('大丈夫。',{id:2,sampleCount:144000,overlap:true,final:true}),null);
+ const next={id:3,sampleCount:208000,overlap:true};
+ assert.equal(a.preview('大丈夫、次です。',next)?.text,'次です。','the adjacent overlap still counts');
+ assert.equal(a.preview(full,next)?.text,full);
+ assert.equal(a.accept(full,{...next,final:true})?.text,full);
+});
 test('local agreement confirms prefixes and rejects out-of-order revisions',()=>{
  assert.equal(trimOverlap('ありがとうございます。','ありがとうございます、またね'),'またね');
  const a=new Agreement();
@@ -65,6 +159,16 @@ test('local agreement confirms prefixes and rejects out-of-order revisions',()=>
  assert.equal(a.accept('ありがとうまたね',{id:2,sampleCount:40,overlap:true}).text,'またね');
  assert.equal(a.accept('ありがとう',{id:3,sampleCount:50}).text,'ありがとう');
 });
+test('overlap cannot leave a punctuation-only cue or discard a new short sound',()=>{
+ const a=new Agreement();
+ a.accept('これは大丈夫！',{id:1,sampleCount:100,final:true});
+ const next={id:2,sampleCount:120,overlap:true};
+ assert.equal(a.preview('大丈夫！',next),null);
+ assert.equal(a.accept('大丈夫！？',next),null);
+ assert.equal(a.accept('大丈夫、ドン！',{...next,sampleCount:140,final:true}).text,'ドン！');
+ assert.equal(a.accept('ドン！',{id:3,sampleCount:160,final:true}).text,'ドン！');
+});
+
 test('decode queue retains final followed by latest partial with bounded overload',()=>{
  const q=new DecodeQueue();q.push({id:1,final:true});q.push({id:2});q.push({id:2,revision:2});
  assert.equal(q.shift().id,1);assert.equal(q.shift().revision,2);
@@ -395,8 +499,14 @@ test('a delayed reading can see the next voiced packet but leaves it entirely in
  const end=w.clock;
  for(let i=0;i<4;i++)w.push(new Float32Array(512).fill(.001),.01);
  for(let i=0;i<3;i++)w.push(new Float32Array(512).fill(.75),.98);
+ const snapshot=w.pcm.snapshot.bind(w.pcm);
+ let delivered;
+ w.pcm.snapshot=(...args)=>delivered=snapshot(...args);
  const job=w.hint('今日はみんなで一緒に帰るんだよ。',w.utterance,w.id,end+1536,{closedTurn:true,pauseSamples:4800});
  assert.equal(job?.endSample,end+2048);
+ assert.equal(job.audio,delivered);
+ assert.equal(job.audio.buffer.byteLength,job.audio.byteLength);
+ assert.equal(job.audio.includes(.75),false);
  for(let i=0;i<11;i++)w.push(new Float32Array(512).fill(.75),.98);
  const next=w.finish();
  assert.equal(next.startSample,job.endSample);
@@ -447,4 +557,104 @@ test('a very brief quiet tail can be verified locally but a reply or ongoing sou
  assert.equal(final.speechSeconds,.064);
  for(const options of [{before:0},{after:.025},{length:11},{loud:.5},{short:false},{id:0}])
   assert.equal(probe(options).faintTail,undefined);
+});
+
+
+test('Japanese tab filter retains speech and attenuates aliases at every tested input phase',()=>{
+ // Orthogonal real tones measure the full complex gain even at DC and Nyquist.
+ function response(hz,enabled){
+  const tone=f=>Float32Array.from({length:300},(_,i)=>f(2*Math.PI*hz*i/48000));
+  const last=f=>new Resampler(48000,{speechLowpass:enabled}).push(tone(f)).at(-1);
+  return Math.hypot(last(Math.cos),last(Math.sin));
+ }
+ for(let hz=0;hz<=6000;hz+=125)assert.ok(Math.abs(response(hz,true)-1)<.015,'pass '+hz);
+ assert.ok(Math.abs(response(7000,true)-.5)<.015);
+ for(let hz=8000;hz<=24000;hz+=125)assert.ok(response(hz,true)<.0125,'stop '+hz);
+ // 12 kHz aliases to 4 kHz under the old three-point mean.
+ assert.ok(Math.abs(response(12000,false)-1/3)<1e-6);
+});
+test('48 kHz filtered output is invariant to packets, borrowing and ring wrap',()=>{
+ const pcm=Float32Array.from({length:48002},(_,i)=>.3*Math.sin(.19*i)+.2*Math.cos(1.71*i));
+ const make=()=>new Resampler(48000,{speechLowpass:true});
+ const reference=make().push(pcm);
+ assert.equal(reference.length,16000);
+ for(const sizes of [[2048],[1,2,3,100,98,127,255,1999]]){
+  const r=make(),result=new Float32Array(reference.length);
+  let i=0,j=0,n=0;
+  while(i<pcm.length){
+   const block=pcm.subarray(i,i+sizes[n++%sizes.length]);
+   const chunk=r.push(block,true);result.set(chunk,j);
+   i+=block.length;j+=chunk.length;
+   assert.equal(j,Math.floor(i/3));assert.equal(r.weight,i%3);
+  }
+  assert.deepEqual(result,reference);
+  assert.equal(r.push(new Float32Array()).length,0);
+  assert.equal(r.push(Float32Array.of(0)).length,1);
+ }
+ const r=make(),a=r.push(pcm.subarray(0,257),true),saved=a.slice();
+ const b=r.push(a,true);assert.notEqual(b.buffer,a.buffer);assert.deepEqual(a,saved);
+ r.reset();assert.ok(r.push(new Float32Array(513)).every(x=>x===0));
+});
+test('48 kHz packet windows match the short-packet ring bit for bit across every carried phase',()=>{
+ const make=()=>new Resampler(48000,{speechLowpass:true});
+ const bits=a=>new Uint32Array(a.buffer,a.byteOffset,a.length);
+ const r=make(),ring=make();
+ const pcm=Float32Array.from({length:2064},(_,i)=>((i*73)%257-128)/131);
+ pcm.set([-0,2**-149,-.25,0,1],7+96);
+ pcm.set([.5,-1,-0,0,2**-149],7+2043);
+ const check=block=>{
+  const expected=new Float32Array(Math.ceil(block.length/3));
+  let count=0;
+  for(let i=0;i<block.length;i+=128){
+   const piece=ring.push(block.subarray(i,i+128),true);
+   expected.set(piece,count);count+=piece.length;
+  }
+  const actual=r.push(block,true);
+  assert.deepEqual(bits(actual),bits(expected.subarray(0,count)));
+  assert.deepEqual(bits(r.history),bits(ring.history));
+  assert.deepEqual([r.head,r.weight,r.remaining],[ring.head,ring.weight,ring.remaining]);
+ };
+ for(const phase of [0,1,2]){
+  r.reset();ring.reset();
+  check(pcm.subarray(0,phase));
+  for(const n of [2048,2048,2048,0,197,198,199,99,98,1,2,511,512,2047,3])check(pcm.subarray(7,7+n));
+  check(new Float32Array(2048));
+  check(Float64Array.from({length:2048},(_,i)=>Math.sin(i*.17)));
+ }
+});
+test('48 kHz worklet packets avoid redundant history writes without removing filter taps',()=>{
+ const r=new Resampler(48000,{speechLowpass:true});
+ let writes=0,reads=0,samples=0;
+ r.history=new Proxy(r.history,{get:(t,k)=>t[k],set(t,k,v){writes++;t[k]=v;return true;}});
+ r.kernel=new Proxy(r.kernel,{get(t,k){reads++;return t[k];}});
+ const packet=new Float32Array(2048).fill(.25);
+ for(let i=0;i<3;i++)samples+=r.push(packet,true).length;
+ assert.equal(samples,2048);
+ assert.equal(reads,50*samples);
+ assert.equal(writes,3*2*(98+99)); // The original mirrored ring wrote 3*2*2048.
+});
+test('48 kHz causal FIR keeps cadence, impulse delay, real tails and reset isolation',()=>{
+ const make=()=>new Resampler(48000,{speechLowpass:true});
+ const peak=data=>data.reduce((best,x,i)=>Math.abs(x)>Math.abs(data[best])?i:best,0);
+ const source=new Float32Array(300);source[1]=1;
+ const impulse=make().push(source);
+ assert.equal(impulse.length,100);assert.equal(peak(impulse),16);
+ assert.ok(impulse[16]>.28&&impulse[16]<.30);
+ assert.ok(impulse.subarray(33).every(x=>x===0));
+ const r=make();source.fill(0);source[298]=1;
+ assert.equal(r.push(source).length,100);
+ assert.equal(r.push(new Float32Array()).length,0);
+ const tail=r.push(new Float32Array(150));
+ assert.equal(peak(tail),15);assert.equal(tail[15],impulse[16]);
+ r.push(Float32Array.of(1,1));r.reset();
+ assert.equal(r.push(Float32Array.of(0)).length,0);
+ assert.ok(r.push(new Float32Array(512)).every(x=>x===0));
+});
+test('filter opt-in keeps non-48 kHz and all old constructors on their original path',()=>{
+ const pcm=Float32Array.from({length:2049},(_,i)=>Math.sin(i*.23));
+ for(const rate of [16000,22050,32000,44100,48000,96000]){
+  const old=new Resampler(rate).push(pcm);
+  assert.deepEqual(new Resampler(rate,{speechLowpass:false}).push(pcm),old);
+  if(rate!==48000)assert.deepEqual(new Resampler(rate,{speechLowpass:true}).push(pcm),old);
+ }
 });

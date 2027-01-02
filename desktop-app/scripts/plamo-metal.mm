@@ -40,6 +40,7 @@ struct Decoder {
         Tokens prompt;
         if (llama_vocab_get_add_bos(vocab)) prompt.push_back(llama_vocab_bos(vocab));
         for (NSArray *piece in parts) {
+            if (cancelled) return "cancelled";
             if (![piece isKindOfClass:NSArray.class] || piece.count != 2 ||
                 ![piece[0] isKindOfClass:NSString.class]) return "error";
             if (![piece[0] length]) continue;
@@ -53,24 +54,31 @@ struct Decoder {
         size_t shared = 0;
         while (shared + 1 < prompt.size() && shared < cache.size() && cache[shared] == prompt[shared]) ++shared;
         auto mem = llama_get_memory(ctx);
-        if (!llama_memory_seq_rm(mem, 0, (int)shared, -1)) {
+        if (shared < cache.size() && !llama_memory_seq_rm(mem, 0, (int)shared, -1)) {
             llama_memory_clear(mem, true);
             shared = 0;
         }
         cache.resize(shared);
-        const auto decode = [&](llama_token *p, int n) {
-            if (llama_decode(ctx, llama_batch_get_one(p, n)) != 0) return false;
+        // llama_batch_get_one asks for the last row by default. Intermediate
+        // prompt blocks only populate KV, just like the page decoder's prefill.
+        int8_t noOutput[promptBatch] = {};
+        const auto decode = [&](llama_token *p, int n, bool sample) {
+            auto batch = llama_batch_get_one(p, n);
+            if (!sample) batch.logits = noOutput;
+            if (llama_decode(ctx, batch) != 0) return false;
             cache.insert(cache.end(), p, p+n);
             return true;
         };
         for (size_t i = shared; i < prompt.size(); i += promptBatch) {
             if (cancelled) return "cancelled";
-            if (!decode(prompt.data()+i, (int)std::min<size_t>(promptBatch, prompt.size()-i))) return "error";
+            const int n = (int)std::min<size_t>(promptBatch, prompt.size()-i);
+            if (!decode(prompt.data()+i, n, i+n == prompt.size())) return "error";
         }
         for (int i = 0; i < limit; ++i) {
             if (cancelled) return "cancelled";
             const float *logits = llama_get_logits_ith(ctx, -1);
             if (!logits) return "error";
+            if (cancelled) return "cancelled";
             // Same temperature-zero choice without rebuilding a full table
             // of token candidates, penalties or probabilities at each step.
             float score;
@@ -86,7 +94,10 @@ struct Decoder {
                 auto data = [NSData dataWithBytes:bytes length:n];
                 std::cout << "t" << [data base64EncodedStringWithOptions:0].UTF8String << std::endl;
             }
-            if (!decode(&next, 1)) return "error";
+            // No one consumes a prediction beyond the last permitted token.
+            if (i+1 == limit) return "limit";
+            if (cancelled) return "cancelled";
+            if (!decode(&next, 1, true)) return "error";
         }
         return "limit";
     }
@@ -123,7 +134,11 @@ int main(int argc, char **argv) {
                 cancelled = 0;
                 NSData *data = [NSData dataWithBytes:line.data() length:line.size()];
                 id job = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-                const char *status = [job isKindOfClass:NSDictionary.class] ? decoder.run(job) : "error";
+                const bool valid = [job isKindOfClass:NSDictionary.class];
+                // A signal sent before getline returned was cleared above. Only
+                // clients requesting this acknowledgement can replay it safely.
+                if (valid && [job[@"ack"] boolValue]) std::cout << "started" << std::endl;
+                const char *status = valid ? decoder.run(job) : "error";
                 if (std::string(status) == "error" || cancelled) {
                     llama_memory_clear(llama_get_memory(ctx), true);
                     decoder.cache.clear();

@@ -1,4 +1,5 @@
 import type { Language, SpeechEvidence } from '../engines/types'
+import { captionStream } from './RecognitionBoundary'
 import { contextualShortReply } from '../engines/translator/contextual-short-reply'
 
 const terminal = /[。．.!！?？、，,\s]+$/u
@@ -71,6 +72,7 @@ export class JapaneseCaptionContext {
     const prior=this.previous
     if (!prior || !((from==='ja'&&to==='zh')||(from==='zh'&&to==='ja')) || prior.from!==from || prior.to!==to ||
         prior.evidence?.continuationExpected || !evidence?.segment || !prior.evidence?.segment || evidence.segment===prior.evidence.segment ||
+        captionStream(evidence.segment)!==captionStream(prior.evidence.segment) ||
         (prior.speaker!==undefined && speaker!==undefined && prior.speaker!==speaker)) return undefined
     const start=evidence.captureStartSample,end=prior.evidence.captureEndSample
     if (start===undefined || end===undefined || start<end || start>end+32000) return undefined
@@ -92,7 +94,8 @@ export class JapaneseCaptionContext {
     const prior = this.previous
     if (!prior || from !== 'ja' || to !== 'zh' || prior.from !== from || prior.to !== to ||
         (prior.speaker !== undefined && speaker !== undefined && prior.speaker !== speaker) ||
-        (evidence?.segment && evidence.segment === prior.evidence?.segment)) return text
+        (evidence?.segment && prior.evidence?.segment &&
+          (evidence.segment === prior.evidence.segment || captionStream(evidence.segment) !== captionStream(prior.evidence.segment)))) return text
     const start = evidence?.captureStartSample, end = prior.evidence?.captureEndSample
     if (start !== undefined && end !== undefined) {
       // PCM positions survive slow inference; wall time must not break adjacency

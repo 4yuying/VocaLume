@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/4yuying/VocaLume/releases/tag/4.9.1"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="最新版本"></a>
+  <a href="https://github.com/4yuying/VocaLume/releases/tag/5.0.0"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="最新版本"></a>
   <a href="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml"><img src="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml/badge.svg" alt="相容性與穩定性檢查"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-informational" alt="平台：Windows 與 macOS">
   <img src="https://img.shields.io/badge/status-stable-brightgreen" alt="狀態：正式版">
@@ -36,6 +36,7 @@ VocaLume 由桌面 App 與瀏覽器擴充功能組成。App 會聽電腦播放�
 
 **近期更新**
 
+- **[5.0.0](./releases/5.0.0.md)** · 可依語言記住常用的語音辨識模型。即時字幕更早顯示開頭的字句，同一次瀏覽中重新整理網頁，可沿用已完成的譯文。
 - **[4.9.1](./releases/4.9.1.md)** · 雙語瀏覽時，若網頁移除了重複短段落的第一段，快速捲回來仍能補上其餘幾段的譯文。YouTube 更換播放器時會丟棄舊收音，停止收音後保留你手動調整的音量。另修補桌面版相依套件的安全問題。
 - **[4.9.0](./releases/4.9.0.md)** · 日文字幕在停頓處的斷句更穩定，沒有新語音時字幕會自動隱藏。原文和譯文可各選字體，聊天室譯文可自訂顏色。翻譯網頁時優先處理畫面上的段落和選取文字，支援的 Apple Silicon Mac 可同時翻譯多個段落。
 - **[4.8.0](./releases/4.8.0.md)** · 可以關閉翻譯、只看原文。YouTube 可選「僅影片聲音」，不收進分頁內的其他音效。更多網站支援可拖曳的浮動字幕。
@@ -45,23 +46,25 @@ VocaLume 由桌面 App 與瀏覽器擴充功能組成。App 會聽電腦播放�
 
 ## 下載
 
-**最新版：[VocaLume 4.9.1](https://github.com/4yuying/VocaLume/releases/tag/4.9.1)**。直接點選適合你電腦的檔案即可；**Source code 是原始碼，不是安裝程式。**
+**最新版：[VocaLume 5.0.0](https://github.com/4yuying/VocaLume/releases/tag/5.0.0)**。直接點選適合你電腦的檔案即可；**Source code 是原始碼，不是安裝程式。**
+
+**Apple Silicon 升級提醒**　替換前請先保留一份舊版 VocaLume.app。想沿用內附的 Haas-ja，請在新版「模型」找到對應的 Q5 或 Q8，按「匯入」並選取保留的 App。
 
 | 你的電腦 | 安裝檔 |
 | --- | --- |
-| Windows x64 | [VocaLume.Setup.4.9.1.exe](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume.Setup.4.9.1.exe) |
-| Mac · Apple Silicon（M1–M5） | [VocaLume-4.9.1-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1-arm64.dmg) |
-| Mac · Intel | [VocaLume-4.9.1.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1.dmg) |
-| 瀏覽器擴充功能 · Windows（Chrome／Edge） | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension-windows.zip) |
-| 瀏覽器擴充功能 · 通用版（Chrome／Edge／Opera GX，含 Windows 連接工具） | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension.zip) |
-| 瀏覽器擴充功能 · Firefox 140+（網頁與聊天翻譯，不支援分頁語音字幕；[暫時安裝](./firefox-extension-install.md)） | [vocalume-extension-firefox.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension-firefox.zip) |
-| Linux x64 · 實驗性 | [VocaLume-4.9.1.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1.AppImage) |
+| Windows x64 | [VocaLume.Setup.5.0.0.exe](https://github.com/4yuying/VocaLume/releases/download/5.0.0/VocaLume.Setup.5.0.0.exe) |
+| Mac · Apple Silicon（M1–M5） | [VocaLume-5.0.0-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/5.0.0/VocaLume-5.0.0-arm64.dmg) |
+| Mac · Intel | [VocaLume-5.0.0.dmg](https://github.com/4yuying/VocaLume/releases/download/5.0.0/VocaLume-5.0.0.dmg) |
+| 瀏覽器擴充功能 · Windows（Chrome／Edge） | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/5.0.0/vocalume-extension-windows.zip) |
+| 瀏覽器擴充功能 · 通用版（Chrome／Edge／Opera GX，含 Windows 連接工具） | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/5.0.0/vocalume-extension.zip) |
+| 瀏覽器擴充功能 · Firefox 140+（網頁與聊天翻譯，不支援分頁語音字幕；[暫時安裝](./firefox-extension-install.md)） | [vocalume-extension-firefox.zip](https://github.com/4yuying/VocaLume/releases/download/5.0.0/vocalume-extension-firefox.zip) |
+| Linux x64 · 實驗性 | [VocaLume-5.0.0.AppImage](https://github.com/4yuying/VocaLume/releases/download/5.0.0/VocaLume-5.0.0.AppImage) |
 
-不知道 Mac 是哪一種？點 ** → 關於這台 Mac**，查看「晶片」或「處理器」。安裝檔尚未做開發者簽章，Windows 或 macOS 可能會跳出安全提示；可以用發行頁上的 `SHA256SUMS.txt` 核對下載檔案（[作法](./user-guide.md#核對下載)）。
+不確定 Mac 的型號？請查看「關於這台 Mac」。Mac 版使用臨時簽章，未經 Apple 公證。Windows 安裝程式未簽章。可用發行頁上的 `SHA256SUMS.txt` 核對下載檔案（[作法](./user-guide.md#核對下載)）。
 
 ## 快速開始
 
-1. **安裝桌面 App**，第一次開啟時讓它下載模型。選擇聲音來源、聽到的語言，以及要翻成的語言。
+1. **安裝桌面 App**，選擇聽到的語言。在「模型」下載需要的語音辨識模型並按「使用」。要顯示譯文時，再選擇翻譯模型。
 2. **要在網站上使用，再加裝擴充功能。** 把 ZIP 解壓縮到固定資料夾（**之後不能刪除**），開啟 `chrome://extensions`（Chrome）、`edge://extensions`（Edge）或 `opera://extensions`（Opera GX），打開「開發人員模式」，選「載入未封裝項目」。
 3. **讓擴充功能和 App 連接一次**，瀏覽器字幕才能使用本機引擎：[Mac](./user-guide.md#連接-mac-app-與-extension) · [Windows](./user-guide.md#連接-windows-app-與-extension)。
 4. **播放影片並開始字幕**，或在支援的網站開啟文字翻譯。回覆時先看過譯文，再自己送出。
@@ -81,7 +84,7 @@ VocaLume 由桌面 App 與瀏覽器擴充功能組成。App 會聽電腦播放�
 | **用手機看** | 透過 Tailscale Serve 私人連結與配對碼，在手機上看即時字幕、翻譯文字。 |
 | **直播** | 透過 OBS 瀏覽器來源或文字檔顯示字幕；Windows 也能直接推送到 OBS 文字來源。可只顯示譯文，或同時顯示原文。 |
 | **調整** | 依頻道設定主播名稱、遊戲用語與直播詞彙；自訂字幕字型、顏色、外框與背景。 |
-| **選擇引擎** | 本機模型（PLaMo 3 Translate、Hy-MT3 1.8B、SenseVoice、Haas-ja），或選填自己的 Gemini、OpenAI、Claude 及相容 API 金鑰。 |
+| **選擇引擎** | 本機模型（PLaMo 3 Translate、Hy-MT3 1.8B、SenseVoice、Haas-ja、Qwen3-ASR），或選填自己的 Gemini、OpenAI、Claude 及相容 API 金鑰。 |
 
 <table>
   <tr>
@@ -99,7 +102,7 @@ VocaLume 由桌面 App 與瀏覽器擴充功能組成。App 會聽電腦播放�
 | | 狀態 |
 | --- | --- |
 | **Windows x64** | 桌面 App 與擴充功能。本機連接已在 Chrome 與 Edge 測試（[驗收報告](./reports/windows-acceptance-2026-11-06.md)）。 |
-| **macOS** | 提供 Apple Silicon 與 Intel 版本。瀏覽器連接已在 Chrome 與 Opera GX 測試。Apple Silicon 版隨附日文語音辨識用的 Haas-ja Q8_0。 |
+| **macOS** | 提供 Apple Silicon 與 Intel 版本。瀏覽器連接已在 Chrome 與 Opera GX 測試。Apple Silicon 與 Windows x64 可另行下載 Haas-ja 和 Qwen3-ASR。 |
 | **Linux x64** | 實驗性；可使用獨立 App 或純瀏覽器模式。 |
 | **iPhone** | 測試中，需從原始碼建置。原生 App（[`iphone-app/`](../iphone-app/)）與 YouTube 字幕網頁版（[`youtube-pwa/`](../youtube-pwa/)）。 |
 | **純瀏覽器字幕** | 需要 WebGPU 與網路文字翻譯。 |

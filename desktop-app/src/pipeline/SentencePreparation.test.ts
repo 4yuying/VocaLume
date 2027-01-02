@@ -402,3 +402,83 @@ describe('private guided clause preparation', () => {
   })
  }
 })
+
+for (const serial of [false, true]) {
+ it.each([
+  ['same stream', 'room:2', 2, 1],
+  ['just under eight seconds', 'room:2', 10 - 1/16000, 1],
+  ['eight seconds', 'room:2', 10, 0],
+  ['seek', 'other:2', 2, 0]
+ ] as const)('prepares the correct PLaMo history once on %s, serial='+serial, async (_mode, segment, seconds, count) => {
+  const f = fixture('ja', serial, 'plamo-3')
+  try {
+   await f.processor.finalizeStreaming(finalAudio, 16000,
+    { ...evidence, segment:'room:1', captureStartSample:0, captureEndSample:finalAudio.length })
+   expect(f.translateFinal).toHaveBeenCalledOnce()
+   const start = Math.round(seconds * 16000)
+   const next = { ...evidence, segment, captureStartSample:start, checkpointOnly:true as const }
+   await f.processor.processStreaming(audio, 16000, { ...next, preparationOnly:true, captureEndSample:start + audio.length })
+   expect(f.translate).toHaveBeenCalledOnce()
+   expect(f.translate.mock.calls[0][3]?.previousSegments).toHaveLength(count)
+   expect(f.contextBuffer.getContext().previousSegments).toHaveLength(1)
+   f.finish('這一次不玩。')
+   const second = await f.processor.finalizeStreaming(finalAudio, 16000, { ...next, captureEndSample:start + finalAudio.length })
+   expect(second?.translatedText).toBe('這一次不玩。')
+   expect(f.translateFinal).toHaveBeenCalledOnce()
+   expect(f.contextBuffer.getContext().previousSegments).toHaveLength(count + 1)
+   expect(f.events.filter(r => !r.isInterim).map(r => r.translatedText)).toEqual(['今天不玩遊戲。','這一次不玩。'])
+  } finally { f.processor.reset() }
+ })
+
+ it('rejects a matching preparation from another cue, serial='+serial, async () => {
+  const f = fixture('ja', serial, 'plamo-3')
+  try {
+   await f.processor.processStreaming(audio, 16000, evidence)
+   expect(f.translate).toHaveBeenCalledOnce()
+   f.finish('其他字幕的譯文')
+   const result = await f.processor.finalizeStreaming(finalAudio, 16000, { ...evidence, segment:'1:2' })
+   expect(result?.translatedText).toBe('今天不玩遊戲。')
+   expect(f.translateFinal).toHaveBeenCalledOnce()
+   expect(f.events.some(r => r.translatedText==='其他字幕的譯文')).toBe(false)
+  } finally { f.processor.reset() }
+ })
+}
+
+for (const serial of [false, true]) {
+ it.each(['plamo-3', 'hunyuan-mt-3'])('prepares final Japanese sentence joins once on %s, serial='+serial, async engine => {
+  const f = fixture('ja', serial, engine)
+  const raw = '今日は休みます明日は出勤します。'
+  const joined = '今日は休みます。明日は出勤します。'
+  const translated = '今天休息。明天上班。'
+  try {
+   f.setSource(raw)
+   const preview = await f.processor.processStreaming(audio, 16000, evidence)
+   expect(preview).toMatchObject({ sourceText:raw, translatedText:'', isInterim:true })
+   expect(f.translate).toHaveBeenCalledOnce()
+   expect(f.translate.mock.calls[0][0]).toBe(joined)
+   f.finish(translated)
+   const final = await f.processor.finalizeStreaming(finalAudio, 16000, evidence)
+   expect(final).toMatchObject({ sourceText:joined, translatedText:translated, isInterim:false })
+   expect(f.stt).toHaveBeenCalledOnce()
+   expect(f.translateFinal).not.toHaveBeenCalled()
+   expect(f.events.filter(r => !r.isInterim)).toHaveLength(1)
+  } finally { f.processor.reset() }
+ })
+
+ it('rejects a joined preparation after a spoken negation, serial='+serial, async () => {
+  const f = fixture('ja', serial, 'plamo-3')
+  try {
+   f.setSource('今日は休みます明日は出勤します。')
+   await f.processor.processStreaming(audio, 16000, evidence)
+   f.finish('明天上班。')
+   f.setSource('今日は休みます明日は出勤しません。')
+   const continued = finalAudio.slice()
+   continued.fill(.1, 24000, 29000)
+   const result = await f.processor.finalizeStreaming(continued, 16000, { ...evidence, speechEndSample:29000, speechSeconds:1.3 })
+   expect(result?.sourceText).toBe('今日は休みます。明日は出勤しません。')
+   expect(f.stt).toHaveBeenCalledTimes(2)
+   expect(f.translateFinal).toHaveBeenCalledOnce()
+   expect(f.events.some(r => r.translatedText==='明天上班。')).toBe(false)
+  } finally { f.processor.reset() }
+ })
+}

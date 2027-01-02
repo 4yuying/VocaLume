@@ -5,8 +5,8 @@ import fs from 'node:fs';
 
 for (const saved of [{}, {websiteTextEnabled:true}, {websiteTextOptInEnabled:false}]) test(`website opt-in defaults off and rejects late results: ${JSON.stringify(saved)}`,async()=>{
  let change,reply;const messages=[],lines=[];
- const title={textContent:'今日は楽しかったです',isConnected:true,closest(){return this;},parentElement:{querySelector(){return lines.find(x=>!x.removed);}},insertAdjacentElement(_,line){lines.push(line);}};
- const document={documentElement:{},querySelector:s=>s.includes('ytd-watch-metadata')?title:null,querySelectorAll:s=>s.includes('.jtl-title')?lines.filter(x=>!x.removed):[],createElement:()=>({remove(){this.removed=true;}}),addEventListener(){}};
+ const title={textContent:'今日は楽しかったです',isConnected:true,closest(s){return s==='h1'?this:null;},parentElement:{querySelector(){return lines.find(x=>!x.removed);}},insertAdjacentElement(_,line){lines.push(line);}};
+ const document={documentElement:{},querySelector:s=>s.includes('ytd-watch-metadata')?title:null,querySelectorAll:s=>s.includes('.jtl-title')?lines.filter(x=>!x.removed):[],createElement:()=>({setAttribute(){},remove(){this.removed=true;}}),addEventListener(){}};
  const window={};window.top=window;
  const chrome={storage:{local:{get:()=>Promise.resolve(saved)},onChanged:{addListener:f=>change=f}},runtime:{onMessage:{addListener(){}},sendMessage:(m,cb)=>{messages.push(m);reply=cb;}}};
  const src=['translation-guards.js','dom-changes.js','content.js'].map(file=>fs.readFileSync(new URL(`../${file}`,import.meta.url),'utf8')).join('\n');

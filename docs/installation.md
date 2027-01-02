@@ -4,7 +4,7 @@
 
 [Chinese installation video (~2 minutes)](https://github.com/4yuying/VocaLume/releases/download/beta-v4.6.2/VocaLume-Chrome-Setup-Guide-Final-ZH.mp4). The video uses the 4.6.0 interface. Follow the written steps below for the current App connection, model download and first capture.
 
-## Controls in 4.9.1
+## Controls in 5.0.0
 
 Update the app and extension together. Pick separate fonts for the original and translated captions. You can also enter an installed font name. In the extension, set the caption hold time to 1–6 seconds for single or four-group mode. Choose the color of translated YouTube and Twitch live chat under Text translation.
 
@@ -22,9 +22,20 @@ Page translation prioritizes visible text and selections. In bilingual view, whe
 
 ## Desktop App
 
-The [4.9.1 release](https://github.com/4yuying/VocaLume/releases/tag/4.9.1) provides a DMG or ZIP for Apple Silicon (arm64) and Intel Macs, an EXE for Windows x64 and an AppImage for Linux x64. Verify the file against `SHA256SUMS.txt`. These packages have no publisher signature. Mac builds are ad hoc signed and not notarized. Quit other VocaLume versions before opening the app. A normal launch reuses local settings, models and browser companion registration.
+Choose the App and extension from the same [5.0.0 release](https://github.com/4yuying/VocaLume/releases/tag/5.0.0). Compare the version with the extension’s `manifest.json`. For a Mac, choose a DMG or ZIP with `-arm64` for Apple Silicon or without it for Intel. Use the EXE for Windows x64 or the AppImage for Linux x64. Mac builds are ad hoc signed and not notarized. The Windows installer is unsigned. Verify each file against `SHA256SUMS.txt`. On Linux, allow the verified AppImage to run as your user.
 
-Complete **Quick Start** and wait for the model download. Reserve several GB for models. Quality upgrades and cloud services are optional. In **Live translation**, choose the audio source and languages, then press **Start**. Stop capture before changing models. Allow microphone or system-audio permission only when using that source.
+**Before upgrading on Apple Silicon**, keep a separate copy of the older VocaLume.app if it contains Haas-ja models you want to reuse. Quit the old version before opening the new one. See [Updating](#updating).
+
+### First local captions
+
+1. Open the desktop App first. Choose the spoken and target languages. If the welcome screen is missing, open **Models**. Stop capture before changing models.
+2. Under **Offline models**, choose a recognizer for your spoken language. Check the size and license, then click **Download** while online. When it says **Downloaded**, click **Use** if available. This saves the recognizer for that language. Auto-detect skips language-specific choices.
+3. For local translation, also download and select a translator such as PLaMo 3. If you only need transcription, turn translation off. Choose **Save and continue** during setup. **Set up later** keeps downloads and recognition choices but discards language and translator edits.
+4. In **Live translation**, select the audio source and press **Start**. Allow microphone or system audio access only for the source you use. If a download fails, check connectivity and disk space, then use **Retry**.
+
+**Model choices by platform.** The 5.0.0 builds for Apple Silicon and Windows x64 include the speech engine for Haas-ja and Qwen3-ASR. Download only the weights you want in **Models**. Qwen3-ASR uses one file for Mandarin, Cantonese, English, Japanese and Korean. Select **Use** for each spoken language separately. Haas-ja offers two Japanese models. Choose either Q5 or Q8.
+
+Kotoba Whisper v2 and SenseVoice are also available for Japanese, including on Intel Mac and Linux x64. Zipformer KO is available on Windows and Linux. MLX requires Apple Silicon. The standalone Linux App does not require browser registration.
 
 ### Optional local Hy-MT3 translation (4.7.2 or later)
 
@@ -85,6 +96,10 @@ The script uses the App's bundled runtime. If the App is installed in a differen
 
 On Linux, use the standalone App or browser-only mode. Browser recognition requires an initial model download. With Korean selected, the browser can recognize speech on the CPU with Zipformer. Other browser recognition languages and the Whisper fallback use WebGPU. Text translation in browser-only mode uses the network.
 
+## Translate an area
+
+Connect the desktop app on a supported Mac or Windows PC. Enable local translation and choose desktop mode with the automatic provider in the extension. In the text tab, choose **Translate an area**. Drag over the text or use the arrow keys and Enter to select two corners. Avoid form fields and private content. Click the translation to see the original. Press Escape to cancel selection.
+
 ## First captions and replies
 
 Play a video, open the extension's **語音字幕** (Speech captions) tab, choose languages and single-pair or four-entry captions, then start. Source text appears before its translation. The Stop button remains visible while capture is active.
@@ -105,7 +120,9 @@ An explicitly selected API applies to website text, reply drafts and browser-mod
 
 ## Updating
 
-Stop capture and quit the App, then install the new version in the same location. Replace the extension files in the same permanent directory, reload it in the extension manager, and refresh already-open websites. Keep the same extension ID and downloaded models. Run the matching connection command again when updating an older native companion or if the extension ID changes.
+Stop capture and quit the App. Keep your settings and downloaded models. If a saved choice is missing, open **Models**, install it again, select another supported model or choose **Use automatic selection**. On Apple Silicon, choose **Import** beside the matching Haas-ja Q5 or Q8 entry and select your saved older VocaLume.app or the matching `.gguf`. Check each version you need separately. On a supported Windows installation, import accepts the matching `.gguf` only.
+
+For an in-place extension update, keep the permanent folder and extension ID. Reload the extension and refresh open pages. Run the matching connection command again when updating an older native companion or if the App path or extension ID changes.
 
 Unsigned preview updates open the GitHub download page rather than silently replacing the App. For rollback, install an older App and matching extension from Releases; see [rollback instructions](releases/README.md#roll-back).
 

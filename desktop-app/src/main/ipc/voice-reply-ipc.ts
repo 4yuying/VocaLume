@@ -27,7 +27,7 @@ function replySttEngine(from: Language): string {
   const selected = store.get('sttEngine')
   const japaneseOnly = selected.startsWith('haas-ja-') || selected === 'kotoba-whisper' || selected === 'moonshine-tiny-ja'
   if (selected === 'apple-speech-transcriber' || (japaneseOnly && from !== 'ja') ||
-    (selected === 'sensevoice-sherpa' && !['ja', 'zh', 'ko', 'en'].includes(from))) {
+    (selected === 'sensevoice-sherpa' && !['ja', 'zh', 'ko', 'en', 'yue'].includes(from))) {
     return process.platform === 'darwin' && process.arch === 'arm64' ? 'mlx-whisper' : 'whisper-local'
   }
   return selected

@@ -59,7 +59,32 @@ test('offscreen and the desktop worker forward speech seconds with each decode',
  worker.postMessage({type:'decode',id:4,audio:new Float32Array(40000),segment:'1:4',final:false,speechSeconds:.16,guided:true,faintTail:true});
  assert.equal(sent.faintTail,undefined);
  const offscreen=fs.readFileSync(new URL('../offscreen.js',import.meta.url),'utf8');
- assert.match(offscreen,/type:'decode'[^}]*speechSeconds:job\.speechSeconds/);
+ // Inspect actual worker messages, including the nested capture owner fields.
+ const start=offscreen.indexOf('function decode(s,job){');
+ const end=offscreen.indexOf('\nfunction drainVad(',start);
+ assert.ok(start>=0&&end>start);
+ const decode=vm.runInNewContext('('+offscreen.slice(start,end)+')',{
+  performance,Date,LIVE_WAIT_MS:4000,setTimeout:()=>1
+ });
+ for(const desktop of [false,true])for(const final of [false,true]){
+  const calls=[];
+  const s={desktop,epoch:2,owner:'tab',session:'run',ready:true,previewsSkipped:0,
+   queue:{jobs:[]},previewBudget:{remainingMs:()=>0},metrics:{add(){}},
+   worker:{postMessage:(message,transfers)=>calls.push({message,transfers})}};
+  const audio=new Float32Array(12800);
+  const now=Date.now();
+  decode(s,{epoch:2,id:41,utteranceId:3,final,audio,speechSeconds:.32,
+   startSample:0,lastSpeechSample:12000,endSample:12800,speechAt:now-800,speechEndAt:now-50,audioEndAt:now});
+  assert.equal(calls.length,1);
+  const [{message,transfers}]=calls;
+  assert.equal(message.type,'decode');
+  assert.equal(message.speechSeconds,.32);
+  assert.equal(message.final,final);
+  assert.equal(message.owner,desktop?'tab':undefined);
+  assert.equal(message.session,desktop?'run':undefined);
+  if(desktop){assert.equal(message.audio,audio);assert.equal(transfers,undefined);}
+  else{assert.notEqual(message.audio,audio);assert.equal(transfers[0],message.audio.buffer);}
+ }
 });
 
 test('background forwards only a non-negative finite speech value to the companion',async()=>{

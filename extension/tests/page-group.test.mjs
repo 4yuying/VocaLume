@@ -15,13 +15,29 @@ function harness(){
 }
 const flush=()=>new Promise(r=>setImmediate(r));
 const ask=(h,id)=>h.localTranslation('A question for the travel agent.','en-zh',60000,[],false,false,undefined,id);
-test('page generation, untagged and other document do not share pending or complete results',async()=>{
+test('the same page text is read once for every run and document, apart from text outside a page',async()=>{
  const h=harness(), requests=['doc:1','doc:1','doc:2',undefined,'new:1'].map(id=>ask(h,id));
  await flush();
- assert.equal(h.calls.length,4);
- for(const i of [3,1,2,0])h.calls[i].resolve({text:String(i)});
- assert.deepEqual(await Promise.all(requests),['0','0','1','2','3']);
- assert.equal(await ask(h,'doc:2'),'1');
+ assert.equal(h.calls.length,2);
+ assert.equal(h.calls[0].m.pageRun,'doc:1');
+ assert.equal(h.calls[1].m.pageRun,undefined);
+ h.calls[1].resolve({text:'單句'});h.calls[0].resolve({text:'整頁'});
+ assert.deepEqual(await Promise.all(requests),['整頁','整頁','整頁','單句','整頁']);
+ assert.equal(await ask(h,'doc:3'),'整頁');
+ assert.equal(h.calls.length,2);
+});
+test('a different reference is a different reading, and a failed one is asked again',async()=>{
+ const h=harness(),read=(id,heading)=>h.localTranslation('A question for the travel agent.','en-zh',60000,[],false,false,undefined,id,heading);
+ const requests=[read('doc:1','We booked the tour.'),read('doc:2','We booked the tour.'),read('doc:1','The train was late.')];
+ await flush();
+ assert.deepEqual(h.calls.map(call=>call.m.pageHeading),['We booked the tour.','The train was late.']);
+ h.calls[0].reject(new Error('LOCAL_BUSY'));h.calls[1].resolve({text:'甲'});
+ assert.deepEqual((await Promise.allSettled(requests)).map(r=>r.status),['rejected','rejected','fulfilled']);
+ const again=read('doc:2','We booked the tour.');
+ await flush();
+ assert.equal(h.calls.length,3);
+ h.calls[2].resolve({text:'乙'});
+ assert.equal(await again,'乙');
 });
 test('an unavailable pair retries only once as a single operation on the same local connection',async()=>{
  const h=harness(),result=ask(h,'doc:1');
@@ -54,4 +70,39 @@ test('the browser supplies the document and selection requests are never tagged'
   await new Promise(reply=>listener({type:'reader-translate',text:'Hello',direction:'en-zh',pageRun,priority,documentId:'ignored'},{id:'test',documentId},reply));
  }
  assert.deepEqual(calls.map(row=>row[6]),['a:1','b:1','a:2',undefined,undefined,undefined]);
+});
+
+test('the body deadline follows native validation, never the single fallback',async t=>{
+ const {NativeClient}=await import('../native-client.mjs');
+ let now=100000;
+ t.mock.method(Date,'now',()=>now);
+ const run='f3d00ca4-4804-4109-8deb-8b89c45bd6ae:4';
+ for(const [direction,firstError] of [['ja-zh','PAGE_RETRY_SINGLE'],['en-zh','PAGE_RETRY_SINGLE'],
+                                      ['en-zh','翻譯服務回傳格式不正確'],['en-zh','cancelled']]){
+  const sent=[],start=now;
+  const port={onMessage:{addListener:f=>port.receive=f},onDisconnect:{addListener(){}},postMessage:m=>{
+   sent.push({...m});now+=40;
+   const error=sent.length===1?firstError:'cancelled';
+   queueMicrotask(()=>port.receive({id:m.id,ok:false,error}));
+  }};
+  const desktop=new NativeClient({connectNative:()=>port});
+  const local=vm.runInNewContext(body+';localTranslation',{Date,desktop,matchingYoutubeGlossary,
+   settings:async()=>({writingQuality:'fast'}),localTranslationMemo:new TranslationMemo(),protectNames});
+  const ja=direction==='ja-zh',heading=ja?'運行予定':'Service schedule';
+  await assert.rejects(local(ja?'今日は電車が遅れます。':'The train is running late.',direction,
+   60000,[],false,false,undefined,run,heading,true,false),/cancelled/);
+  assert.equal(sent.length,firstError==='cancelled'?1:2);
+  assert.equal(sent[0].pageUntil,start+60000);
+  assert.equal(sent[0].pageRun,run);
+  assert.equal(sent[0].pageHeading,heading);
+  assert.ok(sent.every(m=>m.op==='translate'&&m.pagePrompt===true));
+  if(firstError==='PAGE_RETRY_SINGLE'){
+   assert.ok(!('pageUntil' in sent[1])&&!('pageRun' in sent[1])&&!('pageHeading' in sent[1]));
+   assert.equal(sent[1].pageRetryRun,ja?run:undefined);
+  }else if(sent[1]){
+   assert.equal(sent[1].pageUntil,start+60000);
+   assert.equal(sent[1].pageRun,run);
+  }
+  assert.equal(desktop.pending.size,0);
+ }
 });

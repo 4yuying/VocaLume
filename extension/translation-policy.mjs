@@ -316,17 +316,50 @@ export async function translateFormatted(text,to,translatePart,parallel=2){
   parts[index]=()=>prefix+output.join(['ja','zh'].includes(to)?'':' ')+suffix;
  }
  let next=0;
- const worker=async()=>{while(next<work.length){const task=work[next++];await task();}};
+ const worker=async()=>{
+  try{while(next<work.length){const task=work[next++];await task();}}
+  catch(error){
+   // The formatted result has failed. Leave shared work in flight, but claim no further parts.
+   next=work.length;throw error;
+  }
+ };
  await Promise.all(Array.from({length:Math.min(parallel,work.length)},worker));
  return parts.map(part=>typeof part==='function'?part():part).join('');
 }
 export class TranslationMemo {
- constructor(limit=200){this.limit=limit;this.cache=new Map();this.pending=new Map();}
+ constructor(limit=200){this.limit=limit;this.cache=new Map();this.pending=new Map();this.reviews=new Map();}
  async run(key,task){
   if(this.cache.has(key)){const result=this.cache.get(key);this.cache.delete(key);this.cache.set(key,result);return result;}
   if(this.pending.has(key))return this.pending.get(key);
-  const promise=Promise.resolve().then(task).then(result=>{if(this.pending.get(key)!==promise)return result;this.cache.set(key,result);if(this.cache.size>this.limit)this.cache.delete(this.cache.keys().next().value);return result;}).finally(()=>{if(this.pending.get(key)===promise)this.pending.delete(key);});
+  const promise=Promise.resolve().then(task).then(result=>{
+   if(this.pending.get(key)!==promise)return result;
+   this.cache.set(key,result);
+   if(this.cache.size>this.limit){
+    const oldest=this.cache.keys().next().value;
+    this.cache.delete(oldest);this.reviews.delete(oldest);
+   }
+   return result;
+  }).finally(()=>{if(this.pending.get(key)===promise)this.pending.delete(key);});
   this.pending.set(key,promise);return promise;
+ }
+ /** Keeps a way to look at a finished text once more. The task resolves to a better text, or to ''. */
+ reviewable(key,task,keep){
+  let pending;
+  const shared=()=>pending??=Promise.resolve().then(task).then(value=>{
+   // The session write must observe the same ownership check as the memory cache.
+   if(value&&this.reviews.get(key)===shared)keep?.(value);
+   return value;
+  }).finally(()=>{pending=undefined;});
+  this.reviews.delete(key);this.reviews.set(key,shared);
+  if(this.reviews.size>this.limit)this.reviews.delete(this.reviews.keys().next().value);
+ }
+ async review(key){
+  const review=this.reviews.get(key);
+  if(!review)return "";
+  const better=await review();
+  if(this.reviews.get(key)!==review)return "";
+  if(better&&this.cache.has(key))this.cache.set(key,better);
+  return better||'';
  }
 }
 // Start the backup only when the primary is slow or fails. Always abort the loser.

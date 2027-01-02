@@ -17,7 +17,7 @@ import { isUnspokenOutro } from '../engines/stt/transcript-guard'
 import type { SpeechEvidence } from '../engines/types'
 import type { AppContext } from './app-context'
 
-vi.mock('./store', () => ({ store: { get: vi.fn() } }))
+vi.mock('./store', () => ({ store: { get: vi.fn(), store: {} } }))
 vi.mock('./ipc/pipeline-ipc', () => ({ startPipeline: vi.fn(async () => ({ success: true })) }))
 vi.mock('../engines/translator/HunyuanMT15Translator', () => ({ HunyuanMT15Translator: class {
   async initialize() {} async dispose() {} async translate() { return '' }

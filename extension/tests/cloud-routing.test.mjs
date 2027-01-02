@@ -15,7 +15,7 @@ function setup(speechMode='desktop',waits={},boot) {
  const saved={speechMode,subtitleSettings:{captionMode:'record'},cloudTranslation:cloudApi.apiSettingsUpdate({}, {provider:'openai',model:'configured-model',apiKey:'test-key'})};
  let listener;const calls=[],native=[],changes=[];const state={status:200};
  const chrome={permissions:{contains:async()=>true},storage:{onChanged:{addListener:f=>changes.push(f)},local:{get:async()=>saved,set:async()=>{}}},tabs:{sendMessage:async()=>{},onRemoved:{addListener(){}}},offscreen:{hasDocument:async()=>true},tabCapture:{getMediaStreamId:async()=> 'stream'},runtime:{getURL:p=>'chrome-extension://test/'+p,onMessage:{addListener:f=>listener=f},sendMessage:async()=>({ok:true})}};
- class NativeClient {async request(op,fields,timeout){native.push({op,...fields,timeout});if(op==='status')return state.info||{};if(state.paused&&op==='translate')throw Error('TRANSLATION_DISABLED');if(state.nativeDown)throw new Error('Desktop companion disconnected');if(state.nativeGate)await state.nativeGate;return op==='translate'?{text:fields.direction==='zh-ja'?'明日は配信を休みます。':'本機譯文。'}:{model:'test'};}close(){}}
+ class NativeClient {async request(op,fields,timeout){native.push({op,...fields,timeout});if(op==='status')return state.info||{};if(state.paused&&op==='translate')throw Error('TRANSLATION_DISABLED');if(state.nativeDown)throw new Error('Desktop companion disconnected');if(state.nativeGate)await state.nativeGate;return op==='translate'?{text:fields.direction==='zh-ja'?'明日は配信を休みます。':'本機譯文。'}:{model:'test',...(op==='init'&&state.init)};}close(){}}
  const fetch=async(url,options)=>{
   if(new URL(url).hostname==='translate.googleapis.com'){
    calls.push({url,options});
@@ -56,7 +56,7 @@ function setup(speechMode='desktop',waits={},boot) {
  const source=Object.entries(waits).reduce((text,[name,ms])=>text.replace(new RegExp(`\\b${name}=\\d+`),`${name}=${ms}`),fs.readFileSync(new URL('../background.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,''));
  const internals=vm.runInNewContext(source+'\n({translateCaption,readerTranslation});',{...cloudApi,...youtubeGlossary,...taiwanChinese,...policy,NativeClient,RecordingQueue,ResultGate,CueCursor,NativeCueTimeline,chrome,URLSearchParams,AbortSignal,AbortController,Date,console,setTimeout,clearTimeout,fetch});
  const toggle=value=>{saved.translationEnabled=value;for(const notify of changes)notify({translationEnabled:{newValue:value}},'local');};
- return {toggle,saved,calls,native,state,...internals,call:(message,sender={})=>new Promise(resolve=>listener(message,sender,resolve))};
+ return {toggle,saved,calls,native,state,chrome,...internals,call:(message,sender={})=>new Promise(resolve=>listener(message,sender,resolve))};
 }
 
 function coldStart(initial={},error=false){
@@ -418,6 +418,32 @@ test('off aborts network and invalidates a pending native call across off-on',as
  cloud.toggle(false);assert.equal(cloud.calls[0].options.signal.aborted,true);
  assert.equal((await pending).ok,false);assert.equal(cloud.calls.length,1);
 });
+test('the capture document gets ready while the App answers, and closes when the App has its own captions',async()=>{
+ for(const role of ['desktop','shared']){
+  let release;const t=setup('desktop'),sent=[],closed=[];
+  t.state.nativeGate=new Promise(resolve=>{release=resolve;});
+  t.chrome.runtime.sendMessage=async m=>{if(m.type?.startsWith('offscreen-'))sent.push(m.type);return {ok:true};};
+  t.chrome.offscreen.closeDocument=async()=>{closed.push(1);};
+  Object.defineProperty(t.state,'init',{get:()=>({role,subscription:t.native.findLast(x=>x.op==='init').subscription})});
+  const started=t.call({type:'subtitle-control',action:'start',tabId:7});
+  for(let i=0;i<8;i++)await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(sent,['offscreen-prepare']);
+  release();
+  assert.equal((await started).ok,true);
+  for(let i=0;i<4;i++)await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(sent.slice(0,2),role==='desktop'?['offscreen-prepare','offscreen-start']:['offscreen-prepare']);
+  assert.equal(closed.length,role==='shared'?1:0);
+ }
+});
+test('the popup keeps saying that models load until the recognizer is ready',async()=>{
+ for(const loading of [true,false]){
+  const t=setup('desktop');t.state.init=loading?{role:'desktop',loading:true}:{role:'desktop'};
+  assert.equal((await t.call({type:'subtitle-control',action:'start',tabId:7})).ok,true);
+  const status=async()=>(await t.call({type:'health'})).text.modelStatus;
+  assert.match(await status(),loading?/正在載入桌面模型/:/正在擷取分頁聲音/);
+  const session=(await t.call({type:'health'})).text;assert.equal(session.running,true);
+ }
+});
 test('an old companion receives no ASR init or decode while off, a capable companion gets only original text',async()=>{
  for(const capable of [false,true]){
   const t=setup();delete t.saved.cloudTranslation;
@@ -434,6 +460,8 @@ test('an old companion receives no ASR init or decode while off, a capable compa
   t.toggle(true);await decode();
   assert.equal(t.native.filter(x=>x.op==='init').at(-1).translationEnabled,true);
   assert.equal(t.native.filter(x=>x.op==='decode').length,2);
+  // Only the first request may be answered before the models are loaded.
+  assert.deepEqual(t.native.filter(x=>x.op==='init').map(x=>x.early),[true,undefined]);
   // A model may first download on resume, or during an offscreen restart.
   await t.call({type:'desktop-request',op:'init'},sender);
   assert.deepEqual(t.native.filter(x=>x.op==='init').map(x=>x.timeout),Array(3).fill(15*60_000));

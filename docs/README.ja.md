@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/4yuying/VocaLume/releases/tag/4.9.1"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="最新リリース"></a>
+  <a href="https://github.com/4yuying/VocaLume/releases/tag/5.0.0"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="最新リリース"></a>
   <a href="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml"><img src="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml/badge.svg" alt="互換性・安定性チェック"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-informational" alt="対応プラットフォーム：Windows と macOS">
   <img src="https://img.shields.io/badge/status-stable-brightgreen" alt="ステータス：安定版">
@@ -36,6 +36,7 @@ VocaLume はデスクトップアプリとブラウザ拡張機能で構成さ�
 
 **最近の更新**
 
+- **[5.0.0](./releases/5.0.0.md)** · 音声認識モデルを言語ごとに記憶します。話し始めの字幕をより早く表示し、同じブラウザセッションでページを再読み込みすると翻訳済みの文を再利用できます。
 - **[4.9.1](./releases/4.9.1.md)** · 対訳表示で同じ短い段落が複数ある場合、最初の段落が消えても、スクロールして戻ると残りの段落に訳文が表示されます。YouTube のプレーヤーが切り替わると、古いプレーヤーから遅れて届く音声を破棄します。音声の取り込みを止めても、手動で設定した音量を維持します。デスクトップ版の依存パッケージの脆弱性も修正しました。
 - **[4.9.0](./releases/4.9.0.md)** · 日本語字幕を間のある箇所でより安定して区切り、音声が途切れると字幕を自動で隠します。原文と訳文のフォント、チャットの訳文の色を選べます。ページ翻訳は表示中の段落と選択したテキストを優先し、対応する Apple シリコン Mac では複数の段落を同時に翻訳できます。
 - **[4.8.0](./releases/4.8.0.md)** · 翻訳をオフにして原文だけを表示できます。YouTube では動画の音声だけを字幕にでき、タブ内のほかの音は入りません。ドラッグできるフローティング字幕に対応するサイトも増えました。
@@ -45,23 +46,25 @@ VocaLume はデスクトップアプリとブラウザ拡張機能で構成さ�
 
 ## ダウンロード
 
-**最新版：[VocaLume 4.9.1](https://github.com/4yuying/VocaLume/releases/tag/4.9.1)**。お使いのパソコンに合うファイルを選んでください。*Source code* のアーカイブは不要です。
+**最新版：[VocaLume 5.0.0](https://github.com/4yuying/VocaLume/releases/tag/5.0.0)**。お使いのパソコンに合うファイルを選んでください。*Source code* のアーカイブは不要です。
+
+**Apple シリコン搭載 Mac での更新**　上書きする前に旧版の VocaLume.app をコピーしておいてください。同梱の Haas-ja を再利用するには、新版の「モデル」で該当する Q5 または Q8 の「インポート」を選び、コピーしたアプリを指定します。
 
 | お使いのパソコン | インストーラー |
 | --- | --- |
-| Windows x64 | [VocaLume.Setup.4.9.1.exe](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume.Setup.4.9.1.exe) |
-| Mac · Apple シリコン（M1–M5） | [VocaLume-4.9.1-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1-arm64.dmg) |
-| Mac · Intel | [VocaLume-4.9.1.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1.dmg) |
-| ブラウザ拡張機能 · Windows（Chrome／Edge） | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension-windows.zip) |
-| ブラウザ拡張機能 · 共通版（Chrome／Edge／Opera GX、Windows 接続ツール同梱） | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension.zip) |
-| ブラウザ拡張機能 · Firefox 140 以降（ページとチャットの翻訳。タブ音声の字幕は非対応。[一時的な読み込み](./firefox-extension-install.md)） | [vocalume-extension-firefox.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension-firefox.zip) |
-| Linux x64 · 実験的 | [VocaLume-4.9.1.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1.AppImage) |
+| Windows x64 | [VocaLume.Setup.5.0.0.exe](https://github.com/4yuying/VocaLume/releases/download/5.0.0/VocaLume.Setup.5.0.0.exe) |
+| Mac · Apple シリコン（M1–M5） | [VocaLume-5.0.0-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/5.0.0/VocaLume-5.0.0-arm64.dmg) |
+| Mac · Intel | [VocaLume-5.0.0.dmg](https://github.com/4yuying/VocaLume/releases/download/5.0.0/VocaLume-5.0.0.dmg) |
+| ブラウザ拡張機能 · Windows（Chrome／Edge） | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/5.0.0/vocalume-extension-windows.zip) |
+| ブラウザ拡張機能 · 共通版（Chrome／Edge／Opera GX、Windows 接続ツール同梱） | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/5.0.0/vocalume-extension.zip) |
+| ブラウザ拡張機能 · Firefox 140 以降（ページとチャットの翻訳。タブ音声の字幕は非対応。[一時的な読み込み](./firefox-extension-install.md)） | [vocalume-extension-firefox.zip](https://github.com/4yuying/VocaLume/releases/download/5.0.0/vocalume-extension-firefox.zip) |
+| Linux x64 · 実験的 | [VocaLume-5.0.0.AppImage](https://github.com/4yuying/VocaLume/releases/download/5.0.0/VocaLume-5.0.0.AppImage) |
 
-どの Mac か分からない場合は、** → この Mac について** で「チップ」または「プロセッサ」を確認してください。インストーラーはまだコード署名されていないため、Windows や macOS でセキュリティ警告が出ることがあります。リリースページの `SHA256SUMS.txt` でダウンロードしたファイルを確認できます（[手順・英語](./installation.md#verify-downloads)）。
+Mac の種類は「この Mac について」で確認できます。Mac 版はアドホック署名で、Apple の公証は受けていません。Windows のインストーラーは未署名です。リリースページの `SHA256SUMS.txt` でダウンロードしたファイルを確認してください（[手順・英語](./installation.md#verify-downloads)）。
 
 ## クイックスタート
 
-1. **デスクトップアプリをインストール**し、初回起動時にモデルをダウンロードします。音声の入力元、話されている言語、字幕の言語を選びます。
+1. **デスクトップアプリをインストール**し、音声の言語を選びます。「モデル」で必要な音声認識モデルをダウンロードして「使用」を選びます。翻訳字幕を使う場合は翻訳モデルも選びます。
 2. **Web サイトで使うには拡張機能も追加します。** ZIP を残しておくフォルダに展開し、`chrome://extensions`（Chrome）、`edge://extensions`（Edge）、または `opera://extensions`（Opera GX）を開いて**デベロッパーモード**をオンにし、**パッケージ化されていない拡張機能を読み込む**を選びます。
 3. **拡張機能とアプリを一度だけ接続**すると、ブラウザ字幕でローカルエンジンが使えます：[Mac](./installation.md#connect-the-mac-app) · [Windows](./installation.md#connect-the-windows-app)（英語）。
 4. **動画を再生して字幕を開始**するか、対応サイトでテキスト翻訳をオンにします。翻訳された返信を確認してから、自分で送信します。
@@ -81,7 +84,7 @@ VocaLume はデスクトップアプリとブラウザ拡張機能で構成さ�
 | **スマホで見る** | Tailscale Serve の非公開リンクとペアリングコードで、スマホからリアルタイム字幕とテキスト翻訳を使えます。 |
 | **配信する** | OBS のブラウザソースまたはテキストファイルで字幕を表示。Windows では OBS のテキストソースへ直接送ることもできます。訳文のみ、または原文と訳文の両方を表示できます。 |
 | **調整する** | チャンネルごとに配信者名・ゲーム用語・配信用語を設定。字幕のフォント、色、縁取り、背景もカスタマイズできます。 |
-| **エンジンを選ぶ** | ローカルモデル（PLaMo 3 Translate、Hy-MT3 1.8B、SenseVoice、Haas-ja）、または任意で自分の Gemini、OpenAI、Claude、互換 API キーを使えます。 |
+| **エンジンを選ぶ** | ローカルモデル（PLaMo 3 Translate、Hy-MT3 1.8B、SenseVoice、Haas-ja、Qwen3-ASR）、または任意で自分の Gemini、OpenAI、Claude、互換 API キーを使えます。 |
 
 <table>
   <tr>
@@ -99,7 +102,7 @@ VocaLume はデスクトップアプリとブラウザ拡張機能で構成さ�
 | | 状況 |
 | --- | --- |
 | **Windows x64** | デスクトップアプリと拡張機能。ローカル接続は Chrome と Edge で確認済み（[検収レポート](./reports/windows-acceptance-2026-11-06.md)）。 |
-| **macOS** | Apple シリコン版と Intel 版。ブラウザ接続は Chrome と Opera GX で確認済み。Apple シリコン版には日本語音声認識用の Haas-ja Q8_0 が同梱されています。 |
+| **macOS** | Apple シリコン版と Intel 版。Chrome と Opera GX で接続を確認済みです。Apple シリコン搭載 Mac と Windows x64 では Haas-ja と Qwen3-ASR を追加でダウンロードできます。 |
 | **Linux x64** | 実験的。単体アプリまたはブラウザのみのモードで利用できます。 |
 | **iPhone** | テスト中。ソースからビルドします。ネイティブアプリ（[`iphone-app/`](../iphone-app/)）と YouTube 字幕 Web アプリ（[`youtube-pwa/`](../youtube-pwa/)）。 |
 | **ブラウザのみの字幕** | WebGPU とネットワーク翻訳が必要です。 |

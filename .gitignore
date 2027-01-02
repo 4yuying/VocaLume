@@ -71,3 +71,5 @@ __pycache__/
 /youtube-glossary.mjs
 
 /desktop-app/resources/haas-ja-arm64/
+/desktop-app/vendor/haas-ja-win-x64/
+/desktop-app/.speech-win-incomplete-*/

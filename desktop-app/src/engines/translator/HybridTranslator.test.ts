@@ -59,6 +59,61 @@ describe('HybridTranslator', () => {
     expect(drafts[0].sourceText).toBe('hello')
   })
 
+  it.each(['cancel', 'dispose'])('does not publish or refine a late draft after %s', async action => {
+    const pending = Promise.withResolvers<string>()
+    const draft = { ...createMockEngine('draft'), translate: vi.fn(() => pending.promise) }
+    const refine = createMockEngine('refine'), shown = vi.fn()
+    const hybrid = new HybridTranslator(draft, refine)
+    const turn = new AbortController()
+    hybrid.setOnDraft(shown)
+    const request = hybrid.translate('hello', 'en', 'ja', { previousSegments: [], signal: turn.signal })
+    expect(draft.translate).toHaveBeenCalledOnce()
+    if (action === 'cancel') turn.abort()
+    else {
+      await hybrid.dispose()
+      await hybrid.initialize()
+      hybrid.setOnDraft(shown)
+    }
+    pending.resolve('late')
+    await expect(request).rejects.toMatchObject({ name: 'AbortError' })
+    expect(shown).not.toHaveBeenCalled()
+    expect(refine.translate).not.toHaveBeenCalled()
+  })
+
+  it('skips refinement if the draft listener cancels the cue', async () => {
+    const turn = new AbortController(), refine = createMockEngine('refine')
+    const hybrid = new HybridTranslator(createMockEngine('draft'), refine)
+    const reason = new DOMException('Cue replaced by listener', 'AbortError')
+    hybrid.setOnDraft(() => turn.abort(reason))
+    const request = hybrid.translate('hello', 'en', 'ja', { previousSegments: [], signal: turn.signal })
+    await expect(request).rejects.toBe(reason)
+    expect(turn.signal.reason).toBe(reason)
+    expect(refine.translate).not.toHaveBeenCalled()
+  })
+
+  it('does not return an obsolete draft when refinement is cancelled', async () => {
+    const turn = new AbortController()
+    const refine = { ...createMockEngine('refine'), translate: async () => {
+      turn.abort()
+      throw turn.signal.reason
+    } }
+    const hybrid = new HybridTranslator(createMockEngine('draft'), refine)
+    const request = hybrid.translate('hello', 'en', 'ja', { previousSegments: [], signal: turn.signal })
+    await expect(request).rejects.toMatchObject({ name: 'AbortError' })
+  })
+
+  it('does not start the refinement engine if disposed during draft startup', async () => {
+    const pending = Promise.withResolvers<void>()
+    const draft = { ...createMockEngine('draft'), initialize: () => pending.promise }
+    const refine = createMockEngine('refine')
+    const hybrid = new HybridTranslator(draft, refine)
+    const start = hybrid.initialize()
+    await hybrid.dispose()
+    pending.resolve()
+    await expect(start).rejects.toMatchObject({ name: 'AbortError' })
+    expect(refine.initialize).not.toHaveBeenCalled()
+  })
+
   it('falls back to draft when refinement fails', async () => {
     const draft = createMockEngine('draft', 'draft text')
     const refine = createMockEngine('refine', '')

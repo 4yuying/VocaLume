@@ -18,10 +18,22 @@ const CACHE = 'vocalume-ocr-v1';
 
 const hex = buffer => Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, '0')).join('');
 
+async function validModel(model, bytes) {
+  return bytes.length === model.size && hex(await crypto.subtle.digest('SHA-256', bytes)) === model.sha256;
+}
+
+// Only a confirmed mismatch permits replacement. A failed local read propagates.
+async function readModel(cache, model) {
+  const hit = await cache.match(model.url);
+  if (!hit) return;
+  const bytes = new Uint8Array(await hit.arrayBuffer());
+  if (await validModel(model, bytes)) return bytes;
+}
+
 async function cachedModel(model, onProgress) {
   const cache = await caches.open(CACHE);
-  const hit = await cache.match(model.url);
-  if (hit) return new Uint8Array(await hit.arrayBuffer());
+  const bytesOnDisk = await readModel(cache, model);
+  if (bytesOnDisk) return bytesOnDisk;
   const response = await fetch(model.url);
   if (!response.ok || !response.body) throw new Error(`OCR model download failed (${response.status})`);
   const reader = response.body.getReader();
@@ -36,14 +48,15 @@ async function cachedModel(model, onProgress) {
     onProgress?.(model.id, offset);
   }
   if (offset !== model.size) throw new Error('OCR model download was incomplete');
-  if (hex(await crypto.subtle.digest('SHA-256', bytes)) !== model.sha256) throw new Error('OCR model failed its checksum');
+  if (!await validModel(model, bytes)) throw new Error('OCR model failed its checksum');
   await cache.put(model.url, new Response(bytes, {headers: {'content-type': 'application/octet-stream'}}));
   return bytes;
 }
 
 export async function ocrModelsReady() {
   const cache = await caches.open(CACHE);
-  return (await Promise.all(OCR_MODELS.map(model => cache.match(model.url)))).every(Boolean);
+  for (const model of OCR_MODELS) if (!await readModel(cache, model)) return false;
+  return true;
 }
 
 export async function deleteOcrModels() {

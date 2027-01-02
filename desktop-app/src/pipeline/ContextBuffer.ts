@@ -7,16 +7,16 @@ const DEFAULT_MAX_SEGMENTS = 3
  * Provides context to translators that support context-aware translation.
  */
 export class ContextBuffer {
-  private segments: Array<{ source: string; translated: string }> = []
+  private segments: Array<{ source: string; translated: string } | null> = []
   private maxSegments: number
 
   constructor(maxSegments = DEFAULT_MAX_SEGMENTS) {
     this.maxSegments = maxSegments
   }
 
-  /** Add a confirmed translation segment */
-  add(source: string, translated: string): void {
-    this.segments.push({ source, translated })
+  /** A pass-through cue ages the window without supplying a translation pair. */
+  add(source: string, translated: string | null): void {
+    this.segments.push(translated === null ? null : { source, translated })
     if (this.segments.length > this.maxSegments) {
       this.segments.shift()
     }
@@ -25,7 +25,7 @@ export class ContextBuffer {
   /** Get the current context for translation */
   getContext(glossary?: GlossaryEntry[]): TranslateContext {
     return {
-      previousSegments: [...this.segments],
+      previousSegments: this.segments.filter(segment => segment !== null),
       glossary
     }
   }

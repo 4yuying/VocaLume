@@ -155,16 +155,24 @@ test('a caption end from the desktop app travels to the capture and comes back a
  }finally{delete globalThis.chrome;}
 });
 
-test('the background passes a guided capture on only with its positions',async()=>{
+for(const switched of [false,true])test('the background passes a guided capture on only with its positions'+(switched?' after translation resumes':''),async()=>{
  let listener;const requests=[];
  class NativeClient{async request(op,fields){requests.push({op,fields});return op==='decode'?{text:'',translated:'',pending:true}:{};}}
  const chrome={storage:{local:{get:async()=>({speechMode:'desktop',subtitleSettings:{captionMode:'realtime'},recordedCaptions:[]}),set:async()=>{}}},tabs:{sendMessage:async()=>{},onRemoved:{addListener(){}}},offscreen:{hasDocument:async()=>true},tabCapture:{getMediaStreamId:async()=>'stream'},runtime:{getURL:p=>'chrome-extension://test/'+p,onMessage:{addListener:f=>listener=f},sendMessage:async()=>({ok:true})}};
- vm.runInNewContext(source('background.js'),{...cloudApi,...youtubeGlossary,...taiwanChinese,chrome,NativeClient,RecordingQueue,ResultGate,CueCursor,NativeCueTimeline,...policy,URLSearchParams,AbortSignal,AbortController,Date});
+ const context=vm.createContext({...cloudApi,...youtubeGlossary,...taiwanChinese,chrome,NativeClient,RecordingQueue,ResultGate,CueCursor,NativeCueTimeline,...policy,URLSearchParams,AbortSignal,AbortController,Date});
+ vm.runInContext(source('background.js'),context);
+ if(switched)vm.runInContext('syncTranslationPower({translationEnabled:false});syncTranslationPower({translationEnabled:true});',context);
  const call=(m,s={})=>new Promise(resolve=>listener(m,s,resolve));
  await call({type:'subtitle-control',action:'start',tabId:7});
  const positions={captureStartSample:0,captureEndSample:16000};
  for(const [i,fields] of [{...positions,guided:true,fragmentedOnset:true,faintTail:true},{...positions,guided:'yes',fragmentedOnset:true,faintTail:true},positions,{guided:true}, {...positions,guided:true,fragmentedOnset:'yes',faintTail:'true'}].entries())
-  await call({type:'desktop-request',op:'decode',segment:String(i),utterance:String(i),final:true,audio:'test',...fields,speechAt:Date.now(),audioEndAt:Date.now()},{url:'chrome-extension://test/offscreen.html'});
+  await call({type:'desktop-request',op:'decode',segment:(i<2?'0:':'1:')+i,utterance:String(i),final:true,audio:'test',...fields,speechAt:Date.now(),audioEndAt:Date.now()},{url:'chrome-extension://test/offscreen.html'});
+ const [first,second,seek]=requests.filter(r=>r.op==='decode').map(r=>r.fields.segment);
+ const stream=id=>id.slice(0,id.lastIndexOf(':')+1);
+ assert.notEqual(first,second);
+ assert.equal(first.endsWith(':t2:0:0'),switched);
+ assert.equal(stream(first),stream(second));
+ assert.notEqual(stream(second),stream(seek));
  assert.deepEqual(requests.filter(r=>r.op==='decode').map(r=>r.fields.guided),[true,undefined,undefined,undefined,true]);
  assert.deepEqual(requests.filter(r=>r.op==='decode').map(r=>r.fields.fragmentedOnset),[true,undefined,undefined,undefined,undefined]);
  assert.deepEqual(requests.filter(r=>r.op==='decode').map(r=>r.fields.faintTail),[true,undefined,undefined,undefined,undefined]);

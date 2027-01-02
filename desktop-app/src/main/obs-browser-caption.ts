@@ -76,6 +76,11 @@ refresh()
 
 export function startObsBrowserCaption(): Promise<string> {
   return started ??= new Promise(resolve => {
+    let heartbeat: ReturnType<typeof setInterval> | undefined
+    const stopHeartbeat = (): void => {
+      clearInterval(heartbeat)
+      heartbeat = undefined
+    }
     const server = createServer((req, res) => {
       if (req.method !== 'GET' || req.headers.host !== host + ':' + port || (req.headers.origin && req.headers.origin !== 'http://' + host + ':' + port)) {
         res.writeHead(403).end()
@@ -87,7 +92,13 @@ export function startObsBrowserCaption(): Promise<string> {
       if (req.url === '/events' && clients.size < 16) {
         res.writeHead(200, { 'Content-Type': 'text/event-stream' })
         clients.add(res)
-        res.once('close', () => clients.delete(res))
+        if (!heartbeat) {
+          heartbeat = setInterval(() => sendEvent('event: heartbeat\ndata: 1\n\n'), heartbeatIntervalMs)
+          heartbeat.unref()
+        }
+        res.once('close', () => {
+          if (clients.delete(res) && !clients.size) stopHeartbeat()
+        })
         res.write(`data: ${JSON.stringify(latest)}\n\n`)
       } else if (req.url === '/caption.json') {
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify(latest))
@@ -101,9 +112,7 @@ export function startObsBrowserCaption(): Promise<string> {
     })
     server.once('error', () => { started = undefined; resolve('') })
     server.listen(port, host, () => {
-      const heartbeat = setInterval(() => sendEvent('event: heartbeat\ndata: 1\n\n'), heartbeatIntervalMs)
-      heartbeat.unref()
-      server.once('close', () => clearInterval(heartbeat))
+      server.once('close', stopHeartbeat)
       server.unref()
       resolve('http://' + host + ':' + port + '/')
     })

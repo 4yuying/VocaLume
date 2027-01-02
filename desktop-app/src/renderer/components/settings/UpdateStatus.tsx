@@ -33,14 +33,14 @@ export function UpdateStatus(): React.JSX.Element {
   const handleCheck = useCallback(async () => {
     const result = await window.api.updateCheck()
     if (result.error) {
-      setUpdate({ state: 'error', error: result.error })
+      setUpdate((previous) => ({ ...previous, state: 'error', error: result.error }))
     }
   }, [])
 
   const handleDownload = useCallback(async () => {
     const result = await window.api.updateDownload()
     if (result.error) {
-      setUpdate({ state: 'error', error: result.error })
+      setUpdate((previous) => ({ ...previous, state: 'error', error: result.error }))
     }
   }, [])
 

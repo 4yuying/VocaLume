@@ -10,7 +10,8 @@ vi.mock('./worker-pool', () => ({workerPool:{isAlive:false,warmIfIdle:mocks.warm
 vi.mock('./performance-state', () => ({performanceState:mocks.pressure}))
 vi.mock('../engines/model-downloader', () => ({
   HY_MT3_VARIANTS:{Q4_K_M:{filename:'hy.gguf'}},
-  PLAMO_3_VARIANTS:{Q4_K_M:{filename:'test.gguf'}},isGGUFDownloaded:mocks.installed,getGGUFDir:()=>'/local'
+  PLAMO_3_VARIANTS:{Q4_K_M:{filename:'test.gguf'}},
+  installedGGUFPath:(name: string) => mocks.installed(name) ? join('/local', name) : undefined
 }))
 beforeEach(() => {
   vi.resetAllMocks()
@@ -31,6 +32,7 @@ it('permits an explicit panel at fair temperatures and checks eligibility again 
 it('skips inactive panels, missing weights, low power, cooldown and OS pressure', async () => {
   const ctx = {} as AppContext
   await prepareTextModel(ctx,()=>false)
+  expect(mocks.installed).not.toHaveBeenCalled()
   mocks.installed.mockReturnValueOnce(false)
   await prepareTextModel(ctx,()=>true)
   for (const policy of [{lowPowerMode:true},{coolingDown:true},{speculativeTranslationPaused:true}]) {
@@ -38,6 +40,7 @@ it('skips inactive panels, missing weights, low power, cooldown and OS pressure'
     await prepareTextModel(ctx,()=>true)
   }
   expect(mocks.warm).not.toHaveBeenCalled()
+  expect(mocks.installed).toHaveBeenCalledOnce()
 })
 
 it('acknowledges only the requested loaded model, never a skipped or failed load', async () => {
@@ -114,4 +117,34 @@ it('blocks text and livestream warmup while off and invalidates an older lease o
   expect(previous()).toBe(false)
   prepareStreamModel(ctx, () => true)
   expect(mocks.warm).toHaveBeenCalledTimes(2)
+})
+
+it('tracks the Cantonese caption worker independently of the text model', async () => {
+  const settings: Record<string, unknown> = {
+    hasCompletedSetup: true, audioSource: 'stream', translationEngine: 'offline-plamo3',
+    liveStreamUrl: 'https://example.org/live', targetLanguage: 'yue', slmKvCacheQuant: false
+  }
+  mocks.get.mockImplementation((key: string) => settings[key])
+  const ctx = {} as AppContext
+  prepareStreamModel(ctx, () => true)
+  expect(mocks.warm).toHaveBeenCalledOnce()
+  const [options, eligible] = mocks.warm.mock.calls[0]
+  expect(options).toMatchObject({ modelType: 'hunyuan-mt-3', modelPath: join('/local', 'hy.gguf'), kvCacheQuant: true })
+  expect(eligible()).toBe(true)
+  await prepareTextModel(ctx, () => true)
+  expect(mocks.warm.mock.calls[1][0]).toMatchObject({ modelType: 'plamo-3', kvCacheQuant: false })
+  settings.targetLanguage = 'zh'
+  expect(eligible()).toBe(false)
+  prepareStreamModel(ctx, () => true)
+  expect(mocks.warm.mock.calls[2][0].modelType).toBe('plamo-3')
+  settings.targetLanguage = 'yue'
+  expect(mocks.warm.mock.calls[2][1]()).toBe(false)
+})
+
+it('revokes a queued warmup if the installed model disappears before the worker starts', async () => {
+  await prepareTextModel({} as AppContext, () => true)
+  const [, eligible] = mocks.warm.mock.calls[0]
+  expect(eligible()).toBe(true)
+  mocks.installed.mockReturnValue(false)
+  expect(eligible()).toBe(false)
 })

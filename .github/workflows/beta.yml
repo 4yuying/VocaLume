@@ -33,6 +33,8 @@ jobs:
             node scripts/check-release-version.mjs
           fi
       - run: node --test extension/tests/*.test.mjs
+      - name: Check release validation scripts
+        run: python3 -IBS -m unittest discover -s scripts -p 'test_*.py'
       - name: Package Chromium extension
         run: |
           mkdir -p beta
@@ -43,7 +45,7 @@ jobs:
             cloud-api.mjs capture-status.mjs ui-language.mjs ui-messages.mjs ui-messages-zh-cn.mjs ui-messages-ja.mjs ui-messages-ko.mjs ui-messages-desktop-ja.mjs ui-messages-desktop-ko.mjs website-language.mjs website-language-content.js page-language.js popup-locale.mjs cue-cursor.mjs recording-queue.mjs streaming.mjs sentence-boundary.mjs stream-core.mjs token-stream.mjs preview-budget.mjs \
             translation-policy.mjs semantic-validation.mjs taiwan-chinese.mjs public-google.mjs translation-guards.js translation-guards.mjs game-vocabulary.mjs streamer-vocabulary.js streamer-vocabulary.mjs dom-changes.js popup.html popup.js popup.css content.js content.css \
             x-content.js x-content.css social-content.js social-content.css \
-            caption-fonts.js caption-window.js caption-window.css player-audio.js float-caption.js icons vendor/silero ort reader reader-background.mjs \
+            caption-fonts.js caption-window.js caption-window.css player-audio.js float-caption.js icons vendor/silero ort reader reader-background.mjs page-memory.mjs \
             vendor/opencc/cn2t.mjs vendor/opencc/LICENSE vendor/opencc/THIRD_PARTY_LICENSES.md \
             desktop/install.py desktop/relay.py desktop/host.py desktop/translation_support.py \
             desktop/install-windows.ps1 desktop/windows-host.cjs desktop/install-mac.cjs desktop/capture-lease.mjs \
@@ -138,7 +140,9 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
         if: runner.os == 'Linux'
-      - run: npm test -- --run
+      - name: Check packager regressions
+        run: node --test scripts/mac-portaudio.test.cjs scripts/windows-whisper.test.cjs scripts/verify-runtime-files.test.cjs scripts/verify-media.test.cjs scripts/stage-speech-win.test.cjs scripts/smoke-speech-win.test.cjs
+      - run: npm test -- --run --maxWorkers=2
       - name: Verify exclusive browser capture on Windows
         if: runner.os == 'Windows'
         run: node --test ../extension/tests/windows-capture-claim.test.mjs
@@ -149,13 +153,15 @@ jobs:
       - name: Build the Intel Mac speech engine
         if: matrix.os == 'macos-15-intel'
         run: node scripts/rebuild-whisper-mac-x64.cjs
-      - name: Stage bundled Haas-ja for Apple Silicon
+      - name: Stage the speech runtime for Apple Silicon
         if: matrix.artifact == 'macOS-Apple-Silicon'
         run: bash scripts/stage-haas-mac.sh
       - run: npm run build
       - name: Test desktop subtitle placement
         if: runner.os != 'Linux'
-        run: npx playwright test desktop-caption-drag
+        run: |
+          npx playwright test desktop-caption-drag
+          npx playwright test e2e/app.spec.ts --grep "a late manual revision stays with the selected source"
       - name: Test Linux subtitle placement and OBS viewport
         if: runner.os == 'Linux'
         run: |
@@ -163,6 +169,7 @@ jobs:
           sudo apt-get install -y xvfb
           npx playwright install --with-deps chromium
           xvfb-run -a npx playwright test desktop-caption-drag obs-caption-layout caption-pointer
+          xvfb-run -a npx playwright test e2e/app.spec.ts --grep "a late manual revision stays with the selected source"
           xvfb-run -a npx playwright test ui-language --grep "extension switches live UI"
       - name: Install Linux packaging tools
         if: runner.os == 'Linux'
@@ -213,6 +220,16 @@ jobs:
             python ../scripts/check-candidate.py Windows dist
           else
             python3 ../scripts/check-candidate.py "${{ matrix.artifact }}" dist
+          fi
+      - name: Match installer payloads to the checked binaries
+        shell: bash
+        env:
+          MAC_APP: ${{ matrix.mac_app }}
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            python ../scripts/verify-installer-payload.py
+          else
+            python3 ../scripts/verify-installer-payload.py
           fi
       - uses: actions/upload-artifact@v4
         with:

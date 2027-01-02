@@ -24,8 +24,10 @@ const control = vi.hoisted(() => ({
   pipeline: null as null | { running: boolean }
 }))
 
-vi.mock('./store', () => ({ store: { get: vi.fn((key: string) =>
-  key === 'draftTranslationEngine' ? 'offline-hymt2' : key === 'translationEngine' ? 'offline-hymt15' : undefined) } }))
+vi.mock('./store', () => {
+  const values: Record<string, string> = { draftTranslationEngine: 'offline-hymt2', translationEngine: 'offline-hymt15' }
+  return { store: { get: vi.fn((key: string) => values[key]), get store() { return { ...values } } } }
+})
 
 vi.mock('./ipc/pipeline-ipc', () => ({ startPipeline: vi.fn(async () => {
   if (control.pipeline) control.pipeline.running = true

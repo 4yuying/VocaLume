@@ -19,8 +19,8 @@ export function migrateUnsupportedStt(store: MigratableStore, platform: string, 
 }
 
 export function migrateUnsupportedTranslator(store: MigratableStore, platform: string): boolean {
-  if (platform !== 'win32' || store.get('translationEngine') !== 'offline-apple') return false
-  store.set('translationEngine', 'offline-hymt15')
+  if ((platform !== 'win32' && platform !== 'linux') || store.get('translationEngine') !== 'offline-apple') return false
+  store.set('translationEngine', 'offline-plamo3')
   return true
 }
 
@@ -55,9 +55,8 @@ export const LEGACY_ADAPTIVE_QUALITY_ENGINES: Readonly<Record<string, string>> =
 } as const
 
 /**
- * If the persisted `translationEngine` value is one of the removed legacy IDs,
- * rewrite it to `'auto'` so the renderer never has to render an option that
- * no longer exists in the UI.
+ * Keep retired offline choices local. Migrating them to 'auto' could select
+ * a network translator when a provider is already configured.
  *
  * Returns true when a migration was applied, false otherwise.
  */
@@ -65,8 +64,9 @@ export function migrateLegacyTranslationEngine(store: MigratableStore, logger?: 
   const current = store.get('translationEngine')
   if (typeof current !== 'string') return false
   if (!LEGACY_TRANSLATION_ENGINES.includes(current)) return false
-  logger?.info(`Migrating translationEngine from "${current}" to "auto"`)
-  store.set('translationEngine', 'auto')
+  const replacement = 'offline-plamo3'
+  logger?.info(`Migrating translationEngine from "${current}" to "${replacement}"`)
+  store.set('translationEngine', replacement)
   return true
 }
 

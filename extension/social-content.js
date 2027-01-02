@@ -142,9 +142,9 @@
       if (lineSources.has(item) || (includeControls && ownedControls.has(item))) item.remove();
     }
   }
-  function retireMessage(source) {
+  function retireMessage(source, revoked = false) {
     const line = sourceLines.get(source);
-    if (!line || source.isConnected) return;
+    if (!line || (!revoked && source.isConnected)) return;
     lineOwners.delete(line);
     sourceLines.delete(source);
     translated.delete(source);
@@ -207,8 +207,10 @@
 
   // The extension's own translation lines and buttons sit inside chat rows. They are
   // never message text: "中：翻譯中…" sent as a message took over the row's translation line.
-  const OWN_UI = '.jtl-social-translation,.jtl-social-controls';
+  const OWN_UI = '.jtl-social-translation,.jtl-social-controls,' + domChanges.readerUi;
   const isOwnUi = element => Boolean(element?.closest?.(OWN_UI));
+  const messageText = domChanges.sourceText, readableMessage = domChanges.readableSource;
+  let readRoute = location.href;
 
   // A row, its body and its ARIA leaves all refer to the same message. Resolve
   // them before limiting the batch so fragments don't crowd out other rows.
@@ -221,7 +223,7 @@
   function restoreTwitchLine(line, parent) {
     const node = lineSources.get(line), owner = lineOwners.get(line);
     if (!owner || owner.restored || line.isConnected || !node?.isConnected || node.parentElement !== parent) return;
-    if (translated.get(node) !== owner || String(node.innerText || node.textContent || '').trim() !== owner.source) return;
+    if (readRoute !== location.href || translated.get(node) !== owner || messageText(node) !== owner.source) return;
     // Reattach the existing line once. Keep its pending request or retry button
     // and avoid an observer loop if the site removes it repeatedly.
     owner.restored = true;
@@ -234,19 +236,28 @@
       '[data-e2e="message-text"]', '[class*="CommentContent"]', '[class*="CommentText"]',
       '.danmaku-content', '.reply-content', '.sub-reply-content'
     ].join(','));
-    if (explicit && !isOwnUi(explicit) && matchesReadLanguage(clean(explicit.innerText || explicit.textContent))) return explicit;
+    if (explicit && !isOwnUi(explicit) && matchesReadLanguage(clean(messageText(explicit)))) return explicit;
 
     // TikTok's fallback chat selector can cover the avatar, nickname, badge and
     // message in one React container. Prefer the smallest Japanese leaf that is
     // not part of account metadata so names and rankings are not translated.
-    const metadata = '[data-e2e*="user" i],[data-e2e*="avatar" i],[class*="Author"],[class*="Avatar"],[class*="Nickname"],[class*="UserName"],a';
-    const candidates = [...node.querySelectorAll('span,p,div')].filter(element => {
-      if (element.closest?.(metadata) || isOwnUi(element)) return false;
-      const text = clean(element.innerText || element.textContent);
-      if (!text || !matchesReadLanguage(text)) return false;
-      return ![...element.children].some(child => matchesReadLanguage(clean(child.innerText || child.textContent)));
-    });
-    return candidates.sort((a, b) => clean(a.innerText || a.textContent).length - clean(b.innerText || b.textContent).length)[0] || node;
+    const author = '[data-e2e*="user" i],[data-e2e*="avatar" i],[class*="Author"],[class*="Avatar"],[class*="Nickname"],[class*="UserName"]';
+    const metadata = author + ',a';
+    // Keep a short inline post together, including visible link labels and
+    // emoji. Only its sibling receives the translation, never a nested span.
+    if (node.matches?.('p,span[dir="auto"]') && !node.closest?.(metadata) &&
+        !node.closest?.('[contenteditable],[role="textbox"]') &&
+        !node.querySelector?.(author + ',div,p,button,[role="button"],[contenteditable],[data-vlr]:not(.vlr-tr),.jtl-social-translation') &&
+        matchesReadLanguage(clean(messageText(node)))) return node;
+    let shortest, length = Infinity;
+    for (const element of node.querySelectorAll('span,p,div')) {
+      if (domChanges.readerSegment(element) || element.closest?.(metadata) || isOwnUi(element)) continue;
+      const text = clean(messageText(element));
+      if (!text || text.length >= length || !matchesReadLanguage(text)) continue;
+      if (domChanges.hasMessageChild(element, child => matchesReadLanguage(clean(messageText(child))))) continue;
+      shortest = element; length = text.length;
+    }
+    return shortest || node;
   }
 
   function bridgeError(error) {
@@ -350,17 +361,20 @@
   async function translateNode(node, isTitle = false, order) {
     if (contextInvalid || !enabled || !node?.isConnected || node.closest?.('.jtl-social-translation,.jtl-social-controls')) return;
     const auto = site === 'twitch' && streamerChatMode && !isTitle;
+    if (!readableMessage(node)) { retireMessage(node, true); return; }
     if (!isTitle && !auto) node = messageTextNode(node);
     if (isOwnUi(node)) return;
     const detectionEpoch = epoch;
-    const readText = () => String(node.innerText || node.textContent || '').trim();
-    const source = readText();
+    const source = messageText(node);
+    if (!source) { retireMessage(node, true); return; }
+    const current = () => readRoute === location.href && detectionEpoch === epoch && node.isConnected &&
+      messageText(node, false) === source;
     // The background translator safely splits long messages. Keep only a
     // generous guard against accidentally selecting an entire chat timeline.
     const readDirection = auto
       ? await globalThis.VocaLumeTranslationGuards.streamerChatDirection(source, languageSettings.readTarget, value => chrome.i18n.detectLanguage(value))
       : matchesReadLanguage(source) ? direction('read') : null;
-    if (detectionEpoch !== epoch || !node.isConnected || readText() !== source) return;
+    if (auto && !current()) return;
     let line = sourceLines.get(node);
     if (line && !line.isConnected) line = undefined;
     if (!source || source.length > 3000 || !readDirection) {
@@ -379,6 +393,7 @@
     const currentEpoch = epoch;
     if (!line) {
       line = document.createElement('div');
+      line.setAttribute('data-vlr', '');
       line.className = `jtl-social-translation${isTitle ? ' jtl-social-title' : ''}`;
       if (site === 'generic') line.dataset.site = site;
       if (site === 'discord') line.dataset.site = 'discord';
@@ -391,7 +406,7 @@
     if (site === 'twitch' && !isTitle) chatColors.attach(line);
     lineOwners.set(line, owner);
     const ownsLine = () => lineOwners.get(line) === owner;
-    const valid = () => ownsLine() && enabled && currentEpoch === epoch && node.isConnected && readText() === source;
+    const valid = () => ownsLine() && enabled && current();
     const discard = () => {
       if (currentEpoch === epoch && translated.get(node) === owner) translated.delete(node);
       if (ownsLine()) line.remove();
@@ -428,11 +443,11 @@
   }
 
   function editableText(box) {
-    return String(('value' in box ? box.value : (box.innerText || box.textContent)) || '')
+    return String(('value' in box ? box.value : (box.innerText ?? box.textContent)) || '')
       .replace(/\r\n/g, '\n').replace(/[\u200b\ufeff]/g, '').trim();
   }
 
-  async function replaceEditable(box, text) {
+  async function replaceEditable(box, text, valid = () => true) {
     const doc = box.ownerDocument || document;
     const view = doc.defaultView || window;
     const source = editableText(box);
@@ -443,7 +458,10 @@
       await new Promise(resolve => setTimeout(resolve, 0));
       return box.isConnected && editableText(box) === expected;
     };
+    const canEdit = () => valid() && box.isConnected && editableText(box) === source &&
+      (!doc.activeElement || doc.activeElement === box || box.contains?.(doc.activeElement));
     box.focus({preventScroll: true});
+    if (!canEdit()) return false;
     if ('value' in box) {
       // Bypass React's per-element value tracker so its input handler observes
       // a real change instead of retaining the Chinese submission value.
@@ -468,6 +486,7 @@
     selection.removeAllRanges();
     selection.addRange(range);
     doc.dispatchEvent?.(new Event('selectionchange'));
+    if (!canEdit()) return false;
     let targetRanges = [];
     if (view.StaticRange) targetRanges = [new view.StaticRange({
       startContainer: range.startContainer, startOffset: range.startOffset,
@@ -484,12 +503,12 @@
       inputType: 'insertReplacementText', data: text, dataTransfer: data, targetRanges});
     box.dispatchEvent(before);
     if (before.defaultPrevented) return settle();
-    if (editableText(box) !== source || !box.isConnected) return false;
+    if (!canEdit()) return false;
     if (data && typeof ClipboardEvent === 'function') {
       const paste = new ClipboardEvent('paste', {bubbles: true, composed: true, cancelable: true, clipboardData: data});
       box.dispatchEvent(paste);
       if (paste.defaultPrevented) return settle();
-      if (editableText(box) !== source || !box.isConnected) return false;
+      if (!canEdit()) return false;
     }
     const managed = site === 'discord' || site === 'twitch' || box.matches?.('[data-slate-editor], [data-lexical-editor]') || box.querySelector?.('[data-contents]');
     if (managed) return false;
@@ -595,6 +614,7 @@
     composerLayoutObserver?.disconnect();
     const controls = document.createElement('div');
     controls.className = 'jtl-social-controls';
+    controls.setAttribute('data-vlr', '');
     ownedControls.add(controls);
     if (site === 'generic') controls.dataset.site = site;
     const button = document.createElement('button');
@@ -675,10 +695,12 @@
       event.preventDefault();
       event.stopPropagation();
       if (suppressClick) { suppressClick = false; return; }
+      if (!enabled || contextInvalid || !controls.isConnected || !box.isConnected || composers.get(box)!==controls) return;
       if (composing.has(box)) { setUi(status, '請先完成輸入法選字。'); return; }
       const source = editableText(box);
       const currentEpoch = epoch;
       const requestedRevision = draftRevision(box);
+      const unchanged = () => draftRevision(box) === requestedRevision && editableText(box) === source;
       if (!source) { setUi(status, '請先輸入留言。'); return; }
       if (alreadyTranslated(source)) return;
       if (draftsInFlight.has(box)) return;
@@ -686,6 +708,7 @@
       // The row for this editor now; Twitch may replace it while the request runs.
       const current = () => composers.get(box)?.isConnected ? composers.get(box) : controls;
       current().showDraftState(true);
+      const focused = document.activeElement;
       let slowTimer, deadline, ended = false;
       const end = (view, text) => { ended = true; setUi(view.draftStatus, text); };
       try {
@@ -697,7 +720,8 @@
         clearTimeout(slowTimer); clearTimeout(deadline);
         if (!enabled || currentEpoch !== epoch || !box.isConnected) return;
         const view = current();
-        if (draftRevision(box) !== requestedRevision || editableText(box) !== source) {
+        if (!view.isConnected || activeComposer !== box) return;
+        if (!unchanged()) {
           end(view, '原文已修改，請重新翻譯');
           return;
         }
@@ -705,7 +729,9 @@
         if (!result?.draft?.trim()) throw new Error('沒有收到翻譯草稿');
         view.draftPreview.value = result.draft;
         view.draftPreview.hidden = false;
-        const inserted = await replaceEditable(box, result.draft);
+        const inserted = (document.activeElement === focused || document.activeElement === box) &&
+          await replaceEditable(box, result.draft, () => enabled && currentEpoch === epoch &&
+            activeComposer === box && unchanged() && !composing.has(box));
         if (!enabled || currentEpoch !== epoch || !box.isConnected) return;
         if (inserted) { appliedDraft = editableText(box); appliedDirection = direction('type'); }
         const shown = current();
@@ -715,6 +741,7 @@
       } catch (error) {
         clearTimeout(slowTimer); clearTimeout(deadline);
         if (!enabled || currentEpoch !== epoch) return;
+        if (!unchanged()) { end(current(), '原文已修改，請重新翻譯'); return; }
         end(current(), contextInvalid ? contextRecoveryMessage
           : error?.message === '翻譯逾時' ? '翻譯逾時，請再試一次。' : error?.message === 'TRANSLATION_DISABLED' ? '請在 VocaLume 桌面 App 開啟翻譯。' : '翻譯失敗，請再試一次。');
       } finally {
@@ -738,7 +765,7 @@
     // A row installed while this editor's draft is still translating shows that request.
     if (draftsInFlight.has(box)) controls.showDraftState(true);
     controls.translateWithTab = event => {
-      if (!enabled || !controls.isConnected || event.isComposing || composing.has(box)) return;
+      if (!enabled || !controls.isConnected || event.isComposing || event.keyCode === 229 || composing.has(box)) return;
       const source = editableText(box), lang = languageSettings.typeSource;
       if (!source || alreadyTranslated(source) || (!matchesLanguage(source, lang) && !(lang === 'ja' && hasChinese(source)))) return;
       event.preventDefault();event.stopPropagation();event.stopImmediatePropagation?.();
@@ -771,9 +798,16 @@
 
   function installCaptionBox() {
     if (window.top !== window || captionBox?.isConnected || !document.body) return;
+    // A replaced page container can detach a live window. Keep its lines and font leases.
+    if (captionBox) {
+      mountCaptionBox();
+      captionBox.controller.syncPointerTracking();
+      return;
+    }
     captionBox = document.createElement('div');
     captionBox.id = 'jtl-social-subtitles';
     captionBox.className = 'jtl-caption-window';
+    captionBox.setAttribute('data-vlr', '');
     captionBox.hidden = true;
     captionBox.controller = new window.JtlCaptionWindow(captionBox, `${site}CaptionRect`);
     lastSubtitleSignature = '';
@@ -798,30 +832,44 @@
     const revision = ++subtitleRevision;
     try {
       const data = await message({type: 'subtitles'});
-      if (revision !== subtitleRevision) return;
+      if (revision !== subtitleRevision || !subtitleLease.acceptView(data)) return;
       renderSubtitles(data);
     }
     catch (_) { /* The popup reports actionable capture/desktop errors. */ }
   }
 
   const semanticRegions = '[role="log"], [aria-live="polite"], [aria-live="assertive"]';
+  const semanticSelector = `:is(${semanticRegions}) :is(span,p,div)`;
   function scan(scope) {
     if (contextInvalid || document.hidden) return;
     if (activeControls) positionComposerControls(activeComposer, activeControls);
     if (!enabled) return;
+    if (readRoute !== location.href) {
+      // SPA lists can reuse an identical source on the same element.
+      // Invalidate the old view before an old reply or cache entry can win.
+      readRoute = location.href;
+      epoch++;
+      translated = new WeakMap();
+      for (const task of translationQueue.splice(0)) task.reject(new Error('留言已離開畫面'));
+      translationInFlight.clear();
+      cache.clear();
+      removeOwnedText(false);
+      scope = undefined;
+    }
     if (window.top === window) config.title.forEach(selector => domChanges.select(scope, selector).forEach(node => translateNode(node, true, 1_000_000_000 + ++translationOrder)));
     // Both sites restore large virtualized chat histories. Keep model work
     // bounded and always let the newest visible messages enter the queue first.
     // Hashed classes change frequently on both sites. ARIA live regions are a
     // stable semantic contract, so scan their smallest Japanese leaves as a
     // fallback when product-specific selectors no longer match.
-    const semanticMessages = (site === 'discord' || (site === 'twitch' && streamerChatMode)) ? [] : (scope
-      ? domChanges.select(scope, `:is(${semanticRegions}) :is(span,p,div)`)
-      : [...document.querySelectorAll(semanticRegions)].flatMap(region => [...region.querySelectorAll('span,p,div')]))
+    const semanticMessages = (site === 'discord' || (site === 'twitch' && streamerChatMode)) ? [] : domChanges.messageRoots(scope
+      ? domChanges.select(scope, semanticSelector)
+      : [...document.querySelectorAll(semanticRegions)].flatMap(region => [...region.querySelectorAll('span,p,div')]), semanticSelector)
       .filter(element => {
         if (isOwnUi(element)) return false;
-        const text = clean(element.innerText || element.textContent);
-        return text && matchesReadLanguage(text) && ![...element.children].some(child => matchesReadLanguage(clean(child.innerText || child.textContent)));
+        const text = clean(messageText(element));
+        if (!text || !matchesReadLanguage(text)) { retireMessage(element, true); return false; }
+        return !domChanges.hasMessageChild(element, child => matchesReadLanguage(clean(messageText(child))));
       });
     const candidates = [
       ...(site === 'twitch' && streamerChatMode ? twitchBodies : config.text).flatMap(selector => domChanges.select(scope, selector)),
@@ -831,7 +879,17 @@
     const batch = ++translationOrder * 1000;
     for (let index = messages.length - 1; index >= 0; index--) translateNode(messages[index], false, batch + index);
     if (!isUsableComposer(activeComposer) || !activeControls?.isConnected) {
-      const composerScope = activeComposer && !activeComposer.isConnected ? undefined : scope;
+      let composerScope = scope;
+      if (activeComposer && !activeComposer.isConnected) {
+        // Look for an existing replacement once. With no replacement, future
+        // chat batches search only their own additions until a box reappears.
+        composerLayoutObserver?.disconnect();
+        composerLayoutObserver = null;
+        activeControls?.remove();
+        composers.delete(activeComposer);
+        activeComposer = activeControls = null;
+        composerScope = undefined;
+      }
       let candidate;
       for (const selector of composerSelectors) {
         candidate = domChanges.select(composerScope, selector).find(isUsableComposer);
@@ -871,7 +929,7 @@
   }
 
   chrome.runtime.onMessage.addListener(payload => {
-    if (payload.type === 'subtitle-update' && window.top === window) {
+    if (payload.type === 'subtitle-update' && window.top === window && subtitleLease.acceptView(payload)) {
       subtitleRevision++;
       renderSubtitles({running: payload.running??Boolean(payload.item), items: [payload.item]});
     }
@@ -896,8 +954,9 @@
     if (changes.websiteTextOptInEnabled) globalTextEnabled=changes.websiteTextOptInEnabled.newValue === true;
     if (changes.translationEnabled) translateOn=changes.translationEnabled.newValue !== false;
     if (changes.extensionEnabled) extensionOn=changes.extensionEnabled.newValue !== false;
-    const siteChange = changes.genericSiteAccess && !dedicatedSite;
-    if (siteChange) currentSiteEnabled=changes.genericSiteAccess.newValue?.[host] === true;
+    const siteEnabled = changes.genericSiteAccess?.newValue?.[host] === true;
+    const siteChange = changes.genericSiteAccess && !dedicatedSite && siteEnabled !== currentSiteEnabled;
+    if (siteChange) currentSiteEnabled = siteEnabled;
     const chatChange = changes.streamerChatMode && site === 'twitch';
     if (chatChange) {
       streamerChatMode = changes.streamerChatMode.newValue === true;
@@ -918,15 +977,24 @@
     }
   });
   pageObserver = domChanges.observe(scan, {
+    // The row and reader-created source segments remain live. Only ignore
+    // generated UI for this adapter, whose message reader excludes it.
+    extraUi: domChanges.readerUi,
     onOwnedRemoved: site === 'twitch' ? restoreTwitchLine : undefined,
     onSourceRemoved: retireMessage,
     active: () => enabled && !contextInvalid && !document.hidden,
-    attributeFilter: ['contenteditable', 'disabled', 'aria-disabled', 'data-testid', 'data-a-target', 'data-test-selector', 'data-e2e', 'role', 'aria-live']
+    attributeFilter: [...domChanges.sourceAttributes, 'disabled', 'aria-disabled', 'data-testid', 'data-a-target', 'data-test-selector', 'data-e2e', 'aria-live']
   });
-  document.addEventListener('fullscreenchange', mountCaptionBox);
+  document.addEventListener('fullscreenchange', () => {
+    const detached = captionBox && !captionBox.isConnected;
+    mountCaptionBox();
+    if (detached && captionBox.isConnected) captionBox.controller.syncPointerTracking();
+  });
   document.addEventListener('focusin', focusedComposer, true);
   document.addEventListener('input', event => {
-    if (activeComposer === composerFromEvent(event)) activeControls?.noteDraftEdit();
+    const box = composerFromEvent(event);
+    if (box && activeComposer === box) activeControls?.noteDraftEdit();
+    else if (box && draftsInFlight.has(box)) draftRevisions.set(box, draftRevision(box) + 1);
   }, true);
   document.addEventListener('keydown', event => {
     if (event.key !== 'Tab' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
@@ -940,11 +1008,17 @@
   });
   document.addEventListener('compositionstart', event => {
     const box = composerFromEvent(event);
-    if (box) composing.add(box);
+    if (box) {
+      composing.add(box);
+      if (draftsInFlight.has(box)) draftRevisions.set(box, draftRevision(box) + 1);
+    }
   }, true);
   document.addEventListener('compositionend', event => {
     const box = composerFromEvent(event);
-    if (box) composing.delete(box);
+    if (box) {
+      composing.delete(box);
+      if (draftsInFlight.has(box)) draftRevisions.set(box, draftRevision(box) + 1);
+    }
   }, true);
   const reposition = () => { if (activeControls) positionComposerControls(activeComposer, activeControls); };
   window.addEventListener?.('resize', reposition, {passive: true});

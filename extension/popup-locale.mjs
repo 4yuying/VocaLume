@@ -1,6 +1,15 @@
 import { UI_LANGUAGE_KEY, UI_LANGUAGE_CHANGED_AT_KEY, UI_REGION_LOCALE_KEY, uiLanguagePreference, resolveUiLanguage, translateUiText } from './ui-language.mjs';
 import { localizedWebsiteUrl } from './website-language.mjs';
 
+export function translatePopupStatus(source, language) {
+  const prefix = source.match(/^(提示|尚未完成|語言尚未儲存|無法讀取設定，請重新開啟)：(.+)$/s);
+  const detail = prefix ? prefix[2] : source;
+  // Recovery messages wrap a separate interface string, e.g. a model load timeout.
+  const recovery = detail.match(/^(.+)(；自動復原已達上限，請重新開始字幕|，\d+ 毫秒後進行第 \d+\/\d+ 次復原…)$/s);
+  const message = translateUiText(recovery ? translateUiText(recovery[1], language) + recovery[2] : detail, language);
+  return prefix ? translateUiText(prefix[1] + '：{0}', language, [message]) : message;
+}
+
 export async function initializePopupLanguage() {
   const selector = document.querySelector('#uiLanguage');
   if (!selector) return;
@@ -31,13 +40,11 @@ export async function initializePopupLanguage() {
       const value = line.slice(separator + 1);
       const localizedSeparator = language === 'en' || language === 'ko' ? ':' : '：';
       if (!value) return translate(label) + localizedSeparator;
-      const detail = label === '辨識模型' ? value : translate(value);
+      const detail = label === '辨識模型' ? value
+        : label === '最近錯誤' ? translatePopupStatus(value, language) : translate(value);
       return translate(label) + localizedSeparator + (localizedSeparator === ':' ? ' ' : '') + detail;
     };
-    const translateError = source => {
-      const match = source.match(/^(提示|尚未完成|語言尚未儲存|無法讀取設定，請重新開啟)：(.+)$/s);
-      return match ? translateUiText(match[1] + '：{0}', language, [translate(match[2])]) : translate(source);
-    };
+    const translateError = source => translatePopupStatus(source, language);
     if (document.documentElement.lang !== language) {
       document.documentElement.lang = language;
       document.dispatchEvent?.(new Event('vocalume-popup-language'));

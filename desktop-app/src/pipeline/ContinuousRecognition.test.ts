@@ -70,6 +70,125 @@ describe('ContinuousRecognition', () => {
     expect(recognizeWords).toHaveBeenCalledTimes(1)
   })
 
+  function watchDisplayPrefix(flow: ContinuousRecognition) {
+    const steady = vi.fn(flow['steady'].bind(flow))
+    flow['steady'] = steady
+    return steady
+  }
+
+  it('keeps the latest display reading when agreement already covers the whole prefix', () => {
+    const flow = new ContinuousRecognition()
+    const steady = flow['steady'].bind(flow)
+    const cue = caption(1, 0, 1.1).evidence
+    const first = [said('東京から', .1, .7)]
+    const join = vi.spyOn(first, 'map')
+    expect(steady(first, cue, RATE)).toBe('')
+    expect(join).not.toHaveBeenCalled()
+    join.mockRestore()
+
+    const shorter = [said('東京。', .1, .4)]
+    const search = vi.spyOn(shorter, 'findLastIndex')
+    expect(steady(shorter, cue, RATE)).toBe('東京。')
+    expect(search).not.toHaveBeenCalled()
+    search.mockRestore()
+
+    // The shorter reading replaced the first one. Only the first word has settled.
+    expect(steady([said('東京', .1, .4), said('から', .8, 1)], cue, RATE)).toBe('東京')
+    const reply = caption(2, 1.3, 2.1).evidence
+    const repeated = [said('東京', 1.4, 1.9)]
+    expect(steady(repeated, reply, RATE)).toBe('')
+    expect(steady(repeated, reply, RATE)).toBe('東京')
+  })
+
+  it('skips the display prefix at a cut but still remembers the words after it', async () => {
+    const flow = new ContinuousRecognition()
+    const steady = watchDisplayPrefix(flow)
+    const { engine, recognizeWords } = listener(conversation)
+    const first = caption(1, 0, 2)
+    expect((await flow.preview(engine, first.audio, RATE, first.evidence))?.shown).toBe('今日は買い物に行きました')
+    expect(steady).toHaveBeenCalledOnce()
+
+    const open = caption(1, 0, 3.9)
+    const preview = await flow.preview(engine, open.audio, RATE, open.evidence)
+    expect(preview?.text).toBe('今日は買い物に行きました')
+    expect(preview).not.toHaveProperty('shown')
+    expect(steady).toHaveBeenCalledOnce()
+    const end = preview!.guide!.endSample! / RATE
+    const closed = caption(1, 0, end)
+    expect(await flow.final(engine, closed.audio, RATE, closed.evidence))
+      .toMatchObject({ text: '今日は買い物に行きました', isFinal: true })
+    expect(flow.recall(RATE, caption(2, end, 4).evidence)).toBe('それから映画も')
+    expect(recognizeWords).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps an uncertain reading for the next look without building a hidden prefix', async () => {
+    const flow = new ContinuousRecognition()
+    const steady = watchDisplayPrefix(flow)
+    const { engine, recognizeWords } = listener([said('東京', .064, .352)])
+    const weak = caption(2, 0, 1.216)
+    const preview = await flow.preview(engine, weak.audio, RATE,
+      { ...weak.evidence, speechSeconds: .224, fragmentedOnset: true })
+    expect(preview?.text).toBe('')
+    expect(preview?.guide?.endSample).toBeUndefined()
+    expect(preview).not.toHaveProperty('shown')
+    expect(steady).not.toHaveBeenCalled()
+
+    const next = caption(2, 0, 1.536)
+    expect(await flow.glance(engine, next.audio, RATE, { ...next.evidence, glance: true }))
+      .toMatchObject({ text: '', shown: '東京' })
+    expect(steady).toHaveBeenCalledOnce()
+    expect(recognizeWords).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    { settled: false, from: 0, finalFrom: 1 },
+    { settled: false, from: 1, finalFrom: 0 },
+    { settled: true, from: 0, finalFrom: 1 },
+    { settled: false, from: 0, finalFrom: 0 },
+    { settled: true, from: 0, finalFrom: 0 }
+  ])('reuses an ending only when the caption still starts at the same sample %j', async ({ settled, from, finalFrom }) => {
+    const flow = new ContinuousRecognition()
+    const prefix = '午前中は', body = '北の公園で写真を撮りました。'
+    const { engine, recognizeWords } = listener([said(prefix, .2, .85), said(body, 1.125, 1.9375)])
+    const open = caption(1, from, settled ? 3 : 2, 2)
+    const preview = await flow.preview(engine, open.audio, RATE, open.evidence)
+    // Isolate the guide path by changing the last speech sample only in that case.
+    const end = settled ? preview!.guide!.endSample! / RATE : 2
+    if (settled) expect(end).toBeGreaterThan(2)
+    const closed = caption(1, finalFrom, end, settled ? 1.9375 : 2)
+    const result = await flow.final(engine, closed.audio, RATE, closed.evidence)
+    expect(result?.text).toBe(finalFrom === 0 ? prefix + body : body)
+    expect(recognizeWords).toHaveBeenCalledTimes(from === finalFrom ? 1 : 2)
+  })
+
+  const earlier = [said(' 了解 ', .1, .7), said('。', .98, 1.02)]
+  const replies = [said('　', 1.1, 1.2), said(' 了解', 1.23, 1.48), said('了解 ', 1.55, 1.91)]
+  it.each([
+    { name: 'blank reading', lead: false, words: [said('  ', .1, .2)], first: 0 },
+    { name: 'no lead', lead: false, words: [...earlier, ...replies], first: 0 },
+    { name: 'unheard lead', lead: true, words: [...replies], first: 0 },
+    { name: 'repeated reply after a pause', lead: true, words: [...earlier, ...replies], first: 2 },
+    { name: 'only the lead', lead: true, words: [...earlier], first: 2 }
+  ])('preserves original word spans and capture times for $name', async ({ lead, words, first }) => {
+    const flow = new ContinuousRecognition()
+    const { audio, evidence } = caption(2, 4, 6)
+    if (lead) flow['previous'] = { end: evidence.captureStartSample, audio: sound(3, 4), text: '了解' }
+    words.forEach(word => Object.freeze(word))
+    Object.freeze(words)
+    const { engine, recognizeWords } = listener(() => words)
+    const actual = await flow['read'](engine, audio, RATE, evidence)
+    // Reference the original filter/map/slice logic with the expected cut fixed.
+    const origin = lead ? 3 : 4
+    const timed = words.filter(word => word.text.trim())
+      .map(({ text, start, end }) => ({ text, start: start + origin, end: end + origin }))
+    expect(actual).toEqual({
+      words: timed.slice(first),
+      before: timed.slice(0, first).map(word => word.text).join('')
+    })
+    expect(recognizeWords).toHaveBeenCalledOnce()
+    for (const word of actual!.words) expect(words).not.toContain(word)
+  })
+
   it('hears the previous caption again without repeating its words', async () => {
     const recognition = new ContinuousRecognition()
     const { engine, recognizeWords } = listener(conversation)
@@ -78,6 +197,44 @@ describe('ContinuousRecognition', () => {
     const second = caption(2, 2.1, 4)
     expect(await recognition.final(engine, second.audio, RATE, second.evidence)).toMatchObject({ text: 'それから映画も見ました' })
     expect(recognizeWords.mock.calls[1][0].length).toBe(4 * RATE)
+  })
+
+  it('prepares one lead across previews, a glance and the final without changing the guide or text', async () => {
+    const baseline = new ContinuousRecognition(), optimized = new ContinuousRecognition()
+    const reference = listener(conversation), current = listener(conversation)
+    const windows: Float32Array[] = []
+    const prepare = vi.fn((lead: Float32Array) => async (audio: Float32Array) => {
+      windows.push(audio)
+      const joined = new Float32Array(lead.length + audio.length)
+      joined.set(lead)
+      joined.set(audio, lead.length)
+      return current.recognizeWords(joined)
+    })
+    current.engine.prepareWordLead = prepare
+    const steps = [
+      ['final', caption(1, 0, 2.1)], ['preview', caption(2, 2.1, 3)],
+      ['glance', caption(2, 2.1, 3.2)], ['preview', caption(2, 2.1, 3.5)],
+      ['final', caption(2, 2.1, 4)]
+    ] as const
+    for (const [method, { audio, evidence }] of steps) {
+      const cue = method === 'glance' ? { ...evidence, glance: true as const } : evidence
+      const expected = await baseline[method](reference.engine, audio, RATE, cue)
+      const actual = await optimized[method](current.engine, audio, RATE, cue)
+      expect(actual && { ...actual, timestamp: 0 }).toEqual(expected && { ...expected, timestamp: 0 })
+      if (method === 'final' && cue.segment === 'tab:2') expect(actual?.text).toBe('それから映画も見ました')
+    }
+    expect(prepare).toHaveBeenCalledOnce()
+    expect(windows).toHaveLength(4)
+    windows.forEach((audio, i) => expect(audio).toBe(steps[i + 1][1].audio))
+    const next = caption(3, 4, 5)
+    await optimized.preview(current.engine, next.audio, RATE, next.evidence)
+    expect(prepare).toHaveBeenCalledTimes(2)
+    const other = listener(conversation)
+    await optimized.preview(other.engine, next.audio, RATE, next.evidence)
+    expect(other.recognizeWords.mock.calls[0][0].length).toBe(5 * RATE)
+    optimized.clear()
+    await optimized.preview(current.engine, next.audio, RATE, next.evidence)
+    expect(current.recognizeWords.mock.calls.at(-1)![0]).toBe(next.audio)
   })
 
   it.each([
@@ -174,6 +331,13 @@ describe('firstNewWord', () => {
   it('returns the number of words when all of them were shown', () => {
     expect(firstNewWord(words, 3, 'それから')).toBe(words.length)
   })
+
+  it('matches the last candidate across a ten-word span and skips only the following punctuation', () => {
+    const tokens = [...'昨日は友達と東京で会いました。今日も'].map((text, i) => said(text, i / 20, (i + 1) / 20))
+    const shown = tokens.slice(4, 14).map(word => word.text).join('')
+    // The midpoint suggests index 8. The matching prefix ends six words later.
+    expect(firstNewWord(Object.freeze(tokens), .4, shown)).toBe(15)
+  })
 })
 
 it('cuts a corrected text where the words before the caption end', () => {
@@ -184,6 +348,11 @@ it('cuts a corrected text where the words before the caption end', () => {
 
 it('keeps a reply repeated after a real silence', () => {
   expect(firstNewWord([said('別の声', 0, .8), said('了解', 1.23, 1.55)], 1, '了解')).toBe(1)
+  const lead = [said('別の声', 0, .8), said('。', .99, 1.03)]
+  expect(firstNewWord([...lead, said('了解', 1.23, 1.55)], 1, '了解')).toBe(2)
+  expect(firstNewWord([...lead, said('」', 1.04, 1.05), said('了解', 1.23, 1.55)], 1, '了解')).toBe(3)
+  // A re-timed overlap without the pause must still be trimmed.
+  expect(firstNewWord([...lead, said('了解', 1.04, 1.29)], 1, '了解')).toBe(3)
 })
 
 it('does not prepend the last speaker after a complete sentence and a long pause', async () => {
@@ -1055,4 +1224,134 @@ describe('independent checks for an isolated weak tail before a long pause', () 
       if (['live', 'name', 'speaker', 'continuing', 'long', 'interjection', 'other'].includes(mode)) expect(tries).toBe(0)
     })
   }
+})
+
+it('does not recall pending words from a different timeline at a matching cut', async () => {
+  const flow = new ContinuousRecognition()
+  const { engine, recognizeWords } = listener(conversation)
+  const open = caption(1, 0, 3.9)
+  const preview = await flow.preview(engine, open.audio, RATE, open.evidence)
+  const end = preview!.guide!.endSample! / RATE
+  const closed = caption(1, 0, end)
+  await flow.final(engine, closed.audio, RATE, closed.evidence)
+  const next = caption(2, end, 4)
+  expect(flow.recall(RATE, { ...next.evidence, segment: 'seek:2' })).toBe('')
+  expect(flow.recall(8000, next.evidence)).toBe('')
+  expect(flow.recall(RATE, next.evidence)).toContain('それから')
+  expect(recognizeWords).toHaveBeenCalledOnce()
+})
+
+it('skips verification only for sounds that would be discarded even after confirmation', async () => {
+  const row = caption(1, 0, 2, 1.25)
+  const evidence = { ...row.evidence, speakerRegion: null, speechSeconds: .24 }
+  for (const fragmentedOnset of [undefined, true] as const) {
+    const { engine, recognizeWords } = listener([said('ぐっ！', .1, .3)])
+    expect(await new ContinuousRecognition().final(engine, row.audio, RATE, { ...evidence, fragmentedOnset })).toBeNull()
+    expect(recognizeWords).toHaveBeenCalledOnce()
+  }
+  const { engine, recognizeWords } = listener([said('はい', .1, .3)])
+  expect(await new ContinuousRecognition().final(engine, row.audio, RATE, evidence)).toMatchObject({ text: 'はい' })
+  expect(recognizeWords).toHaveBeenCalledTimes(2)
+})
+
+describe('verify an unstable opening using all the final sound', () => {
+  async function replay(mode: string) {
+    const flow = new ContinuousRecognition()
+    const cancel = new AbortController()
+    const proposed = mode === 'number' ? '２ひき' : mode === 'repeat' ? 'ことりことり' : 'ことり'
+    const current = mode === 'number' ? '３ひき' : mode === 'repeat' ? 'カエルカエル' : 'カエル'
+    const tail = mode === 'negative' ? '歌いません' : '歌います'
+    const { engine, recognizeWords } = listener(audio => {
+      const t = audio.length / RATE
+      if (audio[0] === 0) return [said('最初の説明を終えました。', .08, 1)]
+      if (t < 1.5) return [said((mode === 'conflict' ? current : proposed) + 'が森で', .12, .92)]
+      const verify = t > 2.5
+      if (verify) {
+        if (mode === 'failed') throw new Error('offline')
+        if (mode === 'empty') return null
+        if (mode === 'reset') flow.clear()
+        if (mode === 'abort') cancel.abort()
+      }
+      const head = t < 2 || (verify && mode !== 'disagree') ? proposed : current
+      const end = verify && mode === 'short' ? 1.32 : t < 2 ? 1.88 : 2.02
+      const last = verify && mode === 'changed' ? tail + 'よ' : tail
+      return [said(head, verify && mode === 'drift' ? .4 : .12, .52), said('が森で', .53, .93),
+        said(last + (t < 2 || verify ? '。' : ''), .94, end)]
+    }, { id: mode === 'other' ? 'other' : 'haas-ja-fast', isOffline: mode !== 'online',
+      warming: mode === 'warming', correctsNames: mode === 'names', processAudio: async () => null })
+    if (mode !== 'first') {
+      const previous = caption(1, 0, 1.2, 1.1)
+      await flow.final(engine, previous.audio, RATE, previous.evidence)
+    }
+    for (const length of [1.28, 1.92, 2.24]) {
+      const input = caption(2, 2, 2 + length, 2 + Math.min(2.048, length))
+      await flow.preview(engine, input.audio, RATE, input.evidence)
+    }
+    const final = caption(2, 2, mode === 'close' ? 4.32 : 4.72, 4.048)
+    const count = recognizeWords.mock.calls.length
+    const retained = flow['readings'].at(-1)
+    const identity = typeof retained?.reviewEngine
+    let stopped = false
+    if (mode === 'timeout' || mode === 'cancel' || mode === 'next') {
+      recognizeWords.mockImplementationOnce(async (...args) => {
+        const signal = (args as unknown[])[2] as AbortSignal
+        signal.addEventListener('abort', () => { stopped = true }, { once: true })
+        if (mode === 'cancel') cancel.abort()
+        if (mode === 'next') {
+          const next = caption(3, 5, 6.28)
+          await flow.preview(engine, next.audio, RATE, next.evidence)
+        }
+        return new Promise<never>(() => {})
+      })
+    }
+    const result = await flow.final(mode === 'engine' ? { ...engine } as STTEngine : engine,
+      final.audio, RATE, {
+        ...final.evidence, liveDialogue: mode === 'player' ? true : undefined,
+        continuationExpected: mode === 'continue', speakerRegion: mode === 'region' ? [0, 1] : mode === 'mixed' ? null : undefined,
+        faintTail: mode === 'weak' ? true : undefined
+      }, cancel.signal)
+    return { extra: recognizeWords.mock.calls.length - count, text: result?.text,
+      identity, stopped, remaining: flow['readings'].map(r => r.segment),
+      fallback: current + 'が森で' + tail, full: recognizeWords.mock.calls.at(-1)?.[0] === final.audio }
+  }
+
+  it('requires an independent matching read of the untouched final buffer', async () => {
+    expect(await replay('match')).toMatchObject({ extra: 1, full: true, identity: 'symbol',
+      remaining: [], text: 'ことりが森で歌います。' })
+  })
+
+  it('bounds a stalled verification even when the reader ignores cancellation', async () => {
+    vi.useFakeTimers()
+    try {
+      const task = replay('timeout')
+      await vi.advanceTimersByTimeAsync(220)
+      const result = await task
+      expect(result).toMatchObject({ extra: 1, stopped: true, remaining: [], text: result.fallback })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('cancels a stalled read and keeps a subsequent cue isolated', async () => {
+    expect(await replay('cancel')).toMatchObject({ stopped: true, text: undefined })
+    expect(await replay('next')).toMatchObject({ stopped: true, text: undefined, remaining: ['tab:3'] })
+  })
+
+  it('never fills a final from a preview after a failed or conflicting reading', async () => {
+    for (const mode of ['failed', 'empty', 'disagree', 'drift', 'short', 'changed']) {
+      const r = await replay(mode)
+      expect(r).toMatchObject({ extra: 1, full: true, text: r.fallback })
+    }
+    for (const mode of ['abort', 'reset']) {
+      expect(await replay(mode)).toMatchObject({ extra: 1, text: undefined })
+    }
+  })
+
+  it('skips fragile cues, repeated words, numeric changes and non-local engines', async () => {
+    for (const mode of ['first', 'close', 'conflict', 'continue', 'weak', 'region',
+      'repeat', 'number', 'negative', 'engine', 'other', 'online', 'player', 'mixed', 'names', 'warming']) {
+      const r = await replay(mode)
+      expect(r).toMatchObject({ extra: 0, text: r.fallback })
+    }
+  })
 })

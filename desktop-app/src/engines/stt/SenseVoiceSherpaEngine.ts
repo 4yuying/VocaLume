@@ -1,13 +1,11 @@
 import { join } from 'path'
 import { fileURLToPath } from 'node:url'
-import { createHash } from 'node:crypto'
-import { mkdtemp, rename, rm } from 'node:fs/promises'
-import { existsSync, mkdirSync } from 'fs'
+import { downloadModelAsset, matches, waitForTransfer } from '../model-transfer'
+import { occupied } from '../speech-files'
+import { copyFile, link, mkdtemp, rename, rm } from 'node:fs/promises'
+import { accessSync, closeSync, constants, existsSync, mkdirSync, openSync, statSync } from 'node:fs'
 import { execFile } from 'child_process'
 import { promisify } from 'node:util'
-import { Readable, Transform } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
-import { createWriteStream } from 'node:fs'
 import { app } from 'electron'
 import type { STTEngine, STTResult, Language, SourceLanguage, SpeechEvidence } from '../types'
 import { ALL_LANGUAGES } from '../types'
@@ -42,17 +40,44 @@ const SENSEVOICE_MODEL = {
 
 const SUPPORTED_SOURCE_LANGUAGES = new Set<SourceLanguage>(['ja', 'en', 'zh', 'ko', 'yue'])
 
-function senseVoiceModelDirectory(modelsRoot: string): string {
-  const legacy = join(modelsRoot, 'sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17')
-  return hasSenseVoiceFiles(legacy) ? legacy : join(modelsRoot, SENSEVOICE_MODEL.dirName)
+// Conservative truncation guards for the 2024 INT8 export, not exact sizes.
+// The release checksum covers the archive, not the individual legacy files.
+function hasSenseVoiceFiles(directory: string): boolean {
+  let complete = true
+  for (const [name, minimum] of [[SENSEVOICE_MODEL.modelFile, 200_000_000], [SENSEVOICE_MODEL.tokensFile, 32_768]] as const) {
+    const path = join(directory, name)
+    try {
+      const file = statSync(path)
+      if (!file.isFile()) { complete = false; continue }
+      accessSync(path, constants.R_OK)
+      // Windows R_OK can succeed even when a read handle is denied.
+      if (process.platform === 'win32') closeSync(openSync(path, 'r'))
+      if (file.size < minimum) complete = false
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code
+      if (code === 'ENOENT' || code === 'ENOTDIR') { complete = false; continue }
+      throw Object.assign(new Error('暫時無法讀取 SenseVoice 模型或詞表。請確認模型庫檔案的讀取權限，關閉占用檔案的程式後重試。'),
+        { code: code === 'EPERM' || code === 'EBUSY' ? 'EACCES' : code })
+    }
+  }
+  return complete
+}
+
+function installedSenseVoiceDirectory(root: string, statusOnly = false): string | undefined {
+  const current = join(root, SENSEVOICE_MODEL.dirName)
+  const legacy = join(root, 'sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17')
+  // A complete fallback wins. Otherwise only a confirmed gap may start a transfer.
+  let failure: unknown
+  for (const directory of [current, current + '.recovered', legacy]) {
+    try {
+      if (hasSenseVoiceFiles(directory)) return directory
+    } catch (error) { failure ??= error }
+  }
+  if (failure && !statusOnly) throw failure
 }
 
 export function isSenseVoiceModelInstalled(modelsRoot = join(app.getPath('userData'), 'models', 'sherpa-onnx')): boolean {
-  return hasSenseVoiceFiles(senseVoiceModelDirectory(modelsRoot))
-}
-
-function hasSenseVoiceFiles(directory: string): boolean {
-  return existsSync(join(directory, SENSEVOICE_MODEL.modelFile)) && existsSync(join(directory, SENSEVOICE_MODEL.tokensFile))
+  return installedSenseVoiceDirectory(modelsRoot, true) !== undefined
 }
 
 interface SenseVoiceRequest {
@@ -121,6 +146,7 @@ interface SherpaOnnxConfig {
  * - [ ] Streaming mode viability: test with short chunks (1-3s)
  * - [ ] Compare against Whisper Local (whisper.cpp) and Moonshine Tiny JA
  */
+const preparations = new Map<string, Promise<void>>()
 export class SenseVoiceSherpaEngine implements STTEngine {
   readonly id = 'sensevoice-sherpa'
   readonly name = 'SenseVoice Small (sherpa-onnx, ultra-fast)'
@@ -132,20 +158,24 @@ export class SenseVoiceSherpaEngine implements STTEngine {
   private mutex: Promise<void> = Promise.resolve()
   private onProgress?: (message: string) => void
   private workerClient: SenseVoiceWorker | null = null
+  private workerPreparation?: AbortController
   private nativeFactory?: (language: SourceLanguage) => Promise<SherpaOnnxRecognizer>
   private sourceLanguage: SourceLanguage = 'auto'
   private loadedLanguage: SourceLanguage | null = null
   private languageStabilizer = new SpeechLanguageStabilizer()
   private inWorker = false
+  private readonly installedOnly: boolean
   private modelsRoot?: string
 
   constructor(options?: {
     onProgress?: (message: string) => void
+    installedOnly?: boolean
     inWorker?: boolean
     modelsRoot?: string
     sourceLanguage?: SourceLanguage
   }) {
     this.onProgress = options?.onProgress
+    this.installedOnly = !!options?.installedOnly
     this.inWorker = options?.inWorker || false
     this.modelsRoot = options?.modelsRoot
     if (options?.sourceLanguage) this.setLanguage(options.sourceLanguage)
@@ -167,28 +197,52 @@ export class SenseVoiceSherpaEngine implements STTEngine {
     return this.initPromise
   }
 
+  /** Model library and lazy startup share the same extraction. No recognizer or mic is opened. */
+  async installWeights(signal?: AbortSignal): Promise<string> {
+    signal?.throwIfAborted()
+    const root = this.modelsRoot || join(app.getPath('userData'), 'models', 'sherpa-onnx')
+    const existing = installedSenseVoiceDirectory(root)
+    if (existing) return existing
+    if (this.installedOnly) throw new Error('所選 SenseVoice 模型或詞表已失效，請在 App 模型庫安裝或重選。')
+    mkdirSync(root, {recursive:true})
+    const current = join(root, SENSEVOICE_MODEL.dirName)
+    // Never repair an incomplete pair by replacing just one of its files.
+    const job = preparations.get(current)
+    if (job) {
+      await waitForTransfer(job, signal)
+    } else {
+      const dir = occupied(current) ? current + '.recovered' : current
+      if (occupied(dir)) throw new Error('Incomplete SenseVoice directories preserved. No free install location.')
+      const preparation = this.downloadModel(root, dir, signal)
+      preparations.set(current, preparation)
+      try { await preparation } finally { preparations.delete(current) }
+    }
+    signal?.throwIfAborted()
+    const installed = installedSenseVoiceDirectory(root)
+    if (!installed) throw new Error('SenseVoice model and vocabulary are incomplete')
+    return installed
+  }
+
   private async doInitialize(): Promise<void> {
     if (this.recognizer) return
     const generation = this.generation
     if (process.platform === 'win32' && !this.inWorker) {
+      // The library's transfer and extraction locks live in this process.
+      // Let workers read the installed pair only, including on language changes.
+      if (!this.installedOnly) {
+        const control = new AbortController()
+        this.workerPreparation = control
+        try { await this.installWeights(control.signal) } finally {
+          if (this.workerPreparation === control) this.workerPreparation = undefined
+        }
+      }
       await this.prepareWorker(this.sourceLanguage, generation)
       return
     }
 
     this.onProgress?.('Loading SenseVoice Small (sherpa-onnx)...')
 
-    // Ensure model directory exists
-    const modelsRoot = this.modelsRoot || join(app.getPath('userData'), 'models', 'sherpa-onnx')
-    if (!existsSync(modelsRoot)) {
-      mkdirSync(modelsRoot, { recursive: true })
-    }
-
-    const modelDir = senseVoiceModelDirectory(modelsRoot)
-
-    // Auto-download model if not present
-    if (!hasSenseVoiceFiles(modelDir)) {
-      await this.downloadModel(modelsRoot, modelDir)
-    }
+    const modelDir = await this.installWeights()
 
     // Verify required files exist after download
     const modelPath = join(modelDir, SENSEVOICE_MODEL.modelFile)
@@ -197,13 +251,13 @@ export class SenseVoiceSherpaEngine implements STTEngine {
     if (!existsSync(modelPath)) {
       throw new Error(
         `[sensevoice-sherpa] Model file not found: ${modelPath}. ` +
-        `Delete ${modelDir} and restart to re-download.`
+        `Check the model and vocabulary together in ${modelDir}.`
       )
     }
     if (!existsSync(tokensPath)) {
       throw new Error(
         `[sensevoice-sherpa] Tokens file not found: ${tokensPath}. ` +
-        `Delete ${modelDir} and restart to re-download.`
+        `Check the model and vocabulary together in ${modelDir}.`
       )
     }
 
@@ -264,7 +318,7 @@ export class SenseVoiceSherpaEngine implements STTEngine {
         workerFile: 'sensevoice-worker.js',
         name: 'SenseVoice',
         initTimeoutMs: 12 * 60_000,
-        initPayload: { modelsRoot: this.modelsRoot || join(app.getPath('userData'), 'models', 'sherpa-onnx'), sourceLanguage: language },
+        initPayload: { installedOnly: true, modelsRoot: this.modelsRoot || join(app.getPath('userData'), 'models', 'sherpa-onnx'), sourceLanguage: language },
         onProgress: this.onProgress
       })
       this.loadedLanguage = language
@@ -301,6 +355,7 @@ export class SenseVoiceSherpaEngine implements STTEngine {
       if (useWorker) {
         const client = this.workerClient && this.loadedLanguage === requestedLanguage
           ? this.workerClient : await this.prepareWorker(requestedLanguage, generation)
+        if (generation !== this.generation || client !== this.workerClient) return null
         const result = await client.transcribe({ samples: audioChunk, sampleRate, evidence })
         return generation === this.generation ? result : null
       }
@@ -323,7 +378,10 @@ export class SenseVoiceSherpaEngine implements STTEngine {
       if (!text || isImplausibleTranscript(text, audioChunk.length / sampleRate)) return null
 
       // SenseVoice returns lang field (e.g., 'en', 'ja', 'zh', 'ko')
-      const detectedLang = result.lang?.replace(/^<\|([a-z]+)\|>$/, '$1')
+      const tag = result.lang?.replace(/^<\|([a-z]+)\|>$/, '$1')
+      // Keep the existing Chinese result contract even for mixed-script
+      // speech tagged as Cantonese. Only a manual choice changes MT prompts.
+      const detectedLang = tag === 'yue' ? 'zh' : tag
       const candidate: Language = (detectedLang && ALL_LANGUAGES.includes(detectedLang as Language))
         ? (detectedLang as Language)
         : this.detectLanguageFallback(text)
@@ -346,6 +404,9 @@ export class SenseVoiceSherpaEngine implements STTEngine {
   async dispose(): Promise<void> {
     log.info('Disposing SenseVoice sherpa-onnx resources')
     this.generation++
+    const preparing = this.workerPreparation && this.initPromise
+    this.workerPreparation?.abort()
+    this.workerPreparation = undefined
     this.workerClient?.dispose()
     this.workerClient = null
     this.recognizer = null
@@ -353,45 +414,36 @@ export class SenseVoiceSherpaEngine implements STTEngine {
     this.loadedLanguage = null
     this.languageStabilizer.reset()
     this.initPromise = null
+    // Let an aborted owner release its checkpoint before a new initialization.
+    if (preparing) await preparing.catch(() => {})
   }
 
   /**
    * Download and extract the SenseVoice model tar.bz2 archive.
    * On Windows the packaged 7-Zip executable handles both layers without PATH utilities.
    */
-  private async downloadModel(modelsRoot: string, modelDir: string): Promise<void> {
+  private async downloadModel(modelsRoot: string, modelDir: string, signal?: AbortSignal): Promise<void> {
     const staging = await mkdtemp(join(modelsRoot, 'sensevoice-download-'))
     const tarName = `${SENSEVOICE_MODEL.dirName}.tar`
     const archivePath = join(staging, tarName + '.bz2')
-    const controller = new AbortController()
-    // Keep the timeout active through the body, not just the response headers.
-    const timeout = setTimeout(() => controller.abort(), 10 * 60_000)
+    const shared = join(modelsRoot, tarName + '.bz2')
+    let fresh = false
     try {
-      this.onProgress?.(`Downloading SenseVoice Small model (~${SENSEVOICE_MODEL.sizeMB}MB)...`)
-      const response = await fetch(SENSEVOICE_MODEL.downloadUrl, {redirect:'follow',signal:controller.signal})
-      if (!response.ok || !response.body) throw new Error(`SenseVoice download failed: HTTP ${response.status}`)
-      const total = Number(response.headers.get('content-length')) || 0
-      const checksum = createHash('sha256')
-      let received = 0, previousPercent = -1, previousTime = 0
-      const progress = new Transform({transform: (chunk: Buffer, _encoding, callback) => {
-        checksum.update(chunk)
-        received += chunk.length
-        const percent = total ? Math.floor(received / total * 100) : 0
-        const now = Date.now()
-        if (percent !== previousPercent && now - previousTime >= 250) {
-          previousPercent = percent; previousTime = now
-          this.onProgress?.(`Downloading SenseVoice: ${(received/1024/1024).toFixed(0)}MB${total ? ` (${percent}%)` : ''}`)
-        }
-        callback(null, chunk)
-      }})
-      // pipeline respects disk backpressure and forwards read/write errors.
-      await pipeline(Readable.from(response.body as unknown as AsyncIterable<Uint8Array>), progress, createWriteStream(archivePath))
-      if (checksum.digest('hex') !== SENSEVOICE_MODEL.sha256) {
-        throw new Error('SenseVoice model archive checksum does not match')
+      const saved = await downloadModelAsset(shared, SENSEVOICE_MODEL.downloadUrl,
+        'SenseVoice Small', this.onProgress, SENSEVOICE_MODEL.sha256, { signal, verifyExisting: true, archiveSink: archivePath })
+      fresh = saved === archivePath
+      signal?.throwIfAborted()
+      if (fresh) this.onProgress?.('SenseVoice Small download complete')
+      // A shared archive can change after download verification. Extract only a checked private copy.
+      if (!fresh) await copyFile(saved, archivePath, constants.COPYFILE_FICLONE | constants.COPYFILE_EXCL)
+      if (!(await matches(archivePath, SENSEVOICE_MODEL.sha256, signal))) {
+        fresh = false
+        throw new Error('SenseVoice archive changed before extraction')
       }
+      signal?.throwIfAborted()
       this.onProgress?.('Extracting SenseVoice model...')
       const run = promisify(execFile)
-      const options = { timeout: 120_000, windowsHide: true }
+      const options = { timeout: 120_000, windowsHide: true, signal }
       if (process.platform === 'win32') {
         const bundled = join(process.resourcesPath, '7zip', '7za.exe')
         const executable = existsSync(bundled) ? bundled
@@ -404,12 +456,29 @@ export class SenseVoiceSherpaEngine implements STTEngine {
       const extracted = join(staging, SENSEVOICE_MODEL.dirName)
       if (!hasSenseVoiceFiles(extracted)) throw new Error('SenseVoice archive is missing the int8 model or tokens')
 
-      mkdirSync(modelDir, { recursive: true })
+      signal?.throwIfAborted()
+      const pair = await mkdtemp(join(staging, 'pair-'))
       for (const file of [SENSEVOICE_MODEL.modelFile, SENSEVOICE_MODEL.tokensFile]) {
-        await rename(join(extracted, file), join(modelDir, file))
+        await rename(join(extracted, file), join(pair, file))
       }
+      signal?.throwIfAborted()
+      if (occupied(modelDir)) throw new Error('SenseVoice destination changed during installation')
+      await rename(pair, modelDir)
+    } catch (error) {
+      // Keep a complete checkpoint after interruption. Never replace another writer's file.
+      if (fresh) {
+        const part = shared + '.partial'
+        try {
+          await copyFile(archivePath, part, constants.COPYFILE_FICLONE | constants.COPYFILE_EXCL)
+        } catch (restoreError) {
+          // Extraction can fill the volume. A same-volume link also refuses existing entries.
+          const code = (restoreError as NodeJS.ErrnoException).code
+          if (code === 'ENOSPC' || code === 'EDQUOT') await link(archivePath, part).catch(() => {})
+        }
+      }
+      throw error
     } finally {
-      clearTimeout(timeout)
+      // Only the private staging directory belongs to this attempt.
       await rm(staging, { recursive: true, force: true }).catch(() => {})
     }
   }

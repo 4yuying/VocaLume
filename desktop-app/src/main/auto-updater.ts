@@ -28,6 +28,11 @@ export interface UpdateStatus {
 let currentStatus: UpdateStatus = { state: 'idle' }
 let checkTimer: ReturnType<typeof setInterval> | null = null
 let automaticUpdaterAvailable = false
+let checkGeneration = 0
+
+function useAutomaticInstaller(): boolean {
+  return automaticUpdaterAvailable && store.get('updateChannel') !== 'beta'
+}
 
 const RELEASES_API = 'https://api.github.com/repos/4yuying/VocaLume/releases'
 const MANAGED_UPDATE_MESSAGE = 'Auto-updates managed by organization'
@@ -39,15 +44,21 @@ interface GitHubRelease {
   draft: boolean
 }
 
-async function checkGitHubRelease(ctx: AppContext): Promise<void> {
+async function checkGitHubRelease(ctx: AppContext, generation: number): Promise<void> {
   const channel = store.get('updateChannel') || 'stable'
   sendStatus(ctx, { state: 'checking', currentVersion: app.getVersion(), channel, installMode: 'browser' })
   const response = await fetch(RELEASES_API, {
+    signal: AbortSignal.timeout(30_000),
     headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'VocaLume' }
   })
   if (!response.ok) throw new Error(`GitHub update check returned ${response.status}`)
   const releases = await response.json() as GitHubRelease[]
-  const release = releases.find((item) => !item.draft && (channel === 'beta' || !item.prerelease))
+  if (generation !== checkGeneration) return
+  // Release creation order can differ from version order when a maintenance build ships later.
+  const release = releases.reduce<GitHubRelease | undefined>((best, item) => {
+    if (item.draft || (channel !== 'beta' && item.prerelease)) return best
+    return !best || isNewerVersion(item.tag_name, best.tag_name) ? item : best
+  }, undefined)
   if (!release) {
     sendStatus(ctx, { state: 'not-available', version: app.getVersion(), currentVersion: app.getVersion(), channel, installMode: 'browser' })
     return
@@ -64,16 +75,28 @@ async function checkGitHubRelease(ctx: AppContext): Promise<void> {
 }
 
 async function checkForUpdates(ctx: AppContext): Promise<void> {
-  if (automaticUpdaterAvailable && store.get('updateChannel') !== 'beta') {
-    await autoUpdater.checkForUpdates()
-    return
+  const generation = ++checkGeneration
+  try {
+    if (useAutomaticInstaller()) await autoUpdater.checkForUpdates()
+    else await checkGitHubRelease(ctx, generation)
+  } catch (err) {
+    if (generation !== checkGeneration) return
+    // Scheduled checks have no renderer awaiting their result. Allow retry after a failure.
+    const error = err instanceof Error ? err.message : String(err)
+    if (currentStatus.state !== 'error' || currentStatus.error !== error) {
+      sendStatus(ctx, { state: 'error', error, channel: store.get('updateChannel') || 'stable',
+        installMode: useAutomaticInstaller() ? 'automatic' : 'browser' })
+    }
+    throw err
   }
-  await checkGitHubRelease(ctx)
 }
 
 function sendStatus(ctx: AppContext, status: UpdateStatus): void {
-  currentStatus = status
-  ctx.mainWindow?.webContents.send('update-status', status)
+  // Browser checks carry their channel. Ignore late native checks after a channel switch.
+  if (!status.channel && !useAutomaticInstaller() &&
+      ['checking', 'available', 'not-available', 'error'].includes(status.state)) return
+  currentStatus = { currentVersion: app.getVersion(), channel: 'stable', installMode: 'automatic', ...status }
+  ctx.mainWindow?.webContents.send('update-status', currentStatus)
 }
 
 /**
@@ -92,8 +115,10 @@ export function initAutoUpdater(ctx: AppContext): void {
     log.info('Dev mode — skipping auto-updater')
     return
   }
-  automaticUpdaterAvailable = existsSync(join(process.resourcesPath, 'app-update.yml'))
-  if (!automaticUpdaterAvailable) log.info('Unsigned build — using browser-based verified release updates')
+  // An extracted Linux directory has no mounted AppImage for the updater to replace.
+  automaticUpdaterAvailable = (process.platform !== 'linux' || !!process.env.APPIMAGE) &&
+    existsSync(join(process.resourcesPath, 'app-update.yml'))
+  if (!automaticUpdaterAvailable) log.info('Using browser-based release updates')
 
   // Disable auto-download — let user decide when to install
   autoUpdater.autoDownload = false
@@ -190,7 +215,7 @@ export function registerUpdateHandlers(ctx: AppContext): void {
       managedDisabled: getMdmConfig().autoUpdateDisabled,
       currentVersion: app.getVersion(),
       channel: store.get('updateChannel') || 'stable',
-      installMode: currentStatus.installMode || (automaticUpdaterAvailable ? 'automatic' : 'browser')
+      installMode: currentStatus.installMode || (useAutomaticInstaller() ? 'automatic' : 'browser')
     }
   })
 
@@ -203,15 +228,14 @@ export function registerUpdateHandlers(ctx: AppContext): void {
       await checkForUpdates(ctx)
       return { success: true }
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err)
-      sendStatus(ctx, { ...currentStatus, state: 'error', error: message })
-      return { error: message }
+      return { error: err instanceof Error ? err.message : String(err) }
     }
   })
 }
 
 /** Clean up timer and listeners on app quit */
 export function disposeAutoUpdater(): void {
+  checkGeneration++
   if (checkTimer) {
     clearInterval(checkTimer)
     checkTimer = null

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { STTResult, TranslationResult } from '../../engines/types'
 import type { FileSegmentOptions } from '../../pipeline/TranslationPipeline'
 import type { AppContext } from '../app-context'
-import { registerMediaFileIpc } from './media-file-ipc'
+import { executableFfmpegPath, registerMediaFileIpc } from './media-file-ipc'
 
 const { handlers, spawn, fileStat, showSaveDialog, writeFile, setMediaPlaybackSource } = vi.hoisted(() => ({
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
@@ -19,10 +19,27 @@ vi.mock('electron', () => ({
   dialog: { showSaveDialog }
 }))
 vi.mock('node:child_process', () => ({ spawn }))
-vi.mock('ffmpeg-static', () => ({ default: 'ffmpeg' }))
+const decoderPath = vi.hoisted(() => ({ value: 'ffmpeg' }))
+vi.mock('ffmpeg-static', () => ({ get default() { return decoderPath.value } }))
 vi.mock('../interface-language', () => ({ getUiLanguageState: () => ({ locale: 'en' }) }))
 vi.mock('../media-playback', () => ({ setMediaPlaybackSource }))
 vi.mock('node:fs/promises', () => ({ stat: fileStat, writeFile }))
+
+it.each([
+  ['C:\\app.asar 測試\\resources\\app.asar\\node_modules\\ffmpeg-static\\ffmpeg.exe',
+    'C:\\app.asar 測試\\resources\\app.asar.unpacked\\node_modules\\ffmpeg-static\\ffmpeg.exe'],
+  ['/opt/app.asar/foo/app.asar/node_modules/ffmpeg-static/ffmpeg',
+    '/opt/app.asar/foo/app.asar.unpacked/node_modules/ffmpeg-static/ffmpeg'],
+  ['/tmp/app.asar.unpacked/node_modules/ffmpeg-static/ffmpeg', '/tmp/app.asar.unpacked/node_modules/ffmpeg-static/ffmpeg'],
+  ['/opt/app.asar-local/bin/ffmpeg', '/opt/app.asar-local/bin/ffmpeg']
+])('only rewrites the bundled decoder path in %s', (input, expected) => {
+  try {
+    decoderPath.value = input
+    expect(executableFfmpegPath()).toBe(expected)
+  } finally {
+    decoderPath.value = 'ffmpeg'
+  }
+})
 
 const rate = 16_000
 function source(text: string): STTResult { return { text, language: 'ja', timestamp: 0, isFinal: true } }

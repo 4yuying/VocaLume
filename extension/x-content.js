@@ -56,7 +56,9 @@
     return el;
   }
 
-  function read(box) { return (box.innerText || box.textContent || '').trim(); }
+  function read(box, post = false) {
+    return post ? domChanges.sourceText(box, false) : (box.innerText ?? box.textContent ?? '').trim();
+  }
 
   function composerToolbar(box) {
     // The rich-text area has a clipped height. Mount next to the toolbar instead.
@@ -77,6 +79,7 @@
     }
     const controls = document.createElement('div');
     controls.className = 'jtl-x-controls jtl-x-composer';
+    controls.setAttribute('data-vlr', '');
     controls.jtlSource = box;
     const status = document.createElement('span');
     status.setAttribute('role', 'status');
@@ -84,13 +87,21 @@
     setUi(preview, '翻譯草稿', 'aria-label');
     preview.hidden = true;
     let source = '', appliedDraft, applying = false;
-    let composing = false;
-    box.addEventListener('compositionstart',()=>{composing=true;});
-    box.addEventListener('compositionend',()=>{composing=false;});
+    // An editor can outlive its toolbar. Edits invalidate a pending reply
+    // even if the user cancels composition or types the original text again.
+    const editor = controls.editor = previous?.editor || {revision:0, composing:false};
+    if (!previous) {
+      box.addEventListener('compositionstart',()=>{editor.composing=true;editor.revision++;},true);
+      box.addEventListener('compositionend',()=>{editor.composing=false;editor.revision++;},true);
+      box.addEventListener('input',()=>{editor.revision++;},true);
+    } else box.removeEventListener('keydown',previous.translateKey);
+    let requestedRevision;
+    const current = () => websiteTextOptInEnabled && controls.isConnected && box.isConnected && composers.get(box)===controls;
+    const unchanged = () => editor.revision===requestedRevision && read(box)===source;
     const apply = button('放入留言框', async () => {
-      if (applying || apply.hidden || !controls.isConnected) return;
-      if(composing){setUi(status, '請先完成輸入法選字。');return;}
-      if (!box.isConnected || read(box) !== source) {
+      if (applying || apply.hidden || !current()) return;
+      if(editor.composing){setUi(status, '請先完成輸入法選字。');return;}
+      if (!unchanged()) {
         setUi(status, '原文已修改，請重新翻譯');
         return;
       }
@@ -108,6 +119,9 @@
       box.addEventListener('input', observeInput, true);
       try {
         box.focus();
+        if (!current() || !unchanged() || editor.composing || document.activeElement!==box) {
+          applying=false;apply.disabled=false;return;
+        }
         const selection = window.getSelection();
         const range = document.createRange();
         range.selectNodeContents(box);
@@ -124,7 +138,7 @@
       await new Promise(resolve => setTimeout(resolve, 0));
       applying = false;
       apply.disabled = false;
-      if (!box.isConnected || !controls.isConnected) return;
+      if (!current() || editor.composing) return;
       const inserted = nativeInput && read(box) === draft;
       if (inserted) appliedDraft = draft;
       setUi(status, inserted
@@ -133,20 +147,22 @@
     });
     apply.hidden = true;
     async function translateDraft(applyWhenReady) {
-      if (translate.disabled || applying) return;
-      if(composing){setUi(status, '請先完成輸入法選字。');return;}
+      if (translate.disabled || applying || !current()) return;
+      if(editor.composing){setUi(status, '請先完成輸入法選字。');return;}
+      apply.hidden = true;
+      preview.hidden = true;
       source = read(box);
+      requestedRevision = editor.revision;
       const epoch = textEpoch;
       if (!source) { setUi(status, '請先輸入留言。'); return; }
       if (source === appliedDraft) return;
       translate.disabled = true;
-      apply.hidden = true;
-      preview.hidden = true;
       setUi(status, '翻譯中…');
       try {
         const result = await message({type: 'make-draft', text: source, direction: direction('type')});
-        if (!websiteTextOptInEnabled || epoch !== textEpoch || !box.isConnected || !controls.isConnected) return;
-        if(read(box)!==source){setUi(status, '原文已修改，請重新翻譯');return;}
+        if (epoch !== textEpoch || !current()) return;
+        if(editor.composing){setUi(status, '請先完成輸入法選字。');return;}
+        if(!unchanged()){setUi(status, '原文已修改，請重新翻譯');return;}
         if (!result?.draft?.trim()) throw new Error('沒有收到翻譯草稿');
         preview.value = result.draft;
         preview.hidden = false;
@@ -154,17 +170,17 @@
         setUi(status, '可以修改草稿，再放入留言框。');
         if (applyWhenReady && (document.activeElement === box || box.contains(document.activeElement))) apply.click();
       } catch (error) {
-        if (epoch === textEpoch && controls.isConnected) setUi(status, error?.message === 'TRANSLATION_DISABLED' ? '請在 VocaLume 桌面 App 開啟翻譯。' : '翻譯失敗，請再試一次。');
+        if (epoch === textEpoch && current()) setUi(status, !unchanged() ? '原文已修改，請重新翻譯' : error?.message === 'TRANSLATION_DISABLED' ? '請在 VocaLume 桌面 App 開啟翻譯。' : '翻譯失敗，請再試一次。');
       } finally { translate.disabled = false; }
     }
     const translate = button(() => `${langLabel(languageSettings.typeSource)}/${langLabel(languageSettings.typeTarget)}`, () => translateDraft(false));
     // Tab translates the focused draft and replaces it only if it is unchanged.
     // Enter/posting always remains a separate action. IME and Shift+Tab pass through.
     controls.translateKey = event=>{
-      if(!websiteTextOptInEnabled||!controls.isConnected||event.key!=='Tab'||event.shiftKey||event.ctrlKey||event.altKey||event.metaKey||event.isComposing||composing||translate.disabled||applying)return;
+      if(!websiteTextOptInEnabled||!controls.isConnected||event.key!=='Tab'||event.shiftKey||event.ctrlKey||event.altKey||event.metaKey||event.isComposing||event.keyCode===229||editor.composing||translate.disabled||applying)return;
       const value = read(box);
       const lang = languageSettings.typeSource;
-      if (!value || value === appliedDraft || (!matchesLanguage(value, lang) && !(lang === 'ja' && languagePattern.zh.test(value)))) return;
+      if (!value || value === appliedDraft || !matchesLanguage(value, lang)) return;
       event.preventDefault();event.stopImmediatePropagation?.();event.stopPropagation();
       void translateDraft(true);
     };
@@ -181,28 +197,32 @@
 
   function addPost(text) {
     const existing=posts.get(text);
-    const body = read(text);
-    if (existing && existing.jtlBody !== body) {
+    const body = read(text, true), route = globalThis.location?.href;
+    if (existing && (existing.jtlBody !== body || existing.jtlRoute !== route)) {
       existing.remove(); postControls.delete(existing); posts.delete(text);
     }
     if (!matchesReadLanguage(body)) return;
     if(existing?.isConnected && existing.jtlBody === body){if(text.nextElementSibling!==existing)text.insertAdjacentElement('afterend',existing);return;}
     const controls = document.createElement('div');
     controls.className = 'jtl-x-controls';controls.jtlSource=text;controls.jtlBody=body;
+    controls.jtlRoute = route;
+    controls.setAttribute('data-vlr', '');
     const result = document.createElement('div');
     result.setAttribute('role', 'status');
     const translate = button(() => `${langLabel(languageSettings.readSource)}/${langLabel(languageSettings.readTarget)}`, async () => {
-      if (!websiteTextOptInEnabled || !controls.isConnected || posts.get(text)!==controls || !text.isConnected || read(text)!==body) return;
-      const epoch = textEpoch, source = read(text);
+      if (!websiteTextOptInEnabled || !controls.isConnected || posts.get(text)!==controls || !text.isConnected ||
+          route !== globalThis.location?.href || read(text, true)!==body) return;
+      const epoch = textEpoch, source = body;
       translate.disabled = true;
       setUi(result, '翻譯中…');
       try {
         const value = await message({type: 'translate', text: source, direction: direction('read'), priority: true});
         if (epoch !== textEpoch || !websiteTextOptInEnabled || !controls.isConnected || posts.get(text)!==controls || !text.isConnected) return;
-        if (read(text) === source) setUi(result, () => value);
+        if (route === globalThis.location?.href && read(text, true) === source) setUi(result, () => value);
         else setUi(result, '貼文已更新，請再按一次翻譯。');
       } catch (error) {
-        if (epoch === textEpoch && websiteTextOptInEnabled && controls.isConnected && text.isConnected && posts.get(text)===controls && read(text)===body) {
+        if (epoch === textEpoch && websiteTextOptInEnabled && controls.isConnected && text.isConnected &&
+            posts.get(text)===controls && route === globalThis.location?.href && read(text, true)===body) {
           setUi(result, error?.message === 'TRANSLATION_DISABLED' ? '請在 VocaLume 桌面 App 開啟翻譯。' : '翻譯失敗，請再試一次。');
         }
       }
@@ -217,10 +237,23 @@
   }
 
   function installPanel() {
-    if (panel?.isConnected) return;
+    if (panel) {
+      // A body redraw can detach either sibling. Keep the same controller,
+      // lease and in-flight action while this Space is still present.
+      if (!captionBox.isConnected) {
+        document.body.append(captionBox);
+        captionBox.controller.syncPointerTracking();
+      }
+      if (!panel.isConnected) {
+        document.body.append(panel);
+        void refreshSubtitles();
+      }
+      return;
+    }
     subtitleSignature = undefined;
     panel = document.createElement('section');
     panel.className = 'jtl-x-live';
+    panel.setAttribute('data-vlr', '');
     setUi(panel, '直播語音字幕', 'aria-label');
     const status = document.createElement('div');
     status.className = 'jtl-x-live-status';
@@ -245,7 +278,9 @@
       finally { toggle.disabled = false; }
     });
     panel.append(toggle, status);
-    captionBox=document.createElement('div');captionBox.className='jtl-caption-window';captionBox.hidden=true;captionBox.controller=new window.JtlCaptionWindow(captionBox,'xCaptionRect');document.body.append(captionBox);
+    captionBox=document.createElement('div');captionBox.className='jtl-caption-window';captionBox.hidden=true;
+    captionBox.setAttribute('data-vlr', '');
+    captionBox.controller=new window.JtlCaptionWindow(captionBox,'xCaptionRect');document.body.append(captionBox);
     // Keep extension UI outside React-owned dialog layout. Changing a fixed
     // host to relative made host detection alternate on every mutation.
     document.body.append(panel);
@@ -280,14 +315,14 @@
     const path = location.pathname, routeChanged = path !== spacePath;
     spacePath = path;
     if (scope && !routeChanged && spaceHost?.isConnected && (!spaceControl || isSpaceControl(spaceControl))) {
-      if (!panel?.isConnected) installPanel();
+      if (!panel?.isConnected || !captionBox?.isConnected) installPanel();
       return;
     }
     const space = findSpaceHost(routeChanged || spaceHost ? undefined : scope);
     spaceHost = space?.host; spaceControl = space?.controls;
     if (spaceHost) {
-      if (!panel?.isConnected) installPanel();
-    } else if (panel?.isConnected) {
+      if (!panel?.isConnected || !captionBox?.isConnected) installPanel();
+    } else if (panel) {
       subtitleRevision++; subtitleLease.cancel();
       panel.remove();captionBox?.controller.dispose();captionBox?.remove();captionBox=null;
       panel = null;subtitleSignature=undefined;
@@ -327,7 +362,7 @@
     try {
       const data = await message({type: 'subtitles'});
       // A response for a closed Space must not change a newly opened panel.
-      if (revision === subtitleRevision && panel === currentPanel) renderSubtitles(data);
+      if (revision === subtitleRevision && panel === currentPanel && subtitleLease.acceptView(data)) renderSubtitles(data);
     } catch (error) {
       if (revision === subtitleRevision && panel === currentPanel && currentPanel.isConnected) setUi(currentPanel.querySelector('.jtl-x-live-status'), '直播字幕暫時無法使用。');
     }
@@ -339,8 +374,9 @@
   // never one that holds or sits in a tweetText, the composer or VocaLume's own controls.
   const postSelector = '[data-testid="tweetText"], article div[lang]';
   function isPostBody(element) {
+    if (element.closest?.('[contenteditable="true"], [contenteditable="plaintext-only"], [role="textbox"], .jtl-x-controls')) return false;
     if (element.matches?.('[data-testid="tweetText"]')) return true;
-    if (element.closest?.('[data-testid="tweetText"], .jtl-x-controls, [contenteditable="true"], [role="textbox"]')) return false;
+    if (element.closest?.('[data-testid="tweetText"]')) return false;
     if (element.querySelector?.('[data-testid="tweetText"]')) return false;
     return !element.parentElement?.closest?.('div[lang]');
   }
@@ -352,7 +388,13 @@
     }
     if(websiteTextOptInEnabled){
       domChanges.select(scope, composerSelector).forEach(addComposer);
-      domChanges.select(scope, postSelector).filter(isPostBody).forEach(addPost);
+      for (const text of domChanges.select(scope, postSelector)) {
+        if (isPostBody(text)) addPost(text);
+        else if (posts.has(text)) {
+          const control = posts.get(text);
+          control.remove(); postControls.delete(control); posts.delete(text);
+        }
+      }
     }
     syncSpacePanel(scope);
   }
@@ -391,11 +433,12 @@
   });
   chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes.subtitleSettings)captionBox?.controller.apply(changes.subtitleSettings.newValue);});
   chrome.runtime.onMessage.addListener(message => {
-    if (message.type !== 'subtitle-update' || !panel?.isConnected) return;
+    if (message.type !== 'subtitle-update' || !panel?.isConnected || !subtitleLease.acceptView(message)) return;
     subtitleRevision++;
     renderSubtitles({running: message.running ?? Boolean(message.item), items: [message.item]});
   });
-  domChanges.observe(scan, {delay: 400, attributeFilter: ['contenteditable', 'data-testid', 'role', 'aria-modal']});
+  domChanges.observe(scan, {delay: 400, extraUi: domChanges.readerUi,
+    attributeFilter: [...domChanges.sourceAttributes, 'data-testid', 'aria-modal']});
   document.addEventListener("focusin", event => {
     if (!websiteTextOptInEnabled) return;
     const box = event.target?.closest?.(composerSelector);
@@ -404,7 +447,10 @@
   document.addEventListener('visibilitychange',()=>{
     subtitleRevision++;
     if(document.hidden){subtitleLease.cancel();paintRows([]);return;}
-    scan();void refreshSubtitles();
+    // Mounting or restoring a missing panel already requests current status.
+    const mounted = panel?.isConnected;
+    scan();
+    if (mounted) void refreshSubtitles();
   });
   window.addEventListener('popstate', () => syncSpacePanel());
   scan();

@@ -20,6 +20,7 @@ vi.mock('./error-utils', () => ({
 }))
 
 import { registerAudioHandlers } from './audio-handlers'
+import { liveWork } from './live-work'
 import { resetRealtimeAudioDispatcher } from './realtime-audio'
 import type { AppContext } from './app-context'
 
@@ -253,6 +254,47 @@ describe('registerAudioHandlers (#721)', () => {
     expect(pipeline.prepareFinalStreaming.mock.calls.map(call => call[0])).toEqual([first, second])
     translateFirst()
     await firstResult
+  })
+
+  it('keeps queued batch and preview audio out of a new language or power turn', async () => {
+    const gate = Promise.withResolvers<void>()
+    const busy = liveWork(ctx).run('final', () => gate.promise)
+    const chunk = new Float32Array(16000).fill(.2)
+    const batch = handlers.get('process-audio')!(null, chunk)
+    const preview = handlers.get('process-audio-streaming')!(null, chunk)
+    pipeline.audioSessionGeneration++
+    gate.resolve()
+    await Promise.all([busy, batch, preview])
+    expect(pipeline.process).not.toHaveBeenCalled()
+    expect(pipeline.processStreaming).not.toHaveBeenCalled()
+    await handlers.get('process-audio')!(null, chunk)
+    await handlers.get('process-audio-streaming')!(null, chunk)
+    expect(pipeline.process).toHaveBeenCalledOnce()
+    expect(pipeline.processStreaming).toHaveBeenCalledOnce()
+  })
+
+  it.each([false, true])('only lets a current queued desktop final interrupt a reader (stale=%s)', async stale => {
+    const active = Promise.withResolvers<void>()
+    pipeline.finalizeStreaming.mockReturnValueOnce(active.promise)
+    const finish = handlers.get('finalize-streaming')!
+    const chunk = new Float32Array(8000).fill(0.5)
+    const first = finish(null, chunk)
+    const second = finish(null, chunk)
+    await flush()
+    expect(pipeline.finalizeStreaming).toHaveBeenCalledTimes(1)
+
+    const page = Promise.withResolvers<void>()
+    const read = liveWork(ctx).run('background', async signal => {
+      await page.promise
+      return signal.aborted
+    })
+    if (stale) pipeline.audioSessionGeneration++
+    active.resolve()
+    await flush()
+    page.resolve()
+    await Promise.all([first, second])
+    await expect(read).resolves.toBe(!stale)
+    expect(pipeline.finalizeStreaming).toHaveBeenCalledTimes(stale ? 1 : 2)
   })
 
   it('drops a queued desktop final when capture has restarted', async () => {

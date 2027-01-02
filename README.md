@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/4yuying/VocaLume/releases/tag/4.9.1"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="Latest release"></a>
+  <a href="https://github.com/4yuying/VocaLume/releases/tag/5.0.0"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="Latest release"></a>
   <a href="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml"><img src="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml/badge.svg" alt="Compatibility and stability gates"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-informational" alt="Platforms: Windows and macOS">
   <img src="https://img.shields.io/badge/status-stable-brightgreen" alt="Status: stable">
@@ -36,6 +36,7 @@ VocaLume is a desktop app and browser extension. The app listens to your compute
 
 **Recent updates**
 
+- **[5.0.0](./docs/releases/5.0.0.md)** · Choose a speech model per language. Live captions can show the first words sooner. Reloading a page can reuse finished translations in the same browser session.
 - **[4.9.1](./docs/releases/4.9.1.md)** · In bilingual view, scroll back to a repeated short paragraph to finish translating it even if the first copy is gone. When YouTube replaces its player, VocaLume drops late audio from the old one. Stopping capture keeps your last manual volume setting. The desktop app also includes security fixes.
 - **[4.9.0](./docs/releases/4.9.0.md)** · Japanese captions split more reliably at pauses, and captions hide after a silence. Pick separate fonts for the original and the translation, and a color for translated live chat. Page translation starts with visible text and selections; supported Apple Silicon Macs can translate several paragraphs at once.
 - **[4.8.0](./docs/releases/4.8.0.md)** · Turn translation off to show the original only. Caption just the sound of a YouTube video, without other sounds in the tab. Drag the floating captions on more sites.
@@ -45,23 +46,25 @@ Update the desktop app and the extension together. Full list: [CHANGELOG](./CHAN
 
 ## Download
 
-**Latest: [VocaLume 4.9.1](https://github.com/4yuying/VocaLume/releases/tag/4.9.1)**. Pick the file for your computer; you do not need the *Source code* archives.
+**Latest: [VocaLume 5.0.0](https://github.com/4yuying/VocaLume/releases/tag/5.0.0)**. Pick the file for your computer; you do not need the *Source code* archives.
+
+**Upgrading on Apple Silicon?** Save a copy of your old VocaLume.app before replacing it. To reuse a bundled Haas-ja model, open **Models**, choose **Import** next to the matching Q5 or Q8 entry and select the saved app.
 
 | Your computer | Installer |
 | --- | --- |
-| Windows x64 | [VocaLume.Setup.4.9.1.exe](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume.Setup.4.9.1.exe) |
-| Mac · Apple Silicon (M1–M5) | [VocaLume-4.9.1-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1-arm64.dmg) |
-| Mac · Intel | [VocaLume-4.9.1.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1.dmg) |
-| Browser extension · Windows (Chrome / Edge) | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension-windows.zip) |
-| Browser extension · universal (Chrome / Edge / Opera GX; includes Windows setup) | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension.zip) |
-| Browser extension · Firefox 140+ (page and chat translation, no tab-audio captions; [temporary install](./docs/firefox-extension-install.md)) | [vocalume-extension-firefox.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension-firefox.zip) |
-| Linux x64 · experimental | [VocaLume-4.9.1.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1.AppImage) |
+| Windows x64 | [VocaLume.Setup.5.0.0.exe](https://github.com/4yuying/VocaLume/releases/download/5.0.0/VocaLume.Setup.5.0.0.exe) |
+| Mac · Apple Silicon (M1–M5) | [VocaLume-5.0.0-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/5.0.0/VocaLume-5.0.0-arm64.dmg) |
+| Mac · Intel | [VocaLume-5.0.0.dmg](https://github.com/4yuying/VocaLume/releases/download/5.0.0/VocaLume-5.0.0.dmg) |
+| Browser extension · Windows (Chrome / Edge) | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/5.0.0/vocalume-extension-windows.zip) |
+| Browser extension · universal (Chrome / Edge / Opera GX; includes Windows setup) | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/5.0.0/vocalume-extension.zip) |
+| Browser extension · Firefox 140+ (page and chat translation, no tab-audio captions; [temporary install](./docs/firefox-extension-install.md)) | [vocalume-extension-firefox.zip](https://github.com/4yuying/VocaLume/releases/download/5.0.0/vocalume-extension-firefox.zip) |
+| Linux x64 · experimental | [VocaLume-5.0.0.AppImage](https://github.com/4yuying/VocaLume/releases/download/5.0.0/VocaLume-5.0.0.AppImage) |
 
-Not sure which Mac you have? Open ** → About This Mac** and check *Chip* or *Processor*. Installers are not code-signed yet, so Windows or macOS may show a security prompt; check your download against `SHA256SUMS.txt` on the release page ([how](./docs/installation.md#verify-downloads)).
+Not sure which Mac you have? Check **About This Mac**. Mac apps are ad hoc signed and lack Apple notarization. Windows installers are unsigned. Check downloads against `SHA256SUMS.txt` on the release page ([how](./docs/installation.md#verify-downloads)).
 
 ## Quick start
 
-1. **Install the desktop app** and let it download its models on first launch. Choose the audio source, the spoken language and the caption language.
+1. **Install the desktop app** and choose your spoken language. In **Models**, download a speech model and select **Use**. For translated captions, pick a translation model too.
 2. **Add the browser extension** for website features. Unzip it to a folder you will keep, open `chrome://extensions` (Chrome), `edge://extensions` (Edge) or `opera://extensions` (Opera GX), turn on **Developer mode** and choose **Load unpacked**.
 3. **Connect the extension to the app once** so browser captions can use the local engines: [Mac](./docs/installation.md#connect-the-mac-app) · [Windows](./docs/installation.md#connect-the-windows-app).
 4. **Play a video and start captions**, or turn on text translation on a supported site. Review a translated reply, then send it yourself.
@@ -81,7 +84,7 @@ Not sure which Mac you have? Open ** → About This Mac** and check *Chip* or *P
 | **On your phone** | Read live captions and translate text on your phone through a private Tailscale Serve link and a pairing code. |
 | **Stream** | Show captions in OBS through a Browser Source or a text file; Windows can also push straight to an OBS text source. Show the translation alone or with the original. |
 | **Tune** | Per-channel names, game terms and streamer vocabulary; caption fonts, colours, outlines and backgrounds. |
-| **Choose an engine** | On-device models (PLaMo 3 Translate, Hy-MT3 1.8B, SenseVoice, Haas-ja) or your own optional Gemini, OpenAI, Claude or compatible API key. |
+| **Choose an engine** | On-device models (PLaMo 3 Translate, Hy-MT3 1.8B, SenseVoice, Haas-ja, Qwen3-ASR) or your own optional Gemini, OpenAI, Claude or compatible API key. |
 
 <table>
   <tr>
@@ -99,7 +102,7 @@ Not sure which Mac you have? Open ** → About This Mac** and check *Chip* or *P
 | | Status |
 | --- | --- |
 | **Windows x64** | Desktop app and extension. Local connection tested with Chrome and Edge ([acceptance report](./docs/reports/windows-acceptance-2026-11-06.md)). |
-| **macOS** | Apple Silicon and Intel builds. Browser connection tested with Chrome and Opera GX. The Apple Silicon build includes Haas-ja Q8_0 for Japanese speech. |
+| **macOS** | Apple Silicon and Intel builds support Chrome and Opera GX. Apple Silicon and Windows x64 offer optional Haas-ja and Qwen3-ASR downloads. |
 | **Linux x64** | Experimental; standalone app or browser-only mode. |
 | **iPhone** | In testing; build from source. A native app ([`iphone-app/`](./iphone-app/)) and a YouTube captions web app ([`youtube-pwa/`](./youtube-pwa/)). |
 | **Browser-only captions** | Need WebGPU and network translation. |

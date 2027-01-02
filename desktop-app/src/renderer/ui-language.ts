@@ -16,6 +16,14 @@ const notify = (): void => {
 }
 export const t = (message: string, values: readonly unknown[] = []): string => translateUiText(message, uiLocale(), values)
 
+// IPC stringifies thrown Errors. The session adds its own prefix, which
+// SessionControls translates at render time. Localize the inner message first.
+export function sessionStatus(status: string, locale: UiLocale = uiLocale()): string {
+  const repeated = /^(?:Error: ){2,}/.exec(status)
+  if (!repeated) return status
+  return 'Error: ' + translateUiText(status.slice(repeated[0].length), locale)
+}
+
 function storeLegacyPreference(): void {
   try { localStorage.setItem(UI_LANGUAGE_KEY, preference) } catch { /* Keep this session usable. */ }
 }

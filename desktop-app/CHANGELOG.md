@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.0.0] - 2027-01-02
+
+- Save speech model choices by language and reuse installed model files.
+- Offer Qwen3-ASR and Haas-ja model downloads on Windows x64 and Apple Silicon. Keep a copy of the old Mac app to import its Haas-ja weights.
+- Improve Japanese caption timing and handle repeated speech across pauses with Haas-ja on Apple Silicon.
+- Keep saved custom shortcuts without registering the default global bindings automatically.
+
 ## [4.9.1] - 2026-12-31
 
 - Update the desktop WebSocket library to ws 8.23.4. Refresh tar, minimatch, glob and js-yaml in the dependency lockfile.

@@ -13,7 +13,11 @@ const languageOptions = [
   ['it', '義大利文'], ['ru', '俄文'], ['th', '泰文'], ['vi', '越南文'],
   ['id', '印尼文'], ['ar', '阿拉伯文'],
 ];
-const languageLabel = value => languageOptions.find(([code]) => code === value)?.[1] || value;
+// Cantonese uses the desktop speech pipeline. Never offer it to the browser
+// recognizer, CC/text tools, or a public text provider as if it were Mandarin.
+const spokenOptions = [...languageOptions, ['yue', '廣東話（本機 App）']];
+const choicesFor = id => id === 'speechSource' || id === 'speechTarget' ? spokenOptions : languageOptions;
+const languageLabel = value => spokenOptions.find(([code]) => code === value)?.[1] || value;
 const languageDefaults = {readSource: 'ja', readTarget: 'zh', typeSource: 'zh', typeTarget: 'ja', speechSource: 'ja', speechTarget: 'zh', syncTextLanguages: true};
 const languageIds = Object.keys(languageDefaults);
 const defaults = {sourceFont: 'auto', translatedFont: 'auto', japaneseColor: '#ffffff', chineseColor: '#ffffff', fontSize: 22, showOutline: true, outlineColor: '#000000', outlineWidth: 1, captionOpacity: 100, backgroundColor: '#000000', backgroundOpacity: 60, position: 6, hideOnHover: false, holdSeconds: 3, captionMode: 'realtime', captionInput: 'auto', speechToneMode: 'off'};
@@ -62,7 +66,7 @@ const glossaryEditor = $('#youtubeGlossaryTerms');
 const glossaryFrom = $('#youtubeGlossaryFrom');
 const glossaryTo = $('#youtubeGlossaryTo');
 for (const control of [glossaryFrom, glossaryTo]) {
-  for (const [value, label] of languageOptions) control.add(new Option(label, value));
+  for (const [value, label] of spokenOptions) control.add(new Option(label, value));
 }
 const currentGlossaryKey = () => youtubeGlossaryKey(glossaryScope.value, glossaryFrom.value + '-' + glossaryTo.value);
 const glossarySave = $('#saveYoutubeGlossary');
@@ -153,7 +157,10 @@ listen('#openAppearance', 'click', () => {
 });
 
 for (const id of languageIds.filter(id => id !== 'syncTextLanguages')) {
-  for (const [value, label] of languageOptions) $('#' + id).add(new Option(label, value));
+  for (const [value, label] of choicesFor(id)) {
+    const name = id === 'speechSource' && value === 'zh' ? '國語' : label;
+    $('#' + id).add(new Option(name, value));
+  }
 }
 function applySync() {
   const synced = $('#syncTextLanguages').checked;
@@ -170,12 +177,13 @@ function applySync() {
     : '';
   $('#writingOptions').hidden = $('#typeSource').value !== 'zh' || $('#typeTarget').value !== 'ja';
 }
-async function saveLanguages() {
+async function saveLanguages(speech) {
   applySync();
   paintLabels();
+  if (speech) return saveSpeech('languageSettings');
   const value = Object.fromEntries(languageIds.map(id => [id, id === 'syncTextLanguages' ? $('#' + id).checked : $('#' + id).value]));
   let invalid = false;
-  for (const prefix of ['read', 'type', 'speech']) {
+  for (const prefix of ['read', 'type']) {
     const same = value[prefix + 'Source'] === value[prefix + 'Target'];
     for (const suffix of ['Source', 'Target']) $('#' + prefix + suffix).setAttribute('aria-invalid', String(same));
     invalid ||= same;
@@ -184,9 +192,14 @@ async function saveLanguages() {
     feedback('兩種語言須不同，尚未儲存。', 'error');
     return;
   }
-  await savePreferences({languageSettings: value}, '語言已儲存；語音於下次開始時套用');
+  // Unrelated text edits must never commit a pending speech direction.
+  await editStyle(async () => {
+    const {languageSettings} = await chrome.storage.local.get('languageSettings');
+    for (const key of ['speechSource', 'speechTarget']) value[key] = languageSettings?.[key] ?? languageDefaults[key];
+    await savePreferences({languageSettings: value}, '語言已儲存；語音於下次開始時套用');
+  });
 }
-for (const id of languageIds) listen('#' + id, 'change', saveLanguages);
+for (const id of languageIds) listen('#' + id, 'change', () => saveLanguages(id.startsWith('speech')));
 for (const button of $$('[data-swap]')) {
   button.addEventListener('click', () => {
     if (button.disabled || !initialized) return;
@@ -194,7 +207,7 @@ for (const button of $$('[data-swap]')) {
     const source = $('#' + prefix + 'Source');
     const target = $('#' + prefix + 'Target');
     [source.value, target.value] = [target.value, source.value];
-    saveLanguages().catch(error => feedback(`語言尚未儲存：${error.message}`, 'error'));
+    saveLanguages(prefix === 'speech').catch(error => feedback(`語言尚未儲存：${error.message}`, 'error'));
   });
 }
 
@@ -323,31 +336,49 @@ function editStyle(operation) {
   styleQueue = result.catch(() => {});
   return result;
 }
+let savedStyle = defaults;
+function restoreControl(id) {
+  const value = savedStyle[id];
+  if (checkControls.has(id)) $('#' + id).checked = value === true;
+  else if (fontIds.includes(id)) selectFont(id, value);
+  else if (id === 'captionMode') $('#captionMode').value = value === 'record' ? 'record' : 'realtime';
+  else $('#' + id).value = value;
+}
 function renderSubtitles(raw, previous) {
-  const values = {...defaults, ...raw};
+  savedStyle = {...defaults, ...raw};
   for (const id of controls) {
-    if (pendingStyle.has(id) || (previous && previous[id] === raw?.[id])) continue;
-    if (checkControls.has(id)) $('#' + id).checked = values[id] === true;
-    else if (fontIds.includes(id)) selectFont(id, values[id]);
-    else $('#' + id).value = values[id];
+    if (speechEdits.has(id) || pendingStyle.has(id) || (previous && previous[id] === raw?.[id])) continue;
+    restoreControl(id);
   }
+  if (!['auto','audio','player','youtube'].includes($('#captionInput').value)) $('#captionInput').value = 'auto';
   paintLabels();
+  renderCaptionModeHint();
+  if (initialized && (!previous || previous.captionInput !== raw?.captionInput)) renderEngine();
 }
 async function saveSettings(ids) {
   paintLabels();
   const values = subtitleValues();
   const edit = Object.fromEntries(ids.map(id => [id, values[id]]));
   for (const id of ids) pendingStyle.set(id, edit);
+  if (edit.captionMode) renderSpeech();
   try {
     await editStyle(async () => {
       const {subtitleSettings} = await chrome.storage.local.get(['subtitleSettings']);
+      savedStyle = {...defaults, ...subtitleSettings};
       await savePreferences({subtitleSettings: {...subtitleSettings, ...edit}});
+      savedStyle = {...savedStyle, ...edit};
     });
+  } catch (error) {
+    // A rejected write must not leave the preview ahead of the playing tab.
+    for (const id of ids) if (pendingStyle.get(id) === edit) restoreControl(id);
+    paintLabels();
+    throw error;
   } finally {
     for (const id of ids) if (pendingStyle.get(id) === edit) pendingStyle.delete(id);
+    if (edit.captionMode) renderSpeech();
   }
 }
-for (const id of controls) listen('#' + id, 'input', () => saveSettings([id]));
+for (const id of controls) listen('#' + id, 'input', () => id === 'captionInput' ? saveSpeech(id) : saveSettings([id]));
 listen('#reset', 'click', async () => {
   for (const id of appearanceControls) {
     if (checkControls.has(id)) $('#' + id).checked = defaults[id];
@@ -357,19 +388,126 @@ listen('#reset', 'click', async () => {
   await saveSettings(appearanceControls);
 });
 
+const speechHint = document.createElement('p');
+speechHint.id = 'speechCompatibility';
+speechHint.className = 'feedback';
+speechHint.setAttribute('role', 'status');
+speechHint.hidden = true;
+$('#engineOptions').before?.(speechHint);
+const speechEdits = new Map();
+let speechWrites = 0, speechFailed = false;
+function speechRoute(source = $('#speechSource').value, target = $('#speechTarget').value,
+    mode = $('#engineMode').value, input = $('#captionInput').value) {
+  const desktop = mode === 'desktop';
+  const yue = source === 'yue' || target === 'yue';
+  const compatible = desktop && ['auto', 'audio', 'player'].includes(input);
+  const problem = source === target ? '兩種語言須不同，尚未儲存。'
+    : yue && !compatible ? '廣東話須使用桌面 App。字幕來源請選自動、語音辨識或僅影片聲音，不支援 YouTube CC。' : '';
+  return {source, target, desktop, input, yue, compatible, problem};
+}
+function speechBlocked() {
+  return !masterOn || Boolean(speechRoute().problem || speechWrites || profileWrites || speechEdits.size || pendingStyle.has('captionMode'));
+}
 function renderEngine() {
-  const desktop = $('#engineMode').value === 'desktop';
+  const {desktop, input, yue, compatible, problem, source, target} = speechRoute();
   $('#engineSummary').textContent = desktop ? '翻譯方式 · 本機 App' : '翻譯方式 · 瀏覽器';
   $('#desktopSettings').hidden = !desktop;
-  $('#browserSpeechOptions').hidden = desktop;
+  const browserAudio = !desktop && input !== 'youtube';
+  $('#browserSpeechOptions').hidden = !browserAudio;
   $('#speechToneMode').disabled = !desktop;
+  // Allow recovery from old incompatible preferences without changing their values.
+  for (const [id, code, blocked] of [
+    ['speechSource', 'yue', !compatible], ['speechTarget', 'yue', !compatible],
+    ['engineMode', 'browser', yue], ['captionInput', 'youtube', yue]
+  ]) {
+    const select = $('#' + id);
+    const option = Array.from(select.options).find(item => item.value === code);
+    if (option) {
+      option.disabled = blocked && select.value !== code;
+      if (code === 'yue') option.title = compatible ? '' : '廣東話字幕請選本機 App 與音訊收音。';
+    }
+    const invalid = id === 'engineMode' ? yue && !desktop : id === 'captionInput' ? yue && input === 'youtube'
+      : source === target || (select.value === 'yue' && !compatible);
+    select.setAttribute('aria-invalid', String(invalid));
+    select.setAttribute('aria-describedby', speechHint.id);
+  }
+  const note = problem || (speechFailed ? '語音設定未儲存，請再調整一次以重試。'
+    : yue ? '廣東話使用桌面 App 收音，選自動時會使用語音辨識。要改用瀏覽器或 YouTube CC，請先換語言。'
+    : browserAudio && source === 'ko' ? '韓文優先使用 Zipformer，無法使用時才會套用 Whisper 設定。' : '');
+  speechHint.hidden = !note;
+  speechHint.textContent = note;
+  if (initialized) renderSpeech();
 }
-listen('#engineMode', 'change', async () => {
+
+// A legacy browser + CC + Cantonese combination may need two edits. Commit
+// only fields the user touched, together, once the direction is usable.
+async function saveSpeech(key) {
+  if (!initialized) return;
+  const {source, target, input, problem} = speechRoute();
+  speechEdits.set(key, key === 'languageSettings' ? {speechSource: source, speechTarget: target}
+    : key === 'captionInput' ? input : $('#engineMode').value);
+  speechFailed = false;
+  if (problem) {
+    renderEngine();
+    feedback(problem, 'error');
+    return;
+  }
+  const draft = new Map(speechEdits);
+  speechWrites++;
   renderEngine();
-  await savePreferences({speechMode: $('#engineMode').value}, '翻譯方式已儲存；下次開始時套用');
-});
+  try {
+    await editStyle(async () => {
+      const saved = await chrome.storage.local.get(['languageSettings', 'subtitleSettings', 'speechMode']);
+      const update = {};
+      if (draft.has('speechMode')) update.speechMode = draft.get('speechMode');
+      if (draft.has('captionInput')) update.subtitleSettings = {...saved.subtitleSettings, captionInput: draft.get('captionInput')};
+      if (draft.has('languageSettings')) update.languageSettings = {...languageDefaults, ...saved.languageSettings, ...draft.get('languageSettings')};
+      // Another popup may have changed an untouched field while this write waited.
+      const pair = update.languageSettings ?? saved.languageSettings;
+      const mode = update.speechMode ?? saved.speechMode ?? 'browser';
+      const capture = update.subtitleSettings?.captionInput ?? saved.subtitleSettings?.captionInput;
+      const route = speechRoute(pair?.speechSource ?? languageDefaults.speechSource,
+        pair?.speechTarget ?? languageDefaults.speechTarget, mode,
+        ['audio', 'player', 'youtube'].includes(capture) ? capture : 'auto');
+      if (route.problem) throw new Error(route.problem);
+      await savePreferences(update, key === 'languageSettings' ? '語言已儲存；語音於下次開始時套用' : '翻譯方式已儲存；下次開始時套用');
+    });
+    for (const [id, value] of draft) if (speechEdits.get(id) === value) speechEdits.delete(id);
+    speechFailed = false;
+  } catch {
+    speechFailed = true;
+    feedback('語音設定未儲存，請再調整一次以重試。', 'error');
+  } finally {
+    speechWrites--;
+    renderEngine();
+  }
+}
+listen('#engineMode', 'change', () => saveSpeech('speechMode'));
 listen('#writingStyle', 'change', () => savePreferences({writingStyle: $('#writingStyle').value}));
-listen('#browserSpeechProfile','change',()=>savePreferences({browserSpeechProfile:$('#browserSpeechProfile').value},'翻譯方式已儲存；下次開始時套用'));
+let savedBrowserProfile = 'default', profileWrites = 0;
+function renderBrowserProfile(value) {
+  savedBrowserProfile = value === 'small-fp16' ? 'small-fp16' : 'default';
+  if (!profileWrites) $('#browserSpeechProfile').value = savedBrowserProfile;
+}
+listen('#browserSpeechProfile', 'change', async () => {
+  if (!initialized) return;
+  const profile = $('#browserSpeechProfile').value;
+  profileWrites++;
+  renderSpeech();
+  try {
+    await editStyle(async () => {
+      // Another popup may have committed a choice before its change event arrives.
+      const saved = await chrome.storage.local.get('browserSpeechProfile');
+      renderBrowserProfile(saved.browserSpeechProfile);
+      await savePreferences({browserSpeechProfile: profile}, '已儲存 Whisper 辨識設定，下次使用時套用');
+      renderBrowserProfile(profile);
+    });
+  } finally {
+    profileWrites--;
+    if (!profileWrites) $('#browserSpeechProfile').value = savedBrowserProfile;
+    renderSpeech();
+  }
+});
 
 function showPlayback(level) {
   $('#playbackLevel').value = String(level);
@@ -412,22 +550,50 @@ async function playback(action, level) {
 listen('#playbackLevel', 'input', e => playback('set', Number(e.target.value)));
 listen('#playbackToggle', 'click', () => playback('toggle'));
 
+function desktopHostHint(message) {
+  // Only an explicit action can surface this hint. A failed health check cannot identify a missing host.
+  if (!/^(?:(?:Specified )?native messaging host not found|No such native application(?::? org\.jtl\.companion)?)\.?$/i.test(message)) return message;
+  const nav = globalThis.navigator;
+  const platform = nav?.userAgentData?.platform || nav?.platform || '';
+  if (!/^Linux(?:\s|$)/i.test(platform) || /\b(?:Android|CrOS)\b/i.test(nav?.userAgent || '')) return message;
+  const {desktop, yue} = speechRoute();
+  if (!desktop) return message;
+  return !yue && chrome.offscreen?.hasDocument && chrome.tabCapture?.getMediaStreamId
+    ? `${message} 可單獨使用桌面 App，或切到瀏覽器模式。瀏覽器模式的文字翻譯需要網路。`
+    : `${message} 請單獨使用桌面 App。`;
+}
+function speechError(message) {
+  // A start request can fail before the offscreen worker exists.
+  if (/\\|(?:^|[\s'":：=(])\/\S/.test(message)) return '語音模型發生錯誤';
+  return speechRoute().yue && message === '請更新桌面 App 或改用瀏覽器語音辨識。'
+    ? '如要只轉錄廣東話字幕，請更新 VocaLume 桌面 App。' : message;
+}
+function renderCaptionModeHint() {
+  // The recording queue and offscreen worker keep their mode for the whole session.
+  const hint = $('#captionModeHint');
+  const hidden = !lastHealth.running || !lastHealth.captionMode || lastHealth.captionMode === $('#captionMode').value;
+  if (hint.hidden === hidden) return;
+  hint.hidden = hidden;
+  hint.textContent = hidden ? '' : '下次開始收音時套用';
+}
 function renderSpeech() {
+  renderCaptionModeHint();
   void playback('read');
   const d = lastHealth;
   const busy = Boolean(pendingAction || d.controlBusy || d.draining);
   $('#speechDock').hidden = activePanel !== 'speech' && !d.running && !busy && !actionError;
-  const error = actionError || connectionError || d.lastError;
+  const error = speechError(actionError || connectionError || d.lastError);
   const starting = pendingAction === 'start' && d.controlBusy && d.controlAction === 'start'
     ? captureStatus(d).replace(/^●\s*/, '') : '正在啟動字幕…';
   const message = pendingAction ? (pendingAction === 'start' ? starting : '正在停止收音…')
-    : error ? `提示：${error}`
+    : error ? `提示：${actionError && !d.running ? desktopHostHint(error) : error}`
+    : !masterOn && !d.running && !busy ? '已停止'
     : !supportedTab && !d.running && !d.draining ? '請回到影片或直播分頁，再開啟 VocaLume。'
     : !healthReady ? '正在確認字幕狀態…'
     : captureStatus(d).replace(/^●\s*/, '');
   $('#status').textContent = message;
   $('#captureDot').dataset.state = error ? 'error' : d.running || busy ? 'active' : 'idle';
-  $('#start').disabled = !initialized || !healthReady || !supportedTab || Boolean(d.running) || busy;
+  $('#start').disabled = !initialized || speechBlocked() || !healthReady || !supportedTab || Boolean(d.running) || busy;
   $('#start').textContent = pendingAction === 'start' || (d.controlBusy && d.controlAction === 'start') ? '正在啟動…' : d.running ? '語音字幕運行中' : d.draining ? '正在完成剩餘字幕…' : '開始語音字幕';
   $('#stop').hidden = !d.running && !busy;
   $('#start').hidden = Boolean(d.running) && !busy;
@@ -440,7 +606,9 @@ function renderDiagnostics(d) {
   const metric = name => { const m = x.metrics?.[name]; return m ? `${m.p50} / ${m.p95} ms` : '尚無資料'; };
   const delivery = name => { const m = x.deliveryMetrics?.[name]; return m ? `${m.p50} / ${m.p95} / ${m.p99} ms（${m.count} 句）` : '尚無資料'; };
   const time = value => Number.isFinite(value) && value >= 0 ? `${Math.round(value)} ms` : '尚無資料';
-  $('#diagnostics').textContent = `音訊：${x.frames || 0} 區塊\n音量 RMS：${(x.level || 0).toFixed(5)}\nVAD 樣本（最多 120）：${x.metrics?.vadMs?.count || 0}\n辨識模型：${x.model || '—'} ${x.dtype || ''}\n人聲機率：${Math.round((x.probability || 0) * 100)}%\n模型：${x.ready ? '就緒' : '尚未就緒'}\n單段處理（依模式可能不含譯文）：${time(x.decodeMs)}\n最近翻譯：${time(x.translationMs)}\n片段結束到最近譯文：${time(x.chineseLagMs)}\n首段暫定文字 P50/P95：${metric('firstTokenMs')}\n首段處理完成 P50/P95：${metric('firstJapaneseMs')}\n單段處理 P50/P95：${metric('decodeMs')}\n片段結束至開始處理 P50/P95：${metric('queueMs')}\n最近 120 句正式字幕，P50/P95/P99：\n片段結束至最終原文：${delivery('endToSourceMs')}\n最終原文至譯文（含排隊）：${delivery('sourceToTranslationMs')}\n片段結束至最終譯文：${delivery('endToTranslationMs')}\n節能調整：${x.performance?.coolingDown ? '冷卻恢復中' : x.performance?.thermalState || 'unknown'}\n${x.performance?.previewsPaused ? '暫停草稿，優先完成句子' : `草稿間隔 ${x.cadenceMs || 500} ms`}\n記憶體狀態：${({ nominal: '正常', warning: '偏高', critical: '很高', unknown: '未取得' })[x.performance?.memoryPressure] || '未取得'}\n節能略過草稿：${x.previewsSkipped || 0}\n待處理：${x.queueDepth || 0}\n略過過期音訊：${x.dropped || 0}\n不可靠結果：${x.rejected || 0}\n音訊重同步：${x.overruns || 0}${d.lastError ? '\n最近錯誤：' + d.lastError : ''}`;
+  const model = [x.model || '—', x.dtype, x.cpu && '(CPU)'].filter(Boolean).join(' ');
+  const previewsPaused = x.cadenceMs === null || x.performance?.previewsPaused;
+  $('#diagnostics').textContent = `音訊：${x.frames || 0} 區塊\n音量 RMS：${(x.level || 0).toFixed(5)}\nVAD 樣本（最多 120）：${x.metrics?.vadMs?.count || 0}\n辨識模型：${model}\n人聲機率：${Math.round((x.probability || 0) * 100)}%\n模型：${x.ready ? '就緒' : '尚未就緒'}\n單段處理（依模式可能不含譯文）：${time(x.decodeMs)}\n最近翻譯：${time(x.translationMs)}\n片段結束到最近譯文：${time(x.chineseLagMs)}\n首段暫定文字 P50/P95：${metric('firstTokenMs')}\n首段處理完成 P50/P95：${metric('firstJapaneseMs')}\n單段處理 P50/P95：${metric('decodeMs')}\n片段結束至開始處理 P50/P95：${metric('queueMs')}\n最近 120 句正式字幕，P50/P95/P99：\n片段結束至最終原文：${delivery('endToSourceMs')}\n最終原文至譯文（含排隊）：${delivery('sourceToTranslationMs')}\n片段結束至最終譯文：${delivery('endToTranslationMs')}\n節能調整：${x.performance?.coolingDown ? '冷卻恢復中' : x.performance?.thermalState || 'unknown'}\n${previewsPaused ? '暫停草稿，優先完成句子' : `草稿間隔 ${x.cadenceMs || 500} ms`}\n記憶體狀態：${({ nominal: '正常', warning: '偏高', critical: '很高', unknown: '未取得' })[x.performance?.memoryPressure] || '未取得'}\n節能略過草稿：${x.previewsSkipped || 0}\n待處理：${x.queueDepth || 0}\n略過過期音訊：${x.dropped || 0}\n不可靠結果：${x.rejected || 0}\n音訊重同步：${x.overruns || 0}${d.lastError ? '\n最近錯誤：' + speechError(d.lastError) : ''}`;
 }
 async function refresh() {
   if (refreshing) return;
@@ -454,11 +622,18 @@ async function refresh() {
     healthReady = true;
     connectionError = '';
     renderDiagnostics(lastHealth);
-  } catch (error) { connectionError = error.message; }
+  } catch (error) {
+    connectionError = error.message;
+    healthReady = false;
+    if (desktopPaused) {
+      desktopPaused = false;
+      translationPower(translationOn);
+    }
+  }
   finally { refreshing = false; renderSpeech(); }
 }
 async function controlSpeech(action) {
-  if (pendingAction) return;
+  if (pendingAction || (action === 'start' && (!initialized || speechBlocked()))) return;
   pendingAction = action;
   actionError = '';
   renderSpeech();
@@ -466,6 +641,7 @@ async function controlSpeech(action) {
     if (action === 'start') {
       const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
       if (!tab?.id || !/^https?:\/\//.test(tab.url || '')) throw new Error('請先回到影片或直播分頁');
+      if (speechBlocked()) return;
       await send({type: 'subtitle-control', action, tabId: tab.id});
     } else await send({type: 'subtitle-control', action});
   } catch (error) { actionError = error.message; }
@@ -578,6 +754,10 @@ function renderPower(on) {
   $('#extensionEnabled').checked = on;
   $('#powerOffNote').hidden = on;
   document.body?.classList?.toggle('vocalume-off', !on);
+  // Match the pointer lock for keyboard navigation. Stop remains outside the panels.
+  $('.task-tabs').inert = !on;
+  for (const panel of panels) $('#panel-' + panel).inert = !on;
+  if (initialized) renderSpeech();
 }
 $('#extensionEnabled').addEventListener('change', async event => {
   if (openingChanges || event.target.disabled) { renderPower(masterOn); return; }
@@ -605,14 +785,18 @@ let translationOn = true, desktopPaused = false, savingPower = false;
 function translationPower(on) {
   translationOn = on;
   translationToggle.checked = on;
+  $('#previewZh').hidden = !on;
   translationToggle.disabled = Boolean(openingChanges) || savingPower || !$('#extensionEnabled').checked;
   $('#translationLabel').textContent = translateUiText('Translation', document.documentElement.lang);
   $('#translationState').textContent = tr(on ? '已開啟' : '已關閉');
-  $('#translationNote').hidden = on && !desktopPaused;
-  $('#translationNote').textContent = tr(on ? '請在 VocaLume 桌面 App 開啟翻譯。' : '翻譯已暫停，保留原文與記錄。');
+  // aria-describedby can expose even a hidden note. Keep only the applicable reason.
+  const note = $('#translationNote');
+  note.hidden = !masterOn || (on && !desktopPaused);
+  note.textContent = note.hidden ? '' : tr(on ? '請在 VocaLume 桌面 App 開啟翻譯。' : '翻譯已暫停，保留原文與記錄。');
   document.body?.classList?.toggle('translation-paused', !on);
-  for (const id of ['readerPage','readerManga','readerPdf','retryRecording','testTranslation']) {
+  for (const id of ['readerPage','readerManga','readerRegion','readerPdf','retryRecording','testTranslation']) {
     const button = $('#' + id);
+    if (!button) continue;
     button.inert = !on;
     if (on) button.removeAttribute?.('aria-disabled');
     else button.setAttribute('aria-disabled', 'true');
@@ -640,8 +824,26 @@ chrome.storage.onChanged?.addListener((changes, area) => {
     if (changes[key]) openingChanges[key] = changes[key].newValue;
   }
   if (changes.chatTranslationColor) renderChatColor(changes.chatTranslationColor.newValue);
-  if (!openingChanges && changes.subtitleSettings)
+  if (!openingChanges && changes.browserSpeechProfile) renderBrowserProfile(changes.browserSpeechProfile.newValue);
+  if (!openingChanges && changes.subtitleSettings) {
     renderSubtitles(changes.subtitleSettings.newValue, changes.subtitleSettings.oldValue);
+    if (!initialized) renderEngine();
+  }
+  // The initial snapshot is already painted while site access and health
+  // are still pending. Keep the route current before enabling Start.
+  if (!openingChanges && (changes.speechMode || changes.languageSettings)) {
+    if (changes.speechMode && !speechEdits.has('speechMode'))
+      $('#engineMode').value = changes.speechMode.newValue === 'desktop' ? 'desktop' : 'browser';
+    if (changes.languageSettings && !speechEdits.has('languageSettings')) {
+      const languages = changes.languageSettings.newValue;
+      for (const id of ['speechSource', 'speechTarget']) {
+        const value = languages?.[id];
+        $('#' + id).value = spokenOptions.some(([code]) => code === value) ? value : languageDefaults[id];
+      }
+      paintLabels();
+    }
+    renderEngine();
+  }
   if (changes.extensionEnabled) { ++masterVersion; renderPower(changes.extensionEnabled.newValue !== false); }
   if (changes.translationEnabled) ++translationVersion;
   if (changes.translationEnabled || changes.extensionEnabled || changes['vocalume.uiLanguage'] || changes['vocalume.uiRegionLocale'])
@@ -673,7 +875,7 @@ async function initialize() {
   const languages = {...languageDefaults, ...saved.languageSettings};
   for (const id of languageIds) {
     if (id === 'syncTextLanguages') $('#' + id).checked = Boolean(languages[id]);
-    else $('#' + id).value = languageOptions.some(([code]) => code === languages[id]) ? languages[id] : languageDefaults[id];
+    else $('#' + id).value = choicesFor(id).some(([code]) => code === languages[id]) ? languages[id] : languageDefaults[id];
   }
   applySync();
   renderSubtitles(saved.subtitleSettings);
@@ -681,7 +883,7 @@ async function initialize() {
   $('#streamerChatMode').checked = saved.streamerChatMode === true;
   $('#websiteText').checked = saved.websiteTextOptInEnabled === true;
   $('#engineMode').value = saved.speechMode === 'desktop' ? 'desktop' : 'browser';
-  $('#browserSpeechProfile').value = saved.browserSpeechProfile==='small-fp16'?'small-fp16':'default';
+  renderBrowserProfile(saved.browserSpeechProfile);
   $('#writingStyle').value = ['general', 'viewer', 'polite'].includes(saved.writingStyle) ? saved.writingStyle : 'general';
   renderEngine();
   if (saved.speechMode === 'desktop' && $('#extensionEnabled').checked && translationOn)

@@ -1,10 +1,13 @@
-import { getModelPath, isModelDownloaded, downloadModel } from '../model-downloader'
+import { getModelPath, isModelDownloaded, downloadModel, WHISPER_VARIANTS } from '../model-downloader'
+import { verified, verifySpeechFile } from '../speech-files'
 import type { WhisperVariant } from '../model-downloader'
 import { filterWhisperHallucination } from '../../pipeline/whisper-filter'
 import type { STTEngine, STTResult, Language, SourceLanguage, SpeechEvidence } from '../types'
 import { createLogger } from '../../main/logger'
 import { macInferenceThreads, windowsInferenceThreads } from '../inference-resources'
 import type { WhisperWorkerClient } from './whisper-worker-client'
+import { joinSpelledInitials } from './cantonese-initials'
+import { normalizeCantoneseTranscript } from '../../../../extension/taiwan-chinese.mjs'
 import { SpeechLanguageStabilizer } from './SpeechLanguageStabilizer'
 
 const log = createLogger('whisper-local')
@@ -32,7 +35,9 @@ export class WhisperLocalEngine implements STTEngine {
   // Promise-based mutex — queues callers so only one transcribe() runs at a time (#363)
   private mutex: Promise<void> = Promise.resolve()
 
-  constructor(options?: { onProgress?: (message: string) => void; modelVariant?: WhisperVariant; isolateVoiceReply?: boolean }) {
+  private readonly installedOnly: boolean
+  constructor(options?: { installedOnly?: boolean; onProgress?: (message: string) => void; modelVariant?: WhisperVariant; isolateVoiceReply?: boolean }) {
+    this.installedOnly = !!options?.installedOnly
     this.onProgress = options?.onProgress
     this.modelVariant = options?.modelVariant
     this.isolateVoiceReply = options?.isolateVoiceReply === true
@@ -50,21 +55,30 @@ export class WhisperLocalEngine implements STTEngine {
   async initialize(): Promise<void> {
     if (this.modelPath && this.transcribe) return
     const generation = this.generation
-    const modelPath = isModelDownloaded(this.modelVariant)
+    const present = isModelDownloaded(this.modelVariant)
+    if (!present && this.installedOnly) throw new Error('所選 Whisper 模型已失效，請在 App 模型庫安裝或重選。')
+    const modelPath = present
       ? getModelPath(this.modelVariant)
       : await downloadModel(this.onProgress, this.modelVariant)
     if (generation !== this.generation) throw new Error('Whisper initialization cancelled')
-    let transcribe: NonNullable<typeof this.transcribe>
-    // Windows DLL loading itself can stall the event loop, even before decoding.
-    if (process.platform === 'win32' || this.isolateVoiceReply) {
-      const { WhisperWorkerClient } = await import('./whisper-worker-client')
-      const client = this.workerClient ??= new WhisperWorkerClient()
-      await client.initialize()
-      transcribe = options => client.transcribe(options)
-    } else {
-      transcribe = (await import('@kutalia/whisper-node-addon')).transcribe
-    }
+    // Automatic recovery can rebuild a selected engine without going through
+    // library IPC. Reuse its receipt only while the exact file still matches.
+    const spec = this.installedOnly ? WHISPER_VARIANTS[this.modelVariant ?? 'kotoba-v2.0'] : undefined
+    if (spec) await verifySpeechFile(modelPath, spec.bytes, spec.sha256)
+    // The native addon can keep a process-global context for the first
+    // model it sees. A worker per engine keeps model changes independent,
+    // unloads the old weights on dispose, and serializes calls for Metal.
+    const { WhisperWorkerClient } = await import('./whisper-worker-client')
     if (generation !== this.generation) throw new Error('Whisper initialization cancelled')
+    const client = this.workerClient ??= new WhisperWorkerClient()
+    await client.initialize()
+    const transcribe: NonNullable<typeof this.transcribe> = options => client.transcribe(options)
+    if (generation !== this.generation) throw new Error('Whisper initialization cancelled')
+    if (spec && (!verified(modelPath, spec.bytes, spec.sha256) || getModelPath(this.modelVariant) !== modelPath)) {
+      client.dispose()
+      if (this.workerClient === client) this.workerClient = null
+      throw new Error('所選 Whisper 模型在載入期間已變更，請回模型庫重試。')
+    }
     this.modelPath = modelPath
     this.transcribe = transcribe
   }
@@ -72,7 +86,10 @@ export class WhisperLocalEngine implements STTEngine {
   async processAudio(audioChunk: Float32Array, _sampleRate: number, evidence?: SpeechEvidence): Promise<STTResult | null> {
     if (!this.modelPath || !this.transcribe) return null
     // Snapshot per request: a later settings change must not relabel queued audio.
-    const requestedLanguage = this.sourceLanguage === 'yue' ? 'zh' : this.sourceLanguage
+    // Cantonese has its own decoder token in v3 Turbo. Older multilingual
+    // models keep their existing fallback and are not offered for Cantonese.
+    const requestedLanguage = this.sourceLanguage === 'yue' && this.modelVariant !== 'large-v3-turbo'
+      ? 'zh' : this.sourceLanguage
     const generation = this.generation
     const transcribe = this.transcribe
 
@@ -111,13 +128,17 @@ export class WhisperLocalEngine implements STTEngine {
       if (generation !== this.generation) return null
 
       const rawText = this.extractText(result.transcription)
-      const text = filterWhisperHallucination(rawText)
+      const filtered = filterWhisperHallucination(rawText)
+      if (!filtered) return null
+      const text = requestedLanguage === 'yue'
+        ? normalizeCantoneseTranscript(joinSpelledInitials(filtered)) : filtered
       if (!text) return null
 
       // A configured language is authoritative. Script heuristics misclassify
       // short Japanese names written only in kanji and Latin-script languages.
       const timestamp = Date.now()
-      const detected = requestedLanguage === 'auto' ? this.detectLanguage(text) : requestedLanguage
+      const detected = requestedLanguage === 'auto' ? this.detectLanguage(text)
+        : requestedLanguage === 'yue' ? 'zh' : requestedLanguage
       const language = requestedLanguage === 'auto' && this.sourceLanguage === 'auto'
         ? this.languageStabilizer.detect(detected, text, timestamp, evidence)
         : detected

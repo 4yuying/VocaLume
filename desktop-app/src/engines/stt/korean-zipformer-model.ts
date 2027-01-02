@@ -5,7 +5,13 @@ import model from './korean-zipformer-model.json'
 export const KOREAN_ZIPFORMER_REVISION = model.revision
 export const KOREAN_ZIPFORMER_REPOSITORY = model.repository
 export const KOREAN_ZIPFORMER_DIR = model.directory
-export const KOREAN_ZIPFORMER_FILES = model.files
+// Byte counts for the chunk-32 files. Keep the publisher SHA checks on load.
+export const KOREAN_ZIPFORMER_FILES = {
+  encoder: { ...model.files.encoder, bytes: 156838446 },
+  decoder: { ...model.files.decoder, bytes: 1544210 },
+  joiner: { ...model.files.joiner, bytes: 1270777 },
+  tokens: { ...model.files.tokens, bytes: 20844 }
+} as const
 
 export type KoreanZipformerRequest = { samples: Float32Array; sampleRate: number; evidence?: SpeechEvidence }
 

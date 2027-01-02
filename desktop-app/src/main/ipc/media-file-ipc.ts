@@ -194,7 +194,8 @@ async function validatedMediaPath(requestedPath: string, expectedRevision?: stri
 
 export function executableFfmpegPath(): string {
   if (!ffmpegPath) throw new Error('The bundled FFmpeg decoder is unavailable.')
-  return ffmpegPath.replace('app.asar', 'app.asar.unpacked')
+  // A custom install directory may itself contain "app.asar".
+  return ffmpegPath.replace(/([\\/])app\.asar(?=[\\/]node_modules[\\/]ffmpeg-static[\\/]ffmpeg(?:\.exe)?$)/, '$1app.asar.unpacked')
 }
 
 function prepareFileDecoder(decoder: ChildProcess): () => string {

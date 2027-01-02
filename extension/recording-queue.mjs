@@ -63,15 +63,29 @@ export class RecordingHistory {
   const db=await this.opened;
   const tx=db.transaction(['entries','meta'],'readwrite'),done=transactionDone(tx);
   const entries=tx.objectStore('entries'),meta=tx.objectStore('meta');
-  let sequence=await requestResult(meta.get('sequence'))||0;
-  let written=0;
-  for(const row of rows){
-   const previous=await requestResult(entries.get(row.key));
-   if(previous&&insertOnly)continue;
-   entries.put({...row,_sequence:previous?._sequence??++sequence});
-   written++;
+  let sequence,written=0;
+  try{
+   for(const row of rows){
+    const previous=await requestResult(entries.get(row.key));
+    if(previous&&insertOnly)continue;
+    // Keep the same two-store write lock. Only a new sequence needs the
+    // counter. Ordinary caption revisions keep their exact export position.
+    let order=previous?._sequence;
+    if(order==null){
+     if(sequence===undefined)sequence=await requestResult(meta.get('sequence'))||0;
+     order=++sequence;
+    }
+    entries.put({...row,_sequence:order});
+    written++;
+   }
+   if(sequence!==undefined)meta.put(sequence,'sequence');
+  }catch(error){
+   // A synchronous put failure can leave earlier requests in a live
+   // transaction. Never commit part of a batch without its counter.
+   try{tx.abort();}catch{}
+   await done.catch(()=>{});
+   throw error;
   }
-  meta.put(sequence,'sequence');
   await done;
   return written;
  }
@@ -84,6 +98,14 @@ export class RecordingHistory {
   return (await requestResult(db.transaction('entries').objectStore('entries').index('state').getAll('failed')))
    .sort((a,b)=>a._sequence-b._sequence).map(publicEntry);
  }
+}
+
+// A location may contain spaces. Keep ordinary errors and retry hints (I/O, 1/2),
+// but use the existing localized fallback for a failure containing a path.
+function recordingError(error){
+ const message=String(error?.message||error);
+ const location=/(?:[A-Za-z]:\\|\\\\|(?:^|[\s'"`=:：\p{Ps}\p{Pi}])(?:(?:~|\.\.?)[\\/]|\/))\S/u;
+ return location.test(message)?'翻譯未完成':message;
 }
 
 export class RecordingQueue {
@@ -203,6 +225,7 @@ export class RecordingQueue {
   if(!entry){entry={key:row.key};this.byKey.set(row.key,entry);}
   const previous=entry.state;
   Object.assign(entry,row);entry.state=previous;
+  if(row.error)entry.error=recordingError(row.error);
   this.changeState(entry,row.state,existed);this.onChange();
   try{await this.persist([entry]);this.compact(entry);}
   catch(error){this.onError(error);throw error;}
@@ -221,9 +244,10 @@ export class RecordingQueue {
     try{
      const translated=await Promise.race([this.translate(entry.original,entry),
       new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('翻譯逾時，可重試')),this.timeoutMs);})]);
-     if(generation!==this.generation)continue;
+     // A recovered desktop final can replace this manual retry in place.
+     if(generation!==this.generation||entry.state!=='working')continue;
      entry.translated=translated;delete entry.error;this.changeState(entry,'done');
-    }catch(error){if(generation!==this.generation)continue;entry.error=String(error.message||error);this.changeState(entry,'failed');}
+    }catch(error){if(generation!==this.generation||entry.state!=='working')continue;entry.error=recordingError(error);this.changeState(entry,'failed');}
     finally{clearTimeout(timer);}
     try{await this.persist([entry]);this.compact(entry);}catch(error){this.onError(error);break;}
     this.onChange();

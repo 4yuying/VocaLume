@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { str, bool, num, arr } from './settingsCastUtils'
 import type { EngineMode } from '../components/settings/shared'
 import { API_ENGINE_MODES, restoreEngineMode } from '../components/settings/shared'
@@ -61,6 +61,12 @@ export interface EngineSettingsInit {
 
 export function useEngineSettings(init: EngineSettingsInit): EngineSettingsState {
   const [engineMode, setEngineMode] = useState<EngineMode>('auto')
+  // Model choices are editable while the initial platform/settings probe is pending.
+  const engineEdited = useRef(false)
+  const chooseEngine = useCallback((value: EngineMode) => {
+    engineEdited.current = true
+    setEngineMode(value)
+  }, [])
   const [settingsLoaded, setSettingsLoaded] = useState(false)
   const [gpuInfo, setGpuInfo] = useState<{ hasGpu: boolean; gpuNames: string[] } | null>(null)
   const [apiKey, setApiKey] = useState('')
@@ -89,7 +95,7 @@ export function useEngineSettings(init: EngineSettingsInit): EngineSettingsState
       // #702: Coerce legacy/unknown engine IDs to 'auto' so the UI never displays a removed option.
       // The main process also migrates the persisted value on startup.
       const engine = restoreEngineMode(s.translationEngine)
-      setEngineMode(engine)
+      if (!engineEdited.current) setEngineMode(engine)
       if (s.googleApiKey) setApiKey(str(s.googleApiKey, ''))
       if (s.deeplApiKey) setDeeplApiKey(str(s.deeplApiKey, ''))
       if (s.geminiApiKey) setGeminiApiKey(str(s.geminiApiKey, ''))
@@ -111,7 +117,7 @@ export function useEngineSettings(init: EngineSettingsInit): EngineSettingsState
       if (s.adaptiveRoutingQualityEngine) setAdaptiveRoutingQualityEngine(str(s.adaptiveRoutingQualityEngine, 'hunyuan-mt'))
 
       // Auto-expand API section if an API engine is saved
-      if (API_ENGINE_MODES.includes(engine)) {
+      if (!engineEdited.current && API_ENGINE_MODES.includes(engine)) {
         init.setShowAdvanced(true)
         init.setShowApiOptions(true)
       }
@@ -128,7 +134,7 @@ export function useEngineSettings(init: EngineSettingsInit): EngineSettingsState
       setGpuInfo(info)
       if (!info.hasGpu && engineMode === 'auto') {
         window.api.getSettings().then((s) => {
-          if (!s.translationEngine) {
+          if (!engineEdited.current && !s.translationEngine) {
             // A delayed GPU probe must not replace a choice made before Save.
             setEngineMode(current => current === 'auto' ? 'offline-plamo3' : current)
           }
@@ -138,7 +144,7 @@ export function useEngineSettings(init: EngineSettingsInit): EngineSettingsState
   }, [settingsLoaded, engineMode])
 
   return {
-    engineMode, setEngineMode,
+    engineMode, setEngineMode: chooseEngine,
     gpuInfo,
     apiKey, setApiKey,
     deeplApiKey, setDeeplApiKey,

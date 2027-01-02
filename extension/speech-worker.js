@@ -2,6 +2,35 @@ import { pipeline, env } from './whisper-runtime.js';
 import {CaptionTokenStream} from './token-stream.mjs';
 env.allowLocalModels = false;
 env.useBrowserCache = true;
+// The runtime treats cache errors as misses. Retry a failed lookup locally
+// before requesting the same model again. A real miss needs no retry.
+if (typeof caches !== 'undefined') {
+  let pending;
+  const unreadable = new Set();
+  const open = () => pending ??= caches.open(env.cacheKey);
+  env.customCache = {
+    async match(key) {
+      for (let i = 0; i < 2; i++) {
+        let current;
+        try {
+          current = open();
+          const hit = await (await current).match(key);
+          if (!hit) unreadable.delete(key);
+          return hit;
+        } catch {
+          if (pending === current) pending = undefined;
+        }
+      }
+      // A second lookup before put must not reject an already downloaded buffer.
+      unreadable.add(key);
+    },
+    async put(key, response) {
+      if (unreadable.has(key)) throw new Error('Whisper cache entry could not be checked');
+      return (await open()).put(key, response);
+    }
+  };
+  env.useCustomCache = true;
+}
 env.backends.onnx.wasm.wasmPaths = new URL('./ort/', import.meta.url).href;
 const supportedLanguages=new Set(['ja','en','zh','ko','es','fr','de','pt','it','ru','th','vi','id','ar']);
 let model, sourceLanguage;

@@ -38,6 +38,11 @@ export function overlayReady(ctx: AppContext, event: Electron.IpcMainEvent, reco
   }
 }
 
+export function clearOverlayOnIdle(ctx: AppContext): void {
+  // Recovery briefly enters idle without ending the current session.
+  if (ctx.pipeline?.sessionStartTime === null) clearOverlayCaptions(ctx)
+}
+
 export function clearOverlayCaptions(ctx: AppContext): void {
   const window = ctx.subtitleWindow
   if (!window || window.isDestroyed()) return

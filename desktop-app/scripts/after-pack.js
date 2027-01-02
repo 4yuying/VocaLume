@@ -1,17 +1,30 @@
 // After-pack hook for electron-builder:
 // Recreate whisper-node-addon symlinks and fix rpath in the unpacked asar directory.
-// Handles both macOS (symlinks + rpath) and Windows (junctions).
+// Windows packages carry a single physical loader directory.
 const fs = require('fs')
 const path = require('path')
 const { execFileSync } = require('child_process')
+const verifyRuntimeFiles = require('./verify-runtime-files.cjs')
 
 exports.default = async function afterPack(context) {
   const platform = context.packager.platform.name // 'mac', 'windows', 'linux'
 
+  const resources = platform === 'mac'
+    ? path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`, 'Contents/Resources')
+    : path.join(context.appOutDir, 'resources')
+  const arm64 = context.arch === 3
+  if (!arm64 && context.arch !== 1) throw new Error('Unsupported packaged architecture: ' + context.arch)
+  const nodePlatform = { mac: 'darwin', windows: 'win32', linux: 'linux' }[platform]
+  const arch = arm64 ? 'arm64' : 'x64'
+  // Check actual files before signing, including stable builds that publish from electron-builder.
+  const entries = require('@electron/asar').listPackage(path.join(resources, 'app.asar'))
+  verifyRuntimeFiles(resources, entries.map(entry => entry.replaceAll('\\', '/')),
+    nodePlatform, arch)
+  require('./verify-media.cjs').verify(context.packager.projectDir, 'before-sign', nodePlatform + '-' + arch, resources)
+
   if (platform === 'mac') {
-    const helperDir = path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`, 'Contents/Resources/bridge-scripts/bin')
+    const helperDir = path.join(resources, 'bridge-scripts/bin')
     fs.mkdirSync(helperDir, { recursive: true })
-    const arm64 = context.arch === 3
     if (!arm64) fs.rmSync(path.join(helperDir, 'fluid-audio-bridge'), { force: true })
     // Build for the package architecture, including Intel packages on Apple Silicon.
     const target = `${arm64 ? 'arm64' : 'x86_64'}-apple-macos12.0`
@@ -33,117 +46,52 @@ exports.default = async function afterPack(context) {
       if (arm64 && process.env.VOCALUME_REQUIRE_APPLE_STT === '1') throw error
       console.warn(`[after-pack] apple-stt skipped (needs the macOS 26 SDK): ${error.message}`)
     }
-    await fixMacOS(context)
+    fixMacOS(resources, arm64 ? 'arm64' : 'x64')
   } else if (platform === 'windows') {
-    await fixWindows(context)
+    require('./windows-whisper.cjs').verify(context.appOutDir, context.packager.projectDir)
+    require('./verify-windows-haas.cjs')(context.appOutDir, context.packager.projectDir)
   } else if (platform === 'linux') {
+    // sharp's native loader uses $ORIGIN to find the matching version in @img.
+    verifyRuntimeFiles.regularFile(resources, 'app.asar.unpacked/node_modules/@img/sharp-libvips-linux-x64/lib/libvips-cpp.so.8.18.7')
+    require('./linux-whisper.cjs').prepare(resources, arch)
     fixLinuxPortAudio(context)
   }
 }
 
-async function fixMacOS(context) {
-  const appOutDir = context.appOutDir
-  const unpackedBase = path.join(
-    appOutDir,
-    `${context.packager.appInfo.productFilename}.app`,
-    'Contents',
-    'Resources',
-    'app.asar.unpacked',
-    'node_modules',
-    '@kutalia',
-    'whisper-node-addon',
-    'dist'
-  )
+function fixMacOS(resources, arch) {
+  const base = 'app.asar.unpacked/node_modules/@kutalia/whisper-node-addon/dist'
+  const dist = path.resolve(resources, base)
+  const dir = path.join(dist, 'mac-' + arch)
+  const alias = path.join(dist, 'darwin-' + arch)
+  const whisperNode = verifyRuntimeFiles.regularFile(resources, base + '/mac-' + arch + '/whisper.node')
+  const cpu = execFileSync('/usr/bin/lipo', ['-archs', whisperNode], { encoding: 'utf8' }).trim().split(/\s+/)
+  if (!cpu.includes(arch === 'arm64' ? 'arm64' : 'x86_64')) throw Error('Wrong Whisper architecture: ' + arch)
+  if (!fs.lstatSync(alias, { throwIfNoEntry: false })) fs.symlinkSync(path.basename(dir), alias, 'dir')
+  const link = fs.readlinkSync(alias)
+  if (path.isAbsolute(link) || path.resolve(dist, link) !== dir) throw Error('Non-portable macOS Whisper alias')
 
-  if (!fs.existsSync(unpackedBase)) {
-    console.log('[after-pack] whisper-node-addon dist not found in unpacked asar, skipping')
-    return
-  }
-
-  // Recreate platform symlinks (may be lost during packaging)
-  const symlinkMappings = [
-    { from: 'mac-arm64', to: 'darwin-arm64' },
-    { from: 'mac-x64', to: 'darwin-x64' }
-  ]
-
-  for (const { from, to } of symlinkMappings) {
-    const source = path.join(unpackedBase, from)
-    const target = path.join(unpackedBase, to)
-
-    if (fs.existsSync(source) && !fs.existsSync(target)) {
-      fs.symlinkSync(from, target, 'dir')
-      console.log(`[after-pack] Created symlink: ${to} -> ${from}`)
+  // Remove build-machine search paths, including temporary checkouts.
+  const commands = execFileSync('/usr/bin/otool', ['-l', whisperNode], { encoding: 'utf8' })
+  const rpaths = [...commands.matchAll(/cmd LC_RPATH\n[\s\S]*?\n\s*path (.+?) \(offset /g)].map(match => match[1])
+  for (const rpath of rpaths) {
+    if (path.isAbsolute(rpath) && !rpath.startsWith('/usr/lib/') && !rpath.startsWith('/System/Library/')) {
+      execFileSync('/usr/bin/install_name_tool', ['-delete_rpath', rpath, whisperNode])
     }
   }
-
-  // Resolve bundled dylibs relative to the addon, never to the build machine.
-  for (const archDir of ['mac-arm64', 'mac-x64']) {
-    const whisperNode = path.join(unpackedBase, archDir, 'whisper.node')
-    if (!fs.existsSync(whisperNode)) continue
-    const commands = execFileSync('/usr/bin/otool', ['-l', whisperNode], { encoding: 'utf8' })
-    const rpaths = [...commands.matchAll(/cmd LC_RPATH\n[\s\S]*?\n\s*path (.+?) \(offset /g)].map(match => match[1])
-    for (const rpath of rpaths) {
-      if (rpath.startsWith('/Users/') || rpath.startsWith('/home/') || rpath.startsWith('/Volumes/')) {
-        execFileSync('/usr/bin/install_name_tool', ['-delete_rpath', rpath, whisperNode])
-      }
-    }
-    if (!rpaths.includes('@loader_path')) {
-      execFileSync('/usr/bin/install_name_tool', ['-add_rpath', '@loader_path', whisperNode])
-    }
-    console.log(`[after-pack] Portable loader path configured: ${archDir}`)
+  if (!rpaths.includes('@loader_path')) {
+    execFileSync('/usr/bin/install_name_tool', ['-add_rpath', '@loader_path', whisperNode])
   }
-
-  console.log('[after-pack] macOS whisper-node-addon fixes applied')
-}
-
-async function fixWindows(context) {
-  const appOutDir = context.appOutDir
-  const unpackedBase = path.join(
-    appOutDir,
-    'resources',
-    'app.asar.unpacked',
-    'node_modules',
-    '@kutalia',
-    'whisper-node-addon',
-    'dist'
-  )
-
-  if (!fs.existsSync(unpackedBase)) {
-    console.log('[after-pack] whisper-node-addon dist not found in unpacked asar, skipping')
-    return
-  }
-
-  // Recreate win-x64 → win32-x64 junction (may be lost during packaging)
-  const symlinkMappings = [
-    { from: 'win-x64', to: 'win32-x64' }
-  ]
-
-  for (const { from, to } of symlinkMappings) {
-    const source = path.join(unpackedBase, from)
-    const target = path.join(unpackedBase, to)
-
-    if (fs.existsSync(source) && !fs.existsSync(target)) {
-      try {
-        fs.symlinkSync(source, target, 'junction')
-        console.log(`[after-pack] Created junction: ${to} -> ${from}`)
-      } catch (e) {
-        // Fallback: copy directory
-        fs.cpSync(source, target, { recursive: true })
-        console.log(`[after-pack] Copied directory: ${from} -> ${to}`)
-      }
-    }
-  }
-
-  console.log('[after-pack] Windows whisper-node-addon fixes applied')
 }
 
 function fixLinuxPortAudio(context) {
-  const addonDir = path.join(context.appOutDir, 'resources', 'app.asar.unpacked',
-    'node_modules', 'naudiodon', 'build', 'Release')
-  const addon = path.join(addonDir, 'naudiodon.node')
-  if (!fs.existsSync(addon)) return // Optional dependency was not installed.
-  if (!fs.existsSync(path.join(addonDir, 'libportaudio.so.2'))) {
-    throw new Error('PortAudio shared library is missing next to naudiodon.node')
+  const base = 'resources/app.asar.unpacked/node_modules/naudiodon'
+  const relative = base + '/build/Release/naudiodon.node'
+  if (!fs.lstatSync(path.join(context.appOutDir, relative), { throwIfNoEntry: false })) return
+  const addon = verifyRuntimeFiles.regularFile(context.appOutDir, relative)
+  const lib = path.join(path.dirname(addon), 'libportaudio.so.2')
+  const root = fs.realpathSync(path.join(context.appOutDir, base))
+  if (!fs.realpathSync(lib).startsWith(root + path.sep) || !fs.statSync(lib).isFile()) {
+    throw new Error('PortAudio shared library must stay inside the packaged module')
   }
   // The upstream build embeds the build machine's absolute directory.
   execFileSync('patchelf', ['--set-rpath', '$ORIGIN', addon], { stdio: 'inherit' })

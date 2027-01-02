@@ -168,6 +168,8 @@ export function getEngineDisplayName(mode: EngineMode): string {
 /** Display name for STT engine + variant */
 export function getSttDisplayName(sttEngine: SttEngineType, whisperVariant: WhisperVariantType): string {
   switch (sttEngine) {
+    case 'haas-ja-fast':
+    case 'haas-ja-recommended': return 'Haas-ja'
     case 'apple-speech-transcriber': return 'Apple Speech (Zero Setup)'
     case 'sensevoice-sherpa': return 'SenseVoice Small (Ultra-fast, Offline)'
     case 'korean-zipformer': return 'Korean Zipformer 174M (Streaming, Offline)'

@@ -10,11 +10,17 @@ export function isDetachedJapaneseParticle(text: string): boolean {
 /** Reject impossible short-window decoder loops; keep genuine brief reactions. */
 export function isImplausibleTranscript(text: string, audioSeconds: number): boolean {
   if (!Number.isFinite(audioSeconds) || audioSeconds <= 0) return true
+  const maxLength = Math.max(48, audioSeconds * 32 + 24)
+  const maxLoop = Math.max(24, audioSeconds * 14)
+  // Removing punctuation cannot lengthen the string. Any matched loop
+  // is a substring, and all three lengths count UTF-16 code units.
+  if (typeof text === 'string' && text.length <= maxLength && text.length <= maxLoop) return false
   const compact = text.replace(/[\p{P}\s]/gu, '')
   // Generous multilingual rate; this catches hundreds of symbols from <1s audio.
-  if (compact.length > Math.max(48, audioSeconds * 32 + 24)) return true
+  if (compact.length > maxLength) return true
+  if (compact.length <= maxLoop) return false
   const loop = /(.{2,24}?)\1{5,}/u.exec(compact)
-  return !!loop && loop[0].length > Math.max(24, audioSeconds * 14)
+  return !!loop && loop[0].length > maxLoop
 }
 
 /** Whisper's null output for audio without speech. Measured on this model: pure
@@ -75,7 +81,7 @@ export function isUnspokenOutro(text: string, evidence?: SpeechEvidence): boolea
 
 /** Evidence from an untrusted message, or undefined when it cannot describe
  * this audio: not a number, negative, or longer than the audio itself. */
-export function speechEvidenceFor(value: unknown, audioSeconds: number, window?: { segment?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; fragmentedOnset?: unknown; faintTail?: unknown }): SpeechEvidence | undefined {
+export function speechEvidenceFor(value: unknown, audioSeconds: number, window?: { segment?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; fragmentedOnset?: unknown; faintTail?: unknown; glance?: unknown; final?: unknown }): SpeechEvidence | undefined {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return undefined
   // The browser counts frames of this audio, so a larger value is not about it.
   if (!Number.isFinite(audioSeconds) || value > audioSeconds + 1e-6) return undefined
@@ -93,6 +99,7 @@ export function speechEvidenceFor(value: unknown, audioSeconds: number, window?:
       if (typeof window.continuationExpected === 'boolean') evidence.continuationExpected = window.continuationExpected
       if (window.guided === true) {
         evidence.guided = true
+        if (window.glance === true && window.final !== true) evidence.glance = true
         if (window.fragmentedOnset === true && value <= .32) evidence.fragmentedOnset = true
         if (window.faintTail === true && value >= .064 && value <= .224 &&
             end - start - window.speechEndSample >= 15360) evidence.faintTail = true

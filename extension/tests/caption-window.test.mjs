@@ -144,18 +144,78 @@ test('subtitle typography follows the audio languages on row reuse, without edit
  const pair=panel.rows[0].pair;
  check('zh','ja','zh-Hant-TW','ja');
  assert.equal(panel.rows[0].pair,pair);
+ check('yue','zh','yue','zh-Hant-TW');
+ check('ja','yue','ja','yue');
  check('ko','en','ko','en');
  check('en','zh-CN','en','zh-CN');
  check('ja ','bad tag',undefined,undefined);
  panel.dispose();
 });
 
-test('live preset and local font changes keep the same rows, content and scroll position', async () => {
- const node=()=>({
+function captionNode(){
+ return ({
   children:[],dataset:{},style:{setProperty(k,v){this[k]=v;},removeProperty(k){delete this[k];}},classList:{add(){},toggle(){}},addEventListener(){},
   append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];},scrollHeight:300,clientHeight:50,scrollTop:0,
-  insertBefore(child){this.children.push(child);},removeAttribute(key){delete this[key];}
+  insertBefore(child,reference){
+   if(child===reference)return;
+   const old=this.children.indexOf(child);
+   if(old!==-1)this.children.splice(old,1);
+   const at=reference==null?this.children.length:this.children.indexOf(reference);
+   assert.notEqual(at,-1);
+   this.children.splice(at,0,child);
+  },
+  removeChild(child){
+   const i=this.children.indexOf(child);
+   assert.notEqual(i,-1);
+   this.children.splice(i,1);
+  },
+  removeAttribute(key){delete this[key];}
  });
+}
+
+test('single and grouped captions compare display fields without serializing repeated rows', async () => {
+ let serialized=0;
+ const window={},chrome={storage:{local:{get:async()=>({})}}};
+ vm.runInNewContext(fs.readFileSync(new URL('../caption-window.js',import.meta.url),'utf8'),{
+  window,chrome,document:{createElement:captionNode},
+  JSON:{stringify(...args){serialized++;return JSON.stringify(...args);}}
+ });
+ const panel=new window.JtlCaptionWindow(captionNode(),'rect');
+ await Promise.resolve();
+ const first={original:'同じ',translated:'相同',sourceLanguage:'ja',targetLanguage:'zh'};
+ panel.render([first]);
+ const initial=panel.rows[0];
+ assert.equal(initial.translated.children[0].textContent,'相同');
+ const rows=[first,{...first},{original:'未完',pending:true},{original:'最後',translated:'末句'}];
+ panel.render(rows);
+ const before=[...panel.rows];
+ assert.equal(before[0],initial);
+ assert.notEqual(before[0],before[1]);
+ let reads=0;
+ Object.defineProperty(panel.lines,'scrollHeight',{get(){reads++;return 300;}});
+ serialized=0;
+ panel.render(rows.map((row,i)=>({...row,id:i+10,updatedAt:10,expiresAt:13})));
+ assert.equal(serialized,0);
+ assert.equal(reads,0);
+ for(const [i,row] of before.entries())assert.equal(panel.rows[i],row);
+ const status=before[2].status;
+ panel.render([rows[3],rows[1],{...rows[2],failed:true},rows[0]]);
+ assert.equal(panel.rows[0],before[3]);
+ assert.equal(panel.rows[1],before[1]);
+ assert.equal(panel.rows[3],before[0]);
+ assert.notEqual(panel.rows[2].status,status);
+ assert.match(panel.rows[2].status.textContent,/重試/);
+ panel.render([{...first,translated:'更新'}]);
+ assert.equal(panel.rows[0].translated.children[0].textContent,'更新');
+ panel.render([]);
+ assert.equal(panel.lines.children.length,0);
+ panel.render([first]);
+ assert.equal(panel.rows[0].original.children[0].textContent,'同じ');
+ panel.dispose();
+});
+
+test('live preset and local font changes keep the same rows, content and scroll position', async () => {
+ const node=captionNode;
  const window={},chrome={storage:{local:{get:async()=>({captionStyleV34:true})}}};
  const faces=new Set();
  class FontFace{constructor(name,source){this.name=name;this.source=source;}}
@@ -189,7 +249,54 @@ test('live preset and local font changes keep the same rows, content and scroll 
  assert.equal(first,panel.rows[0]);
  assert.equal(first.translated.children[0],text);
  assert.equal(text.textContent,rows[0].translated);
+ panel.apply({sourceFont:'serif',translatedFont:'kai'});
+ panel.render([{...rows[0],sourceLanguage:'yue',targetLanguage:'ja'}]);
+ assert.equal(panel.lines.children.length,1);
+ assert.equal(panel.lines.children[0],first.pair);
+ assert.equal(panel.rows[0].original.lang,'yue');
+ assert.match(panel.rows[0].original.style['font-family'],/Songti TC/);
+ panel.render([{...rows[0],sourceLanguage:'ko',targetLanguage:'yue'}]);
+ assert.match(panel.rows[0].original.style['font-family'],/Batang/);
+ assert.equal(panel.rows[0].translated.lang,'yue');
+ assert.match(panel.rows[0].translated.style['font-family'],/Kaiti TC/);
  panel.apply({translatedFont:'local:Some Font'});
  panel.dispose();
  assert.equal(faces.size,0);
+});
+
+test('rolling edits preserve duplicate pairs and order without rebuilding a row Set', () => {
+ let rowSets=0;
+ class ObservedSet extends Set {
+  constructor(values){super(values);if(Array.isArray(values))rowSets++;}
+ }
+ const window={},chrome={storage:{local:{get:async()=>({})}}};
+ vm.runInNewContext(fs.readFileSync(new URL('../caption-window.js',import.meta.url),'utf8'),{
+  window,chrome,Set:ObservedSet,document:{createElement:captionNode}
+ });
+ const view=new window.JtlCaptionWindow(captionNode(),'rect');
+ const a={original:'本日',translated:'今天'},b={original:'明日',translated:'明天'};
+ const draft={original:'予定',pending:true},done={original:'予定',translated:'行程'};
+ view.render([a,b,a,draft]);
+ const [first,second,third,last]=view.rows;
+ rowSets=0;
+ view.lines.scrollTop=18;
+ view.render([a,b,a,done]);
+ assert.equal(view.rows[3],last);
+ assert.equal(last.translated.children[0].textContent,'行程');
+ assert.equal(last.status,null);
+ assert.equal(view.lines.scrollTop,18);
+ view.render([b,a,a,done]);
+ for(const [i,item] of [second,first,third,last].entries())assert.equal(view.lines.children[i],item.pair);
+ view.lines.scrollTop=250;
+ view.render([done,a,a,draft]);
+ assert.equal(view.lines.children.length,4);
+ assert.equal(view.lines.children[0],last.pair);
+ assert.equal(view.lines.children[1],first.pair);
+ assert.equal(view.lines.children[2],third.pair);
+ assert.ok(!view.lines.children.includes(second.pair));
+ assert.notEqual(view.rows[3],last);
+ assert.equal(view.rows[3].status.textContent,'正在聆聽／翻譯…');
+ assert.equal(view.lines.scrollTop,300);
+ assert.equal(rowSets,0);
+ view.dispose();
 });

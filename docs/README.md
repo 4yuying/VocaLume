@@ -4,7 +4,7 @@
 - [Detailed user manual — 繁體中文](user-guide.md)
 - [Firefox extension (preview) — 繁體中文](firefox-extension-install.md)
 - [Extension controls and API settings](extension-guide.md)
-- [Release notes](releases/4.9.1.md) and [updates / rollback](releases/README.md)
+- [Release notes](releases/5.0.0.md) and [updates / rollback](releases/README.md)
 - [Quality evaluation and remaining checks](quality/README.md)
 - [Development and repository layout](development.md)
 - [Contributors and their work](../CONTRIBUTORS.md)

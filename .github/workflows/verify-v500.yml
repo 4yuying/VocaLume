@@ -1,0 +1,222 @@
+name: Validate 5.0.0 on standard runners
+
+on:
+  push:
+    branches: ['ci/5.0.0-check-1229']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-500
+  cancel-in-progress: false
+
+jobs:
+  extension:
+    if: github.ref == 'refs/heads/ci/5.0.0-check-1229'
+    timeout-minutes: 18
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check package versions
+        run: node scripts/check-release-version.mjs
+      - run: node --test extension/tests/*.test.mjs
+      - name: Package Chromium extension
+        run: |
+          mkdir -p beta
+          cd extension
+          zip -r ../beta/vocalume-extension.zip \
+            manifest.json background.js offscreen.html offscreen.js audio-worklet.js \
+            speech-worker.js korean-zipformer-worker.js korean-zipformer.mjs vendor/sherpa-onnx vad-worker.js whisper-runtime.js desktop-worker.js native-client.mjs ui-language-sync.mjs youtube-source.js youtube-cue.mjs youtube-glossary.mjs youtube-channel.js \
+            cloud-api.mjs capture-status.mjs ui-language.mjs ui-messages.mjs ui-messages-zh-cn.mjs ui-messages-ja.mjs ui-messages-ko.mjs ui-messages-desktop-ja.mjs ui-messages-desktop-ko.mjs website-language.mjs website-language-content.js page-language.js popup-locale.mjs cue-cursor.mjs recording-queue.mjs streaming.mjs sentence-boundary.mjs stream-core.mjs token-stream.mjs preview-budget.mjs \
+            translation-policy.mjs semantic-validation.mjs taiwan-chinese.mjs public-google.mjs translation-guards.js translation-guards.mjs game-vocabulary.mjs streamer-vocabulary.js streamer-vocabulary.mjs dom-changes.js popup.html popup.js popup.css content.js content.css \
+            x-content.js x-content.css social-content.js social-content.css \
+            caption-fonts.js caption-window.js caption-window.css player-audio.js float-caption.js icons vendor/silero ort reader reader-background.mjs page-memory.mjs \
+            vendor/opencc/cn2t.mjs vendor/opencc/LICENSE vendor/opencc/THIRD_PARTY_LICENSES.md \
+            desktop/install.py desktop/relay.py desktop/host.py desktop/translation_support.py \
+            desktop/install-windows.ps1 desktop/windows-host.cjs desktop/install-mac.cjs desktop/capture-lease.mjs \
+            desktop/requirements.txt desktop/LIVE_TRANSLATE_LICENSE
+          cd ..
+          node scripts/package-guides.mjs beta
+          cd beta
+          zip vocalume-extension.zip INSTALL.md PRIVACY.md THIRD_PARTY_NOTICES.md LICENSE
+          rm INSTALL.md PRIVACY.md THIRD_PARTY_NOTICES.md LICENSE
+      - name: Package Windows Chromium extension
+        run: python3 scripts/package-windows-extension.py beta/vocalume-extension.zip beta/vocalume-extension-windows.zip
+      - name: Package Firefox extension
+        run: python3 scripts/package-firefox-extension.py beta/vocalume-extension.zip beta/vocalume-extension-firefox.zip
+      - name: Check browser archives and packaged caption scripts
+        run: python3 scripts/check-candidate.py extension beta
+      - name: Keep the verified Chromium ZIP for one day
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-500-chromium
+          path: beta/vocalume-extension.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  desktop:
+    if: github.ref == 'refs/heads/ci/5.0.0-check-1229'
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            command: npx electron-builder --mac dmg zip --arm64 --publish never --config.mac.identity=-
+            artifact: macOS-Apple-Silicon
+            mac_app: dist/mac-arm64/VocaLume.app
+            files: |
+              desktop-app/dist/*.dmg
+              desktop-app/dist/*-mac.zip
+          - os: macos-15-intel
+            command: npx electron-builder --mac dmg zip --x64 --publish never --config.mac.identity=-
+            artifact: macOS-Intel
+            mac_app: dist/mac/VocaLume.app
+            files: |
+              desktop-app/dist/*.dmg
+              desktop-app/dist/*-mac.zip
+          - os: windows-2025
+            command: npx electron-builder --win nsis --x64 --publish never
+            artifact: Windows
+            files: desktop-app/dist/*.exe
+          - os: ubuntu-24.04
+            command: npx electron-builder --linux AppImage --x64 --publish never
+            artifact: Linux
+            files: desktop-app/dist/*.AppImage
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: desktop-app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        if: runner.os != 'Windows'
+        env:
+          # Packages use CPU ONNX Runtime; the CUDA archive download now returns 404.
+          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+      - run: npm ci --ignore-scripts
+        if: runner.os == 'Windows'
+      # Install Electron once before parallel tests can trigger its lazy download.
+      - name: Install Electron binary
+        run: node node_modules/electron/install.js
+      - name: Install FFmpeg for Windows file translation
+        if: runner.os == 'Windows'
+        run: node node_modules/ffmpeg-static/install.js
+      - run: node scripts/fix-whisper-addon.js
+        if: runner.os == 'Windows'
+      - name: Exclude unsupported Windows virtual microphone backend
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Remove-Item -Recurse -Force node_modules/naudiodon -ErrorAction SilentlyContinue
+      - name: Reject vulnerable dependency lockfiles
+        run: npm audit --audit-level=moderate
+      - name: Verify patched packaging dependencies
+        run: node scripts/verify-packaging-toolchain.cjs
+      - run: npm run typecheck
+      - run: npm run lint
+        if: runner.os == 'Linux'
+      - name: Check packager regressions
+        run: node --test scripts/mac-portaudio.test.cjs scripts/windows-whisper.test.cjs scripts/verify-runtime-files.test.cjs scripts/verify-media.test.cjs scripts/stage-speech-win.test.cjs scripts/smoke-speech-win.test.cjs
+      - run: npm test -- --run --maxWorkers=2
+      - name: Verify exclusive browser capture on Windows
+        if: runner.os == 'Windows'
+        run: node --test ../extension/tests/windows-capture-claim.test.mjs
+      - name: Exercise Korean Zipformer native decode
+        if: runner.os == 'Windows' || runner.os == 'Linux'
+        shell: bash
+        run: npm run smoke:korean-zipformer -- "$RUNNER_TEMP/korean-zipformer" --download
+      - name: Build the Intel Mac speech engine
+        if: matrix.os == 'macos-15-intel'
+        run: node scripts/rebuild-whisper-mac-x64.cjs
+      - name: Stage bundled Haas-ja for Apple Silicon
+        if: matrix.artifact == 'macOS-Apple-Silicon'
+        run: bash scripts/stage-haas-mac.sh
+      - run: npm run build
+      - name: Test desktop subtitle placement
+        if: runner.os != 'Linux'
+        run: |
+          npx playwright test desktop-caption-drag
+          npx playwright test e2e/app.spec.ts --grep "a late manual revision stays with the selected source"
+      - name: Test Linux subtitle placement and OBS viewport
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          npx playwright install --with-deps chromium
+          xvfb-run -a npx playwright test desktop-caption-drag obs-caption-layout caption-pointer
+          xvfb-run -a npx playwright test e2e/app.spec.ts --grep "a late manual revision stays with the selected source"
+          xvfb-run -a npx playwright test ui-language --grep "extension switches live UI"
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y patchelf squashfs-tools
+      - name: Build unsigned verification package
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          VOCALUME_REQUIRE_APPLE_STT: ${{ matrix.artifact == 'macOS-Apple-Silicon' && '1' || '0' }}
+          CXXFLAGS: ${{ runner.os == 'Linux' && '-include string' || '' }}
+        run: ${{ matrix.command }}
+      - name: Verify packaged Windows runtime
+        id: win_runtime
+        if: runner.os == 'Windows'
+        run: node scripts/verify-windows-package.cjs dist/win-unpacked
+      - name: Verify Windows Qwen speech worker and reuse one local model
+        if: runner.os == 'Windows'
+        timeout-minutes: 12
+        run: node scripts/smoke-speech-win.cjs dist/win-unpacked --download
+      - name: Verify Windows Haas-ja Q5 on loopback
+        if: runner.os == 'Windows' && !cancelled() && steps.win_runtime.outcome == 'success'
+        timeout-minutes: 8
+        run: node scripts/smoke-speech-win.cjs dist/win-unpacked --download --haas
+      - name: Verify packaged Linux native speech runtime
+        if: runner.os == 'Linux'
+        run: node scripts/verify-linux-package.cjs dist/linux-unpacked
+      - name: Verify Mac package contents and native browser transport
+        if: runner.os == 'macOS'
+        env:
+          MAC_APP: ${{ matrix.mac_app }}
+        run: |
+          node scripts/verify-mac-package.cjs "$MAC_APP"
+          node scripts/verify-mac-companion.cjs "$MAC_APP"
+          if [[ "${{ matrix.artifact }}" == macOS-Apple-Silicon ]]; then
+            test -x "$MAC_APP/Contents/Resources/bridge-scripts/bin/apple-stt"
+            bash scripts/verify-bundled-haas-mac.sh "$MAC_APP"
+          fi
+      - name: Check installer format and record its SHA-256
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            python ../scripts/check-candidate.py Windows dist
+          else
+            python3 ../scripts/check-candidate.py "${{ matrix.artifact }}" dist
+          fi
+      - name: Match installer payloads to the checked binaries
+        shell: bash
+        env:
+          MAC_APP: ${{ matrix.mac_app }}
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            python ../scripts/verify-installer-payload.py
+          else
+            python3 ../scripts/verify-installer-payload.py
+          fi
+      - name: Keep the verified Apple Silicon ZIP for one day
+        if: matrix.artifact == 'macOS-Apple-Silicon'
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-500-apple-silicon
+          path: desktop-app/dist/*-mac.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1

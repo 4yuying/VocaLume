@@ -136,5 +136,37 @@ it('returns null instead of leaking a fallback decode failure', async () => {
   })
   await engine.initialize()
   await expect(engine.processAudio(new Float32Array(1600), 16000)).resolves.toBeNull()
+  expect(fallback.processAudio).toHaveBeenCalledOnce()
   await engine.dispose()
+})
+
+it('returns to a working primary after both initializers failed', async () => {
+  const fallback = fallbackEngine()
+  fallback.initialize.mockRejectedValueOnce(new Error('no fallback'))
+  const prepareModel = vi.fn(async () => '/models/korean').mockRejectedValueOnce(new Error('offline'))
+  const transcribe = vi.fn(async () => null)
+  const engine = new KoreanZipformerEngine({
+    fallback: fallback.engine, prepareModel,
+    workerFactory: () => ({ initialize: async () => {}, transcribe, dispose: vi.fn() })
+  })
+  await expect(engine.initialize()).rejects.toThrow('no fallback')
+  await engine.initialize()
+  await engine.processAudio(new Float32Array(1600), 16000)
+  expect(transcribe).toHaveBeenCalledOnce()
+  expect(fallback.processAudio).not.toHaveBeenCalled()
+  await engine.dispose()
+})
+
+it('drops a fallback result completed after disposal', async () => {
+  const fallback = fallbackEngine()
+  const engine = new KoreanZipformerEngine({
+    fallback: fallback.engine, prepareModel: async () => { throw new Error('offline') }
+  })
+  await engine.initialize()
+  fallback.processAudio.mockImplementationOnce(async () => {
+    await engine.dispose()
+    return { text: 'old session', language: 'ko', isFinal: true, timestamp: 1 }
+  })
+  expect(await engine.processAudio(new Float32Array(1600), 16000)).toBeNull()
+  expect(fallback.processAudio).toHaveBeenCalledOnce()
 })

@@ -6,7 +6,11 @@
 
 影片以 4.6.0 的介面示範下載、解壓與載入擴充功能。新版的 App 連接、模型下載與首次收音請依下方步驟操作。
 
-## 4.9.1 字幕與網頁翻譯
+## 5.0.0 字幕與網頁翻譯
+
+**Apple Silicon 升級提醒**　替換前請先保留一份舊版 VocaLume.app。想沿用內附的 Haas-ja，請在新版「模型」找到對應的 Q5 或 Q8，按「匯入」並選取保留的 App。
+
+在桌面版「模型」依收音語言選擇辨識模型，下載後按「使用」。國語、廣東話、日文、英文和韓文可各自記住選擇。Apple Silicon 與 Windows x64 可讓這五種語言共用一份 Qwen3-ASR。翻譯模型則由各語言共用。實際選項依平台而異。
 
 請同時更新桌面版和擴充功能。在字幕設定中，可以為原文與譯文分別選擇字體。選「指定字體」時輸入已安裝的字體名稱。瀏覽器字幕的停留時間可設 1～6 秒，單組和四組模式都適用。翻譯 YouTube 或 Twitch 直播留言時，可以在「文字翻譯」調整譯文顏色。
 
@@ -26,22 +30,22 @@
 
 ## 安裝
 
-只從 [VocaLume 4.9.1](https://github.com/4yuying/VocaLume/releases/tag/4.9.1) 的 **Assets** 下載。`Source code` 是開發用原始碼，不是 App 安裝檔。第一次使用需要網路下載所選模型，請預留數 GB 空間。
+只從 [VocaLume 5.0.0](https://github.com/4yuying/VocaLume/releases/tag/5.0.0) 的 **Assets** 下載。`Source code` 是開發用原始碼，不是 App 安裝檔。第一次使用需要網路下載所選模型，請預留數 GB 空間。
 
 ### Mac
 
-1. 「關於這台 Mac」顯示 Apple M 系列，選 `VocaLume-4.9.1-arm64.dmg`；顯示 Intel，選 `VocaLume-4.9.1.dmg`。
+1. 「關於這台 Mac」顯示 Apple M 系列，選 `VocaLume-5.0.0-arm64.dmg`；顯示 Intel，選 `VocaLume-5.0.0.dmg`。
 2. 打開 DMG，將 **VocaLume** 拖進「應用程式」，再從那裡開啟。
 3. 目前尚未取得 Developer ID 簽章與公證。如果系統阻擋，先確認下載來源，再到「系統設定 → 隱私權與安全性」查看該 App 的開啟提示。不要關閉整台電腦的安全檢查。
 4. 依 Quick Start 完成模型下載。品質升級與雲端服務可以稍後設定。
 
 ### Windows
 
-執行 `VocaLume.Setup.4.9.1.exe`，完成安裝與 Quick Start。這是 x64 預覽版，尚未簽章；SmartScreen 可能顯示「無法辨識的應用程式」。僅在核對本 Repo 的下載與校驗值後決定是否繼續。此版本的 Windows 安裝與編譯有 CI 檢查，實體 Windows 電腦的長時間收音與品質仍待驗證。
+執行 `VocaLume.Setup.5.0.0.exe`，完成安裝與 Quick Start。Windows x64 安裝程式尚未簽章，SmartScreen 可能顯示「無法辨識的應用程式」。僅在核對本 Repo 的下載與校驗值後決定是否繼續。此版本的 Windows 安裝與編譯有 CI 檢查，實體 Windows 電腦的長時間收音與品質仍待驗證。
 
 ### Linux
 
-`VocaLume-4.9.1.AppImage` 為 x64 實驗性版本。賦予檔案執行權限後開啟；不同桌面環境的收音能力仍需個別確認。
+`VocaLume-5.0.0.AppImage` 為 x64 實驗性版本。賦予檔案執行權限後開啟；不同桌面環境的收音能力仍需個別確認。
 
 ### 瀏覽器 Extension
 

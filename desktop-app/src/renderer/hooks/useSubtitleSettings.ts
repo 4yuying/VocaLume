@@ -1,5 +1,5 @@
 import { captionFonts } from '../caption-style'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { bool, num, rec, str } from './settingsCastUtils'
 import type { SubtitlePositionType } from '../components/settings/shared'
 
@@ -17,6 +17,9 @@ export interface AccessibilityState {
 }
 
 export interface SubtitleSettingsState {
+  subtitleReady: boolean
+  retrySubtitleLoad: () => void
+  subtitleIssue: 'load' | 'save' | null
   sourceFont: string
   setSourceFont: (v: string) => void
   translatedFont: string
@@ -78,44 +81,73 @@ export function useSubtitleSettings(): SubtitleSettingsState {
   const [letterSpacing, setLetterSpacing] = useState(0)
   const [wordSpacing, setWordSpacing] = useState(0)
 
-  // Load subtitle settings on mount
+  // A newer edit retires both an older rejection and any readback in flight.
+  const revision = useRef(0)
+  const shortcut = useRef(0)
+  const recover = useRef<((epoch: number, size: number) => void) | null>(null)
+  const [subtitleReady, setSubtitleReady] = useState(false)
+  const [subtitleIssue, setSubtitleIssue] = useState<SubtitleSettingsState['subtitleIssue']>(null)
   useEffect(() => {
-    window.api.getSettings().then((s) => {
+    // A global shortcut already saved the new size. Keep later style edits
+    // from writing back a stale size, even if the initial read is pending.
+    let active = true
+    const unsubscribe = window.api.onSubtitleSettingsChanged?.(settings => {
+      const size = rec(settings)?.fontSize
+      if (!active || typeof size !== 'number' || !Number.isFinite(size) || size <= 0) return
+      shortcut.current++
+      setSubtitleFontSize(size)
+    })
+    const load = async (epoch: number, size: number): Promise<void> => {
+      const s = await window.api.getSettings()
+      if (!active || revision.current !== epoch) return
       const sub = rec(s.subtitleSettings)
       if (sub) {
         setSourceFont(captionFonts.normalize(sub.sourceFont))
         setTranslatedFont(captionFonts.normalize(sub.translatedFont))
-        if (sub.fontSize) setSubtitleFontSize(num(sub.fontSize, 30))
-        if (sub.sourceTextColor) setSubtitleSourceColor(str(sub.sourceTextColor, '#ffffff'))
-        if (sub.translatedTextColor) setSubtitleTranslatedColor(str(sub.translatedTextColor, '#7dd3fc'))
-        if (sub.backgroundOpacity !== undefined) setSubtitleBgOpacity(num(sub.backgroundOpacity, 78))
+        if (size === shortcut.current) setSubtitleFontSize(num(sub.fontSize, 30))
+        setSubtitleSourceColor(str(sub.sourceTextColor, '#ffffff'))
+        setSubtitleTranslatedColor(str(sub.translatedTextColor, '#7dd3fc'))
+        setSubtitleBgOpacity(num(sub.backgroundOpacity, 78))
         setSubtitleBgColor(str(sub.backgroundColor, '#000000'))
         setCaptionOpacity(num(sub.captionOpacity, 100))
         setShowOutline(bool(sub.showOutline, true))
         setOutlineColor(str(sub.outlineColor, '#000000'))
         setOutlineWidth(num(sub.outlineWidth, 1))
-        if (sub.position) setSubtitlePosition(str(sub.position, 'bottom') as SubtitlePositionType)
+        setSubtitlePosition(str(sub.position, 'bottom') as SubtitlePositionType)
         setLowPowerRendering(bool(sub.lowPowerRendering, /Windows/i.test(navigator.userAgent)))
         setCaptionMode(sub.captionMode === 'record' ? 'record' : 'realtime')
         setHideOnHover(bool(sub.hideOnHover, false))
 
-        // Load accessibility settings
-        const a11y = rec(sub.accessibility)
-        if (a11y) {
-          setHighContrast(bool(a11y.highContrast, false))
-          setDyslexiaFont(bool(a11y.dyslexiaFont, false))
-          setReducedMotion(bool(a11y.reducedMotion, false))
-          setLetterSpacing(num(a11y.letterSpacing, 0))
-          setWordSpacing(num(a11y.wordSpacing, 0))
+        const a11y = rec(sub.accessibility) ?? {}
+        setHighContrast(bool(a11y.highContrast, false))
+        setDyslexiaFont(bool(a11y.dyslexiaFont, false))
+        setReducedMotion(bool(a11y.reducedMotion, false))
+        setLetterSpacing(num(a11y.letterSpacing, 0))
+        setWordSpacing(num(a11y.wordSpacing, 0))
+      }
+      setShowConfidenceIndicator(bool(s.showConfidenceIndicator, true))
+      setSubtitleReady(true)
+    }
+    recover.current = (epoch, size) => {
+      void load(epoch, size).catch(() => {
+        if (active && epoch === revision.current) {
+          setSubtitleReady(false)
+          setSubtitleIssue('load')
         }
-      }
-      if (s.showConfidenceIndicator !== undefined) {
-        setShowConfidenceIndicator(bool(s.showConfidenceIndicator, true))
-      }
-    })
+      })
+    }
+    recover.current(revision.current, shortcut.current)
+    return () => {
+      active = false
+      revision.current++
+      recover.current = null
+      unsubscribe?.()
+    }
   }, [])
 
   const pushSubtitleSettings = (overrides: Record<string, unknown> = {}): void => {
+    // A full write before the first snapshot would replace unrelated saved fields.
+    if (!subtitleReady) return
     const settings = {
       sourceFont, translatedFont,
       fontSize: subtitleFontSize,
@@ -131,6 +163,7 @@ export function useSubtitleSettings(): SubtitleSettingsState {
       lowPowerRendering,
       captionMode,
       hideOnHover,
+      showConfidenceIndicator,
       accessibility: {
         highContrast,
         dyslexiaFont,
@@ -140,10 +173,30 @@ export function useSubtitleSettings(): SubtitleSettingsState {
       },
       ...overrides
     }
-    window.api.saveSubtitleSettings(settings)
+    // Do not resubscribe to IPC or rerender for every intermediate slider write.
+    const epoch = ++revision.current
+    const size = shortcut.current
+    const save = async (): Promise<void> => {
+      try {
+        await window.api.saveSubtitleSettings(settings)
+        if (epoch === revision.current) setSubtitleIssue(null)
+      } catch {
+        if (epoch !== revision.current) return
+        setSubtitleIssue('save')
+        recover.current?.(epoch, size)
+      }
+    }
+    void save()
   }
 
   return {
+    subtitleReady,
+    retrySubtitleLoad: () => {
+      if (subtitleReady || subtitleIssue !== 'load') return
+      setSubtitleIssue(null)
+      recover.current?.(++revision.current, shortcut.current)
+    },
+    subtitleIssue,
     sourceFont, setSourceFont,
     translatedFont, setTranslatedFont,
     subtitleFontSize, setSubtitleFontSize,

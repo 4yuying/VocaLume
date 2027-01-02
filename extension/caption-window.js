@@ -7,8 +7,11 @@
   .replace(/([\p{L}]{2,16}?)(?:[、,，\s]*\1){2,}[、,，]*/gu,'$1…');
  // ‘zh’ is the Traditional Chinese choice in the speech language menu.
  // Set each line separately, including when a reused row changes language.
- const captionLang=code=>code==='zh'?'zh-Hant-TW':
+ const captionLang=code=>code==='zh'?'zh-Hant-TW':code==='yue'?'yue':
   typeof code==='string'&&/^[a-z]{2}(?:-[A-Za-z]{2,4}){0,2}$/.test(code)?code:'';
+ // Compare the five display strings without serializing every visible line on each poll.
+ const sameCaption=(item,row)=>item.originalRaw===row.original&&item.translatedRaw===row.translated&&
+  item.message===row.message&&item.sourceLang===row.sourceLang&&item.targetLang===row.targetLang;
  const fonts=globalThis.VocaLumeCaptionFonts;
  // A page can declare remote @font-face rules using arbitrary names. Bind
  // custom choices to a local-only alias instead of exposing the typed name
@@ -97,28 +100,32 @@
     const original=String(row.original||''),translated=String(row.translated||'');
     const message=row.failed?'翻譯未完成 · 可在「字幕記錄」重試':row.error?'翻譯未完成':!row.translated&&row.pending?'正在聆聽／翻譯…':'';
     const sourceLang=captionLang(row.sourceLanguage),targetLang=captionLang(row.targetLanguage);
-    return {original,translated,message,sourceLang,targetLang,key:JSON.stringify([original,translated,message,sourceLang,targetLang])};
+    return {original,translated,message,sourceLang,targetLang};
    });
-   if(desired.length===this.rows.length&&desired.every((row,i)=>row.key===this.rows[i].key))return;
+   if(desired.length===this.rows.length&&desired.every((row,i)=>sameCaption(this.rows[i],row)))return;
    // Follow new lines only while the reader is at the bottom; a scrolled-up view stays put.
    const lines=this.lines,follow=lines.scrollHeight-lines.scrollTop-lines.clientHeight<=BOTTOM_SLACK,keep=lines.scrollTop;
-   const unused=new Set(this.rows);
-   const next=desired.map((row,i)=>{
-    const same=this.rows[i];
-    const match=same?.key===row.key&&unused.has(same)?same:[...unused].find(item=>item.key===row.key);
-    if(match)unused.delete(match);
-    return match;
-   });
-   for(const [i,row] of desired.entries()){
-    if(next[i])continue;
-    const previous=this.rows[i];
-    if(unused.delete(previous))next[i]=previous;
-    else next[i]=this.createRow();
-    this.updateRow(next[i],row);
+   // Reserve unchanged rows first. Prefer the same position, then
+   // the earliest free match. Search the same slots on each edit.
+   const unused=this.rows.slice(),next=new Array(desired.length);
+   for(let i=0;i<desired.length;i++){
+    let at=i;
+    if(!unused[at]||!sameCaption(unused[at],desired[i])){
+     at=0;
+     while(at<unused.length&&(!unused[at]||!sameCaption(unused[at],desired[i])))at++;
+     if(at===unused.length)continue;
+    }
+    next[i]=unused[at];unused[at]=undefined;
    }
-   for(const row of unused)this.lines.removeChild(row.pair);
-   for(const [i,row] of next.entries()){
-    const existing=this.lines.children[i];
+   for(let i=0;i<desired.length;i++){
+    if(next[i])continue;
+    next[i]=unused[i]||this.createRow();
+    if(unused[i])unused[i]=undefined;
+    this.updateRow(next[i],desired[i]);
+   }
+   for(const row of unused)if(row)this.lines.removeChild(row.pair);
+   for(let i=0;i<next.length;i++){
+    const row=next[i],existing=this.lines.children[i];
     if(existing!==row.pair)this.lines.insertBefore(row.pair,existing||null);
    }
    this.rows=next;
@@ -201,7 +208,7 @@
    const original=document.createElement('div'),translated=document.createElement('div');
    original.className='jtl-spoken';translated.className='jtl-chinese';
    pair.append(original,translated);
-   return {pair,original,translated,key:'',message:''};
+   return {pair,original,translated,message:''};
   }
   updateRow(item,row){
    for(const [line,lang] of [[item.original,row.sourceLang],[item.translated,row.targetLang]]){
@@ -232,7 +239,7 @@
     }
     item.message=row.message;
    }
-   item.key=row.key;
+   item.sourceLang=row.sourceLang;item.targetLang=row.targetLang;
   }
   begin(event){
    if(event.button!==0||this.adjusting)return;

@@ -17,17 +17,17 @@ async function verifyNativeModuleFilters(source, destination) {
   const targets = [
     ['mac', 'arm64', 'darwin', ['mac-arm64', 'darwin-arm64']],
     ['mac', 'x64', 'darwin', ['mac-x64', 'darwin-x64']],
-    ['win', 'x64', 'win32', ['win-x64', 'win32-x64']],
+    ['win', 'x64', 'win32', ['win32-x64']],
     ['linux', 'x64', 'linux', ['linux-x64']]
   ]
-  const whisperDirs = new Set(targets.flatMap(target => target[3]))
+  const whisperDirs = new Set(['win-x64', ...targets.flatMap(target => target[3])])
   for (const [platform, arch, nodePlatform, nativeDirs] of targets) {
     const expand = pattern => expandMacro(pattern, arch, {}, { os: platform })
     const matchers = getMainFileMatchers(source, destination, expand, config[platform], { info }, path.join(source, 'dist'), false)
     assert.equal(matchers.length, 1, `${platform}-${arch}: use one application allowlist`)
     const matchesApp = relative => matchers[0].createFilter()(path.join(source, relative), { isDirectory: () => false })
     for (const included of ['out/main/index.js', 'out/renderer/index.html', 'package.json']) assert(matchesApp(included), included)
-    for (const excluded of ['.test-out/profile/config.json', 'models/local.gguf', 'out/main/soak-example.cjs',
+    for (const excluded of ['.test-out/profile/config.json', 'models/local.gguf', 'out/main/local.GGUF', 'out/main/soak-example.cjs',
       'out/benchmark-results/report.txt', 'out/speech-benchmark-results/report.txt',
       'out/main/engine.test.js', 'out/main/engine.spec.js', 'out/main/engine.tsbuildinfo', 'out/main/engine.d.ts', 'out/main/engine.d.ts.map']) {
       assert(!matchesApp(excluded), `${platform}-${arch}: included ${excluded}`)
@@ -38,6 +38,26 @@ async function verifyNativeModuleFilters(source, destination) {
     })
     assert(matches(`${whisperRoot}/js/index.js`))
     assert(matches('node_modules/onnxruntime-node/dist/binding.js'))
+    if (platform === 'linux') {
+      for (const [name, file] of [['sharp-linux-x64', 'sharp-linux-x64-0.35.5.node'],
+        ['sharp-libvips-linux-x64', 'libvips-cpp.so.8.18.7']]) {
+        const prefix = 'node_modules/@img/' + name
+        assert(matches(prefix + '/lib/' + file), 'Missing native image decoder: ' + file)
+        assert(config.linux.asarUnpack.includes(prefix + '/**'), 'Packaged image decoder must be unpacked: ' + name)
+      }
+    }
+    const jinja = 'node_modules/@huggingface/jinja/'
+    for (const prefix of ['', 'node_modules/@huggingface/transformers/']) {
+      for (const name of ['ast', 'format', 'index', 'lexer']) {
+        const file = prefix + jinja + 'dist/' + name + '.d.ts.map'
+        assert.equal(matches(file), platform !== 'mac', platform + '-' + arch + ': ' + file)
+      }
+      for (const name of ['package.json', 'LICENSE', 'dist/index.js', 'dist/index.js.map',
+        'dist/index.mjs', 'dist/index.cjs', 'dist/nested/index.d.ts.map']) {
+        const file = prefix + jinja + name
+        assert(matches(file), platform + '-' + arch + ': missing ' + file)
+      }
+    }
     for (const entry of ['@huggingface/transformers/dist/transformers.node.mjs',
       '@huggingface/transformers/dist/transformers.node.cjs', 'kokoro-js/dist/kokoro.js',
       'kokoro-js/dist/kokoro.cjs', 'kokoro-js/voices/af_heart.bin', 'node-llama-cpp/dist/index.js']) {
@@ -45,19 +65,52 @@ async function verifyNativeModuleFilters(source, destination) {
     }
     assert.equal(matches('node_modules/naudiodon/build/Release/naudiodon.node'), platform !== 'win',
       `${platform}-${arch}: PortAudio binding availability`)
+    if (platform === 'mac' && arch === 'arm64') {
+      const mac = { ...config.mac, files: require('./mac-portaudio.cjs').withoutPortAudio(config.mac.files) }
+      const omitted = getNodeModuleFileMatcher(source, destination, expand, mac, info).createFilter()
+      for (const file of ['naudiodon/index.js', 'naudiodon/build/Release/libportaudio.dylib',
+        'naudiodon/build/Release/naudiodon.node', 'segfault-handler/build/Release/segfault-handler.node',
+        'bindings/bindings.js', 'onnxruntime-node/dist/binding.js']) {
+        const relative = 'node_modules/' + file
+        assert.equal(omitted(path.join(source, relative), {
+          moduleFullFilePath: path.normalize(relative), isDirectory: () => false
+        }), !/^(naudiodon|segfault-handler)\//.test(file), 'Optional Mac audio filter: ' + file)
+      }
+    }
     for (const entry of ['onnxruntime-web/dist/ort.min.mjs', '@huggingface/transformers/dist/transformers.web.js',
-      'kokoro-js/dist/kokoro.web.js', 'node-llama-cpp/llama/gitRelease.bundle',
-      'naudiodon/portaudio/bin/libportaudio.so.2', 'naudiodon/scratch/smokeSine.js', 'segfault-handler/example.js']) {
+      'kokoro-js/dist/kokoro.web.js', 'node-llama-cpp/llama/gitRelease.bundle', 'long/index.js',
+      '@huggingface/transformers/dist/ort-wasm-simd-threaded.wasm']) {
+      assert(!matches(`node_modules/${entry}`), `${platform}-${arch}: ${entry}`)
+    }
+    for (const entry of ['naudiodon/portaudio/bin/libportaudio.so.2', 'naudiodon/scratch/smokeSine.js', 'segfault-handler/example.js']) {
       assert.equal(matches(`node_modules/${entry}`), platform === 'linux', `${platform}-${arch}: ${entry}`)
     }
     for (const entry of ['@huggingface/transformers/src/transformers.js',
-      '@huggingface/transformers/types/transformers.d.ts', 'onnxruntime-node/script/install.js']) {
+      '@huggingface/transformers/types/transformers.d.ts']) {
+      assert(!matches(`node_modules/${entry}`), `${platform}-${arch}: ${entry}`)
+    }
+    for (const entry of ['onnxruntime-node/script/install.js']) {
       assert.equal(matches(`node_modules/${entry}`), platform !== 'mac', `${platform}-${arch}: ${entry}`)
     }
     for (const native of whisperDirs) {
       const keep = nativeDirs.includes(native)
       assert.equal(matches(`${whisperRoot}/${native}`, true), keep, `${platform}-${arch}: ${native}`)
       assert.equal(matches(`${whisperRoot}/${native}/whisper.node`), keep, `${platform}-${arch}: ${native}/whisper.node`)
+    }
+    for (const [os, variants] of [
+      ['mac', ['arm64-metal', 'x64']],
+      ['win', ['x64', 'x64-cuda', 'x64-cuda-ext', 'x64-vulkan']],
+      ['linux', ['x64', 'x64-cuda', 'x64-cuda-ext', 'x64-vulkan', 'arm64', 'arm64-vulkan']]
+    ]) {
+      for (const variant of variants) {
+        const base = 'node_modules/@node-llama-cpp/' + os + '-' + variant
+        const keep = os === platform && (variant === arch || variant.startsWith(arch + '-'))
+        for (const file of ['llama-addon.node', 'fallback/libggml.so.1', 'ggml-cuda.dll', 'libggml.dylib']) {
+          const binary = base + '/bins/' + os + '-' + variant + '/' + file
+          assert.equal(matches(binary), keep, platform + '-' + arch + ': ' + binary)
+        }
+        if (platform !== 'win' || keep) assert(matches(base + '/LICENSE'), base)
+      }
     }
     for (const os of ['darwin', 'linux', 'win32']) {
       for (const cpu of ['arm64', 'x64']) {

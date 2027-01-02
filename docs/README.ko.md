@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/4yuying/VocaLume/releases/tag/4.9.1"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="최신 릴리스"></a>
+  <a href="https://github.com/4yuying/VocaLume/releases/tag/5.0.0"><img src="https://img.shields.io/github/v/release/4yuying/VocaLume?label=release" alt="최신 릴리스"></a>
   <a href="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml"><img src="https://github.com/4yuying/VocaLume/actions/workflows/compatibility.yml/badge.svg" alt="호환성 및 안정성 검사"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-informational" alt="플랫폼: Windows, macOS">
   <img src="https://img.shields.io/badge/status-stable-brightgreen" alt="상태: 안정 버전">
@@ -36,6 +36,7 @@ VocaLume은 데스크톱 앱과 브라우저 확장 프로그램으로 구성됩
 
 **최근 업데이트**
 
+- **[5.0.0](./releases/5.0.0.md)** · 언어별로 음성 인식 모델을 기억합니다. 말을 시작할 때 첫 자막이 더 빨리 나타나며, 같은 브라우저 세션에서 페이지를 새로고침하면 번역을 다시 사용할 수 있습니다.
 - **[4.9.1](./releases/4.9.1.md)** · 원문과 번역을 함께 볼 때 같은 짧은 문단이 여러 번 나오면 첫 문단이 사라져도 다시 스크롤해 돌아왔을 때 나머지 문단에 번역이 표시됩니다. YouTube 플레이어가 바뀌면 이전 플레이어에서 늦게 도착한 소리를 버립니다. 녹음을 멈춰도 직접 조절한 음량이 유지됩니다. 데스크톱 앱의 의존 패키지 보안 문제도 수정했습니다.
 - **[4.9.0](./releases/4.9.0.md)** · 일본어 자막을 쉬는 지점에서 더 안정적으로 나누고, 음성이 없으면 자막을 자동으로 숨깁니다. 원문과 번역문의 글꼴, 채팅 번역문의 색상을 고를 수 있습니다. 웹페이지는 화면에 보이는 문단과 선택한 텍스트를 먼저 번역하며, 지원되는 Apple Silicon Mac에서는 여러 문단을 동시에 번역할 수 있습니다.
 - **[4.8.0](./releases/4.8.0.md)** · 번역을 끄고 원문만 볼 수 있습니다. YouTube에서는 탭의 다른 소리 없이 영상 소리만 자막으로 만들 수 있습니다. 끌어서 옮기는 플로팅 자막을 더 많은 사이트에서 지원합니다.
@@ -45,23 +46,25 @@ VocaLume은 데스크톱 앱과 브라우저 확장 프로그램으로 구성됩
 
 ## 다운로드
 
-**최신 버전: [VocaLume 4.9.1](https://github.com/4yuying/VocaLume/releases/tag/4.9.1)**. 내 컴퓨터에 맞는 파일을 고르세요. *Source code* 압축 파일은 필요 없습니다.
+**최신 버전: [VocaLume 5.0.0](https://github.com/4yuying/VocaLume/releases/tag/5.0.0)**. 내 컴퓨터에 맞는 파일을 고르세요. *Source code* 압축 파일은 필요 없습니다.
+
+**Apple Silicon Mac 업데이트 안내**　기존 VocaLume.app을 교체하기 전에 복사본을 보관하세요. 기존 앱에 포함된 Haas-ja를 쓰려면 새 앱의 모델 화면에서 해당 Q5 또는 Q8 옆의 가져오기를 누르고 복사해 둔 앱을 선택하세요.
 
 | 내 컴퓨터 | 설치 파일 |
 | --- | --- |
-| Windows x64 | [VocaLume.Setup.4.9.1.exe](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume.Setup.4.9.1.exe) |
-| Mac · Apple Silicon (M1–M5) | [VocaLume-4.9.1-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1-arm64.dmg) |
-| Mac · Intel | [VocaLume-4.9.1.dmg](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1.dmg) |
-| 브라우저 확장 프로그램 · Windows (Chrome／Edge) | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension-windows.zip) |
-| 브라우저 확장 프로그램 · 공용 (Chrome／Edge／Opera GX, Windows 연결 도구 포함) | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension.zip) |
-| 브라우저 확장 프로그램 · Firefox 140 이상(페이지·채팅 번역, 탭 음성 자막 미지원, [임시 설치](./firefox-extension-install.md)) | [vocalume-extension-firefox.zip](https://github.com/4yuying/VocaLume/releases/download/4.9.1/vocalume-extension-firefox.zip) |
-| Linux x64 · 실험적 | [VocaLume-4.9.1.AppImage](https://github.com/4yuying/VocaLume/releases/download/4.9.1/VocaLume-4.9.1.AppImage) |
+| Windows x64 | [VocaLume.Setup.5.0.0.exe](https://github.com/4yuying/VocaLume/releases/download/5.0.0/VocaLume.Setup.5.0.0.exe) |
+| Mac · Apple Silicon (M1–M5) | [VocaLume-5.0.0-arm64.dmg](https://github.com/4yuying/VocaLume/releases/download/5.0.0/VocaLume-5.0.0-arm64.dmg) |
+| Mac · Intel | [VocaLume-5.0.0.dmg](https://github.com/4yuying/VocaLume/releases/download/5.0.0/VocaLume-5.0.0.dmg) |
+| 브라우저 확장 프로그램 · Windows (Chrome／Edge) | [vocalume-extension-windows.zip](https://github.com/4yuying/VocaLume/releases/download/5.0.0/vocalume-extension-windows.zip) |
+| 브라우저 확장 프로그램 · 공용 (Chrome／Edge／Opera GX, Windows 연결 도구 포함) | [vocalume-extension.zip](https://github.com/4yuying/VocaLume/releases/download/5.0.0/vocalume-extension.zip) |
+| 브라우저 확장 프로그램 · Firefox 140 이상(페이지·채팅 번역, 탭 음성 자막 미지원, [임시 설치](./firefox-extension-install.md)) | [vocalume-extension-firefox.zip](https://github.com/4yuying/VocaLume/releases/download/5.0.0/vocalume-extension-firefox.zip) |
+| Linux x64 · 실험적 | [VocaLume-5.0.0.AppImage](https://github.com/4yuying/VocaLume/releases/download/5.0.0/VocaLume-5.0.0.AppImage) |
 
-어떤 Mac인지 모르겠다면 ** → 이 Mac에 관하여**에서 「칩」 또는 「프로세서」를 확인하세요. 설치 파일은 아직 코드 서명이 되어 있지 않아 Windows나 macOS에서 보안 경고가 나타날 수 있습니다. 릴리스 페이지의 `SHA256SUMS.txt`로 다운로드한 파일을 확인할 수 있습니다([방법, 영어](./installation.md#verify-downloads)).
+Mac 종류는 이 Mac에 관하여에서 확인하세요. Mac 앱은 임시 서명되었으며 Apple 공증을 받지 않았습니다. Windows 설치 파일은 서명되지 않았습니다. 릴리스 페이지의 `SHA256SUMS.txt`로 다운로드한 파일을 확인하세요([방법, 영어](./installation.md#verify-downloads)).
 
 ## 빠른 시작
 
-1. **데스크톱 앱을 설치**하고 처음 실행할 때 모델을 내려받습니다. 오디오 소스, 들리는 언어, 자막 언어를 고릅니다.
+1. **데스크톱 앱을 설치**하고 음성 언어를 선택하세요. 모델 화면에서 필요한 음성 인식 모델을 내려받고 사용을 누르세요. 번역 자막이 필요하면 번역 모델도 선택하세요.
 2. **웹사이트에서 쓰려면 확장 프로그램도 추가합니다.** ZIP을 계속 보관할 폴더에 압축 해제하고, `chrome://extensions`(Chrome), `edge://extensions`(Edge) 또는 `opera://extensions`(Opera GX)를 연 뒤 **개발자 모드**를 켜고 **압축해제된 확장 프로그램을 로드합니다**를 선택합니다.
 3. **확장 프로그램과 앱을 한 번 연결**하면 브라우저 자막에서 로컬 엔진을 쓸 수 있습니다: [Mac](./installation.md#connect-the-mac-app) · [Windows](./installation.md#connect-the-windows-app) (영어).
 4. **영상을 재생하고 자막을 시작**하거나, 지원 사이트에서 텍스트 번역을 켭니다. 번역된 답장을 확인한 뒤 직접 보내세요.
@@ -81,7 +84,7 @@ VocaLume은 데스크톱 앱과 브라우저 확장 프로그램으로 구성됩
 | **휴대폰으로 보기** | Tailscale Serve 비공개 링크와 페어링 코드로 휴대폰에서 실시간 자막과 텍스트 번역을 사용합니다. |
 | **방송하기** | OBS 브라우저 소스나 텍스트 파일로 자막을 표시합니다. Windows에서는 OBS 텍스트 소스로 바로 보낼 수도 있습니다. 번역만 또는 원문과 번역을 함께 표시할 수 있습니다. |
 | **맞춤 설정** | 채널별로 방송인 이름, 게임 용어, 방송 용어를 설정하고 자막 글꼴, 색상, 외곽선, 배경을 바꿀 수 있습니다. |
-| **엔진 선택** | 로컬 모델(PLaMo 3 Translate, Hy-MT3 1.8B, SenseVoice, Haas-ja) 또는 선택적으로 내 Gemini, OpenAI, Claude, 호환 API 키를 사용할 수 있습니다. |
+| **엔진 선택** | 로컬 모델(PLaMo 3 Translate, Hy-MT3 1.8B, SenseVoice, Haas-ja, Qwen3-ASR) 또는 선택적으로 내 Gemini, OpenAI, Claude, 호환 API 키를 사용할 수 있습니다. |
 
 <table>
   <tr>
@@ -99,7 +102,7 @@ VocaLume은 데스크톱 앱과 브라우저 확장 프로그램으로 구성됩
 | | 상태 |
 | --- | --- |
 | **Windows x64** | 데스크톱 앱과 확장 프로그램. 로컬 연결은 Chrome과 Edge에서 확인했습니다([검수 보고서](./reports/windows-acceptance-2026-11-06.md)). |
-| **macOS** | Apple Silicon 및 Intel 빌드. 브라우저 연결은 Chrome과 Opera GX에서 확인했습니다. Apple Silicon 빌드에는 일본어 음성 인식용 Haas-ja Q8_0이 포함되어 있습니다. |
+| **macOS** | Apple Silicon 및 Intel 빌드. Chrome과 Opera GX에서 연결을 확인했습니다. Apple Silicon Mac과 Windows x64에서는 Haas-ja와 Qwen3-ASR을 따로 내려받을 수 있습니다. |
 | **Linux x64** | 실험적. 단독 앱 또는 브라우저 전용 모드로 사용할 수 있습니다. |
 | **iPhone** | 테스트 중이며 소스에서 빌드해야 합니다. 네이티브 앱([`iphone-app/`](../iphone-app/))과 YouTube 자막 웹 앱([`youtube-pwa/`](../youtube-pwa/)). |
 | **브라우저 전용 자막** | WebGPU와 네트워크 번역이 필요합니다. |

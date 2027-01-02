@@ -79,3 +79,64 @@ it('accepts punctuation-only agreement but never treats a changed negative or te
  cache.remember(speech,16000,evidence,{...result,text:'今日は行きませんでした。'})
  expect(cache.reuse(audio,16000,evidence)).toBeNull()
 })
+
+it.each([
+ {name:'quiet extension',next:evidence,peak:0,expected:result},
+ {name:'later speech end',next:{...evidence,speechEndSample:17000},peak:0,expected:null},
+ {name:'longer speech',next:{...evidence,speechSeconds:1.05},peak:0,expected:null},
+ {name:'unreported sound',next:evidence,peak:.2,expected:null},
+ {name:'invalid sample',next:evidence,peak:NaN,expected:null}
+])('checks the interval between agreeing previews: $name',({next,peak,expected})=>{
+ const cache=new RecognitionCheckpoint(), padded=audio.slice()
+ cache.remember(padded.slice(0,16000),16000,evidence,result)
+ padded[16500]=peak
+ cache.remember(padded.slice(0,17600),16000,next,result)
+ expect(cache.reuse(padded,16000,next)).toEqual(expected)
+})
+
+it('limits a completed subsecond preview to its exact local final',()=>{
+ const cache=new RecognitionCheckpoint()
+ const engine={id:'speech',name:'speech',isOffline:true,warming:false,
+  async initialize(){},async dispose(){},async processAudio(){return result}}
+ const short=audio.slice(0,12288)
+ short.fill(0,8192)
+ const cue={segment:'tab:1',speechSeconds:.512,speechEndSample:8192,captureStartSample:0,captureEndSample:short.length}
+ cache.remember(short,16000,cue,result,'ja',engine)
+ expect(cache.reuse(short.slice(),16000,{...cue},'ja',engine)).toEqual(result)
+ expect(cache.reuse(short,16000,cue,'ja')).toBeNull() // another preview
+ expect(cache.reuse(short,16000,cue,'ja',{...engine})).toBeNull()
+ expect(cache.reuse(short,16000,cue,'ja:terms',engine)).toBeNull()
+ expect(cache.reuse(short,16000,{...cue,continuationExpected:true},'ja',engine)).toBeNull()
+ engine.warming=true
+ expect(cache.reuse(short,16000,cue,'ja',engine)).toBeNull()
+ engine.warming=false
+ const more=new Float32Array(short.length+1)
+ more.set(short)
+ expect(cache.reuse(more,16000,{...cue,captureEndSample:more.length},'ja',engine)).toBeNull()
+ short[4000]=.3
+ expect(cache.reuse(short,16000,cue,'ja',engine)).toBeNull()
+ for(const invalid of [{...cue,captureStartSample:undefined},{...cue,captureEndSample:1},{...cue,speechSeconds:.7}]){
+  cache.remember(short,16000,invalid,result,'ja',engine)
+  expect(cache.reuse(short,16000,invalid,'ja',engine)).toBeNull()
+ }
+ cache.remember(short,16000,cue,{...result,isFinal:false},'ja',engine)
+ expect(cache.reuse(short,16000,cue,'ja',engine)).toBeNull()
+ engine.isOffline=false
+ cache.remember(short,16000,cue,result,'ja',engine)
+ engine.isOffline=true
+ expect(cache.reuse(short,16000,cue,'ja',engine)).toBeNull()
+})
+
+it('never counts a short preview as a second vote for quiet growth',()=>{
+ const cache=new RecognitionCheckpoint()
+ const engine={id:'speech',name:'speech',isOffline:true,async initialize(){},async dispose(){},async processAudio(){return result}}
+ const short=audio.slice(0,15872)
+ const cue={segment:'tab:1',speechSeconds:.992,speechEndSample:short.length,captureStartSample:0,captureEndSample:short.length}
+ const longer=new Float32Array(16000)
+ longer.set(short)
+ const padded=new Float32Array(24000)
+ padded.set(longer)
+ cache.remember(short,16000,cue,result,'ja',engine)
+ cache.remember(longer,16000,{...cue,captureEndSample:longer.length},result,'ja',engine)
+ expect(cache.reuse(padded,16000,{...cue,captureEndSample:padded.length},'ja',engine)).toBeNull()
+})

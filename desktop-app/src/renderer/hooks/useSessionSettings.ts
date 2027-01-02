@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { bool } from './settingsCastUtils'
 import type { AudioSource, UseAudioCaptureReturn } from './useAudioCapture'
 import type { UseNoiseSuppressionReturn } from './useNoiseSuppression'
@@ -13,7 +13,7 @@ export interface SessionSettingsState {
   setIsRunning: (v: boolean) => void
   isStarting: boolean
   setIsStarting: (v: boolean) => void
-  sessionDuration: string
+  sessionStartedAt: number | null
   sessions: Array<{ id: string; startedAt: number; engineMode: string; entryCount: number }>
 
   lastTranscriptPath: string | null
@@ -56,9 +56,7 @@ export function useSessionSettings(): SessionSettingsState {
   const [status, setStatus] = useState('Ready')
   const [isRunning, setIsRunning] = useState(false)
   const [isStarting, setIsStarting] = useState(false)
-  const [sessionDuration, setSessionDuration] = useState('')
-  const sessionTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
-  const sessionStartRef = useRef<number | null>(null)
+  const [sessionStartedAt, setSessionStartedAt] = useState<number | null>(null)
   const [sessions, setSessions] = useState<Array<{ id: string; startedAt: number; engineMode: string; entryCount: number }>>([])
 
   const [lastTranscriptPath, setLastTranscriptPath] = useState<string | null>(null)
@@ -74,33 +72,10 @@ export function useSessionSettings(): SessionSettingsState {
   const noiseSuppression = useNoiseSuppression()
   const audio = useAudioCapture(noiseSuppression.enabled ? noiseSuppression : undefined, streamingIntervalMs)
 
-  // --- Timer helpers ---
-  const formatDuration = useCallback((ms: number): string => {
-    const totalSec = Math.floor(ms / 1000)
-    const h = Math.floor(totalSec / 3600)
-    const m = Math.floor((totalSec % 3600) / 60)
-    const s = totalSec % 60
-    if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-    return `${m}:${String(s).padStart(2, '0')}`
-  }, [])
+  // Keep the start time across panel changes. Only the duration label needs a clock.
+  const startSessionTimer = useCallback(() => setSessionStartedAt(Date.now()), [])
+  const stopSessionTimer = useCallback(() => setSessionStartedAt(null), [])
 
-  const startSessionTimer = useCallback(() => {
-    sessionStartRef.current = Date.now()
-    sessionTimerRef.current = setInterval(() => {
-      if (sessionStartRef.current) {
-        setSessionDuration(formatDuration(Date.now() - sessionStartRef.current))
-      }
-    }, 1000)
-  }, [formatDuration])
-
-  const stopSessionTimer = useCallback(() => {
-    if (sessionTimerRef.current) {
-      clearInterval(sessionTimerRef.current)
-      sessionTimerRef.current = null
-    }
-    sessionStartRef.current = null
-    setSessionDuration('')
-  }, [])
 
   // Load noise suppression setting and check crashed session on mount
   useEffect(() => {
@@ -178,20 +153,11 @@ export function useSessionSettings(): SessionSettingsState {
     })
   }, [isRunning, audio.isCapturing])
 
-  // Cleanup session timer on unmount
-  useEffect(() => {
-    return () => {
-      if (sessionTimerRef.current) {
-        clearInterval(sessionTimerRef.current)
-      }
-    }
-  }, [])
-
   return {
     status, setStatus,
     isRunning, setIsRunning,
     isStarting, setIsStarting,
-    sessionDuration,
+    sessionStartedAt,
     sessions,
     lastTranscriptPath, setLastTranscriptPath,
     summaryText, setSummaryText,

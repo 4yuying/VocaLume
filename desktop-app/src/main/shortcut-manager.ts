@@ -1,5 +1,7 @@
 import { globalShortcut, clipboard } from 'electron'
 import { store } from './store'
+import { getMdmConfig } from './mdm-config'
+import { profileFor } from '../model-catalog'
 import type { AppContext } from './app-context'
 import { createLogger } from './logger'
 import { toggleSubtitleEditMode } from './ipc/display-ipc'
@@ -147,12 +149,9 @@ export function registerGlobalShortcuts(ctx: AppContext): () => void {
 
   // Switch language pair
   tryRegister('switch-languages', shortcuts['switch-languages'], () => {
-    const currentSource = store.get('sourceLanguage')
-    const currentTarget = store.get('targetLanguage')
-    if (currentTarget === 'yue' && (ctx.pipeline?.active || ctx.pipelineStarting)) {
-      ctx.mainWindow?.webContents.send('status-update', 'Stop Cantonese captions before switching languages.')
-      return
-    }
+    const live = ctx.pipeline?.active ? ctx.pipeline : null
+    const currentSource = live?.captionPair?.source ?? store.get('sourceLanguage')
+    const currentTarget = live?.captionPair?.target ?? store.get('targetLanguage')
 
     // Find current pair index, then advance to next
     const currentIdx = LANGUAGE_PAIRS.findIndex(
@@ -160,6 +159,31 @@ export function registerGlobalShortcuts(ctx: AppContext): () => void {
     )
     const nextIdx = (currentIdx + 1) % LANGUAGE_PAIRS.length
     const next = LANGUAGE_PAIRS[nextIdx]
+
+    // setLanguageConfig retargets the existing decoder. It cannot load or
+    // verify a different profile, or renegotiate a browser/file session.
+    const config = live?.currentConfig
+    const changesSource = next.source !== currentSource
+    const fixedLanguage = /^(haas-ja-|kotoba-whisper$|korean-zipformer$|speech-qwen3$)/.test(config?.sttEngineId ?? '')
+    const personalSwitch = live && changesSource && !getMdmConfig().lockedSttEngine
+    const nextChoice = personalSwitch ? profileFor(store.get('speechSelections'), next.source) : undefined
+    // English Auto uses SenseVoice. Two unset choices can still require different decoders.
+    const changesEnglishEngine = personalSwitch && next.source === 'en' && !nextChoice &&
+      config?.sttEngineId !== 'sensevoice-sherpa'
+    // Japanese Auto on Apple Silicon needs Haas or Kotoba when coming from MLX Whisper.
+    const changesJapaneseEngine = personalSwitch && currentSource === 'auto' && next.source === 'ja' && !nextChoice &&
+      process.platform === 'darwin' && process.arch === 'arm64' && config?.sttEngineId === 'mlx-whisper'
+    const restartingQasr = !live && (ctx.pipeline?.state === 'initializing' || ctx.pipeline?.sessionStartTime != null) &&
+      ctx.pipeline?.currentConfig?.selectedSpeech === 'qasr'
+    if (ctx.pipelineStarting || restartingQasr || changesEnglishEngine || ctx.extensionConnected || (live && (
+      changesJapaneseEngine ||
+      ctx.pipelineInputOwner === 'file' || ctx.pipelineInputOwner === 'extension' ||
+      currentSource === 'yue' || currentTarget === 'yue' || config?.mode === 'e2e' ||
+      (changesSource && (fixedLanguage || config?.selectedSpeech !== nextChoice))
+    ))) {
+      ctx.mainWindow?.webContents.send('status-update', 'Stop captions before switching languages.')
+      return
+    }
 
     store.set('sourceLanguage', next.source)
     store.set('targetLanguage', next.target)

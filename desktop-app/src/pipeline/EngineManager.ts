@@ -70,22 +70,36 @@ class OptionalEngine<T extends EngineLifecycle> {
  * Extracted from TranslationPipeline to separate engine lifecycle from pipeline orchestration.
  */
 export class EngineManager {
-  private sttFactories = new Map<string, () => STTEngine>()
+  private sttFactories = new Map<string, (selected?: EngineConfig['selectedSpeech']) => STTEngine>()
   private translatorFactories = new Map<string, () => TranslatorEngine>()
+  private qualityFactories = new Map<string, () => TranslatorEngine>()
   private e2eFactories = new Map<string, () => E2ETranslationEngine>()
   private diarizerFactories = new Map<string, () => SpeakerDiarizer>()
 
+  private lifecycle = 0
   sttEngine: STTEngine | null = null
   translator: TranslatorEngine | null = null
+  private failedCaptureTranslator: TranslatorEngine | null = null
+
+  get captureTranslatorFailed(): boolean {
+    return !!this.translator && this.translator === this.failedCaptureTranslator
+  }
+
   e2eEngine: E2ETranslationEngine | null = null
   private readonly draftStt = new OptionalEngine<STTEngine>()
   /** Secondary quality translator for adaptive routing (#547) */
   qualityTranslator: TranslatorEngine | null = null
+  private qualityLoad?: {
+    id: string
+    owner?: AbortSignal
+    cancel: AbortController
+    done: Promise<void>
+  }
   /** Speaker diarizer for multi-speaker identification (#549) */
   private readonly diarizer = new OptionalEngine<SpeakerDiarizer>()
   config: EngineConfig | null = null
 
-  registerSTT(id: string, factory: () => STTEngine): void {
+  registerSTT(id: string, factory: (selected?: EngineConfig['selectedSpeech']) => STTEngine): void {
     this.sttFactories.set(id, factory)
   }
 
@@ -96,8 +110,10 @@ export class EngineManager {
     return factory()
   }
 
-  registerTranslator(id: string, factory: () => TranslatorEngine): void {
+  registerTranslator(id: string, factory: () => TranslatorEngine, forQuality?: () => TranslatorEngine): void {
     this.translatorFactories.set(id, factory)
+    if (forQuality) this.qualityFactories.set(id, forQuality)
+    else this.qualityFactories.delete(id)
   }
 
   registerE2E(id: string, factory: () => E2ETranslationEngine): void {
@@ -115,6 +131,15 @@ export class EngineManager {
   async initializeEngines(config: EngineConfig, emitter: EventEmitter, sourceLanguage: SourceLanguage = 'auto', signal?: AbortSignal): Promise<void> {
     signal?.throwIfAborted()
     this.config = config
+    const owner = this.lifecycle
+    // A factory may resolve after stop and even after the next session has started.
+    const requireOwner = (candidate?: EngineLifecycle): void => {
+      if (owner === this.lifecycle) return
+      if (candidate && candidate !== this.sttEngine && candidate !== this.translator && candidate !== this.e2eEngine) {
+        void disposeEngine(candidate)
+      }
+      throw new Error('Engine startup stopped')
+    }
 
     if (config.mode === 'cascade') {
       const sttId = config.sttEngineId
@@ -128,37 +153,61 @@ export class EngineManager {
       if (!sttFactory) throw new Error(`STT engine not found: ${sttId}`)
       if (translatorId !== 'transcription-only' && !translatorFactory) throw new Error(`Translator engine not found: ${translatorId}`)
 
+      let speechReady = false
       try {
         emitter.emit('engine-loading', 'Loading STT model...')
-        this.sttEngine = await Promise.resolve(sttFactory())
-        this.sttEngine.setLanguage?.(sourceLanguage)
-        const stt = this.sttEngine
+        const stt = await Promise.resolve(sttFactory(config.selectedSpeech))
+        requireOwner(stt)
+        this.sttEngine = stt
+        stt.setLanguage?.(sourceLanguage)
         signal?.throwIfAborted()
         const startWithCapture = config.separateLiveVoices ||
-          (config.parallelHaasStartup && config.overlapLocalStream && translatorId === 'plamo-3')
+          ((config.parallelHaasStartup || config.browserHaasStartup) && config.overlapLocalStream && translatorId === 'plamo-3')
+        const speechFailed = (error: unknown): void => {
+          if (owner !== this.lifecycle || this.sttEngine !== stt) return
+          // A tab can switch to transcription while still using this recognizer.
+          emitter.emit('recognizer-failed', error)
+          if (!signal?.aborted) emitter.emit('error', error)
+        }
         const capturing = startWithCapture && stt.id === 'haas-ja-fast' && stt.isOffline &&
-          stt.startDuringCapture?.(error => {
-            if (!signal?.aborted && this.sttEngine === stt) emitter.emit('error', error)
-          })
+          stt.startDuringCapture?.(speechFailed, config.browserHaasStartup === true)
         if (!capturing) {
-          await this.withTimeout(stt.initialize(), ENGINE_INIT_TIMEOUT_MS, 'STT initialization')
+          // Adaptive routing can require serial startup even on a live browser tab.
+          // Preserve the normal wait, cancellation and failure handler in that case.
+          let startup: Promise<void>
+          if (config.selectedSpeech === 'qasr') startup = stt.initialize(signal)
+          else if (config.tabCapture && sttId === 'haas-ja-fast' && sourceLanguage === 'ja' && stt.initializeForTab) {
+            startup = stt.initializeForTab()
+          } else startup = stt.initialize()
+          await this.withTimeout(startup, ENGINE_INIT_TIMEOUT_MS, 'STT initialization')
+          requireOwner()
+          stt.watchRuntimeFailure?.(speechFailed)
         }
 
+        speechReady = true
         signal?.throwIfAborted()
         if (!translatorFactory || translatorId === 'transcription-only') return
         emitter.emit('engine-loading', 'Initializing translator...')
-        this.translator = await Promise.resolve(translatorFactory())
+        const translator = await Promise.resolve(translatorFactory())
+        requireOwner(translator)
+        this.translator = translator
         signal?.throwIfAborted()
-        const translator = this.translator
         const overlapping = config.overlapLocalStream && isLocalCaptionTranslator(translator.id) && translator.isOffline &&
           translator.startDuringCapture?.(error => {
-            if (!signal?.aborted && this.translator === translator) emitter.emit('error', error)
+            if (owner !== this.lifecycle || this.translator !== translator) return
+            // The browser may keep the recognizer while suspending translation.
+            // A cancelled startup owner must stay silent, but the model is still unusable.
+            this.failedCaptureTranslator = translator
+            if (signal?.aborted) return
+            emitter.emit('translator-failed', error)
+            emitter.emit('error', error)
           })
         if (!overlapping) {
           // Allow time for the 1.35 GB first download before the UI deadline.
           const timeout = translator.id === 'hunyuan-mt-3' || translator.id === 'hunyuan-mt-3-cantonese'
             ? 14 * 60_000 : ENGINE_INIT_TIMEOUT_MS
           await this.withTimeout(translator.initialize(), timeout, 'Translator initialization')
+          requireOwner()
         }
 
         // Wire up draft callback for hybrid translator (#235)
@@ -168,7 +217,13 @@ export class EngineManager {
           })
         }
       } catch (err) {
+        if (owner !== this.lifecycle) throw err
         await this.disposeEngines()
+        if (!speechReady && config.selectedSpeech && !signal?.aborted) {
+          const failure = new Error('所選語音模型無法啟動，請在 App 模型庫確認安裝或重選。', { cause: err })
+          failure.name = 'SelectedSpeechError'
+          throw failure
+        }
         throw err
       }
     } else if (config.mode === 'e2e') {
@@ -179,9 +234,12 @@ export class EngineManager {
       if (!e2eFactory) throw new Error(`E2E engine not found: ${e2eId}`)
 
       emitter.emit('engine-loading', 'Loading translation model...')
-      this.e2eEngine = await Promise.resolve(e2eFactory())
+      const e2e = await Promise.resolve(e2eFactory())
+      requireOwner(e2e)
+      this.e2eEngine = e2e
       signal?.throwIfAborted()
-      await this.withTimeout(this.e2eEngine.initialize(), ENGINE_INIT_TIMEOUT_MS, 'E2E engine initialization')
+      await this.withTimeout(e2e.initialize(), ENGINE_INIT_TIMEOUT_MS, 'E2E engine initialization')
+      requireOwner()
     }
   }
 
@@ -189,14 +247,62 @@ export class EngineManager {
    * Initialize a secondary quality translator for adaptive routing (#547).
    * Called separately from initializeEngines since it's optional.
    */
-  async initQualityTranslator(engineId: string, emitter: EventEmitter): Promise<void> {
-    const factory = this.translatorFactories.get(engineId)
+  async initQualityTranslator(engineId: string, emitter: EventEmitter, signal?: AbortSignal): Promise<void> {
+    signal?.throwIfAborted()
+    const pending = this.qualityLoad
+    if (pending) {
+      if (pending.id === engineId && pending.owner === signal) return pending.done
+      throw new Error('Another quality translator is loading')
+    }
+    if (this.qualityTranslator?.id === engineId) return
+    if (this.qualityTranslator) throw new Error('Dispose the current quality translator before replacing it')
+    const factory = this.qualityFactories.get(engineId) ?? this.translatorFactories.get(engineId)
     if (!factory) throw new Error(`Quality translator engine not found: ${engineId}`)
 
-    emitter.emit('engine-loading', 'Loading quality translation model for adaptive routing...')
-    this.qualityTranslator = await Promise.resolve(factory())
-    await this.withTimeout(this.qualityTranslator.initialize(), ENGINE_INIT_TIMEOUT_MS, 'Quality translator initialization')
-    log.info(`Quality translator initialized: ${engineId}`)
+    const cancel = new AbortController()
+    const turn = signal ? AbortSignal.any([signal, cancel.signal]) : cancel.signal
+    let candidate: TranslatorEngine | undefined
+    const stopped = Promise.withResolvers<never>()
+    const onAbort = () => {
+      stopped.reject(turn.reason)
+      try { candidate?.cancelPendingLoad?.() } catch (err) { log.warn('Quality load cancellation failed', err) }
+    }
+    turn.addEventListener('abort', onAbort, { once: true })
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // Register ownership before invoking even a synchronous factory or listener.
+    const loading = Promise.resolve().then(async () => {
+      turn.throwIfAborted()
+      emitter.emit('engine-loading', 'Loading quality translation model for adaptive routing...')
+      turn.throwIfAborted()
+      const engine = await Promise.resolve(factory())
+      if (engine === this.translator) throw new Error('The quality factory returned the primary translator')
+      candidate = engine
+      turn.throwIfAborted()
+      // A stale quality preference must not send longer captions off device.
+      if (this.translator?.isOffline && !engine.isOffline) throw new Error('Offline captions require an offline quality engine')
+      timer = setTimeout(() => cancel.abort(new Error(
+        `Quality translator initialization timed out after ${ENGINE_INIT_TIMEOUT_MS / 1000}s`
+      )), ENGINE_INIT_TIMEOUT_MS)
+      await engine.initialize()
+      return engine
+    })
+    const done = Promise.race([loading, stopped.promise]).then(engine => {
+      turn.throwIfAborted()
+      this.qualityTranslator = engine
+      log.info(`Quality translator initialized: ${engineId}`)
+    }).catch(error => {
+      // Shared workers must not be terminated. A late acquire still owns
+      // one reference, so dispose only once its initialization settles.
+      const retire = () => disposeEngine(candidate ?? null)
+      void loading.then(retire, retire)
+      throw error
+    }).finally(() => {
+      clearTimeout(timer)
+      turn.removeEventListener('abort', onAbort)
+      if (this.qualityLoad?.cancel === cancel) this.qualityLoad = undefined
+    })
+    this.qualityLoad = { id: engineId, owner: signal, cancel, done }
+    return done
   }
 
   getDraftStt(engineId: string): STTEngine | null {
@@ -224,18 +330,23 @@ export class EngineManager {
   /** Hand the loaded caption translator to another owner instead of disposing it. */
   detachTranslator(id: string): TranslatorEngine | null {
     const translator = this.translator
-    if (!translator || translator.id !== id) return null
+    if (!translator || translator.id !== id || this.captureTranslatorFailed) return null
     this.translator = null
     return translator
   }
 
   /** Dispose all active engines and clear references */
   async disposeEngines(): Promise<void> {
+    this.lifecycle++
+    const pending = this.qualityLoad
+    this.qualityLoad = undefined
+    pending?.cancel.abort()
     const optionalDisposal = this.releaseOptionalEngines()
     const engines = [
       this.sttEngine, this.translator, this.e2eEngine, this.qualityTranslator
     ]
     this.sttEngine = null
+    this.failedCaptureTranslator = null
     this.translator = null
     this.e2eEngine = null
     this.qualityTranslator = null

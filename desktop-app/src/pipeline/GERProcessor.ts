@@ -35,11 +35,14 @@ const facts = (value: string): string => (value.normalize('NFKC').match(
   /\d+(?:[.,]\d+)*|[〇零一二三四五六七八九十百千万億]+(?=人|円|年|月|日|時|分|秒|割|件|個|%|パーセント)|ません|ない|なかった|不|沒|没|未|否|上回|下回|上昇|低下|増加|減少/gu
 ) ?? []).join('|')
 
+const MAX_EDIT_UNITS = 160
+const editUnits = (normalized: string): string[] => Array.from(normalized.replace(/[\p{P}\s]/gu, ''))
+
 function faithfulSmallEdit(original: string, candidate: string): boolean {
   if (facts(original) !== facts(candidate)) return false
-  const before = Array.from(original.normalize('NFKC').replace(/[\p{P}\s]/gu, ''))
-  const after = Array.from(candidate.normalize('NFKC').replace(/[\p{P}\s]/gu, ''))
-  if (before.length > 160 || after.length > 160) return false
+  const before = editUnits(original.normalize('NFKC'))
+  const after = editUnits(candidate.normalize('NFKC'))
+  if (before.length > MAX_EDIT_UNITS || after.length > MAX_EDIT_UNITS) return false
   const limit = Math.min(6, Math.max(2, Math.floor(before.length / 5)))
   if (Math.abs(before.length - after.length) > limit) return false
   let row = Array.from({ length: after.length + 1 }, (_, index) => index)
@@ -57,6 +60,7 @@ export interface GERDeps {
   readonly emitter: EventEmitter
   getTranslator(): TranslatorEngine | null
   getGlossary(): GlossaryEntry[]
+  rewritesCantonese?(): boolean
   /** Current pipeline session generation — used to drop stale async emits (#719) */
   getGeneration?(): number
   getConfigurationRevision?(): number
@@ -133,6 +137,10 @@ export class GERProcessor {
       return
     }
 
+    // No edit can pass the source limit. Count code points only for potentially long cues.
+    const normalized = sttText.trim().normalize('NFKC')
+    if (normalized.length > MAX_EDIT_UNITS && editUnits(normalized).length > MAX_EDIT_UNITS) return
+
     this.pendingTimestamp = timestamp
     const revision = this.revision
     const controller = new AbortController()
@@ -189,7 +197,7 @@ export class GERProcessor {
     if (!current()) return
 
     const gerMs = performance.now() - t0
-    log.info(`GER: ${gerMs.toFixed(0)}ms "${sttText}" → "${correctedText}"`)
+    log.info(`GER: ${gerMs.toFixed(0)}ms`)
 
     // Only proceed if the correction actually changed the text
     const trimmedOriginal = sttText.trim()
@@ -207,7 +215,13 @@ export class GERProcessor {
     }
 
     let translatedText: string
-    if (language === targetLanguage) {
+    if (language === 'zh' && targetLanguage === 'zh' && this.deps.rewritesCantonese?.()) {
+      // SSBD can copy same-language input. Keep the written final if the rewrite echoes the source.
+      translatedText = await translator.translate(trimmedCorrected, language, targetLanguage, {
+        cantoneseToWrittenChinese: true, previousSegments: [], glossary, signal
+      })
+      if (translatedText.trim() === trimmedCorrected) return
+    } else if (language === targetLanguage) {
       translatedText = trimmedCorrected
     } else {
       const context = { glossary, previousSegments: [], signal }
@@ -236,7 +250,7 @@ export class GERProcessor {
       return
     }
 
-    log.info(`GER corrected: "${trimmedOriginal}" → "${trimmedCorrected}" → "${translatedText}"`)
+    log.info('GER: caption correction ready')
     this.deps.emitter.emit('ger-corrected', result)
   }
 }

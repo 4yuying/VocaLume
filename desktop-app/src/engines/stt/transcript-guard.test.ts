@@ -13,6 +13,19 @@ it('keeps brief repeated reactions and normal fast speech', () => {
  expect(isImplausibleTranscript('ご視聴ありがとうございました', 2)).toBe(false)
 })
 
+it('preserves duration, punctuation and UTF-16 loop limits even for very short replies', () => {
+  for (const seconds of [0, -1, Infinity, NaN]) expect(isImplausibleTranscript('OK', seconds)).toBe(true)
+  for (const unit of ['ab', '行、く ', '📻']) {
+    expect(isImplausibleTranscript(unit.repeat(12), 1)).toBe(false)
+    expect(isImplausibleTranscript(unit.repeat(14), 1)).toBe(true)
+    expect(isImplausibleTranscript(unit.repeat(14), 2)).toBe(false)
+    expect(isImplausibleTranscript(unit.repeat(16), 2)).toBe(true)
+  }
+  const unique = Array.from({ length: 49 }, (_, i) => String.fromCharCode(0x4e00 + i)).join('')
+  expect(isImplausibleTranscript(unique.slice(1), .25)).toBe(false)
+  expect(isImplausibleTranscript(unique, .25)).toBe(true)
+})
+
 it('rejects a whole-transcript outro artifact but keeps genuine speech', () => {
   expect(isOutroArtifact('ご視聴ありがとうございました')).toBe(true)
   expect(isOutroArtifact('ご視聴ありがとうございました。')).toBe(true)
@@ -65,6 +78,15 @@ it('accepts a guided capture only with valid positions', async () => {
   expect(speechEvidenceFor(1, 2, { ...window, guided: true })?.guided).toBe(true)
   expect(speechEvidenceFor(1, 2, { ...window, guided: 'true' })).not.toHaveProperty('guided')
   expect(speechEvidenceFor(1, 2, { ...window, captureEndSample: 1, guided: true })).not.toHaveProperty('guided')
+})
+
+it('accepts an extra look only in an open, guided caption', async () => {
+  const { speechEvidenceFor } = await import('./transcript-guard')
+  const window = { segment: 'session:1', speechEndSample: 12000, captureStartSample: 128000, captureEndSample: 160000 }
+  expect(speechEvidenceFor(1, 2, { ...window, guided: true, glance: true })?.glance).toBe(true)
+  for (const wrong of [{ guided: true, glance: true, final: true }, { guided: true, glance: 'true' }, { glance: true }]) {
+    expect(speechEvidenceFor(1, 2, { ...window, ...wrong })).not.toHaveProperty('glance')
+  }
 })
 
 it('rejects further video sign-offs and subtitle credits, not everyday farewells', () => {

@@ -1,31 +1,51 @@
 import {completeSentence, unfinishedSentence} from './sentence-boundary.mjs';
 
+const restorable=text=>/[。！？.!?][」』）)]*$/u.test(text.trim())&&!unfinishedSentence(text);
+
 // Keep all recognized clauses until their translation has actually been shown.
 // A rolling ASR result may contain several sentences on its very first update.
 export class CueCursor {
  constructor(){this.reset();}
  reset(){this.id=null;this.delivered=null;}
- markDelivered(id,fullText,shownText){
+ confirm(item){if(this.delivered?.item===item)this.delivered.previous=null;}
+ markDelivered(id,fullText,shownText,item){
   if(id!==this.id||!fullText||!shownText)return;
-  this.delivered={fullText,shownText};
+  // A clipped preview can finish translating before the full reading returns.
+  // Keep the last complete pair across the clip, never a chain of fragments.
+  const last=this.delivered;
+  const pair=last&&restorable(last.shownText)?last:last?.previous;
+  const previous=!item?.final&&pair?.item&&!pair.item.final&&(
+   (fullText.length>pair.fullText.length&&fullText.startsWith(pair.fullText))||
+   (pair.fullText.startsWith(fullText)&&!restorable(shownText))
+  )?pair:null;
+  this.delivered={fullText,shownText,item,previous};
  }
- select(text,id){
+ select(text,id){return this.resolve(text,id).text;}
+ resolve(text,id,allowRetraction=false){
+  const full={text:text.trim()};
   if(id!==this.id){this.id=id;this.delivered=null;}
   const delivered=this.delivered;
-  if(!delivered||!/[。！？.!?][」』）)]*$/u.test(delivered.shownText.trim()))return text.trim();
+  if(allowRetraction&&delivered?.item&&!delivered.item.final){
+   for(let prior=delivered.previous;prior;prior=prior.previous){
+    if(prior.fullText!==full.text)continue;
+    this.delivered=prior;
+    return {text:prior.shownText,confirmed:prior.item,retracted:true};
+   }
+  }
+  if(!delivered||!/[。！？.!?][」』）)]*$/u.test(delivered.shownText.trim()))return full;
   let normalized='',prefix='';const positions=[];
   for(let i=0;i<text.length;i++)if(!/[\p{P}\s]/u.test(text[i])){normalized+=text[i];positions.push(i);}
   prefix=delivered.fullText.replace(/[\p{P}\s]/gu,'');
   // If the recognizer revised an earlier word, do not guess which text was
   // already translated: return the complete hypothesis for correction.
-  if(!prefix||!normalized.startsWith(prefix))return text.trim();
+  if(!prefix||!normalized.startsWith(prefix))return full;
   const next=normalized.slice(prefix.length);
-  if(!next)return delivered.shownText;
+  if(!next)return {text:delivered.shownText,confirmed:delivered.item};
   // A short or dependent ending may negate/reverse an apparently complete
   // first hypothesis. Translate it with the prior context rather than dropping
   // it or treating an orphan suffix as a complete new sentence.
-  if(next.length<4||unfinishedSentence(delivered.shownText)||/^(?:つもり|予定|わけ|はず)(?:は|が|じゃ|では|です|だ|で|も|な)/u.test(next))return text.trim();
-  return text.slice(positions[prefix.length]).trim();
+  if(next.length<4||unfinishedSentence(delivered.shownText)||/^(?:つもり|予定|わけ|はず)(?:は|が|じゃ|では|です|だ|で|も|な)/u.test(next))return full;
+  return {text:text.slice(positions[prefix.length]).trim(),after:delivered.item};
  }
 }
 

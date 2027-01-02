@@ -5,7 +5,8 @@
 
   const SUPPORTED = new Set(['ja', 'en', 'zh', 'ko', 'es', 'fr', 'de', 'pt', 'it', 'ru', 'th', 'vi', 'id', 'ar']);
   const LATIN_PAGE_LANGUAGES = new Set(['en', 'es', 'fr', 'de', 'pt', 'it', 'vi', 'id']);
-  const KANA = /[぀-ゟ゠-ヿㇰ-ㇿｦ-ﾟ]/gu;
+  // Shared punctuation such as ・ in a Chinese name is not evidence of Japanese.
+  const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/gu;
   const HAN = /[㐀-䶿一-鿿豈-﫿]/gu;
   const HANGUL = /[ᄀ-ᇿ㄰-㆏가-힯]/gu;
   const THAI = /[฀-๿]/gu;
@@ -63,11 +64,13 @@
 
   /** Visible text of an element, reading ruby base text only (furigana in <rt> is dropped). */
   function elementText(element, preserveLines = false) {
+    const denied = '[translate="no" i],.notranslate,[hidden],[inert],[aria-hidden="true" i],[contenteditable]:not([contenteditable="false" i]),form,dialog,[role="textbox" i],[role="dialog" i],input,textarea,select,[autocomplete],[data-private],[data-personal],[data-sensitive],[data-secret],[data-nosnippet],[data-no-translate]';
+    if (element?.ownerDocument?.designMode === 'on' || element?.isContentEditable || element?.closest?.(denied)) return '';
     let out = '';
     const walk = node => {
       if (node.nodeType === 3) { out += preserveLines ? node.nodeValue : node.nodeValue.replace(/[\r\n\t]+/gu, ' '); return; }
       if (node.nodeType !== 1) return;
-      if (SKIP_TAGS.has(node.tagName)) return;
+      if (SKIP_TAGS.has(node.tagName) || node.isContentEditable || node.matches?.(denied)) return;
       if (node.hasAttribute?.('data-vlr') || node.hasAttribute?.('hidden') ||
         node.matches?.('[translate="no"],.notranslate,[aria-hidden="true"],[contenteditable]:not([contenteditable="false"]),.jtl-social-translation,.jtl-social-controls')) return;
       if (node.tagName === 'BR') { out += '\n'; return; }
@@ -89,7 +92,14 @@
       const match = /^<\s*(\/?)\s*i(\d+)\s*>$/iu.exec(token);
       if (!match) { if (open) tags[tags.length - 1].text += token; else gaps[gaps.length - 1] += token; continue; }
       const id = Number(match[2]);
-      if (match[1]) { if (open !== id) return null; open = 0; gaps.push(''); continue; }
+      if (match[1]) {
+        if (open !== id) return null;
+        // Zero means no span is open. A stray closing zero is already stripped
+        // from the text, but must not shift the remaining gaps past the last slot.
+        if (open) gaps.push('');
+        open = 0;
+        continue;
+      }
       if (open || id < 1 || id > count || tags.some(tag => tag.id === id)) return null;
       open = id; tags.push({id, text: ''});
     }
@@ -319,15 +329,109 @@
     return value;
   }
 
+  // A plain paragraph may contain a visible URL. Undo edits only inside
+  // addresses already present in both source and draft, in draft order.
+  // No link is taken from the source or from the page's link attributes.
+  function polishLinkedProse(value, source, direction, report = false) {
+    const result = fluentProse(value, source, direction, report);
+    if (result === value || !/\b(?:https?:\/\/|www\.)/iu.test(value)) return result;
+    const link = /\b(?:https?:\/\/|www\.)[^\s<>"'“”‘’「」『』，。；！？、）)]+/giu;
+    const key = text => text.replace(/[.!?,;:]$/u, '');
+    const seen = new Set((source.match(link) || []).map(key));
+    const before = value.match(link) || [];
+    let index = 0;
+    const kept = result.replace(link, current => {
+      const original = before[index++];
+      return original && seen.has(key(original)) ? original : current;
+    });
+    return index === before.length ? kept : value;
+  }
+
+  // The model may round a scheduled time to the hour. Restore only
+  // explicit minutes for one unambiguous, matching clock. Never change
+  // the hour, infer a time of day, or choose between multiple readings.
+  function preserveMinutes(value, source, direction) {
+    if (!/[點時]/u.test(value) || !/(?:半|刻|時|[:：]|\bpast\b)/iu.test(source)) return value;
+    const han = ['','一','二','三','四','五','六','七','八','九','十','十一','十二'];
+    const hours = ['','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
+    const number = s => /^\d+$/u.test(s) ? Number(s) : Math.max(han.indexOf(s.replace('兩','二')), hours.indexOf(s.toLowerCase()));
+    const s = source.normalize('NFKC');
+    // Only one clause. Relative offsets can name the same hour for
+    // a different event (e.g. check-in instead of departure).
+    if (/[,，;；!?！？、]|[.。]\s*\S/u.test(s.replace(/\b([ap])\.m\./giu,'$1m'))) return value;
+    let hour, minute, period;
+    if (direction === 'en-zh') {
+      const m = /\b(?:(half|quarter) past (one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|(?:at|by) (0?[1-9]|1[012]):(15|30|45)(?=\s*(?:[ap]\.?m\b|in the (?:morning|afternoon|evening)\b|at night\b)))\b/iu.exec(s);
+      if (!m || /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight|half|quarter|min(?:ute)?s?|h(?:ou)?rs?|earlier|later|before|after|ahead|until|since|or|and|but|not|about|around|almost|approx\w*)\b/iu.test(s.replace(m[0],''))) return value;
+      hour = number(m[2] || m[3]);
+      minute = m[1] ? (/half/iu.test(m[1]) ? 30 : 15) : Number(m[4]);
+      const tail = s.slice(m.index + m[0].length).trim();
+      period = /^(?:p\.?m|in the (?:afternoon|evening)|at night|tonight)\b/iu.test(tail) ? 'pm'
+        : /^(?:a\.?m|in the morning|this morning)\b/iu.test(tail) ? 'am' : '';
+    } else {
+      const m = /([0-9一二三四五六七八九十]{1,3})時(半|15分|30分|45分)(?=$|[。、！？!?\sにをのはでが]|から|まで)/u.exec(s);
+      if (!m || /[0-9一二三四五六七八九十時分半頃約〜~]|前後|正午|深夜|以外|以前|以降|遅れ|早め/u.test(s.replace(m[0],''))) return value;
+      hour = number(m[1]);
+      minute = m[2] === '半' ? 30 : Number(m[2].slice(0,-1));
+      period = /午後|夕方|夜/u.test(s) ? 'pm' : /午前|朝/u.test(s) ? 'am' : '';
+    }
+    if (hour < 1 || hour > 12 || /\b(?:odds|ratio|score|clip|footage|playback|timestamp|recording|video|times? zones?)\b/iu.test(s)) return value;
+    const match = /(凌晨|清晨|早上|上午|下午|傍晚|晚上|晚間)\s*([0-9一二兩三四五六七八九十]{1,3})\s*([時點])(?:鐘(?=$|[。，、！？!?,.]))?(?!\s*[鐘半刻多餘前後左右許整幾上下分秒數心子零〇一二兩三四五六七八九十廿卅卌壹貳參肆伍陸柒捌玖拾0-9０-９])/u.exec(value);
+    // A title can itself be a clock reading. A separate event in the
+    // same sentence cannot supply missing minutes for a verbatim title.
+    if (match) {
+      // Sometimes the minute follows 過 without 分. Only a standalone
+      // number counts here, not the quantity in the following phrase.
+      if (/^\s*[過过]\s*[一二兩三四五六七八九十廿卅〇零]{1,3}\s*(?:$|[。，、！？!?,.])/u.test(value.slice(match.index + match[0].length))) return value;
+      const literal = text => ["''", '‘’', '《》', '〈〉'].some(([a,b]) => text.includes(a + match[0] + b));
+      if (literal(source) && literal(value)) return value;
+      // Minutes from the surrounding event do not belong to a longer,
+      // verbatim title either. Each side must have its own single intact pair.
+      if (source.includes(match[0]) && /['‘《〈]/u.test(value)) {
+        const title = /^([^'‘’《》〈〉]*)('\p{Script=Han}+'|‘\p{Script=Han}+’|《\p{Script=Han}+》|〈\p{Script=Han}+〉)([^'‘’《》〈〉]*)$/u;
+        const a = title.exec(source), b = title.exec(value);
+        if (a && b && match.index > b[1].length && match.index + match[0].length < b[1].length + b[2].length &&
+            a[2].slice(1,-1) === b[2].slice(1,-1) &&
+            ![a,b].some(m => /\p{Script=Latin}$/u.test(m[1]) || /^\p{Script=Latin}/u.test(m[3]))) return value;
+      }
+    }
+    if (!match || number(match[2]) !== hour ||
+        (period && period !== (/(?:下午|傍晚|晚上|晚間)/u.test(match[1]) ? 'pm' : 'am')) ||
+        /[點時刻半分秒:：0-9０-９]|[，,；;。]\s*\S|(?:早上|上午|下午|晚上|晚間|大約|大概|接近|差不多|將近|快到)/u.test(value.replace(match[0],''))) return value;
+    return value.replace(match[0], match[0].replace(/鐘$/u,'') + (minute === 30 ? '半' : minute === 15 ? '一刻' : '四十五分'));
+  }
+
+  // Preserve a single, verbatim Han name or title. A lone apostrophe,
+  // two possessives, mixed scripts and non-prose labels prove nothing.
+  function preserveQuotedLiteral(initial, value, source) {
+    // The only explicitly marked Han title is reproduced verbatim.
+    if (initial !== value && /[《〈]/u.test(initial)) {
+      const title = /^[^《》〈〉]*(《\p{Script=Han}+》|〈\p{Script=Han}+〉)[^《》〈〉]*$/u;
+      const quoted = title.exec(initial)?.[1];
+      if (quoted && quoted === title.exec(source)?.[1])
+        value = value.replace(/《[^《》〈〉]*》|〈[^《》〈〉]*〉/u, () => quoted);
+    }
+    if (initial === value || !/['‘]/u.test(initial) || !/[.!?。！？]$/u.test(source) ||
+        /[\p{N}\p{Cc}()[\]{}|_:;=\\/]/u.test(source + initial)) return value;
+    const pair = /^([^'‘’]*)('\p{Script=Han}+'|‘\p{Script=Han}+’)([^'‘’]*)$/u;
+    const a = pair.exec(source), b = pair.exec(initial);
+    if (!a || !b || a[2].slice(1,-1) !== b[2].slice(1,-1) ||
+        [a, b].some(m => /\p{Script=Latin}$/u.test(m[1]) || /^\p{Script=Latin}/u.test(m[3]))) return value;
+    // Restore only the quoted span. Retain corrections to the surrounding prose.
+    return value.replace(/'[^'‘’]*'|‘[^'‘’]*’/u, () => b[2]);
+  }
+
   // Only polish an eligible final paragraph. Preserve speech and glossaries.
   function fluentProse(value, source, direction, report = false) {
     if (!['en-zh', 'ja-zh'].includes(direction) ||
         /[「」『』“”"<>@#\x60]/u.test(source + value) ||
         /(?:さん|ちゃん|さま|くん|様)/u.test(source) ||
         /(?:\b([a-z]{2,})\s+\1\b|([ぁ-んァ-ン一-龥]{2,6})\2)/iu.test(source)) return value;
+    const initial = value;
     if (direction === 'ja-zh') value = omitAddedSpeaker(value, source, report);
     if (direction === 'en-zh') value = englishProse(value, source);
     value = preserveAge(value, source, direction);
+    value = preserveMinutes(value, source, direction);
     value = physicalTerms(value, source, direction);
     value = proseStructure(value, source, direction);
     // Taiwan phrase conversion also uses technical translations in prose.
@@ -342,10 +446,11 @@
         !/(?:麺|めん|パン|小麦|ラーメン|\b(?:noodles?|bread|flour|pasta|dough)\b)/iu.test(source)) {
       value = value.replace(/對麵(?![包粉食線糰條館湯團])/gu, '對面');
     }
-    return value.replace(/(仍然|已經|同時|其實|依然|原本|必須|只能|應該|可以|因此|於是|但是|如果|由於|後來|然後)\1(?=[\p{Script=Han}])/gu, '$1')
+    value = value.replace(/(仍然|已經|同時|其實|依然|原本|必須|只能|應該|可以|因此|於是|但是|如果|由於|後來|然後)\1(?=[\p{Script=Han}])/gu, '$1')
       .replace(/(?:可以能夠|能夠可以)(?=[\p{Script=Han}])/gu, '可以')
       .replace(/(?:依然仍然|仍然依然)(?=[\p{Script=Han}])/gu, '仍然')
       .replace(/(?:因為由於|由於因為)(?=[\p{Script=Han}])/gu, '因為');
+    return preserveQuotedLiteral(initial, value, source);
   }
 
   // Only a literal, current, visible first-party article paragraph may supply context.
@@ -492,7 +597,32 @@
     return document.visibilityState === 'visible' && articleAllowed(node) &&
       !!readableParagraph(node, blocks, run, direction);
   }
-  function articleHeading(owner, blocks, direction, run) {
+  // Only the normal visibility checks may select a reference for transport.
+  // For a reply already in flight, watch the approved text and its adjacency
+  // without requiring the reader to stay in the original viewport.
+  function articleHeading(owner, blocks, direction, run, remember) {
+    const heading = selectArticleHeading(owner, blocks, direction, run);
+    if (heading && remember) {
+      const parent = owner.parentElement, path = [];
+      let cursor = owner, found = false;
+      for (let n = 0; n < 8; n++) {
+        const node = precedingParagraph(cursor), source = blocks.get(node)?.source;
+        if (!source) break;
+        path.push({node, source});
+        if (previousExcerpt(source, direction) === heading) { found = true; break; }
+        cursor = node;
+      }
+      remember(() => found && owner.parentElement === parent && path.every(({node, source}, i) => {
+        const entry = blocks.get(node);
+        return node.isConnected && node.parentElement === parent && entry?.run === run && entry.source === source &&
+          precedingParagraph(i ? path[i-1].node : owner) === node && !node.closest(privateArea) &&
+          node.firstChild?.nodeType === 3 && node.firstChild.nodeValue.trim() === source &&
+          [...node.childNodes].slice(1).every(n => n.nodeType === 1 && n.matches('span.vlr-tr[data-vlr]'));
+      }));
+    }
+    return heading;
+  }
+  function selectArticleHeading(owner, blocks, direction, run) {
     if (!run || !articleAllowed(owner)) return '';
     const prev = precedingParagraph(owner);
     if (!prev || prev.parentElement !== owner.parentElement || !prev.matches('p')) return '';
@@ -1187,6 +1317,22 @@
       if (!from && to) gained = true;
     }
     if (lost && gained) return null;
+    // Only a weekday lost by one row AND gained by another is evidence
+    // of crossing. Do not guess abbreviations (Sat, Sun) or infer a day.
+    if (sources.some(s => /曜|days?\b/iu.test(s))) {
+      const days = ['monday','tuesday','wednesday','thursday','friday','saturday','sunday'];
+      let missing = 0, extra = 0;
+      for (let i = 0; i < sources.length; i++) {
+        let from = 0, to = 0;
+        for (const [, jp, en] of sources[i].matchAll(/([月火水木金土日])曜|\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)s?\b/giu))
+          from |= 1 << (jp ? '月火水木金土日'.indexOf(jp) : days.indexOf(en.toLowerCase()));
+        for (const [, day] of lines[i].matchAll(/(?:週|周|星期|禮拜|礼拜)\s*([一二三四五六日天])/gu))
+          to |= 1 << (day === '天' ? 6 : '一二三四五六日'.indexOf(day));
+        missing |= from & ~to;
+        extra |= to & ~from;
+      }
+      if (missing & extra) return null;
+    }
     // A retained abbreviation or model code is evidence of row placement.
     // Its absence alone proves nothing: it may have been translated. Never
     // inject spellings or shuffle lines, even if the swap looks obvious.
@@ -1597,7 +1743,7 @@
   }
 
   root.VocaLumeReaderText = Object.freeze({
-    cleanSubtitle, SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText, previousExcerpt, articleHeading, eligibleLead, articleAllowed, articleSense, refersBack, reportedAction, fluentProse, articlePieces, joinArticle, lineBatch, acceptLines, safeLabel, safeShortBody, readerParts, readingTerms,
+    cleanSubtitle, SUPPORTED, pageLanguage, detectLanguage, directionFor, isTranslatable, elementText, splitLongText, previousExcerpt, articleHeading, eligibleLead, articleAllowed, articleSense, refersBack, reportedAction, fluentProse: polishLinkedProse, articlePieces, joinArticle, lineBatch, acceptLines, safeLabel, safeShortBody, readerParts, readingTerms,
     matchingTerms, requestTranslation, pageStatus, SLOW_ENGINE_MS, parseTagged, stripTags, parseGlossary, formatGlossary, quadBox, groupOcrRegions, groupPdfItems, findBubble
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

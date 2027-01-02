@@ -18,6 +18,7 @@ const fake = vi.hoisted(() => ({
   translations: [] as Array<{ model: string, text: string }>,
   pipelineTranslator: null as null | import('../engines/translator/PLaMo3Translator').PLaMo3Translator,
   pipeline: null as null | { running: boolean, active: boolean },
+  models: {} as Record<string, string>,
   holdNextDispose: false
 }))
 
@@ -58,11 +59,20 @@ vi.mock('../engines/model-downloader', () => ({
   isGGUFDownloaded: () => false,
   downloadGGUF: async () => '',
   getLFM2Variants: () => ({ Q4_K_M: { filename: 'lfm2.gguf', url: '' } }),
+  HY_MT3_VARIANTS: { Q4_K_M: { filename: 'hymt3.gguf', url: '' } },
   PLAMO_3_VARIANTS: { Q4_K_M: { filename: 'plamo.gguf', url: '' } }
 }))
 
-vi.mock('./store', () => ({ store: { get: vi.fn((key: string) =>
-  key === 'draftTranslationEngine' ? 'offline-hymt2' : key === 'translationEngine' ? 'offline-hymt15' : undefined) } }))
+vi.mock('./mdm-config', () => ({ getMdmConfig: () => ({ lockedSttEngine: null }) }))
+vi.mock('./store', () => {
+  const values: Record<string, string> = {
+    sourceLanguage: 'ja',
+    targetLanguage: 'zh',
+    draftTranslationEngine: 'offline-hymt2',
+    translationEngine: 'offline-hymt15'
+  }
+  return { store: { get: vi.fn((key: string) => fake.models[key] ?? values[key]), get store() { return { ...values, ...fake.models } } } }
+})
 
 vi.mock('./ipc/pipeline-ipc', () => ({ startPipeline: vi.fn(async () => {
   const { PLaMo3Translator } = await import('../engines/translator/PLaMo3Translator')
@@ -81,6 +91,7 @@ import type { AppContext } from './app-context'
 const CAPTION_BOUND_MS = 1500
 
 beforeEach(async () => {
+  fake.models = {}
   fake.workers.length = 0; fake.inits.length = 0; fake.translations.length = 0
   fake.pipelineTranslator = null; fake.holdNextDispose = false
   // The pool is a process-wide singleton; start every test without a worker.
@@ -228,6 +239,100 @@ it('answers Stop at once when it interrupts a cold draft, and still answers the 
     expect(t.answered(2)[0]).toMatchObject({ ok: true, result: { text: 'small:今天會早點睡。' } })
     expect(largeInits()).toBe(1)
   } finally { await t.close() }
+})
+
+it('cancels a draft switch on Stop even during disposal of the previous text engine', async () => {
+  const t = await companion()
+  try {
+    t.send({ id: 1, op: 'translate', direction: 'ja-zh', text: 'こんにちは' })
+    await vi.waitFor(() => expect(t.answered(1)).toHaveLength(1))
+    const first = fake.workers.at(-1)!
+    first.holdDispose = true
+    t.send({ id: 2, op: 'translate', direction: 'zh-ja', text: '今天辛苦了' })
+    await vi.waitFor(() => expect(first.disposeRequested).toBe(true))
+    t.send({ id: 3, op: 'stop' })
+    // This immediate, non-owning query confirms Stop reached the socket.
+    t.send({ id: 4, op: 'resume-shared' })
+    await vi.waitFor(() => expect(t.answered(4)).toHaveLength(1))
+    first.releaseDispose()
+    await vi.waitFor(() => expect(t.answered(3)).toHaveLength(1), { timeout: CAPTION_BOUND_MS })
+    await vi.waitFor(() => expect(t.answered(2)).toHaveLength(1))
+    expect(t.answered(2)[0]).toMatchObject({ ok: true, result: { text: 'small:今天辛苦了', fallbackModel: true } })
+    expect(largeInits()).toBe(0)
+    expect(t.pipeline.stop).not.toHaveBeenCalled()
+    expect(fake.translations.filter(item => item.text === '今天辛苦了')).toHaveLength(1)
+  } finally { await t.close() }
+})
+
+// Hold one ordinary request at the head. The Stop reply confirms that the
+// server read both later messages, even if they arrived in separate packets.
+function holdFirstTranslation() {
+  const gate = Promise.withResolvers<void>()
+  const send = workerPool.sendRequest.bind(workerPool)
+  const hold = vi.spyOn(workerPool, 'sendRequest').mockImplementationOnce(async (...args) => {
+    const result = await send(...args)
+    await gate.promise
+    return result
+  })
+  return { release: gate.resolve, restore: () => { gate.resolve(); hold.mockRestore() } }
+}
+
+it('keeps a draft queued before Stop on the small model but allows the next request to choose again', async () => {
+  const t = await companion()
+  const wait = holdFirstTranslation()
+  try {
+    t.send({ id: 1, op: 'translate', direction: 'ja-zh', text: '今日は早めに寝ます。' })
+    await vi.waitFor(() => expect(fake.translations).toHaveLength(1))
+    t.send({ id: 2, op: 'translate', direction: 'zh-ja', text: '謝謝' })
+    t.send({ id: 3, op: 'stop' })
+    await vi.waitFor(() => expect(t.answered(3)[0]).toMatchObject({ ok: true, result: { stopped: true } }), { timeout: CAPTION_BOUND_MS })
+    expect(t.answered(1)).toHaveLength(0)
+    expect(t.answered(2)).toHaveLength(0)
+    expect(largeInits()).toBe(0)
+    wait.release()
+    await vi.waitFor(() => expect(t.answered(1)).toHaveLength(1))
+    expect(t.answered(1)[0]).toMatchObject({ ok: true, result: { text: 'small:今天會早點睡。' } })
+    await vi.waitFor(() => expect(t.answered(2)).toHaveLength(1))
+    expect(largeInits()).toBe(0)
+    expect(t.answered(2)[0]).toMatchObject({ ok: true, result: { text: 'small:謝謝', fallbackModel: true } })
+    expect(fake.translations.filter(item => item.text === '謝謝')).toHaveLength(1)
+    t.send({ id: 4, op: 'translate', direction: 'zh-ja', text: '晚安' })
+    await vi.waitFor(() => expect(largeInits()).toBe(1))
+    t.send({ id: 5, op: 'release-capture', subscription: 'unrelated' })
+    await vi.waitFor(() => expect(t.answered(5)).toHaveLength(1))
+    expect(fake.workers.at(-1)!.killed).toBe(false)
+    expect(t.answered(4)).toHaveLength(0)
+    t.send({ id: 6, op: 'stop' })
+    await vi.waitFor(() => expect(t.answered(6)).toHaveLength(1), { timeout: CAPTION_BOUND_MS })
+    await vi.waitFor(() => expect(t.answered(4)).toHaveLength(1))
+    expect(t.answered(4)[0]).toMatchObject({ ok: true, result: { text: 'small:晚安', fallbackModel: true } })
+    expect(t.pipeline.stop).not.toHaveBeenCalled()
+  } finally { wait.restore(); await t.close() }
+})
+
+it('does not upgrade a pending small draft to 7B when a non-owner sends Stop', async () => {
+  const t = await companion()
+  const wait = holdFirstTranslation()
+  try {
+    t.send({ id: 1, op: 'translate', direction: 'ja-zh', text: '今日は早めに寝ます。' })
+    await vi.waitFor(() => expect(fake.translations).toHaveLength(1))
+    fake.models = { translationEngine: 'offline-hymt2', draftTranslationEngine: 'offline-plamo3' }
+    t.send({ id: 2, op: 'translate', direction: 'zh-ja', text: '謝謝' })
+    t.send({ id: 3, op: 'stop' })
+    await vi.waitFor(() => expect(t.answered(3)[0]).toMatchObject({ ok: true, result: { stopped: true } }), { timeout: CAPTION_BOUND_MS })
+    expect(t.answered(1)).toHaveLength(0)
+    expect(t.answered(2)).toHaveLength(0)
+    expect(largeInits()).toBe(0)
+    wait.release()
+    await vi.waitFor(() => expect(t.answered(1)).toHaveLength(1))
+    expect(t.answered(1)[0]).toMatchObject({ ok: true, result: { text: 'small:今天會早點睡。' } })
+    await vi.waitFor(() => expect(t.answered(2).length + largeInits()).toBeGreaterThan(0))
+    expect(largeInits()).toBe(0)
+    expect(t.answered(2)).toHaveLength(1)
+    expect(t.answered(2)[0]).toMatchObject({ ok: true, result: { text: 'small:謝謝' } })
+    expect(fake.translations.filter(item => item.text === '謝謝')).toHaveLength(1)
+    expect(t.pipeline.stop).not.toHaveBeenCalled()
+  } finally { wait.restore(); await t.close() }
 })
 
 it('lets a reconnecting client start captions without waiting for a cold draft from the closed connection', async () => {

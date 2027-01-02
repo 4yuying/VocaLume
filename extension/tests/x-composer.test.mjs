@@ -130,7 +130,7 @@ test('X Spaces controls stay outside native positioning and are reused on repeat
 });
 
 function pollingFixture() {
- let reply, reject, renders=0, writes=0;
+ let reply, reject, renders=0, writes=0, now=0;
  const shared=fs.readFileSync(new URL('../dom-changes.js',import.meta.url),'utf8');
  const timers=[],visible=[];
  const tracked=()=>{let text='';return {get textContent(){return text;},set textContent(value){writes++;text=value;}};};
@@ -138,30 +138,47 @@ function pollingFixture() {
  const panel={isConnected:true,querySelector:s=>s==='button'?toggle:status};
  const captionBox={controller:{render(rows){renders++;visible.push(rows);}}};
  const api=vm.runInNewContext(shared+'\nlet listening=false,subtitleSignature,subtitleRevision=0,subtitleExpiryTimer; let panel=initialPanel,captionBox=initialCaption;\n'+localize+'const subtitleLease=domChanges.captionLease?.();\n'+source.slice(source.indexOf('  function renderSubtitles(data)'),source.indexOf('  const composerSelector'))+'\n({poll:refreshSubtitles,close(){panel.isConnected=false;panel=null;captionBox=null;},replace(value){panel=value;},getListening:()=>listening})',{
-  initialPanel:panel,initialCaption:captionBox,document:{hidden:false},Date,JSON,clearTimeout(){},
+  initialPanel:panel,initialCaption:captionBox,document:{hidden:false},Date:{now:()=>now},JSON,clearTimeout(){},
   setTimeout(fn){timers.push(fn);return timers.length;},
   message:()=>new Promise((resolve,fail)=>{reply=resolve;reject=fail;})
  });
- return {api,panel,timers,visible,respond:data=>reply(data),reject:error=>reject(error),counts:()=>({renders,writes})};
+ return {api,panel,timers,visible,now:()=>now,advance:ms=>now+=ms,respond:data=>reply(data),reject:error=>reject(error),counts:()=>({renders,writes})};
 }
 test('a late X subtitle timeout cannot restart a stopped Space or clear the next cue',async()=>{
  const t=pollingFixture();
  const show=async text=>{
   const request=t.api.poll();
-  t.respond({running:Boolean(text),items:text?[{original:text,expiresAt:Date.now()/1000+2}]:[]});
+  t.respond({running:Boolean(text),items:text?[{original:text,expiresAt:t.now()/1000+2}]:[]});
   await request;
  };
- await show('一つ目');await show('二つ目');
+ await show('一つ目');t.advance(500);await show('二つ目');
+ assert.equal(t.timers.length,2);
+ t.advance(1500);
  t.timers[0]();
  assert.equal(t.visible.at(-1)[0]?.original,'二つ目');
- await show(null);t.timers[1]();
+ await show(null);t.advance(500);t.timers[1]();
  assert.equal(t.api.getListening(),false);
  assert.equal(t.visible.at(-1).length,0);
 });
 
+test('X revisions sharing a deadline use a single timer and expire the latest view',async()=>{
+ const t=pollingFixture();
+ for(const original of ['一つ','一つ目']){
+  const pending=t.api.poll();
+  t.respond({running:true,items:[{original,expiresAt:2}]});
+  await pending;
+  t.advance(500);
+ }
+ assert.equal(t.timers.length,1);
+ assert.equal(t.visible.at(-1)[0].original,'一つ目');
+ t.advance(1000);t.timers[0]();
+ assert.equal(t.visible.at(-1).length,0);
+ assert.equal(t.api.getListening(),true);
+});
+
 test('an empty X recording never leaves a visible blank group',async()=>{
  const t=pollingFixture();const request=t.api.poll();
- t.respond({running:true,items:[{recordingRows:[{original:' '},{translated:'  '}],expiresAt:Date.now()/1000+2}]});
+ t.respond({running:true,items:[{recordingRows:[{original:' '},{translated:'  '}],expiresAt:t.now()/1000+2}]});
  await request;assert.equal(t.visible.at(-1).length,0);
  assert.equal(t.api.getListening(),true);
 });
@@ -212,4 +229,138 @@ test('X finds post text with or without data-testid="tweetText", once per post',
  assert.equal(isPostBody(composer),false,'the composer is not a post');
  const ours=el({tag:'div',lang:'ja'},el({tag:'div',class:'jtl-x-controls'},el({tag:'article'})));
  assert.equal(isPostBody(ours),false,'VocaLume controls are never post text');
+});
+
+function imeComposer(){
+ const events=new Map(),requests=[],composers=new WeakMap();
+ const host={querySelectorAll:()=>[box],querySelector:()=>null,insertAdjacentElement(_,c){c.isConnected=true;}};
+ const box={isConnected:true,textContent:'還有一班車。',closest:()=>null,parentElement:{...host,parentElement:host},
+  focus(){document.activeElement=box;},contains:()=>false,
+  addEventListener(name,fn){if(!events.has(name))events.set(name,new Set());events.get(name).add(fn);},
+  removeEventListener(name,fn){events.get(name)?.delete(fn);}};
+ const emit=(name,e={})=>events.get(name)?.forEach(fn=>fn(e));
+ let edits=0;
+ const document={body:{},activeElement:box,createRange:()=>({selectNodeContents(){}}),
+  execCommand(_,__,v){edits++;box.textContent=v;emit('input',{isTrusted:true});return true;},
+  createElement:()=>({children:[],setAttribute(){},append(...children){this.children.push(...children);}})};
+ const context={document,window:{getSelection:()=>({addRange(){},removeAllRanges(){}})},composers,
+  button:(_,click)=>({click,classList:{add(){}},setAttribute(){}}),read:n=>n.textContent,
+  websiteTextOptInEnabled:true,textEpoch:0,languageSettings:{typeSource:'zh',typeTarget:'ja'},direction:()=> 'zh-ja',
+  matchesLanguage:()=>true,setTimeout:resolve=>resolve(),
+  message:m=>new Promise(resolve=>requests.push({m,resolve}))};
+ const add=vm.runInNewContext(localize+source.slice(source.indexOf('  function composerToolbar'),source.indexOf('  function addPost'))+'\naddComposer',context);
+ add(box);
+ return {box,emit,requests,controls:()=>composers.get(box),edits:()=>edits,
+  remount(){composers.get(box).isConnected=false;add(box);},
+  tab(extra={}){emit('keydown',{key:'Tab',preventDefault(){},stopPropagation(){},...extra});}};
+}
+
+test('X leaves legacy IME Tab alone, even across toolbar remounts',async()=>{
+ const h=imeComposer(),never=()=>assert.fail('IME owns this key');
+ h.tab({keyCode:229,preventDefault:never});
+ h.emit('compositionstart');h.remount();h.tab({preventDefault:never});
+ assert.equal(h.requests.length,0);
+ h.emit('compositionend');h.tab();
+ assert.equal(h.requests.length,1);
+ h.requests[0].resolve({draft:'もう一本あります。'});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(h.edits(),1);
+});
+
+for(const edit of ['composition','retype'])test('X rejects a late Tab response after '+edit,async()=>{
+ const h=imeComposer(),original=h.box.textContent;
+ h.tab();
+ if(edit==='composition'){h.emit('compositionstart');h.emit('compositionend');}
+ else{h.box.textContent='';h.emit('input');h.box.textContent=original;h.emit('input');}
+ h.requests[0].resolve({draft:'古い下書きです。'});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(h.edits(),0);
+ assert.equal(h.box.textContent,original);
+ assert.equal(h.controls().children[2].hidden,true);
+ assert.equal(h.controls().children[3].hidden,true);
+});
+
+test('X cannot apply a reviewed preview after the editor starts a new composition',async()=>{
+ const h=imeComposer();
+ const [button,,,apply]=h.controls().children;
+ const pending=button.click();
+ h.requests[0].resolve({draft:'元の案です。'});await pending;
+ assert.equal(apply.hidden,false);
+ h.emit('compositionstart');h.emit('compositionend');await apply.click();
+ assert.equal(h.edits(),0);
+});
+
+test('X appends a bilingual line beside a short linked post without replacing original nodes',async()=>{
+ const link={href:'#station'},icon={alt:'🚃'},body='駅で会おう🚃';
+ const node={isConnected:true,textContent:body,children:[link,icon],insertAdjacentElement(position,el){
+  assert.equal(position,'afterend');this.nextElementSibling=el;el.isConnected=true;
+ }};
+ const posts=new WeakMap(),postControls=new Set();
+ const document={createElement:()=>({children:[],setAttribute(){},append(...children){this.children.push(...children);},remove(){this.isConnected=false;}}),
+  querySelectorAll:()=>[node.nextElementSibling]};
+ const context={document,posts,postControls,composers:new WeakMap(),read:n=>n.textContent,matchesReadLanguage:text=>shouldTranslateReading(text,'ja','zh'),
+  button:(_,click)=>({click,classList:{add(){}},setAttribute(){}}),textEpoch:0,websiteTextOptInEnabled:true,
+  direction:()=> 'ja-zh',message:async m=>{assert.equal(m.text,body);return '車站見🚃';}};
+ const api=vm.runInNewContext(localize+source.slice(source.indexOf('  function addPost'),source.indexOf('  function installPanel'))+
+  source.slice(source.indexOf('  function removeOwnedControls'),source.indexOf('  function setWebsiteText'))+'\n({addPost,removeOwnedControls})',context);
+ api.addPost(node);
+ const controls=node.nextElementSibling;
+ await controls.children[0].click();
+ assert.equal(controls.children[1].textContent,'車站見🚃');
+ api.removeOwnedControls();
+ assert.equal(controls.isConnected,false);
+ assert.equal(node.textContent,body);
+ assert.equal(node.children[0],link);assert.equal(link.href,'#station');
+ assert.equal(node.children[1],icon);assert.equal(icon.alt,'🚃');
+});
+
+test('post reads exclude hidden and editable text while the explicit draft remains editable',()=>{
+ const shared=fs.readFileSync(new URL('../dom-changes.js',import.meta.url),'utf8');
+ const a=source.indexOf('  function read('),b=source.indexOf('  function composerToolbar',a);
+ assert.ok(a>0&&b>a);
+ const read=vm.runInNewContext(shared+'\nconst domChanges=globalThis.VocaLumeDomChanges;\n'+source.slice(a,b)+'\nread');
+ const post={innerText:'',get textContent(){throw Error('hidden fallback');}};
+ assert.equal(read(post,true),'');
+ post.innerText='今日はいい天気です。';
+ assert.equal(read(post,true),post.innerText);
+ post.isContentEditable=true;
+ assert.equal(read(post,true),'');
+ assert.equal(read(post),post.innerText);
+});
+
+test('X Space redraws reuse one caption controller and release it even if the panel was detached first',()=>{
+ let constructed=0,disposed=0,restored=0,stops=0,cancelled=0,polls=0,visible;
+ const make=()=>({isConnected:false,setAttribute(){},append(){},remove(){this.isConnected=false;}});
+ const host=make();host.isConnected=true;
+ const document={createElement:make,body:{append(n){n.isConnected=true;}},addEventListener(name,fn){visible=fn;}};
+ const code=source.slice(source.indexOf('  function installPanel'),source.indexOf('  function renderSubtitles'));
+ const resume=source.slice(source.indexOf("  document.addEventListener('visibilitychange'"),source.indexOf("  window.addEventListener('popstate'"));
+ const api=vm.runInNewContext('let panel,captionBox,listening=true,spaceHost,spaceControl,spacePath,subtitleSignature,subtitleRevision=0;\n'+
+  localize+code+'\nconst scan=()=>syncSpacePanel();\n'+resume+'\nfindSpaceHost=()=>host.isConnected?{host}:null; ({syncSpacePanel,get:()=>[panel,captionBox]})',{
+    document,host,location:{pathname:'/'},button:make,subtitleLease:{cancel(){cancelled++;}},
+    window:{JtlCaptionWindow:class{constructor(){constructed++;}syncPointerTracking(){restored++;}dispose(){disposed++;}}},
+    refreshSubtitles(){polls++;},message(m){assert.equal(m.action,'stop');stops++;return Promise.resolve();}
+  });
+ visible();
+ assert.equal(polls,1,'a newly found Space needs one status request');
+ const [panel,caption]=api.get();
+ visible();
+ assert.equal(polls,2,'the existing panel also refreshes on return');
+ for(let i=0;i<12;i++){
+  panel.remove();visible();
+  assert.equal(api.get()[0],panel);
+  assert.equal(api.get()[1],caption);
+  assert.ok(panel.isConnected&&caption.isConnected);
+ }
+ assert.equal(polls,14,'no second status request when returning to a detached panel');
+ caption.remove();api.syncSpacePanel({});
+ assert.equal(restored,1);
+ assert.equal(constructed,1);
+ assert.equal(stops,0);
+ panel.remove();host.isConnected=false;
+ api.syncSpacePanel({});api.syncSpacePanel({});
+ assert.equal(disposed,1);
+ assert.equal(cancelled,1);
+ assert.equal(stops,1);
+ assert.equal(caption.isConnected,false);
 });

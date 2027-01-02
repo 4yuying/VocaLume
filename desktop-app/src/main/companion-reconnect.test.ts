@@ -9,7 +9,12 @@ import { companionEndpoint, startExtensionCompanion } from './extension-companio
 import { updateUiLanguageChoice } from './interface-language'
 import type { AppContext } from './app-context'
 
-vi.mock('./store', () => ({ store: { get: vi.fn() } }))
+vi.mock('./mdm-config', () => ({ getMdmConfig: () => ({ lockedSttEngine: null }) }))
+vi.mock('./store', () => {
+  const settings: Record<string, string> = { sourceLanguage: 'ja', targetLanguage: 'zh' }
+  const get = vi.fn((key: string) => settings[key])
+  return { store: { get, get store() { return { ...settings } } } }
+})
 vi.mock('./interface-language', () => {
   let choice = { preference: 'auto', changedAt: 0 }
   const listeners = new Set<(next: typeof choice) => void>()
@@ -62,7 +67,7 @@ function companion() {
   const directory = mkdtempSync(join(tmpdir(), 'jtl-reconnect-'))
   let releaseSlowDecode: (() => void) | null = null
   const pipeline = Object.assign(new EventEmitter(), {
-    active: false, running: true,
+    active: false, running: true, setTranslationSuspended: vi.fn(),
     stop: vi.fn(async () => { pipeline.active = false }),
     canOverlapFinalTranslation: false, prepareFinalStreaming: vi.fn(),
     slow: false,
@@ -124,6 +129,7 @@ it('syncs interface language across connected browsers without taking or stoppin
     const decode = inference.request({ op: 'decode', audio, segment: 'still-capturing', final: false })
     await vi.waitFor(() => expect(inference.messages.some(m => m.id === decode && m.ok)).toBe(true))
     expect(c.pipeline.stop).not.toHaveBeenCalled()
+    expect(c.pipeline.setTranslationSuspended).not.toHaveBeenCalledWith(true)
     inference.socket.destroy()
     await new Promise<void>(r => server.close(() => r()))
     await vi.waitFor(() => expect(second.closed).toBe(true))
@@ -151,7 +157,7 @@ it('still refuses a second client while the first is connected', async () => {
 
 it('accepts a reconnecting client while the previous connection is still draining', async () => {
   const c = companion()
-  const server = await startExtensionCompanion({ pipeline: c.pipeline } as unknown as AppContext, c.directory)
+  const server = await startExtensionCompanion({ pipeline: c.pipeline, pipelineInputOwner: 'extension' } as unknown as AppContext, c.directory)
   try {
     const before = await client(c.directory)
     const init = before.request({ op: 'init' })
@@ -160,6 +166,8 @@ it('accepts a reconnecting client while the previous connection is still drainin
     before.request({ op: 'decode', audio, segment: 's:1', final: false })
     await vi.waitFor(() => expect(c.pipeline.processStreaming).toHaveBeenCalled())
     before.socket.destroy() // the browser side dies with recognition in flight
+    await vi.waitFor(() => expect(c.pipeline.setTranslationSuspended).toHaveBeenLastCalledWith(true))
+    expect(c.pipeline.stop).not.toHaveBeenCalled()
 
     const after = await client(c.directory)
     await new Promise(resolve => setTimeout(resolve, 50))
@@ -204,6 +212,57 @@ it('keeps the previous connection results away from the new client, then caption
     const settled = after.messages.length
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(after.messages.length).toBe(settled)
+    // A pending legacy init has no subscription. Its stop must still run after it.
+    const stops = c.pipeline.stop.mock.calls.length
+    after.socket.write('{"id":91,"op":"init"}\n{"id":92,"op":"stop"}\n')
+    await vi.waitFor(() => expect(after.messages.filter(m => m.id === 91 || m.id === 92))
+      .toEqual([expect.objectContaining({ id: 91, ok: true }), { id: 92, ok: true, result: { stopped: true } }]))
+    expect(c.pipeline.stop).toHaveBeenCalledTimes(stops + 1)
     after.socket.destroy()
   } finally { c.release(); await new Promise<void>(r => server.close(() => r())); rmSync(c.directory, { recursive: true, force: true }) }
+})
+
+it('keeps the original stop in the chain across a status-only reconnect', async () => {
+  const c = companion()
+  const ctx = { pipeline: c.pipeline, pipelineInputOwner: 'extension' } as unknown as AppContext
+  const stopped = Promise.withResolvers<void>()
+  c.pipeline.stop.mockImplementationOnce(async () => {
+    c.pipeline.active = false // stop enters idle before engine disposal finishes
+    await stopped.promise
+  })
+  const server = await startExtensionCompanion(ctx, c.directory)
+  const clients: Client[] = []
+  const open = async () => {
+    const next = await client(c.directory)
+    clients.push(next)
+    return next
+  }
+  const ok = (peer: Client, id: number) => vi.waitFor(() =>
+    expect(peer.messages.some(m => m.id === id && m.ok)).toBe(true))
+  try {
+    const first = await open()
+    await ok(first, first.request({ op: 'init' }))
+    first.socket.destroy()
+    await vi.waitFor(() => expect(c.pipeline.stop).toHaveBeenCalledOnce())
+
+    const probe = await open()
+    await ok(probe, probe.request({ op: 'status' }))
+    probe.socket.destroy()
+
+    const next = await open()
+    const init = next.request({ op: 'init' })
+    await ok(next, next.request({ op: 'status' }))
+    expect(c.pipeline.active).toBe(false)
+    expect(next.messages.some(m => m.id === init)).toBe(false)
+    stopped.resolve()
+    await ok(next, init)
+    expect(ctx.extensionConnected).toBe(true)
+    expect(next.messages.filter(m => m.id === init)).toHaveLength(1)
+    expect(c.pipeline.finalizeStreaming).not.toHaveBeenCalled()
+  } finally {
+    stopped.resolve()
+    for (const peer of clients) peer.socket.destroy()
+    await new Promise<void>(resolve => server.close(() => resolve()))
+    rmSync(c.directory, { recursive: true, force: true })
+  }
 })

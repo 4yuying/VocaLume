@@ -6,6 +6,14 @@ import type { ObsCaptionMode } from './obs-captions'
 
 let ttsPlaybackListeners = 0
 
+// A cold companion window may finish loading before React subscribes.
+// Buffer only navigation, never a capture or voice shortcut.
+let pendingModels = false
+const rememberModels = (_event: Electron.IpcRendererEvent, action: string): void => {
+  if (action === 'show-models') pendingModels = true
+}
+ipcRenderer.on('shortcut-action', rememberModels)
+
 contextBridge.exposeInMainWorld('api', {
   getTranslationEnabled: () => ipcRenderer.invoke('get-translation-enabled') as Promise<boolean>,
   setTranslationEnabled: (enabled: boolean) => ipcRenderer.invoke('set-translation-enabled', enabled) as Promise<boolean>,
@@ -185,6 +193,11 @@ contextBridge.exposeInMainWorld('api', {
   isDraftModelAvailable: (engine?: string) => ipcRenderer.invoke('is-draft-model-available', engine),
 
   // #261: Whisper model variant info
+  libraryStatus: () => ipcRenderer.invoke('library-status'),
+  libraryInstall: (id:string) => ipcRenderer.invoke('library-install', id),
+  libraryImport: (id:'haas5' | 'haas8') => ipcRenderer.invoke('library-import', id),
+  libraryPause: (id:string) => ipcRenderer.invoke('library-pause', id),
+  librarySelect: (language:string, id:string) => ipcRenderer.invoke('library-select', language, id),
   getWhisperVariants: () => ipcRenderer.invoke('get-whisper-variants'),
 
   // #243: Platform detection for hiding platform-specific options
@@ -342,7 +355,12 @@ contextBridge.exposeInMainWorld('api', {
   getShortcutLabels: () => ipcRenderer.invoke('get-shortcut-labels'),
   onShortcutAction: (callback: (action: string) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, action: string): void => callback(action)
+    ipcRenderer.off('shortcut-action', rememberModels)
     ipcRenderer.on('shortcut-action', handler)
+    if (pendingModels) {
+      pendingModels = false
+      callback('show-models')
+    }
     return () => ipcRenderer.off('shortcut-action', handler)
   },
   onLanguageSwitched: (callback: (data: { sourceLanguage: string; targetLanguage: string }) => void) => {

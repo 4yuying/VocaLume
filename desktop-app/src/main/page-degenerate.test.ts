@@ -1,13 +1,37 @@
-import { describe, expect, it } from 'vitest'
-import { isBrokenTranslation } from './page-degenerate'
+import { describe, expect, it, vi } from 'vitest'
+import * as degenerate from './page-degenerate'
+import * as sanitize from './page-sanitize'
 import { pageOutput } from './page-prompt'
 
 const invalid = '翻譯服務回傳格式不正確'
 describe('website output guard from Sakutto', () => {
   it('rejects a collapsed repeat so the page request is decoded again on its own', () => {
-    expect(isBrokenTranslation('The ferry leaves at noon.', '的'.repeat(300))).toBe(true)
+    expect(degenerate.isBrokenTranslation('The ferry leaves at noon.', '的'.repeat(300))).toBe(true)
     expect(() => pageOutput('The ferry leaves at noon.', '的'.repeat(300))).toThrow(invalid)
     expect(() => pageOutput('The ferry leaves at noon.', '渡輪'.repeat(200))).toThrow(invalid)
+  })
+  it('checks each unchanged output once, including a retained invisible run', () => {
+    const repeated = vi.spyOn(degenerate, 'isBrokenTranslation')
+    const invisible = vi.spyOn(sanitize, 'isInvisibleRunawayOutput')
+    try {
+      const source = 'Turn left.'
+      const text = '左轉。'
+      const rtl = '\u05d0' + '\u200f'.repeat(16)
+      expect(pageOutput(source, text)).toBe(text)
+      expect(() => pageOutput(source, rtl)).toThrow(invalid)
+      for (const guard of [repeated, invisible]) {
+        expect(guard.mock.calls).toEqual([[source, text], [source, rtl]])
+      }
+    } finally {
+      repeated.mockRestore()
+      invisible.mockRestore()
+    }
+  })
+  it('rejects a collapse visible only before or only after removing a model tag', () => {
+    const run = '雨'.repeat(96)
+    const tag = '<|plamo:tag|>'
+    expect(() => pageOutput('Turn left.', '左轉。' + tag + run)).toThrow(invalid)
+    expect(() => pageOutput('Turn left.', run + tag + 'a sufficiently long non-repeating suffix')).toThrow(invalid)
   })
   it('keeps real repeats, laughter and ordinary text', () => {
     expect(pageOutput('Ha'.repeat(40), '哈'.repeat(80))).toBe('哈'.repeat(80))

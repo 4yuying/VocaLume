@@ -1,7 +1,7 @@
 // Optional rolling recognition must leave idle time after slow inference.
 // Final utterances never pass through this admission policy.
 export class PreviewBudget {
- constructor(){this.completedAt=null;this.durationMs=0;this.averageMs=0;this.resetSource();}
+ constructor(){this.completedAt=null;this.durationMs=0;this.averageMs=0;this.glanceMs=0;this.resetSource();}
  resetSource(){this.source='';this.repeats=0;}
  observeSource(text,final=false){
   if(final){this.resetSource();return;}
@@ -30,6 +30,16 @@ export class PreviewBudget {
   const duty=this.dutyCycle(pressure);
   const rest=this.durationMs>=250||duty<.85?this.durationMs*(1/duty-1):0;
   return Math.max(0,this.completedAt+rest-now,this.completedAt-this.durationMs+Math.max(pressure.previewFloorMs||0,this.stableFloorMs())-now);
+ }
+ glanced(durationMs){if(Number.isFinite(durationMs)&&durationMs>=0)this.glanceMs=this.glanceMs?.75*this.glanceMs+.25*durationMs:durationMs;}
+ // Extra looks, halfway between regular previews, are for a cool machine whose
+ // recognizer answers within a tenth of a second. Zero means none.
+ glanceIntervalMs(pressure){
+  const cost=Math.max(this.glanceMs,this.averageMs);
+  if(cost>100||!pressure||pressure.previewsPaused||pressure.previewFloorMs||pressure.thermalState!=='nominal'||
+   !(pressure.speedLimit>=100)||pressure.lowPowerMode!==false||pressure.coolingDown||
+   pressure.memoryPressure!=='nominal'&&pressure.memoryPressure!=='warning')return 0;
+  return Math.max(250,cost*3);
  }
  intervalMs(pressure={}){
   if(pressure.previewsPaused)return Infinity;

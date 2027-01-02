@@ -5,7 +5,7 @@ const {ready} = reader;
 const t = (key, values) => reader.forLocale?.(document.documentElement?.lang, key, values) ?? reader.t(key, values);
 const $ = id => document.getElementById(id);
 
-const status = text => { $('readerStatus').textContent = text; };
+const status = key => actionLabel('readerStatus', key);
 async function activeTab() {
   const [tab] = await chrome.tabs.query({active: true, currentWindow: true});
   return tab;
@@ -15,11 +15,11 @@ const looksLikePdf = url => /\.pdf(?:$|[?#])/iu.test(url || '');
 
 async function sendToTab(message, frameId) {
   const tab = await activeTab();
-  if (!Number.isInteger(tab?.id) || !/^(?:https?|file):/u.test(tab.url || '')) { status(t('這個頁面不能使用閱讀工具。')); return null; }
+  if (!Number.isInteger(tab?.id) || !/^(?:https?|file):/u.test(tab.url || '')) { status('這個頁面不能使用閱讀工具。'); return null; }
   try {
     return await chrome.tabs.sendMessage(tab.id, message, Number.isInteger(frameId) ? {frameId} : undefined);
   } catch (_error) {
-    status(t('請重新整理這個分頁後再試一次。'));
+    status('請重新整理這個分頁後再試一次。');
     return null;
   }
 }
@@ -29,8 +29,26 @@ function actionLabel(id, key) {
   if (element.dataset) element.dataset.vlrKey = key;
   element.textContent = t(key);
 }
+// Suggested keys can be reassigned or unavailable in this browser profile.
+let shortcuts;
+function showShortcuts() {
+  if (!shortcuts) return;
+  const label = name => shortcuts.get(name) || t('未指派');
+  $('readerShortcuts').textContent = t('整頁 {page} · 選取文字 {selection} · 漫畫 {manga}', {
+    page: label('reader-page'), selection: label('reader-selection'), manga: label('reader-manga')
+  }) + ' · ' + t('也可使用右鍵選單。');
+}
+async function loadShortcuts() {
+  try {
+    const commands = await chrome.commands?.getAll?.();
+    if (!Array.isArray(commands)) return;
+    shortcuts = new Map(commands.map(entry => [entry.name, entry.shortcut?.trim()]));
+  } catch { return; } // The context menu hint still applies.
+  showShortcuts();
+}
 function localize() {
   for (const element of document.querySelectorAll('#readerTools [data-vlr-key]')) element.textContent = t(element.dataset.vlrKey);
+  showShortcuts();
   for (const element of document.querySelectorAll('#readerTools [data-vlr-placeholder]')) element.placeholder = t(element.dataset.vlrPlaceholder);
 }
 
@@ -59,6 +77,7 @@ async function init() {
   await ready;
   document.addEventListener?.('vocalume-popup-language', localize);
   localize();
+  void loadShortcuts();
   // The interface language can arrive after the popup opens (IP region lookup) or change in
   // the popup itself; the reader i18n module updates first, then this relabels the section.
   chrome.storage.onChanged.addListener((changes, area) => {
@@ -85,6 +104,13 @@ async function init() {
   $('readerManga').addEventListener('click', async () => {
     if (await sendToTab({type: 'reader-manga'}, 0)) close();
   });
+  $('readerRegion')?.addEventListener('click', async () => {
+    const ready = await chrome.runtime.sendMessage({type: 'reader-region-ready'}).catch(() => null);
+    if (!ready?.ok) { status('請開啟翻譯，使用桌面模式及本機翻譯引擎。'); return; }
+    const reply = await sendToTab({type: 'reader-region'}, 0);
+    if (reply?.ok) close();
+    else if (reply) status('請重新整理這個分頁後再試一次。');
+  });
   $('readerPdf').addEventListener('click', async () => {
     const current = await activeTab();
     await chrome.runtime.sendMessage({type: 'reader-open-pdf', src: looksLikePdf(current?.url) ? current.url : ''});
@@ -110,4 +136,4 @@ async function init() {
   $('readerGlossarySave').addEventListener('click', saveGlossary);
   await loadGlossary();
 }
-init().catch(error => status(String(error?.message || error)));
+init().catch(error => { $('readerStatus').textContent = String(error?.message || error); });

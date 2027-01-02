@@ -36,14 +36,6 @@ export interface DownloadItem {
   label: string
 }
 
-/** Detect if running on Apple Silicon (M1+) */
-function isAppleSilicon(platform: string, gpuInfo: GpuInfo): boolean {
-  if (platform !== 'darwin') return false
-  return gpuInfo.gpuNames.some((name) =>
-    /apple/i.test(name) || /m[1-4]/i.test(name)
-  )
-}
-
 /** Detect if running on Windows with NVIDIA CUDA-capable GPU */
 function hasNvidiaCuda(platform: string, gpuInfo: GpuInfo): boolean {
   if (platform !== 'win32') return false
@@ -69,7 +61,9 @@ export function recommendEngines(
   totalMemoryMB: number,
   sourceLanguage?: string
 ): EngineRecommendation {
-  const appleSilicon = isAppleSilicon(platform, gpuInfo)
+  // Match the running app and its packaged helpers, including x64 under Rosetta.
+  // GPU names can be absent or include unrelated model numbers such as Radeon M370X.
+  const appleSilicon = platform === 'darwin' && process.arch === 'arm64'
   const appleSpeechAvailable = appleSilicon && isMacAppleSpeechAvailable()
   const downloads: DownloadItem[] = []
   // Prefer Kotoba-Whisper for JA-only setups on Apple Silicon (unless macOS 26+ available)

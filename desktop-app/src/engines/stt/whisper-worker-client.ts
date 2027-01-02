@@ -4,12 +4,13 @@ import type { WhisperOptions } from '@kutalia/whisper-node-addon'
 
 type WhisperResult = Awaited<ReturnType<typeof import('@kutalia/whisper-node-addon').transcribe>>
 
-/** Windows native loads and decoding belong outside the UI/main process.
+/** Keep each native context, its model and decoding outside the UI/main process.
  * The engine owns serialization; this client owns child lifetime and timeouts. */
 export class WhisperWorkerClient<Options = WhisperOptions, Result = WhisperResult> {
   private worker: Electron.UtilityProcess | null = null
   private ready: Promise<void> | null = null
   private sequence = 0
+  private disposed = false
   private pending = new Map<number, { resolve: (result: Result) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>()
   private rejectInit: ((error: Error) => void) | null = null
   constructor(private readonly options: {
@@ -19,6 +20,7 @@ export class WhisperWorkerClient<Options = WhisperOptions, Result = WhisperResul
   private get name(): string { return this.options.name || 'Whisper' }
 
   initialize(): Promise<void> {
+    if (this.disposed) return Promise.reject(new Error(`${this.name} worker disposed`))
     if (this.ready) return this.ready
     const worker = utilityProcess.fork(join(__dirname, this.options.workerFile || 'whisper-worker.js'))
     this.worker = worker
@@ -51,9 +53,10 @@ export class WhisperWorkerClient<Options = WhisperOptions, Result = WhisperResul
   }
 
   async transcribe(options: Options): Promise<Result> {
-    await this.initialize()
+    const ready = this.initialize()
+    await ready
     const worker = this.worker
-    if (!worker) throw new Error(`${this.name} worker was stopped`)
+    if (!worker || ready !== this.ready) throw new Error(`${this.name} worker was stopped`)
     const id = ++this.sequence
     return new Promise<Result>((resolve, reject) => {
       const timer = setTimeout(() => this.stop(new Error(`${this.name} transcription timed out`)), this.options.requestTimeoutMs ?? 120_000)
@@ -63,7 +66,11 @@ export class WhisperWorkerClient<Options = WhisperOptions, Result = WhisperResul
     })
   }
 
-  dispose(): void { this.stop(new Error(`${this.name} worker disposed`)) }
+  dispose(): void {
+    // A crash may be retried. A retired client no longer has an owner.
+    this.disposed = true
+    this.stop(new Error(`${this.name} worker disposed`))
+  }
 
   private stop(error: Error): void {
     const worker = this.worker

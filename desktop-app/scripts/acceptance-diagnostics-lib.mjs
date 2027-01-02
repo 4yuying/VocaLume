@@ -9,7 +9,7 @@ export const EXTENSION_RUNTIME = [
   'audio-worklet.js', 'vad-worker.js', 'speech-worker.js', 'desktop-worker.js', 'streaming.mjs', 'stream-core.mjs',
   'korean-zipformer-worker.js', 'korean-zipformer.mjs', 'vendor/sherpa-onnx/sherpa-onnx-asr.js',
   'vendor/sherpa-onnx/sherpa-onnx-wasm-web.js', 'vendor/sherpa-onnx/sherpa-onnx-wasm-web.wasm',
-  'token-stream.mjs', 'cue-cursor.mjs', 'youtube-source.js', 'youtube-cue.mjs', 'native-client.mjs', 'ui-language-sync.mjs', 'recording-queue.mjs', 'translation-policy.mjs',
+  'token-stream.mjs', 'cue-cursor.mjs', 'youtube-source.js', 'youtube-cue.mjs', 'native-client.mjs', 'ui-language-sync.mjs', 'recording-queue.mjs', 'page-memory.mjs', 'translation-policy.mjs',
   'dom-changes.js', 'translation-guards.js', 'translation-guards.mjs', 'semantic-validation.mjs', 'taiwan-chinese.mjs', 'public-google.mjs',
   'vendor/opencc/cn2t.mjs',
   'capture-status.mjs', 'whisper-runtime.js'

@@ -1,3 +1,4 @@
+import { word } from './model-words'
 import { t } from '../../ui-language'
 import React from 'react'
 import {
@@ -13,7 +14,20 @@ import type {
   WhisperVariantType
 } from './shared'
 
+// Match the live capture branch of useSettingsState and buildEngineConfig.
+// The first toggle owns the decision even if its service is unavailable.
+export function liveAudioNotice(enabled: boolean, target: Language, cloud: {
+  cloudRealtimeEnabled: boolean; hasOpenaiKey: boolean
+  geminiLiveEnabled: boolean; hasGeminiLiveKey: boolean
+}): string {
+  if (!enabled || target === 'yue') return ''
+  const provider = cloud.cloudRealtimeEnabled ? (cloud.hasOpenaiKey ? 'OpenAI' : '')
+    : cloud.geminiLiveEnabled && cloud.hasGeminiLiveKey ? 'Gemini Live' : ''
+  return provider ? word('liveAudio').replace('{provider}', provider) : ''
+}
+
 interface ConfigSummaryProps {
+  speechChoice?: string
   sttEngine: SttEngineType
   whisperVariant: WhisperVariantType
   engineMode: EngineMode
@@ -23,6 +37,7 @@ interface ConfigSummaryProps {
 }
 
 export function ConfigSummary({
+  speechChoice,
   sttEngine,
   whisperVariant,
   engineMode,
@@ -37,7 +52,7 @@ export function ConfigSummary({
     <div className="model-summary">
       <div>
         <span>{t("Speech Recognition")}</span>
-        <span style={{ color: 'var(--text)' }}>{t(getSttDisplayName(sttEngine, whisperVariant))}</span>
+        <span style={{ color: 'var(--text)' }}>{speechChoice ?? t(getSttDisplayName(sttEngine, whisperVariant))}</span>
       </div>
       <div>
         <span>{t("Translation")}</span>
@@ -45,7 +60,7 @@ export function ConfigSummary({
       </div>
       <div>
         <span>{t("Language")}</span>
-        <span style={{ color: 'var(--text)' }}>{t(src)} → {t(tgt)}</span>
+        <span style={{ color: 'var(--text)' }}>{sourceLanguage === 'zh' ? word('zh') : t(src)} → {t(tgt)}</span>
       </div>
       {gpuInfo && (
         <div>

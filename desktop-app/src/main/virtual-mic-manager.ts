@@ -1,5 +1,7 @@
 import { createLogger } from './logger'
 import { release } from 'os'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 
 const log = createLogger('virtual-mic')
 
@@ -64,7 +66,7 @@ export class VirtualMicManager {
    * Initialize the manager — attempts to load naudiodon.
    * Does not throw if naudiodon is unavailable; the feature is simply disabled.
    */
-  async initialize(): Promise<void> {
+  async initialize(packagedAppPath?: string): Promise<void> {
     // naudiodon's PortAudio backend crashes with SIGSEGV in getDevices() on
     // macOS 26+ (Tahoe) due to incompatible PortAudio host API changes.
     // Skip loading entirely on affected versions to prevent app crash at startup.
@@ -76,6 +78,13 @@ export class VirtualMicManager {
         this.portAudio = null
         return
       }
+    }
+
+    // An omitted optional backend must not resolve from a parent node_modules.
+    if (packagedAppPath && !existsSync(join(packagedAppPath, 'node_modules/naudiodon/index.js'))) {
+      this.portAudio = null
+      log.info('Native virtual mic backend not bundled')
+      return
     }
 
     try {
@@ -125,9 +134,9 @@ export class VirtualMicManager {
    * Enable virtual mic output to the specified device.
    * Creates a PortAudio output stream targeting the virtual device.
    */
-  async enable(deviceId: number): Promise<void> {
+  async enable(deviceId: number, options?: { restore: boolean }): Promise<void> {
     if (!this.portAudio) {
-      throw new Error('PortAudio (naudiodon) is not available. Install naudiodon to use virtual mic.')
+      throw new Error('Native virtual mic output is unavailable. Select an available TTS output device instead.')
     }
 
     // Verify the device exists
@@ -140,8 +149,14 @@ export class VirtualMicManager {
       throw new Error(`Device "${device.name}" has no output channels`)
     }
 
-    // Close existing output if any
-    await this.disable()
+    // PortAudio indices may be reassigned after a driver or device change.
+    if (options?.restore && !isVirtualDevice(device.name)) {
+      throw new Error('Saved virtual mic ID no longer identifies a virtual output')
+    }
+
+    // Keep close and open in the same turn. Two overlapping enables must
+    // not both close an empty slot and then lose the first open stream.
+    this.closeOutput()
 
     try {
       // Use the device's default sample rate to avoid resampling at the driver level
@@ -175,6 +190,10 @@ export class VirtualMicManager {
 
   /** Disable virtual mic output and close the PortAudio stream */
   async disable(): Promise<void> {
+    this.closeOutput()
+  }
+
+  private closeOutput(): void {
     if (this.audioOutput) {
       try {
         this.audioOutput.quit()

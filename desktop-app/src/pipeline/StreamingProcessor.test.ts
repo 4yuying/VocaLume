@@ -169,8 +169,9 @@ it.each([false,true])('bounds other-language SimulMT final recovery and resets r
     else expect(result).toMatchObject({sourceText:source,translatedText:output})
     expect(stt).toHaveBeenCalledOnce()
     expect(translator.translateSimulMt).toHaveBeenCalledOnce();expect(translate).toHaveBeenCalledOnce()
-    expect(translator.resetSimulMtSession).toHaveBeenCalled()
+    expect(translator.resetSimulMtSession).toHaveBeenCalledOnce()
     expect(await p.finalizeStreaming(new Float32Array(16000),16000)).toMatchObject({translatedText:output})
+    expect(translator.resetSimulMtSession).toHaveBeenCalledTimes(2)
     expect(translate).toHaveBeenCalledOnce()
   }finally{p.reset()}
 })
@@ -226,6 +227,27 @@ it.each([false,true])('uses visible source context for final captions, including
     p.reset();source='しまいました。'
     expect((await p.finalizeStreaming(audio,16000))?.sourceText).toBe('しまいました。')
   } finally {p.reset()}
+})
+
+it('drops the old source repetition delay without discarding the pressure floor', async () => {
+  vi.useFakeTimers()
+  const state = { ...new pressure.PerformanceMonitor().snapshot(), previewFloorMs: 0 }
+  const policy = vi.spyOn(pressure, 'performanceState').mockReturnValue(state)
+  const stt = { id: 'mock', processAudio: async () => ({ text: 'Same words', language: 'en' }) }
+  const processor = new StreamingProcessor({
+    emitter: new EventEmitter(), agreement: new LocalAgreement(), contextBuffer: new ContextBuffer(),
+    getSTTEngine: () => stt, getTranslator: () => null, getGlossary: () => [],
+    getSimulMtConfig: () => ({ enabled: false, waitK: 3 }), resolveTargetLanguage: () => 'en',
+    incrementProcessing() {}, decrementProcessing() {}
+  } as unknown as StreamingDeps)
+  try {
+    for (let i = 0; i < 3; i++) await processor.processStreaming(new Float32Array(16000 + i), 16000)
+    expect(processor.previewDelayMs()).toBe(900)
+    processor.resetSourceContext()
+    expect(processor.previewDelayMs()).toBe(0)
+    state.previewFloorMs = 1500
+    expect(processor.previewDelayMs()).toBe(1500)
+  } finally { processor.reset(); policy.mockRestore(); vi.useRealTimers() }
 })
 
 it('leaves idle time after slow previews while final sentences bypass thermal admission', async () => {
@@ -531,6 +553,34 @@ it('cancels the interim inference before processing the final utterance', async 
   expect((await processor.finalizeStreaming(new Float32Array(16000),16000))?.translatedText).toBe('你好')
  }finally{processor.reset();vi.useRealTimers()}
 })
+
+it.each([false, true])('only promotes a plain draft when the final needs no caption pairs (history=%s)', async history => {
+  vi.useFakeTimers()
+  const contextBuffer = new ContextBuffer()
+  const previous = { source: 'Which players are here?', translated: '哪些球員到了？' }
+  if (history) contextBuffer.add(previous.source, previous.translated)
+  const text = 'They are ready'
+  const translate = vi.fn().mockResolvedValueOnce('他們準備好了').mockResolvedValueOnce('球員準備好了')
+  const translator = { id: 'gemini-translate', isOffline: false, translate }
+  const processor = new StreamingProcessor({
+    emitter: new EventEmitter(), agreement: new LocalAgreement(), contextBuffer,
+    getSTTEngine: () => ({ processAudio: async () => ({ text, language: 'en' }) }),
+    getTranslator: () => translator, getGlossary: () => [], resolveTargetLanguage: () => 'zh',
+    getSimulMtConfig: () => ({ enabled: false, waitK: 3 }), incrementProcessing() {}, decrementProcessing() {}
+  } as unknown as StreamingDeps)
+  try {
+    const audio = new Float32Array(16000)
+    await processor.processStreaming(audio, 16000)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(translate).toHaveBeenCalledOnce()
+    expect(translate).toHaveBeenCalledWith(text, 'en', 'zh', expect.objectContaining({ previousSegments: [] }))
+    const result = await processor.finalizeStreaming(audio, 16000)
+    expect(result?.translatedText).toBe(history ? '球員準備好了' : '他們準備好了')
+    expect(translate).toHaveBeenCalledTimes(history ? 2 : 1)
+    if (history) expect(translate).toHaveBeenLastCalledWith(text, 'en', 'zh', expect.objectContaining({ previousSegments: [previous] }))
+  } finally { processor.reset(); vi.useRealTimers() }
+})
+
 it('reuses an exact completed translation at speech end but re-translates a changed sentence', async () => {
  vi.useFakeTimers()
  let text='今日は休みです。'
@@ -585,6 +635,31 @@ it.each(['local', 'network'])('recognizes subsequent speech and publishes %s fin
     await Promise.all([first?.completion, second?.completion, third?.completion])
     expect(published).toEqual(['最初の文:第一句', '次の文:第二句', '三つ目の文:第二句'])
   } finally { release?.('cleanup'); processor.reset() }
+})
+
+it.each([true, false])('only snapshots the glossary for standalone finals (delegated=%s)', async delegated => {
+  const terms = [{ source: '星', target: '星星' }]
+  const getGlossary = vi.fn(() => terms)
+  const translate = vi.fn(async () => '星星')
+  const processor = new StreamingProcessor({
+    emitter: new EventEmitter(), agreement: new LocalAgreement(), contextBuffer: new ContextBuffer(),
+    getSTTEngine: () => ({ processAudio: async () => ({ text: '星です。', language: 'ja' }) }),
+    getTranslator: () => ({ translate, isOffline: true }), getGlossary,
+    translateFinal: delegated ? async () => '星星' : undefined,
+    getSimulMtConfig: () => ({ enabled: false, waitK: 3 }), resolveTargetLanguage: () => 'zh',
+    incrementProcessing() {}, decrementProcessing() {}, getGeneration: () => 1
+  } as unknown as StreamingDeps)
+  try {
+    const final = await processor.prepareFinalStreaming(new Float32Array(16000), 16000)
+    expect((await final?.completion)?.translatedText).toBe('星星')
+    expect(getGlossary).toHaveBeenCalledTimes(delegated ? 0 : 1)
+    if (delegated) expect(translate).not.toHaveBeenCalled()
+    else {
+      terms[0].target = 'changed'
+      expect(translate).toHaveBeenCalledWith('星です。', 'ja', 'zh',
+        expect.objectContaining({ glossary: [{ source: '星', target: '星星' }] }))
+    }
+  } finally { processor.reset() }
 })
 
 it('cancels accepted finals on reset without cancelling them on the next utterance', async () => {

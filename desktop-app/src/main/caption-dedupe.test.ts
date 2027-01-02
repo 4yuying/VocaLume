@@ -8,7 +8,11 @@ import { join } from 'path'
 import { companionEndpoint, startExtensionCompanion } from './extension-companion'
 import type { AppContext } from './app-context'
 
-vi.mock('./store', () => ({ store: { get: vi.fn() } }))
+vi.mock('./mdm-config', () => ({ getMdmConfig: () => ({ lockedSttEngine: null }) }))
+vi.mock('./store', () => {
+  const values: Record<string, string> = { sourceLanguage: 'ja', targetLanguage: 'zh' }
+  return { store: { get: vi.fn((key: string) => values[key]), get store() { return { ...values } } } }
+})
 vi.mock('./ipc/pipeline-ipc', () => ({ startPipeline: vi.fn(async () => ({ success: true })) }))
 vi.mock('../engines/translator/HunyuanMT15Translator', () => ({ HunyuanMT15Translator: class {
   async initialize() {} async dispose() {} async translate() { return '' }
@@ -102,5 +106,17 @@ it('still routes a correction that names the timestamp of a suppressed repeat', 
     expect(t.captions('d:0')).toHaveLength(1)
     t.pipeline.emit('ger-corrected', { sourceText: 'さくらさん', translatedText: 'さくら', timestamp: 51 })
     await vi.waitFor(() => expect(t.captions('d:0').some(m => (m.result as { correction?: boolean }).correction)).toBe(true))
+  } finally { await t.close() }
+})
+
+it('does not redirect an earlier final correction to a new preview in the same millisecond', async () => {
+  const t = await harness()
+  try {
+    await t.decode('s:0', [{ sourceText:'はい。', translatedText:'是的。', isInterim:false, timestamp:61 }])
+    await t.decode('s:1', [interim('次は', '接著', 61)])
+    t.pipeline.emit('ger-corrected', { sourceText:'はい。', translatedText:'好的。', timestamp:61 })
+    await vi.waitFor(() => expect(t.captions('s:0')).toHaveLength(2))
+    expect(t.captions('s:0')[1]).toMatchObject({result:{correction:true,translated:'好的。'}})
+    expect(t.captions('s:1')).toHaveLength(1)
   } finally { await t.close() }
 })
