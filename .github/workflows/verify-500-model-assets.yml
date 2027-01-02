@@ -1,0 +1,138 @@
+name: Verify and stage 5.0.0 model picker packages
+on:
+  push:
+    branches: [verify/500-model-assets]
+permissions:
+  actions: read
+  contents: write
+concurrency: verify-500-model-assets
+jobs:
+  verify:
+    if: github.repository == '4yuying/VocaLume'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      RUN_ID: '53317534645'
+      COMMIT: '655726e79b622e7979179d15e96085d02f194c30'
+    steps:
+      - name: Check exact build provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" |
+            jq -e --arg sha "$COMMIT" --arg repo "$GITHUB_REPOSITORY" '
+              .path == ".github/workflows/beta.yml" and .event == "workflow_dispatch"
+              and .head_repository.full_name == $repo and .head_branch == "fix/hide-legacy-hymt2"
+              and .head_sha == $sha and .conclusion == "success"'
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/5.0.0 --jq .sha)" = 35721d9924c146a8a75bd21cddfcbe2952900507
+      - uses: actions/checkout@v4
+        with:
+          ref: '655726e79b622e7979179d15e96085d02f194c30'
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify archives from this build and prepare checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+          version=$(node -p "require('./extension/manifest.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          node scripts/check-release-version.mjs "$version"
+          test -s "docs/releases/$version.md"
+          mkdir packages
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" > artifacts.json
+          jq -e --arg sha "$COMMIT" '
+            .total_count == 7 and all(.artifacts[]; .workflow_run.head_sha == $sha and (.expired | not))
+            and ([.artifacts[].name] | sort) == (["browser-extension", "browser-extension-Firefox",
+              "browser-extension-Windows", "desktop-Linux", "desktop-Windows",
+              "desktop-macOS-Apple-Silicon", "desktop-macOS-Intel"] | sort)
+          ' artifacts.json
+          while read -r id digest; do
+            [[ "$id" =~ ^[0-9]+$ && "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$id.zip"
+            echo "${digest#sha256:}  $id.zip" | sha256sum -c -
+            unzip -n -j "$id.zip" -d packages
+          done < <(jq -r '.artifacts[] | [.id,.digest] | @tsv' artifacts.json)
+          for path in packages/*" "*; do
+            if [[ -f "$path" ]]; then mv -n "$path" "${path// /.}"; fi
+          done
+          cp desktop-app/src/renderer/components/settings/obs-browser-scene.json "packages/VocaLume-OBS-Browser-Scene-$version.json"
+          python3 - "$version" <<'PY'
+          import pathlib, plistlib, sys, zipfile
+          root = pathlib.Path('packages')
+          version = sys.argv[1]
+          for suffix, cpu in [('-arm64', 0x100000c), ('', 0x1000007)]:
+              with zipfile.ZipFile(root / f'VocaLume-{version}{suffix}-mac.zip') as archive:
+                  info = plistlib.loads(archive.read('VocaLume.app/Contents/Info.plist'))
+                  assert info['CFBundleShortVersionString'] == version
+                  with archive.open('VocaLume.app/Contents/MacOS/' + info['CFBundleExecutable']) as f:
+                      assert f.read(8) == bytes.fromhex('cffaedfe') + cpu.to_bytes(4, 'little')
+                  assert archive.testzip() is None
+              with (root / f'VocaLume-{version}{suffix}.dmg').open('rb') as f:
+                  f.seek(-512, 2)
+                  assert f.read(4) == b'koly'
+          with (root / f'VocaLume.Setup.{version}.exe').open('rb') as f:
+              assert f.read(2) == b'MZ'
+          with (root / f'VocaLume-{version}.AppImage').open('rb') as f:
+              data = f.read(20)
+              assert data[:4] == b'\x7fELF' and data[8:11] == b'AI\x02' and data[18:] == b'>\x00'
+          PY
+          node scripts/verify-release-assets.mjs packages "$version" "$COMMIT" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"
+          (cd packages && sha256sum -c SHA256SUMS.txt)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Verify previous public packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir original
+          gh release download 5.0.0 -D original
+          cd original
+          sha256sum -c <<'EOF'
+          393a66dd6e68ec0db8b58092a6f9f6f963a5c444bf2fd377348a9c7b1f38ad66  release-manifest.json
+          3717a2950d169f36ae73931d7d5a9c4af405b909cd034bd38d3f550ea5e00d68  SHA256SUMS.txt
+          146e55ff28bc349c616fdb2508afcfe2a5e04ce4e69cb87998544035de9a8213  VocaLume-5.0.0-arm64-mac.zip
+          d805f9e96d16a6ede29508a698877929759bd9d41e2b2023c5c73bc5af3ff33b  VocaLume-5.0.0-arm64.dmg
+          781624d5809cadd6ed795ff9218c713e4fbcdb9b178c1ffe6e4cd3d779a25c11  VocaLume-5.0.0-mac.zip
+          c8c498dcdbc3ce83c18b91fcfc46235e3b2572f6756a71a3fc3c12d0a9eea4f3  VocaLume-5.0.0.AppImage
+          0ca2ef44a6c8714bc3516ae1a9c8f6b6cc6db86a48762c0fb312617467e8740d  VocaLume-5.0.0.dmg
+          47166778baace524b9c09e41bb5623a41c57e3d7c60b06eb19902fa398ab1889  vocalume-extension-firefox.zip
+          3279e8be35f5f7363d287693a2070e45a1ebe0f8236c4914437d4ba3c84bc6cd  vocalume-extension-windows.zip
+          62d06772660f6121344c1c8479f17ba85d4070cab3bd30a3cf7ed04795296d4b  vocalume-extension.zip
+          403e163bf0140b9e2cfe025523e0d1675f18452f60c57a85dbbfe40d70cfd29b  VocaLume-OBS-Browser-Scene-5.0.0.json
+          8c2db5d766b1199302f2a6a0bad6c4e9b704095201c6c9ce638b52dcd2bb782c  VocaLume.Setup.5.0.0.exe
+          EOF
+          test "$(ls -1 | wc -l)" = 12
+      - uses: actions/upload-artifact@v4
+        with:
+          name: previous-public-500
+          path: original/*
+          compression-level: 0
+          retention-days: 1
+      - name: Stage changed assets without overwriting existing downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases/tags/5.0.0 --jq .id)" = 507598118
+          for f in packages/*; do
+            name=$(basename "$f")
+            test -f "original/$name"
+            if ! cmp -s "original/$name" "$f"; then
+              cp "$f" "check-655726e-$name"
+              gh release upload 5.0.0 "check-655726e-$name"
+            fi
+          done
+          gh api repos/$GITHUB_REPOSITORY/releases/507598118 > assets.json
+          for f in packages/*; do
+            name=$(basename "$f")
+            if ! cmp -s "original/$name" "$f"; then name="check-655726e-$name"; fi
+            digest="sha256:$(sha256sum "$f"|cut -d' ' -f1)"
+            jq -e --arg name "$name" --arg hash "$digest" 'any(.assets[]; .name == $name and .digest == $hash and .state == "uploaded")' assets.json
+          done
+          cat packages/release-manifest.json packages/SHA256SUMS.txt
