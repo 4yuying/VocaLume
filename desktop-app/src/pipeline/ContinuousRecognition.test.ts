@@ -1253,3 +1253,105 @@ it('skips verification only for sounds that would be discarded even after confir
   expect(await new ContinuousRecognition().final(engine, row.audio, RATE, evidence)).toMatchObject({ text: 'はい' })
   expect(recognizeWords).toHaveBeenCalledTimes(2)
 })
+
+describe('verify an unstable opening using all the final sound', () => {
+  async function replay(mode: string) {
+    const flow = new ContinuousRecognition()
+    const cancel = new AbortController()
+    const proposed = mode === 'number' ? '２ひき' : mode === 'repeat' ? 'ことりことり' : 'ことり'
+    const current = mode === 'number' ? '３ひき' : mode === 'repeat' ? 'カエルカエル' : 'カエル'
+    const tail = mode === 'negative' ? '歌いません' : '歌います'
+    const { engine, recognizeWords } = listener(audio => {
+      const t = audio.length / RATE
+      if (audio[0] === 0) return [said('最初の説明を終えました。', .08, 1)]
+      if (t < 1.5) return [said((mode === 'conflict' ? current : proposed) + 'が森で', .12, .92)]
+      const verify = t > 2.5
+      if (verify) {
+        if (mode === 'failed') throw new Error('offline')
+        if (mode === 'empty') return null
+        if (mode === 'reset') flow.clear()
+        if (mode === 'abort') cancel.abort()
+      }
+      const head = t < 2 || (verify && mode !== 'disagree') ? proposed : current
+      const end = verify && mode === 'short' ? 1.32 : t < 2 ? 1.88 : 2.02
+      const last = verify && mode === 'changed' ? tail + 'よ' : tail
+      return [said(head, verify && mode === 'drift' ? .4 : .12, .52), said('が森で', .53, .93),
+        said(last + (t < 2 || verify ? '。' : ''), .94, end)]
+    }, { id: mode === 'other' ? 'other' : 'haas-ja-fast', isOffline: mode !== 'online',
+      warming: mode === 'warming', correctsNames: mode === 'names', processAudio: async () => null })
+    if (mode !== 'first') {
+      const previous = caption(1, 0, 1.2, 1.1)
+      await flow.final(engine, previous.audio, RATE, previous.evidence)
+    }
+    for (const length of [1.28, 1.92, 2.24]) {
+      const input = caption(2, 2, 2 + length, 2 + Math.min(2.048, length))
+      await flow.preview(engine, input.audio, RATE, input.evidence)
+    }
+    const final = caption(2, 2, mode === 'close' ? 4.32 : 4.72, 4.048)
+    const count = recognizeWords.mock.calls.length
+    const retained = flow['readings'].at(-1)
+    const identity = typeof retained?.reviewEngine
+    let stopped = false
+    if (mode === 'timeout' || mode === 'cancel' || mode === 'next') {
+      recognizeWords.mockImplementationOnce(async (...args) => {
+        const signal = (args as unknown[])[2] as AbortSignal
+        signal.addEventListener('abort', () => { stopped = true }, { once: true })
+        if (mode === 'cancel') cancel.abort()
+        if (mode === 'next') {
+          const next = caption(3, 5, 6.28)
+          await flow.preview(engine, next.audio, RATE, next.evidence)
+        }
+        return new Promise<never>(() => {})
+      })
+    }
+    const result = await flow.final(mode === 'engine' ? { ...engine } as STTEngine : engine,
+      final.audio, RATE, {
+        ...final.evidence, liveDialogue: mode === 'player' ? true : undefined,
+        continuationExpected: mode === 'continue', speakerRegion: mode === 'region' ? [0, 1] : mode === 'mixed' ? null : undefined,
+        faintTail: mode === 'weak' ? true : undefined
+      }, cancel.signal)
+    return { extra: recognizeWords.mock.calls.length - count, text: result?.text,
+      identity, stopped, remaining: flow['readings'].map(r => r.segment),
+      fallback: current + 'が森で' + tail, full: recognizeWords.mock.calls.at(-1)?.[0] === final.audio }
+  }
+
+  it('requires an independent matching read of the untouched final buffer', async () => {
+    expect(await replay('match')).toMatchObject({ extra: 1, full: true, identity: 'symbol',
+      remaining: [], text: 'ことりが森で歌います。' })
+  })
+
+  it('bounds a stalled verification even when the reader ignores cancellation', async () => {
+    vi.useFakeTimers()
+    try {
+      const task = replay('timeout')
+      await vi.advanceTimersByTimeAsync(220)
+      const result = await task
+      expect(result).toMatchObject({ extra: 1, stopped: true, remaining: [], text: result.fallback })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('cancels a stalled read and keeps a subsequent cue isolated', async () => {
+    expect(await replay('cancel')).toMatchObject({ stopped: true, text: undefined })
+    expect(await replay('next')).toMatchObject({ stopped: true, text: undefined, remaining: ['tab:3'] })
+  })
+
+  it('never fills a final from a preview after a failed or conflicting reading', async () => {
+    for (const mode of ['failed', 'empty', 'disagree', 'drift', 'short', 'changed']) {
+      const r = await replay(mode)
+      expect(r).toMatchObject({ extra: 1, full: true, text: r.fallback })
+    }
+    for (const mode of ['abort', 'reset']) {
+      expect(await replay(mode)).toMatchObject({ extra: 1, text: undefined })
+    }
+  })
+
+  it('skips fragile cues, repeated words, numeric changes and non-local engines', async () => {
+    for (const mode of ['first', 'close', 'conflict', 'continue', 'weak', 'region',
+      'repeat', 'number', 'negative', 'engine', 'other', 'online', 'player', 'mixed', 'names', 'warming']) {
+      const r = await replay(mode)
+      expect(r).toMatchObject({ extra: 0, text: r.fallback })
+    }
+  })
+})

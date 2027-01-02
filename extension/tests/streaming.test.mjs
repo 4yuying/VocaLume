@@ -14,6 +14,18 @@ test('snapshots own exactly their requested prefix across a wrap and after clear
  assert.deepEqual(ring.snapshot(5,3),Float32Array.of(0,0,9));
  assert.deepEqual(cut,Float32Array.of(4,5,6,7));
 });
+test('an onset at sample zero remains the first voiced sample when closing a caption',()=>{
+ for(const lead of [0,1,2,4]){
+  const windows=new SpeechWindows({shortCues:true});
+  for(let i=0;i<lead;i++)windows.push(new Float32Array(512),0);
+  for(let i=0;i<15;i++)windows.push(new Float32Array(512).fill(.01),.9);
+  const preview=windows.job(false,false),final=windows.endAt(windows.clock);
+  assert.equal(preview.speechStartSample,lead*512);
+  assert.equal(final.speechStartSample,preview.speechStartSample);
+  assert.equal(final.lastSpeechSample,preview.lastSpeechSample);
+  assert.deepEqual(final.audio,preview.audio);
+ }
+});
 test('gain preserves digital silence and bounds low-volume amplification',()=>{
  const gain=new SpeechGain();assert.ok(gain.push(new Float32Array(512)).every(x=>x===0));
  let out;for(let i=0;i<30;i++)out=gain.push(new Float32Array(512).fill(.001));
@@ -545,4 +557,66 @@ test('a very brief quiet tail can be verified locally but a reply or ongoing sou
  assert.equal(final.speechSeconds,.064);
  for(const options of [{before:0},{after:.025},{length:11},{loud:.5},{short:false},{id:0}])
   assert.equal(probe(options).faintTail,undefined);
+});
+
+
+test('Japanese tab filter retains speech and attenuates aliases at every tested input phase',()=>{
+ // Orthogonal real tones measure the full complex gain even at DC and Nyquist.
+ function response(hz,enabled){
+  const tone=f=>Float32Array.from({length:300},(_,i)=>f(2*Math.PI*hz*i/48000));
+  const last=f=>new Resampler(48000,{speechLowpass:enabled}).push(tone(f)).at(-1);
+  return Math.hypot(last(Math.cos),last(Math.sin));
+ }
+ for(let hz=0;hz<=6000;hz+=125)assert.ok(Math.abs(response(hz,true)-1)<.015,'pass '+hz);
+ assert.ok(Math.abs(response(7000,true)-.5)<.015);
+ for(let hz=8000;hz<=24000;hz+=125)assert.ok(response(hz,true)<.0125,'stop '+hz);
+ // 12 kHz aliases to 4 kHz under the old three-point mean.
+ assert.ok(Math.abs(response(12000,false)-1/3)<1e-6);
+});
+test('48 kHz filtered output is invariant to packets, borrowing and ring wrap',()=>{
+ const pcm=Float32Array.from({length:48002},(_,i)=>.3*Math.sin(.19*i)+.2*Math.cos(1.71*i));
+ const make=()=>new Resampler(48000,{speechLowpass:true});
+ const reference=make().push(pcm);
+ assert.equal(reference.length,16000);
+ for(const sizes of [[2048],[1,2,3,100,98,127,255,1999]]){
+  const r=make(),result=new Float32Array(reference.length);
+  let i=0,j=0,n=0;
+  while(i<pcm.length){
+   const block=pcm.subarray(i,i+sizes[n++%sizes.length]);
+   const chunk=r.push(block,true);result.set(chunk,j);
+   i+=block.length;j+=chunk.length;
+   assert.equal(j,Math.floor(i/3));assert.equal(r.weight,i%3);
+  }
+  assert.deepEqual(result,reference);
+  assert.equal(r.push(new Float32Array()).length,0);
+  assert.equal(r.push(Float32Array.of(0)).length,1);
+ }
+ const r=make(),a=r.push(pcm.subarray(0,257),true),saved=a.slice();
+ const b=r.push(a,true);assert.notEqual(b.buffer,a.buffer);assert.deepEqual(a,saved);
+ r.reset();assert.ok(r.push(new Float32Array(513)).every(x=>x===0));
+});
+test('48 kHz causal FIR keeps cadence, impulse delay, real tails and reset isolation',()=>{
+ const make=()=>new Resampler(48000,{speechLowpass:true});
+ const peak=data=>data.reduce((best,x,i)=>Math.abs(x)>Math.abs(data[best])?i:best,0);
+ const source=new Float32Array(300);source[1]=1;
+ const impulse=make().push(source);
+ assert.equal(impulse.length,100);assert.equal(peak(impulse),16);
+ assert.ok(impulse[16]>.28&&impulse[16]<.30);
+ assert.ok(impulse.subarray(33).every(x=>x===0));
+ const r=make();source.fill(0);source[298]=1;
+ assert.equal(r.push(source).length,100);
+ assert.equal(r.push(new Float32Array()).length,0);
+ const tail=r.push(new Float32Array(150));
+ assert.equal(peak(tail),15);assert.equal(tail[15],impulse[16]);
+ r.push(Float32Array.of(1,1));r.reset();
+ assert.equal(r.push(Float32Array.of(0)).length,0);
+ assert.ok(r.push(new Float32Array(512)).every(x=>x===0));
+});
+test('filter opt-in keeps non-48 kHz and all old constructors on their original path',()=>{
+ const pcm=Float32Array.from({length:2049},(_,i)=>Math.sin(i*.23));
+ for(const rate of [16000,22050,32000,44100,48000,96000]){
+  const old=new Resampler(rate).push(pcm);
+  assert.deepEqual(new Resampler(rate,{speechLowpass:false}).push(pcm),old);
+  if(rate!==48000)assert.deepEqual(new Resampler(rate,{speechLowpass:true}).push(pcm),old);
+ }
 });

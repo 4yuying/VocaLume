@@ -585,6 +585,7 @@ async function pollSubtitles() {
   } catch {captionContextValid();}
 }
 function acceptSubtitleRevision(message,fromPoll=false){
+ if(!subtitleLease.acceptView(message))return false;
  if(nativeResetPending||nativeNavigating)return false;
  if(!Number.isSafeInteger(message.nativeRevision))return true;
  if(!captionRunning||message.nativeRevision>nativeRevision||(fromPoll&&message.running===false)){

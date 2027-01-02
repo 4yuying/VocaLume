@@ -43,7 +43,7 @@
   view.dispose();root.remove();
  }
  function update(m,sender){
-  if(closed||!sender||sender.id!==chrome.runtime.id||sender.tab||m?.type!=='subtitle-update')return;
+  if(closed||!sender||sender.id!==chrome.runtime.id||sender.tab||m?.type!=='subtitle-update'||!lease.acceptView(m))return;
   generation++;
   if(m.running===false)close();else render(m.item);
  }
@@ -53,7 +53,7 @@
   render(null);
   if(document.hidden)return;
   chrome.runtime.sendMessage({type:'subtitles'}).then(reply=>{
-   if(closed||requested!==generation||!reply?.ok)return;
+   if(closed||requested!==generation||!reply?.ok||!lease.acceptView(reply.text))return;
    if(reply.text?.running)render(reply.text.items?.at(-1));else close();
   },()=>{valid();});
  }

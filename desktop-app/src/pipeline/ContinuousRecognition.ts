@@ -53,7 +53,7 @@ type CaptureWindow = SpeechEvidence & Required<Pick<SpeechEvidence, 'segment' | 
 interface Heard { words: TimedWord[]; before: string }
 
 /** What the recognizer heard in an open caption, with sample positions of the capture. */
-interface Reading extends Heard { segment: string; start: number; speechEnd: number; end: number; periodAtStart?: number; replyEngine?: STTEngine }
+interface Reading extends Heard { segment: string; start: number; speechEnd: number; end: number; periodAtStart?: number; replyEngine?: STTEngine; reviewEngine?: symbol }
 
 /** The newest words heard in the open caption, whether or not they were shown. */
 interface Look { segment: string; end: number; words: TimedWord[] }
@@ -100,6 +100,54 @@ function sameSilentTail(reads: readonly Reading[], evidence: CaptureWindow, rate
     last.end >= last.speechEnd && last.end - last.speechEnd <= .512 * rate &&
     last.end - prior.end >= .192 * rate && last.end - prior.end <= rate &&
     wordsText(prior.words).trim() === wordsText(last.words).trim()
+}
+
+// Compare engine instances without retaining a retiring engine on each reading.
+const reviewKeys = new WeakMap<STTEngine, symbol>()
+
+// Two earlier word-time readings can request one verification. They
+// never supply commit text. Ignore the display buffer and all glance drafts.
+function disputedOpening(reads: readonly Reading[], engine: STTEngine, rate: number, end: number) {
+  const latest = reads.at(-1), prior = reads.at(-2), early = reads.at(-3)
+  const key = reviewKeys.get(engine)
+  if (!key || !latest || !prior || !early || end - latest.end < SETTLED_SECONDS * rate ||
+      latest.end - latest.speechEnd < REST_SECONDS * rate ||
+      latest.speechEnd - prior.end > SETTLED_SECONDS * rate ||
+      latest.end - prior.end < REST_SECONDS * rate || prior.end - early.end < REST_SECONDS * rate ||
+      ![early, prior, latest].every(r => r.reviewEngine === key && !r.before &&
+        r.segment === latest.segment && r.start === latest.start && r.words.length)) return
+
+  const original = wordsText(latest.words).trim()
+  const earlier = wordsText(prior.words).trim()
+  const stem = wordsText(early.words).trim()
+  // Require a complete earlier sentence and an unchanged predicate. Only
+  // reconsider a same-length kana opening before an identical case particle.
+  const left = earlier.replace(/。$/u, ''), right = original.replace(/。$/u, '')
+  if (left === right || left.length !== right.length || left.length < CONFIRM_LETTERS || left.length > 80 ||
+      captionEnding(earlier) !== 'sentence' || !/^[ぁ-んァ-ヶー一-龯々]+。$/u.test(earlier) ||
+      !/^[ぁ-んァ-ヶー一-龯々]+。?$/u.test(original) ||
+      [left, right].some(s => NEGATION.test(s) || /(.+)\1|[一二三四五六七八九十百千万億零]|って|さん|様|くん|ちゃん/u.test(s))) return
+  let pivot = left.length
+  while (pivot && left[pivot - 1] === right[pivot - 1]) pivot--
+  if (pivot < 2 || pivot >= left.length / 2 || !/^[がはにでをへもと]/u.test(left.slice(pivot)) ||
+      !stem.startsWith(left.slice(0, pivot + 1)) || sounds(left) === sounds(right) ||
+      ![left, right].every(s => /^[ぁ-んァ-ヶー]+$/u.test(s.slice(0, pivot)))) return
+
+  const onset = latest.words[0].start
+  const voice = latest.speechEnd / rate
+  const aligned = (reading: Heard, limit: number) => {
+    const spoken = reading.words.filter(w => letters(w.text))
+    return !!spoken.length && !reading.before &&
+      spoken.every(w => w.start >= latest.start / rate && w.end >= w.start && w.end <= limit / rate) &&
+      Math.abs(spoken[0].start - onset) <= REST_SECONDS &&
+      Math.abs(spoken.at(-1)!.end - voice) <= SETTLED_SECONDS
+  }
+  if (!aligned(latest, latest.end) || !aligned(prior, prior.end) ||
+      !Number.isFinite(early.words[0].start) || Math.abs(early.words[0].start - onset) > REST_SECONDS) return
+  return (verified: Heard) => {
+    const whole = wordsText(verified.words).trim()
+    if (aligned(verified, end) && whole.replace(/。$/u, '') === left) return whole
+  }
 }
 
 function safeReportStem(stem: string): boolean {
@@ -452,7 +500,10 @@ export class ContinuousRecognition {
   /** The end last reported for the open caption, and the words before it. */
   private settled?: { end: number; words: TimedWord[]; source: Reading; report?: string }
 
+  private openingReview?: AbortController
+
   clear(): void {
+    this.openingReview?.abort()
     this.previous = undefined
     this.readings = []
     this.tentative = undefined
@@ -562,6 +613,12 @@ export class ContinuousRecognition {
     const { words } = heard
     const { segment, captureStartSample: start, captureEndSample: end } = evidence
     const source: Reading = { ...heard, segment, start, speechEnd: start + evidence.speechEndSample, end }
+    if (engine.id === 'haas-ja-fast' && engine.isOffline && !engine.warming && !engine.correctsNames &&
+        !evidence.glance && !evidence.liveDialogue && evidence.speakerRegion === undefined) {
+      let key = reviewKeys.get(engine)
+      if (!key) reviewKeys.set(engine, key = Symbol())
+      source.reviewEngine = key
+    }
     let found = clearEnd ?? findCaptionEnd(words, end / rate, source.speechEnd / rate, evidence.liveDialogue, evidence.glance, this.agreement(words, rate, evidence))
     // A spoken explanation can end on a negative predicate plus から / ので.
     // Keep ordinary hanging clauses open. Only use an earlier endpoint when
@@ -938,9 +995,25 @@ export class ContinuousRecognition {
     const spoken = !unsupported && (this.heardBefore(text, start / rate, end / rate, source) ||
       (!!letters(text) && await this.heardAlone(engine, text, audio, rate, signal)))
     if (signal?.aborted) return null
+    // A settled VAD endpoint can reuse a short preview even when the
+    // actual close includes substantially more silence. Verify only a
+    // conflicting opening after a gap, never the first turn or a joined
+    // window. Read the complete, unmodified final PCM once, including
+    // the final voiced frame. A partial or failed read changes nothing.
+    const acceptOpening = spoken && !this.settled && !detached && complete && heard === complete && !named &&
+        text === wordsText(complete.words).trim() &&
+        lead && lead.end < start && audio.length === end - start && audio.length <= LEAD_SECONDS * rate &&
+        evidence.guided && !evidence.liveDialogue && !evidence.continuationExpected && !evidence.opening &&
+        !evidence.recoveryOnly && !evidence.fragmentedOnset && !evidence.faintTail &&
+        evidence.speakerRegion === undefined && evidence.speechSeconds >= 1 &&
+        engine.id === 'haas-ja-fast' && engine.isOffline && !engine.warming && !engine.correctsNames &&
+        engine.recognizeWords && end - complete.end >= SETTLED_SECONDS * rate && !performanceState().auxiliaryWorkPaused
+      ? disputedOpening(this.readings, engine, rate, end) : undefined
+
     this.settled = undefined
     // These readings also heard the beginning of the next caption.
-    this.readings = this.readings.filter(reading => reading.end > end)
+    const remaining = this.readings.filter(reading => reading.end > end)
+    this.readings = remaining
     if (!heard || !spoken) {
       this.previous = undefined
       return null
@@ -1001,6 +1074,35 @@ export class ContinuousRecognition {
       if (!dialogue || gameAnnouncement(dialogue) || isUnspokenOutro(dialogue, evidence)) return null
       return { text: dialogue, language: 'ja', isFinal: true, timestamp: Date.now(), mixedAnnouncement: true }
     }
+    if (acceptOpening && result === text && !engine.warming && !engine.correctsNames &&
+        !performanceState().auxiliaryWorkPaused) {
+      // The completed readings have been retired. Never inspect the next
+      // caption's readings for consensus or remove them after the await.
+      if (signal?.aborted || remaining !== this.readings || remaining.length ||
+          lead !== this.previous || this.settled) return null
+      const review = new AbortController()
+      this.openingReview = review
+      const deadline = new AbortController()
+      const stop = AbortSignal.any(signal ? [signal, review.signal, deadline.signal] : [review.signal, deadline.signal])
+      const timer = setTimeout(() => deadline.abort(), 220)
+      try {
+        // A recognizer can ignore its signal. Do not hold the caption open
+        // for it. read() uses only this final PCM because the lead is disjoint.
+        const interrupted = new Promise<null>(resolve => {
+          stop.addEventListener('abort', () => resolve(null), { once: true })
+        })
+        const verified = await Promise.race([interrupted,
+          this.read(engine, audio, rate, evidence, stop).catch(() => null)])
+        if (signal?.aborted || review.signal.aborted || remaining !== this.readings ||
+            remaining.length || lead !== this.previous || this.settled) return null
+        if (verified && !deadline.signal.aborted && !engine.warming && !engine.correctsNames &&
+            !performanceState().auxiliaryWorkPaused) result = acceptOpening(verified) ?? result
+      } finally {
+        clearTimeout(timer)
+        if (this.openingReview === review) this.openingReview = undefined
+        review.abort()
+      }
+    }
     // A quick close can keep more trailing silence than a boundary
     // indicated by the first word of the following sentence. Keep the
     // same span of spoken history, instead of losing that much context.
@@ -1025,6 +1127,8 @@ export class ContinuousRecognition {
 
   /** Positions compare only within one stream, which captures name before the caption number. */
   private follow(rate: number, { segment }: CaptureWindow): void {
+    // A newer read owns its own evidence, even in the same stream.
+    this.openingReview?.abort()
     const stream = `${rate}:${captionStream(segment)}`
     if (stream !== this.stream) this.clear()
     this.stream = stream

@@ -101,6 +101,26 @@ function fakePool() {
   return { pool, order }
 }
 
+it('keeps live page admission out of the model context, headings and cache key', async () => {
+  const { pool } = fakePool()
+  const engine = new PLaMo3Translator({ pool: pool as unknown as WorkerPool })
+  await engine.initialize()
+  const text = 'The ferry is delayed.\nTickets are still valid.'
+  const value = '渡輪誤點。\n船票仍然有效。'
+  const context = { previousSegments: [], pagePrompt: true }
+  pool.sendRequest.mockResolvedValue(value)
+  expect(await engine.translate(text, 'en', 'zh', { ...context, rank: 0, livePagePair: true })).toBe(value)
+  const packet = pool.sendRequest.mock.calls[0][0]
+  expect(packet).toMatchObject({ text, rank: 0, pagePrompt: true, livePagePair: true, context: { previousSegments: [] } })
+  expect(packet).not.toHaveProperty('webGroup')
+  expect(packet).not.toHaveProperty('pageHeading')
+  expect(packet).not.toHaveProperty('context.livePagePair')
+  expect(packet).not.toHaveProperty('context.rank')
+  expect(await engine.translate(text, 'en', 'zh', context)).toBe(value)
+  expect(pool.sendRequest).toHaveBeenCalledOnce()
+  await engine.dispose()
+})
+
 it('releases a retiring draft only once while PLaMo 3 still owns the shared worker', async () => {
   const { pool } = fakePool()
   const shared = pool as unknown as WorkerPool
@@ -1110,4 +1130,75 @@ it('rewrites direct Cantonese even when shared characters look like written Chin
       expect(pool.sendRequest.mock.calls[0][0]).toMatchObject({ from: 'yue', to: 'zh' })
     } finally { await engine.dispose() }
   }
+})
+
+it('uses the existing translation checks for a resident retry without another nested decode', async () => {
+  const { pool } = fakePool()
+  const resident = vi.fn().mockResolvedValueOnce('🎉').mockResolvedValue('渡輪明天會出發。')
+  const ready = vi.fn(() => true)
+  Object.assign(pool, { idleFor: ready, sendResidentTranslation: resident })
+  const engine = new PLaMo3Translator({pool:pool as unknown as WorkerPool})
+  const text = 'フェリーは明日出発します。'
+  const prior = [{source:'何が来ますか。',translated:'什麼會來？'}]
+  const partial = vi.fn()
+  const context = {previousSegments:prior,residentRetry:true as const,onPartial:partial}
+  expect(engine.canRetryFromMemory()).toBe(false)
+  await engine.initialize()
+  try {
+    expect(engine.canRetryFromMemory()).toBe(true)
+    await expect(engine.translate(text,'ja','zh',context)).rejects.toMatchObject({name:'TranslationValidationError'})
+    expect(resident).toHaveBeenCalledOnce()
+    expect(await engine.translate(text,'ja','zh',context)).toBe('渡輪明天會出發。')
+    expect(resident).toHaveBeenCalledTimes(2)
+    expect(resident.mock.calls[0]![0].context).toHaveProperty('previousSegments', prior)
+    expect(resident.mock.calls[0]![0].context).not.toHaveProperty('residentRetry')
+    expect(resident.mock.calls[0]![0].context).not.toHaveProperty('onPartial')
+    expect(partial).not.toHaveBeenCalled()
+    ready.mockReturnValue(false)
+    await expect(engine.translate('今から出ます。','ja','zh',context)).rejects.toThrow('no longer available')
+    expect(pool.sendRequest).not.toHaveBeenCalled()
+    expect(pool.acquire).toHaveBeenCalledOnce()
+  } finally { await engine.dispose() }
+  expect(engine.canRetryFromMemory()).toBe(false)
+})
+
+it('keeps a resident retry out of a normal caller’s translation cache', async () => {
+  const {pool} = fakePool()
+  pool.sendRequest.mockResolvedValue('明天有渡輪出發。')
+  const resident = vi.fn().mockResolvedValue('渡輪明天會出發。')
+  Object.assign(pool, { idleFor: () => true, sendResidentTranslation: resident })
+  const engine = new PLaMo3Translator({pool: pool as unknown as WorkerPool})
+  const text = 'フェリーは明日出発します。'
+  await engine.initialize()
+  try {
+    expect(await engine.translate(text,'ja','zh',{previousSegments:[], residentRetry:true})).toBe('渡輪明天會出發。')
+    expect(await engine.translate(text,'ja','zh',{previousSegments:[]})).toBe('明天有渡輪出發。')
+    expect(resident).toHaveBeenCalledOnce()
+    expect(pool.sendRequest).toHaveBeenCalledOnce()
+  } finally { await engine.dispose() }
+})
+
+it.each(['ready','busy','terms','standalone'])('saves the existing retry for the actual source dialect only when available (%s)', async mode => {
+  const {pool}=fakePool()
+  const check=vi.fn(()=>mode==='ready'||mode==='terms')
+  pool.sendRequest.mockResolvedValueOnce('🎉').mockResolvedValue('A boat will arrive.')
+  const engine=new PLaMo3Translator({pool:pool as unknown as WorkerPool})
+  await engine.initialize()
+  const prior=[{source:'今日出發。',translated:'We leave today.'}]
+  const context={previousSegments:prior,captionSource:'yue' as const,
+    ...(mode==='terms' && {glossary:[{source:'船',target:'boat'}]}),
+    ...(mode!=='standalone' && {canRetryDialect:check})}
+  try {
+    const task=engine.translate('明天有船到。','zh','en',context)
+    if (mode==='ready') {
+      await expect(task).rejects.toMatchObject({name:'TranslationValidationError'})
+      expect(pool.sendRequest).toHaveBeenCalledOnce()
+    } else {
+      expect(await task).toContain('boat')
+      expect(pool.sendRequest).toHaveBeenCalledTimes(2)
+      expect(pool.sendRequest.mock.calls[1]![0]).toMatchObject({context:{previousSegments:[]}})
+    }
+    expect(pool.sendRequest.mock.calls[0]![0]).not.toHaveProperty('context.canRetryDialect')
+    expect(check).toHaveBeenCalledTimes(['ready','busy'].includes(mode) ? 1 : 0)
+  } finally { await engine.dispose() }
 })

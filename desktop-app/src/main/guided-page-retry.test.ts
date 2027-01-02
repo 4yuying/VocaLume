@@ -3,6 +3,38 @@ import { GuidedPageRetry } from './guided-page-retry'
 
 afterEach(() => { vi.useRealTimers() })
 
+it('only pairs during a quiet interval witnessed on this capture, without a timer', () => {
+  vi.useFakeTimers()
+  const reader = new GuidedPageRetry()
+  expect(reader.canPair(10_000, 1)).toBe(false)
+  reader.receivedAudio(100, 1)
+  expect(reader.canPair(99, 1)).toBe(false)
+  expect(reader.canPair(599, 1)).toBe(false)
+  expect(reader.canPair(600, 1)).toBe(true)
+  expect(reader.canPair(1_000, 2)).toBe(false)
+  reader.receivedAudio(700, 2)
+  reader.receivedAudio(300, 1)
+  expect(reader.canPair(1_199, 2)).toBe(false)
+  expect(reader.canPair(1_200, 2)).toBe(true)
+  expect(reader.canPair(1_200, 1)).toBe(false)
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+it('a final restarts the quiet period without granting a serial retry or changing the preview clock', () => {
+  const reader = new GuidedPageRetry()
+  reader.receivedAudio(0, 2)
+  reader.preview(0, 2, false)
+  reader.receivedAudio(256, 2)
+  reader.preview(256, 2, true)
+  expect(reader.waitMs(402, 2, 500)).toBe(122)
+  expect(reader.canPair(402, 2)).toBe(false)
+  reader.arrive(true)
+  reader.receivedAudio(450, 2)
+  expect(reader.waitMs(460, 2, 500)).toBe(0)
+  expect(reader.canPair(949, 2)).toBe(false)
+  expect(reader.canPair(950, 2)).toBe(true)
+})
+
 it.each([
   [0, false, true, 0], [179, false, true, 0], [180, true, false, 62],
   [250, false, false, 0], [250, true, true, 62], [256, false, true, 62],

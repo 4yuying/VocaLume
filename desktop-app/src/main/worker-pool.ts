@@ -27,9 +27,9 @@ const log = createLogger('worker-pool')
 
 /** Messages received from the slm-worker UtilityProcess */
 export type WorkerMessage =
-  | { type: 'ready'; paired?: boolean; capacity?: number }
+  | { type: 'ready'; paired?: boolean; capacity?: number; livePagePair?: boolean }
   /** The parallel decoder stopped, or came back after a restart. */
-  | { type: 'lanes'; paired: boolean; capacity?: number }
+  | { type: 'lanes'; paired: boolean; capacity?: number; livePagePair?: boolean }
   | { type: 'partial'; id: string; text: string }
   | { type: 'result'; id: string; text: string }
   | { type: 'error'; id?: string; message: string }
@@ -98,6 +98,7 @@ export class WorkerPool {
   private queuedRequests = 0
   private pages = new PagePair()
   private pairReady = false
+  private livePairReady = false
   private lanes = 2
   /** Texts for the parallel decoder that no open group has admitted yet. */
   private laneTasks: LaneTask[] = []
@@ -181,7 +182,7 @@ export class WorkerPool {
       return Promise.reject(new Error('Translation queue is full; please retry'))
     }
     this.queuedRequests++
-    const { webGroup, pageHeading: _pageHeading, rank, ...single } = message
+    const { webGroup, pageHeading: _pageHeading, rank, livePagePair, ...single } = message
     const alone = (): Promise<string> => {
       this.serialRequests++
       this.pages.stop()
@@ -197,12 +198,15 @@ export class WorkerPool {
     }
     // Sequences are independent: texts from different pages, a selection and a chat line may share
     // the decoder. Only the loaded model and its options have to match.
-    const lane = this.pairReady && options?.modelType === 'plamo-3' && message.type === 'translate' &&
+    const lane = this.pairReady && (!livePagePair || this.canPairLivePage) && options?.modelType === 'plamo-3' && message.type === 'translate' &&
       (typeof webGroup === 'string' || typeof rank === 'number')
     const result = lane
       ? this.sendLane(options, typeof rank === 'number' && rank > 0, async () => {
         signal?.throwIfAborted()
         if (!this.refCount) throw new Error('Translation engine was released')
+        // If the worker was replaced while waiting, reacquire the serial
+        // queue for each ID. Never send two serial messages as a lane group.
+        if (livePagePair && !this.canPairLivePage) throw new Error('PAGE_RETRY_SINGLE')
         return this.dispatchRequest(this.pairReady ? { ...message, lane: true } : single, type, signal, onPartial)
       }, signal).catch(error => {
         // The parallel decoder or its process is gone, not the text. Finish it once on the ordinary path.
@@ -396,6 +400,11 @@ export class WorkerPool {
     return !this.currentModelPath ? requestedPageLanes() : this.pairReady ? this.lanes : 1
   }
 
+  /** A loaded wide decoder and a worker that can exclude live reads from review. */
+  get canPairLivePage(): boolean {
+    return this.currentModelPath !== null && this.worker !== null && this.livePairReady
+  }
+
   /** Check if the worker is alive and initialized */
   get isAlive(): boolean {
     return this.worker !== null
@@ -427,6 +436,22 @@ export class WorkerPool {
       this.pending.delete(id)
     }
     worker.kill()
+  }
+
+  /** Both the model and its inference settings have to match. No load, swap or wait. */
+  idleFor(options: WorkerInitOptions): boolean {
+    return this.worker !== null && this.refCount > 0 && this.currentModelPath === options.modelPath &&
+      this.currentOptionsKey === optionsKey(options) && !this.abortInit && !this.abortDispose &&
+      !this.queuedRequests && !this.pending.size && !this.laneTasks.length && !this.laneLease &&
+      !this.serialRequests && this.requestQueue.idle
+  }
+
+  sendResidentTranslation(message: Record<string, unknown>, options: WorkerInitOptions, signal: AbortSignal): Promise<string> {
+    signal.throwIfAborted()
+    if (!this.idleFor(options)) return Promise.reject(new Error('Local retry no longer available'))
+    // An idle SerialTaskQueue enters the job synchronously. Omitting options
+    // disables both ensureModel and lane recovery, including after a worker exit.
+    return this.sendRequest(message, 'translate', undefined, signal)
   }
 
   /** The model currently loaded in the worker */
@@ -594,9 +619,10 @@ export class WorkerPool {
 
   /** One rejected translation says nothing about the decoder. Only the worker reports that its
    * parallel helper is gone, and reports it again once a new one is ready. */
-  private setLanes(state: { paired?: boolean; capacity?: number }): void {
+  private setLanes(state: { paired?: boolean; capacity?: number; livePagePair?: boolean }): void {
     this.pairReady = state.paired === true
     this.lanes = this.pairReady ? pageLanes(state.capacity) : 2
+    this.livePairReady = this.lanes > 2 && state.livePagePair === true
     if (!this.pairReady) this.pages.stop()
   }
 

@@ -1,10 +1,17 @@
 import type { TranslatorEngine, Language, TranslateContext, GlossaryEntry } from '../engines/types'
 import { createLogger } from '../main/logger'
+import { performanceState } from '../main/performance-state'
+import { DialectHandoff } from '../engines/translator/dialect-handoff'
 
 const log = createLogger('pipeline:router')
 
 /** Routing decision tier */
 export type RoutingTier = 'fast' | 'quality'
+
+/** Never shared between captions. Only the existing final retry owns this record. */
+export interface FinalRoutingAttempt {
+  rejected?: { engine: TranslatorEngine; revision: number; error: Error; handoff?: DialectHandoff }
+}
 
 /** Configuration for adaptive routing thresholds */
 export interface AdaptiveRoutingConfig {
@@ -107,6 +114,7 @@ export class AdaptiveRouter {
 
   /** Update routing configuration */
   setConfig(config: Partial<AdaptiveRoutingConfig>): void {
+    this.routeRevision++
     this.config = { ...this.config, ...config }
     log.info('Routing config updated:', JSON.stringify(this.config))
   }
@@ -122,11 +130,13 @@ export class AdaptiveRouter {
 
   /** Set the fast (small/lightweight) translation engine */
   setFastEngine(engine: TranslatorEngine | null): void {
+    this.routeRevision++
     this.fastEngine = engine
   }
 
   /** Set the quality (large/heavyweight) translation engine */
   setQualityEngine(engine: TranslatorEngine | null): void {
+    this.routeRevision++
     this.qualityEngine = engine
   }
 
@@ -139,6 +149,7 @@ export class AdaptiveRouter {
 
   /** Update glossary terms for complexity scoring */
   setGlossary(glossary: GlossaryEntry[]): void {
+    this.routeRevision++
     this.glossarySources = glossary.map(entry => entry.source.toLowerCase())
   }
 
@@ -255,24 +266,76 @@ export class AdaptiveRouter {
     from: Language,
     to: Language,
     context?: TranslateContext,
-    recognitionConfidence?: number
+    recognitionConfidence?: number,
+    attempt?: FinalRoutingAttempt
   ): Promise<{ translated: string; complexity: ComplexityScore; engineId: string; latencyMs: number }> {
     context?.signal?.throwIfAborted()
     const revision = this.routeRevision
-    const complexity = this.scoreComplexity(text, recognitionConfidence)
-    const engine = this.selectEngine(complexity.tier, from, to)
+    let complexity = this.scoreComplexity(text, recognitionConfidence)
+    let engine = this.selectEngine(complexity.tier, from, to)
 
     if (!engine) {
       throw new Error('No translation engine available for adaptive routing')
     }
 
-    const engineId = engine.id
+    const rejected = attempt?.rejected
+    if (rejected) {
+      if (!this.enabled || revision !== rejected.revision || engine !== rejected.engine) throw rejected.error
+      // A deferred retry picks its engine at dispatch, not at subscription.
+      const other = rejected.handoff ? null : this.residentAlternative(engine, from, to)
+      if (other) {
+        engine = other
+        complexity = { ...complexity, tier: other === this.fastEngine ? 'fast' : 'quality' }
+        context = { previousSegments: [], ...context, residentRetry: true, onPartial: undefined }
+      }
+    }
     const t0 = performance.now()
-    const translated = await engine.translate(text, from, to, context)
+    // PLaMo has to label Cantonese as Chinese for these targets. If it
+    // rejects a caption, an idle Hy-MT3 can retain the actual dialect
+    // instead of decoding with the same language tag a second time.
+    if (!rejected && attempt && context?.previousSegments?.length && !context.glossary?.length &&
+        !context.pagePrompt && !context.webGroup && !context.pageNames &&
+        (from === 'yue' || (from === 'zh' && context.captionSource === 'yue')) &&
+        (to === 'en' || to === 'ja' || to === 'ko') && this.enabled &&
+        engine === this.fastEngine && engine.id === 'plamo-3' && engine.isOffline &&
+        this.qualityEngine?.id === 'hunyuan-mt-3' && this.qualityEngine.isOffline) {
+      const current = engine
+      context = { ...context, canRetryDialect: () => revision === this.routeRevision &&
+        performance.now() - t0 < 900 && this.residentAlternative(current, from, to) !== null }
+    }
+    let translated: string
+    try {
+      if (rejected?.handoff) {
+        const recovered = await rejected.handoff.recover(this, revision, context?.signal,
+          () => this.enabled && revision === this.routeRevision
+            ? this.residentAlternative(rejected.engine, from, to, true) : null,
+          (target, signal) => target.translate(text, from, to, {
+            ...context, signal, residentRetry: true, onPartial: undefined,
+            // The original engine must not repeat its rejected history.
+            previousSegments: target === rejected.engine ? [] : context?.previousSegments ?? []
+          }))
+        engine = recovered.engine
+        translated = recovered.translated
+        complexity = { ...complexity, tier: engine === this.fastEngine ? 'fast' : 'quality' }
+      } else {
+        translated = await engine.translate(text, from, to, context)
+      }
+    } catch (cause) {
+      const error = cause instanceof DialectHandoff ? cause.original : cause
+      if (attempt && !rejected && error instanceof Error && error.name === 'TranslationValidationError') {
+        attempt.rejected = { engine, revision, error }
+        if (cause instanceof DialectHandoff && context?.canRetryDialect) attempt.rejected.handoff = cause
+      }
+      throw error
+    }
     const latencyMs = performance.now() - t0
     context?.signal?.throwIfAborted()
+    const engineId = engine.id
     const result = { translated, complexity, engineId, latencyMs }
-    if (revision !== this.routeRevision) return result
+    if (revision !== this.routeRevision) {
+      if (rejected) throw rejected.error
+      return result
+    }
 
     // Record telemetry
     this.recordTelemetry({
@@ -285,13 +348,27 @@ export class AdaptiveRouter {
     })
 
     log.info(
-      `Route: "${text.substring(0, 40)}..." → ${complexity.tier} (${engineId}) ` +
+      `Route: ${complexity.tier} (${engineId}) ` +
       `[tokens=${complexity.tokenCount}, rarity=${complexity.rarityScore.toFixed(2)}, ` +
       `glossary=${complexity.hasGlossaryTerms}, score=${complexity.score.toFixed(2)}, ` +
-      `latency=${latencyMs.toFixed(0)}ms]`
+      `latency=${latencyMs.toFixed(0)}ms]` + (rejected && engine !== rejected.engine ? ' recovery=resident' : '')
     )
 
     return result
+  }
+
+  /** Never initialize a second model just to retry. The two engines must already
+   * own different idle workers: one pool cannot hold both option keys. */
+  private residentAlternative(failed: TranslatorEngine, from: Language, to: Language, allowOriginal = false): TranslatorEngine | null {
+    const fast = this.fastEngine, quality = this.qualityEngine
+    if (fast?.id !== 'plamo-3' || quality?.id !== 'hunyuan-mt-3' || !fast.isOffline || !quality.isOffline) return null
+    const other = failed === fast ? quality : fast
+    if (other.supportsDirection?.(from, to) === false) return null
+    const state = performanceState()
+    if (state.memoryPressure !== 'nominal' || state.auxiliaryWorkPaused || state.lowPowerMode) return null
+    if (!fast.canRetryFromMemory?.()) return null
+    if (quality.canRetryFromMemory?.()) return other
+    return allowOriginal && failed === fast ? fast : null
   }
 
   /** Select engine based on routing tier with fallback */

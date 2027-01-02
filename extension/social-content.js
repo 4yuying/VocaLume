@@ -832,7 +832,7 @@
     const revision = ++subtitleRevision;
     try {
       const data = await message({type: 'subtitles'});
-      if (revision !== subtitleRevision) return;
+      if (revision !== subtitleRevision || !subtitleLease.acceptView(data)) return;
       renderSubtitles(data);
     }
     catch (_) { /* The popup reports actionable capture/desktop errors. */ }
@@ -929,7 +929,7 @@
   }
 
   chrome.runtime.onMessage.addListener(payload => {
-    if (payload.type === 'subtitle-update' && window.top === window) {
+    if (payload.type === 'subtitle-update' && window.top === window && subtitleLease.acceptView(payload)) {
       subtitleRevision++;
       renderSubtitles({running: payload.running??Boolean(payload.item), items: [payload.item]});
     }

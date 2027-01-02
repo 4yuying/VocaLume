@@ -7,12 +7,12 @@ import { isBrokenTranslation } from './page-degenerate'
 import { validExcerpt } from './page-excerpt'
 
 export function pageParts(
-  input: string, src: 'en' | 'ja', terms: ReadonlyMap<string, string>, heading?: string
+  input: string, src: 'en' | 'ja' | undefined, terms: ReadonlyMap<string, string>, heading?: string
 ): PlamoPart[] {
   const text = sanitizeTranslationInput(input)
   // The page rules already checked this exact visible, current sibling.
   // Recheck before encoding. Never substitute another source of context.
-  const context = validExcerpt(heading, src) ? heading : undefined
+  const context = src && validExcerpt(heading, src) ? heading : undefined
   const glossary = sanitizeGlossary([...terms].map(([source, target]) => ({ source, target })))
     .filter(entry => text.includes(entry.source))
   const tgt = 'zh-hant'
@@ -42,7 +42,7 @@ export function pageParts(
       take(term.target, false)
     }
   }
-  take(tag + 'input' + key + 'lang' + val + src + msg, true)
+  take(tag + 'input' + (src ? key + 'lang' + val + src : '') + msg, true)
   take(text, false)
   take(tag + 'output' + key + 'lang' + val, true)
   take(tgt, false)

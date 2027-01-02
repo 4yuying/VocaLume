@@ -224,3 +224,60 @@ describe('acoustic turns for uninterrupted Japanese captions', () => {
     expect(findCaptionEnd(y,y.at(-1)!.end,y.at(-1)!.end)).toBeNull()
   })
 })
+
+describe('a withdrawn stop after a spoken topic', () => {
+  const prior = (topic: string) => ({ unchanged: false, stops: [{ heard: letters(topic), at: 1.36 }] })
+  const span = (topic: string, gap = .32): TimedWord[] => [
+    { text: topic, start: .04, end: 1.36 },
+    { text: '部品を替え', start: 1.36 + gap, end: 1.76 + gap },
+    { text: 'ませんでした', start: 1.76 + gap, end: 2.32 + gap }
+  ]
+
+  it.each(['週末の当番はね、', '隣の整備士さんもね'])('keeps the predicate with %s on either reading', topic => {
+    const words = span(topic)
+    for (const clear of [false, true]) {
+      expect(findCaptionEnd(words, 2.68, 2.68, false, clear, prior(topic))).toBeNull()
+      expect(findCaptionEnd(words, 3.04, 2.64, false, clear, prior(topic))).toMatchObject({ count: 3 })
+    }
+  })
+
+  it('keeps a resumed topic open until more words or a genuine stop', () => {
+    const topic = '会場の案内係はね'
+    const head = span(topic).slice(0, 1)
+    const earlier = { ...prior(topic), rest: 1.46 }
+    expect(findCaptionEnd(head, 1.76, 1.76, false, true, earlier)).toBeNull()
+    const agreed = { ...earlier, unchanged: true }
+    expect(findCaptionEnd(head, 2.24, 2.24, false, true, agreed)).toEqual({ at: 1.71, count: 1 })
+    expect(findCaptionEnd(head, 2.26, 1.36, false, true, prior(topic))).toMatchObject({ count: 1 })
+    expect(findCaptionEnd(span(topic, .64), 3, 3, false, true, prior(topic))).toMatchObject({ count: 1 })
+  })
+
+  it('does not use a withdrawn stop to shorten the word timeout over continuing sound', () => {
+    const topic = '病棟の受付もね'
+    const head = span(topic).slice(0, 1)
+    const agreed = { ...prior(topic), unchanged: true }
+    for (const clear of [false, true]) {
+      expect(findCaptionEnd(head, 2.08, 2.08, false, clear, agreed)).toBeNull()
+      expect(findCaptionEnd(head, 2.4, 2.4, false, clear, prior(topic))).toBeNull()
+      expect(findCaptionEnd(head, 2.4, 1.36, false, clear, agreed)).toMatchObject({ count: 1 })
+      expect(findCaptionEnd(head, 2.9, 2.9, false, clear, agreed)).toMatchObject({ count: 1 })
+      expect(findCaptionEnd(span(topic + '。').slice(0, 1), 2.08, 2.08, false, clear, agreed)).toMatchObject({ count: 1 })
+    }
+  })
+
+  it('still separates a timed reply when the previous topic lost its punctuation', () => {
+    const topic = '今週の当番はね'
+    for (const text of ['はい、わかりました', 'いや、受付だけです', 'えっ？明日ですか']) {
+      const words = [span(topic)[0], { text, start: 1.60, end: 2.32 }]
+      expect(findCaptionEnd(words, 2.4, 2.4, false, true, prior(topic))).toMatchObject({ count: 1 })
+    }
+  })
+
+  it('retains explicit turns, requests, conjectures and two actual calls', () => {
+    for (const text of ['点検が終わったよね', '帽子を持ってきてね', '新しい部品かもね', 'それなら私もね！']) {
+      expect(findCaptionEnd(span(text), 2.68, 2.68, false, true, prior(text))).toMatchObject({ count: 1 })
+    }
+    const calls = speak('私もね', .48, '私もね', '参加します')
+    expect(findCaptionEnd(calls, calls[2].end, calls[2].end)).toMatchObject({ count: 1 })
+  })
+})

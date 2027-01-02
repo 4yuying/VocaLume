@@ -61,15 +61,22 @@ export class LocalHyQuality implements TranslatorEngine {
     })
   }
 
+  canRetryFromMemory(): boolean {
+    return !this.closed && !this.retiring && !this.busy && !this.releaseAfterWork &&
+      this.instance?.canRetryFromMemory?.() === true
+  }
+
   async translate(text: string, from: Language, to: Language, context?: TranslateContext): Promise<string> {
     if (this.closed) throw new Error('Quality model closed')
+    if (context?.residentRetry && !this.canRetryFromMemory()) throw new Error('Local retry no longer available')
     const signal = context?.signal ? AbortSignal.any([context.signal, this.lifetime.signal]) : this.lifetime.signal
     signal.throwIfAborted()
     this.busy++
     try {
       if (this.retiring) await this.retiring
       signal.throwIfAborted()
-      const engine = await this.prepare()
+      const engine = context?.residentRetry ? this.instance : await this.prepare()
+      if (!engine) throw new Error('Local retry no longer available')
       signal.throwIfAborted()
       const translated = await engine.translate(text, from, to, {previousSegments: [], ...context, signal})
       signal.throwIfAborted()

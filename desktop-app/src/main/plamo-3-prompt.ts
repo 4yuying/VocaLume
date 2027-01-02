@@ -393,7 +393,7 @@ export async function buildPlamo3Prompt(
   from: string,
   to: string,
   glossary?: Array<{ source: string; target: string }>,
-  options: { history?: readonly Plamo3HistorySegment[]; pageHeading?: string; pagePrompt?: boolean } = {}
+  options: { history?: readonly Plamo3HistorySegment[]; pageHeading?: string; pagePrompt?: boolean; inferPageSource?: boolean } = {}
 ): Promise<LlamaText> {
   const { LlamaText, SpecialTokensText } = await (llamaTextModule ??= import('node-llama-cpp'))
   return new LlamaText(buildPlamo3Parts(text, from, to, glossary, options)
@@ -414,7 +414,7 @@ export function buildPlamo3Parts(
   from: string,
   to: string,
   glossary?: Array<{ source: string; target: string }>,
-  options: { history?: readonly Plamo3HistorySegment[]; pageHeading?: string; pagePrompt?: boolean } = {}
+  options: { history?: readonly Plamo3HistorySegment[]; pageHeading?: string; pagePrompt?: boolean; inferPageSource?: boolean } = {}
 ): PlamoPart[] {
   const tokens = (special: string): PlamoPart => ({ special })
   const terms = new Map<string, string>()
@@ -469,7 +469,9 @@ export function buildPlamo3Parts(
       (sourceLanguage === 'en' || sourceLanguage === 'ja')) {
     // The old preconditions still control eligibility for reference text.
     const heading = typeof parts[2] === 'string' ? parts[2] : undefined
-    return pageParts(text, sourceLanguage, terms, heading)
+    // Only the optional PFML3 source attribute changes on a long-run retry.
+    // Keep the original language for all term choices and output checks.
+    return pageParts(text, options.inferPageSource && !heading ? undefined : sourceLanguage, terms, heading)
   }
   // Model card order: earlier input/output pairs, then the glossary right
   // before the current input. History text stays literal, like the input.

@@ -1104,3 +1104,33 @@ describe('speech selection and live caption ownership', () => {
     }
   })
 })
+
+it.each(['process','finalizeStreaming'] as const)('uses one ASR pass and only the existing retry for an invalid %s final',async method=>{
+  const monitor=await import('../main/performance-state')
+  const state=monitor.performanceState()
+  const spy=vi.spyOn(monitor,'performanceState').mockReturnValue({...state,thermalState:'nominal',memoryPressure:'nominal',lowPowerMode:false,auxiliaryWorkPaused:false})
+  const p=new TranslationPipeline()
+  const stt=new MockSTT('local-stt',{text:'明日も船が出ます。',language:'ja',timestamp:Date.now(),isFinal:true})
+  const recognize=vi.spyOn(stt,'processAudio')
+  const failed=Object.assign(new Error('invalid'),{name:'TranslationValidationError'})
+  const fast=Object.assign(new MockTranslator('plamo-3'),{canRetryFromMemory:()=>true})
+  const quality=Object.assign(new MockTranslator('hunyuan-mt-3'),{canRetryFromMemory:()=>true})
+  const first=vi.spyOn(fast,'translate').mockRejectedValue(failed)
+  const other=vi.spyOn(quality,'translate').mockResolvedValue('明天也會開船。')
+  const err=vi.fn()
+  p.on('error',err)
+  p.registerSTT(stt.id,()=>stt)
+  p.registerTranslator(fast.id,()=>fast)
+  p.registerTranslator(quality.id,()=>quality)
+  p.setAdaptiveRouting({enabled:true,shortThreshold:20},quality.id)
+  try {
+    await p.switchEngine({mode:'cascade',sttEngineId:stt.id,translatorEngineId:fast.id})
+    p.setLanguageConfig('ja','zh')
+    p.start()
+    expect(await p[method](new Float32Array(16000),16000)).toMatchObject({sourceText:'明日も船が出ます。',translatedText:'明天也會開船。'})
+    expect(first).toHaveBeenCalledOnce()
+    expect(other).toHaveBeenCalledOnce()
+    expect(recognize).toHaveBeenCalledOnce()
+    expect(err).not.toHaveBeenCalled()
+  } finally {await p.dispose();spy.mockRestore()}
+})

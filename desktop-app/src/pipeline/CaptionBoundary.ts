@@ -17,6 +17,8 @@ const WORDLESS: Record<CaptionEnding, number> = { sentence: 0.9, statement: 1, p
 const AGREED_WORDLESS = 0.65
 /** Quiet between two words that confirms a period an earlier reading heard there. */
 const STOP_GAP = 0.16
+/** A timed gap long enough to separate two calls. */
+const CALL_GAP = 0.36
 /** How far the end of the same word moves between two readings. */
 const STOP_DRIFT = 0.24
 /** Cost of ending a caption while the speaker goes on: how much worse the two halves translate than the whole. */
@@ -155,6 +157,15 @@ function endingOf(text: string, at: number, earlier?: Agreement): CaptionEnding 
   return earlier?.stops.some(stop => stop.heard === heard || (!open && Math.abs(stop.at - at) <= STOP_DRIFT)) ? 'sentence' : ending
 }
 
+// A withdrawn period after a topic should not strand its predicate.
+// Require two separately segmented particles, excluding e.g. かもね.
+function pendingTopic(text: string, breaks?: ReadonlyMap<number, boolean>): boolean {
+  const topic = /[はも]ね[、,]?$/u.exec(text)
+  if (!topic || topic.index === 0 || captionEnding(text) !== 'word' || /[「『“"]/u.test(text)) return false
+  const edges = breaks ?? wordBreaks(text)
+  return edges.get(topic.index) === false && edges.get(topic.index + 1) === false
+}
+
 export interface CaptionEnd {
   /** When the caption ends, on the same clock as the words. */
   at: number
@@ -185,7 +196,7 @@ export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpe
       const repeat = letters(head)
       if (repeat.length > 8) break
       const next = words[i + 1]
-      if (repeat.length < 2 || !SPOKEN.test(next.text) || next.start - words[i].end < .36 ||
+      if (repeat.length < 2 || !SPOKEN.test(next.text) || next.start - words[i].end < CALL_GAP ||
           words[i].end - spoken[0].start < .22 || !/^[ぁ-んァ-ヶー一-龯々]+$/u.test(repeat) ||
           PARTICLE.test(repeat) || /^(?:あの|えっ|その|この|でも|だから)$/u.test(repeat)) continue
       if (letters(text.slice(head.length)).startsWith(repeat)) {
@@ -227,14 +238,19 @@ export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpe
   }
   const completeTurn = dialogue && letters(text).length >= 14 &&
     (ending === 'sentence' || ending === 'statement') && now - lastSpeech >= .28
+  // A word can stay unchanged while the voice continues. If only a past
+  // reading ended the topic, keep the usual word timeout until a real pause.
+  const pending = !dialogue && ending === 'sentence' && pendingTopic(text)
   // The next HLS batch can be two seconds away. Honour a real pause
   // already present in this packet, never use network idle as silence.
   const delay = completeTurn ? Math.min(.30, pauseAfter(text))
     : now - lastSpeech >= HEARD_QUIET ? pauseAfter(text)
-      : !dialogue && earlier?.unchanged && (ending === 'sentence' || ending === 'statement') ? AGREED_WORDLESS : WORDLESS[ending]
+      : pending && earlier?.rest === undefined ? WORDLESS.word
+        : !dialogue && earlier?.unchanged && (ending === 'sentence' || ending === 'statement') ? AGREED_WORDLESS : WORDLESS[ending]
   if (now - lastWord >= delay) return { at: Math.min(now, lastWord + TAIL_SECONDS), count: words.length }
   // The next voice is already there. Its first word only takes longer to recognize.
-  if (!dialogue && earlier?.rest !== undefined && (ending === 'sentence' || ending === 'statement') && letters(text).length >= SHORT_LETTERS) {
+  if (!dialogue && earlier?.rest !== undefined && (ending === 'sentence' || ending === 'statement') && letters(text).length >= SHORT_LETTERS &&
+      (earlier.unchanged || !pending)) {
     return { at: Math.min(now, Math.max(lastWord, earlier.rest)), count: words.length }
   }
 
@@ -264,7 +280,7 @@ export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpe
         /ことも[、,]?[^。！？!?]{0,24}$/u.test(before) && /^(?:[^。！？!?]{0,16})こと[がもは]/u.test(text.slice(offset)))) continue
     const free = (breaks ??= wordBreaks(text)).get(offset)
     const gap = next.start - previousEnd
-    const ending = free && gap >= STOP_GAP && !dialogue ? endingOf(before, previousEnd, earlier) : captionEnding(before)
+    let ending = free && gap >= STOP_GAP && !dialogue ? endingOf(before, previousEnd, earlier) : captionEnding(before)
     if (dialogue && gap >= .20 && letters(before).length >= 12 &&
         (ending === 'sentence' || ending === 'statement') &&
         !/^(?:けど|から|ので|なら|って|と[言い思]|わけ|かも|じゃ|では|よ|ね|の|が|し|です|ます|った|ない)/u.test(text.slice(offset)) &&
@@ -293,6 +309,9 @@ export function findCaptionEnd(words: readonly TimedWord[], now: number, lastSpe
       return { at: (previousEnd + next.start) / 2, count: i + 1 }
     }
     if (free === undefined || (clear && TOPIC.test(before))) continue
+    // Check for actual replies first. At a weaker break use the normal word
+    // cost, so a long turn can still end even without a clear sentence.
+    if (!dialogue && gap < CALL_GAP && ending === 'sentence' && pendingTopic(before, breaks)) ending = 'word'
     // Once a complete prefix contains enough letters, extending it cannot
     // make it shorter. Do not latch an unmatched high surrogate at a token seam.
     const short = previousEnd - spoken[0].start < SHORT_SECONDS || (!enoughLetters && letters(before).length < SHORT_LETTERS)

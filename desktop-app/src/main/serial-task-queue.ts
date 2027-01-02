@@ -3,6 +3,9 @@ export class SerialTaskQueue {
   private waiting: Array<() => Promise<void>> = []
   private active = false
 
+  /** A best-effort recovery must never wait behind an owner or a model change. */
+  get idle(): boolean { return !this.active && this.waiting.length === 0 }
+
   run<T>(operation: () => Promise<T>, signal?: AbortSignal): Promise<T> {
     if (signal?.aborted) return Promise.reject(new Error('Translation cancelled'))
     return new Promise<T>((resolve, reject) => {

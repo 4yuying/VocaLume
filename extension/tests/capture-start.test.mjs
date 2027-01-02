@@ -253,3 +253,13 @@ test('the voice detector loads its model once, and an init reports a model that 
  const broken=run(2);await broken.say({type:'load'});assert.deepEqual(broken.posted,[]);await broken.say(init);
  assert.equal(broken.posted.at(-1).type,'error');
 });
+
+
+test('only 48 kHz Japanese desktop tab capture requests the speech low pass',async()=>{
+ for(const [mode,sourceLanguage,expected]of [['desktop','ja',true],['desktop','ko',false],['desktop','en',false],['local','ja',false]]){
+  const d=documentOf();assert.equal((await d.call({...start,mode,sourceLanguage})).ok,true);
+  const init=d.vads()[0].posts.find(m=>m.type==='init');
+  assert.equal(init.rate,48000);assert.equal(init.speechLowpass,expected);
+  await d.call({type:'offscreen-stop',owner:'one'});
+ }
+});

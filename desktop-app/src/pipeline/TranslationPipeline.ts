@@ -28,7 +28,7 @@ import { MemoryMonitor } from './MemoryMonitor'
 import { AdaptiveRouter } from './AdaptiveRouter'
 import { canRewriteCantonese, isLocalCaptionTranslator } from '../engine-selection'
 import { plamoHistory } from '../main/plamo-3-prompt'
-import type { AdaptiveRoutingConfig } from './AdaptiveRouter'
+import type { AdaptiveRoutingConfig, FinalRoutingAttempt } from './AdaptiveRouter'
 import { createLogger } from '../main/logger'
 import { isNetworkCascadeTranslator } from '../engine-selection'
 import { contextualShortReply } from '../engines/translator/contextual-short-reply'
@@ -703,9 +703,15 @@ export class TranslationPipeline extends EventEmitter {
       const cached = this.translationCache.get(text, from, to, cacheContext)
       if (cached !== undefined) return cached
     }
-    const translated = await recoverFinalTranslation(async () => this.canRouteQuality
-      ? (await this.adaptiveRouter.translate(text, from, to, context, recognitionConfidence)).translated
-      : await translator.translate(text, from, to, context), current)
+    // Share rejection evidence only with this final's existing, time-bounded retry.
+    const attempt: FinalRoutingAttempt | undefined = this.canRouteQuality ? {} : undefined
+    const translated = await recoverFinalTranslation(async () => {
+      if (this.canRouteQuality) {
+        return (await this.adaptiveRouter.translate(text, from, to, context, recognitionConfidence, attempt)).translated
+      }
+      if (attempt?.rejected) throw attempt.rejected.error
+      return translator.translate(text, from, to, context)
+    }, current)
     if (current() && allowCache) this.translationCache.set(text, from, to, translated, cacheContext)
     return translated
   }

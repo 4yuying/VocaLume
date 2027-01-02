@@ -7,16 +7,17 @@ ort.env.wasm.numThreads=1;
 const contextual=new Float32Array(576);
 const context=contextual.subarray(0,64),frame=contextual.subarray(64),tail=frame.subarray(448);
 let session,state,sr,input,resampler,windows,gain,filled=0,epoch=0,origin=0;
-let pristine=false,rate,playerAudio;
+let pristine=false,rate,playerAudio,speechLowpass;
 function reset(m){
  epoch=m.epoch;origin=m.origin;
+ const filtered=m.speechLowpass===true&&m.desktop===true&&!m.playerAudio&&m.rate===48000;
  // The first packet establishes its own clock after init. Consecutive seeks
  // can also arrive before any input. Only the clock changes in an unused VAD.
- if(pristine&&rate===m.rate&&playerAudio===!!m.playerAudio&&windows.shortCues===!!m.desktop)return;
- context.fill(0);filled=0;rate=m.rate;playerAudio=!!m.playerAudio;
+ if(pristine&&rate===m.rate&&playerAudio===!!m.playerAudio&&windows.shortCues===!!m.desktop&&speechLowpass===filtered)return;
+ context.fill(0);filled=0;rate=m.rate;playerAudio=!!m.playerAudio;speechLowpass=filtered;
  // Player PCM is already 16 kHz mono, decoded from signed 16-bit samples.
  // processFrames copies each slice into the detector before applying gain.
- resampler=m.playerAudio&&m.rate===16000?null:new Resampler(m.rate);
+ resampler=m.playerAudio&&m.rate===16000?null:new Resampler(m.rate,{speechLowpass});
  if(windows?.shortCues===!!m.desktop)windows.reset();
  else windows=new SpeechWindows({shortCues:!!m.desktop});
  windows.sentenceMode=true;gain=new SpeechGain();

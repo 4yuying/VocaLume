@@ -212,6 +212,8 @@ export interface TranslatorEngine {
   readonly isOffline: boolean
   /** Optional capability check for restricted-direction engines. */
   supportsDirection?(from: Language, to: Language): boolean
+  /** True only for an idle, matching local worker that can honor residentRetry. */
+  canRetryFromMemory?(): boolean
 
   /** Initialize (e.g. validate API key) */
   initialize(): Promise<void>
@@ -384,6 +386,10 @@ export interface GlossaryEntry {
 
 /** Context passed to translators that support context-aware translation */
 export interface TranslateContext {
+  /** Only an already-loaded offline worker may serve this final. Never forwarded. */
+  residentRetry?: true
+  /** On a rejected speech final only. Keep the last attempt for a native language tag. Local and never serialized. */
+  canRetryDialect?: () => boolean
   /** Explicit caption input before STT normalization. Never sent as model context. */
   captionSource?: SourceLanguage
   /** Local speech translation only. Not serialized to any model or provider. */
@@ -395,6 +401,8 @@ export interface TranslateContext {
   pageHeading?: string
   /** This text may share the parallel decoder. Above zero it starts before texts waiting for a lane. */
   rank?: number
+  /** Internal lane for an unreviewed page packet during capture. Never part of a model prompt. */
+  livePagePair?: true
   /** Rewrite spoken Cantonese into standard written Traditional Chinese. */
   cantoneseToWrittenChinese?: boolean
   /** One validated, adjacent source utterance for a spoken reply or explicit reference. */

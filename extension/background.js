@@ -31,11 +31,22 @@ const DESKTOP_INIT_MS=15*60_000; // Match the desktop first-download deadline.
 // A local worker watchdog can expire while the native init is still in flight.
 // Only another full init for this graph, power setting and port may join it.
 let pendingWorkerInit,desktopWorkerToken,desktopSpeechTone='off';
-function initDesktopWorker(owner,epoch){
+let audioBridge;
+// A source-result can precede the caption that a person can actually read.
+// Do not enable an extra hashing step while that line is queued or expired.
+function hasAudioPreview(segment){
+ const row=desktopSegments.get(segment),caption=row?.caption,now=Date.now()/1000;
+ if(row?.session!==gate.session||row.epoch!==translationEpoch||row.mode!==captionMode||
+  !caption?.original||caption.sourceOnly||caption.error||caption.final||viewPaused)return false;
+ if(captionMode==='record')return recordingDisplay?.session===gate.session&&
+  recordingDisplay.expiresAt>now&&recordingDisplay.visible.has(segment);
+ return items[0]?.id===segment&&items[0].expiresAt>now;
+}
+function initDesktopWorker(owner,epoch,offer){
  const previous=pendingWorkerInit;
  if(previous&&previous.owner===owner&&previous.epoch===epoch&&previous.port===desktopClient?.port)return previous.promise;
  // A failed early load restores desktop preferences. Retry without claiming a mirror.
- const fields={sourceLanguage:speechFrom,targetLanguage:speechTo,retrySpeechToneMode:desktopSpeechTone,failureOwner:owner};
+ const fields={sourceLanguage:speechFrom,targetLanguage:speechTo,retrySpeechToneMode:desktopSpeechTone,failureOwner:owner,...(offer&&{audioWindow:1})};
  const request=desktop.request('init',canTranslate()?fields:{...fields,translationEnabled:false},DESKTOP_INIT_MS);
  const current=pendingWorkerInit={owner,epoch,port:desktopClient?.port};
  current.promise=request.finally(()=>{if(pendingWorkerInit===current)pendingWorkerInit=null;});
@@ -818,6 +829,10 @@ function desktopEvent(event){
  if(final)meta.correction=!!result.correction;
  if(revision!==null&&final)meta.revision=revision;
  if(live){
+  // Remember only that this connection has produced words on this timeline.
+  // A delayed result from the previous worker cannot open the new one.
+  if(audioBridge?.opening.has(meta)&&!sourceOnly&&!error&&!meta.caption.error&&!result.correction)
+   audioBridge.heardSession=meta.session;
   diagnostics.lastRecognition=Date.now();modelStatus='已辨識語音';
   if(meta.createdAt>=(diagnostics.captionPhaseAt||0)){
    diagnostics.captionPhase=sourceOnly?'transcribed':translated?'translated':final?'failed':'translating';
@@ -832,6 +847,7 @@ function desktopEvent(event){
  }
 }
 function desktopDisconnected(){
+ audioBridge=undefined;
  resetDesktopTranslations();
  invalidateSourceOnly();
  if(captureRole==='shared'||(captureRole==='browser'&&coordinatedCapture)){
@@ -905,7 +921,64 @@ function settleBrowserFinal(item,outcome){
 function captionForDisplay(row){
  return row && !row.recordingRows ? {...row,sourceLanguage:speechFrom,targetLanguage:speechTo} : row;
 }
-function pushSubtitle(item){if(captureTabId)chrome.tabs.sendMessage(captureTabId,{type:'subtitle-update',running,captionInput,nativeRevision,nativeCaptions:running&&captureRole!=='shared',item:running?captionForDisplay(item):null}).catch(()=>{});}
+// A tab captured for audio can stay document-visible after the user switches
+// tabs. This only affects the overlay. Never reset speech, history or cue TTL.
+let captionView=0,viewPaused=false,tabWatch;
+function advanceView(){captionView=Math.max(Date.now(),captionView+1);}
+function watchTabDisplay(id){
+ const tabs=chrome.tabs,none=tabs.SPLIT_VIEW_ID_NONE;
+ if(!Number.isInteger(none)||none>=0||!tabs.get||!tabs.onUpdated?.addListener)return;
+ let windowId,ticket=0,restorePending=false;
+ const refresh=async (expected,restoreOnError=false)=>{
+  const current=++ticket;
+  // A concurrent reload may supersede the lookup for an activation, split or
+  // move. Until a new tab snapshot wins, keep its permission to restore.
+  restorePending ||= restoreOnError;
+  let tab;
+  try{tab=await tabs.get(id);}catch{
+   // Activation of the owner, a move or entering a split invalidates the
+   // previous window's selection. A failed read must never hide a tab.
+   if(!restorePending)return;
+  }
+  if(tabWatch!==watch||current!==ticket||!running||!masterEnabled||id!==captureTabId)return;
+  if(tab){
+   if(tab.id!==id||!Number.isInteger(tab.windowId)||tab.windowId<0||
+      (expected!==undefined&&expected!==tab.windowId))return;
+   windowId=tab.windowId;
+  }else if(!restorePending)return;
+  restorePending=false;
+  const pause=tab?.active===false&&tab.splitViewId===none;
+  if(viewPaused===pause)return;
+  viewPaused=pause;
+  advanceView();
+  pushSubtitle(pause?null:captionMode==='record'?recordingItem():items.filter(fresh).at(-1)??null);
+ };
+ const activate=info=>{
+  if(info.windowId===windowId)void refresh(windowId,info.tabId===id);
+  else if(windowId===undefined)void refresh();
+ };
+ const detach=tabId=>{if(tabId===id){ticket++;windowId=null;}};
+ const attach=(tabId,info)=>{if(tabId===id){windowId=info.newWindowId;void refresh(windowId,true);}};
+ const hooks=[[tabs.onActivated,activate],[tabs.onDetached,detach],[tabs.onAttached,attach]];
+ if(!hooks.every(([event])=>event?.addListener&&event.removeListener))return;
+ const watch={
+  get restoring(){return restorePending||windowId===null;},
+  refresh(change){if(windowId!==null)void refresh(windowId,'splitViewId' in change&&change.splitViewId!==none);},
+  close(){
+   ticket++;
+   for(const [event,handler] of hooks)try{event.removeListener(handler);}catch{}
+  }
+ };
+ try{for(const [event,handler] of hooks)event.addListener(handler);}
+ catch{watch.close();return;}
+ tabWatch=watch;
+ void refresh();
+}
+function pushSubtitle(item){
+ if(!captureTabId||(running&&viewPaused&&item))return;
+ chrome.tabs.sendMessage(captureTabId,{type:'subtitle-update',running,captionInput,nativeRevision,captionView,
+  nativeCaptions:running&&captureRole!=='shared',item:running?captionForDisplay(item):null}).catch(()=>{});
+}
 // A translated pair waiting behind another caption can still appear once.
 // An already displayed CC must not reopen after its own deadline.
 const hiddenNativeCue=item=>item.source==='native'&&items[0]===item&&!fresh(item);
@@ -1198,6 +1271,7 @@ function stopCapture(){
   cueCursor.reset();cancelTranslations();resetDesktopPresentation();nativeUntil=0;nativeText='';lastSpeechId=-1;
   drainingSession=captionInput!=='youtube'&&running&&captionMode==='record'?gate.session:null;
   drainingOwner=drainingSession?owner:null;
+  tabWatch?.close();tabWatch=undefined;viewPaused=false;advanceView();
   running=false;clearRecordingDisplay();items.length=0;translationPending=null;pushSubtitle(null);
   // The final clear uses the old target. Drain ownership is tracked separately.
   captureTabId=null;
@@ -1219,7 +1293,7 @@ function stopCapture(){
     await desktop.request('release-capture',{subscription:owner,launch:false},4000);
    }
   }catch(error){lastError='停止收音後的字幕未全部完成：'+error.message;}
-  finally{drainingSession=null;drainingOwner=null;desktopWorkerToken=null;desktopSpeechTone='off';pendingWorkerInit=null;gate.reset();modelStatus='已停止';scheduleOffscreenIdle();scheduleNativeIdle();}
+  finally{drainingSession=null;drainingOwner=null;audioBridge=undefined;desktopWorkerToken=null;desktopSpeechTone='off';pendingWorkerInit=null;gate.reset();modelStatus='已停止';scheduleOffscreenIdle();scheduleNativeIdle();}
   const displayError=await hidden;
   if(displayError)lastError=[lastError,displayError].filter(Boolean).join("；");
   return{running};
@@ -1340,6 +1414,7 @@ async function startCapture(tabId){
  captionMode=prefs?.captionMode==='record'?'record':'realtime';
  if(captionMode==='record'){await initRecording();recording.beginSession(gate.session);}
  captureTabId=tabId;diagnostics={};deliverySamples={};desktopPerformance=undefined;lastError='';
+ advanceView();
  nativeRevision++;
  checkStart();
  if(captionInput==='youtube'){
@@ -1404,6 +1479,7 @@ async function startCapture(tabId){
  checkStart();
  // The App may still be loading. Its recognizer then reports when it is ready.
  running=true;if(!selected?.loading)modelStatus='正在擷取分頁聲音';
+ if(!playerAudio)watchTabDisplay(tabId);
  pushSubtitle(null);
  audioOwner=gate.session;
  const reply=await chrome.runtime.sendMessage({type:'offscreen-start',tabId,streamId,...(playerAudio&&{playerAudio}),mode:engineMode,sourceLanguage:speechFrom,
@@ -1426,8 +1502,26 @@ async function startCapture(tabId){
 chrome.tabs.onRemoved.addListener(id=>{privateReaders.delete(id);if(id===captureTabId)stopCapture();});
 // Tab sound outlives a reload, the injected window does not.
 chrome.tabs.onUpdated?.addListener((id,change)=>{
+ if(id===captureTabId&&(change.status==='complete'||'splitViewId' in change))tabWatch?.refresh(change);
  if(change.status==='complete'&&id===captureTabId&&running&&['browser','desktop'].includes(captureRole)&&captionInput!=='player')void showFloatingCaptions(id);
 });
+// The live and recording views both have a deadline. An expired or still
+// queued row must keep every chance to show its first words.
+function hasPreviewRow(segment){
+ const now=Date.now()/1000;
+ if(captionMode==='record')return recordingDisplay?.session===gate.session&&
+  recordingDisplay.expiresAt>now&&recordingDisplay.visible.has(segment);
+ return items[0]?.id===segment&&items[0].expiresAt>now;
+}
+function preferRegularPreview(caption,result){
+ const source=caption?.original,guide=result?.guide;
+ // A complete polite predicate has a 320 ms guide. Keep punctuation,
+ // quoted speech, numbers and repetitions available for fast correction.
+ return !!source&&!caption.final&&!caption.error&&!caption.sourceOnly&&!result.busy&&
+  guide?.pauseSamples===5120&&!guide.closedTurn&&guide.endSample==null&&guide.replyEndSample==null&&
+  source===result.text&&/^[ぁ-ゖァ-ヺー一-龯々]{10,}$/u.test(source)&&/[ぁ-ゖ]/u.test(source)&&
+  !/(.{2,8})\1/u.test(source);
+}
 let regionLookup;
 function refreshUiRegion(){
  if(regionLookup)return regionLookup;
@@ -1483,7 +1577,7 @@ chrome.runtime.onMessage.addListener(function receiveMessage(m,s,send){
   if(m.owner!==undefined&&m.owner!==(owner??drainingOwner)){
    send({ok:false,error:'收音工作已變更'});return;
   }
-  if(m.op==='init')desktopWorkerToken=m.workerToken;
+  if(m.op==='init'){desktopWorkerToken=m.workerToken;audioBridge=undefined;}
   const replaced=()=>m.workerToken!==undefined&&m.workerToken!==desktopWorkerToken;
   if(m.op==='decode'&&(replaced()||(m.session!==undefined&&m.session!==session))){
    send({ok:true,text:{text:'',translated:''}});return;
@@ -1515,16 +1609,66 @@ chrome.runtime.onMessage.addListener(function receiveMessage(m,s,send){
    ...(m.guided===true&&{guided:true,...(m.glance===true&&!m.final&&{glance:true}),
     ...(m.fragmentedOnset===true&&{fragmentedOnset:true}),...(m.final===true&&m.faintTail===true&&{faintTail:true})})
   };
+  // A window belongs to this authenticated offscreen graph, tab and native
+  // connection. Never reconnect to deliver a suffix or a conditional retry.
+  const tab=captureTabId,mode=captionMode,bridge=audioBridge;
+  const sameCapture=()=>s.id===chrome.runtime.id&&!!owner&&m.owner===owner&&owner===audioOwner&&
+   !!m.workerToken&&!replaced()&&Number.isInteger(tab)&&tab===captureTabId&&running&&!drainingSession&&
+   captureRole==='desktop'&&mode===captionMode&&captionInput!=='player'&&speechFrom==='ja'&&
+   canTranslate()&&!desktopPaused&&epoch===translationEpoch&&session===gate.session;
+  const sameGraph=()=>m.audioWindow===1&&sameCapture();
+  const sameConnection=()=>bridge&&bridge===audioBridge&&bridge.tab===tab&&bridge.mode===mode&&bridge.worker===m.workerToken&&
+   bridge.port===desktopClient?.port&&m.session===session;
+  const connected=()=>sameGraph()&&sameConnection();
+  const offer=m.op==='init'&&sameGraph();
+  const windowed=m.op==='decode'&&m.final===false&&captureWindow?.guided&&connected();
+  const suffix=m.audioTail!==undefined||m.audioProof!==undefined||m.audioRef!==undefined;
+  const retry=m.audioRetry!==undefined;
+  const conditional=suffix||retry||m.audioEpoch!==undefined;
+  if(conditional&&m.audioEpoch===epoch&&sameGraph()&&m.session===session&&(!bridge||bridge.port!==desktopClient?.port)){
+   // Preserve the normal worker recovery. Re-init first, then the original
+   // queue can retry a still-current job as a whole packet on the new port.
+   send({ok:false,error:'桌面字幕連線已中斷'});return;
+  }
+  if(conditional&&(!windowed||m.audioEpoch!==epoch||suffix===retry||
+   (retry?(typeof m.audio!=='string'||!Number.isSafeInteger(m.audioRetry)):
+    (m.audio!==undefined||typeof m.audioTail!=='string'||typeof m.audioProof!=='string'||!Number.isSafeInteger(m.audioRef))))){
+   send({ok:true,text:{text:'',busy:true}});return;
+  }
+  const pcm=suffix?{audioTail:m.audioTail,audioProof:m.audioProof,audioRef:m.audioRef}:{audio:m.audio,...(retry&&{audioRetry:m.audioRetry})};
+  if(windowed)pcm.audioWindow=1;
   if(m.op==='decode'){
    // Extra reads can still be queued after switching to transcription only.
    // Mirror the desktop's empty reply without sending audio it will discard.
    if(!canTranslate()&&captureWindow&&captureWindow.glance){
     send({ok:true,text:{text:'',translated:'',translationEnabled:false,transcriptionOnly:true}});return;
    }
-   diagnostics.captionPhase='recognizing';diagnostics.captionPhaseAt=m.speechAt;
    const previous=desktopSegments.get(segment);
+   // An offscreen tab cannot paint another partial. Let a local page finish
+   // instead of cancelling it for a midpoint look at words already on file.
+   // Keep every opening, ordinary preview and final, including while hidden.
+   if(captureWindow?.glance&&m.final===false&&viewPaused&&running&&captureRole==='desktop'&&
+      speechFrom==='ja'&&captionInput!=='player'&&!desktopPaused&&!drainingSession&&
+      m.workerToken&&m.workerToken===desktopWorkerToken&&m.owner&&m.owner===audioOwner&&
+      m.session===gate.session&&session===gate.session&&previous?.session===session&&
+      previous.epoch===epoch&&previous.mode===captionMode&&!previous.final&&
+      previous.caption?.original&&!previous.caption.final&&!previous.caption.error&&
+      !previous.caption.sourceOnly&&hasPreviewRow(segment)&&desktopClient?.pageTexts>0){
+    send({ok:true,text:{text:'',translated:'',busy:true}});return;
+   }
+   diagnostics.captionPhase='recognizing';diagnostics.captionPhaseAt=m.speechAt;
    desktopSegments.set(segment,{...previous,epoch,session:gate.session,mode:captionMode,group:segment,createdAt:m.speechAt,audioEndAt:m.audioEndAt,speechEndAt:m.speechEndAt,final:m.final,
     finalRequestedAt:m.final?(previous?.finalRequestedAt??Date.now()):undefined,sourceLanguage:speechFrom,targetLanguage:speechTo});
+   // A short first cue can finish without a preview. Its whole final can
+   // establish readiness but must never wait for a page itself.
+   if(bridge&&bridge.owner===owner&&bridge.epoch===epoch&&bridge.target===speechTo){
+    if(bridge.heardSession!==session){
+     if(windowed||(m.final===true&&captureWindow?.guided&&sameCapture()&&sameConnection()))
+      bridge.opening.add(desktopSegments.get(segment));
+    }else if(windowed&&!m.glance&&(captionInput==='audio'||captionInput==='auto')&&
+     viewPaused&&!tabWatch?.restoring&&!desktopPerformance?.previewsPaused&&desktopClient.pageTexts>0)
+     pcm.finishPage=true;
+   }
    // An optional read can be refused or return no words. Reserve a place
    // for every final, and for previews only when their first event arrives.
    if(captionMode==='realtime'&&m.final&&!desktopOrder.includes(segment)&&!desktopDelivered.has(segment))desktopOrder.push(segment);
@@ -1540,11 +1684,44 @@ chrome.runtime.onMessage.addListener(function receiveMessage(m,s,send){
     }
    }
   }
-  const request=m.op==='init'?initDesktopWorker(owner??drainingOwner,epoch):desktop.request('decode',{...(!canTranslate()&&{translationEnabled:false}),audio:m.audio,segment,final:!!m.final,...(Number.isFinite(m.speechSeconds)&&m.speechSeconds>=0&&{speechSeconds:m.speechSeconds}),...(Number.isSafeInteger(m.speechEndSample)&&m.speechEndSample>0&&{speechEndSample:m.speechEndSample}),...captureWindow},60000);
+  const priorRow=m.op==='decode'&&m.final===false&&!m.glance&&captureWindow?.guided===true&&
+   speechFrom==='ja'&&captionInput!=='player'&&hasPreviewRow(segment);
+  const request=m.op==='init'?initDesktopWorker(owner??drainingOwner,epoch,offer):desktop.request('decode',{...(!canTranslate()&&{translationEnabled:false}),...pcm,segment,final:!!m.final,...(Number.isFinite(m.speechSeconds)&&m.speechSeconds>=0&&{speechSeconds:m.speechSeconds}),...(Number.isSafeInteger(m.speechEndSample)&&m.speechEndSample>0&&{speechEndSample:m.speechEndSample}),...captureWindow},60000);
+  const port=desktopClient?.port;
   request.then(text=>{
    if(staleInit())return rejectInit();
+   if(offer&&sameGraph()&&port&&port===desktopClient?.port&&text?.audioWindow===1)
+    audioBridge={port,tab,mode,worker:m.workerToken,owner,epoch,target:speechTo,opening:new WeakSet()};
+   if(windowed&&!connected()){
+    // stopCapture retires the tab before flushing the recording. Preserve an
+    // already-completed guide for that exact drain, never a grant or a retry.
+    const finishing=mode==='record'&&captionMode===mode&&!running&&!audioOwner&&!captureRole&&
+     !!owner&&drainingOwner===owner&&m.owner===owner&&drainingSession===session&&gate.session===session&&
+     m.session===session&&bridge===audioBridge&&bridge.tab===tab&&bridge.worker===m.workerToken&&
+     !replaced()&&port&&port===bridge.port&&port===desktopClient?.port&&epoch===translationEpoch&&
+     canTranslate()&&!desktopPaused&&text&&!text.busy&&!text.audioNeedFull;
+    if(!finishing){
+     if(sameGraph()&&m.session===session&&port!==desktopClient?.port)send({ok:false,error:'桌面字幕連線已中斷'});
+     else send({ok:true,text:{text:'',busy:true}});
+     return;
+    }
+    text={text:text.text,guide:text.guide,performance:text.performance};
+   }else if(windowed&&(text?.audioAck||text?.audioNeedFull)){
+    if(text.audioAck&&!hasAudioPreview(segment))text={...text,audioAck:undefined};
+    else text={...text,audioEpoch:epoch};
+   }
    if(epoch!==translationEpoch){send({ok:true,text:{text:'',translated:''}});return;}
    if(!canTranslate()&&text)text={...text,translated:''};
+   if(m.op==='decode'&&text?.guide){
+    const preferRegular=!!priorRow&&running&&captureRole==='desktop'&&!drainingSession&&
+     speechFrom==='ja'&&captionInput!=='player'&&
+     !desktopPaused&&canTranslate()&&!replaced()&&!!m.workerToken&&m.workerToken===desktopWorkerToken&&
+     !!m.owner&&m.owner===audioOwner&&m.session===gate.session&&session===gate.session&&
+     hasPreviewRow(segment)&&preferRegularPreview(desktopSegments.get(segment)?.caption,text);
+    // Never accept this local hint from the native reply itself.
+    if(preferRegular||text.guide.preferRegular!==undefined)
+     text={...text,guide:{...text.guide,preferRegular}};
+   }
    if(m.op==='decode'&&m.final&&!text?.pending)desktopEvent({event:'caption',segment,result:{...text,final:true}});
    send({ok:true,text});
   },e=>{if(m.op==='decode'&&epoch!==translationEpoch){send({ok:true,text:{text:'',translated:''}});return;}if(m.op==='decode')desktopEvent({event:'caption',segment,result:{final:true,error:e.message}});send({ok:false,error:e.message});});return true;
@@ -1601,7 +1778,12 @@ chrome.runtime.onMessage.addListener(function receiveMessage(m,s,send){
    return translate(m.text,m.direction,Boolean(m.priority),m.livestreamChat===true,glossary,undefined,false,undefined,false,false,scope);
   }));
  }
- else if(m.type==='subtitles')task=Promise.resolve({running:running&&s.tab?.id===captureTabId,captionInput,nativeRevision,nativeCaptions:running&&captureRole!=='shared',items:running&&s.tab?.id===captureTabId?(captionMode==='record'?[recordingItem()]:items.filter(fresh).map(captionForDisplay)):[]});
+ else if(m.type==='subtitles'){
+  const owner=running&&s.tab?.id===captureTabId;
+  task=Promise.resolve({running:owner,captionInput,nativeRevision,...(owner&&{captionView}),
+   nativeCaptions:running&&captureRole!=='shared',items:owner&&!viewPaused?
+    (captionMode==='record'?[recordingItem()]:items.filter(fresh).map(captionForDisplay)):[]});
+ }
  else if(m.type==='health')task=Promise.resolve({desktopPaused,running,draining:!!drainingSession,lastError,modelStatus,controlBusy,controlAction,diagnostics,captureTabId,captionMode,captureRole,recordingPending:recording.pending,recordingFailed:recording.failed});
  else if(m.type==='subtitle-reset'){
   if(s.tab?.id!==captureTabId)return;
@@ -1686,7 +1868,7 @@ function syncTranslationPower(saved){
  // heartbeats. Empty snapshots, stop and timeline reset still allow repeats.
  if(nativeCaptionBuffer?.pending)nativeCaptionBuffer.reset();
  resetDesktopTranslations(true);publicTranslations.clear();localRetryAt=0;
- if(running)pushSubtitle(null);
+ if(running){advanceView();pushSubtitle(null);}
  captureTransition=null;
  if(canTranslate()){
   if(captureRole==='shared'&&running){

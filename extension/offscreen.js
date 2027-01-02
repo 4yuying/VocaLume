@@ -60,11 +60,15 @@ function stopCapture(drain,workletFailed=false){
  if(s.player||workletFailed){s.player?.close();finishInput(s);}else s.node.port.postMessage({type:'flush'});
  return s.stopPromise;
 }
+function filterTabSpeech(s){
+ return s.desktop===true&&!s.player&&s.sourceLanguage==='ja'&&s.context.sampleRate===48000;
+}
 function syncVad(s){
- s.vad.postMessage({type:'reset',epoch:s.epoch,origin:Math.round(s.origin),rate:s.context.sampleRate,desktop:s.desktop,playerAudio:!!s.player});
+ s.vad.postMessage({type:'reset',epoch:s.epoch,origin:Math.round(s.origin),rate:s.context.sampleRate,desktop:s.desktop,playerAudio:!!s.player,speechLowpass:filterTabSpeech(s)});
 }
 function resetAudio(s,origin=Date.now()){
  s.previewBudget.resetSource();
+ if(s.desktop&&s.worker)s.worker.audioAck=undefined;
  s.epoch++;s.queue.clear();s.filter.reset();s.agreement.reset();s.vadQueue=[];s.lastId=null;s.previewId=null;s.origin=origin;s.nativeCoverage=null;
  if(s.vadReady)syncVad(s);
 }
@@ -96,7 +100,7 @@ function decode(s,job){
  const queueMs=Date.now()-job.audioEndAt;s.metrics.add('queueMs',queueMs);
  if(job.final){s.metrics.add('finalQueueMs',queueMs);s.metrics.add('finalBoundaryMs',job.audioEndAt-job.speechEndAt);}
  s.timeout=setTimeout(()=>restartWorker(s,'辨識逾時'),s.desktop?60000:15000);
- // DesktopWorker encodes the view synchronously without transferring it.
+ // The desktop job owns this view until its reply and never transfers it.
  // Real workers detach the posted buffer, so keep their retry PCM separate.
  const audio=s.desktop?job.audio:job.audio.slice();
  s.worker.postMessage({type:'decode',...(s.desktop&&{owner:s.owner,session:s.session}),id:job.id,audio,segment:s.epoch+':'+job.id,utterance:s.epoch+':'+job.utteranceId,final:job.final,speechSeconds:job.speechSeconds,...(job.glance&&{glance:true}),...(job.fragmentedOnset&&{fragmentedOnset:true}),...(job.final===true&&job.faintTail===true&&{faintTail:true}),speechEndSample:job.lastSpeechSample-job.startSample,captureStartSample:job.startSample,captureEndSample:job.endSample,continuationExpected:job.final&&!job.utteranceEnd,guided:true,speechAt:job.speechAt,speechEndAt:job.speechEndAt,audioEndAt:job.audioEndAt},s.desktop?undefined:[audio.buffer]);
@@ -212,6 +216,12 @@ function replaceWorker(s){
 function initializeWorker(s){
  s.workerUsesZipformer=!s.desktop&&s.sourceLanguage==='ko'&&!s.zipformerUnavailable;
  const worker=s.worker=s.desktop?new DesktopWorker():s.workerUsesZipformer?new Worker('korean-zipformer-worker.js'):new Worker('speech-worker.js?v=3.4.8',{type:'module'});
+ if(s.desktop&&s.sourceLanguage==='ja'&&!s.player){
+  worker.isCurrentPreview=data=>active===s&&s.worker===worker&&!s.stopping&&s.glances===true&&
+   s.session===data.session&&s.owner===data.owner&&s.busy?.epoch===s.epoch&&s.busy?.audio===data.audio;
+  // Even several successive empty reads must not delay the first text.
+  worker.heardPreview=data=>s.lastId===data.id;
+ }
  worker.onerror=()=>{if(active===s&&s.worker===worker)restartWorker(s,'語音模型發生錯誤');};
  s.timeout=setTimeout(()=>restartWorker(s,'模型載入逾時'),120000);
  worker.onmessage=async({data})=>{
@@ -343,7 +353,7 @@ function initializeVad(s){
    decode(s,m.job);
   }
  };
- s.vad.postMessage({type:'init',epoch:s.epoch,origin:Date.now(),rate:s.context.sampleRate,desktop:s.desktop,playerAudio:!!s.player});
+ s.vad.postMessage({type:'init',epoch:s.epoch,origin:Date.now(),rate:s.context.sampleRate,desktop:s.desktop,playerAudio:!!s.player,speechLowpass:filterTabSpeech(s)});
 }
 async function openTab(s,m){
   let early=takePrepared();
@@ -513,7 +523,7 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
   if(s.id===chrome.runtime.id&&a?.desktop&&!a.stopping&&a.owner&&a.owner===m.owner&&
    worker?.token&&worker.token===m.workerToken&&typeof m.enabled==='boolean'&&
    Number.isSafeInteger(m.revision)&&m.revision>(worker.glanceRevision??0)){
-   worker.glanceRevision=m.revision;a.glances=m.enabled;
+   worker.audioAck=undefined;worker.glanceRevision=m.revision;a.glances=m.enabled;
   }
   return;
  }

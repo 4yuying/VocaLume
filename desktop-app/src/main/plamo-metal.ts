@@ -4,10 +4,10 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { StringDecoder } from 'node:string_decoder'
 import type { PlamoPart } from './plamo-3-prompt'
-import { TranslationCancelledError } from './bounded-translation'
+import { GenerationLimitReached, TranslationCancelledError } from './bounded-translation'
 
 export class StandardContextRequired extends Error {}
-export class GenerationLimitReached extends Error {}
+export { GenerationLimitReached }
 
 /** Private pipes only. One helper per serialized translation worker. No chat,
  * draft model or speculative sequence is ever put on this context. */

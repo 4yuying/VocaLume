@@ -1,6 +1,16 @@
 type LocalTask = (preempt: AbortSignal, joined?: boolean) => Promise<void>
 
 export type PageTurn = { scope: string; current: () => boolean; retry: boolean; restored: boolean }
+export type LivePagePair = { scope: string; ready: () => boolean }
+
+/** The reader has already packed two plain lines into one validated request.
+ * Do not change its boundaries, or turn single reads into a batch. */
+export function shortPagePair(text: unknown): boolean {
+  if (typeof text !== 'string' || text.length > 299) return false
+  const lines = text.split('\n')
+  return lines.length === 2 && lines.every(line => line.length > 0 && line.length < 150 &&
+    line.trim() === line && !/[\p{Cc}\u2028\u2029<>]/u.test(line))
+}
 
 /** Serial model access, with bounded preference for live audio over page text.
  *
@@ -19,6 +29,7 @@ export class CompanionScheduler {
   private high: Array<(preempt: AbortSignal) => Promise<void>> = []
   private normal: LocalTask[] = []
   private readonly pageTurns = new WeakMap<LocalTask, PageTurn>()
+  private readonly livePairs = new WeakMap<LocalTask, LivePagePair>()
   private readonly pageKeys = new WeakMap<LocalTask, string>()
   private interactive: Array<(preempt: AbortSignal) => Promise<void>> = []
   private interactiveStreak = 0
@@ -26,11 +37,17 @@ export class CompanionScheduler {
   private activeTask: ((preempt: AbortSignal) => Promise<void>) | null = null
   /** Preemption handle for the active page-text operation; null while audio runs. */
   private activePreemption: AbortController | null = null
+  private finishTimer?: ReturnType<typeof setTimeout>
+  private finishOffered = false
   private highStreak = 0
   private idleWaiters: Array<() => void> = []
 
-  run<T>(audioPriority: boolean, operation: (preempt: AbortSignal, joined?: boolean) => Promise<T>, promoteSignal?: AbortSignal, interactive = false, cancelSignal?: AbortSignal, pageKey?: string, pageTurn?: PageTurn): Promise<T> {
+  run<T>(audioPriority: boolean, operation: (preempt: AbortSignal, joined?: boolean) => Promise<T>, promoteSignal?: AbortSignal, interactive = false, cancelSignal?: AbortSignal, pageKey?: string, pageTurn?: PageTurn | LivePagePair, finishPage?: AbortSignal): Promise<T> {
     if (cancelSignal?.aborted) return Promise.reject(cancelSignal.reason)
+    // Only the first incoming preview can offer the exact running page this
+    // opportunity. A promotion or a withdrawn offer cannot start another one.
+    const finish = audioPriority && !!finishPage && !finishPage.aborted && !promoteSignal?.aborted &&
+      this.activePreemption?.signal === finishPage && !this.high.length && !this.finishOffered
     audioPriority ||= !!promoteSignal?.aborted
     const result = new Promise<T>((resolve, reject) => {
       const cancel = (): void => {
@@ -38,6 +55,7 @@ export class CompanionScheduler {
           const index = list.indexOf(task)
           if (index >= 0) {
             list.splice(index, 1)
+            if (finish) this.cancelFinish()
             promoteSignal?.removeEventListener('abort', promote)
             reject(cancelSignal?.reason)
             break
@@ -51,6 +69,7 @@ export class CompanionScheduler {
       }
       const promote = (): void => {
         if (this.activeTask === task) {
+          this.cancelFinish()
           this.activePreemption = null
           return
         }
@@ -63,11 +82,22 @@ export class CompanionScheduler {
       }
       cancelSignal?.addEventListener('abort', cancel, { once: true })
       if (!audioPriority) promoteSignal?.addEventListener('abort', promote, { once: true })
-      if (pageTurn && !pageKey && !audioPriority && !interactive) this.pageTurns.set(task, pageTurn)
+      if (pageTurn && !pageKey && !audioPriority && !interactive) {
+        if ('ready' in pageTurn) this.livePairs.set(task, pageTurn)
+        else this.pageTurns.set(task, pageTurn)
+      }
       if (pageKey && !audioPriority) this.pageKeys.set(task, pageKey)
       ;(audioPriority ? this.high : interactive ? this.interactive : this.normal).push(task)
+      if (finish) {
+        this.finishOffered = true
+        // Two VAD frames at most. The pump never waits on this timer.
+        this.finishTimer = setTimeout(() => {
+          if (this.activePreemption?.signal === finishPage && this.high[0] === task)
+            this.preemptActive(new Error('Preempted by live audio'))
+        }, 64)
+      }
     })
-    if (audioPriority) this.activePreemption?.abort(new Error('Preempted by live audio'))
+    if (audioPriority && !finish) this.preemptActive(new Error('Preempted by live audio'))
     void this.pump()
     return result
   }
@@ -115,10 +145,32 @@ export class CompanionScheduler {
     return signal => next(signal, true)
   }
 
+  /** Admit one adjacent packet under the active audio-preemptible lease.
+   * No wait, refill or bypass. The caller must drain both before returning. */
+  joinLivePage(signal: AbortSignal): Promise<void> | undefined {
+    const next = this.normal.at(0)
+    if (!next || !this.activeTask || !this.activePreemption || this.activePreemption.signal.aborted ||
+        signal.aborted || this.high.length || this.interactive.length) return
+    const lead = this.livePairs.get(this.activeTask), peer = this.livePairs.get(next)
+    if (!lead || !peer || lead.scope !== peer.scope) return
+    // A retired engine or unavailable capacity hint must leave FIFO intact.
+    try { if (!lead.ready() || !peer.ready()) return } catch { return }
+    this.livePairs.delete(this.activeTask)
+    this.normal.shift()
+    return next(signal, true)
+  }
+
   /** Ask the active page-text operation to release optional work now, as
    * arriving audio would. Used when its client has gone away. */
   preemptActive(reason: Error): void {
+    this.cancelFinish()
     this.activePreemption?.abort(reason)
+  }
+
+  private cancelFinish(): void {
+    if (this.finishTimer === undefined) return
+    clearTimeout(this.finishTimer)
+    this.finishTimer = undefined
   }
 
   idle(): Promise<void> {
@@ -139,6 +191,8 @@ export class CompanionScheduler {
         this.activePreemption = useHigh ? null : preemption
         try { await task(preemption.signal) }
         finally {
+          this.cancelFinish()
+          this.finishOffered = false
           this.activePreemption = null
           this.activeTask = null
         }

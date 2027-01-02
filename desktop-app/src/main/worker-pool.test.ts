@@ -95,6 +95,35 @@ describe('parallel decoder', () => {
     return pool
   }
 
+  it('uses live page lanes only after an explicit worker handshake and revokes them on downgrade', async () => {
+    const pool = await ready(8)
+    const live = (label: string) => pool.sendRequest({ ...text(label), pagePrompt: true, livePagePair: true }, 'translate', plamo)
+    expect(pool.canPairLivePage).toBe(false)
+    const old = live('old')
+    await settle()
+    expect(sent()[0]).not.toHaveProperty('lane')
+    expect(sent()[0]).not.toHaveProperty('rank')
+    expect(sent()[0]).not.toHaveProperty('livePagePair')
+    answer('old')
+    await old
+    worker.emit('message', { type: 'lanes', paired: true, capacity: 2, livePagePair: true })
+    expect(pool.canPairLivePage).toBe(false)
+    worker.emit('message', { type: 'lanes', paired: true, capacity: 8, livePagePair: true })
+    expect(pool.canPairLivePage).toBe(true)
+    const next = [live('first'), live('second')]
+    await settle()
+    expect(sent().slice(1).map(m => [m.text, m.rank, m.lane, m.livePagePair]))
+      .toEqual([['first', 0, true, true], ['second', 0, true, true]])
+    answer('second')
+    answer('first')
+    expect(await Promise.all(next)).toEqual(['first!', 'second!'])
+    worker.emit('message', { type: 'lanes', paired: false, capacity: 8, livePagePair: true })
+    expect(pool.canPairLivePage).toBe(false)
+    worker.emit('message', { type: 'lanes', paired: true, capacity: 8 })
+    expect(pool.canPairLivePage).toBe(false)
+    await pool.release()
+  })
+
   it('starts a burst together and refills each lane as it empties', async () => {
     const pool = await ready()
     const all = ['a', 'b', 'c', 'd', 'e', 'f'].map(name => pool.sendRequest(text(name), 'translate', plamo))
@@ -618,4 +647,48 @@ it('shares one speculative load, never swaps an active model and releases the wa
   expect(await pool.sendRequest({ type: 'translate' }, 'translate', a)).toBe('a')
   await pool.release()
   expect(pool.references).toBe(0)
+})
+
+describe('resident-only final recovery', () => {
+  it('runs only on the loaded model and never acquires, reloads or switches it', async () => {
+    const pool = new WorkerPool()
+    const options = { modelPath: 'local', modelType: 'plamo-3', kvCacheQuant: true }
+    const signal = new AbortController().signal
+    const message = { type: 'translate', text: 'Example' }
+    expect(pool.idleFor(options)).toBe(false)
+    await expect(pool.sendResidentTranslation(message, options, signal)).rejects.toThrow('no longer available')
+    expect(mocks.fork).not.toHaveBeenCalled()
+    await pool.acquire(options)
+    await vi.waitFor(() => expect(pool.idleFor(options)).toBe(true))
+    for (const override of [{modelPath:'other'}, {kvCacheQuant:false}, {modelType:'hunyuan-mt-3'}, {draftModelPath:'draft'}]) {
+      await expect(pool.sendResidentTranslation(message, {...options,...override}, signal)).rejects.toThrow('no longer available')
+    }
+    const answer = pool.sendResidentTranslation(message, options, signal)
+    expect(pool.idleFor(options)).toBe(false)
+    await expect(pool.sendResidentTranslation(message, options, signal)).rejects.toThrow('no longer available')
+    expect(await answer).toBe('local')
+    expect(pool.references).toBe(1)
+    expect(worker.messages.map(item => item.type)).toEqual(['init', 'translate'])
+    expect(mocks.fork).toHaveBeenCalledOnce()
+    await pool.release()
+    expect(pool.idleFor(options)).toBe(false)
+  })
+
+  it('does not jump ahead of a swap or re-create a terminated worker', async () => {
+    const pool = new WorkerPool()
+    const a = {modelPath:'first'}, b = {modelPath:'second'}
+    const message = {type:'translate'}, signal = new AbortController().signal
+    await pool.acquire(a)
+    await vi.waitFor(() => expect(pool.idleFor(a)).toBe(true))
+    expect(() => pool.sendResidentTranslation(message, a, AbortSignal.abort())).toThrow()
+    const swapping = pool.acquire(b)
+    await expect(pool.sendResidentTranslation(message, a, signal)).rejects.toThrow()
+    await swapping
+    await vi.waitFor(() => expect(pool.idleFor(b)).toBe(true))
+    await expect(pool.sendResidentTranslation(message, a, signal)).rejects.toThrow()
+    pool.terminate('test')
+    await expect(pool.sendResidentTranslation(message, b, signal)).rejects.toThrow()
+    expect(worker.messages.filter(item => item.type === 'translate')).toEqual([])
+    expect(mocks.fork).toHaveBeenCalledOnce()
+  })
 })

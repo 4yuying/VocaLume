@@ -4,11 +4,24 @@
  * survives a call. A later control packet releases the timer immediately.
  */
 export class GuidedPageRetry {
+  private audio?: { at: number; session: number }
   private last?: number
   private session?: number
   private glimpse = false
   private interval = 0
   private wake?: () => void
+
+  /** Keep only the arrival time of validated audio, including finals. An
+   * older queued packet must not move the start of a quiet period back. */
+  receivedAudio(at: number, session: number): void {
+    if (!this.audio || at >= this.audio.at) this.audio = { at, session }
+  }
+
+  /** Admit an optional second read only after one normal interim period
+   * without audio in this capture. Never hold the first read for a partner. */
+  canPair(at: number, session: number): boolean {
+    return !!this.audio && this.audio.session === session && at - this.audio.at >= 500
+  }
 
   preview(at: number, session: number, extra: boolean): void {
     const span = this.last === undefined ? 0 : at - this.last

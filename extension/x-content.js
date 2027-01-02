@@ -362,7 +362,7 @@
     try {
       const data = await message({type: 'subtitles'});
       // A response for a closed Space must not change a newly opened panel.
-      if (revision === subtitleRevision && panel === currentPanel) renderSubtitles(data);
+      if (revision === subtitleRevision && panel === currentPanel && subtitleLease.acceptView(data)) renderSubtitles(data);
     } catch (error) {
       if (revision === subtitleRevision && panel === currentPanel && currentPanel.isConnected) setUi(currentPanel.querySelector('.jtl-x-live-status'), '直播字幕暫時無法使用。');
     }
@@ -433,7 +433,7 @@
   });
   chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes.subtitleSettings)captionBox?.controller.apply(changes.subtitleSettings.newValue);});
   chrome.runtime.onMessage.addListener(message => {
-    if (message.type !== 'subtitle-update' || !panel?.isConnected) return;
+    if (message.type !== 'subtitle-update' || !panel?.isConnected || !subtitleLease.acceptView(message)) return;
     subtitleRevision++;
     renderSubtitles({running: message.running ?? Boolean(message.item), items: [message.item]});
   });

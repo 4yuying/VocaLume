@@ -418,3 +418,120 @@ describe('AdaptiveRouter', () => {
     })
   })
 })
+
+describe('a rejected adaptive final may use the other idle local worker', () => {
+  const settings = async () => {
+    const monitor = await import('../main/performance-state')
+    const spy = vi.spyOn(monitor,'performanceState')
+    spy.mockReturnValue({ ...monitor.performanceState(), memoryPressure:'nominal', thermalState:'nominal', auxiliaryWorkPaused:false, lowPowerMode:false })
+    const make = (id:string) => ({ ...createMockEngine(id), canRetryFromMemory:vi.fn(() => true),
+      supportsDirection:vi.fn(() => true), translate:vi.fn(async (..._args:Parameters<TranslatorEngine['translate']>) => 'complete') })
+    const fast=make('plamo-3'), quality=make('hunyuan-mt-3')
+    const router=new AdaptiveRouter({enabled:true})
+    router.setFastEngine(fast)
+    router.setQualityEngine(quality)
+    const invalid=Object.assign(new Error('rejected'), {name:'TranslationValidationError'})
+    const ctx:TranslateContext={previousSegments:[],onPartial:vi.fn(),glossary:[{source:'Route',target:'路線'}], signal:new AbortController().signal}
+    return {router,fast,quality,ctx,spy,invalid,state:monitor.performanceState()}
+  }
+  it.each([true,false])('preserves user terms and never forwards a rejected preview (fast first=%s)', async fastFirst => {
+    const {router,fast,quality,ctx,spy,invalid}=await settings()
+    try {
+      const text=fastFirst?'Route':'Route '.repeat(56)
+      const attempt={}
+      const first=fastFirst?fast:quality, second=fastFirst?quality:fast
+      first.translate.mockRejectedValueOnce(invalid)
+      await expect(router.translate(text,'en','zh',ctx,undefined,attempt)).rejects.toBe(invalid)
+      expect(first.canRetryFromMemory).not.toHaveBeenCalled()
+      const result=await router.translate(text,'en','zh',ctx,undefined,attempt)
+      expect(result.engineId).toBe(second.id)
+      expect(result.complexity.tier).toBe(fastFirst?'quality':'fast')
+      expect(first.translate).toHaveBeenCalledOnce()
+      expect(second.translate).toHaveBeenCalledExactlyOnceWith(text,'en','zh',expect.objectContaining({...ctx,residentRetry:true,onPartial:undefined}))
+      expect(ctx.onPartial).toBeTypeOf('function')
+      expect(ctx.residentRetry).toBeUndefined()
+      expect(router.getTelemetry().map(e=>e.engineId)).toEqual([second.id])
+      expect((await router.translate('next','en','zh',ctx,undefined,{})).engineId).toBe(fast.id)
+    } finally { spy.mockRestore() }
+  })
+  it.each(['cold','busy','unknown','pressure','cooldown','low-power','unsupported','remote','unrelated','transport'])('preserves ordinary retry for %s',async reason => {
+    const {router,fast,quality,ctx,spy,invalid,state}=await settings()
+    try {
+      const attempt={}
+      if (reason==='remote') Object.assign(quality,{isOffline:false})
+      if (reason==='unsupported') quality.supportsDirection.mockReturnValue(false)
+      if (reason==='unrelated') Object.assign(quality,{id:'another-local-model'})
+      if (reason==='cold') quality.canRetryFromMemory.mockReturnValue(false)
+      if (reason==='busy') fast.canRetryFromMemory.mockReturnValue(false)
+      if (['pressure','unknown','low-power','cooldown'].includes(reason)) {
+        spy.mockReturnValue({ ...state, memoryPressure:reason==='pressure'?'warning':reason==='unknown'?'unknown':'nominal',
+          lowPowerMode:reason==='low-power',auxiliaryWorkPaused:reason==='cooldown' })
+      }
+      const failure=reason==='transport'?new Error('Worker process exited'):invalid
+      fast.translate.mockRejectedValueOnce(failure)
+      await expect(router.translate('Route','en','zh',ctx,undefined,attempt)).rejects.toBe(failure)
+      expect((await router.translate('Route','en','zh',ctx,undefined,attempt)).engineId).toBe(fast.id)
+      expect(quality.translate).not.toHaveBeenCalled()
+      expect(fast.translate).toHaveBeenCalledTimes(2)
+    } finally { spy.mockRestore() }
+  })
+  it.each(['english', 'japanese', 'korean', 'native-yue', 'quality-busy', 'fast-busy', 'pressure', 'stale',
+    'source-zh', 'unlisted', 'terms', 'web', 'one-shot', 'no-history', 'disabled', 'deadline'])(
+    'offers the language-aware retry only on an eligible rejected final (%s)', async mode => {
+      const {router,fast,quality,spy,state} = await settings()
+      const start = performance.now()
+      const context: TranslateContext = {
+        previousSegments: mode === 'no-history' ? [] : [{source:'今日天晴。',translated:'A clear day.'}],
+        ...(mode !== 'source-zh' && mode !== 'native-yue' && {captionSource:'yue'}),
+        ...(mode === 'terms' && {glossary:[{source:'車',target:'car'}]}),
+        ...(mode === 'web' && {pagePrompt:true})
+      }
+      try {
+        if (mode === 'disabled') router.setConfig({enabled:false})
+        await router.translate('開車',mode === 'native-yue' ? 'yue' : 'zh',
+          mode === 'japanese' ? 'ja' : mode === 'korean' ? 'ko' : mode === 'unlisted' ? 'fr' : 'en',
+          context, undefined, mode === 'one-shot' ? undefined : {})
+        const offer = fast.translate.mock.calls[0]?.[3]?.canRetryDialect
+        expect(context.canRetryDialect).toBeUndefined()
+        expect(quality.canRetryFromMemory).not.toHaveBeenCalled()
+        if (mode === 'quality-busy') quality.canRetryFromMemory.mockReturnValue(false)
+        if (mode === 'fast-busy') fast.canRetryFromMemory.mockReturnValue(false)
+        if (mode === 'pressure') spy.mockReturnValue({...state, memoryPressure:'warning'})
+        if (mode === 'stale') router.setGlossary([])
+        const clock = mode === 'deadline' ? vi.spyOn(performance,'now').mockReturnValue(start+1500) : undefined
+        try {
+          expect(offer?.() ?? false).toBe(['english','japanese','korean','native-yue'].includes(mode))
+        } finally { clock?.mockRestore() }
+      } finally { spy.mockRestore() }
+    })
+  it('discards a late resident retry if its glossary changes during decoding', async () => {
+    const {router,fast,quality,ctx,spy,invalid}=await settings()
+    try {
+      const attempt={}
+      fast.translate.mockRejectedValueOnce(invalid)
+      await expect(router.translate('Route','en','zh',ctx,undefined,attempt)).rejects.toBe(invalid)
+      quality.translate.mockImplementationOnce(async () => {
+        router.setGlossary([{source:'Route',target:'行程'}])
+        return '路線'
+      })
+      await expect(router.translate('Route','en','zh',ctx,undefined,attempt)).rejects.toBe(invalid)
+      expect(router.getTelemetry()).toHaveLength(0)
+      expect(quality.translate).toHaveBeenCalledOnce()
+    } finally { spy.mockRestore() }
+  })
+  it.each(['config','glossary','engine','cancel'])('does not revive old work after %s',async change=>{
+    const {router,fast,quality,ctx,spy,invalid}=await settings()
+    try {
+      const attempt={}
+      fast.translate.mockRejectedValueOnce(invalid)
+      await expect(router.translate('Route','en','zh',ctx,undefined,attempt)).rejects.toBe(invalid)
+      if(change==='config')router.setConfig({enabled:false})
+      if(change==='glossary')router.setGlossary([])
+      if(change==='engine')router.setQualityEngine(createMockEngine('replacement'))
+      if(change==='cancel')ctx.signal=AbortSignal.abort()
+      await expect(router.translate('Route','en','zh',ctx,undefined,attempt)).rejects.toThrow()
+      expect(quality.translate).not.toHaveBeenCalled()
+      expect(fast.translate).toHaveBeenCalledOnce()
+    } finally { spy.mockRestore() }
+  })
+})

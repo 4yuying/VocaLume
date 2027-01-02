@@ -23,10 +23,52 @@ export class PcmRing {
  }
 }
 
+// 48 kHz tab speech only. 99-tap, unity-DC Hamming-windowed sinc:
+// 6 kHz speech passband, 7 kHz cutoff, 8 kHz output Nyquist.
+// Evaluate just the retained phase of each triple. The 49-sample group
+// delay is exactly 16 output samples more than the three-sample mean.
+const FILTER_HALF=49,FILTER_SIZE=2*FILTER_HALF+1;
+function speechKernel48(){
+ const w=2*Math.PI*7000/48000,h=new Float64Array(FILTER_HALF+1);
+ let total=h[0]=w/Math.PI;
+ for(let k=1;k<=FILTER_HALF;k++){
+  h[k]=Math.sin(w*k)/(Math.PI*k)*(.54+.46*Math.cos(Math.PI*k/FILTER_HALF));
+  total+=2*h[k];
+ }
+ for(let k=0;k<h.length;k++)h[k]/=total;
+ return h;
+}
+
 // PCM sample positions, rather than timer cadence, define every audio boundary.
 export class Resampler {
- constructor(rate){this.ratio=rate/16000;this.whole=this.ratio>0&&Number.isSafeInteger(this.ratio);this.reset();}
- reset(){this.sum=0;this.weight=0;this.remaining=this.ratio;this.scratch=null;}
+ constructor(rate,{speechLowpass=false}={}){
+  this.ratio=rate/16000;this.whole=this.ratio>0&&Number.isSafeInteger(this.ratio);
+  if(rate===48000&&speechLowpass===true){
+   this.kernel=speechKernel48();this.history=new Float32Array(2*FILTER_SIZE);
+  }
+  this.reset();
+ }
+ reset(){
+  this.sum=0;this.weight=0;this.remaining=this.ratio;this.scratch=null;
+  if(this.history){this.history.fill(0);this.head=0;}
+ }
+ filtered(input,out){
+  const history=this.history,h=this.kernel;
+  let head=this.head,weight=this.weight,offset=0;
+  for(let i=0;i<input.length;i++){
+   // A mirrored ring keeps the whole window contiguous across a wrap.
+   history[head]=history[head+FILTER_SIZE]=input[i];
+   if(++head===FILTER_SIZE)head=0;
+   if(++weight<3)continue;
+   weight=0;
+   const center=head+FILTER_HALF;
+   let value=h[0]*history[center];
+   for(let k=1;k<=FILTER_HALF;k++)value+=h[k]*(history[center-k]+history[center+k]);
+   out[offset++]=value;
+  }
+  this.head=head;this.weight=weight;this.remaining=3-weight;
+  return out.subarray(0,offset);
+ }
  // Borrowed output is valid only until the next push. Other callers own their PCM.
  push(input,borrow=false){
   const size=Math.ceil(input.length/this.ratio)+1;
@@ -35,6 +77,7 @@ export class Resampler {
    out=new Float32Array(size);
    if(borrow)this.scratch=out;
   }
+  if(this.kernel)return this.filtered(input,out);
   const ratio=this.ratio;
   let offset=0,sum=this.sum,weight=this.weight,remaining=this.remaining;
   if(this.whole){
@@ -92,7 +135,7 @@ export class SpeechWindows {
  }
  reset(){this.quietUntil=0;this.earlySample=0;this.clearAudio();this.clock=0;this.onset=0;this.silent=0;this.voiced=0;this.confident=0;this.active=false;this.id=0;this.lastEmission=0;this.unheard();this.overlap=false;this.utterance=0;this.sentenceComplete=false;this.sentenceUnfinished=false;this.lastSpeechSample=0;this.hintSample=0;this.guidedPause=0;this.guideClock=0;this.closeThrough=0;this.captionEnd=0;this.captionSpeechEnd=0;this.continued=false;}
  /** Nothing of the caption that starts here was heard yet. */
- unheard(){this.lastPreviewVoiced=this.heardVoiced=undefined;this.lookedAt=this.lookedVoiced=this.retryAt=this.refusals=0;}
+ unheard(){this.lastPreviewVoiced=this.heardVoiced=undefined;this.lookedAt=this.lookedVoiced=this.retryAt=this.refusals=0;this.preferRegular=this.combined=false;}
  clearAudio(){this.pcm.clear();this.frameIndex=0;this.frameCount=0;this.samples=0;this.frames=[];}
  recentSamples(count){
   let samples=0;
@@ -134,6 +177,9 @@ export class SpeechWindows {
   this.sentenceUnfinished=unfinishedSentence(value)||/(?:から|とか|でも)[、，,。.!！?？\s]*$/u.test(value);
   this.sentenceComplete=completeSpokenClause(value)&&!this.sentenceUnfinished;
   this.guidedPause=guide?.pauseSamples>0?Math.min(LONGEST_PAUSE,Math.max(SHORTEST_PAUSE,guide.pauseSamples)):0;
+  this.preferRegular=guide?.preferRegular===true&&!guide.closedTurn&&guide.endSample==null&&
+   guide.replyEndSample==null&&sampleCount===this.lastEmission&&
+   this.guidedPause===5120&&this.sentenceComplete;
   this.guideClock=this.clock;
   this.closeThrough=0;
   const end=guide?.endSample;
@@ -215,8 +261,9 @@ export class SpeechWindows {
   for(const frame of this.frames){
    const from=Math.max(start,frame.end-frame.length),to=Math.min(end,frame.end);
    if(!frame.speech||to<=from)continue;
+   if(!found.voiced)found.first=from;
    found.voiced+=to-from;if(frame.confident)found.confident+=to-from;
-   found.first||=from;found.last=to;
+   found.last=to;
   }
   return found;
  }
@@ -394,8 +441,20 @@ export class SpeechWindows {
   else if(glance&&previewAllowed&&!ended&&!cut&&this.voiced>=3200&&speechSamples>=FIRST_LOOK&&
    !(guided&&this.silent>=LOOK_QUIET&&this.voiced>(this.lastPreviewVoiced??0))&&
    this.clock-Math.max(this.lookedAt,this.speechStart)>=glance*16000&&this.voiced-this.lookedVoiced>=LOOK_AGAIN){
-   job=this.job(false,false);job.glance=true;
+   // Combine at most one on-time halfway slot with the next ordinary read.
+   // A delayed look may already be catching up with a correction. Keep it.
+   // Count the slot even if the next frame starts a pause. Never advance
+   // the regular clock or pretend that the recognizer heard this audio.
+   const elapsed=this.clock-this.lastEmission;
+   const combine=this.preferRegular&&!this.combined&&this.shortCues&&this.id>1&&
+    guided&&interval===.5&&glance===interval/2&&elapsed-n<glance*16000&&
+    this.lookedAt===this.lastEmission&&
+    this.hintSample===this.lastEmission&&!this.retryAt&&!this.refusals&&
+    this.heardVoiced!==undefined&&this.lastEmission-this.speechStart>=16000&&
+    this.onset>=speechSamples&&this.voiced===speechSamples&&confidentRatio>=.75;
    this.lookedAt=this.clock;this.lookedVoiced=this.voiced;
+   if(combine){this.combined=true;return null;}
+   job=this.job(false,false);job.glance=true;
   }
   if(ended){this.active=false;this.clearAudio();this.onset=0;}
   else if(cut){

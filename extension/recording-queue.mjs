@@ -63,15 +63,29 @@ export class RecordingHistory {
   const db=await this.opened;
   const tx=db.transaction(['entries','meta'],'readwrite'),done=transactionDone(tx);
   const entries=tx.objectStore('entries'),meta=tx.objectStore('meta');
-  let sequence=await requestResult(meta.get('sequence'))||0;
-  let written=0;
-  for(const row of rows){
-   const previous=await requestResult(entries.get(row.key));
-   if(previous&&insertOnly)continue;
-   entries.put({...row,_sequence:previous?._sequence??++sequence});
-   written++;
+  let sequence,written=0;
+  try{
+   for(const row of rows){
+    const previous=await requestResult(entries.get(row.key));
+    if(previous&&insertOnly)continue;
+    // Keep the same two-store write lock. Only a new sequence needs the
+    // counter. Ordinary caption revisions keep their exact export position.
+    let order=previous?._sequence;
+    if(order==null){
+     if(sequence===undefined)sequence=await requestResult(meta.get('sequence'))||0;
+     order=++sequence;
+    }
+    entries.put({...row,_sequence:order});
+    written++;
+   }
+   if(sequence!==undefined)meta.put(sequence,'sequence');
+  }catch(error){
+   // A synchronous put failure can leave earlier requests in a live
+   // transaction. Never commit part of a batch without its counter.
+   try{tx.abort();}catch{}
+   await done.catch(()=>{});
+   throw error;
   }
-  meta.put(sequence,'sequence');
   await done;
   return written;
  }

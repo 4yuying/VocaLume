@@ -1,5 +1,5 @@
 import { pageOutput } from './page-prompt'
-import { runawayWatch, shortenRuns } from './page-runs'
+import { runawayWatch, retryPageRun, soundBlocks, type SoundBlocks } from './page-runs'
 import { alternativesFor, secondLook } from './second-look'
 import { japaneseChineseInstruction, type WritingStyle } from './japanese-chinese-prompt'
 import { buildHyMt3Prompt, hyMt3PromptEcho, HY_MT3_CAPTION_PARAMS } from './hy-mt3-prompt'
@@ -71,7 +71,7 @@ let activeRequest: {id:string,controller:AbortController,streamOutput?:boolean} 
 type WorkerInboundMessage =
   | {type:'cancel';id:string}
   | { type: 'init'; modelPath: string; kvCacheQuant?: boolean; modelType?: ModelType; draftModelPath?: string }
-  | { type: 'translate'; id: string; pagePrompt?: boolean; pageHeading?: string; lane?: boolean; rank?: number; text: string; from: string; to: string; context?: TranslateContextPayload }
+  | { type: 'translate'; id: string; pagePrompt?: boolean; pageHeading?: string; lane?: boolean; rank?: number; livePagePair?: true; text: string; from: string; to: string; context?: TranslateContextPayload }
   | { type: 'review'; id: string; text: string; from: string; to: string; pageHeading?: string }
   | { type: 'translate-incremental'; id: string; text: string; previousOutput: string; from: string; to: string; context?: TranslateContextPayload }
   | { type: 'translate-ssbd'; id: string; text: string; previousOutput: string; from: string; to: string; context?: TranslateContextPayload }
@@ -585,8 +585,8 @@ function createPartialEmitter(target?: string, sourceSize = 0, request = activeR
   }
 }
 
-const laneState = (): { paired: boolean; capacity: number } =>
-  direct instanceof PageMetal && !direct.unavailable ? { paired: true, capacity: direct.lanes } : { paired: false, capacity: 2 }
+const laneState = (): { paired: boolean; capacity: number; livePagePair?: true } =>
+  direct instanceof PageMetal && !direct.unavailable ? { paired: true, capacity: direct.lanes, livePagePair: true } : { paired: false, capacity: 2 }
 
 /** A parallel helper that exits is replaced. After repeated losses this machine keeps one sequence. */
 const MAX_HELPER_LOSSES = 3
@@ -610,7 +610,7 @@ async function reopenDirect({ modelPath, kvCacheQuant }: { modelPath: string; kv
  * so the browser recovers that text alone. */
 const outputLimit = (text: string): number => Math.min(512, Math.max(64, text.length * 4 + 32))
 const outputError = (error: unknown, page: boolean): unknown =>
-  page && error instanceof GenerationLimitReached ? new Error('翻譯服務回傳格式不正確') : error
+  page && error instanceof GenerationLimitReached ? new GenerationLimitReached('翻譯服務回傳格式不正確') : error
 
 type Decode = (decoder: PlamoMetal | PageMetal, parts: PlamoPart[], source: string, signal?: AbortSignal, emit?: (chunk: string) => void, rank?: number) => Promise<string>
 const decode: Decode = (decoder, parts, source, signal, emit, rank) => decoder instanceof PageMetal
@@ -630,8 +630,9 @@ const decodePage: Decode = async (decoder, parts, source, signal, emit, rank) =>
   }
 }
 
-async function runPlamo3Inference(text: string, from: string, to: string, translateContext?: TranslateContextPayload, pagePrompt = false): Promise<string> {
-  pagePrompt = pagePrompt && !translateContext?.previousSegments?.length && to === 'zh' && (from === 'en' || from === 'ja')
+async function runPlamo3Inference(text: string, from: string, to: string, translateContext?: TranslateContextPayload, pagePrompt = false, inferPageSource = false, blocks?: SoundBlocks): Promise<string> {
+  const input = blocks?.sample ?? text
+  if (blocks) activeRequest?.controller.signal.throwIfAborted()
   const lost = direct instanceof PageMetal && direct.unavailable
   const reopen = lost ? standardOptions : text.length <= ORDINARY_TEXT ? borrowed : undefined
   if (reopen) {
@@ -640,16 +641,16 @@ async function runPlamo3Inference(text: string, from: string, to: string, transl
     activeRequest?.controller.signal.throwIfAborted()
   }
   if (direct && standardOptions) {
-    const parts = buildPlamo3Parts(text, from, to, translateContext?.glossary, { history: translateContext?.previousSegments, pagePrompt })
+    const parts = buildPlamo3Parts(input, from, to, translateContext?.glossary, { history: translateContext?.previousSegments, pagePrompt, inferPageSource })
     const signal = activeRequest?.controller.signal
-    const preview = plamoPreview(to, pagePrompt, activeRequest?.streamOutput)
+    const preview = plamoPreview(to, pagePrompt, !blocks && activeRequest?.streamOutput)
     let response: string | undefined
     try {
-      response = await (pagePrompt ? decodePage : decode)(direct, parts, text, signal, createPartialEmitter(to, text.length, activeRequest, pagePrompt, preview))
+      response = await (pagePrompt ? decodePage : decode)(direct, parts, input, signal, blocks ? undefined : createPartialEmitter(to, text.length, activeRequest, pagePrompt, preview))
     } catch (error) {
       if (error instanceof TranslationCancelledError || error instanceof GenerationLimitReached) throw outputError(error, pagePrompt)
       if (direct instanceof PageMetal && direct.unavailable) {
-        return runPlamo3Inference(text, from, to, translateContext, pagePrompt)
+        return runPlamo3Inference(text, from, to, translateContext, pagePrompt, inferPageSource, blocks)
       }
       // A large document needs the standard context-shift implementation.
       // Release the only model before switching. Never switch to a network provider.
@@ -665,7 +666,8 @@ async function runPlamo3Inference(text: string, from: string, to: string, transl
       if (signal?.aborted) throw new TranslationCancelledError()
     }
     // An output that fails its checks is that text's problem. The decoder stays loaded.
-    if (response !== undefined) return finishTranslationResult(text, from, to, pagePrompt ? pageOutput(text, response) : response, pagePrompt, preview)
+    if (blocks) activeRequest?.controller.signal.throwIfAborted()
+    if (response !== undefined) return finishTranslationResult(text, from, to, pagePrompt ? pageOutput(text, blocks ? blocks.join(response) : response) : response, pagePrompt, preview)
   }
   if (!context || !model) throw new Error('Model not initialized')
   if (!plamo3Completion) {
@@ -674,18 +676,18 @@ async function runPlamo3Inference(text: string, from: string, to: string, transl
   }
   const completion = plamo3Completion
   // Live captions carry the latest caption pairs; written text sends none.
-  const prompt = await buildPlamo3Prompt(text, from, to, translateContext?.glossary, { history: translateContext?.previousSegments, pagePrompt })
+  const prompt = await buildPlamo3Prompt(input, from, to, translateContext?.glossary, { history: translateContext?.previousSegments, pagePrompt, inferPageSource })
   const stop = plamoStops ??= [model.tokenize('<|plamo:tag|>', true), model.tokenize('<|plamo:bos|>', true)]
 
   try {
-    const preview = plamoPreview(to, pagePrompt, activeRequest?.streamOutput)
+    const preview = plamoPreview(to, pagePrompt, !blocks && activeRequest?.streamOutput)
     const response = await boundedTranslation({
       async promptWithMeta(input, options) {
         const result = await completion.generateCompletionWithMeta(input, { ...options, customStopTriggers: stop })
         return { responseText: result.response, stopReason: result.metadata.stopReason }
       }
-    }, prompt, { temperature: 0, maxTokens: 512, onTextChunk: createPartialEmitter(to, text.length, activeRequest, pagePrompt, preview) }, text.length, 15_000, activeRequest?.controller.signal)
-    return finishTranslationResult(text, from, to, pagePrompt ? pageOutput(text, response) : response, pagePrompt, preview)
+    }, prompt, { temperature: 0, maxTokens: 512, onTextChunk: blocks ? undefined : createPartialEmitter(to, text.length, activeRequest, pagePrompt, preview) }, input.length, 15_000, activeRequest?.controller.signal)
+    return finishTranslationResult(text, from, to, pagePrompt ? pageOutput(text, blocks ? blocks.join(response) : response) : response, pagePrompt, preview)
   } catch (err) {
     if (!(err instanceof TranslationCancelledError)) {
       completion.dispose()
@@ -1377,28 +1379,34 @@ async function pageJob(engine: PageMetal, msg: Extract<WorkerInboundMessage, {ty
   try {
     const pagePrompt = msg.pagePrompt === true && !msg.context?.previousSegments?.length && msg.to === 'zh' && (msg.from === 'en' || msg.from === 'ja')
     let referenced = !!msg.pageHeading
-    const attempt = async (source: string, pageHeading?: string): Promise<string> => {
-      const parts = buildPlamo3Parts(source, msg.from, msg.to, msg.context?.glossary, { history: msg.context?.previousSegments, pageHeading, pagePrompt })
+    const source = msg.text
+    const attempt = async (pageHeading?: string, inferPageSource = false, blocks?: SoundBlocks): Promise<string> => {
+      const input = blocks?.sample ?? source
+      const parts = buildPlamo3Parts(input, msg.from, msg.to, msg.context?.glossary, { history: msg.context?.previousSegments, pageHeading, pagePrompt, inferPageSource })
       referenced = usesPageHeading(parts, pageHeading)
       const request = { id: msg.id, controller, streamOutput: 'streamOutput' in msg && Boolean(msg.streamOutput) }
       const preview = plamoPreview(msg.to, pagePrompt, request.streamOutput)
-      const emit = createPartialEmitter(msg.to, source.length, request, pagePrompt, preview)
-      const result = await (pagePrompt ? decodePage : decode)(engine, parts, source, controller.signal, emit, msg.rank)
+      const emit = blocks ? undefined : createPartialEmitter(msg.to, source.length, request, pagePrompt, preview)
+      const result = await (pagePrompt ? decodePage : decode)(engine, parts, input, controller.signal, emit, msg.rank)
       controller.signal.throwIfAborted()
-      const text = finishTranslationResult(source, msg.from, msg.to, pagePrompt ? pageOutput(source, result) : result, pagePrompt, preview)
-      if (pagePrompt && source === msg.text && engine.lanes > 2 && !msg.context?.glossary?.length) {
+      const text = finishTranslationResult(source, msg.from, msg.to, pagePrompt ? pageOutput(source, blocks ? blocks.join(result) : result) : result, pagePrompt, preview)
+      // Capture has no review slot. Preserve any earlier independent draft.
+      if (pagePrompt && !msg.livePagePair && engine.lanes > 2 && !msg.context?.glossary?.length) {
         drafts.delete(draftKey(msg))
-        drafts.set(draftKey(msg), { raw: result, pageHeading })
+        // A review reconstructs a tagged prompt. Never score a different prompt's output.
+        if (!inferPageSource && !blocks) drafts.set(draftKey(msg), { raw: result, pageHeading })
         if (drafts.size > MAX_DRAFTS) drafts.delete(drafts.keys().next().value!)
       }
       return text
     }
     // Decoding is greedy, so only a different prompt can change a rejected result.
-    const text = await attempt(msg.text, msg.pageHeading).catch(error => {
-      if (controller.signal.aborted || engine.unavailable || error instanceof StandardContextRequired) throw error
-      const shorter = pagePrompt ? shortenRuns(msg.text) : msg.text
-      if (!referenced && shorter === msg.text) throw error
-      return attempt(shorter)
+    const text = await attempt(msg.pageHeading).catch(error => {
+      if (controller.signal.aborted || engine.unavailable || error instanceof StandardContextRequired || error instanceof TranslationCancelledError) throw error
+      if (referenced) return attempt()
+      if (!pagePrompt || !retryPageRun(source, error)) throw error
+      const blocks = soundBlocks(source, msg.from, msg.to, !!msg.context?.glossary?.length)
+      if (blocks && !msg.livePagePair) drafts.delete(draftKey(msg))
+      return attempt(undefined, !blocks, blocks)
     })
     if (process.env.VOCALUME_CAPTION_TIMING === '1') log.info('Model phase page-batch', engine.steps, engine.paired, 'reference', msg.from, referenced)
     process.parentPort!.postMessage({ type: 'result', id: msg.id, text })
@@ -1473,11 +1481,14 @@ process.parentPort!.on('message', (e: { data: WorkerInboundMessage }) => {
         if (msg.type === 'translate' || msg.type === 'translate-incremental' || msg.type === 'translate-ssbd' || msg.type === 'translate-simulmt') {
           // The translation-only template never forces a stale interim output as a prefix.
           const t0 = performance.now()
-          const page = msg.type === 'translate' && msg.pagePrompt === true, signal = activeRequest?.controller.signal
+          const page = msg.type === 'translate' && msg.pagePrompt === true && !msg.context?.previousSegments?.length &&
+            msg.to === 'zh' && (msg.from === 'en' || msg.from === 'ja')
+          const signal = activeRequest?.controller.signal
           const text = await runPlamo3Inference(msg.text, msg.from, msg.to, msg.context, page).catch(error => {
-            const shorter = page ? shortenRuns(msg.text) : msg.text
-            if (shorter === msg.text || signal?.aborted || error instanceof TranslationCancelledError) throw error
-            return runPlamo3Inference(shorter, msg.from, msg.to, msg.context, page)
+            if (!page || signal?.aborted || !retryPageRun(msg.text, error)) throw error
+            const blocks = soundBlocks(msg.text, msg.from, msg.to, !!msg.context?.glossary?.length)
+            if (blocks) drafts.delete(draftKey(msg))
+            return runPlamo3Inference(msg.text, msg.from, msg.to, msg.context, page, !blocks, blocks)
           })
           const ms = performance.now() - t0
           recordInferenceTiming(msg.type, ms, ms)

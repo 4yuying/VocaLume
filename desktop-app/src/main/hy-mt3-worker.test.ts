@@ -59,6 +59,32 @@ const cue = {
   streamOutput: true, previousOutput: '過期的暫譯', context: { previousSegments: [{ source: '古い発言', translated: '先前發言' }] }
 }
 
+it('keeps capture packets out of page review without overwriting a previous ordinary draft', async () => {
+  const { PageMetal } = await import('./page-metal')
+  let output = '圖書館明天休息。\n週五重新開放。'
+  const trace = vi.fn(async () => [])
+  const engine = Object.assign(Object.create(PageMetal.prototype), {
+    lanes: 4, close: async () => {}, exchange: async () => output, trace
+  })
+  const open = vi.spyOn(PageMetal, 'open').mockResolvedValue(engine)
+  try {
+    await start('plamo-3')
+    const page = { text: 'The library closes tomorrow.\nIt reopens on Friday.', from: 'en', to: 'zh' }
+    const request = { ...page, type: 'translate', lane: true, pagePrompt: true, rank: 0 }
+    const review = { ...page, type: 'review' }
+    expect(await send({ ...request, id: 'live1', livePagePair: true })).toMatchObject({ type: 'result' })
+    expect(await send({ ...review, id: 'review1' })).toMatchObject({ text: '' })
+    expect(trace).not.toHaveBeenCalled()
+    const ordinary = output
+    expect(await send({ ...request, id: 'ordinary' })).toMatchObject({ type: 'result' })
+    output = '圖書館明天閉館。\n週五再開放。'
+    expect(await send({ ...request, id: 'live2', livePagePair: true })).toMatchObject({ type: 'result' })
+    await send({ ...review, id: 'review2' })
+    expect(trace).toHaveBeenCalledOnce()
+    expect(trace).toHaveBeenCalledWith(expect.anything(), ordinary, expect.anything(), expect.anything())
+  } finally { open.mockRestore() }
+})
+
 it('releases sibling PLaMo scores when one review candidate loses its seat', async () => {
   const { PageMetal } = await import('./page-metal')
   const remaining = Promise.withResolvers<{ sum: number; tokens: number }>()

@@ -17,6 +17,7 @@ import { join, posix } from 'path'
 import { createHash } from 'crypto'
 import { ALL_LANGUAGES, type Language, type TranslationResult, type TranslatorEngine } from '../engines/types'
 import { finiteSamples } from '../engines/audio-samples'
+import { acknowledgePreview, admitPreview, canFinishPage, type PreviewAnchor, type PreviewAudioFields } from './preview-audio'
 import { changedCaptionRoute } from './caption-route'
 import { store, type AppSettings } from './store'
 import { requireSpeechChoice, verifySelection } from './local-models'
@@ -38,7 +39,7 @@ import { selectDraftTerminology } from './draft-glossary'
 import { mergeGlossaries } from '../engines/translator/glossary-manager'
 import { cleanYoutubeGlossary } from '../../../extension/youtube-glossary.mjs'
 import type { GlossaryEntry } from '../engines/types'
-import { CompanionScheduler, shareTranslatorSelection, type PageTurn } from './companion-scheduler'
+import { CompanionScheduler, shareTranslatorSelection, shortPagePair, type PageTurn } from './companion-scheduler'
 import { GuidedPageRetry } from './guided-page-retry'
 import { claimLiveCapture } from './live-capture-claim'
 import { resolveBridgeScript } from '../engines/SubprocessBridge'
@@ -80,6 +81,13 @@ const captionModelsInstalled = (sourceOnly: boolean): boolean => {
 const MAX_REVIEWS = 12
 /** One reading of one document: its id and how often that document was started. */
 const DOCUMENT_RUN = /^[0-9a-f-]{32,36}:[0-9]{1,12}$/i
+
+// The prefix includes both the capture identity and its seek epoch.
+function followingCue(segment?: string): string | undefined {
+  if (!segment) return
+  const prefix = captionStream(segment), index = segment.slice(prefix.length)
+  if (prefix && /^[1-9]\d{0,11}$/u.test(index)) return prefix + (Number(index) + 1)
+}
 
 // Electron Store reads the preferences file on every get(). Project only
 // the four admission fields. Never reuse them for the next request or
@@ -273,12 +281,19 @@ export async function startExtensionCompanion(
     type PageWait = {
       local: AbortSignal; leave: AbortController; processed?: boolean
       current?: () => boolean; translating?: AbortSignal; supplement?: boolean; body?: PageTurn
+      boundary?: { next: string; end: number; preview?: PreviewAnchor }
     }
     let waitingPage: PageWait | undefined
+    // This lease is only a pointer to a job already running on this connection.
+    // No text or audio is saved. A joined or promoted caller cannot borrow it.
+    let activePage: { local: AbortSignal; ready: () => boolean } | undefined
     // Evidence that this page finished a short read during this gap in
     // audio. Never retain text; forget the scope on the next cue or drain.
     let lastCompletedBody: string | undefined
-    type OpeningRead = { local: AbortSignal; signal: AbortSignal; current: () => boolean; processed?: boolean }
+    // Bind a completed final to the opening it interrupted directly or via
+    // the immediately preceding preview. No audio or caption text is retained.
+    type OpeningEnd = { completed?: { anchor: PreviewAnchor; end: number } }
+    type OpeningRead = OpeningEnd & { local: AbortSignal; signal: AbortSignal; current: () => boolean; processed?: boolean; preview?: PreviewAnchor & OpeningEnd }
     let translatingOpening: OpeningRead | undefined
     const pages = new PagePair()
     const pageHelper = pageSupported(process.platform, process.arch, totalmem(), true, process.env.VL_PAGE_PAIR) &&
@@ -471,7 +486,11 @@ export async function startExtensionCompanion(
       // Optional reviews may finish after a caption, disconnect or off/on transition.
       send({ id, ok: true, result: { text: signal.aborted ? '' : text } })
     }
-    let current: { segment?: string; id?: number } = {}
+    let current: PreviewAnchor & OpeningEnd = {}
+    let audioWindow = false
+    const windowActive = (): boolean => audioWindow && ownsSession && !closed && power.enabled && browserTranslation &&
+      !!ctx.pipeline?.running && !!ctx.pipeline.guidesCaptions && !ctx.pipeline.transcriptionOnly &&
+      !recognizerFailure && !translatorFailure && !ctx.pipeline.captureTranslatorFailed
     let lastAudio: Float32Array | null = null
     /** The speech evidence that arrived with `lastAudio`. Always assigned and
      * cleared together with it, so a finalized segment is judged only by what
@@ -664,9 +683,23 @@ export async function startExtensionCompanion(
       for (;;) {
         const newline = buffer.indexOf('\n'); if (newline < 0) break
         const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1)
-        let m: { pageLease?: unknown; pageUntil?: unknown; pagePrompt?: boolean; pageHeading?: string; pageRun?: string; pageRetryRun?: string; opening?: boolean; id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; fragmentedOnset?: unknown; faintTail?: unknown; glance?: unknown; early?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; retrySpeechToneMode?: unknown; failureOwner?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
+        let m: PreviewAudioFields & { finishPage?: unknown; pageLease?: unknown; pageUntil?: unknown; pagePrompt?: boolean; pageHeading?: string; pageRun?: string; pageRetryRun?: string; opening?: boolean; id?: number; op?: string; translationEnabled?: boolean; subscription?: string; audio?: string; text?: string; direction?: string; writingStyle?: 'general' | 'viewer' | 'polite'; quality?: 'fast' | 'quality'; segment?: string; final?: boolean; speechSeconds?: unknown; speechEndSample?: unknown; captureStartSample?: unknown; captureEndSample?: unknown; continuationExpected?: unknown; guided?: unknown; fragmentedOnset?: unknown; faintTail?: unknown; glance?: unknown; early?: unknown; sourceLanguage?: string; targetLanguage?: string; speechToneMode?: unknown; retrySpeechToneMode?: unknown; failureOwner?: unknown; liveCaption?: unknown; interactive?: unknown; streamOutput?: unknown; youtubeGlossary?: unknown }
         try { m = JSON.parse(line) } catch { send({ ok: false, error: 'Invalid request' }); continue }
         if (!m || typeof m !== 'object') { send({ ok: false, error: 'Invalid request' }); continue }
+        // Reject a stale or changed prefix before it can displace web work.
+        // An unnegotiated client never supplies a standalone suffix as audio.
+        const admitted = m.op === 'decode' ? admitPreview(current, m, lastAudio, lastEvidence, windowActive()) : undefined
+        if (admitted === 'stale' || admitted === 'unavailable') {
+          if (admitted === 'unavailable') audioWindow = false
+          send({ id: m.id, ok: true, result: { text: '', busy: true } })
+          continue
+        }
+        if (admitted && 'miss' in admitted) {
+          send({ id: m.id, ok: true, result: { audioNeedFull: admitted.miss } })
+          continue
+        }
+        if (admitted) { m.audioTail = undefined; m.audioProof = undefined }
+        if (m.op === 'init' || m.op === 'stop') { audioWindow = false; current.grant = undefined }
         // Snapshot only. Health polling must not wait behind cold model startup
         // or use up the bounded work queue after the browser stops listening.
         if (m.op === 'status') {
@@ -847,7 +880,9 @@ export async function startExtensionCompanion(
         if (m.op === 'translate') beginTextRequest()
         const priority = m.op === 'translate' && !liveCaption ? 'background'
           : m.op === 'decode' && !m.final && !!m.segment ? 'preview' : 'final'
-        const packetAt = priority === 'preview' ? performance.now() : undefined
+        const audioAt = m.op === 'decode' ? performance.now() : undefined
+        const audioGeneration = audioAt !== undefined && ownsSession ? ctx.pipeline?.audioSessionGeneration : undefined
+        const packetAt = priority === 'preview' ? audioAt : undefined
         const opening = m.opening === true && m.pagePrompt === true && !youtubeTerms.length
         // A serial short opening can carry the page prompt without a group.
         // Yield only its existing retry. Keep the original spelling, context and key.
@@ -866,9 +901,9 @@ export async function startExtensionCompanion(
         const canYield = (): boolean => (leased ? !performanceState().speculativeTranslationPaused : !watched) &&
           !work.hasDetachedFinals && sameSession()
         const leaseTimeout = leased ? AbortSignal.timeout(Math.max(0, until - Date.now())) : undefined
-        const currentRead = original?.id === 'plamo-3' ? () => revision === textGeneration &&
-          !leaseTimeout?.aborted && Date.now() < until && (leased ? sameSession() : canYield()) && owner?.guidesCaptions === true &&
-          owner.getTranslatorForBackgroundText?.() === original : undefined
+        const samePage = (): boolean => revision === textGeneration && !leaseTimeout?.aborted && Date.now() < until &&
+          sameSession() && owner?.guidesCaptions === true && owner.getTranslatorForBackgroundText?.() === original
+        const currentRead = original?.id === 'plamo-3' ? () => (leased || (!watched && !work.hasDetachedFinals)) && samePage() : undefined
         if (read && currentRead) read.current = currentRead
         // Only short, ordinary reads with a live document, unexpired budget
         // and no personal or organisation terms can reclaim their place.
@@ -877,24 +912,42 @@ export async function startExtensionCompanion(
           m.quality === 'fast' && typeof m.text === 'string' && m.text.length < 150 && !!m.text.trim() && !/[\r\n<>]/u.test(m.text)
           ? { scope: JSON.stringify([m.pageRun, direction, m.writingStyle, revision, generation]),
               current: currentRead, retry: false, restored: false } : undefined
+        // The browser still sees one lane during capture. Only borrow a second
+        // independent sequence for two already queued, unglossed packets on
+        // this document. Do not merge their prompts or inherit a page heading.
+        const pair = currentRead && pageHelper && pageRead && !watched && m.pageRun && generation !== undefined &&
+          m.pageLease === undefined && m.pageRetryRun === undefined && m.streamOutput === undefined &&
+          m.youtubeGlossary === undefined && m.quality === 'fast' && preference('slmKvCacheQuant') !== false &&
+          (m.writingStyle === undefined || ['general', 'polite', 'viewer'].includes(m.writingStyle)) && shortPagePair(m.text)
+          ? { scope: JSON.stringify([m.pageRun, direction, m.writingStyle, revision, generation]),
+              ready: () => currentRead() && read?.ids.length === 1 && until - Date.now() >= 500 &&
+                retryWindow.canPair(performance.now(), generation) && !performanceState().auxiliaryWorkPaused &&
+                workerPool.canPairLivePage && original?.canRetryFromMemory?.() === true } : undefined
         let yielded: PageWait | undefined, displaced: PageWait | OpeningRead | undefined
         let interruptedBody: PageTurn | undefined
         let postponed = false, delay = 0
-        const expired = (): boolean => leased || body?.restored || postponed ? !currentRead?.()
+        let borrowed: 'lead' | 'guest' | undefined
+        // A detached caption temporarily occupies the global queue. It must
+        // not invalidate a serial retry left by an interrupted pair.
+        const expired = (): boolean => borrowed ? !samePage() : leased || body?.restored || postponed ? !currentRead?.()
           : !!yielded?.supplement && !yielded.current?.()
         const checkRead = (): void => { if (expired()) throw (yielded?.local.reason ?? new Error('Page read expired')) }
-        let firstOpening: OpeningRead | undefined, handedOff = false
+        let firstOpening: OpeningRead | undefined, interruptedOpening: OpeningRead | undefined, handedOff = false
         const checkOpening = (): void => {
           if (firstOpening?.processed && !firstOpening.current()) throw firstOpening.local.reason
+          if (yielded?.boundary && (yielded.boundary.preview !== current || !windowActive() || !canYield() || read?.ids.length !== 1))
+            throw yielded.local.reason
         }
         let retried = false, serialOnly = false
-        const run = async (localPreempt: AbortSignal, joined = false): Promise<boolean | 'yield' | 'handoff' | 'window'> => {
+        const run = async (localPreempt: AbortSignal, joined = false): Promise<boolean | 'yield' | 'handoff' | 'window' | 'resume'> => {
           startedWork = true
           // Only when this retry reaches the front. Release the local slot
           // before asking for global admission, without starting another model call.
-          if (retried && !handedOff && firstOpening?.processed && firstOpening.current() && !work.hasDetachedFinals) {
+          const handoff = retried && !handedOff && firstOpening?.processed && firstOpening.current() && !work.hasDetachedFinals
+          if (handoff) {
             handedOff = true
-            return 'handoff'
+            if (!leased || !shortOpening || m.streamOutput !== true || firstOpening?.preview !== current || !windowActive())
+              return 'handoff'
           }
           // The last existing attempt may land just before a guided preview.
           // Release this socket and wait outside both queues, at most once.
@@ -903,13 +956,22 @@ export async function startExtensionCompanion(
               generation !== undefined && read?.ids.length === 1 && m.quality === 'fast' &&
               typeof m.text === 'string' && !/[\r\n<>]/u.test(m.text) &&
               currentRead?.() && !work.hasDetachedFinals && !performanceState().speculativeTranslationPaused) {
-            delay = retryWindow.waitMs(performance.now(), generation, until - Date.now())
+            const budget = until - Date.now()
+            delay = retryWindow.waitMs(performance.now(), generation, budget)
+            // A final can follow the preview reply over the native bridge a few
+            // milliseconds later. Share the one outside wait, woken by audio.
+            if (handoff && !delay && budget >= 500) delay = 16
             if (delay) {
               postponed = true
               return 'window'
             }
           }
-          const wait: PageWait | undefined = !yielded && canYield()
+          if (handoff) return 'handoff'
+          // Only the lease owner can claim its existing supplemental yield.
+          // A guest interrupted by audio retains its own normal serial retry.
+          let paired = joined && !!pair
+          if (paired) borrowed = 'guest'
+          const wait: PageWait | undefined = borrowed !== 'guest' && !yielded && canYield()
             ? { local: localPreempt, leave: new AbortController() } : undefined
           // A short lease can yield only during real translation, never
           // while waiting for admission. It shares the single yield below.
@@ -936,6 +998,7 @@ export async function startExtensionCompanion(
                 turn.throwIfAborted()
                 preempt = AbortSignal.any([preempt, turn])
               }
+              if (paired) preempt = AbortSignal.any([preempt, AbortSignal.timeout(Math.max(0, until - Date.now()))])
               checkRead()
               const pipeline = ctx.pipeline
               if (!pipeline) throw new Error('Desktop pipeline not ready')
@@ -1102,12 +1165,19 @@ export async function startExtensionCompanion(
                 }
                 if (!alreadyOwned) workerFailureOwner = retryOwner
                 rollbackInit = undefined
-                result = { role: 'desktop', translationEnabled: !sourceOnly && !pipeline.transcriptionOnly, supportsTranscriptionOnly: true, model: `${pipeline.currentConfig?.sttEngineId} + ${pipeline.currentConfig?.translatorEngineId}`, dtype: 'native', ...(!sourceOnly && pipeline.guidesCaptions && { glances: true }), performance: performanceState() }
+                audioWindow = LITTLE_ENDIAN && m.audioWindow === 1 && source === 'ja' && !sourceOnly &&
+                  !!pipeline.guidesCaptions && !pipeline.transcriptionOnly && !turn?.aborted && !early
+                result = { role: 'desktop', ...(audioWindow && { audioWindow: 1 }), translationEnabled: !sourceOnly && !pipeline.transcriptionOnly, supportsTranscriptionOnly: true, model: `${pipeline.currentConfig?.sttEngineId} + ${pipeline.currentConfig?.translatorEngineId}`, dtype: 'native', ...(!sourceOnly && pipeline.guidesCaptions && { glances: true }), performance: performanceState() }
               } else if (m.op === 'decode') {
-                if (!ownsSession || !pipeline.running || typeof m.audio !== 'string') throw new Error('Start desktop mode first')
+                if (admitted && (current !== admitted.anchor || !lastAudio || !windowActive())) {
+                  reply({ ok: true, result: { text: '', busy: true } })
+                  return
+                }
+                if (!ownsSession || !pipeline.running || (!admitted?.bytes && typeof m.audio !== 'string')) throw new Error('Start desktop mode first')
                 if (recognizerFailure) throw new Error(recognizerFailure)
                 if (translatorFailure && !sourceOnly) throw new Error(translatorFailure)
-                const bytes = Buffer.from(m.audio, 'base64')
+                const bytes = admitted?.bytes ?? Buffer.from(m.audio!, 'base64')
+                if (admitted) admitted.bytes = undefined
                 if (!bytes.length || bytes.length % 4 || bytes.length > 1280000) throw new Error('Invalid audio size')
                 const sampleCount = bytes.length / Float32Array.BYTES_PER_ELEMENT
                 const canView = LITTLE_ENDIAN && bytes.byteOffset % Float32Array.BYTES_PER_ELEMENT === 0
@@ -1119,6 +1189,8 @@ export async function startExtensionCompanion(
                   : new Float32Array(sampleCount)
                 if (!canView) for (let i = 0; i < sampleCount; i++) audio[i] = bytes.readFloatLE(i * 4)
                 if (!finiteSamples(audio)) throw new Error('Invalid audio samples')
+                if (!sourceOnly && pipeline.guidesCaptions && audioAt !== undefined && audioGeneration !== undefined &&
+                    audioGeneration === pipeline.audioSessionGeneration) retryWindow.receivedAudio(audioAt, audioGeneration)
                 // Optional: an older browser sends none, and invalid values count as none.
                 const evidence = speechEvidenceFor(m.speechSeconds, audio.length / 16000, m)
                 if (!sourceOnly && (pipeline.captureTranslatorFailed || pipeline.currentConfig?.translatorEngineId === 'transcription-only')) {
@@ -1156,6 +1228,7 @@ export async function startExtensionCompanion(
                     else { const prior = await pipeline.finalizeStreaming(lastAudio, 16000, lastEvidence); if (prior && !turn?.aborted) caption(prior) }
                   }
                   turn?.throwIfAborted()
+                  const ending = interruptedOpening ?? (m.final === true && lastAudio && current.segment === m.segment ? current : undefined)
                   current = { id: m.id, segment: m.segment }
                   lastAudio = m.final ? null : audio
                   lastEvidence = m.final ? undefined : evidence
@@ -1185,17 +1258,30 @@ export async function startExtensionCompanion(
                         evidence.continuationExpected === false && translated?.isInterim === false && !translated.busy &&
                         translated.translatedText?.trim() && !performanceState().speculativeTranslationPaused)
                       readyBody = interruptedBody
-                    if (displaced) displaced.processed = !('leave' in displaced && displaced.supplement) ||
+                    if (ending && m.final === true && !m.glance && windowActive() && evidence?.guided &&
+                        evidence.speechSeconds > 0 && evidence.captureEndSample !== undefined &&
+                        translated?.isInterim === false && !translated.busy && translated.sourceText?.trim() &&
+                        translated.translatedText?.trim() && !performanceState().speculativeTranslationPaused)
+                      ending.completed = { anchor: current, end: evidence.captureEndSample }
+                    if (displaced && 'leave' in displaced && displaced.boundary) {
+                      displaced.processed = !!(windowActive() && evidence?.guided && evidence.speechSeconds > 0 &&
+                        translated?.isInterim === true && !translated.busy && translated.sourceText?.trim())
+                      if (displaced.processed) displaced.boundary.preview = current
+                    } else if (displaced) displaced.processed = !('leave' in displaced && displaced.supplement) ||
                       (decoded && !translated?.busy)
                     if (packetAt !== undefined && evidence?.guided && pipeline.guidesCaptions &&
                         !translated?.busy && pipeline.audioSessionGeneration !== undefined) {
                       retryWindow.preview(packetAt, pipeline.audioSessionGeneration, evidence.glance === true)
+                      if (displaced && !('leave' in displaced) && m.audioWindow === 1 && !evidence.glance)
+                        displaced.preview = current
                     }
                     if (translated && m.final && m.segment) {
                       revisions.set(translated.timestamp, m.segment)
                       if (revisions.size > 100) revisions.delete(revisions.keys().next().value!)
                     }
-                    result = { text: translated?.sourceText || original, translated: translated?.translatedText || '', targetLanguage: translated?.targetLanguage,
+                    const audioAck = m.audioWindow === 1 && !translated?.busy && !translated?.guide?.endSample && windowActive() && lastAudio === audio
+                      ? acknowledgePreview(current, m, lastAudio, lastEvidence) : undefined
+                    result = { ...(audioAck && { audioAck }), text: translated?.sourceText || original, translated: translated?.translatedText || '', targetLanguage: translated?.targetLanguage,
                       ...(translated?.guide && { guide: translated.guide }), ...(translated?.busy && { busy: true }) }
                     }
                   } finally { pipeline.off('source-result', source) }
@@ -1287,17 +1373,34 @@ export async function startExtensionCompanion(
                       if (read && !leased) read.current = firstOpening.current
                     }
                     checkRead()
-                    if ((leased || body?.restored || postponed) && active !== original) throw new Error('Page translator changed')
+                    if ((leased || body?.restored || postponed || borrowed) && active !== original) throw new Error('Page translator changed')
                     if (wait?.current && active === original && !preempt.aborted && wait.current()) {
                       wait.translating = preempt
+                      const finished = firstOpening?.completed ?? firstOpening?.preview?.completed
+                      if (retried && leased && shortOpening && m.streamOutput === true && m.quality === 'fast' &&
+                          read?.ids.length === 1 && until - Date.now() >= 500 && !/[\r\n<>]/u.test(m.text) &&
+                          finished?.anchor === current && !lastAudio && windowActive() && canYield()) {
+                        const next = followingCue(current.segment)
+                        if (next) wait.boundary = { next, end: finished.end }
+                      }
                       if (!retried && body) wait.body = body
                       waitingPage = wait
+                    }
+                    if (currentRead && read && !interactive && !paired && !borrowed && !lane &&
+                        active === original && m.pagePrompt === true && m.quality === 'fast' && !m.streamOutput &&
+                        (body || leased || (m.pageRun && shortPagePair(m.text)))) {
+                      const began = performance.now()
+                      activePage = { local: localPreempt, ready: () =>
+                        !preempt.aborted && read.ids.length === 1 && !work.hasDetachedFinals &&
+                        performance.now() - began >= 32 && until - Date.now() > 64 && currentRead() }
                     }
                     const text = await active.translate(m.text, from, to, {
                       signal: preempt, previousSegments: [], ...(pageNames && { pageNames }), ...(pagePrompt && { pagePrompt }), ...(webGroup && { webGroup, pageHeading }), ...(youtubeGlossary.length && { glossary: youtubeGlossary }),
                       ...(lane && !serialOnly && !retried && { rank: watched ? 1 : 0 }),
+                      ...(paired && { rank: 0, livePagePair: true as const }),
                       ...(m.streamOutput === true && { onPartial })
                     })
+                    if (borrowed) preempt.throwIfAborted()
                     result = { text, lanes: shared && !serialOnly ? workerPool.room : 1 }
                     checkRead()
                     if (body && !preempt.aborted && text?.trim() && body.current()) lastCompletedBody = body.scope
@@ -1325,6 +1428,7 @@ export async function startExtensionCompanion(
             }
             finally {
               if (switchingDraft === preempt) switchingDraft = undefined
+              if (activePage?.local === localPreempt) activePage = undefined
               if (translatingOpening?.local === localPreempt) translatingOpening = undefined
               // A read that will retry keeps its slot and its text-request count.
               if (!retryRead) settle()
@@ -1343,15 +1447,25 @@ export async function startExtensionCompanion(
                 retried = true
               }
               checkRead()
-              const deadline = leaseTimeout ?? (body?.restored || postponed || yielded?.supplement ? AbortSignal.timeout(Math.max(0, until - Date.now())) : undefined)
+              const deadline = leaseTimeout ?? (body?.restored || postponed || borrowed || yielded?.supplement ? AbortSignal.timeout(Math.max(0, until - Date.now())) : undefined)
               wait?.leave.signal.throwIfAborted()
               await work.run(priority, globalPreempt => {
                 if (wait) waitingPage = undefined
                 const signal = AbortSignal.any(deadline ? [localPreempt, globalPreempt, deadline] : [localPreempt, globalPreempt])
+                if (pair && !retried && !yielded && !borrowed) {
+                  const peer = queue.joinLivePage(signal)
+                  if (peer) {
+                    borrowed = 'lead'
+                    paired = true
+                    // Each caller replies when its own validated output is ready.
+                    // Audio aborts both; never release the lease while one drains.
+                    return operate(signal).finally(() => peer)
+                  }
+                }
                 return lane && !serialOnly && !retried && !signal.aborted ? pages.own(LANES, signal, operate,
                   () => workerPool.room, full => queue.takePage(LANES, full)) : operate(signal)
               },
-                deadline && (leased || body?.restored || postponed) ? AbortSignal.any([deadline, localPreempt, turn!])
+                deadline && (leased || body?.restored || postponed || borrowed) ? AbortSignal.any([deadline, localPreempt, turn!])
                   : deadline ? AbortSignal.any([deadline, turn!])
                   : wait ? AbortSignal.any([wait.leave.signal, turn!])
                   : priority === 'background' && work.hasDetachedFinals && turn ? AbortSignal.any([localPreempt, turn]) : turn, read?.promote.signal)
@@ -1372,37 +1486,59 @@ export async function startExtensionCompanion(
           // The caption reply and global slot are already released. Only
           // change the local order, never reserve a slot ahead of new audio.
           if (readyBody && !turn?.aborted && !closed) queue.restorePage(readyBody)
+          // This guest had no serial turn before the interruption. Restore
+          // that turn once, spending its optional yield instead of the one
+          // ordinary retry. Never rejoin, refill or claim a second yield.
+          if (paired && borrowed === 'guest' && retryRead) return 'resume'
           return wait && yielded === wait ? 'yield' : retryRead
         }
         const schedule = (): void => {
           const admission = lane && !serialOnly && !retried ? LANES : undefined
           // Only this accepted preview may claim the synchronous preemption it caused.
           const interim = priority === 'preview' && !sourceOnly &&
-            typeof m.audio === 'string' && !!m.audio && typeof m.segment === 'string'
+            (!!admitted?.bytes || (typeof m.audio === 'string' && !!m.audio)) && typeof m.segment === 'string'
           const preview = interim && !m.glance
           const supplement = interim && m.glance === true && m.guided === true &&
             (!lastAudio || current.segment === m.segment)
+          // Only the first ordinary whole preview after this exact final can
+          // spend the same unused yield as a glance. Never wait for audio.
+          const boundary = preview && m.final === false && m.audioWindow === 1 && m.guided === true &&
+            !admitted && !lastAudio && !!waitingPage?.boundary && !!waitingPage.translating &&
+            waitingPage.boundary.next === m.segment && Number.isSafeInteger(m.id) &&
+            typeof m.captureStartSample === 'number' && m.captureStartSample >= waitingPage.boundary.end &&
+            windowActive() && !work.hasDetachedFinals && !performanceState().speculativeTranslationPaused
           const candidate = waitingPage && !waitingPage.local.aborted && (
             (preview && !waitingPage.translating) ||
-            (supplement && !waitingPage.translating?.aborted && waitingPage.current?.())
+            ((supplement || boundary) && !waitingPage.translating?.aborted && waitingPage.current?.())
           ) ? waitingPage : undefined
           // Changing segments may implicitly finalize the previous one.
-          const lead = preview && (!lastAudio || current.segment === m.segment) && !work.hasDetachedFinals &&
+          const final = m.op === 'decode' && m.final === true && !sourceOnly && m.guided === true && !m.glance &&
+            typeof m.segment === 'string' && !!m.segment && (!lastAudio || current.segment === m.segment)
+          const lead = ((preview && (!lastAudio || current.segment === m.segment)) || final) && !work.hasDetachedFinals &&
             translatingOpening && !translatingOpening.signal.aborted && translatingOpening.current() ? translatingOpening : undefined
-          const prose = m.op === 'decode' && m.final === true && !sourceOnly && m.guided === true && !m.glance &&
-            typeof m.segment === 'string' && !!m.segment &&
-            (!lastAudio || current.segment === m.segment) && waitingPage?.body && waitingPage.body.scope === lastCompletedBody &&
+          const prose = final && waitingPage?.body && waitingPage.body.scope === lastCompletedBody &&
             !waitingPage.local.aborted && waitingPage.translating && !waitingPage.translating.aborted ? waitingPage : undefined
           if (audioPriority) lastCompletedBody = undefined
+          // An unseen regular preview may let the current short page request
+          // finish. Never hold a final, control, opening handoff, optional
+          // glance or implicit finalization on a segment change.
+          const finishPage = preview && activePage && !candidate && !lead && m.finishPage === true &&
+            (!lastAudio || current.segment === m.segment) && windowActive() &&
+            !performanceState().speculativeTranslationPaused && activePage.ready() &&
+            canFinishPage(m, admitted?.bytes) ? activePage.local : undefined
           const queued = queue.run(audioPriority, run, read?.promote.signal, interactive, turn, admission,
-            body && ((!retried && !yielded) || body.retry) ? body : undefined)
+            body && ((!retried && !yielded) || body.retry) ? body : !retried && !yielded && !borrowed ? pair : undefined, finishPage)
           // Enqueue the audio first. Waking never takes priority over it.
           if (audioPriority) retryWindow.arrive(!interim)
           if (prose?.local.aborted) interruptedBody = prose.body
-          if (lead?.local.aborted) displaced = lead
+          if (lead?.local.aborted) {
+            if (final) interruptedOpening = lead
+            else displaced = lead
+          }
           if (candidate?.local.aborted) {
             displaced = candidate
-            candidate.supplement = supplement
+            if (!boundary) candidate.boundary = undefined
+            candidate.supplement = supplement || boundary
             candidate.leave.abort(candidate.local.reason)
           }
           if (admission) pages.pull(admission)
@@ -1442,7 +1578,7 @@ export async function startExtensionCompanion(
             // A caption may interrupt an unrelated read. Give its waiters one
             // chance to finish after the caption, without reserving a second slot.
             if (retryRead) {
-              if (retryRead !== 'yield' && !(admission && serialOnly)) retried = true
+              if (retryRead !== 'yield' && retryRead !== 'resume' && !(admission && serialOnly)) retried = true
               schedule()
             }
           }, () => {
@@ -1457,6 +1593,9 @@ export async function startExtensionCompanion(
     socket.on('error', () => socket.destroy())
     socket.on('close', () => {
       closed = true
+      // Release this connection's retained audio and any partial frame
+      // before waiting for in-flight work. The replacement has its own state.
+      audioWindow = false; buffer = ''; lastAudio = null; lastEvidence = undefined; current = {}
       offPower()
       browserTurn.abort(new Error(DISABLED))
       // Translated audio owns pipeline signals. Cancel them before waiting

@@ -242,6 +242,16 @@
   // it, and a callback already in the event queue cannot clear a newer cue.
   function captionLease() {
     let timer, deadline, onHide, generation = 0;
+    // An older push can arrive after the tab was cleared or returned. A poll
+    // may already be in flight too. Do not let either reopen an old view.
+    let lastView = 0;
+    function acceptView(message) {
+      const view = message?.captionView;
+      if (view === undefined) return !lastView || message?.running === false;
+      if (!Number.isSafeInteger(view) || view < lastView) return false;
+      lastView = view;
+      return true;
+    }
     function cancel() {
       if (timer === undefined) return;
       generation++;
@@ -280,7 +290,7 @@
       }
       return {rows, group, expiresAt};
     }
-    return {read, cancel};
+    return {read, cancel, acceptView};
   }
 
   // Only remember the requested public preference fields until the initial

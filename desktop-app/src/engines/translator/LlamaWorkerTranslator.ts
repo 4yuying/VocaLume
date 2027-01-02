@@ -6,6 +6,7 @@ import { gameCaptionTerms, gameModelInput, localizeSquad, recoverScoreTerm } fro
 import { jaZhCaptionExamples, plamoHistory, plamoTraditionalCaptionTerms } from '../../main/plamo-3-prompt'
 import { join } from 'path'
 import { TranslationRequestCache } from './translation-request-cache'
+import { DialectHandoff } from './dialect-handoff'
 import { translationContextForModel } from '../../main/translation-session'
 import type { TranslatorEngine, Language, TranslateContext } from '../types'
 import { getGGUFDir, downloadGGUF } from '../model-downloader'
@@ -158,7 +159,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     const terms = selectGameTerminology(text, from, to, context?.glossary)
     if (!context && !terms.length) return undefined
     // A page group selects a PLaMo transport, never model context or a Hy-MT3 cache key.
-    const {signal: _signal, onPartial: _onPartial, spokenCaption: _spokenCaption, captionSource: _captionSource, webGroup: _webGroup, pageHeading: _pageHeading, pageNames: _pageNames, pagePrompt: _pagePrompt, rank: _rank, ...value} = context || {previousSegments: []}
+    const {signal: _signal, onPartial: _onPartial, residentRetry: _residentRetry, canRetryDialect: _canRetryDialect, spokenCaption: _spokenCaption, captionSource: _captionSource, webGroup: _webGroup, pageHeading: _pageHeading, pageNames: _pageNames, pagePrompt: _pagePrompt, rank: _rank, livePagePair: _livePagePair, ...value} = context || {previousSegments: []}
     return { ...value, previousSegments: value.previousSegments || [], ...(terms.length && {glossary:[...(context?.glossary || []), ...terms]}) }
   }
 
@@ -166,8 +167,14 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     return { modelPath: this.modelPath, kvCacheQuant: this.kvCacheQuant, ...this.getExtraInitOptions() }
   }
 
+  canRetryFromMemory(): boolean {
+    return this.initialized && !this.disposing && !this.interruption.signal.aborted &&
+      this.pool.idleFor(this.workerOptions)
+  }
+
   async translate(text: string, from: Language, to: Language, context?: TranslateContext): Promise<string> {
     if (!text.trim()) return ''
+    if (context?.residentRetry && !this.canRetryFromMemory()) throw new Error('Local retry no longer available')
     const asked = text
     // Qwen names Cantonese directly. Other recognizers use zh with a rewrite flag.
     const rewriteCantonese = canRewriteCantonese(this.id) && to === 'zh' &&
@@ -296,7 +303,9 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
     const pagePrompt = this.id === 'plamo-3' && context?.pagePrompt === true
     const pageHeading = webGroup ? context?.pageHeading : undefined
     // The page run only chooses a transport, so a reloaded page finds its paragraphs here.
-    const key = JSON.stringify([this.workerOptions, text, from, workerFrom, to, serialContext, !!webGroup, pageHeading, japanesePage, pagePrompt, spoken, modelInput])
+    const baseKey = JSON.stringify([this.workerOptions, text, from, workerFrom, to, serialContext, !!webGroup, pageHeading, japanesePage, pagePrompt, spoken, modelInput])
+    // A single-attempt retry must not take over a normal caller's in-flight retry policy.
+    const key = context?.residentRetry ? 'resident:' + baseKey : context?.canRetryDialect ? 'dialect:' + baseKey : baseKey
     const accept = (output: string): string => {
       const restored = captionSpacing(protectedText.restore(output))
       const localized = this.id === 'plamo-3' && from === 'ja' && to === 'zh'
@@ -312,11 +321,15 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
       const looping = (value: string): boolean => checkLoop && unpromptedCaptionLoop(text, value)
       const request = (requestContext: typeof serialContext, requestSignal = signal): Promise<string> => this.pool.sendRequest(
         { type: 'translate', text: protectedText.text, from: workerFrom, to, context: requestContext, ...(pagePrompt && { pagePrompt }), ...(webGroup && { webGroup, pageHeading }),
+          ...(pagePrompt && !webGroup && context?.rank === 0 && context.livePagePair === true && { livePagePair: true }),
           ...(this.id === 'plamo-3' && context?.rank !== undefined && { rank: context.rank }) },
         'translate', this.workerOptions, requestSignal,
         context?.onPartial ? value => { if (!requestSignal.aborted && !looping(value)) onPartial(value) } : undefined
       )
-      const output = await request(serialContext)
+      const output = context?.residentRetry
+        ? await this.pool.sendResidentTranslation(
+          { type: 'translate', text: protectedText.text, from: workerFrom, to, context: serialContext }, this.workerOptions, signal)
+        : await request(serialContext)
       let validated: string
       try {
         // A history example can cause an early stop after the first
@@ -337,7 +350,7 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
           throw new Error('Unrelated repeated translation')
         }
       } catch (invalid) {
-        if (signal.aborted) throw invalid
+        if (signal.aborted || context?.residentRetry) throw invalid
         // On the first cue there is no history to drop. If a score call
         // failed language validation, protect the term before one local
         // retry. Keep validation and cancellation on both attempts.
@@ -360,10 +373,21 @@ export abstract class LlamaWorkerTranslator implements TranslatorEngine {
         // caption history shaped a rejected result (a name left in kana, a lost
         // marker), the history-free prompt is the one retry that can differ.
         if (!serialContext?.previousSegments?.length) throw invalid
+        // Only the final router can offer a fully resident alternative. Never
+        // hand off user terms or skip normal recovery for other failures.
+        // The task signal above belongs to all listeners. A cancelled first
+        // listener must not force another live listener to redo this request.
+        if (context?.canRetryDialect && this.id === 'plamo-3' && invalid instanceof Error &&
+            invalid.name === 'TranslationValidationError' && !serialContext.glossary?.length &&
+            !protectedText.entries.length && context.canRetryDialect()) throw new DialectHandoff(invalid)
         this.log.warn(`Retrying ${from}→${to} without caption history after rejected output`)
         const retry = accept(await request({ ...serialContext, previousSegments: [] }))
         if (looping(retry)) throw new CaptionLoopError('Repeated translation after caption recovery')
         return retry
+      }
+      if (context?.residentRetry) {
+        if (looping(validated)) throw new CaptionLoopError('Repeated translation after caption recovery')
+        return validated
       }
       // A demonstrative at the end of a complete utterance sometimes
       // becomes an unfinished Chinese determiner. A single time-bounded

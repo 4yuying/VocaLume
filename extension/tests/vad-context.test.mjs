@@ -176,3 +176,42 @@ test('borrowed resampling preserves bits and fractional carry across speech and 
  }
  assert.deepEqual(bits(pcm),bits(original));
 });
+
+
+test('a Japanese tab low pass never changes the worker clock or survives a source switch',async()=>{
+ const {Resampler}=await import('../streaming.mjs');
+ const self={},sent=[];
+ class Windows{
+  constructor({shortCues}){this.shortCues=shortCues;}
+  reset(){}
+  push(frame){return {audio:frame.slice(),speechStartSample:0,lastSpeechSample:512,endSample:512};}
+  finish(){return null;}
+ }
+ const ort={env:{wasm:{}},Tensor:class{dispose(){}},InferenceSession:{create:async()=>({
+  run:async()=>({stateN:{dispose(){}},output:{data:[.8],dispose(){}}})
+ })}};
+ const source=fs.readFileSync(new URL('../vad-worker.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,'').replaceAll('import.meta.url',"'file:///vad-worker.js'");
+ const drain=vm.runInNewContext(source+'\n;()=>chain',{ort,self,URL,Float32Array,BigInt64Array,performance,
+  postMessage:m=>sent.push(m),Resampler,SpeechWindows:Windows,SpeechGain:class{push(f){return f;}}});
+ const send=data=>self.onmessage({data});
+ const reset=(epoch,more={})=>send({type:epoch?'reset':'init',epoch,origin:epoch*1000,desktop:true,rate:48000,...more});
+ const audio=(epoch,samples)=>send({type:'audio',epoch,audio:samples});
+ const wave=Float32Array.from({length:1536},(_,i)=>.25*Math.cos(i*Math.PI/2));
+ // Toggle before the first packet, then leave two input samples in the decimator.
+ reset(0);reset(1,{speechLowpass:true});audio(1,wave);audio(1,Float32Array.of(1,1));
+ reset(2,{speechLowpass:true});audio(1,wave);audio(2,new Float32Array(1536));
+ reset(3,{speechLowpass:true,playerAudio:true});audio(3,wave);
+ reset(4,{speechLowpass:true,desktop:false});audio(4,wave);
+ reset(5);audio(5,wave);
+ reset(6,{speechLowpass:true,playerAudio:true,rate:16000});audio(6,wave.subarray(0,512));
+ send({type:'flush',epoch:6});await drain();
+ assert.equal(sent.some(m=>m.type==='error'),false);
+ const jobs=sent.filter(m=>m.type==='segment').map(m=>m.job);
+ assert.deepEqual(jobs.map(j=>[j.epoch,j.speechAt,j.speechEndAt,j.audioEndAt]),
+  [1,2,3,4,5,6].map(i=>[i,1000*i,1000*i+32,1000*i+32]));
+ assert.deepEqual(jobs[0].audio,new Resampler(48000,{speechLowpass:true}).push(wave));
+ assert.ok(jobs[1].audio.every(x=>x===0));
+ const base=new Resampler(48000).push(wave);
+ for(const j of jobs.slice(2,5))assert.deepEqual(j.audio,base);
+ assert.deepEqual(jobs[5].audio,wave.subarray(0,512));
+});
