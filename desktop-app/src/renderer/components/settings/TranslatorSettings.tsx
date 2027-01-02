@@ -158,13 +158,6 @@ export function TranslatorSettings({
             {engineMode === 'offline-hymt3' && <div>{t("Save settings to use Hy-MT3 for text translation.")}</div>}
           </div>
         </label>}
-        <label style={radioLabelStyle}>
-          <input type="radio" name="engine" checked={engineMode === 'offline-hymt2'}
-            onChange={() => onEngineModeChange('offline-hymt2')} disabled={disabled} />
-          <div>
-            <div style={{ fontWeight: 500 }}>{t("Hy-MT2 7B (Offline)")}</div>
-          </div>
-        </label>
         {(showSharedModels || !installedModels?.includes('plamo') || engineMode === 'offline-plamo3') && <label style={radioLabelStyle}>
           <input type="radio" name="engine" checked={engineMode === 'offline-plamo3'}
             onChange={() => onEngineModeChange('offline-plamo3')} disabled={disabled} />

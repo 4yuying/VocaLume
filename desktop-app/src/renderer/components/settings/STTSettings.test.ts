@@ -87,3 +87,13 @@ it('keeps the draft switch independent of the assigned speech model', () => {
   expect(renderSettings({ modelAssigned: true, sourceLanguage: 'en', draftSttEnabled: false }))
     .not.toContain('Fast interim results')
 })
+
+it('keeps older desktop Whisper variants visible only for saved selections', () => {
+  const defaults = renderSettings({})
+  for (const variant of ['small', 'distil-large-v3'] as const) {
+    expect(defaults).not.toContain(`value="${variant}"`)
+    expect(renderSettings({ whisperVariant: variant })).toContain(`value="${variant}" selected`)
+  }
+  expect(defaults).toContain('value="large-v3-turbo"')
+  expect(defaults).toContain('value="base"')
+})

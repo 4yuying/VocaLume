@@ -1,6 +1,16 @@
 import { uiLocale } from '../../ui-language'
 
 const vocabulary = {
+  sense:['Compact multilingual recognition','輕量多語辨識','轻量多语识别','軽量な多言語認識','가벼운 다국어 인식'],
+  haas8:['Japanese · higher precision weights','日文專用，保留較高的權重精度','日语专用，保留较高的权重精度','日本語専用・高精度の重み','일본어 전용 · 높은 가중치 정밀도'],
+  haas5:['Japanese · smaller than Q8','日文專用，比 Q8 省空間','日语专用，比 Q8 省空间','日本語専用・Q8 より小容量','일본어 전용 · Q8보다 작은 용량'],
+  turbo:['Multilingual Whisper for live captions','多語即時字幕，適合常切換語言','多语实时字幕，适合常切换语言','複数言語のリアルタイム字幕向け','다국어 실시간 자막용'],
+  kotoba:['Whisper tuned for Japanese speech','針對日語語音調校的 Whisper','针对日语语音调校的 Whisper','日本語音声に特化した Whisper','일본어 음성에 특화된 Whisper'],
+  base:['Smallest download for English or Mandarin','英語或國語可選，下載量最小','英语或普通话可选，下载量最小','英語・中国語向けの最小容量モデル','영어와 중국어용 최소 용량 모델'],
+  zipko:['Compact Korean speech model','韓語專用，下載量小','韩语专用，下载量小','小容量の韓国語専用モデル','용량이 작은 한국어 전용 모델'],
+  qasr:['One download for all five languages','下載一份就能供五種語言共用','下载一份即可供五种语言共用','1 回のダウンロードで 5 言語に対応','한 번 다운로드로 5개 언어 지원'],
+  plamo:['Smaller download for text translation','文字翻譯，下載量比 Hy-MT3 小','文本翻译，下载量比 Hy-MT3 小','Hy-MT3 より小容量の翻訳モデル','Hy-MT3보다 용량이 작은 번역 모델'],
+  hymt:['Supports colloquial Cantonese output','支援翻成口語粵語','支持翻成口语粤语','広東語の話し言葉への翻訳に対応','광둥어 구어체 번역 지원'],
   managed: ['Managed by your organization','由組織管理','由组织管理','組織が管理','조직에서 관리'],
   managedSpeech: [
     'Your organization manages speech recognition. Saved language choices are kept but do not apply.',

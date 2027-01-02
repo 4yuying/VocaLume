@@ -90,3 +90,12 @@ it('keeps the local speaker control available only on supported systems', () => 
   expect(speaker(true)).toContain('Enable speaker identification')
   expect(speaker(false)).toBe('')
 })
+
+it('hides Hy-MT2 from the picker even when restoring old settings', () => {
+  for (const engineMode of ['auto', 'offline-hymt2'] as const) {
+    const html = render({ engineMode, installedModels: [] })
+    expect(html).not.toContain('Hy-MT2')
+    expect(html).toContain('Hy-MT3')
+    expect(html).toContain('PLaMo')
+  }
+})

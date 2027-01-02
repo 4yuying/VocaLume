@@ -180,6 +180,7 @@ export function ModelLibrary({source,target,translation,useTranslator,onEditSour
     return <div key={id} className="vl-model" data-active={Boolean(chosen && ready && (text || sameLanguage))}>
       <div>
         <strong>{modelNames[id]}</strong>
+        <div><small>{word(id)}</small></div>
         <div className="vl-model-info">
           {ready && <span className="vl-installed" data-unassigned={unassigned}>{word(unassigned ? 'unassigned' : 'ready')}</span>}
           <span title={word('size')}>{size>1000?(size/1000).toFixed(2)+' GB':size+' MB'}</span>

@@ -105,8 +105,8 @@ export function STTSettings({
           >
             <option value="kotoba-v2.0">{t("Kotoba Whisper v2.0 (Japanese-optimized, ~540MB)")}</option>
             <option value="large-v3-turbo">{t("Large v3 Turbo (Multilingual, 6x faster, ~600MB)")}</option>
-            <option value="distil-large-v3">{t("Distil Large v3 (5x faster, ~1.5GB)")}</option>
-            <option value="small">{t("Small (Fast mode, ~466MB)")}</option>
+            {whisperVariant === 'distil-large-v3' && <option value="distil-large-v3">{t("Distil Large v3 (5x faster, ~1.5GB)")}</option>}
+            {whisperVariant === 'small' && <option value="small">{t("Small (Fast mode, ~466MB)")}</option>}
             <option value="base">{t("Base (Fastest mode, ~142MB)")}</option>
           </FittingSelect>
           {whisperVariant === 'small' && (
